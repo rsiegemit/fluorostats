@@ -20,6 +20,11 @@ Public API surface, grouped by module:
     depth span, depth centroid (no segmentation needed).
   - ``depth`` — depth-penetration / permeability profiles (intensity-vs-depth,
     background subtraction, surface normalisation, AUC, single-exponential λ fit).
+  - ``surface`` — sample-surface detection per (y, x) column (tilted or
+    partly-above-surface stacks) and surface-registered depth profiles.
+  - ``domains`` — tracer-enriched / -depleted domains in a soaked-tracer volume:
+    local-matrix-contrast segmentation, anisotropic watershed split, per-domain
+    size/shape/depth and inside-vs-shell enrichment, depth-resolved partition.
   - ``depth_batch`` / ``viability_batch`` — manifest-driven batch drivers (many
     stacks by condition → tidy CSVs + figures); ``depth_figures`` draws the
     depth driver's figures and ``depth_contrasts`` computes, prints and writes
@@ -70,6 +75,8 @@ from . import (  # noqa: F401
     metrics_2d,
     morphometry,
     depth,
+    surface,
+    domains,
     keyence,
     manifest,
     objects,

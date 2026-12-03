@@ -47,7 +47,9 @@ def label_3d(mask: np.ndarray, min_size: int = 0) -> tuple[np.ndarray, int]:
 def watershed_split(
     mask: np.ndarray,
     min_size: int = 0,
-    min_distance: int = 5,
+    min_distance: float = 5,
+    *,
+    sampling: tuple[float, ...] | None = None,
 ) -> tuple[np.ndarray, int]:
     """Split touching convex objects via a distance-transform watershed.
 
@@ -74,21 +76,24 @@ def watershed_split(
     Parameters
     ----------
     mask : np.ndarray of bool
-        2D or 3D foreground. The EDT is in voxel units on every axis, so
-        isotropic voxels are assumed.
+        2D or 3D foreground. Without ``sampling`` the EDT is in voxel units on
+        every axis, so isotropic voxels are assumed.
     min_size : int
         Drop objects below this voxel count after splitting.
-    min_distance : int
-        About the smallest object radius, in pixels/voxels: the neck-depth
-        criterion above (seed dynamics > ``min_distance / 2``). Larger means
-        fewer splits.
+    min_distance : float
+        About the smallest object radius, in pixels/voxels (or in the units of
+        ``sampling`` when given): the neck-depth criterion above (seed
+        dynamics > ``min_distance / 2``). Larger means fewer splits.
+    sampling : optional per-axis voxel size (e.g. ``(z, y, x)`` µm). The EDT and
+        ``min_distance`` are then physical, which splits anisotropic stacks
+        correctly.
 
     Returns (labels, n).
     """
     m = mask > 0
     if not m.any():
         return np.zeros(m.shape, int), 0
-    dist = ndi.distance_transform_edt(m)
+    dist = ndi.distance_transform_edt(m, sampling=sampling)
     # h-maxima as regional maxima of the reconstruction of (EDT - h) under the EDT;
     # peaks joined above their saddle by less than h merge into one plateau, one seed.
     rec = reconstruction(dist - min_distance / 2, dist, method="dilation")

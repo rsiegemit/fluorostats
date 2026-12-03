@@ -240,6 +240,7 @@ _DEPTH_FIELDS = (
     "channel",
     "reducer",
     "n_surface",
+    "surface",
     "fit_offset",
     "fit_r2_threshold",
     "parametric",
@@ -247,6 +248,7 @@ _DEPTH_FIELDS = (
     "output_dir",
     "groups",
 )
+SURFACE_MODES = ("first_slice", "detect")
 _DEPTH_GROUP_FIELDS = ("name", "color", "background", "stacks")
 _DEPTH_STACK_FIELDS = ("label", "path", "role")
 
@@ -266,6 +268,10 @@ def check_depth(m: dict) -> list[str]:
         problems.append(f"reducer must be one of {reducers}, got {m['reducer']!r}")
     if not is_int(m["n_surface"]) or m["n_surface"] < 1:
         problems.append(f"n_surface must be a positive integer, got {m['n_surface']!r}")
+    if m["surface"] not in SURFACE_MODES:
+        problems.append(f"surface must be one of {SURFACE_MODES}, got {m['surface']!r}")
+    elif m["surface"] == "detect" and m["reducer"] != "mean":
+        problems.append("surface 'detect' supports only reducer 'mean'")
     problems += [
         f"{k} must be true or false, got {m[k]!r}"
         for k in ("fit_offset", "parametric")

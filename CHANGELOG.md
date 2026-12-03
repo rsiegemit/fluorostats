@@ -5,6 +5,19 @@ versions follow [semantic versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+- `surface`: per-(y, x) sample-surface detection (`surface_map`, with censored and
+  no-sample masks) and surface-registered depth profiles
+  (`surface_registered_profile`).
+- `fluorostats depth` manifest option `"surface": "detect"` (default `"first_slice"`,
+  unchanged behaviour); `auc_per_stack.csv` gains `surface_mode`,
+  `surface_offset_um` and `surface_censored_fraction` (appended last).
+- `domains`: segmentation of tracer-enriched / -depleted domains in a soaked-tracer
+  volume against the local matrix level, half-contrast edges, per-domain size,
+  shape, depth and enrichment table, depth-resolved partition.
+- `objects.watershed_split(..., sampling=)` (keyword-only) for physical-unit
+  splitting of anisotropic stacks.
+
 ## [0.9.1] - 2026-10-18
 
 Measurement code unchanged from 0.9.0: the only change under `src/` is the version
