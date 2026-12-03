@@ -171,7 +171,8 @@ def segment_domains(
     a ``min_diameter_um`` sphere are dropped (into ``rejected``);
     ``split_min_distance_um`` is `objects.watershed_split`'s ``min_distance``.
     """
-    vs = tuple(float(v) for v in voxel_size_um)
+    vz, vy, vx = (float(v) for v in voxel_size_um)
+    vs = (vz, vy, vx)
     _check_grid("in_sample", in_sample, volume.shape)
     raw = volume.astype(np.float32)
     if not np.isfinite(raw).all():
