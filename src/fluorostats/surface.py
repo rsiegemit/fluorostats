@@ -167,7 +167,7 @@ def surface_registered_profile(
         depth_um=np.flatnonzero(ok) * float(z_um),
         mean=mean,
         sem=std / np.sqrt(n),
-        n_pixels=int(n.min()) if n.size else 0,
+        n_pixels=int(np.min(n)) if n.size else 0,
     )
 
 
