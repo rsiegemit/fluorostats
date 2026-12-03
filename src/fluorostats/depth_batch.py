@@ -33,6 +33,7 @@ Manifest schema (all fields except groups/stacks are optional)::
       "channel": 0,                # channel index for 4D stacks
       "reducer": "mean",           # "mean" | "median" (per-slice spatial stat)
       "n_surface": 3,              # slices averaged for surface normalisation
+      "surface": "first_slice",    # "first_slice" | "detect" (see below)
       "fit_offset": false,         # true → 3-parameter exp fit with additive floor
       "fit_r2_threshold": 0.85,    # minimum R² for fit_ok (default depth.FIT_R2_THRESHOLD)
       "parametric": false,         # true → also print Welch t-tests (Mann-Whitney always)
@@ -51,6 +52,18 @@ Manifest schema (all fields except groups/stacks are optional)::
         }
       ]
     }
+
+``surface`` says where depth 0 is. ``"first_slice"`` (default) takes slice 0
+as the sample surface. ``"detect"`` finds the surface per (y, x) block
+(`surface.surface_map`, on the stack minus the blank's mean level) and
+re-indexes every voxel by its depth below the local surface
+(`surface.surface_registered_profile`; depth 0 is the first slice fully below
+the half-maximum surface slice), for stacks that start above the sample or
+image a tilted surface; the blank's mean level is then subtracted
+as a scalar, and only ``reducer: "mean"`` is supported. Either way
+``auc_per_stack.csv`` records ``surface_mode``, the median detected surface
+depth ``surface_offset_um`` and ``surface_censored_fraction`` (columns
+whose surface is at or above slice 0) — blank in ``"first_slice"`` mode.
 
 ``auc_windows_um`` accepts ``[z0, z1]`` pairs and/or the string ``"full"``
 (each stack's entire acquired range); the singular ``auc_window_um`` was removed
@@ -76,7 +89,7 @@ from pathlib import Path
 import numpy as np
 from matplotlib.colors import is_color_like
 
-from . import depth, depth_figures, stats
+from . import depth, depth_figures, stats, surface
 from .io import load_volume
 from .manifest import check_depth, require_groups, resolve_paths
 from . import pubfig, report
@@ -110,6 +123,7 @@ def load_manifest(path: Path) -> dict:
     m.setdefault("channel", 0)
     m.setdefault("reducer", "mean")
     m.setdefault("n_surface", 3)
+    m.setdefault("surface", "first_slice")
     m.setdefault("fit_offset", False)
     m.setdefault("fit_r2_threshold", depth.FIT_R2_THRESHOLD)
     m.setdefault("parametric", False)
@@ -136,8 +150,8 @@ def _validate(m: dict) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _load_profile(path: Path, cfg: dict) -> tuple[depth.DepthProfile, float, str]:
-    """Load a stack: raw depth profile, z-step (µm) and where the calibration came from."""
+def _load_stack(path: Path, cfg: dict) -> tuple[np.ndarray, float, str]:
+    """Load a stack: the (C, Z, Y, X) volume, z-step (µm) and where the calibration came from."""
     vol, meta = load_volume(path)
     if cfg["channel"] >= vol.shape[0]:
         raise ValueError(
@@ -145,16 +159,44 @@ def _load_profile(path: Path, cfg: dict) -> tuple[depth.DepthProfile, float, str
             f"stack has {vol.shape[0]} channel(s)"
         )
     vz = float(meta.get("voxel_size_um", (1.0, 1.0, 1.0))[0])
-    return (
-        depth.intensity_depth_profile(vol, vz, channel=cfg["channel"], reducer=cfg["reducer"]),
-        vz,
-        meta.get("voxel_size_source", ""),
-    )
+    return vol, vz, meta.get("voxel_size_source", "")
+
+
+def _load_profile(path: Path, cfg: dict) -> tuple[depth.DepthProfile, float, str]:
+    """Load a stack: raw depth profile, z-step (µm) and where the calibration came from."""
+    vol, vz, source = _load_stack(path, cfg)
+    prof = depth.intensity_depth_profile(vol, vz, channel=cfg["channel"], reducer=cfg["reducer"])
+    return prof, vz, source
+
+
+def _registered_profile(path: Path, blank: depth.DepthProfile | None, cfg: dict):
+    """Surface-registered raw profile (``surface: "detect"``), the scalar blank level
+    to subtract from it, z-step, calibration source and the surface QC values."""
+    vol, vz, source = _load_stack(path, cfg)
+    plane = vol[cfg["channel"]].astype(np.float32)
+    level = float(np.mean(blank.mean)) if blank is not None else 0.0
+    try:
+        smap = surface.surface_map(plane - level)
+        raw = surface.surface_registered_profile(
+            plane, smap.z_index, vz, exclude=smap.no_sample, skip_surface_slice=True
+        )
+    except ValueError as e:
+        raise ValueError(f"{Path(path).name}: {e}") from e
+    qc = {
+        "surface_offset_um": float(np.median(smap.z_index[~smap.no_sample]) * vz),
+        "surface_censored_fraction": smap.censored_fraction,
+    }
+    return raw, level, vz, source, qc
 
 
 def analyse_stack(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> dict:
     """Load one stack and compute raw/subtracted/normalised profiles + AUC + penetration (λ) fit."""
-    raw, vz, vz_source = _load_profile(path, cfg)
+    mode = cfg.get("surface", "first_slice")
+    if mode == "detect":
+        raw, blank, vz, vz_source, qc = _registered_profile(path, blank, cfg)
+    else:
+        raw, vz, vz_source = _load_profile(path, cfg)
+        qc = {"surface_offset_um": None, "surface_censored_fraction": None}
     need = 3 if cfg["fit_offset"] else 2
     if raw.depth_um.size < need:
         raise ValueError(
@@ -212,6 +254,8 @@ def analyse_stack(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> di
         "max_depth_um": max_depth,
         "auc": auc,
         "fit": fit,
+        "surface_mode": mode,
+        **qc,
     }
 
 
@@ -306,6 +350,7 @@ def write_auc_csv(out: Path, rows: list[dict], windows: list[tuple]) -> None:
         header += [f"auc_absolute_{lab}", f"auc_normalized_{lab}", f"window_covered_um_{lab}"]
     # appended last so existing column positions hold
     header += ["voxel_size_source"] + [f"window_complete_{lab}" for lab in labels]
+    header += ["surface_mode", "surface_offset_um", "surface_censored_fraction"]
     with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(header)
@@ -333,7 +378,14 @@ def write_auc_csv(out: Path, rows: list[dict], windows: list[tuple]) -> None:
             complete = [
                 int(res["auc"][lab]["covered_um"] >= res["auc"][lab]["width_um"]) for lab in labels
             ]
-            w.writerow(row + [res["voxel_size_source"], *complete])
+            surf = [
+                res.get("surface_mode", "first_slice"),
+                *(
+                    "" if res.get(k) is None else f"{res[k]:.4g}"
+                    for k in ("surface_offset_um", "surface_censored_fraction")
+                ),
+            ]
+            w.writerow(row + [res["voxel_size_source"], *complete, *surf])
 
 
 def write_group_summary_csv(out: Path, aggregates: dict) -> None:
@@ -399,7 +451,15 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
 
     cfg = {
         k: m[k]
-        for k in ("channel", "reducer", "n_surface", "windows", "fit_offset", "fit_r2_threshold")
+        for k in (
+            "channel",
+            "reducer",
+            "n_surface",
+            "surface",
+            "windows",
+            "fit_offset",
+            "fit_r2_threshold",
+        )
     }
     windows = cfg["windows"]
     rows, colors, per_group_primary = _analyse_groups(m["groups"], cfg)

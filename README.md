@@ -38,7 +38,8 @@ Well suited for bioprinted constructs, tissue sections, organoids, and spheroids
 - **Euler number** — topological measure of network interconnectedness (more negative = more loops and tunnels)
 - **Largest component fraction** — whether the structure forms one connected network (e.g., 97%) or many scattered clusters (e.g., 19%)
 - **Skeleton length, branches, junctions** — extent and branching complexity of the cell network
-- **Depth-penetration profiles** — mean intensity vs depth, blank-subtracted and surface-normalised, with area-under-curve over a physical depth window (probe diffusion / permeability assays)
+- **Depth-penetration profiles** — mean intensity vs depth, blank-subtracted and surface-normalised, with area-under-curve over a physical depth window (probe diffusion / permeability assays); optional per-column surface detection for stacks that start above the sample or image a tilted surface
+- **Tracer-enriched domains** — 3D segmentation of phase-separated inclusions against the local matrix (size, number, shape, depth distribution, inside-vs-matrix enrichment)
 - **Tube / network / heterogeneity** — annular cross-section morphometry (lumen, wall, diameter), F-actin-style network organisation (orientation coherence, mesh size), per-object shape, and within-field spatial heterogeneity (see [Advanced Analysis](#advanced-analysis))
 
 ### 2D Fluorescence Images
@@ -263,6 +264,30 @@ fluorostats depth manifest.json      # or: from fluorostats.depth_batch import r
 
 The JSON manifest lists the groups, stacks, blanks, and AUC windows (fully generic; nothing hardcoded). See [`fluorostats.depth_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/depth_batch.py) for the schema.
 
+**Stacks that start above the sample or image a tilted surface.** Slice 0 is then not the surface, and normalising to it inflates the AUC. Set `"surface": "detect"` in the manifest (or call the functions directly) to find the surface per lateral block and measure depth below the *local* surface:
+
+```python
+from fluorostats import surface
+
+smap = surface.surface_map(vol_minus_blank)            # per-(y, x) surface slice; censored / no-sample masks
+prof = surface.surface_registered_profile(vol, smap.z_index, z_um, exclude=smap.no_sample)
+```
+
+`auc_per_stack.csv` then records each stack's median surface depth and the fraction of columns whose surface lies at or above slice 0 (censored).
+
+### Tracer-enriched domains (phase-separated inclusions in a soaked gel)
+
+```python
+from fluorostats import domains, surface
+
+smap = surface.surface_map(vol)                                     # vol: blank-subtracted (Z, Y, X)
+seg = domains.segment_domains(vol, voxel_size_um, smap.gel_mask(vol.shape[0]), enrich=1.5)
+tab = domains.domain_table(seg, vol, surface_z_index=smap.z_index)   # size, sphericity, depth, enrichment
+part = domains.depth_resolved_partition(seg, vol, surface_z_index=smap.z_index)
+```
+
+Finds regions brighter (or darker) than the matrix *around them* in a depth-attenuated tracer volume — e.g. dextran-enriched droplets in a GelMA/ALMA blend — where a global threshold fails. The local matrix level is estimated per slice while ignoring both phases (works when the bright phase is the majority); each domain's edge is drawn at half its own local contrast, so measured size does not depend on how bright it is or on depth; touching domains are split with an anisotropy-aware watershed. Per domain: volume, equivalent diameter, elongation, sphericity, depth below the local surface, a truncation flag, and the inside / surrounding-matrix intensity ratio (enrichment). A homogeneous control returns ~no domains; report a sweep of `enrich` with any result.
+
 A parallel manifest-driven driver quantifies **Live/Dead viability** across many two-channel stacks grouped by condition (area/count consensus, regime detection, per-FOV density, 2D-vs-3D bias → tidy CSVs):
 
 ```bash
@@ -365,7 +390,7 @@ labels, n = watershed_split(mask, min_distance=5)   # separate touching nuclei/c
 labels, n = clear_border_labels(labels)             # drop partial edge objects for unbiased counts
 ```
 
-Connected-component labeling merges touching objects; `watershed_split` seeds a distance-transform watershed to separate them (the training-free fix for crowded fields), and `clear_border_labels` removes edge objects that would bias counts.
+Connected-component labeling merges touching objects; `watershed_split` seeds a distance-transform watershed to separate them (the training-free fix for crowded fields), and `clear_border_labels` removes edge objects that would bias counts. For anisotropic voxels pass `sampling=(dz, dy, dx)`; `min_distance` is then in the same physical units.
 
 ### Annular morphometry & network organisation
 

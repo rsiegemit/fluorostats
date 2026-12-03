@@ -56,11 +56,16 @@ def test_depth_batch_run(tmp_path):
     ps = pd.read_csv(out / "auc_per_stack.csv")
     assert len(ps) == 4  # 2 groups x 2 stacks
     # plain TIFFs carry no calibration: the table records that the 1 µm z-step is a default
-    assert list(ps.columns[-3:]) == [
+    assert list(ps.columns[-6:]) == [
         "voxel_size_source",
         "window_complete_0_10um",
         "window_complete_full",
+        "surface_mode",
+        "surface_offset_um",
+        "surface_censored_fraction",
     ]
+    assert (ps["surface_mode"] == "first_slice").all()
+    assert ps["surface_offset_um"].isna().all()
     assert (ps[["window_complete_0_10um", "window_complete_full"]] == 1).all().all()
     assert (ps["voxel_size_source"] == "z:default,y:default,x:default").all()
     assert set(ps["group"]) == {"fast", "slow"}
@@ -499,8 +504,8 @@ def test_auc_csv_flags_a_window_the_stack_covers_only_partly(tmp_path):
         cfg["windows"],
     )
     ps = pd.read_csv(tmp_path / "auc.csv")
-    assert list(ps.columns[-2:]) == ["window_complete_0_5um", "window_complete_5_20um"]
-    assert ps.iloc[0, -2:].tolist() == [1, 0]
+    assert list(ps.columns[-5:-3]) == ["window_complete_0_5um", "window_complete_5_20um"]
+    assert ps.iloc[0, -5:-3].tolist() == [1, 0]
 
 
 def test_run_refuses_a_folder_holding_files_it_did_not_write(tmp_path):
@@ -581,3 +586,75 @@ def test_run_config_records_the_absolute_paths_it_read(tmp_path, monkeypatch):
         "backgrounds": [str((tmp_path / "blank.tif").resolve())],
         "output_dir": str((tmp_path / "out").resolve()),
     }
+
+
+def _stack_below_surface(path, top, n_z=40, yx=64, lam=10.0, i0=500.0, bg=20.0):
+    """Exponential decay starting at slice ``top`` (dark above it) plus a flat offset."""
+    z = np.arange(n_z, dtype=np.float32)[:, None, None]
+    sig = np.where(z >= top, i0 * np.exp(-(z - top) / lam), 0.0)
+    vol = np.broadcast_to((sig + bg).astype(np.float32), (n_z, yx, yx))
+    tifffile.imwrite(path, np.ascontiguousarray(vol))
+
+
+def test_surface_detect_registers_a_stack_starting_above_the_sample(tmp_path):
+    s_top, s_deep = tmp_path / "top.tif", tmp_path / "deep.tif"
+    _stack_below_surface(s_top, top=0)
+    _stack_below_surface(s_deep, top=12)
+    blank = depth.intensity_depth_profile(np.full((40, 8, 8), 20.0, np.float32), 1.0)
+    cfg = {**_cfg(surface="detect"), "windows": [(0.0, 20.0)]}
+    a = depth_batch.analyse_stack(s_top, blank, cfg)
+    b = depth_batch.analyse_stack(s_deep, blank, cfg)
+    assert b["surface_offset_um"] == pytest.approx(12.0, abs=1.0)  # surface slice 12
+    assert a["surface_offset_um"] == 0 and a["surface_censored_fraction"] == 1.0
+    lab = "0_20um"
+    assert b["auc"][lab]["normalized"] == pytest.approx(a["auc"][lab]["normalized"], rel=0.05)
+    assert b["fit"].lambda_um == pytest.approx(10.0, rel=0.1)
+    # first_slice mode on the deep stack normalises to the dark slices above the gel
+    with pytest.raises(ValueError, match="near-surface reference is 0"):
+        depth_batch.analyse_stack(s_deep, blank, _cfg())
+
+
+def test_surface_mode_is_validated(tmp_path):
+    decay_stack(tmp_path / "s.tif")
+    base = {"groups": [{"name": "A", "stacks": [{"label": "a", "path": str(tmp_path / "s.tif")}]}]}
+    for extra, msg in [
+        ({"surface": "auto"}, "surface must be one of"),
+        ({"surface": "detect", "reducer": "median"}, "supports only reducer 'mean'"),
+    ]:
+        p = tmp_path / "m.json"
+        p.write_text(json.dumps({**base, **extra}))
+        with pytest.raises(ValueError, match=msg):
+            depth_batch.load_manifest(p)
+
+
+def test_surface_detect_matches_first_slice_under_axial_blur(tmp_path):
+    """A blurred onset: detect mode on a stack starting above the gel gives the
+    same normalised AUC and λ as first_slice mode on a stack starting inside it."""
+    from scipy.ndimage import gaussian_filter1d
+
+    n_z, top = 60, 15
+    z = np.arange(n_z, dtype=np.float64)
+    sharp = np.where(z >= top, 800.0 * np.exp(-(z - top) / 12.0), 0.0)
+    blurred = gaussian_filter1d(sharp, 1.0) + 20.0
+    above, inside = tmp_path / "above.tif", tmp_path / "inside.tif"
+    tifffile.imwrite(
+        above, np.broadcast_to(blurred[:, None, None], (n_z, 64, 64)).astype(np.float32)
+    )
+    inner = np.r_[sharp[top + 1 :], np.zeros(top + 1)] + 20.0
+    tifffile.imwrite(
+        inside, np.broadcast_to(inner[:, None, None], (n_z, 64, 64)).astype(np.float32)
+    )
+    blank = depth.intensity_depth_profile(np.full((n_z, 8, 8), 20.0, np.float32), 1.0)
+    cfg = {**_cfg(), "windows": [(0.0, 30.0)]}
+    a = depth_batch.analyse_stack(above, blank, {**cfg, "surface": "detect"})
+    b = depth_batch.analyse_stack(inside, blank, cfg)
+    lab = "0_30um"
+    assert a["auc"][lab]["normalized"] == pytest.approx(b["auc"][lab]["normalized"], rel=0.05)
+    assert a["fit"].lambda_um == pytest.approx(b["fit"].lambda_um, rel=0.05)
+
+
+def test_surface_detect_names_the_file_on_error(tmp_path):
+    s0 = tmp_path / "tiny.tif"
+    decay_stack(s0, yx=8)  # smaller than the 32 px surface block
+    with pytest.raises(ValueError, match="tiny.tif: block_px"):
+        depth_batch.analyse_stack(s0, None, _cfg(surface="detect"))
