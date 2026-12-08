@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, CornerLeftUp, X } from "lucide-react";
-import type { Entry } from "@/api/types";
+import type { Entry, EntryKind } from "@/api/types";
 import { useFiles, useRoots } from "@/api/hooks";
 import { Button, EmptyState, IconButton, Notice, Skeleton } from "@/components";
 import { basename } from "@/lib/format";
@@ -11,7 +11,9 @@ import s from "./FolderPicker.module.css";
 type Mode =
   | { kind: "folder"; onPick: (path: string) => void; action?: string }
   | { kind: "stacks"; onPick: (paths: string[]) => void }
-  | { kind: "stack"; onPick: (path: string) => void };
+  | { kind: "stack"; onPick: (path: string) => void }
+  /** A run folder (one holding run_config.json); the GUI's work folder is browsable too. */
+  | { kind: "run"; onPick: (path: string) => void };
 
 interface FolderPickerProps {
   title: string;
@@ -21,52 +23,82 @@ interface FolderPickerProps {
   onCancel: () => void;
   /** Taller list for a page-level picker. */
   tall?: boolean;
+  /** Shown under the title, above the browser (a typed-path form). */
+  children?: ReactNode;
 }
 
-/** The folder being browsed, what is ticked in it, and the listing of its folders (and stacks). */
-function useBrowse(start: string | null | undefined, stacksOnly: boolean) {
+/** The entry kinds each mode lists. */
+const LISTED: Record<Mode["kind"], EntryKind[]> = {
+  folder: ["folder"],
+  stacks: ["folder", "volume"],
+  stack: ["folder", "volume"],
+  run: ["folder", "run"],
+};
+
+const asFolder = (path: string): Entry => ({ name: basename(path), path, kind: "folder", size: null, modified: 0, format: null, reader_missing: null });
+
+/** The folders a picker may browse: the readable roots, plus the work folder when picking runs. */
+function useRootList(runs: boolean) {
   const roots = useRoots();
-  const rootList = useMemo(() => roots.data?.roots ?? [], [roots.data]);
+  const rootList = useMemo(() => {
+    if (!roots.data) return [];
+    return runs ? [...new Set([...roots.data.roots, roots.data.workdir])] : roots.data.roots;
+  }, [roots.data, runs]);
+  return { roots, rootList };
+}
+
+/** The folder being browsed, what is ticked in it, and the listing of its folders (and stacks or runs).
+    Picking a run starts at the list of roots (folder null), and going up from a root returns there. */
+function useBrowse(start: string | null | undefined, kind: Mode["kind"]) {
+  const runs = kind === "run";
+  const { roots, rootList } = useRootList(runs);
   const [folder, setFolder] = useState<string | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
 
   useEffect(() => {
-    if (folder || !rootList.length) return;
+    if (runs || folder || !rootList.length) return;
     const wanted = [start, recallFolder()].find((p): p is string => !!p && !!rootOf(p, rootList));
     setFolder(wanted ?? rootList[0]!);
-  }, [folder, rootList, start]);
+  }, [runs, folder, rootList, start]);
 
   const files = useFiles(folder);
   const root = folder ? rootOf(folder, rootList) ?? folder : null;
   const [tookFocus, setTookFocus] = useState(false);
-  const go = (p: string) => {
+  const go = (p: string | null) => {
     setTookFocus(true);
     setFolder(p);
     setTicked([]);
-    rememberFolder(p);
+    if (p && !runs) rememberFolder(p);
   };
-  const up = () => files.data?.parent && go(files.data.parent);
+  const parent = files.data?.parent ?? null;
+  const canUp = runs ? folder !== null : !!parent;
+  const up = () => {
+    if (runs) go(parent && rootOf(parent, rootList) ? parent : null);
+    else if (parent) go(parent);
+  };
 
+  const atRoots = runs && folder === null;
   const entries = useMemo(
-    () => sortEntries((files.data?.entries ?? []).filter((e) => e.kind === "folder" || (stacksOnly ? e.kind === "volume" : false))),
-    [files.data, stacksOnly],
+    () => (atRoots ? rootList.map(asFolder) : sortEntries((files.data?.entries ?? []).filter((e) => LISTED[kind].includes(e.kind)))),
+    [atRoots, rootList, files.data, kind],
   );
   const volumes = entries.filter((e) => e.kind === "volume").map((e) => e.path);
   const crumbs = folder && root ? breadcrumbs(folder, root) : [];
+  const pending = atRoots ? roots.isPending : files.isPending;
 
-  return { folder, ticked, setTicked, files, tookFocus, go, up, entries, volumes, crumbs };
+  return { folder, atRoots, pending, ticked, setTicked, files, tookFocus, go, canUp, up, entries, volumes, crumbs };
 }
 
 type Browse = ReturnType<typeof useBrowse>;
 
-/** An inline browser of the allowed folders for choosing a folder or stacks. */
-export function FolderPicker({ title, mode, start, onCancel, tall }: FolderPickerProps) {
-  const browse = useBrowse(start, mode.kind !== "folder");
+/** An inline browser of the allowed folders for choosing a folder, stacks or a run folder. */
+export function FolderPicker({ title, mode, start, onCancel, tall, children }: FolderPickerProps) {
+  const browse = useBrowse(start, mode.kind);
   const { go, setTicked } = browse;
 
   const open = (e: Entry) => {
     if (e.kind === "folder") return go(e.path);
-    if (mode.kind === "stack") return mode.onPick(e.path);
+    if (mode.kind === "stack" || mode.kind === "run") return mode.onPick(e.path);
     if (mode.kind === "stacks") setTicked((t) => (t.includes(e.path) ? t.filter((p) => p !== e.path) : [...t, e.path]));
   };
 
@@ -86,6 +118,7 @@ export function FolderPicker({ title, mode, start, onCancel, tall }: FolderPicke
         <strong className={s.title}>{title}</strong>
         <IconButton size="sm" label="Close" icon={<X size={14} strokeWidth={1.75} />} onClick={onCancel} />
       </div>
+      {children}
       <PickerPath browse={browse} />
       <div className={s.list} style={{ maxHeight: tall ? 360 : 240 }}>
         <PickerList browse={browse} mode={mode} onOpen={open} />
@@ -96,11 +129,12 @@ export function FolderPicker({ title, mode, start, onCancel, tall }: FolderPicke
 }
 
 /** The "up one folder" button and the breadcrumbs of the folder being browsed. */
-function PickerPath({ browse: { files, up, go, crumbs } }: { browse: Browse }) {
+function PickerPath({ browse: { atRoots, canUp, up, go, crumbs } }: { browse: Browse }) {
   return (
     <div className={s.path}>
-      <IconButton size="sm" label="Up one folder" icon={<CornerLeftUp size={14} strokeWidth={1.75} />} disabled={!files.data?.parent} onClick={up} />
+      <IconButton size="sm" label="Up one folder" icon={<CornerLeftUp size={14} strokeWidth={1.75} />} disabled={!canUp} onClick={up} />
       <span className={s.crumbs}>
+        {atRoots && <span className={s.here}>Folders FluoroStats may read</span>}
         {crumbs.map((c, i) => (
           <span key={c.path}>
             {i > 0 && <span className={s.sep}>/</span>}
@@ -118,11 +152,19 @@ function PickerPath({ browse: { files, up, go, crumbs } }: { browse: Browse }) {
   );
 }
 
+const EMPTY: Record<Mode["kind"], { title: string; body: string }> = {
+  folder: { title: "No folders inside", body: "This folder has no sub-folders. You can still use it." },
+  stacks: { title: "No stacks here", body: `Open a folder with z-stacks: ${RECOGNISED_FORMATS}` },
+  stack: { title: "No stacks here", body: `Open a folder with z-stacks: ${RECOGNISED_FORMATS}` },
+  run: { title: "No folders here", body: "A results folder holds the run_config.json a run wrote." },
+};
+
+const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", run: "Folders and results" };
+
 /** The folder's listing: loading, failed, empty or the keyboard-driven list. */
 function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOpen: (e: Entry) => void }) {
-  const { folder, files, entries, ticked, tookFocus, up } = browse;
-  const stacksOnly = mode.kind !== "folder";
-  if (files.isError)
+  const { folder, atRoots, pending, files, entries, ticked, tookFocus, canUp, up } = browse;
+  if (!atRoots && files.isError)
     return (
       <div className={s.pad}>
         <Notice tone="error" title="This folder could not be listed">
@@ -130,7 +172,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
         </Notice>
       </div>
     );
-  if (files.isPending)
+  if (pending)
     return (
       <div className={s.skeletons}>
         {[80, 64, 72, 58].map((w) => (
@@ -138,22 +180,17 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
         ))}
       </div>
     );
-  if (entries.length === 0)
-    return (
-      <EmptyState title={stacksOnly ? "No stacks here" : "No folders inside"}>
-        {stacksOnly ? `Open a folder with z-stacks: ${RECOGNISED_FORMATS}` : "This folder has no sub-folders. You can still use it."}
-      </EmptyState>
-    );
+  if (entries.length === 0) return <EmptyState title={EMPTY[mode.kind].title}>{EMPTY[mode.kind].body}</EmptyState>;
   return (
     <FileList
-      key={folder}
+      key={folder ?? ""}
       dense
       singleClickFolders
       entries={entries}
-      label={`Folders${stacksOnly ? " and stacks" : ""} in ${folder ? basename(folder) : ""}`}
+      label={atRoots ? "Folders FluoroStats may read" : `${LIST_WHAT[mode.kind]} in ${folder ? basename(folder) : ""}`}
       isSelected={(e) => ticked.includes(e.path)}
       onOpen={onOpen}
-      onBack={files.data?.parent ? up : undefined}
+      onBack={canUp ? up : undefined}
       autoFocus={tookFocus}
       actions={(e) => (mode.kind === "stacks" && ticked.includes(e.path) ? <Check size={14} strokeWidth={2} className={s.tick} aria-label="Chosen" /> : null)}
     />
@@ -182,6 +219,7 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCa
         </>
       )}
       {mode.kind === "stack" && <span className={s.hint}>Click a stack to choose it.</span>}
+      {mode.kind === "run" && <span className={s.hint}>Click a results folder to open it.</span>}
       <Button variant="ghost" size="sm" onClick={onCancel}>
         Cancel
       </Button>
