@@ -265,21 +265,6 @@ def get_histogram(request: Request, path: str, channel: int = 0) -> Histogram:
     )
 
 
-class Profile(BaseModel):
-    depth_um: list[float]
-    mean: list[float]
-
-
-@router.get("/profile", response_model=Profile)
-def get_profile(request: Request, path: str, channel: int = 0) -> Profile:
-    """Raw mean intensity per z-slice (a quick look before a depth analysis)."""
-    st = request_stack(request, path)
-    vol = st.data[_channel(st, channel)]
-    vz = float(st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[0])
-    means = vol.reshape(vol.shape[0], -1).mean(axis=1, dtype=np.float64)
-    return Profile(depth_um=(np.arange(vol.shape[0]) * vz).tolist(), mean=means.tolist())
-
-
 __all__ = [
     "Stack",
     "StackCache",
