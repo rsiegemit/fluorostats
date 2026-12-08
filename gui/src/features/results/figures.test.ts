@@ -1,5 +1,5 @@
 import type { RunFile } from "@/api/types";
-import { figureCaption, figureTitle, groupFigures, neighbour, safeName, sampleNames } from "./figures";
+import { figureCaption, figureTitle, groupFigures, neighbour, sampleNames } from "./figures";
 
 const f = (name: string, kind: RunFile["kind"] = name.endsWith(".pdf") ? "pdf" : "image"): RunFile => ({
   name,
@@ -53,29 +53,29 @@ describe("captions from sample names", () => {
         { name: "ALMA", stacks: [{ label: "ALMA 1.5 % dextran 2", path: "/b" }, { label: 7 }, null] },
       ],
     },
+    figure_labels: { S1: "S1", ALMA_1_5_dextran_2: "ALMA 1.5 % dextran 2", odd: 3 },
   };
   const names = sampleNames(config);
 
-  it("maps the drivers' file stems back to sample names, naming the condition once", () => {
-    expect(safeName("ALMA 1.5 % dextran 2")).toBe("ALMA_1.5_dextran_2");
-    expect(safeName("%%")).toBe("stack");
+  it("maps the run's figure stems to sample names, naming the condition once", () => {
     expect([...names]).toEqual([
       ["S1", "GelMA S1"],
-      ["ALMA_1.5_dextran_2", "ALMA 1.5 % dextran 2"],
+      ["ALMA_1_5_dextran_2", "ALMA 1.5 % dextran 2"],
     ]);
   });
 
   it("captions per-stack figures with the sample and what they show", () => {
-    expect(figureCaption("figures/ALMA_1.5_dextran_2_qc", "qc", names)).toBe("ALMA 1.5 % dextran 2, quality check");
+    expect(figureCaption("figures/ALMA_1_5_dextran_2_qc", "qc", names)).toBe("ALMA 1.5 % dextran 2, quality check");
     expect(figureCaption("figures/S1_3d", "3d", names)).toBe("GelMA S1, 3D");
     expect(figureCaption("figures/S9_qc", "qc", names)).toBe("S9 qc");
     const groups = groupFigures([f("figures/S1_qc.png"), f("figures/S1_3d.png"), f("fig_depth.png")], names);
     expect(groups.map((g) => g.figures.map((x) => x.title))).toEqual([["GelMA S1, quality check"], ["GelMA S1, 3D"], ["Depth"]]);
   });
 
-  it("returns no names for records without a manifest", () => {
+  it("returns no names for records without figure labels, so figures keep their stems", () => {
     expect(sampleNames(null).size).toBe(0);
     expect(sampleNames({ tool: "quant3d" }).size).toBe(0);
+    expect(sampleNames({ ...config, figure_labels: undefined }).size).toBe(0);
   });
 });
 

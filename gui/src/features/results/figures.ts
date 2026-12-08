@@ -55,30 +55,28 @@ export function figureTitle(stem: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** The file-name stem the batch drivers write for a stack label (domains_figures.safe_name). */
-export function safeName(label: string): string {
-  return label.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "stack";
-}
-
-/** Sample names by file stem, from the manifest recorded in run_config.json:
- * "ALMA_1.5_dextran_2" → "ALMA 1.5 % dextran 2". A label that does not name its
- * condition gets it in front ("S1" in GelMA → "GelMA S1"). */
+/** Sample names by figure file stem, from run_config.json's `figure_labels` (stem → stack
+ * label, as the run named its figures): "ALMA_1.5_dextran_2" → "ALMA 1.5 % dextran 2". A
+ * label that does not name its condition gets it in front ("S1" in GelMA → "GelMA S1").
+ * Runs that did not record `figure_labels` get none: their figures keep their stems. */
 export function sampleNames(config: Record<string, unknown> | null | undefined): Map<string, string> {
   type Loose = { name?: unknown; stacks?: unknown; label?: unknown } | null | undefined;
-  const out = new Map<string, string>();
+  const labels = config?.figure_labels;
+  if (!labels || typeof labels !== "object") return new Map();
   const resolved = config?.resolved as { groups?: unknown } | null | undefined;
   const groups: Loose[] = Array.isArray(resolved?.groups) ? (resolved.groups as Loose[]) : [];
+  const groupOf = new Map<string, string>();
   for (const g of groups) {
-    const group = typeof g?.name === "string" ? g.name : "";
     const stacks: Loose[] = Array.isArray(g?.stacks) ? (g.stacks as Loose[]) : [];
-    for (const st of stacks) {
-      const label = st?.label;
-      if (typeof label !== "string" || !label) continue;
-      const name = !group || label.toLowerCase().includes(group.toLowerCase()) ? label : `${group} ${label}`;
-      out.set(safeName(label), name);
-    }
+    for (const st of stacks) if (typeof st?.label === "string" && typeof g?.name === "string") groupOf.set(st.label, g.name);
   }
-  return out;
+  const named = Object.entries(labels).filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== "");
+  return new Map(
+    named.map(([stem, label]) => {
+      const group = groupOf.get(label) ?? "";
+      return [stem, !group || label.toLowerCase().includes(group.toLowerCase()) ? label : `${group} ${label}`];
+    }),
+  );
 }
 
 const SUFFIX: Record<string, { re: RegExp; what: string }> = {
