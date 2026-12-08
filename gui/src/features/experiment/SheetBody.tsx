@@ -1,0 +1,128 @@
+import { X } from "lucide-react";
+import type { Analysis } from "@/api/types";
+import { Button, IconButton, Notice, Skeleton } from "@/components";
+import { basename } from "@/lib/format";
+import { FolderPicker } from "@/features/library/FolderPicker";
+import { ConditionSheet } from "./ConditionSheet";
+import { FolderInput } from "./FolderInput";
+import type { ManifestKind } from "./manifest";
+import { StartPanel } from "./StartPanel";
+import type { Experiment } from "./useExperiment";
+import type { KindChoice } from "./useExperimentSetup";
+import s from "./ExperimentWorkspace.module.css";
+
+interface SheetBodyProps {
+  ex: Experiment;
+  /** The "fill from a folder" picker is open. */
+  refill: boolean;
+  onRefill: (open: boolean) => void;
+}
+
+/** Under the header: notices about how the experiment came to be, then the folder input,
+    the loading state, the start panel or the conditions. */
+export function SheetBody({ ex, refill, onRefill }: SheetBodyProps) {
+  const { tunedOn, setTunedOn, startError, kindChoice, counts, startFolder, fill, apply, analyses } = ex;
+  return (
+    <div className={s.body}>
+      {tunedOn && <TunedNotice tunedOn={tunedOn} onDismiss={() => setTunedOn(null)} />}
+      {refill && (
+        <div className={s.inset}>
+          <FolderPicker
+            title={counts.conditions ? "Replace the conditions with a folder's sub-folders" : "Fill from a folder"}
+            tall
+            start={startFolder}
+            mode={{
+              kind: "folder",
+              action: "Fill from",
+              onPick: (p) => {
+                onRefill(false);
+                void fill(p);
+              },
+            }}
+            onCancel={() => onRefill(false)}
+          />
+        </div>
+      )}
+      {startError && (
+        <div className={s.inset}>
+          <Notice tone="error" title="Nothing was filled">
+            {startError}
+          </Notice>
+        </div>
+      )}
+      {kindChoice && <KindChoiceNotice choice={kindChoice} analyses={analyses} onChoose={(k) => apply(kindChoice.manifest, kindChoice.path, k)} />}
+      <SheetContent ex={ex} />
+    </div>
+  );
+}
+
+function TunedNotice({ tunedOn, onDismiss }: { tunedOn: string; onDismiss: () => void }) {
+  return (
+    <div className={s.tuned}>
+      <Notice tone="info">Using the settings you tuned on {basename(tunedOn)}.</Notice>
+      <IconButton size="sm" label="Dismiss" icon={<X size={14} strokeWidth={1.75} />} onClick={onDismiss} />
+    </div>
+  );
+}
+
+/** A saved experiment whose settings do not say which analysis it is for. */
+function KindChoiceNotice({ choice, analyses, onChoose }: { choice: KindChoice; analyses: Analysis[]; onChoose: (kind: ManifestKind) => void }) {
+  return (
+    <div className={s.inset}>
+      <Notice tone="info" title={`Which analysis is ${basename(choice.path)} for?`}>
+        Its settings do not say, and it would run as more than one. Choose the analysis to open it with.
+        <span className={s.choiceRow} role="group" aria-label="Open as">
+          {choice.choices.map((k) => (
+            <Button key={k} size="sm" onClick={() => onChoose(k)}>
+              {analyses.find((a) => a.id === k)?.title ?? k}
+            </Button>
+          ))}
+        </span>
+      </Notice>
+    </div>
+  );
+}
+
+/** The folder analysis's input, the loading skeleton, the start panel, or the conditions. */
+function SheetContent({ ex }: { ex: Experiment }) {
+  const { manifestKind, analysis, loading, showSheet } = ex;
+  if (!manifestKind && analysis)
+    return (
+      <FolderInput
+        folder={ex.effectiveInput}
+        onFolder={ex.setInputDir}
+        conditionParam={ex.params.find((p) => p.name === "condition_from")}
+        conditionFrom={String(ex.settings.condition_from ?? "parent")}
+        onConditionFrom={(v) => ex.setSetting("condition_from", v)}
+      />
+    );
+  if (loading) return <LoadingGhost label={loading} />;
+  if (!manifestKind || !showSheet)
+    return (
+      <StartPanel
+        startFolder={ex.startFolder}
+        tunedOn={ex.tunedOn}
+        onFill={(p) => void ex.fill(p)}
+        onEmpty={() => {
+          ex.dispatch({ type: "addCondition" });
+          ex.setStarted(true);
+        }}
+      />
+    );
+  return <ConditionSheet ex={ex} manifestKind={manifestKind} />;
+}
+
+function LoadingGhost({ label }: { label: string }) {
+  return (
+    <div className={s.loading} aria-busy="true" aria-label={label}>
+      <p className={s.loadingText}>{label}</p>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className={s.ghost}>
+          <Skeleton width={160} height={16} />
+          <Skeleton width="70%" height={12} />
+          <Skeleton width="62%" height={12} />
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -1,0 +1,91 @@
+import { useCallback, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
+import { api } from "@/api/client";
+import type { Manifest } from "@/api/types";
+import { useApp } from "@/app/store";
+import { basename, dirname } from "@/lib/format";
+import { fillFromFolder } from "./fillFromFolder";
+import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
+import type { ExperimentSetup } from "./useExperimentSetup";
+
+/** Fill the experiment from a data folder: one condition per sub-folder. */
+export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup) {
+  const setFolderPath = useApp((st) => st.setFolderPath);
+  return useCallback(
+    async (folder: string) => {
+      setLoading(`Reading ${basename(folder)}…`);
+      setStartError(null);
+      try {
+        const out = await fillFromFolder(folder);
+        dispatch({ type: "load", draft: out.draft });
+        setExtras({});
+        setNotes(out.notes);
+        setInputDir(folder);
+        setFolderPath(folder);
+        setStarted(true);
+        if (!out.draft.conditions.length) setStartError(`${basename(folder)} has no stacks in it or in its sub-folders. Choose the folder that holds one sub-folder per condition.`);
+      } catch (e) {
+        setStartError(`Could not read ${basename(folder)}: ${(e as Error).message}`);
+      } finally {
+        setLoading(null);
+      }
+    },
+    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError],
+  );
+}
+
+/** Open a saved experiment (`open`); one that would run as several analyses waits for a pick, which `apply` takes. */
+export function useOpenManifest(setup: ExperimentSetup) {
+  const { dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted, setLoading, setStartError } = setup;
+
+  const apply = useCallback(
+    (manifest: Manifest, path: string, kind: ManifestKind) => {
+      const loaded = loadManifest(manifest, dirname(path), kind);
+      dispatch({ type: "load", draft: loaded.draft });
+      setAnalysisId(loaded.kind);
+      setOverrides((o) => ({ ...o, [loaded.kind]: loaded.settings }));
+      setExtras(loaded.extras);
+      setTitleEdit(loaded.title);
+      setNotes([]);
+      setKindChoice(null);
+      setStarted(true);
+    },
+    [dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted],
+  );
+
+  const open = useCallback(
+    async (path: string) => {
+      setLoading(`Opening ${basename(path)}…`);
+      setStartError(null);
+      setKindChoice(null);
+      try {
+        const { manifest } = await api.loadManifest(path);
+        const found = await resolveKind(manifest, api.validateManifest);
+        if ("kind" in found) apply(manifest, path, found.kind);
+        else setKindChoice({ path, manifest, choices: found.choices });
+      } catch (e) {
+        setStartError(`Could not open ${basename(path)}: ${(e as Error).message}`);
+      } finally {
+        setLoading(null);
+      }
+    },
+    [apply, setLoading, setStartError, setKindChoice],
+  );
+
+  return { apply, open };
+}
+
+/** ?folder= fills from that folder; ?manifest= opens a saved experiment. */
+export function useUrlSource(fill: (folder: string) => Promise<void>, open: (path: string) => Promise<void>) {
+  const [search] = useSearchParams();
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    const key = search.toString();
+    if (handled.current === key) return;
+    handled.current = key;
+    const folder = search.get("folder");
+    const manifest = search.get("manifest");
+    if (manifest) void open(manifest);
+    else if (folder) void fill(folder);
+  }, [search, fill, open]);
+}

@@ -52,22 +52,18 @@ interface FileListProps {
   autoFocus?: boolean;
 }
 
-/** A keyboard-driven list of folder entries: ↑/↓ move, Enter opens, Backspace goes up. */
-export function FileList({ entries, label, isSelected, onOpen, onBack, onType, actions, singleClickFolders, draggable, dense, autoFocus }: FileListProps) {
-  const [cursor, setCursor] = useState(0);
-  const listRef = useRef<HTMLDivElement>(null);
-  const base = useId();
-  const at = Math.min(cursor, Math.max(entries.length - 1, 0));
+interface ListKeys {
+  entries: Entry[];
+  at: number;
+  setCursor: (i: number) => void;
+  onOpen: (e: Entry) => void;
+  onBack?: () => void;
+  onType?: (char: string) => void;
+}
 
-  useEffect(() => {
-    if (autoFocus) listRef.current?.focus({ preventScroll: true });
-  }, [autoFocus]);
-
-  useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${at}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [at]);
-
-  const onKey = (ev: KeyboardEvent<HTMLDivElement>) => {
+/** The list's keys: ↑/↓/Home/End move the cursor, Enter opens, Backspace goes up, a printable key types. */
+function listKeyHandler({ entries, at, setCursor, onOpen, onBack, onType }: ListKeys) {
+  return (ev: KeyboardEvent<HTMLDivElement>) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const e = entries[at];
     if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -87,6 +83,72 @@ export function FileList({ entries, label, isSelected, onOpen, onBack, onType, a
       onType(ev.key);
     }
   };
+}
+
+interface FileRowProps {
+  entry: Entry;
+  id: string;
+  index: number;
+  selected: boolean;
+  isCursor: boolean;
+  onOpen: (e: Entry) => void;
+  onCursor: (i: number) => void;
+  actions?: (e: Entry) => ReactNode;
+  singleClickFolders?: boolean;
+  draggable?: boolean;
+}
+
+function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, actions, singleClickFolders, draggable }: FileRowProps) {
+  const folderish = e.kind === "folder";
+  return (
+    <div
+      id={id}
+      data-index={index}
+      role="option"
+      aria-selected={selected}
+      className={clsx(s.row, isCursor && s.cursor, selected && s.selected)}
+      title={e.reader_missing ? readerHint(e.reader_missing) : e.path}
+      draggable={draggable && isStack(e)}
+      onDragStart={(ev) => {
+        ev.dataTransfer.setData(DRAG_TYPE, e.path);
+        ev.dataTransfer.setData("text/plain", e.path);
+        ev.dataTransfer.effectAllowed = "copy";
+      }}
+      onMouseDown={() => onCursor(index)}
+      onClick={() => {
+        if (!folderish || singleClickFolders) onOpen(e);
+      }}
+      onDoubleClick={() => {
+        if (folderish && !singleClickFolders) onOpen(e);
+      }}
+    >
+      <KindIcon kind={e.kind} />
+      <span className={s.name}>{e.name}</span>
+      {e.reader_missing && (
+        <Badge tone="warn" className={s.badge}>
+          needs {e.reader_missing}
+        </Badge>
+      )}
+      <span className={s.meta}>{e.size != null ? fmtBytes(e.size) : <span className="visually-hidden">{KIND_LABEL[e.kind]}</span>}</span>
+      {actions && <span className={s.actions}>{actions(e)}</span>}
+    </div>
+  );
+}
+
+/** A keyboard-driven list of folder entries: ↑/↓ move, Enter opens, Backspace goes up. */
+export function FileList({ entries, label, isSelected, onOpen, onBack, onType, actions, singleClickFolders, draggable, dense, autoFocus }: FileListProps) {
+  const [cursor, setCursor] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const base = useId();
+  const at = Math.min(cursor, Math.max(entries.length - 1, 0));
+
+  useEffect(() => {
+    if (autoFocus) listRef.current?.focus({ preventScroll: true });
+  }, [autoFocus]);
+
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>(`[data-index="${at}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [at]);
 
   return (
     <div
@@ -96,46 +158,23 @@ export function FileList({ entries, label, isSelected, onOpen, onBack, onType, a
       aria-label={label}
       tabIndex={entries.length ? 0 : -1}
       aria-activedescendant={entries.length ? `${base}-${at}` : undefined}
-      onKeyDown={onKey}
+      onKeyDown={listKeyHandler({ entries, at, setCursor, onOpen, onBack, onType })}
     >
-      {entries.map((e, i) => {
-        const selected = isSelected?.(e) ?? false;
-        const folderish = e.kind === "folder";
-        return (
-          <div
-            key={e.path}
-            id={`${base}-${i}`}
-            data-index={i}
-            role="option"
-            aria-selected={selected}
-            className={clsx(s.row, i === at && s.cursor, selected && s.selected)}
-            title={e.reader_missing ? readerHint(e.reader_missing) : e.path}
-            draggable={draggable && isStack(e)}
-            onDragStart={(ev) => {
-              ev.dataTransfer.setData(DRAG_TYPE, e.path);
-              ev.dataTransfer.setData("text/plain", e.path);
-              ev.dataTransfer.effectAllowed = "copy";
-            }}
-            onMouseDown={() => setCursor(i)}
-            onClick={() => {
-              if (!folderish || singleClickFolders) onOpen(e);
-            }}
-            onDoubleClick={() => {
-              if (folderish && !singleClickFolders) onOpen(e);
-            }}
-          >
-            <KindIcon kind={e.kind} />
-            <span className={s.name}>{e.name}</span>
-            {e.reader_missing && (
-              <Badge tone="warn" className={s.badge}>
-                needs {e.reader_missing}
-              </Badge>
-            )}
-            <span className={s.meta}>{e.size != null ? fmtBytes(e.size) : <span className="visually-hidden">{KIND_LABEL[e.kind]}</span>}</span>
-            {actions && <span className={s.actions}>{actions(e)}</span>}
-          </div>
-        );
-      })}
+      {entries.map((e, i) => (
+        <FileRow
+          key={e.path}
+          entry={e}
+          id={`${base}-${i}`}
+          index={i}
+          selected={isSelected?.(e) ?? false}
+          isCursor={i === at}
+          onOpen={onOpen}
+          onCursor={setCursor}
+          actions={actions}
+          singleClickFolders={singleClickFolders}
+          draggable={draggable}
+        />
+      ))}
     </div>
   );
 }

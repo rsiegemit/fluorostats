@@ -1,0 +1,46 @@
+import { useMemo, useState } from "react";
+import { useMeta } from "@/api/hooks";
+import type { Analysis } from "@/api/types";
+import { useFolderInputs } from "./FolderInput";
+import { dataFolder, joinPath, outputFolderName } from "./naming";
+import { describeRun } from "./runReadiness";
+import { useAnalysisChoice } from "./useAnalysisChoice";
+import { useExperimentManifest } from "./useExperimentManifest";
+import { useExperimentSetup } from "./useExperimentSetup";
+import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
+import { useSubmitRun } from "./useSubmitRun";
+
+/** Everything the Experiment workspace shows and does: the experiment being set up, the
+    analysis chosen for it, whether it can run, and running it. `firstRoot` is where
+    pickers start before any stack has been chosen. */
+export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string | null) {
+  const setup = useExperimentSetup();
+  const fill = useFillFromFolder(setup);
+  const { open, apply } = useOpenManifest(setup);
+  useUrlSource(fill, open);
+  const [outputBase, setOutputBase] = useState<string | null>(null);
+  const { draft, inputDir, titleEdit, extras } = setup;
+
+  const analyses = useMemo(() => catalog ?? [], [catalog]);
+  const choice = useAnalysisChoice(analyses, setup);
+  const { analysis, kind, manifestKind, blanksUsed, settings } = choice;
+  const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
+
+  const firstStack = draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null;
+  const meta = useMeta(manifestKind ? firstStack : null);
+  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder));
+  const effectiveInput = inputDir ?? draft.folder;
+
+  const plan = describeRun({ analysis, manifestKind, blanksUsed, draft, validation: check.validation, mapped: check.mapped, folderInputs, effectiveInput });
+  const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft });
+
+  return {
+    ...setup, ...choice, ...check, ...plan, ...submit,
+    analyses, fill, apply, meta, outputBase, setOutputBase, effectiveInput,
+    outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
+    startFolder: dataFolder(draft) ?? firstRoot,
+    showSheet: !!manifestKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
+  };
+}
+
+export type Experiment = ReturnType<typeof useExperiment>;

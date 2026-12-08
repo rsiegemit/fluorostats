@@ -1,0 +1,19 @@
+import { useMemo } from "react";
+import type { Analysis } from "@/api/types";
+import { defaultValues } from "@/components";
+import { isManifestKind, usesBlanks } from "./manifest";
+import type { ExperimentSetup } from "./useExperimentSetup";
+
+/** The analysis being set up and its settings: the user's overrides over the analysis's defaults. */
+export function useAnalysisChoice(analyses: Analysis[], { analysisId, overrides, setOverrides }: ExperimentSetup) {
+  const analysis = analyses.find((a) => a.id === analysisId) ?? analyses[0];
+  const kind = analysis?.id ?? null;
+  const manifestKind = kind && isManifestKind(kind) ? kind : null;
+  const blanksUsed = kind ? usesBlanks(kind) : true;
+
+  const params = useMemo(() => analysis?.params ?? [], [analysis]);
+  const settings = useMemo(() => ({ ...defaultValues(params), ...(kind ? overrides[kind] : {}) }), [params, overrides, kind]);
+  const setSetting = (name: string, value: unknown) => kind && setOverrides((o) => ({ ...o, [kind]: { ...o[kind], [name]: value } }));
+
+  return { analysis, kind, manifestKind, blanksUsed, params, settings, setSetting };
+}

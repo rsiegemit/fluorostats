@@ -1,0 +1,37 @@
+import { useMemo } from "react";
+import type { Analysis } from "@/api/types";
+import type { SettingValues } from "@/components";
+import { seriesHex } from "./colors";
+import { buildManifest, type ManifestKind } from "./manifest";
+import type { Draft } from "./model";
+import { defaultTitle, shortSuffix } from "./naming";
+import { localProblems, mapProblems } from "./problems";
+import { useValidation } from "./useValidation";
+
+interface ManifestInputs {
+  manifestKind: ManifestKind | null;
+  analysis: Analysis | undefined;
+  settings: SettingValues;
+  draft: Draft;
+  titleEdit: string | null;
+  extras: Record<string, unknown>;
+}
+
+/** The manifest the draft builds, whether the server would run it, and its problems mapped onto conditions. */
+export function useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras }: ManifestInputs) {
+  const today = useMemo(() => new Date(), []);
+  // The preview of the output folder keeps one suffix; each run gets a fresh name.
+  const previewSuffix = useMemo(() => shortSuffix(), []);
+  const title = titleEdit ?? (analysis ? defaultTitle(analysis.title, today) : "");
+  const colors = useMemo(() => seriesHex(), []);
+
+  const manifest = useMemo(
+    () => (manifestKind ? buildManifest({ kind: manifestKind, draft, settings, title, colors, extras }) : null),
+    [manifestKind, draft, settings, title, colors, extras],
+  );
+  const local = useMemo(() => (manifestKind ? localProblems(draft) : []), [manifestKind, draft]);
+  const validation = useValidation(manifestKind, manifest, local);
+  const mapped = useMemo(() => mapProblems(validation.problems, draft), [validation.problems, draft]);
+
+  return { today, previewSuffix, title, manifest, validation, mapped };
+}
