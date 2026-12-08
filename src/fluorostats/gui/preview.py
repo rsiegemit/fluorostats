@@ -239,7 +239,10 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
         id=key,
         seconds=time.perf_counter() - t0,
         scale=body.downsample_xy,
-        summary=clean({**res["row"], "blank_level": blank}),
+        # the large-structure diameter it counted n_domains_large with, for the interface to name
+        summary=clean(
+            {**res["row"], "blank_level": blank, "large_diameter_um": body.large_diameter_um}
+        ),
         table=clean(rows),
         warnings=notes,
     )
