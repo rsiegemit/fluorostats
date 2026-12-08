@@ -1,0 +1,201 @@
+import type { Job, JobStatus } from "@/api/types";
+import {
+  durationSeconds,
+  emptyStream,
+  failureAdvice,
+  fmtWhen,
+  isActive,
+  isFinal,
+  kindLabel,
+  kindRecordLabel,
+  lastEnded,
+  lastRunText,
+  LOG_LIMIT,
+  runsToday,
+  newlyFinished,
+  parseJobEvent,
+  progress,
+  progressText,
+  reduceStream,
+  resultsHref,
+  sortJobs,
+  upsertJob,
+} from "./jobModel";
+
+const job = (patch: Partial<Job> = {}): Job => ({
+  id: "j1",
+  kind: "depth",
+  label: "ALMA dextran",
+  status: "running",
+  created: 1000,
+  started: 1010,
+  finished: null,
+  returncode: null,
+  output_dir: "/out",
+  total: 12,
+  done: 2,
+  error: null,
+  ...patch,
+});
+
+describe("status vocabulary", () => {
+  it("separates active from final states", () => {
+    expect(isActive("queued")).toBe(true);
+    expect(isActive("running")).toBe(true);
+    expect(isFinal("succeeded")).toBe(true);
+    expect(isFinal("interrupted")).toBe(true);
+    expect(isFinal("running")).toBe(false);
+  });
+
+  it("names analyses as the picker does, with the catalog's title first", () => {
+    expect(kindLabel("domains")).toBe("Find rounded structures");
+    expect(kindLabel("depth")).toBe("Dye penetration with depth");
+    expect(kindLabel("quant2d")).toBe("2D coverage");
+    expect(kindLabel("domains", [{ id: "domains", title: "Find round things" }])).toBe("Find round things");
+    expect(kindLabel("depth", [{ id: "domains", title: "Find round things" }])).toBe("Dye penetration with depth");
+    expect(kindLabel("mystery")).toBe("mystery");
+    expect(kindLabel(null)).toBe("Analysis");
+  });
+
+  it("adds the command name only for the record", () => {
+    expect(kindRecordLabel("domains")).toBe("Find rounded structures (fluorostats domains)");
+    expect(kindRecordLabel(null)).toBe("Analysis");
+  });
+});
+
+describe("the last run, when nothing runs", () => {
+  const now = new Date(2026, 11, 8, 12, 0);
+  const at = (h: number, m: number, dayOffset = 0) => new Date(2026, 11, 8 + dayOffset, h, m).getTime() / 1000;
+
+  it("picks the run that ended last, ignoring active ones", () => {
+    const jobs = [
+      job({ id: "old", status: "succeeded", created: at(9, 0), finished: at(9, 30) }),
+      job({ id: "new", status: "failed", created: at(8, 0), finished: at(11, 49) }),
+      job({ id: "live", status: "running", created: at(11, 55) }),
+    ];
+    expect(lastEnded(jobs)?.id).toBe("new");
+    expect(lastEnded([job()])).toBeNull();
+  });
+
+  it("says how and when it ended, in words", () => {
+    expect(lastRunText(job({ status: "succeeded", finished: at(11, 49) }), now)).toBe("Last run finished 11:49");
+    expect(lastRunText(job({ status: "failed", finished: at(14, 2, -1) }), now)).toBe("Last run failed yesterday 14:02");
+    expect(lastRunText(job({ status: "cancelled", finished: at(9, 5, -5) }), now)).toBe("Last run was cancelled 3 Dec 2026, 09:05");
+  });
+
+  it("counts the runs started today", () => {
+    expect(runsToday([job({ created: at(8, 0) }), job({ created: at(11, 0) }), job({ created: at(23, 0, -1) })], now)).toBe(2);
+  });
+});
+
+describe("progress", () => {
+  it("reads done of total", () => {
+    expect(progressText(job())).toBe("2 of 12 stacks");
+    expect(progress(job()).fraction).toBeCloseTo(2 / 12);
+  });
+
+  it("clamps a count that overshoots the total", () => {
+    expect(progress(job({ done: 12, total: 6, status: "succeeded" }))).toEqual({ done: 6, total: 6, fraction: 1 });
+    expect(progressText(job({ done: 12, total: 6, status: "succeeded" }))).toBe("6 of 6 stacks");
+  });
+
+  it("says the run is writing its outputs once every stack is analysed", () => {
+    expect(progressText(job({ done: 6, total: 6 }))).toBe("Writing tables and figures");
+  });
+
+  it("handles jobs without a known total", () => {
+    expect(progress(job({ total: null, done: 3 })).fraction).toBeNull();
+    expect(progressText(job({ total: null, done: 0 }))).toBe("Analysing");
+    expect(progressText(job({ total: null, done: 1 }))).toBe("1 stack analysed");
+    expect(progressText(job({ total: null, done: 0, status: "succeeded" }))).toBe("");
+    expect(progressText(job({ status: "queued" }))).toBe("Waiting to start");
+  });
+
+  it("uses the singular for one stack", () => {
+    expect(progressText(job({ total: 1, done: 0 }))).toBe("0 of 1 stack");
+  });
+});
+
+describe("durations and times", () => {
+  it("runs to now while running and to the end when finished", () => {
+    expect(durationSeconds(job(), 1070)).toBe(60);
+    expect(durationSeconds(job({ finished: 1040 }), 9999)).toBe(30);
+    expect(durationSeconds(job({ started: null }), 1070)).toBeNull();
+  });
+
+  it("formats timestamps relative to today", () => {
+    const now = new Date(2026, 11, 8, 15, 0);
+    const at = (d: Date) => d.getTime() / 1000;
+    expect(fmtWhen(at(new Date(2026, 11, 8, 11, 29)), now)).toBe("Today 11:29");
+    expect(fmtWhen(at(new Date(2026, 11, 7, 9, 5)), now)).toBe("Yesterday 09:05");
+    expect(fmtWhen(at(new Date(2026, 10, 3, 14, 2)), now)).toBe("3 Nov 2026, 14:02");
+    expect(fmtWhen(null, now)).toBe("—");
+  });
+});
+
+describe("job lists", () => {
+  it("sorts newest first and replaces or adds a job", () => {
+    const a = job({ id: "a", created: 1 });
+    const b = job({ id: "b", created: 2 });
+    expect(sortJobs([a, b]).map((j) => j.id)).toEqual(["b", "a"]);
+    expect(upsertJob([a, b], { ...a, status: "succeeded" }).find((j) => j.id === "a")?.status).toBe("succeeded");
+    expect(upsertJob([a], b).map((j) => j.id)).toEqual(["b", "a"]);
+    expect(upsertJob(undefined, a)).toEqual([a]);
+  });
+
+  it("finds jobs that went from active to final", () => {
+    const before = new Map<string, JobStatus>([
+      ["run", "running"],
+      ["q", "queued"],
+      ["old", "succeeded"],
+    ]);
+    const now = [job({ id: "run", status: "succeeded" }), job({ id: "q", status: "running" }), job({ id: "old", status: "succeeded" }), job({ id: "new", status: "failed" })];
+    expect(newlyFinished(before, now).map((j) => j.id)).toEqual(["run"]);
+  });
+
+  it("links to a job's results", () => {
+    expect(resultsHref("2026 a")).toBe("/results?job=2026%20a");
+  });
+});
+
+describe("event stream", () => {
+  it("parses log and job events", () => {
+    expect(parseJobEvent("log", JSON.stringify("  [A/primary] a1\n"))).toEqual({ type: "log", text: "  [A/primary] a1\n" });
+    const j = job({ status: "succeeded" });
+    expect(parseJobEvent("job", JSON.stringify(j))).toEqual({ type: "job", job: j });
+  });
+
+  it("rejects malformed events", () => {
+    expect(parseJobEvent("log", "not json")).toEqual({ type: "invalid" });
+    expect(parseJobEvent("log", "42")).toEqual({ type: "invalid" });
+    expect(parseJobEvent("job", JSON.stringify({ nope: 1 }))).toEqual({ type: "invalid" });
+    expect(parseJobEvent("other", JSON.stringify("x"))).toEqual({ type: "invalid" });
+  });
+
+  it("appends log text and ends on a final state", () => {
+    let s = reduceStream(emptyStream, { type: "log", text: "a\n" });
+    s = reduceStream(s, { type: "log", text: "b\n" });
+    s = reduceStream(s, { type: "job", job: job() });
+    expect(s).toMatchObject({ log: "a\nb\n", ended: false });
+    s = reduceStream(s, { type: "job", job: job({ status: "failed" }) });
+    expect(s.ended).toBe(true);
+    expect(reduceStream(s, { type: "invalid" })).toBe(s);
+  });
+
+  it("keeps only the end of a very long log", () => {
+    const s = reduceStream({ ...emptyStream, log: "x".repeat(LOG_LIMIT) }, { type: "log", text: "END" });
+    expect(s.log.length).toBe(LOG_LIMIT);
+    expect(s.log.endsWith("END")).toBe(true);
+  });
+});
+
+describe("failure advice", () => {
+  it("explains common failures in plain words", () => {
+    expect(failureAdvice({ status: "failed", error: "No volume files found in /x" })).toMatch(/folder that holds the stacks/);
+    expect(failureAdvice({ status: "failed", error: "File not found: a.oib" })).toMatch(/moved, renamed/);
+    expect(failureAdvice({ status: "failed", error: "MemoryError" })).toMatch(/out of memory/);
+    expect(failureAdvice({ status: "failed", error: "boom" })).toMatch(/last lines of the log/);
+    expect(failureAdvice({ status: "cancelled", error: null })).toMatch(/You cancelled/);
+    expect(failureAdvice({ status: "interrupted", error: null })).toMatch(/closed while this ran/);
+  });
+});

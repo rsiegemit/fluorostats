@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import type { Entry } from "@/api/types";
+import { breadcrumbs, filterEntries, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+
+const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
+  name,
+  path: `/data/${name}`,
+  kind,
+  size: kind === "folder" ? null : 10,
+  modified: 0,
+  format: null,
+  reader_missing: null,
+});
+
+describe("sortEntries", () => {
+  it("puts folders and runs first, then natural order", () => {
+    const out = sortEntries([entry("dextran 10.oib"), entry("b", "folder"), entry("dextran 1_2.oib"), entry("dextran 2.oib"), entry("dextran 1.oib"), entry("run", "run"), entry("A", "folder")]);
+    expect(out.map((e) => e.name)).toEqual(["A", "b", "run", "dextran 1.oib", "dextran 1_2.oib", "dextran 2.oib", "dextran 10.oib"]);
+  });
+});
+
+describe("naturalCompare", () => {
+  it("orders decimals, numbers and prefixes the way a lab reads them", () => {
+    const sorted = ["GelMA", "ALMA 1.5%", "ALMA 10%", "ALMA 1%", "ALMA 0.5%"].sort(naturalCompare);
+    expect(sorted).toEqual(["ALMA 0.5%", "ALMA 1%", "ALMA 1.5%", "ALMA 10%", "GelMA"]);
+    expect(["dextran 1_2", "dextran 10", "dextran 2", "Dextran 1"].sort(naturalCompare)).toEqual(["Dextran 1", "dextran 1_2", "dextran 2", "dextran 10"]);
+  });
+});
+
+describe("filterEntries", () => {
+  it("keeps entries containing every word, case-insensitively", () => {
+    const es = [entry("Dextran 1.oib"), entry("control.oib"), entry("dextran 2_2.oib")];
+    expect(filterEntries(es, "DEX 2").map((e) => e.name)).toEqual(["dextran 2_2.oib"]);
+    expect(filterEntries(es, "  ")).toHaveLength(3);
+  });
+});
+
+describe("breadcrumbs", () => {
+  it("starts at the root's own name", () => {
+    expect(breadcrumbs("/Users/me/Downloads/Exp/GelMA", "/Users/me/Downloads")).toEqual([
+      { name: "Downloads", path: "/Users/me/Downloads" },
+      { name: "Exp", path: "/Users/me/Downloads/Exp" },
+      { name: "GelMA", path: "/Users/me/Downloads/Exp/GelMA" },
+    ]);
+  });
+  it("shows just the root at the root", () => {
+    expect(breadcrumbs("/data/", "/data")).toEqual([{ name: "data", path: "/data" }]);
+  });
+});
+
+describe("rootOf", () => {
+  it("finds the longest containing root and not a sibling prefix", () => {
+    expect(rootOf("/a/b/c", ["/a", "/a/b"])).toBe("/a/b");
+    expect(rootOf("/ab/c", ["/a"])).toBeNull();
+  });
+});
+
+describe("readerHint", () => {
+  it("names the formats and the install command", () => {
+    expect(readerHint("oiffile")).toMatch(/Olympus .*pip install oiffile/);
+  });
+});
+
+describe("remembered folder", () => {
+  it("round-trips and survives storage that throws", () => {
+    const store = new Map<string, string>();
+    const s = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    rememberFolder("/data/x", s);
+    expect(recallFolder(s)).toBe("/data/x");
+    const broken = {
+      getItem: (): string | null => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    expect(() => rememberFolder("/y", broken)).not.toThrow();
+    expect(recallFolder(broken)).toBeNull();
+  });
+});

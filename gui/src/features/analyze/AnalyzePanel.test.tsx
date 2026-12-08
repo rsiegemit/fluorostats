@@ -1,0 +1,145 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import type { Analysis, Listing, PreviewOut, StackMeta } from "@/api/types";
+import { useApp } from "@/app/store";
+import { AnalyzePanel } from "./AnalyzePanel";
+import { useAnalyze } from "./analyzeStore";
+
+const { api } = vi.hoisted(() => ({
+  api: {
+    analyses: vi.fn(),
+    meta: vi.fn(),
+    files: vi.fn(),
+    health: vi.fn(),
+    previewDomains: vi.fn(),
+    previewQuant3d: vi.fn(),
+    previewDepth: vi.fn(),
+  },
+}));
+vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
+
+const num = (name: string, def: number) => ({ name, label: name, help: "", kind: "number", default: def, min: 0, max: 10, step: 0.1, unit: null, choices: null, choice_labels: null, advanced: false, invert: false });
+const ANALYSES = [
+  { id: "domains", title: "Find rounded structures", summary: "Count regions.", input: "manifest", needs: "", params: [{ ...num("channel", 0), kind: "channel" }, num("enrich", 1.3)] },
+  { id: "viability", title: "Live/Dead viability", summary: "Live and dead.", input: "manifest", needs: "", params: [num("min_size", 20)] },
+] as unknown as Analysis[];
+const STACK = "/data/ALMA/dextran 1.oib";
+const META: StackMeta = { path: STACK, name: "dextran 1.oib", shape: [1, 24, 96, 96], dtype: "uint16", voxel_size_um: [4.8, 2.5, 2.5], voxel_size_source: "file", channels: [{ index: 0, name: "FITC", display_min: 0, display_max: 1 }], warnings: ["No z calibration in the file."] };
+const LISTING: Listing = {
+  path: "/data/ALMA",
+  parent: "/data",
+  entries: ["control.oib", "dextran 1.oib", "dextran 2.oib"].map((name) => ({ name, path: `/data/ALMA/${name}`, kind: "volume", size: 1, modified: 0, format: "oib", reader_missing: null })),
+};
+const OUT: PreviewOut = {
+  id: "p1",
+  seconds: 2.4,
+  scale: 2,
+  summary: { n_domains: 2, n_domains_untruncated: 2, n_domains_large: 1, median_enrichment: 2.46 },
+  table: [
+    { label: 1, eq_diameter_um: 58, depth_um: 50, z_um: 50.2, enrichment: 2.4, sphericity: 0.92, truncated: false },
+    { label: 2, eq_diameter_um: 31, depth_um: 20, z_um: 96, enrichment: 2.5, sphericity: 0.8, truncated: true },
+  ],
+  warnings: [],
+};
+
+function renderPanel() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Routes>
+          <Route path="/" element={<AnalyzePanel />} />
+          <Route path="/experiment" element={<p>Experiment page</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  api.analyses.mockResolvedValue(ANALYSES);
+  api.meta.mockResolvedValue(META);
+  api.files.mockResolvedValue(LISTING);
+  api.health.mockResolvedValue({ status: "ok", version: "0.9.1" });
+  api.previewDomains.mockResolvedValue(OUT);
+  useApp.setState({ stackPath: null, overlay: null, pendingRun: null, index: { z: 0, y: 0, x: 0 } });
+  useAnalyze.setState({ analysis: null, values: {}, blanks: {} });
+});
+afterEach(() => vi.clearAllMocks());
+
+describe("AnalyzePanel", () => {
+  it("teaches what to do when no stack is open", () => {
+    renderPanel();
+    expect(screen.getByText("Open a stack to analyse it")).toBeInTheDocument();
+  });
+
+  it("previews the chosen analysis with the suggested blank, shows results and draws the overlay", async () => {
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    await waitFor(() => expect(api.previewDomains).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    expect(api.previewDomains.mock.calls[0]![0]).toMatchObject({ path: STACK, blank: "/data/ALMA/control.oib", channel: 0, params: { enrich: 1.3 } });
+    expect(await screen.findByRole("group", { name: "Structures summary" })).toBeInTheDocument();
+    expect(screen.getByText("No z calibration in the file.")).toBeInTheDocument();
+    expect(useApp.getState().overlay).toEqual({ previewId: "p1", analysis: "domains", scale: 2, visible: true, label: "Rounded structures (1.3×)" });
+    expect(screen.getByText(/control\.oib/, { selector: "p" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("row", { name: /Structure 1/ }));
+    expect(useApp.getState().index.z).toBe(10);
+  });
+
+  it("pins the key numbers under the preview status and updates them as a setting moves", async () => {
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    const live = await screen.findByLabelText("Live results");
+    await waitFor(() => expect(within(live).getByText("Structures found").nextSibling).toHaveTextContent("2"));
+
+    api.previewDomains.mockResolvedValue({ ...OUT, id: "p2", summary: { ...OUT.summary, n_domains: 7 } });
+    fireEvent.change(screen.getByRole("slider", { name: "enrich" }), { target: { value: "1.6" } });
+    await waitFor(() => expect(within(live).getByText("Structures found").nextSibling).toHaveTextContent("7"), { timeout: 2000 });
+    expect(api.previewDomains.mock.calls.at(-1)![0]).toMatchObject({ params: { enrich: 1.6 } });
+    expect(useApp.getState().overlay?.label).toBe("Rounded structures (1.6×)");
+  });
+
+  it("keeps the user's overlay visibility and opacity when the same analysis re-previews", async () => {
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    await waitFor(() => expect(useApp.getState().overlay?.previewId).toBe("p1"), { timeout: 2000 });
+    useApp.setState((st) => ({ overlay: st.overlay && { ...st.overlay, visible: false, opacity: 0.4 } }));
+
+    api.previewDomains.mockResolvedValue({ ...OUT, id: "p2" });
+    fireEvent.change(screen.getByRole("slider", { name: "enrich" }), { target: { value: "1.6" } });
+    await waitFor(() => expect(useApp.getState().overlay?.previewId).toBe("p2"), { timeout: 2000 });
+    expect(useApp.getState().overlay).toMatchObject({ visible: false, opacity: 0.4, label: "Rounded structures (1.6×)" });
+  });
+
+  it("says plainly when an analysis has no live preview, and clears the overlay", async () => {
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    await waitFor(() => expect(useApp.getState().overlay).not.toBeNull(), { timeout: 2000 });
+    fireEvent.change(screen.getByRole("combobox", { name: "Analysis" }), { target: { value: "viability" } });
+    expect(screen.getByText("No live preview for this analysis yet")).toBeInTheDocument();
+    expect(useApp.getState().overlay).toBeNull();
+  });
+
+  it("shows the server's error with a fix", async () => {
+    const { ApiError } = await import("@/api/client");
+    api.previewDomains.mockRejectedValue(new ApiError(422, "blank control.oib: channel 0 is out of range"));
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    const alert = await screen.findByRole("alert", {}, { timeout: 2000 });
+    expect(within(alert).getByText(/channel 0 is out of range/)).toBeInTheDocument();
+    expect(within(alert).getByText(/then update the preview/)).toBeInTheDocument();
+  });
+
+  it("hands the settings and blank to Experiment", async () => {
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    await screen.findByRole("combobox", { name: "Analysis" });
+    await waitFor(() => expect(api.files).toHaveBeenCalled());
+    await screen.findByRole("option", { name: "control.oib" });
+    fireEvent.click(screen.getByRole("button", { name: /Run on experiment/ }));
+    expect(useApp.getState().pendingRun).toEqual({ analysis: "domains", settings: { channel: 0, enrich: 1.3, blank: "/data/ALMA/control.oib" }, stackPath: STACK });
+    expect(await screen.findByText("Experiment page")).toBeInTheDocument();
+  });
+});

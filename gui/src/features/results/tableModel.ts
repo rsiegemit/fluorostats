@@ -1,0 +1,84 @@
+// CSV tables: column typing, cell formatting and sorting.
+
+import type { Scalar, Table } from "@/api/types";
+
+export type ColumnType = "number" | "boolean" | "text";
+
+export interface Column {
+  index: number;
+  name: string;
+  type: ColumnType;
+  /** Integers only (counts): shown without decimals. */
+  integer: boolean;
+}
+
+const isBoolText = (v: Scalar) => typeof v === "string" && /^(true|false)$/i.test(v);
+
+/** Each column's type from its non-empty cells (the server parses numbers; NaN is null). */
+export function typeColumns(table: Table): Column[] {
+  return table.columns.map((name, index) => {
+    const values = table.rows.map((r) => r[index] ?? null).filter((v) => v !== null && v !== "");
+    let type: ColumnType = "text";
+    if (values.length > 0 && values.every((v) => typeof v === "number")) type = "number";
+    else if (values.length > 0 && values.every((v) => typeof v === "boolean" || isBoolText(v))) type = "boolean";
+    else if (values.length === 0) type = "number"; // an all-missing column reads as missing numbers
+    const integer = type === "number" && values.every((v) => Number.isInteger(v));
+    return { index, name, type, integer };
+  });
+}
+
+/** One cell for display: numbers at a precision that keeps small values, "—" for missing. */
+export function formatCell(v: Scalar | undefined, column: Pick<Column, "type" | "integer">): string {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "number") {
+    if (!Number.isFinite(v)) return "—";
+    if (column.integer) return v.toLocaleString("en-US", { maximumFractionDigits: 0 });
+    return formatNumber(v);
+  }
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (column.type === "boolean") return /^true$/i.test(v) ? "Yes" : "No";
+  return v;
+}
+
+/** A measured value to about four significant figures; scientific only when tiny or huge. */
+export function formatNumber(v: number): string {
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  if (a < 1e-3 || a >= 1e7) return v.toExponential(2).replace("e+", "e"); // spreadsheet style, 6.70e-5
+  const digits = a >= 1000 ? 1 : a >= 100 ? 2 : a >= 1 ? 3 : Math.min(6, 3 - Math.floor(Math.log10(a)));
+  return v.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+}
+
+export type SortDir = "asc" | "desc";
+export interface Sort {
+  column: number;
+  dir: SortDir;
+}
+
+const rankOf = (v: Scalar | undefined) => (v === null || v === undefined || v === "" ? 1 : 0);
+
+/** Rows sorted by one column; missing values always last; stable. */
+export function sortRows(rows: readonly Scalar[][], sort: Sort | null): Scalar[][] {
+  if (!sort) return [...rows];
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return rows
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => {
+      const x = a.row[sort.column];
+      const y = b.row[sort.column];
+      const missing = rankOf(x) - rankOf(y);
+      if (missing !== 0) return missing;
+      if (rankOf(x) === 1) return a.i - b.i;
+      let c: number;
+      if (typeof x === "number" && typeof y === "number") c = x - y;
+      else c = String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" });
+      return c * sign || a.i - b.i;
+    })
+    .map((r) => r.row);
+}
+
+/** Header click: ascending, then descending, then unsorted. */
+export function nextSort(current: Sort | null, column: number): Sort | null {
+  if (!current || current.column !== column) return { column, dir: "asc" };
+  return current.dir === "asc" ? { column, dir: "desc" } : null;
+}

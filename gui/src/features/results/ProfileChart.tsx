@@ -1,0 +1,159 @@
+import { useState, type PointerEvent } from "react";
+import { scaleLinear } from "d3-scale";
+import { area, line } from "d3-shape";
+import { fmtNumber } from "@/lib/format";
+import { useWidth } from "./hooks";
+import { formatTick, nearestPoints, tickDecimals, type ProfileMeasure, type ProfileSeries } from "./summaryModel";
+import s from "./charts.module.css";
+
+const H = 300;
+const LABEL_W = 104;
+const M = { top: 14, right: 16, bottom: 40, left: 60 };
+
+type Pt = ProfileSeries["points"][number];
+
+const MEASURE: Record<ProfileMeasure, { axis: string }> = {
+  normalized: { axis: "Intensity relative to the surface" },
+  bg_subtracted: { axis: "Background-subtracted intensity" },
+};
+
+/** Group mean ± SEM against depth, one line per condition, with a crosshair read-out. */
+export function ProfileChart({ series, measure }: { series: ProfileSeries[]; measure: ProfileMeasure }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [depth, setDepth] = useState<number | null>(null);
+  const w = Math.max(width, 320);
+  const pts = series.flatMap((sr) => sr.points);
+  if (pts.length === 0) return <p className={s.noData}>The depth profiles have no values to draw.</p>;
+
+  const y = scaleLinear()
+    .domain([Math.min(0, ...pts.map((p) => p.mean - (p.sem ?? 0))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))])
+    .range([H - M.bottom, M.top])
+    .nice();
+  const yTicks = y.ticks(5);
+  const yDecimals = tickDecimals(yTicks);
+  // Direct end labels (up to four conditions), kept only if they do not collide.
+  const ends = series
+    .map((sr) => ({ sr, last: sr.points[sr.points.length - 1] }))
+    .filter((e): e is { sr: ProfileSeries; last: Pt } => !!e.last)
+    .map((e) => ({ ...e, y: y(e.last.mean) }))
+    .sort((a, b) => a.y - b.y);
+  const labelsFit = series.length <= 4 && ends.every((e, i) => i === 0 || e.y - ends[i - 1]!.y >= 14);
+  const right = labelsFit ? LABEL_W : M.right;
+
+  const x = scaleLinear()
+    .domain([0, Math.max(...pts.map((p) => p.depth))])
+    .range([M.left, w - right])
+    .nice();
+  const path = line<Pt>()
+    .x((p) => x(p.depth))
+    .y((p) => y(p.mean));
+  const band = area<Pt>()
+    .x((p) => x(p.depth))
+    .y0((p) => y(p.mean - (p.sem ?? 0)))
+    .y1((p) => y(p.mean + (p.sem ?? 0)));
+
+  const onMove = (e: PointerEvent<SVGRectElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setDepth(x.invert(e.clientX - box.left + M.left));
+  };
+  const read = depth === null ? [] : nearestPoints(series, depth);
+  const at = read.find((r) => r.point)?.point?.depth ?? null;
+  const color = (i: number) => `var(--series-${(i % 8) + 1})`;
+
+  return (
+    <div className={s.profile}>
+      <ul className={s.legend} aria-label="Conditions">
+        {series.map((sr) => (
+          <li key={sr.name}>
+            <span className={s.key} style={{ background: color(sr.series) }} aria-hidden="true" />
+            {sr.name}
+            <span className={s.legendN}>n = {sr.n}</span>
+          </li>
+        ))}
+        <li className={s.legendNote}>Shaded: ± SEM</li>
+      </ul>
+      <div ref={ref} className={s.plot}>
+        <svg
+          width={w}
+          height={H}
+          role="img"
+          aria-label={`${MEASURE[measure].axis} against depth for ${series.map((sr) => sr.name).join(", ")}`}
+        >
+          {yTicks.map((t) => (
+            <g key={`y${t}`}>
+              <line className={s.grid} x1={M.left} x2={w - right} y1={y(t)} y2={y(t)} />
+              <text className={s.tick} x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end">
+                {formatTick(t, "number", yDecimals)}
+              </text>
+            </g>
+          ))}
+          {x.ticks(6).map((t) => (
+            <text key={`x${t}`} className={s.tick} x={x(t)} y={H - M.bottom + 16} textAnchor="middle">
+              {fmtNumber(t)}
+            </text>
+          ))}
+          <line className={s.axis} x1={M.left} x2={w - right} y1={H - M.bottom} y2={H - M.bottom} />
+          <text className={s.axisLabel} x={(M.left + w - right) / 2} y={H - 6} textAnchor="middle">
+            Depth below the surface (µm)
+          </text>
+          <text className={s.axisLabel} transform={`translate(14 ${(M.top + H - M.bottom) / 2}) rotate(-90)`} textAnchor="middle">
+            {MEASURE[measure].axis}
+          </text>
+          {series.map((sr) => (
+            <path key={`b-${sr.name}`} d={band(sr.points) ?? ""} className={s.band} style={{ fill: color(sr.series) }} />
+          ))}
+          {series.map((sr) => (
+            <path key={`l-${sr.name}`} d={path(sr.points) ?? ""} className={s.line} style={{ stroke: color(sr.series) }} />
+          ))}
+          {labelsFit &&
+            ends.map((e) => (
+              <g key={`e-${e.sr.name}`}>
+                <circle className={s.end} cx={x(e.last.depth)} cy={e.y} r={4} style={{ fill: color(e.sr.series) }} />
+                <text className={s.endLabel} x={x(e.last.depth) + 9} y={e.y} dy="0.32em">
+                  {e.sr.name.length > 14 ? `${e.sr.name.slice(0, 13)}…` : e.sr.name}
+                </text>
+              </g>
+            ))}
+          {at !== null && (
+            <g pointerEvents="none">
+              <line className={s.crosshair} x1={x(at)} x2={x(at)} y1={M.top} y2={H - M.bottom} />
+              {read.map(
+                (r) =>
+                  r.point && (
+                    <circle key={r.name} className={s.end} cx={x(r.point.depth)} cy={y(r.point.mean)} r={4} style={{ fill: color(r.series) }} />
+                  ),
+              )}
+            </g>
+          )}
+          <rect
+            className={s.overlay}
+            x={M.left}
+            y={M.top}
+            width={Math.max(0, w - right - M.left)}
+            height={H - M.top - M.bottom}
+            onPointerMove={onMove}
+            onPointerLeave={() => setDepth(null)}
+          />
+        </svg>
+        {at !== null && (
+          <div className={s.tooltip} style={{ left: x(at), top: M.top + 8 }} role="presentation">
+            <strong>{fmtNumber(at)} µm deep</strong>
+            {read.map(
+              (r) =>
+                r.point && (
+                  <span key={r.name} className={s.tipRow}>
+                    <span className={s.key} style={{ background: color(r.series) }} />
+                    <span className={s.tipName}>{r.name}</span>
+                    <span className={s.tipValue}>
+                      {fmtNumber(r.point.mean)}
+                      {r.point.sem !== null ? ` ± ${fmtNumber(r.point.sem)}` : ""}
+                    </span>
+                  </span>
+                ),
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

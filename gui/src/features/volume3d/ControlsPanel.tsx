@@ -1,0 +1,146 @@
+import { ChevronDown, Download, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Button, IconButton, Kbd, Segmented, Slider, Spinner } from "@/components";
+import { DepthRange } from "./DepthRange";
+import type { ViewPreset } from "./geometry";
+import { QUALITIES, QUALITY_LABEL, type Quality } from "./quality";
+import type { RenderMode, SurfaceStyle } from "./renderer";
+import s from "./Volume3D.module.css";
+
+export interface Settings {
+  mode: RenderMode;
+  density: number;
+  quality: Quality;
+  depth: [number, number];
+  surface: SurfaceStyle;
+  surfaceOpacity: number;
+}
+
+interface Props {
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  settings: Settings;
+  onChange: (patch: Partial<Settings>) => void;
+  slices: number;
+  sliceUm: number;
+  /** Why the quality was lowered automatically, if it was. */
+  qualityNote: string | null;
+  /** What the analysis overlay is doing; absent when there is none. */
+  found: { state: "loading" | "ready" | "empty" | "error"; message?: string } | null;
+  onView: (preset: ViewPreset | "reset") => void;
+  onSave: () => void;
+  saving: boolean;
+  canSave: boolean;
+  frameMs: number | null;
+}
+
+const MODES: { value: RenderMode; label: string; title: string }[] = [
+  { value: "mip", label: "Max intensity", title: "Brightest point along each line of sight" },
+  { value: "translucent", label: "Translucent", title: "See-through rendering that keeps depth order" },
+];
+
+/** The 3D view's own settings, docked in the canvas's bottom-right corner. */
+export function ControlsPanel(p: Props) {
+  const { settings: st, onChange } = p;
+  if (!p.open) {
+    return (
+      <button type="button" className={s.panelPill} onClick={() => p.onOpen(true)} aria-expanded={false}>
+        <SlidersHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+        <span>View settings</span>
+      </button>
+    );
+  }
+  return (
+    <section className={s.panel} aria-label="3D view settings">
+      <header className={s.panelHead}>
+        <h3 className={s.panelTitle}>View settings</h3>
+        <IconButton size="sm" label="Hide view settings" icon={<ChevronDown size={14} strokeWidth={1.75} />} onClick={() => p.onOpen(false)} aria-expanded={true} />
+      </header>
+
+      <div className={s.rows}>
+        <div className={s.row}>
+          <span className={s.rowLabel}>Render</span>
+          <Segmented size="sm" label="Rendering" value={st.mode} onChange={(mode) => onChange({ mode })} options={MODES} />
+        </div>
+        {st.mode === "translucent" && (
+          <div className={s.rowStack}>
+            <span className={s.rowLabel}>Density</span>
+            <Slider label="Density" value={st.density} min={0.05} max={1} step={0.05} onChange={(density) => onChange({ density })} ends={["airy", "solid"]} />
+          </div>
+        )}
+        <div className={s.row}>
+          <span className={s.rowLabel}>Quality</span>
+          <Segmented
+            size="sm"
+            label="Quality"
+            value={st.quality}
+            onChange={(quality) => onChange({ quality })}
+            options={QUALITIES.map((q) => ({ value: q, label: QUALITY_LABEL[q] }))}
+          />
+        </div>
+        {p.qualityNote && <p className={s.note}>{p.qualityNote}</p>}
+        <div className={s.rowStack}>
+          <span className={s.rowLabel}>Depth shown</span>
+          <DepthRange value={st.depth} onChange={(depth) => onChange({ depth })} slices={p.slices} stepUm={p.sliceUm} />
+        </div>
+
+        {p.found && (
+          <div className={s.foundBlock}>
+            <div className={s.row}>
+              <span className={s.rowLabel}>
+                <span className={s.foundSwatch} aria-hidden="true" />
+                Found
+              </span>
+              <Segmented
+                size="sm"
+                label="Found structures drawn as"
+                value={st.surface}
+                onChange={(surface) => onChange({ surface })}
+                options={[
+                  { value: "surface", label: "Surface", title: "Solid, lit surfaces" },
+                  { value: "outline", label: "Outline", title: "Glowing outlines that let the stack show through" },
+                ]}
+              />
+            </div>
+            {p.found.state === "ready" && (
+              <div className={s.rowStack}>
+                <span className={s.rowLabel}>Opacity</span>
+                <Slider label="Found opacity" value={st.surfaceOpacity} min={0} max={1} step={0.05} onChange={(surfaceOpacity) => onChange({ surfaceOpacity })} />
+              </div>
+            )}
+            {p.found.state === "loading" && (
+              <p className={s.note}>
+                <Spinner size={12} /> Building the surface…
+              </p>
+            )}
+            {p.found.state === "empty" && <p className={s.note}>The analysis found nothing to draw with these settings.</p>}
+            {p.found.state === "error" && <p className={s.noteError}>{p.found.message}</p>}
+          </div>
+        )}
+      </div>
+
+      <footer className={s.panelFoot}>
+        <div className={s.views} role="group" aria-label="Preset views">
+          <Button size="sm" variant="ghost" onClick={() => p.onView("top")} title="Top view (1)">
+            Top
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => p.onView("side")} title="Side view (2)">
+            Side
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => p.onView("oblique")} title="Oblique view (3)">
+            Oblique
+          </Button>
+          <IconButton size="sm" label="Reset view (R)" icon={<RotateCcw size={14} strokeWidth={1.75} />} onClick={() => p.onView("reset")} />
+        </div>
+        <Button size="sm" icon={<Download size={14} strokeWidth={1.75} />} onClick={p.onSave} loading={p.saving} disabled={!p.canSave}>
+          Save PNG
+        </Button>
+      </footer>
+      <div className={s.hint}>
+        <p>
+          Drag to rotate, <Kbd>Shift</Kbd> drag to pan, scroll to zoom.
+        </p>
+        {p.frameMs !== null && <p className={s.frame}>{Math.round(p.frameMs)} ms per frame</p>}
+      </div>
+    </section>
+  );
+}

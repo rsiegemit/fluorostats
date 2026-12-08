@@ -1,0 +1,107 @@
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-2) var(--space-4);
+}
+.skeletons {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-1);
+}
+.note {
+  padding: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.list {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 7px var(--space-3) 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-1);
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.run:hover {
+  background: var(--surface-hover);
+}
+.run:active {
+  background: var(--surface-active);
+}
+.on,
+.on:hover {
+  background: var(--accent-soft);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.on .meta {
+  color: var(--text-2);
+}
+.bar {
+  margin-top: 4px;
+}
+.sectionHead {
+  margin-top: var(--space-4);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  border-top: 1px solid var(--line-seam);
+}
+.sectionTitle {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+}
+.folderItem {
+  position: relative;
+}
+.folder {
+  padding-right: 32px;
+}
+.folderIcon {
+  flex: none;
+  color: var(--text-3);
+}
+.forget {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  opacity: 0;
+}
+.folderItem:hover .forget,
+.forget:focus-visible {
+  opacity: 1;
+}
+.openRow {
+  padding: var(--space-1) var(--space-1);
+}

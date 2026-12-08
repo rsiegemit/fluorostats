@@ -1,0 +1,193 @@
+import { useState } from "react";
+import { scaleBand, scaleLinear } from "d3-scale";
+import { fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
+import { useWidth } from "./hooks";
+import { formatTick, jitter, tickDecimals, type MetricSpec, type StripGroup } from "./summaryModel";
+import s from "./charts.module.css";
+
+const H = 216;
+const M = { top: 12, right: 12, bottom: 44, left: 56 };
+/** Dot radius (px). */
+const R = 4.5;
+
+export function formatValue(v: number | null, format: MetricSpec["format"], unit?: string): string {
+  if (v === null) return "—";
+  if (format === "percent") return fmtPercent(v);
+  if (format === "fold") return fmtFold(v);
+  const n = fmtNumber(v);
+  return unit ? `${n} ${unit}` : n;
+}
+
+
+interface Hover {
+  x: number;
+  y: number;
+  group: string;
+  label: string;
+  value: number;
+  aux: boolean;
+}
+
+/** One metric across conditions: every sample a dot, the condition mean a short bar. */
+export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: StripGroup[] }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<Hover | null>(null);
+  const w = Math.max(width, 240);
+  const all = groups.flatMap((g) => g.points.map((p) => p.value));
+
+  const lo = Math.min(...all);
+  const hi = Math.max(...all);
+  const pad = (hi - lo || Math.abs(hi) || 1) * 0.12;
+  const y = scaleLinear()
+    .domain([lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad])
+    .range([H - M.bottom, M.top])
+    .nice(5);
+  const ticks = y.ticks(5);
+  const decimals = tickDecimals(ticks, metric.format === "percent" ? 100 : 1);
+  const x = scaleBand<string>()
+    .domain(groups.map((g) => g.name))
+    .range([M.left, w - M.right])
+    .paddingInner(0.2)
+    .paddingOuter(0.1);
+
+  if (all.length === 0) {
+    return (
+      <figure className={s.card}>
+        <ChartTitle metric={metric} />
+        <p className={s.noData}>No sample has a value for this measure.</p>
+      </figure>
+    );
+  }
+
+  const band = x.bandwidth();
+  const maxOffset = Math.max(0, band / 2 - R - 2);
+  const describe = groups
+    .map((g) => `${g.name}: mean ${formatValue(g.mean, metric.format, metric.unit)}, n = ${g.n}`)
+    .join("; ");
+
+  return (
+    <figure className={s.card}>
+      <ChartTitle metric={metric} />
+      <div ref={ref} className={s.plot} onMouseLeave={() => setHover(null)}>
+        <svg width={w} height={H} role="img" aria-label={`${metric.label}. ${describe}`}>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line className={s.grid} x1={M.left} x2={w - M.right} y1={y(t)} y2={y(t)} />
+              <text className={s.tick} x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end">
+                {formatTick(t, metric.format, decimals)}
+              </text>
+            </g>
+          ))}
+          {groups.map((g) => {
+            const cx = (x(g.name) ?? 0) + band / 2;
+            const offsets = jitter(
+              g.points.map((p) => y(p.value)),
+              R,
+              maxOffset,
+            );
+            const spread = Math.max(18, ...offsets.map((o) => Math.abs(o) + R + 6));
+            const color = `var(--series-${(g.series % 8) + 1})`;
+            const name = truncate(g.name, band);
+            return (
+              <g key={g.name}>
+                {g.mean !== null && (
+                  <line className={s.mean} x1={cx - spread} x2={cx + spread} y1={y(g.mean)} y2={y(g.mean)} />
+                )}
+                {g.points.map((p, i) => {
+                  const px = cx + (offsets[i] ?? 0);
+                  const py = y(p.value);
+                  return (
+                    <g key={`${p.label}-${i}`}>
+                      <circle
+                        className={p.aux ? s.dotAux : s.dot}
+                        cx={px}
+                        cy={py}
+                        r={R}
+                        style={p.aux ? { stroke: color } : { fill: color }}
+                      />
+                      <circle
+                        className={s.hit}
+                        cx={px}
+                        cy={py}
+                        r={11}
+                        onMouseEnter={() => setHover({ x: px, y: py, group: g.name, label: p.label, value: p.value, aux: p.aux })}
+                      />
+                    </g>
+                  );
+                })}
+                <circle className={s.swatch} cx={cx - textHalf(name) - 5} cy={H - M.bottom + 17} r={4} style={{ fill: color }} />
+                <text className={s.category} x={cx + 5} y={H - M.bottom + 17} dy="0.32em" textAnchor="middle">
+                  {name}
+                </text>
+                <text className={s.n} x={cx} y={H - M.bottom + 33} dy="0.32em" textAnchor="middle">
+                  {nText(g)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+        {hover && (
+          <div className={s.tooltip} style={{ left: hover.x, top: hover.y }} role="presentation">
+            <strong>{hover.label}</strong>
+            <span>
+              {hover.group}
+              {hover.aux ? ", extra field" : ""}
+            </span>
+            <span className={s.tipValue}>{formatValue(hover.value, metric.format, metric.unit)}</span>
+          </div>
+        )}
+      </div>
+      <table className="visually-hidden">
+        <caption>{metric.label} per sample</caption>
+        <thead>
+          <tr>
+            <th>Condition</th>
+            <th>Sample</th>
+            <th>Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.flatMap((g) =>
+            g.points.map((p, i) => (
+              <tr key={`${g.name}-${i}`}>
+                <td>{g.name}</td>
+                <td>
+                  {p.label}
+                  {p.aux ? " (extra field)" : ""}
+                </td>
+                <td>{formatValue(p.value, metric.format, metric.unit)}</td>
+              </tr>
+            )),
+          )}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
+function ChartTitle({ metric }: { metric: MetricSpec }) {
+  return (
+    <figcaption className={s.caption}>
+      <span className={s.chartTitle}>
+        {metric.label}
+        {metric.unit && metric.format === "number" && <span className={s.unit}> ({metric.unit})</span>}
+      </span>
+      <span className={s.help}>{metric.help}</span>
+    </figcaption>
+  );
+}
+
+function nText(g: StripGroup) {
+  const parts = [`n = ${g.n}`];
+  if (g.nAux) parts.push(`+${g.nAux} extra`);
+  if (g.missing) parts.push(`${g.missing} missing`);
+  return parts.join(", ");
+}
+
+// Rough label metrics for the 12 px UI face (centres the swatch beside the name).
+const CHAR_W = 6.6;
+const truncate = (text: string, band: number) => {
+  const max = Math.max(4, Math.floor((band - 18) / CHAR_W));
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
+const textHalf = (text: string) => (Math.min(text.length, 40) * CHAR_W) / 2;
