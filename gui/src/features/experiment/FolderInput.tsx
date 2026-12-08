@@ -27,9 +27,6 @@ interface FolderInputProps {
     and how samples are grouped into conditions. */
 export function FolderInput({ folder, onFolder, conditionParam, conditionFrom, onConditionFrom }: FolderInputProps) {
   const [picking, setPicking] = useState(!folder);
-  const files = useFiles(folder);
-  const subfolders = (files.data?.entries ?? []).filter((e) => e.kind === "folder").sort((a, b) => naturalCompare(a.name, b.name));
-  const loose = (files.data?.entries ?? []).filter(isInput);
 
   return (
     <div className={s.wrap}>
@@ -61,46 +58,62 @@ export function FolderInput({ folder, onFolder, conditionParam, conditionFrom, o
         />
       )}
 
-      {conditionParam && (
-        <Field label={conditionParam.label} help="Every stack is analysed; this decides how they are grouped for the statistics." htmlFor="condition-from">
-          <Select id="condition-from" value={conditionFrom} onChange={(ev) => onConditionFrom(ev.target.value)}>
-            {(conditionParam.choices ?? []).map((c) => (
-              <option key={c} value={c}>
-                {conditionParam.choice_labels?.[c] ?? c}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      )}
+      {conditionParam && <ConditionFromField param={conditionParam} value={conditionFrom} onChange={onConditionFrom} />}
 
-      {folder &&
-        (files.isError ? (
-          <Notice tone="error" title="This folder could not be listed">
-            {files.error.message}
-          </Notice>
-        ) : files.isPending ? (
-          <div className={s.tree}>
-            {[60, 48, 54].map((w) => (
-              <Skeleton key={w} width={`${w}%`} height={14} />
-            ))}
-          </div>
-        ) : subfolders.length === 0 && loose.length === 0 ? (
-          <EmptyState title="Nothing to analyse here">This folder has no stacks or images. Choose the folder that holds one sub-folder per condition.</EmptyState>
-        ) : (
-          <ul className={s.tree} aria-label={`Contents of ${basename(folder)}`}>
-            {subfolders.map((f, i) => (
-              <SubFolder key={f.path} entry={f} color={conditionFrom === "parent" ? i : null} />
-            ))}
-            {loose.length > 0 && (
-              <li className={s.node}>
-                <span className={s.dot} aria-hidden="true" />
-                <span className={s.nodeName}>Stacks directly in {basename(folder)}</span>
-                <span className={s.count}>{loose.length}</span>
-              </li>
-            )}
-          </ul>
-        ))}
+      {folder && <FolderTree folder={folder} conditionFrom={conditionFrom} />}
     </div>
+  );
+}
+
+function ConditionFromField({ param, value, onChange }: { param: Param; value: string; onChange: (v: string) => void }) {
+  return (
+    <Field label={param.label} help="Every stack is analysed; this decides how they are grouped for the statistics." htmlFor="condition-from">
+      <Select id="condition-from" value={value} onChange={(ev) => onChange(ev.target.value)}>
+        {(param.choices ?? []).map((c) => (
+          <option key={c} value={c}>
+            {param.choice_labels?.[c] ?? c}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+/** The folder's contents as the analysis will read them: a node per condition sub-folder. */
+function FolderTree({ folder, conditionFrom }: { folder: string; conditionFrom: string }) {
+  const files = useFiles(folder);
+  const subfolders = (files.data?.entries ?? []).filter((e) => e.kind === "folder").sort((a, b) => naturalCompare(a.name, b.name));
+  const loose = (files.data?.entries ?? []).filter(isInput);
+
+  if (files.isError)
+    return (
+      <Notice tone="error" title="This folder could not be listed">
+        {files.error.message}
+      </Notice>
+    );
+  if (files.isPending)
+    return (
+      <div className={s.tree}>
+        {[60, 48, 54].map((w) => (
+          <Skeleton key={w} width={`${w}%`} height={14} />
+        ))}
+      </div>
+    );
+  if (subfolders.length === 0 && loose.length === 0)
+    return <EmptyState title="Nothing to analyse here">This folder has no stacks or images. Choose the folder that holds one sub-folder per condition.</EmptyState>;
+  return (
+    <ul className={s.tree} aria-label={`Contents of ${basename(folder)}`}>
+      {subfolders.map((f, i) => (
+        <SubFolder key={f.path} entry={f} color={conditionFrom === "parent" ? i : null} />
+      ))}
+      {loose.length > 0 && (
+        <li className={s.node}>
+          <span className={s.dot} aria-hidden="true" />
+          <span className={s.nodeName}>Stacks directly in {basename(folder)}</span>
+          <span className={s.count}>{loose.length}</span>
+        </li>
+      )}
+    </ul>
   );
 }
 
