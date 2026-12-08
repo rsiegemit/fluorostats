@@ -287,7 +287,7 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
     for grp in m["groups"]:
         gname = grp["name"]
         for st in grp["stacks"]:
-            print(f"  [{gname}] {st['label']}")
+            report.print_stack_line(gname, st["label"])
             r = analyse_stack(Path(st["path"]), cfg)
             rows.append({"group": gname, "stack": st["label"], **r})
     report.mark_output_dir(out, "viability")  # only now: a failed run leaves no new folder

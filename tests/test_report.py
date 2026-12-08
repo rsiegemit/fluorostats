@@ -290,3 +290,10 @@ def test_group_mean_sem_csv_summarises_numeric_columns_per_group(tmp_path):
     ]
     report.write_group_mean_sem_csv(path, [], ["a"], ("group",))
     assert path.read_text().splitlines() == ["group,n,metric,mean,sem"]
+
+
+def test_the_stack_line_is_what_the_gui_counts(capsys):
+    report.print_stack_line("Day 1/aux", "Day1 #2")
+    out = capsys.readouterr().out
+    assert out == "  [Day 1/aux] Day1 #2\n" and report.STACK_LINE.match(out)
+    assert not report.STACK_LINE.match("Outputs written to out/")

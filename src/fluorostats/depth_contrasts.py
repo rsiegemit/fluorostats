@@ -18,6 +18,12 @@ import numpy as np
 from . import stats
 from .depth import window_label, window_title
 
+# The contrasted metrics (contrasts.csv ``metric``): the normalised AUC, one row per
+# window (``auc_per_stack.csv`` ``auc_normalized_<window>``), and the accepted λ fits.
+AUC_METRIC = "auc_normalized"
+LAMBDA_METRIC = "lambda_um"
+CONTRAST_METRICS = (AUC_METRIC, LAMBDA_METRIC)
+
 
 def _auc_by_group(rows, w) -> dict[str, list[float]]:
     """Primary stacks' normalised AUC over window ``w``, by group (in manifest order)."""
@@ -123,13 +129,13 @@ def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
     ``auc_per_stack.csv``); 0 for λ. The console summary prints these same rows;
     `write_contrasts_csv` writes them.
     """
-    auc = [("auc_normalized", window_label(w), _auc_by_group(rows, w)) for w in windows]
+    auc = [(AUC_METRIC, window_label(w), _auc_by_group(rows, w)) for w in windows]
     by_label = {window_label(w): w for w in windows}
     auc_rows = [
         {**c, "n_partial": _n_partial(rows, by_label[c["window"]], (c["group_a"], c["group_b"]))}
         for c in mann_whitney_contrasts(auc, across="windows")
     ]
-    return auc_rows + mann_whitney_contrasts([("lambda_um", "", _lambda_by_group(rows))])
+    return auc_rows + mann_whitney_contrasts([(LAMBDA_METRIC, "", _lambda_by_group(rows))])
 
 
 _CONTRAST_COLUMNS = [
@@ -194,7 +200,7 @@ def print_auc_summary(
 ) -> None:
     """Per-window normalised AUC by group; with two groups, the Mann-Whitney contrasts
     of ``tests`` (preceded by Welch when ``parametric``)."""
-    auc = {c["window"]: c for c in tests if c["metric"] == "auc_normalized"}
+    auc = {c["window"]: c for c in tests if c["metric"] == AUC_METRIC}
     for w in windows:
         by_group = _auc_by_group(rows, w)
         print(f"\n=== AUC {window_title(w)} (normalised) ===")
@@ -233,7 +239,7 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
             f"  {g:8s} n={d['n']}  λ mean={d['mean']:7.2f} µm  SEM={d['sem']:5.2f}  "
             f"values={[round(v, 1) for v in vals]}"
         )
-    lam = [c for c in tests if c["metric"] == "lambda_um"]
+    lam = [c for c in tests if c["metric"] == LAMBDA_METRIC]
     if not lam:
         _print_skipped(len(by_group), " with an accepted λ fit")
         return

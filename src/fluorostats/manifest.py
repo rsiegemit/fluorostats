@@ -253,6 +253,20 @@ _DEPTH_GROUP_FIELDS = ("name", "color", "background", "stacks")
 _DEPTH_STACK_FIELDS = ("label", "path", "role")
 
 
+def channel_problems(channel) -> list[str]:
+    """Problems with a depth or domains manifest's tracer ``channel`` (an index)."""
+    if is_int(channel) and channel >= 0:
+        return []
+    return [f"channel must be a non-negative integer, got {channel!r}"]
+
+
+def surface_problems(surface) -> list[str]:
+    """Problems with a depth or domains manifest's ``surface`` (one of `SURFACE_MODES`)."""
+    if surface in SURFACE_MODES:
+        return []
+    return [f"surface must be one of {SURFACE_MODES}, got {surface!r}"]
+
+
 def check_depth(m: dict) -> list[str]:
     """Problems with a depth manifest (`depth_batch`; defaults already filled), apart
     from group colours, which `depth_batch` checks with matplotlib."""
@@ -261,16 +275,14 @@ def check_depth(m: dict) -> list[str]:
     problems = unknown_keys("manifest", known, _DEPTH_FIELDS)
     if "auc_window_um" in m:
         problems.append("'auc_window_um' was removed; use 'auc_windows_um': [[z0, z1]]")
-    if not is_int(m["channel"]) or m["channel"] < 0:
-        problems.append(f"channel must be a non-negative integer, got {m['channel']!r}")
+    problems += channel_problems(m["channel"])
     reducers = tuple(REDUCERS)
     if m["reducer"] not in reducers:
         problems.append(f"reducer must be one of {reducers}, got {m['reducer']!r}")
     if not is_int(m["n_surface"]) or m["n_surface"] < 1:
         problems.append(f"n_surface must be a positive integer, got {m['n_surface']!r}")
-    if m["surface"] not in SURFACE_MODES:
-        problems.append(f"surface must be one of {SURFACE_MODES}, got {m['surface']!r}")
-    elif m["surface"] == "detect" and m["reducer"] != "mean":
+    problems += surface_problems(m["surface"])
+    if m["surface"] == "detect" and m["reducer"] != "mean":
         problems.append("surface 'detect' supports only reducer 'mean'")
     problems += [
         f"{k} must be true or false, got {m[k]!r}"

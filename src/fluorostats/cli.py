@@ -33,6 +33,10 @@ _overwrite_option = click.option(
     "(default: refuse; an earlier run of the same command is always replaced)",
 )
 
+# The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
+# metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
+QUANT3D_TESTED = tuple(m for m in report.METRICS_3D if m != "n_branches")
+
 
 @click.group()
 def cli():
@@ -169,6 +173,10 @@ def domains_cmd(manifest, output_dir, overwrite):
 def gui_cmd(roots, port, no_browser, workdir):
     """Open the FluoroStats interface in your browser (runs locally only)."""
     try:
+        # exception MOD-3: the gui extra (fastapi, uvicorn) is optional, so the interface
+        # is imported only when this command runs and a missing extra is reported here,
+        # not raised by every command; it also points up to gui, whose catalog reads
+        # this module's click options (the one source of the quant settings).
         from .gui import GuiSettings, serve
     except ImportError as e:
         raise click.ClickException(
@@ -344,12 +352,15 @@ def quant3d(
         files, condition_from, "Processing volumes", measure
     )
 
-    # Every reported metric is plotted except n_branches, as in earlier releases.
-    plotted = [m for m in report.METRICS_3D if m != "n_branches"]
     report.mark_output_dir(output_path, "quant3d")  # before the first table
     if rows:  # no file measured: no tables, and the marker stays (_finish)
         _report_and_plot(
-            rows, output_path, "3d", plotted, no_plots, "3D Confocal Quantification Summary"
+            rows,
+            output_path,
+            "3d",
+            list(QUANT3D_TESTED),
+            no_plots,
+            "3D Confocal Quantification Summary",
         )
     _finish(output_path, config, previous, "quant3d", failures, len(files))
 

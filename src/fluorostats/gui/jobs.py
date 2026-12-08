@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -28,11 +27,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from ..report import STACK_LINE
+
 Kind = Literal["quant3d", "quant2d", "depth", "viability", "domains"]
 Status = Literal["queued", "running", "succeeded", "failed", "cancelled", "interrupted"]
 FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
 MANIFEST_KINDS = ("depth", "viability", "domains")
-_STACK_LINE = re.compile(r"^\s{2}\[[^\]]+\]\s")  # "  [group/role] label" per analysed stack
 KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
 _SIGKILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
 
@@ -280,7 +280,7 @@ class JobManager:
             line = raw.decode("utf-8", errors="replace")
             if line.startswith("Error:"):
                 last_error = line[len("Error:") :].strip()
-            if _STACK_LINE.match(line):
+            if STACK_LINE.match(line):  # report.print_stack_line, once per analysed stack
                 with self._lock:
                     job = self._jobs[job_id]
                     # drivers also print per-stack summaries in this shape after the
