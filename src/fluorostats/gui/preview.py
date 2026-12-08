@@ -30,7 +30,7 @@ from scipy import ndimage as ndi
 from .. import cli_measure, depth_batch, domains_batch
 from ..depth import parse_window, window_label, window_title
 from ..io import READ_ERRORS
-from ..manifest import window_problems
+from ..manifest import depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
 from .catalog import click_defaults
 from .security import confine
@@ -279,9 +279,7 @@ class DepthOut(BaseModel):
 
 @router.post("/depth", response_model=DepthOut)
 def preview_depth(request: Request, body: DepthIn) -> DepthOut:
-    if body.surface == "detect" and body.reducer != "mean":
-        raise HTTPException(422, "surface 'detect' supports only reducer 'mean'")
-    problems = window_problems(body.windows)
+    problems = depth_reducer_problems(body.surface, body.reducer) + window_problems(body.windows)
     if problems:
         raise HTTPException(422, "; ".join(problems))
     st = request_stack(request, body.path)

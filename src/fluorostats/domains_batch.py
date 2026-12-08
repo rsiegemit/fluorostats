@@ -86,11 +86,11 @@ DEFAULTS: dict[str, Any] = {
     "figures": True,
     "output_dir": "domains_out",
 }
-_FIELDS = (
+FIELDS = (
     "title", "channel", "surface", "downsample_xy", "params", "large_diameter_um",
     "figures", "output_dir", "groups",
 )  # fmt: skip
-_GROUP_FIELDS = ("name", "color", "background", "stacks")
+GROUP_FIELDS = ("name", "color", "background", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 _ROLES = ("primary", "aux")
 _NUMBER_PARAMS = (
@@ -122,7 +122,7 @@ def load_manifest(path: Path) -> dict:
 
 def _validate(m: dict) -> None:
     """Check a domains manifest before any image is loaded; raise listing every problem."""
-    problems = unknown_keys("manifest", m, _FIELDS) + not_strings(m, ("title", "output_dir"))
+    problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
     problems += channel_problems(m["channel"]) + surface_problems(m["surface"])
     if not is_int(m["downsample_xy"]) or m["downsample_xy"] < 1:
         problems.append(f"downsample_xy must be a positive integer, got {m['downsample_xy']!r}")
@@ -134,7 +134,7 @@ def _validate(m: dict) -> None:
         problems.append(f"figures must be true or false, got {m['figures']!r}")
     problems += param_problems(m["params"])
     problems += check_groups(
-        m["groups"], roles=_ROLES, group_keys=_GROUP_FIELDS, stack_keys=_STACK_FIELDS
+        m["groups"], roles=_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
     )
     if problems:
         raise ValueError("invalid domains manifest:\n  - " + "\n  - ".join(problems))

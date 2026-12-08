@@ -11,7 +11,7 @@ import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
 import { analyzeRecord } from "./methods";
 import { PreviewHeader } from "./PreviewHeader";
-import { buildPreviewRequest, settingProblems } from "./requests";
+import { buildPreviewRequest } from "./requests";
 import { ResultsSection } from "./ResultsSection";
 import { SettingsSection } from "./SettingsSection";
 import { uniqueWarnings } from "./labels";
@@ -69,8 +69,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
   const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
-  const problems = settingProblems(id, values);
-  const request = blankSettled && problems.length === 0 ? buildPreviewRequest(analysis, values, stackPath, blank) : null;
+  const request = blankSettled ? buildPreviewRequest(analysis, values, stackPath, blank) : null;
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis);
 
   const channels = meta.data?.channels ?? [];
@@ -79,7 +78,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings);
   const error = preview.error ? previewErrorText(preview.error, analysis.params) : null;
-  const paused = problems.length ? "Paused until the settings can run" : !request ? "Waiting for the folder listing" : null;
+  const paused = !request ? "Waiting for the folder listing" : null;
 
   const runOnExperiment = () => {
     setPendingRun({ analysis: id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath });
@@ -92,7 +91,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} />
       </div>
       {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} />}
-      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} problems={problems} />
+      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} />
       <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
       <Section title="Methods">
         <MethodsNote text={methods} />

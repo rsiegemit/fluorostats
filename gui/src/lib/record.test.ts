@@ -154,6 +154,8 @@ describe("settings as the analysis form labels them", () => {
       uses_blank: true,
       previewable: true,
       tested_metrics: ["volume_fraction", "density_per_mm3"],
+      manifest_fields: [],
+      group_fields: [],
       params: [
         param({ name: "channel", label: "Tracer channel", kind: "channel" }),
         param({ name: "surface", label: "Gel surface", kind: "choice", choice_labels: { detect: "Detect automatically" } }),
@@ -171,6 +173,8 @@ describe("settings as the analysis form labels them", () => {
       uses_blank: false,
       previewable: true,
       tested_metrics: [],
+      manifest_fields: [],
+      group_fields: [],
       params: [param({ name: "no_overlays", label: "Save overlay images", kind: "boolean", invert: true })],
     },
   ];
