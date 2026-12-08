@@ -12,7 +12,6 @@ import type {
   Mesh,
   PreviewOut,
   Problems,
-  Profile,
   Roots,
   Run,
   StackMeta,
@@ -91,7 +90,6 @@ export const api = {
 
   meta: (path: string) => get<StackMeta>("/stack/meta", { path }),
   histogram: (path: string, channel: number) => get<Histogram>("/stack/histogram", { path, channel }),
-  profile: (path: string, channel: number) => get<Profile>("/stack/profile", { path, channel }),
   planeUrl: (path: string, channel: number, axis: Axis, index: number) =>
     imageUrl("/stack/plane", { path, channel, axis, index }),
   mipUrl: (path: string, channel: number, axis: Axis) => imageUrl("/stack/mip", { path, channel, axis }),

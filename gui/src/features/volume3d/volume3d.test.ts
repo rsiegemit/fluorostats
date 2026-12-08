@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clipRange, fitDistance, niceStep, physicalExtent, presetDirection, ticks, worldScale, worldSize } from "./geometry";
+import { clipRange, fitDistance, niceStep, physicalExtent, presetDirection, ticks, worldScale } from "./geometry";
 import { adaptQuality, stepsFor, QUALITY_SPEC } from "./quality";
 import { applyWindow, channelWindow, correctAlpha, drawnChannels, sampleAlpha } from "./transfer";
 
@@ -9,12 +9,8 @@ describe("geometry", () => {
     expect(physicalExtent([100, 256, 512], [2, 0.5, 0.5])).toEqual([256, 128, 200]);
   });
 
-  it("keeps true proportions with the longest side 1", () => {
+  it("scales the longest side to 1", () => {
     expect(worldScale([256, 128, 200])).toBeCloseTo(1 / 256);
-    const s = worldSize([256, 128, 200]);
-    expect(s[0]).toBeCloseTo(1);
-    expect(s[1]).toBeCloseTo(0.5);
-    expect(s[2]).toBeCloseTo(200 / 256);
   });
 
   it("picks round tick steps", () => {

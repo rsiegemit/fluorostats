@@ -7,7 +7,6 @@ import {
   isActive,
   isFinal,
   kindLabel,
-  kindRecordLabel,
   lastEnded,
   lastRunText,
   LOG_LIMIT,
@@ -55,11 +54,6 @@ describe("status vocabulary", () => {
     expect(kindLabel("depth", [{ id: "domains", title: "Find round things" }])).toBe("Dye penetration with depth");
     expect(kindLabel("mystery")).toBe("mystery");
     expect(kindLabel(null)).toBe("Analysis");
-  });
-
-  it("adds the command name only for the record", () => {
-    expect(kindRecordLabel("domains")).toBe("Find rounded structures (fluorostats domains)");
-    expect(kindRecordLabel(null)).toBe("Analysis");
   });
 });
 
