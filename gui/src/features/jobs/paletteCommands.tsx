@@ -1,0 +1,115 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { FileStack, FlaskConical, FolderOpen, LayoutGrid, Microscope, Play, Table2 } from "lucide-react";
+import { useJobs } from "@/api/hooks";
+import type { Job } from "@/api/types";
+import { useApp } from "@/app/store";
+import { Badge } from "@/components";
+import { basename, dirname } from "@/lib/format";
+import { fmtWhen, resultsHref, sortJobs, statusLabel, statusTone } from "./jobModel";
+import { readRecent, safeLocalStorage, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
+import { useKindLabel } from "./useKindLabel";
+
+export interface Command extends PaletteItem {
+  icon: ReactNode;
+  run: () => void;
+  keys?: string[];
+  badge?: ReactNode;
+}
+
+const ICON = { size: 15, strokeWidth: 1.75, "aria-hidden": true } as const;
+
+/** Workspace shortcuts: press G, then the letter (when not typing in a field). */
+export const GO = [
+  { key: "e", to: "/", title: "Go to Explore", icon: <Microscope {...ICON} />, keywords: "viewer stack library home" },
+  { key: "x", to: "/experiment", title: "Go to Experiment", icon: <LayoutGrid {...ICON} />, keywords: "conditions batch groups" },
+  { key: "r", to: "/results", title: "Go to Results", icon: <Table2 {...ICON} />, keywords: "runs tables figures outputs" },
+];
+
+type Go = (to: string) => () => void;
+
+const actionCommands = (go: Go): Command[] => [
+  {
+    id: "run",
+    group: "Actions",
+    title: "Run an experiment",
+    detail: "Group stacks by condition, add blanks, run",
+    keywords: "batch analysis start new",
+    icon: <Play {...ICON} />,
+    run: go("/experiment"),
+  },
+  {
+    id: "open-folder",
+    group: "Actions",
+    title: "Open a results folder…",
+    detail: "Read the tables, figures and record of any earlier run",
+    keywords: "results output browse run_config",
+    icon: <FolderOpen {...ICON} />,
+    run: go("/results?browse=1"),
+  },
+  ...GO.map((g) => ({
+    id: `go-${g.key}`,
+    group: "Go to",
+    title: g.title,
+    keywords: g.keywords,
+    icon: g.icon,
+    keys: ["G", g.key.toUpperCase()],
+    run: go(g.to),
+  })),
+];
+
+const stackCommands = (recent: string[], openStack: (path: string) => void, navigate: (to: string) => void): Command[] =>
+  recent.map((path) => ({
+    id: `stack:${path}`,
+    group: "Recent stacks",
+    title: basename(path),
+    detail: dirname(path),
+    icon: <FileStack {...ICON} />,
+    run: () => {
+      openStack(path);
+      navigate("/");
+    },
+  }));
+
+const runCommands = (jobs: Job[], go: Go, kindLabel: (kind: string | null | undefined) => string): Command[] =>
+  sortJobs(jobs)
+    .slice(0, 12)
+    .map((job) => ({
+      id: `job:${job.id}`,
+      group: "Recent runs",
+      title: job.label || kindLabel(job.kind),
+      detail: `${kindLabel(job.kind)}, ${fmtWhen(job.created)}`,
+      keywords: `${statusLabel(job.status)} ${job.kind}`,
+      icon: <FlaskConical {...ICON} />,
+      badge: job.status === "succeeded" ? null : <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>,
+      run: go(resultsHref(job.id)),
+    }));
+
+/** Everything the palette can do: actions, workspaces, recent stacks and recent runs. */
+export function useCommands(): Command[] {
+  const navigate = useNavigate();
+  const recent = useRecentStacks();
+  const openStack = useApp((st) => st.openStack);
+  const { data: jobs } = useJobs();
+  const kindLabel = useKindLabel();
+
+  return useMemo<Command[]>(() => {
+    const go: Go = (to) => () => navigate(to);
+    return [...actionCommands(go), ...stackCommands(recent, openStack, navigate), ...runCommands(jobs ?? [], go, kindLabel)];
+  }, [recent, jobs, navigate, openStack, kindLabel]);
+}
+
+/** Recent stacks, kept in localStorage and updated whenever a stack is opened. */
+function useRecentStacks(): string[] {
+  const stackPath = useApp((st) => st.stackPath);
+  const [recent, setRecent] = useState<string[]>(() => readRecent(safeLocalStorage()));
+  useEffect(() => {
+    if (!stackPath) return;
+    setRecent((list) => {
+      const next = withRecent(list, stackPath);
+      writeRecent(safeLocalStorage(), next);
+      return next;
+    });
+  }, [stackPath]);
+  return recent;
+}
