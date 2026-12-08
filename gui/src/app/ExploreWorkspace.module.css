@@ -1,0 +1,37 @@
+.workspace {
+  display: grid;
+  /* Full dock widths from ~1360 px; below that the docks give way so the stack keeps
+     at least ~half the window (960 px: 208 + 472 + 280). */
+  grid-template-columns:
+    clamp(208px, 20vw, var(--dock-left-w))
+    minmax(0, 1fr)
+    clamp(280px, 25.6vw, var(--dock-right-w));
+  height: 100%;
+}
+.left,
+.right {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface-panel);
+}
+.left {
+  border-right: 1px solid var(--line-seam);
+}
+.right {
+  border-left: 1px solid var(--line-seam);
+}
+.center {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-canvas);
+}
+.inspector {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.inspector[hidden] {
+  display: none;
+}

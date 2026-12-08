@@ -1,0 +1,240 @@
+// Preview results in a biologist's words: which numbers to show, labelled,
+// formatted and explained by the metric dictionary (lib/metrics.ts). Keys are
+// the batch drivers' own column names.
+
+import type { AnalysisId, DepthOut, PreviewOut, Scalar } from "@/api/types";
+import { ANALYSES } from "@/lib/analyses";
+import { asFinite, fmtNumber, fmtPercent } from "@/lib/format";
+import { humanise, metricInfo, metricValue } from "@/lib/metrics";
+
+export interface StatRow {
+  key: string;
+  label: string;
+  value: string;
+  unit?: string;
+  hint?: string;
+}
+
+/** A summary column as a result row, in the metric dictionary's words. */
+export function statRow(column: string, value: Scalar | undefined, analysis: AnalysisId): StatRow {
+  const info = metricInfo(column, analysis);
+  return { key: column, label: info.label, ...metricValue(info, value), hint: info.help };
+}
+
+// ---------------------------------------------------------------- domains
+
+const DOMAIN_STATS = [
+  "n_domains",
+  "n_domains_large",
+  "volume_fraction",
+  "median_eq_diameter_um",
+  "median_sphericity",
+  "median_enrichment",
+  "domain_matrix_ratio",
+  "usable_depth_um",
+  "nn_distance_um",
+] as const;
+
+/** The summary rows of a "Find rounded structures" preview. */
+export function domainStats(summary: Record<string, Scalar>): StatRow[] {
+  const whole = asFinite(summary.n_domains_untruncated);
+  const large = asFinite(summary.large_diameter_um);
+  return DOMAIN_STATS.map((column) => {
+    const row = statRow(column, summary[column], "domains");
+    if (column === "n_domains" && asFinite(summary.n_domains) !== null && whole !== null) {
+      return { ...row, hint: `${fmtNumber(whole, 0)} lie fully inside the stack; the rest touch its edges, so their size is a lower bound.` };
+    }
+    if (column === "n_domains_large" && large !== null) return { ...row, label: `Structures ≥ ${fmtNumber(large)} µm` };
+    return row;
+  });
+}
+
+export interface Structure {
+  label: number;
+  diameter: number | null;
+  depth: number | null;
+  zUm: number | null;
+  enrichment: number | null;
+  sphericity: number | null;
+  truncated: boolean;
+}
+
+/** The per-structure table rows the server sends, typed. */
+export function toStructures(table: Record<string, Scalar>[]): Structure[] {
+  return table.map((r) => ({
+    label: asFinite(r.label) ?? 0,
+    diameter: asFinite(r.eq_diameter_um),
+    depth: asFinite(r.depth_um),
+    zUm: asFinite(r.z_um),
+    enrichment: asFinite(r.enrichment),
+    sphericity: asFinite(r.sphericity),
+    truncated: r.truncated === true,
+  }));
+}
+
+export type StructureSortKey = "diameter" | "depth" | "enrichment" | "sphericity";
+
+/** Sorted copy; missing values always go last. */
+export function sortStructures(rows: Structure[], key: StructureSortKey, descending: boolean): Structure[] {
+  return [...rows].sort((a, b) => {
+    const x = a[key];
+    const y = b[key];
+    if (x === null && y === null) return a.label - b.label;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return descending ? y - x : x - y;
+  });
+}
+
+/** The z slice holding a structure's centre (domains keep the stack's z spacing). */
+export function sliceOf(zUm: number | null, voxelZUm: number, nSlices: number): number | null {
+  if (zUm === null || !(voxelZUm > 0)) return null;
+  return Math.min(Math.max(Math.round(zUm / voxelZUm), 0), Math.max(nSlices - 1, 0));
+}
+
+// ---------------------------------------------------------------- quant3d
+
+/** The quant3d columns shown, in order; skeleton ones only when the skeleton was measured. */
+const QUANT3D: { key: string; skeleton?: boolean }[] = [
+  { key: "volume_fraction" },
+  { key: "n_components" },
+  { key: "largest_component_fraction" },
+  { key: "euler_number" },
+  { key: "total_length_um", skeleton: true },
+  { key: "n_branches", skeleton: true },
+  { key: "n_junction_nodes", skeleton: true },
+  { key: "n_junctions", skeleton: true },
+  { key: "mean_branch_length_um", skeleton: true },
+  { key: "coverage_tile_cv" },
+  { key: "coverage_morans_i" },
+];
+/** Descriptive keys already shown elsewhere (status bar, methods) rather than as results. */
+const QUANT3D_CONTEXT = new Set(["shape", "voxel_size_um", "voxel_size_source", "channel_used"]);
+
+export interface Quant3DView {
+  rows: StatRow[];
+  skeleton: StatRow[];
+  /** Keys this interface does not know yet, shown as they come. */
+  other: StatRow[];
+  channel: string | null;
+}
+
+/** Labelled quant3d metrics; skeleton rows only when the skeleton was measured. */
+export function quant3dView(summary: Record<string, Scalar>): Quant3DView {
+  const known = new Set(QUANT3D.map((q) => q.key));
+  const present = QUANT3D.filter((q) => q.key in summary);
+  const toRow = (q: (typeof QUANT3D)[number]): StatRow => statRow(q.key, summary[q.key], "quant3d");
+  const skeletonMeasured = present.some((q) => q.skeleton && summary[q.key] !== null);
+  const other = Object.entries(summary)
+    .filter(([k]) => !known.has(k) && !QUANT3D_CONTEXT.has(k))
+    .map(([k, v]) => ({ key: k, label: humanise(k), value: typeof v === "number" ? fmtNumber(v) : v === null ? "—" : String(v) }));
+  return {
+    rows: present.filter((q) => !q.skeleton).map(toRow),
+    skeleton: skeletonMeasured ? present.filter((q) => q.skeleton).map(toRow) : [],
+    other,
+    channel: typeof summary.channel_used === "string" ? summary.channel_used : null,
+  };
+}
+
+// ---------------------------------------------------------------- depth
+
+export interface AucRow extends StatRow {
+  /** Set when the window reaches past the stack: what share of it was measured. */
+  caveat?: string;
+}
+
+/** Normalised AUC per window, full depth last, titled by the server, with a caveat for windows longer than the stack. */
+export function aucRows(out: Pick<DepthOut, "auc" | "windows">): AucRow[] {
+  const help = metricInfo("auc_normalized", "depth").help;
+  return [...out.windows]
+    .sort((a, b) => (a.label === "full" ? 1 : b.label === "full" ? -1 : 0))
+    .flatMap(({ label, title }) => {
+      const w = out.auc[label];
+      if (!w) return [];
+      return [
+        {
+          key: label,
+          label: title.charAt(0).toUpperCase() + title.slice(1),
+          value: fmtNumber(w.normalized),
+          unit: "µm",
+          hint: help,
+          caveat:
+            label !== "full" && w.covered_um < w.width_um - 1e-9
+              ? `The stack covers only ${fmtNumber(w.covered_um)} of these ${fmtNumber(w.width_um)} µm, so this area is not comparable with deeper stacks.`
+              : undefined,
+        },
+      ];
+    });
+}
+
+/** λ in words: the value when the fit holds, else why there is none. */
+export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: string | null; explanation: string } {
+  if (fit.fit_ok && fit.lambda_um !== null) {
+    return {
+      value: fmtNumber(fit.lambda_um),
+      explanation: `Depth over which the signal falls to 37 % (1/e). Exponential fit R² = ${fmtNumber(fit.r_squared, 3)}.`,
+    };
+  }
+  if (fit.r_squared !== null) {
+    return {
+      value: null,
+      explanation: `The profile does not fall like a single exponential (R² = ${fmtNumber(fit.r_squared, 3)}; at least ${fmtNumber(r2Threshold, 2)} is needed), so no penetration constant is reported. Use the AUC values instead.`,
+    };
+  }
+  return {
+    value: null,
+    explanation: "The signal does not fall with depth, so no exponential can be fitted. This is usual when the dye has filled the whole gel; use the AUC values instead.",
+  };
+}
+
+const percent = (v: number | null) => fmtPercent(v).replace(" %", "");
+
+/** Surface facts when it was detected; null when depth starts at the first slice. */
+export function surfaceRows(surface: DepthOut["surface"]): StatRow[] | null {
+  if (surface.surface_mode !== "detect") return null;
+  return [
+    {
+      key: "surface_offset_um",
+      label: "Median surface depth in the stack",
+      value: fmtNumber(surface.surface_offset_um),
+      unit: "µm",
+      hint: "How far below the first slice the gel surface lies, median over the field.",
+    },
+    {
+      key: "surface_censored_fraction",
+      label: "Field already inside the gel",
+      value: percent(surface.surface_censored_fraction),
+      unit: "%",
+      hint: "Share of the field where the stack starts at or below the surface, so the true surface was not imaged there.",
+    },
+  ];
+}
+
+// ---------------------------------------------------------------- live readout
+
+/** A depth preview as the per-stack columns a run writes: λ where the fit holds, AUC per window. */
+function depthColumns(out: DepthOut): Record<string, Scalar> {
+  const columns: Record<string, Scalar> = { lambda_um: out.fit.fit_ok ? out.fit.lambda_um : null };
+  for (const w of out.windows) columns[`auc_normalized_${w.label}`] = out.auc[w.label]?.normalized ?? null;
+  return columns;
+}
+
+/**
+ * The few numbers pinned beside the image (the registry's `readout`), so a moving
+ * setting shows its effect at once. A per-window metric shows the first window the
+ * preview computed. Without a result yet the same rows come back with "—".
+ */
+export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null): StatRow[] {
+  const depth = out && "profile" in out ? out : null;
+  const values = depth ? depthColumns(depth) : (out && "summary" in out ? out.summary : {});
+  const first = depth?.windows[0];
+  return ANALYSES[kind].readout.map((column) => {
+    const info = metricInfo(column, kind);
+    if (!info.perWindow) return statRow(column, values[column], kind);
+    const value = first ? values[`${column}_${first.label}`] : null;
+    return { key: column, label: first ? `${info.label}, ${first.title}` : info.label, ...metricValue(info, value), hint: info.help };
+  });
+}
+
+/** Server and stack warnings, each once. */
+export const uniqueWarnings = (...lists: (string[] | undefined)[]) => [...new Set(lists.flatMap((l) => l ?? []))];

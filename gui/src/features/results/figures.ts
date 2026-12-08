@@ -1,0 +1,121 @@
+// Figures of a run folder: PNG/PDF pairs grouped by what they show.
+
+import type { RunFile } from "@/api/types";
+import { fileStem } from "@/lib/format";
+
+export interface Figure {
+  /** Name without extension, relative to the run folder ("figures/GelMA_1_qc"). */
+  stem: string;
+  title: string;
+  /** The PNG shown in the gallery, when there is one. */
+  image: RunFile | null;
+  /** A PDF of the same figure (vector, for the manuscript). */
+  pdf: RunFile | null;
+}
+
+export interface FigureGroup {
+  id: string;
+  title: string;
+  description: string;
+  figures: Figure[];
+}
+
+const GROUPS: { id: string; title: string; description: string; test: (stem: string) => boolean }[] = [
+  {
+    id: "qc",
+    title: "Quality-control overlays",
+    description: "What the analysis found, drawn over slices of each stack. Check these before trusting the numbers.",
+    test: (s) => /(^|[_/-])qc$/i.test(s) || /(^|\/)qc\//i.test(s),
+  },
+  {
+    id: "3d",
+    title: "3D renders",
+    description: "Each stack's detected structures in three dimensions.",
+    test: (s) => /(^|[_/-])3d$/i.test(s) || /(^|\/)render3d\//i.test(s),
+  },
+  {
+    id: "overlay",
+    title: "Segmentation overlays",
+    description: "The segmented structure over each image.",
+    test: (s) => /overlay/i.test(s),
+  },
+  {
+    id: "figures",
+    title: "Summary figures",
+    description: "Publication figures comparing the conditions (PDF versions download as vector graphics).",
+    test: () => true,
+  },
+];
+
+
+/** "figures/GelMA-ALMA_1_2_qc" → "GelMA-ALMA 1 2 qc"; "fig_auc_normalized_0_100um" → "Auc normalized 0 100um". */
+export function figureTitle(stem: string): string {
+  const base = stem.split("/").pop() ?? stem;
+  const words = base.replace(/^fig_/, "").replace(/_/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Sample names by figure file stem, from run_config.json's `figure_labels` (stem → stack
+ * label, as the run named its figures): "ALMA_1.5_dextran_2" → "ALMA 1.5 % dextran 2". A
+ * label that does not name its condition gets it in front ("S1" in GelMA → "GelMA S1").
+ * Runs that did not record `figure_labels` get none: their figures keep their stems. */
+export function sampleNames(config: Record<string, unknown> | null | undefined): Map<string, string> {
+  type Loose = { name?: unknown; stacks?: unknown; label?: unknown } | null | undefined;
+  const labels = config?.figure_labels;
+  if (!labels || typeof labels !== "object") return new Map();
+  const resolved = config?.resolved as { groups?: unknown } | null | undefined;
+  const groups: Loose[] = Array.isArray(resolved?.groups) ? (resolved.groups as Loose[]) : [];
+  const groupOf = new Map<string, string>();
+  for (const g of groups) {
+    const stacks: Loose[] = Array.isArray(g?.stacks) ? (g.stacks as Loose[]) : [];
+    for (const st of stacks) if (typeof st?.label === "string" && typeof g?.name === "string") groupOf.set(st.label, g.name);
+  }
+  const named = Object.entries(labels).filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== "");
+  return new Map(
+    named.map(([stem, label]) => {
+      const group = groupOf.get(label) ?? "";
+      return [stem, !group || label.toLowerCase().includes(group.toLowerCase()) ? label : `${group} ${label}`];
+    }),
+  );
+}
+
+const SUFFIX: Record<string, { re: RegExp; what: string }> = {
+  qc: { re: /[_-]qc$/i, what: "quality check" },
+  "3d": { re: /[_-]3d$/i, what: "3D" },
+};
+
+/** A per-stack figure's caption: the sample's name and what it shows ("GelMA S1, quality check"). */
+export function figureCaption(stem: string, groupId: string, names: ReadonlyMap<string, string>): string {
+  const base = stem.split("/").pop() ?? stem;
+  const suffix = SUFFIX[groupId];
+  const key = suffix ? base.replace(suffix.re, "") : base;
+  const name = names.get(key);
+  if (!name) return figureTitle(stem);
+  return suffix ? `${name}, ${suffix.what}` : name;
+}
+
+/** PNGs and PDFs paired by name, sorted naturally, grouped; empty groups dropped.
+ * `names` (from `sampleNames`) captions per-stack figures with the sample's name. */
+export function groupFigures(files: readonly RunFile[], names: ReadonlyMap<string, string> = new Map()): FigureGroup[] {
+  const byStem = new Map<string, Figure>();
+  for (const f of files) {
+    if (f.kind !== "image" && f.kind !== "pdf") continue;
+    const stem = fileStem(f.name);
+    const fig = byStem.get(stem) ?? { stem, title: figureTitle(stem), image: null, pdf: null };
+    byStem.set(stem, f.kind === "pdf" ? { ...fig, pdf: f } : { ...fig, image: fig.image ?? f });
+  }
+  const all = [...byStem.values()].sort((a, b) => a.stem.localeCompare(b.stem, undefined, { numeric: true }));
+  const taken = new Set<string>();
+  return GROUPS.map((g) => {
+    const figures = all
+      .filter((f) => !taken.has(f.stem) && g.test(f.stem))
+      .map((f) => ({ ...f, title: figureCaption(f.stem, g.id, names) }));
+    figures.forEach((f) => taken.add(f.stem));
+    return { id: g.id, title: g.title, description: g.description, figures };
+  }).filter((g) => g.figures.length > 0);
+}
+
+/** Lightbox navigation over the figures that have an image, wrapping. */
+export function neighbour(count: number, index: number, delta: 1 | -1): number {
+  return count === 0 ? -1 : (index + delta + count) % count;
+}

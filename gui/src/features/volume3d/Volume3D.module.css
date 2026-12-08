@@ -1,0 +1,274 @@
+/* The 3D view: black stage, quiet chrome floating in its corners. */
+
+.host {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-canvas);
+  overflow: hidden;
+}
+.center {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: var(--space-6);
+}
+.center > * {
+  max-width: 440px;
+}
+
+.root {
+  position: absolute;
+  inset: 0;
+}
+.stage {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+}
+.stage:active {
+  cursor: grabbing;
+}
+.stage:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent-line);
+}
+.canvas,
+.labels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.labels {
+  pointer-events: none;
+}
+
+/* Streaming: a hairline that moves along the top edge, plus a plain caption */
+.loading {
+  position: absolute;
+  inset: 0 0 auto 0;
+  pointer-events: none;
+}
+.loadingLine {
+  height: 2px;
+  border-radius: 0;
+}
+.loadingText {
+  display: inline-block;
+  margin: var(--space-2) var(--space-3);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.notices {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: var(--space-2);
+  width: min(460px, calc(100% - 2 * var(--space-4)));
+  background: var(--surface-panel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+}
+
+/* Settings: bottom-right, compact */
+.panelDock {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  justify-content: flex-end;
+  max-height: calc(100% - 2 * var(--space-3));
+}
+.panel {
+  width: 300px;
+  max-height: 100%;
+  overflow-y: auto;
+  background: var(--surface-panel);
+  border: 1px solid var(--line-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float), var(--highlight);
+  cursor: default;
+}
+.panelPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  box-shadow: var(--shadow-pop), var(--highlight);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.panelPill:hover {
+  background: var(--surface-raised);
+  color: var(--text-1);
+}
+.panelPill:active {
+  background: var(--surface-overlay);
+}
+.panelPill:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-bottom: 1px solid var(--line-seam);
+}
+.panelTitle {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  color: var(--text-1);
+}
+.rows {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.rowStack {
+  display: grid;
+  gap: 2px;
+}
+.rowLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: calc(-1 * var(--space-1));
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+.noteError {
+  color: var(--error);
+  font-size: var(--text-xs);
+}
+.foundBlock {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-seam);
+}
+.foundSwatch {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--found);
+}
+.panelFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-1);
+  border-top: 1px solid var(--line-seam);
+}
+.views {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.hint {
+  display: grid;
+  gap: 2px;
+  padding: 0 var(--space-3) var(--space-3);
+  line-height: 1.7;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.frame {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Depth range: a rail, the kept span, two handles */
+.depth {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+.depthValue {
+  min-width: 84px;
+  text-align: right;
+  color: var(--text-1);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.rangeTrack {
+  position: relative;
+  height: 18px;
+  margin: 0 7px;
+  cursor: pointer;
+  touch-action: none;
+}
+.rangeRail,
+.rangeFill {
+  position: absolute;
+  top: 7px;
+  height: 4px;
+  border-radius: 2px;
+}
+.rangeRail {
+  left: -7px;
+  right: -7px;
+  background: var(--line-border);
+}
+.rangeFill {
+  background: var(--accent);
+}
+.rangeFull {
+  background: var(--accent-line);
+}
+.rangeThumb {
+  position: absolute;
+  top: 2px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: var(--radius-pill);
+  background: var(--text-1);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  cursor: grab;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+.rangeThumb:hover {
+  transform: scale(1.1);
+}
+.rangeThumb:active {
+  cursor: grabbing;
+  transform: scale(1.15);
+}
+.rangeThumb:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

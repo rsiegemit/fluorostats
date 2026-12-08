@@ -1,0 +1,95 @@
+// The live preview of the open stack: debounced, one at a time, newest wins.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api } from "@/api/client";
+import type { AnalysisId, DepthOut, PreviewOut } from "@/api/types";
+import { recall, remember } from "@/lib/eta";
+import { createPreviewScheduler } from "./scheduler";
+import { requestKey, type PreviewRequest } from "./requests";
+
+export interface PreviewResult {
+  kind: AnalysisId;
+  out: PreviewOut | DepthOut;
+}
+
+/** A depth profile, rather than what a preview found in the stack (`PreviewOut`). */
+export const isProfile = (out: PreviewOut | DepthOut): out is DepthOut => "profile" in out;
+
+export interface PreviewState {
+  /** Newest successful result (kept, dimmed, while the next one computes). */
+  result: PreviewResult | null;
+  /** The request that produced `result`. */
+  resultRequest: PreviewRequest | null;
+  error: unknown;
+  /** When the running computation started (ms since epoch), or null when idle. */
+  startedAt: number | null;
+  /** How long it is expected to take (s), from earlier previews on this computer; null when unknown. */
+  expected: number | null;
+}
+
+const EMPTY: PreviewState = { result: null, resultRequest: null, error: null, startedAt: null, expected: null };
+
+/** Durations are remembered per analysis and stack, and per analysis for stacks not previewed yet. */
+const timingKeys = (req: PreviewRequest) => [`preview:${req.kind}:${String(req.body.path ?? "")}`, `preview:${req.kind}`];
+const expectedFor = (req: PreviewRequest) => timingKeys(req).map((k) => recall(k)).find((v) => v !== null) ?? null;
+
+const run = (req: PreviewRequest): Promise<PreviewResult> => api.preview(req.kind, req.body).then((out) => ({ kind: req.kind, out }));
+
+/**
+ * Previews `request` ~400 ms after it last changed. `scope` names what results
+ * belong to (stack + analysis): when it changes, old results are dropped.
+ * Returns the state and `update()` to run now.
+ */
+export function usePreview(request: PreviewRequest | null, scope: string, onResult?: (r: PreviewResult, req: PreviewRequest) => void) {
+  const [state, setState] = useState<PreviewState>(EMPTY);
+  const started = useRef(0);
+  const onResultRef = useRef(onResult);
+  useEffect(() => {
+    onResultRef.current = onResult;
+  }, [onResult]);
+
+  const scheduler = useMemo(
+    () =>
+      createPreviewScheduler<PreviewRequest, PreviewResult>({
+        run,
+        onStart: (req) => {
+          started.current = Date.now();
+          setState((s) => ({ ...s, startedAt: started.current, expected: expectedFor(req) }));
+        },
+        onResult: (result, req) => {
+          const took = (Date.now() - started.current) / 1000;
+          for (const k of timingKeys(req)) remember(k, took);
+          setState({ result, resultRequest: req, error: null, startedAt: null, expected: null });
+          onResultRef.current?.(result, req);
+        },
+        onError: (error) => setState((s) => ({ ...s, error, startedAt: null })),
+      }),
+    [],
+  );
+
+  // A new stack or analysis: forget what belonged to the old one.
+  useEffect(() => {
+    scheduler.cancel();
+    setState(EMPTY);
+  }, [scope, scheduler]);
+
+  const key = requestKey(request);
+  const latest = useRef(request);
+  latest.current = request;
+  useEffect(() => {
+    if (latest.current) scheduler.request(latest.current);
+    else {
+      // Nothing to preview any more: a running computation's answer will be
+      // dropped, so stop showing "Computing…" for it.
+      scheduler.cancel();
+      setState((s) => (s.startedAt === null ? s : { ...s, startedAt: null }));
+    }
+  }, [key, scope, scheduler]);
+
+  useEffect(() => () => scheduler.cancel(), [scheduler]);
+
+  const update = () => {
+    if (latest.current) scheduler.request(latest.current, true);
+  };
+  return { ...state, computing: state.startedAt !== null, update };
+}

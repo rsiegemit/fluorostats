@@ -1,0 +1,57 @@
+import { useEffect, useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { Button, ProgressLine } from "@/components";
+import { estimate, fmtRemaining } from "@/lib/eta";
+import { fmtDuration } from "@/lib/format";
+import s from "./AnalyzePanel.module.css";
+
+/** "Computing… 4 s, about 5 s left": the time left from how long previews took before, or "" when unknown. */
+function computingText(elapsed: number, expected: number | null): string {
+  const left = estimate(elapsed, expected).remaining;
+  const tail = left !== null ? `, ${fmtRemaining(left)}` : expected !== null ? ", taking longer than last time" : "";
+  return `Computing… ${Math.floor(elapsed)} s${tail}`;
+}
+
+interface PreviewStatusProps {
+  startedAt: number | null;
+  /** Expected duration (s) from earlier previews; null when unknown. */
+  expected: number | null;
+  seconds: number | null;
+  hasResult: boolean;
+  failed: boolean;
+  onUpdate: () => void;
+  paused?: string | null;
+}
+
+/** One quiet line: what the preview is doing, how long it took or has left, and "Update preview". */
+export function PreviewStatus({ startedAt, expected, seconds, hasResult, failed, onUpdate, paused }: PreviewStatusProps) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (startedAt === null) return;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [startedAt]);
+
+  const elapsed = startedAt === null ? 0 : Math.max(0, (now - startedAt) / 1000);
+  const text =
+    startedAt !== null
+      ? computingText(elapsed, expected)
+      : paused
+        ? paused
+        : failed
+          ? "Preview failed"
+          : hasResult && seconds !== null
+            ? `Preview took ${fmtDuration(seconds)}`
+            : "Updates as you change settings";
+  return (
+    <div className={s.status}>
+      <span className={s.statusText} aria-live="polite">
+        {text}
+      </span>
+      <Button variant="ghost" size="sm" icon={<RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />} onClick={onUpdate} disabled={!!paused}>
+        Update preview
+      </Button>
+      {startedAt !== null && <ProgressLine fraction={estimate(elapsed, expected).fraction} label="Computing the preview" className={s.progress} />}
+    </div>
+  );
+}

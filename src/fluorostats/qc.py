@@ -7,6 +7,11 @@ from pathlib import Path
 import imageio.v3 as iio
 import numpy as np
 
+# What an analysis found: the overlay ink of the GUI previews and the domains figures
+# (`--found` in gui/src/styles/tokens.css), as hex and as 0-255 RGB.
+FOUND_COLOR = "#ff4fc4"
+FOUND_RGB = tuple(int(FOUND_COLOR[i : i + 2], 16) for i in (1, 3, 5))
+
 
 def overlay_3d(
     vol: np.ndarray,

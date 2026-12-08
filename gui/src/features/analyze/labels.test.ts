@@ -1,0 +1,217 @@
+import type { DepthOut, PreviewOut, Scalar } from "@/api/types";
+import { depthChartModel, depthPoints, nearestIndex, surfaceReference } from "./depthGeometry";
+import { aucRows, domainStats, lambdaText, liveReadout, quant3dView, sliceOf, sortStructures, surfaceRows, toStructures, uniqueWarnings } from "./labels";
+
+const found = (summary: Record<string, Scalar>) => ({ summary }) as PreviewOut;
+
+// The shape of a real /preview/domains summary (synthetic droplets).
+const domainsSummary = {
+  usable_depth_um: 110.4,
+  n_domains: 3,
+  n_domains_untruncated: 2,
+  n_domains_large: 2,
+  volume_fraction: 0.0307,
+  median_eq_diameter_um: 57.96,
+  median_sphericity: 0.9266,
+  median_enrichment: 2.4613,
+  domain_matrix_ratio: 2.464,
+  nn_distance_um: 134.54,
+  large_diameter_um: 50,
+};
+
+describe("domainStats", () => {
+  it("labels and formats every summary number the brief asks for", () => {
+    const rows = domainStats(domainsSummary);
+    const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
+    expect(rows.map((r) => r.label)).toEqual([
+      "Structures found",
+      "Structures ≥ 50 µm",
+      "Share of gel volume",
+      "Typical diameter",
+      "Roundness",
+      "Brightness inside vs outside",
+      "Domain/matrix intensity ratio",
+      "Usable depth",
+      "Nearest-neighbour spacing",
+    ]);
+    expect(byKey.n_domains!.value).toBe("3");
+    expect(byKey.n_domains!.hint).toMatch(/^2 lie fully inside/);
+    expect(byKey.volume_fraction).toMatchObject({ value: "3.1", unit: "%" });
+    expect(byKey.median_eq_diameter_um).toMatchObject({ value: "58", unit: "µm" });
+    expect(byKey.median_sphericity!.value).toBe("0.93");
+    expect(byKey.median_enrichment!.value).toBe("2.46×");
+  });
+
+  it("shows missing values as an em dash", () => {
+    const rows = domainStats({ n_domains: 0, nn_distance_um: null });
+    expect(rows.find((r) => r.key === "nn_distance_um")!.value).toBe("—");
+    expect(rows.find((r) => r.key === "n_domains_large")!.label).toBe("Large structures");
+    expect(rows.find((r) => r.key === "median_enrichment")!.value).toBe("—");
+  });
+});
+
+describe("structures", () => {
+  const table = [
+    { label: 1, eq_diameter_um: 40, depth_um: 30, z_um: 50.2, enrichment: 2, sphericity: 0.9, truncated: false },
+    { label: 2, eq_diameter_um: 80, depth_um: null, z_um: 12, enrichment: 1.5, sphericity: 0.8, truncated: true },
+    { label: 3, eq_diameter_um: 60, depth_um: 10, z_um: 1000, enrichment: null, sphericity: 0.95, truncated: false },
+  ];
+  const rows = toStructures(table);
+
+  it("types the server's rows", () => {
+    expect(rows[1]).toEqual({ label: 2, diameter: 80, depth: null, zUm: 12, enrichment: 1.5, sphericity: 0.8, truncated: true });
+  });
+
+  it("sorts either way with missing values last", () => {
+    expect(sortStructures(rows, "diameter", true).map((r) => r.label)).toEqual([2, 3, 1]);
+    expect(sortStructures(rows, "depth", false).map((r) => r.label)).toEqual([3, 1, 2]);
+    expect(sortStructures(rows, "enrichment", true).map((r) => r.label)).toEqual([1, 2, 3]);
+    expect(rows.map((r) => r.label)).toEqual([1, 2, 3]);
+  });
+
+  it("finds the slice of a structure's centre, clamped to the stack", () => {
+    expect(sliceOf(50.2, 4.8, 24)).toBe(10);
+    expect(sliceOf(1000, 4.8, 24)).toBe(23);
+    expect(sliceOf(null, 4.8, 24)).toBeNull();
+    expect(sliceOf(10, 0, 24)).toBeNull();
+  });
+});
+
+describe("quant3dView", () => {
+  const base = {
+    shape: "(1, 24, 96, 96)",
+    voxel_size_um: "(4.8, 2.5, 2.5)",
+    voxel_size_source: "z:file",
+    channel_used: "0 (Ch1)",
+    volume_fraction: 0.0359,
+    n_components: 2,
+    euler_number: 2,
+    largest_component_fraction: 0.505,
+    coverage_tile_cv: 2.818,
+    coverage_morans_i: -0.0509,
+  };
+  const unmeasured = { total_length_um: null, n_branches: null, n_junctions: null, n_junction_nodes: null, mean_branch_length_um: null };
+
+  it("labels known metrics and leaves out the skeleton when it was not measured", () => {
+    const v = quant3dView({ ...base, ...unmeasured });
+    expect(v.rows.map((r) => r.label)).toEqual(["Volume fraction", "Separate pieces", "In the largest piece", "Euler number", "Coverage unevenness", "Coverage clustering"]);
+    expect(v.rows[0]).toMatchObject({ value: "3.6", unit: "%" });
+    expect(v.skeleton).toEqual([]);
+    expect(v.other).toEqual([]);
+    expect(v.channel).toBe("0 (Ch1)");
+  });
+
+  it("shows skeleton metrics when measured and unknown keys under other", () => {
+    const v = quant3dView({ ...base, total_length_um: 1234.5, n_branches: 12, n_junctions: 3, n_junction_nodes: 5, mean_branch_length_um: 20.1, porosity_pct: 4 });
+    expect(v.skeleton.map((r) => r.label)).toEqual(["Network length", "Branches", "Junctions", "Junction-to-junction branches", "Mean branch length"]);
+    expect(v.other).toEqual([{ key: "porosity_pct", label: "Porosity (%)", value: "4" }]);
+  });
+});
+
+const depthOut: DepthOut = {
+  seconds: 1.2,
+  profile: {
+    depth_um: [0, 10, 20, 30],
+    raw_mean: [110, 70, 46, null],
+    bg_subtracted: [100, 60, 36, null],
+    normalized: [1, 0.6, 0.36, null],
+  },
+  auc: {
+    full: { absolute: 1000, normalized: 18.4, covered_um: 30, width_um: 30 },
+    "0_100um": { absolute: 1000, normalized: 18.4, covered_um: 30, width_um: 100 },
+  },
+  fit: { lambda_um: 19.58, I0: 100, r_squared: 0.99, fit_ok: true },
+  surface: { surface_mode: "detect", surface_offset_um: 12.5, surface_censored_fraction: 0.25 },
+  r2_threshold: 0.8,
+  windows: [
+    { label: "0_100um", title: "0–100 µm" },
+    { label: "full", title: "full depth" },
+  ],
+  warnings: [],
+};
+
+describe("depth labels", () => {
+  it("lists AUC windows by the server's titles, full depth last, with a coverage caveat", () => {
+    const rows = aucRows({ ...depthOut, windows: [...depthOut.windows].reverse() });
+    expect(rows.map((r) => r.label)).toEqual(["0–100 µm", "Full depth"]);
+    expect(rows[0]!.caveat).toMatch(/covers only 30 of these 100 µm/);
+    expect(rows[1]!.caveat).toBeUndefined();
+  });
+
+  it("explains λ or why it is missing", () => {
+    expect(lambdaText(depthOut.fit, 0.8).value).toBe("19.6");
+    const poor = lambdaText({ lambda_um: 40, I0: 1, r_squared: 0.42, fit_ok: false }, 0.8);
+    expect(poor.value).toBeNull();
+    expect(poor.explanation).toMatch(/R² = 0.42; at least 0.8 is needed/);
+    expect(lambdaText({ lambda_um: null, I0: null, r_squared: null, fit_ok: false }, 0.8).explanation).toMatch(/does not fall with depth/);
+  });
+
+  it("states surface facts only when the surface was detected", () => {
+    expect(surfaceRows(depthOut.surface)!.map((r) => r.value)).toEqual(["12.5", "25"]);
+    expect(surfaceRows({ surface_mode: "first_slice", surface_offset_um: null, surface_censored_fraction: null })).toBeNull();
+  });
+
+  it("merges warnings once each", () => {
+    expect(uniqueWarnings(["a", "b"], undefined, ["b", "c"])).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("depth chart geometry", () => {
+  it("recovers the surface reference and puts the fit on the normalised axis", () => {
+    expect(surfaceReference(depthOut.profile)).toBeCloseTo(100);
+    const pts = depthPoints(depthOut);
+    expect(pts[0]!.fit).toBeCloseTo(1);
+    expect(pts[2]!.fit).toBeCloseTo(Math.exp(-20 / 19.58));
+    expect(pts[3]!.measured).toBeNull();
+  });
+
+  it("draws no fit when the fit failed", () => {
+    const pts = depthPoints({ ...depthOut, fit: { ...depthOut.fit, fit_ok: false } });
+    expect(pts.every((p) => p.fit === null)).toBe(true);
+    expect(depthChartModel(pts, { width: 300, height: 200, margin: { top: 0, right: 0, bottom: 0, left: 0 } }).fitPath).toBeNull();
+  });
+
+  it("scales depth across the width and intensity up the height, from 0 to at least 1.1", () => {
+    const m = depthChartModel(depthPoints(depthOut), { width: 330, height: 210, margin: { top: 10, right: 0, bottom: 0, left: 30 } });
+    expect(m.x(0)).toBe(30);
+    expect(m.x(30)).toBe(330);
+    expect(m.y.domain()[0]).toBe(0);
+    expect(m.y.domain()[1]).toBeGreaterThanOrEqual(1.1);
+    expect(m.measuredPath.startsWith("M30,")).toBe(true);
+    expect(nearestIndex(m.points, m.x, 140)).toBe(1);
+    expect(nearestIndex([], m.x, 140)).toBe(-1);
+  });
+});
+
+describe("liveReadout", () => {
+  it("pins the four structure numbers for domains", () => {
+    const rows = liveReadout("domains", found(domainsSummary));
+    expect(rows.map((r) => [r.label, r.value, r.unit])).toEqual([
+      ["Structures found", "3", undefined],
+      ["Share of gel volume", "3.1", "%"],
+      ["Typical diameter", "58", "µm"],
+      ["Brightness inside vs outside", "2.46×", undefined],
+    ]);
+  });
+
+  it("keeps the same rows with dashes before the first result", () => {
+    expect(liveReadout("domains", null).map((r) => r.value)).toEqual(["—", "—", "—", "—"]);
+    expect(liveReadout("quant3d", null).map((r) => r.label)).toEqual(["Volume fraction", "Separate pieces"]);
+  });
+
+  it("shows volume fraction and pieces for quant3d", () => {
+    expect(liveReadout("quant3d", found({ volume_fraction: 0.125, n_components: 14 })).map((r) => r.value)).toEqual(["12.5", "14"]);
+  });
+
+  it("shows λ and the first window's area for depth, λ dashed without a fit", () => {
+    expect(liveReadout("depth", depthOut).map((r) => [r.label, r.value])).toEqual([
+      ["Penetration constant λ", "19.6"],
+      ["Normalised AUC, 0–100 µm", "18.4"],
+    ]);
+    expect(liveReadout("depth", null).map((r) => [r.label, r.value])).toEqual([
+      ["Penetration constant λ", "—"],
+      ["Normalised AUC", "—"],
+    ]);
+    expect(liveReadout("depth", { ...depthOut, fit: { ...depthOut.fit, fit_ok: false } })[0]!.value).toBe("—");
+  });
+});

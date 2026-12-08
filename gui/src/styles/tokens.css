@@ -1,0 +1,112 @@
+/* FluoroStats design tokens: the single source for colour, type, space, radius,
+   elevation and motion. Components read only these variables.
+   World: a dark docked microscopy workstation,
+   the category's layout finished above the category. */
+
+:root {
+  /* Surfaces: graphite, lightest on top. The image canvas itself is pure black. */
+  --surface-app: #15171a;
+  --surface-panel: #1c1f23;
+  --surface-raised: #24282d;
+  --surface-overlay: #2b3036;
+  --surface-sunken: #111316;
+  --surface-canvas: #000000;
+  --surface-hover: rgb(255 255 255 / 0.045);
+  --surface-active: rgb(255 255 255 / 0.08);
+
+  /* Lines: hairline seams divide docks; borders frame controls */
+  --line-seam: #2a2f35;
+  --line-border: #363c44;
+  --line-strong: #4a515a;
+
+  /* Text */
+  --text-1: #e8ebef;
+  --text-2: #a2abb5;
+  --text-3: #727b86;
+  --text-on-accent: #071223;
+
+  /* The one accent: primary action, selection, focus */
+  --accent: #5aa2ff;
+  --accent-hover: #78b4ff;
+  --accent-press: #4690f0;
+  --accent-soft: rgb(90 162 255 / 0.14);
+  --accent-line: rgb(90 162 255 / 0.45);
+
+  /* Reserved: what an analysis found. Never used for chrome. */
+  --found: #ff4fc4;
+  --found-soft: rgb(255 79 196 / 0.22);
+
+  /* States */
+  --ok: #46c08c;
+  --ok-soft: rgb(70 192 140 / 0.14);
+  --warn: #e8ad43;
+  --warn-soft: rgb(232 173 67 / 0.14);
+  --error: #f2726f;
+  --error-soft: rgb(242 114 111 / 0.14);
+
+  /* Conditions: Okabe-Ito order, lifted for a dark ground (colour-vision safe) */
+  --series-1: #e69f00;
+  --series-2: #56b4e9;
+  --series-3: #2fbf8f;
+  --series-4: #f0e442;
+  --series-5: #4c8fd6;
+  --series-6: #e2703a;
+  --series-7: #d58bb5;
+  --series-8: #a2abb5;
+
+  /* Type: one self-hosted family; tabular figures for every number */
+  --font: "Geist Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* code and logs only */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 14.5px;
+  --text-xl: 17px;
+  --text-2xl: 21px;
+  --leading: 1.45;
+  --weight-regular: 420;
+  --weight-medium: 520;
+  --weight-strong: 620;
+
+  /* Space: 4 px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Radius: controls small, floating surfaces larger; docks are square */
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  /* Elevation: offset, soft blur, plus a 1 px top highlight */
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.045);
+  --shadow-pop: 0 10px 28px -6px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.35);
+  --shadow-float: 0 18px 48px -12px rgb(0 0 0 / 0.65), 0 4px 12px rgb(0 0 0 / 0.35);
+
+  /* Motion: short, exponential ease-out; reduced motion removes it */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-slow: 260ms;
+
+  /* Layout */
+  --topbar-h: 44px;
+  --statusbar-h: 26px;
+  --dock-left-w: 272px;
+  --dock-right-w: 348px;
+  --focus-ring: 0 0 0 2px var(--surface-app), 0 0 0 4px var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-slow: 0ms;
+  }
+}
