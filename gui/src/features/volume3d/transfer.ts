@@ -1,5 +1,8 @@
 // Transfer functions of the 3D view. The GPU shader (shaders.ts) implements the
-// same formulas; these TypeScript twins document and test them.
+// same formulas; these TypeScript twins document and test them. They stay twins
+// rather than one source: the formulas are a line each, and generating GLSL from
+// TypeScript (or evaluating GLSL strings in tests) would cost more than it saves.
+// Only channelWindow feeds the shader; the rest exist to pin its maths in tests.
 
 import { CHANNEL_COLORS, type ChannelDisplay } from "@/app/store";
 import { hexToRgb } from "@/lib/color";
@@ -11,11 +14,13 @@ export interface Window {
   gamma: number;
 }
 
-/** The window of a channel's display settings (bytes 0–255 → 0–1). */
+/** The window of a channel's display settings (bytes 0–255 → 0–1). An empty or
+    inverted window (max ≤ min) thresholds at max, as the 2D viewer does
+    (viewer/maths.ts displayValue): bytes ≥ max are full brightness, the rest dark. */
 export function channelWindow(ch: Pick<ChannelDisplay, "min" | "max" | "gamma">): Window {
-  const lo = Math.min(Math.max(ch.min, 0), 255) / 255;
   const hi = Math.min(Math.max(ch.max, 0), 255) / 255;
-  return { lo, hi: Math.max(hi, lo + 1 / 255), gamma: ch.gamma > 0 ? ch.gamma : 1 };
+  const lo = Math.min(Math.min(Math.max(ch.min, 0), 255) / 255, hi - 1 / 255);
+  return { lo, hi, gamma: ch.gamma > 0 ? ch.gamma : 1 };
 }
 
 /** Displayed brightness 0–1 of a texture value ``v`` (0–1) under window ``w``. */

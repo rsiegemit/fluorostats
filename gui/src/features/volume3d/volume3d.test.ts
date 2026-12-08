@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clipRange, fitDistance, niceStep, physicalExtent, presetDirection, ticks, worldScale } from "./geometry";
 import { adaptQuality, stepsFor, QUALITY_SPEC } from "./quality";
 import { applyWindow, channelWindow, correctAlpha, drawnChannels, sampleAlpha } from "./transfer";
+import { displayValue } from "@/features/viewer/maths";
 
 describe("geometry", () => {
   it("gives the physical box in x, y, z order from a Z, Y, X grid", () => {
@@ -60,6 +61,13 @@ describe("transfer", () => {
     expect(w.hi).toBeGreaterThan(w.lo);
     expect(w.gamma).toBe(1);
     expect(Number.isFinite(applyWindow(0.5, w))).toBe(true);
+  });
+
+  it("thresholds an empty or inverted window at max, like the 2D viewer", () => {
+    for (const [min, max] of [[100, 100], [150, 100], [0, 0], [255, 255], [51, 204]] as const) {
+      const w = channelWindow({ min, max, gamma: 1 });
+      for (let v = 0; v < 256; v += 1) expect(applyWindow(v / 255, w)).toBeCloseTo(displayValue(v, min, max, 1), 5);
+    }
   });
 
   it("ramps opacity smoothly from clear to the density", () => {
