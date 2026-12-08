@@ -46,7 +46,9 @@ jobs:
     # The web interface: lint, types, unit tests, build, then end-to-end tests of
     # the built UI against the real backend. The Python jobs above do not need
     # Node: without a build the server shows a "not built" page.
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.49 installs browser system libraries by Ubuntu 24.04's
+    # package names, which newer images lack.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: gui
