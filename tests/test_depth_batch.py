@@ -12,7 +12,7 @@ from depth_data import decay_stack, flat_stack
 from fluorostats import depth, depth_batch
 from fluorostats.depth_batch import (
     _common_grid,
-    _load_blank,
+    load_blank,
     write_group_summary_csv,
     aggregate_group,
 )
@@ -182,7 +182,7 @@ def test_run_with_replicate_blanks(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# _load_blank — replicate lengths and dropped non-positive slices are announced
+# load_blank — replicate lengths and dropped non-positive slices are announced
 # ---------------------------------------------------------------------------
 
 _CFG = {"channel": 0, "reducer": "mean"}
@@ -192,7 +192,7 @@ def test_load_blank_announces_replicates_cut_to_the_shortest(tmp_path):
     flat_stack(tmp_path / "b1.tif", value=5.0, n_z=16)
     flat_stack(tmp_path / "b2.tif", value=7.0, n_z=10)
     with pytest.warns(RuntimeWarning, match=r"replicate blanks have \[10, 16\] slices.*first 10"):
-        blank = _load_blank([str(tmp_path / "b1.tif"), str(tmp_path / "b2.tif")], _CFG)
+        blank = load_blank([str(tmp_path / "b1.tif"), str(tmp_path / "b2.tif")], _CFG)
     np.testing.assert_allclose(blank.mean, np.full(10, 6.0))
 
 
@@ -206,7 +206,7 @@ def test_load_blank_announces_dropped_mid_stack_slices(tmp_path):
         match="dropped 4 of 12 slices with mean <= 0 "
         r"\(1 mid-stack, 3 trailing\)",
     ):
-        blank = _load_blank(str(tmp_path / "b.tif"), _CFG)
+        blank = load_blank(str(tmp_path / "b.tif"), _CFG)
     np.testing.assert_array_equal(blank.depth_um, [0, 1, 2, 3, 5, 6, 7, 8])
 
 
@@ -359,6 +359,7 @@ def test_rerun_removes_stale_figures_and_writes_run_config_last(tmp_path, capsys
             assert f"{stem}.{ext} (not produced by this run)" in text
     assert "fig_auc_normalized_0_8um.png (not" not in text  # rewritten, not removed
     assert (out / "fig_auc_normalized_0_8um.png").exists() and (out / "notes.png").exists()
+    assert json.loads((out / "run_config.json").read_text())["channel_names"] == ["Ch1"]
     assert json.loads((out / "run_config.json").read_text())["resolved"]["auc_windows_um"] == [
         [0, 8]
     ]
@@ -463,6 +464,31 @@ def test_out_of_range_channel_names_the_file(tmp_path):
         depth_batch.analyse_stack(s0, None, _cfg(channel=3))
 
 
+@pytest.mark.parametrize("mode", ["first_slice", "detect"])
+def test_analyse_volume_matches_analyse_stack_and_leaves_the_volume(tmp_path, mode):
+    from fluorostats.io import load_volume
+
+    s = tmp_path / "s.tif"
+    z = np.arange(40, dtype=np.float32)[:, None, None]
+    sig = 500.0 * np.exp(-z / 10.0) + 20.0
+    tifffile.imwrite(s, np.ascontiguousarray(np.broadcast_to(sig, (40, 64, 64)), np.float32))
+    blank = depth.intensity_depth_profile(np.full((40, 8, 8), 20.0, np.float32), 1.0)
+    cfg = {**_cfg(surface=mode), "windows": [(0.0, 20.0), depth.parse_window("full")]}
+    with pytest.warns(RuntimeWarning):
+        vol, meta = load_volume(s)
+    before = vol.copy()
+    with pytest.warns(RuntimeWarning):
+        a = depth_batch.analyse_stack(s, blank, cfg)
+    b = depth_batch.analyse_volume(vol, meta, blank, cfg, "s.tif")
+    np.testing.assert_array_equal(vol, before)
+    for k in ("depth_um", "raw_mean", "bg_subtracted", "normalized"):
+        np.testing.assert_array_equal(a[k], b[k])
+    assert a["auc"] == b["auc"] and a["fit"] == b["fit"]
+    assert a["surface_offset_um"] == b["surface_offset_um"]
+    with pytest.raises(ValueError, match="named.tif: channel 2"):
+        depth_batch.analyse_volume(vol, meta, None, _cfg(channel=2), "named.tif")
+
+
 @pytest.mark.parametrize("n_z,fit_offset,need", [(1, False, 2), (2, True, 3)])
 def test_too_few_slices_names_the_file(tmp_path, n_z, fit_offset, need):
     s0 = tmp_path / "s0.tif"
@@ -488,7 +514,7 @@ def test_load_blank_with_no_positive_slice_names_the_blank(tmp_path):
     # "array of sample points is empty" later, naming no file.
     flat_stack(tmp_path / "b.tif", value=-5.0)
     with pytest.raises(ValueError, match="blank b.tif: no slice has a mean > 0"):
-        _load_blank(str(tmp_path / "b.tif"), _CFG)
+        load_blank(str(tmp_path / "b.tif"), _CFG)
 
 
 def test_auc_csv_flags_a_window_the_stack_covers_only_partly(tmp_path):

@@ -1,0 +1,496 @@
+"""GUI jobs (real CLI subprocesses), manifests and results API."""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+import sys
+
+import pandas as pd
+import pytest
+
+pytest.importorskip("fastapi")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from fluorostats.gui import create_app  # noqa: E402
+from fluorostats.gui.jobs import JobManager, count_stacks, option_args  # noqa: E402
+from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
+from fluorostats.gui.settings import GuiSettings  # noqa: E402
+from gui_data import domains_manifest, make_tree  # noqa: E402
+
+SRC = os.path.join(os.path.dirname(__file__), os.pardir, "src")
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", os.path.abspath(SRC))  # subprocesses import this checkout
+    root = tmp_path / "data"
+    root.mkdir()
+    paths = make_tree(root)
+    settings = GuiSettings.create([root], tmp_path / "work")
+    client = TestClient(create_app(settings), base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    return {"root": root, "paths": paths, "client": client, "settings": settings}
+
+
+def test_domains_job_runs_the_cli_and_streams(env):
+    c, p = env["client"], env["paths"]
+    out = env["root"] / "results"
+    r = c.post(
+        "/api/jobs",
+        json={
+            "kind": "domains",
+            "manifest": domains_manifest(p),
+            "output_dir": str(out),
+            "label": "ALMA",
+        },
+    )
+    assert r.status_code == 201, r.text
+    job = r.json()
+    assert job["total"] == 2 and job["label"] == "ALMA"
+    events = c.get(f"/api/jobs/{job['id']}/events", params={"interval": 0.1}).text
+    assert "event: job" in events and '"succeeded"' in events and "event: log" in events
+    final = c.get(f"/api/jobs/{job['id']}").json()
+    assert final["status"] == "succeeded" and final["done"] == 2 and final["returncode"] == 0
+    per = pd.read_csv(out / "domains_per_stack.csv")
+    assert list(per["n_domains"]) == [0, 2]
+    log = c.get(f"/api/jobs/{job['id']}/log").json()
+    assert "Done. Outputs in" in log["text"] and log["offset"] > 0
+    assert (
+        c.get(f"/api/jobs/{job['id']}/log", params={"offset": log["offset"]}).json()["text"] == ""
+    )
+    assert [j["id"] for j in c.get("/api/jobs").json()] == [job["id"]]
+    run = c.get("/api/run", params={"path": str(out)}).json()
+    assert run["tool"] == "domains" and any(
+        f["name"] == "domains_per_stack.csv" for f in run["files"]
+    )
+    # a finished job cannot be cancelled again
+    assert c.post(f"/api/jobs/{job['id']}/cancel").json()["status"] == "succeeded"
+
+
+def test_quant3d_job_and_failures(env):
+    c, root = env["client"], env["root"]
+    params = {
+        "threshold": "otsu",
+        "no_overlays": True,
+        "no_plots": False,
+        "no_skeleton": False,
+        "prune": False,
+        "channel": "",
+    }
+    r = c.post(
+        "/api/jobs", json={"kind": "quant3d", "input_dir": str(root / "B"), "params": params}
+    )
+    assert r.status_code == 201, r.text
+    job = env["client"].app.state.jobs.wait(r.json()["id"], timeout=300)
+    assert job.status == "succeeded", c.get(f"/api/jobs/{job.id}/log").json()["text"]
+    assert (env["settings"].workdir / "jobs" / job.id / "output" / "per_file.csv").exists()
+    (root / "empty").mkdir()
+    bad = c.post("/api/jobs", json={"kind": "quant3d", "input_dir": str(root / "empty")}).json()
+    failed = env["client"].app.state.jobs.wait(bad["id"], timeout=120)
+    assert failed.status == "failed" and "No volume files" in failed.error
+    log = c.get(f"/api/jobs/{failed.id}/log").json()["text"]
+    assert "-c quant3d" not in log  # the CLI names itself, not the interpreter flag
+    assert c.post("/api/jobs", json={"kind": "quant3d"}).status_code == 400
+    assert (
+        c.post("/api/jobs", json={"kind": "quant3d", "input_dir": env["paths"]["a1"]}).status_code
+        == 404
+    )
+    assert c.post("/api/jobs", json={"kind": "depth"}).status_code == 400
+    invalid = c.post(
+        "/api/jobs", json={"kind": "domains", "manifest": {"groups": [], "surface": "x"}}
+    )
+    assert invalid.status_code == 422
+    assert c.get("/api/jobs/nope").status_code == 404
+
+
+def test_option_args_maps_gui_switches_to_cli_flags():
+    args = option_args(
+        "quant3d",
+        {
+            "no_overlays": True,
+            "no_skeleton": False,
+            "prune": True,
+            "threshold": "li",
+            "channel": None,
+            "overwrite": True,
+        },
+    )
+    assert args == [
+        "--threshold",
+        "li",
+        "--no-skeleton",
+        "--prune",
+    ]  # "Save overlays" on: no --no-overlays
+    assert option_args("quant3d", {"prune": False, "no_overlays": False}) == [
+        "--no-overlays",
+        "--no-prune",
+    ]
+    assert option_args("quant2d", {"auto_crop": False}) == ["--no-auto-crop"]
+    assert count_stacks("quant3d", {}) is None
+
+
+@pytest.fixture
+def sleeper(tmp_path):
+    """A stand-in "python" that ignores its arguments and runs for a long time."""
+    exe = tmp_path / "slow"
+    exe.write_text("#!/bin/sh\necho started\nexec sleep 30\n")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    return str(exe)
+
+
+def test_queue_cancel_and_restart_recovery(tmp_path, sleeper):
+    jm = JobManager(tmp_path / "w", max_jobs=1, python=sleeper)
+    spec = {"input_dir": str(tmp_path)}
+    a = jm.submit("quant3d", spec, None, "a")
+    b = jm.submit("quant3d", spec, None, "b")
+    assert jm.get(a.id).status == "running" and jm.get(b.id).status == "queued"
+    assert jm.cancel(b.id).status == "cancelled"  # queued: never started
+    assert jm.cancel(a.id).status == "cancelled"
+    done = jm.wait(a.id, timeout=20)
+    assert done.status == "cancelled" and done.returncode != 0
+    assert jm.cancel("nope") is None and jm.log("nope") == ("", 0)
+    with pytest.raises(TimeoutError):
+        c = jm.submit("quant3d", spec, None, "c")
+        jm.wait(c.id, timeout=0.2)
+    jm.cancel(c.id)
+    jm.wait(c.id, timeout=20)
+    # a server restart finds a job still marked running: it is reported interrupted
+    stale = jm.dir(a.id) / "job.json"
+    stale.write_text(jm.get(a.id).model_copy(update={"status": "running"}).model_dump_json())
+    (jm.root / "junk").mkdir()
+    (jm.root / "junk" / "job.json").write_text("{not json")
+    again = JobManager(tmp_path / "w", python=sys.executable)
+    assert again.get(a.id).status == "interrupted" and again.get("junk") is None
+
+
+def test_manifest_validate_save_load(env):
+    c, p, root = env["client"], env["paths"], env["root"]
+    ok = c.post(
+        "/api/manifests/validate", json={"kind": "domains", "manifest": domains_manifest(p)}
+    ).json()
+    assert ok == {"ok": True, "problems": []}
+    groups = [{"name": "B", "stacks": [{"label": "b1", "path": p["b1"]}]}]
+    bad = c.post(
+        "/api/manifests/validate",
+        json={"kind": "depth", "manifest": {"groups": groups, "reducer": "max"}},
+    ).json()
+    assert not bad["ok"] and any("reducer" in q for q in bad["problems"])
+    single = c.post(
+        "/api/manifests/validate", json={"kind": "viability", "manifest": {"groups": "x"}}
+    ).json()
+    assert not single["ok"] and single["problems"]
+    assert (
+        c.post("/api/manifests/validate", json={"kind": "quant3d", "manifest": {}}).status_code
+        == 400
+    )
+    saved = c.post(
+        "/api/manifests/save",
+        json={"kind": "domains", "manifest": {"groups": []}, "path": str(root / "m" / "new.json")},
+    )
+    assert saved.status_code == 200 and json.loads((root / "m" / "new.json").read_text()) == {
+        "groups": []
+    }
+    assert (
+        c.post(
+            "/api/manifests/save",
+            json={"kind": "domains", "manifest": {}, "path": str(root / "x.txt")},
+        ).status_code
+        == 400
+    )
+    loaded = c.get("/api/manifests/load", params={"path": p["manifest"]}).json()
+    assert (
+        loaded["manifest"]["groups"][0]["stacks"][0]["path"] == p["b1"]
+    )  # resolved beside the manifest
+    (root / "bad.json").write_text("{")
+    assert c.get("/api/manifests/load", params={"path": str(root / "bad.json")}).status_code == 422
+
+
+def test_results_tables_and_raw_files(env):
+    c, run = env["client"], env["paths"]["run"]
+    info = c.get("/api/run", params={"path": run}).json()
+    kinds = {f["name"]: f["kind"] for f in info["files"]}
+    assert info["config"]["x"] == 1 and kinds == {
+        "fig.png": "image",
+        "run_config.json": "record",
+        "table.csv": "table",
+    }
+    table = c.get("/api/run/table", params={"path": f"{run}/table.csv"}).json()
+    assert table == {
+        "columns": ["a", "b", "c"],
+        "rows": [[1.0, None, "x"], [2.0, 3.5, "y"]],
+        "truncated": False,
+    }
+    assert c.get("/api/run/table", params={"path": f"{run}/table.csv", "max_rows": 1}).json()[
+        "truncated"
+    ]
+    assert c.get("/api/run/table", params={"path": f"{run}/fig.png"}).status_code == 400
+    assert c.get("/api/run", params={"path": f"{run}/fig.png"}).status_code == 404
+    # a folder without run_config.json is not a run: never walked
+    assert c.get("/api/run", params={"path": str(env["root"])}).status_code == 404
+    raw = c.get("/api/raw", params={"path": f"{run}/table.csv", "download": True})
+    assert raw.status_code == 200 and "attachment" in raw.headers["content-disposition"]
+    assert c.get("/api/raw", params={"path": run}).status_code == 404
+    assert len(c.get("/api/analyses").json()) == 5
+
+
+def test_progress_never_counts_past_the_total(env):
+    """depth prints per-stack λ summaries in the per-stack line's shape after the run."""
+    c, p = env["client"], env["paths"]
+    groups = [{"name": "B", "background": p["blank"], "stacks": [{"label": "b1", "path": p["b1"]}]}]
+    r = c.post("/api/jobs", json={"kind": "depth", "manifest": {"groups": groups}})
+    job = env["client"].app.state.jobs.wait(r.json()["id"], timeout=300)
+    assert job.status == "succeeded" and job.total == 1 and job.done == 1
+
+
+def test_run_listing_is_bounded_and_survives_a_bad_record(env, monkeypatch):
+    from fluorostats.gui import routes
+
+    c, run = env["client"], env["paths"]["run"]
+    deep = os.path.join(run, "a", "b", "c", "d")
+    os.makedirs(deep)
+    for sub in ("a", "a/b", "a/b/c", "a/b/c/d"):
+        with open(os.path.join(run, sub, "f.txt"), "w") as fh:
+            fh.write("x")
+    os.makedirs(os.path.join(run, ".hidden"))
+    os.symlink(os.path.join(run, "missing"), os.path.join(run, "dangling.txt"))
+    info = c.get("/api/run", params={"path": run}).json()
+    names = {f["name"] for f in info["files"]}
+    assert "a/b/c/f.txt" in names and "a/b/c/d/f.txt" not in names and info["truncated"]
+    assert "dangling.txt" not in names and info["warning"] is None
+    monkeypatch.setattr(routes, "RUN_MAX_FILES", 2)
+    capped = c.get("/api/run", params={"path": run}).json()
+    assert len(capped["files"]) == 2 and capped["truncated"]
+    record = os.path.join(run, "run_config.json")
+    with open(record, "w") as fh:
+        fh.write("{broken")
+    bad = c.get("/api/run", params={"path": run})
+    assert bad.status_code == 200 and bad.json()["config"] is None
+    assert "cannot be read" in bad.json()["warning"] and bad.json()["tool"] is None
+    with open(record, "w") as fh:
+        fh.write("[1, 2]")
+    assert "not hold a run record" in c.get("/api/run", params={"path": run}).json()["warning"]
+
+
+def test_bad_input_is_a_client_error_not_a_crash(env):
+    c, run, root = env["client"], env["paths"]["run"], env["root"]
+    assert c.get("/api/run/table", params={"path": f"{run}/missing.csv"}).status_code == 404
+    (root / "latin1.csv").write_bytes("name\ncaf\xe9\n".encode("latin-1"))
+    r = c.get("/api/run/table", params={"path": str(root / "latin1.csv")})
+    assert r.status_code == 422 and "latin1.csv" in r.json()["detail"]
+    job = c.app.state.jobs
+    j = job.submit("quant3d", {"input_dir": str(root)}, None, "x")
+    job.wait(j.id, timeout=120)
+    whole = c.get(f"/api/jobs/{j.id}/log").json()
+    assert c.get(f"/api/jobs/{j.id}/log", params={"offset": -50}).json() == whole
+    assert c.get(f"/api/jobs/{j.id}/events", params={"interval": 0}).status_code == 422
+    assert c.get(f"/api/jobs/{j.id}/events", params={"interval": 60}).status_code == 422
+
+
+def test_quant_settings_unknown_or_nested_are_refused(env):
+    c, root = env["client"], env["root"]
+    r = c.post(
+        "/api/jobs",
+        json={"kind": "quant3d", "input_dir": str(root / "B"), "params": {"thresh": "li", "x": 1}},
+    )
+    assert r.status_code == 422 and "thresh, x" in r.json()["detail"]
+    r = c.post(
+        "/api/jobs",
+        json={"kind": "quant3d", "input_dir": str(root / "B"), "params": {"sigma": [1, 2]}},
+    )
+    assert r.status_code == 422 and "sigma" in r.json()["detail"]
+    # catalog names and CLI-only names are both accepted (the folders the GUI sets are ignored)
+    assert option_args("quant3d", {"sigma": 2.0, "output_dir": "/x", "overwrite": True}) == [
+        "--sigma",
+        "2.0",
+    ]
+
+
+def test_manifest_stacks_and_blanks_must_lie_in_the_roots(env, tmp_path):
+    from gui_data import SHAPE, write_stack
+
+    import numpy as np
+
+    c, p = env["client"], env["paths"]
+    outside = write_stack(tmp_path / "outside.tif", np.full(SHAPE, 100.0))
+    m = domains_manifest(p)
+    m["groups"][1]["stacks"].append({"label": "x", "path": outside})
+    r = c.post("/api/jobs", json={"kind": "domains", "manifest": m})
+    assert r.status_code == 403 and "outside.tif" in r.json()["detail"]
+    m = domains_manifest(p)
+    m["groups"][0]["background"] = [p["blank"], outside]
+    r = c.post("/api/jobs", json={"kind": "domains", "manifest": m})
+    assert r.status_code == 403 and "'A'" in r.json()["detail"] and "outside.tif" in r.text
+    assert c.get("/api/jobs").json() == []  # nothing was queued
+
+
+def test_jobs_to_one_output_folder_get_distinct_folders(tmp_path, sleeper):
+    jm = JobManager(tmp_path / "w", max_jobs=0, python=sleeper)  # nothing starts
+    spec = {"input_dir": str(tmp_path)}
+    out = tmp_path / "results"
+    a = jm.submit("quant3d", spec, out, "a")
+    b = jm.submit("quant3d", spec, out, "b")
+    assert a.output_dir == str(out) and b.output_dir == str(tmp_path / "results 2")
+    assert "--overwrite" not in jm._args[a.id] and str(out) in jm._args[a.id]
+    (tmp_path / "used").mkdir()
+    (tmp_path / "used" / "per_file.csv").write_text("x")
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "afile").write_text("x")
+    assert jm.submit("quant3d", spec, tmp_path / "used", "c").output_dir.endswith("used 2")
+    assert jm.submit("quant3d", spec, tmp_path / "empty", "d").output_dir.endswith("empty")
+    assert jm.submit("quant3d", spec, tmp_path / "afile", "e").output_dir.endswith("afile 2")
+    default = jm.submit("quant3d", spec, None, "f")
+    assert default.output_dir == str(jm.dir(default.id) / "output")
+    jm.cancel(a.id)  # a finished job's (empty) folder is free again
+    assert jm.submit("quant3d", spec, out, "g").output_dir == str(out)
+
+
+def test_two_gui_runs_to_one_folder_keep_both_results(env):
+    c, p = env["client"], env["paths"]
+    out = env["root"] / "results"
+    ids = [
+        c.post(
+            "/api/jobs",
+            json={"kind": "domains", "manifest": domains_manifest(p), "output_dir": str(out)},
+        ).json()["id"]
+        for _ in range(2)
+    ]
+    jobs = [c.app.state.jobs.wait(i, timeout=300) for i in ids]
+    assert [j.status for j in jobs] == ["succeeded", "succeeded"]
+    assert jobs[0].output_dir == str(out) and jobs[1].output_dir == str(out) + " 2"
+    for j in jobs:
+        assert os.path.exists(os.path.join(j.output_dir, "domains_per_stack.csv"))
+
+
+def test_a_cli_refusal_is_the_jobs_error(env):
+    c, root = env["client"], env["root"]
+    jobs = c.app.state.jobs
+    jobs.max_jobs = 0  # hold it queued while someone else's file lands in the folder
+    out = root / "late"
+    job = c.post(
+        "/api/jobs", json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(out)}
+    ).json()
+    assert job["output_dir"] == str(out)
+    out.mkdir()
+    (out / "per_file.csv").write_text("not a fluorostats run")
+    jobs.max_jobs = 1
+    jobs._schedule()
+    failed = jobs.wait(job["id"], timeout=120)
+    assert failed.status == "failed" and "run_config.json" in failed.error
+    assert (out / "per_file.csv").read_text() == "not a fluorostats run"
+
+
+@pytest.fixture
+def stubborn(tmp_path):
+    """A stand-in "python" that ignores SIGTERM (as a job stuck in native code)."""
+    exe = tmp_path / "stubborn"
+    exe.write_text("#!/bin/sh\ntrap '' TERM\necho started\nexec sleep 30\n")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    return str(exe)
+
+
+def _started(jm, job_id, timeout=10.0):
+    import time
+
+    end = time.time() + timeout
+    while "started" not in jm.log(job_id)[0]:
+        assert time.time() < end, "the job never started"
+        time.sleep(0.02)
+
+
+def test_a_cancelled_job_holds_its_slot_until_killed(tmp_path, stubborn, monkeypatch):
+    from fluorostats.gui import jobs as jobs_mod
+
+    monkeypatch.setattr(jobs_mod, "KILL_AFTER", 0.3)
+    jm = JobManager(tmp_path / "w", max_jobs=1, python=stubborn)
+    spec = {"input_dir": str(tmp_path)}
+    a = jm.submit("quant3d", spec, None, "a")
+    b = jm.submit("quant3d", spec, None, "b")
+    _started(jm, a.id)
+    assert jm.cancel(a.id).status == "cancelled"
+    assert jm.get(b.id).status == "queued"  # a has not exited yet: no overlap
+    done = jm.wait(a.id, timeout=20)
+    assert done.status == "cancelled" and done.returncode == -9  # SIGTERM ignored, killed
+    assert jm.get(b.id).status == "running"
+    jm.cancel(b.id)
+    assert jm.wait(b.id, timeout=20).status == "cancelled"
+
+
+def test_a_run_that_exited_cleanly_as_it_was_cancelled_succeeded(tmp_path, monkeypatch):
+    import subprocess
+
+    from fluorostats.gui import jobs as jobs_mod
+
+    monkeypatch.setattr(jobs_mod, "KILL_AFTER", 0.05)
+    jm = JobManager(tmp_path / "w", max_jobs=0)
+    job = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "x")
+    proc = subprocess.Popen(
+        [sys.executable, "-c", "print('done')"], stdout=subprocess.PIPE, start_new_session=True
+    )
+    proc.wait()  # it has exited; its pump has not recorded that yet
+    jm._procs[job.id] = proc
+    jm._save(job.model_copy(update={"status": "running"}))
+    assert jm.cancel(job.id).status == "cancelled"
+    jm._pump(job.id, proc, open(jm.dir(job.id) / "log.txt", "wb"))
+    final = jm.get(job.id)
+    assert final.status == "succeeded" and final.returncode == 0 and final.error is None
+
+
+def test_a_process_that_cannot_start_fails_the_job(tmp_path):
+    jm = JobManager(tmp_path / "w", max_jobs=1, python=str(tmp_path / "no-python"))
+    a = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "a")
+    b = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "b")
+    for j in (a, b):  # the next queued job is still tried
+        got = jm.wait(j.id, timeout=5)
+        assert got.status == "failed" and "could not start" in got.error
+    assert jm._procs == {}
+
+
+def test_a_broken_log_still_ends_the_job(tmp_path):
+    import subprocess
+
+    class BrokenLog:
+        closed = False
+
+        def write(self, data):
+            raise OSError("disk full")
+
+        def close(self):
+            self.closed = True
+
+    jm = JobManager(tmp_path / "w", max_jobs=0)
+    job = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "x")
+    proc = subprocess.Popen(
+        [sys.executable, "-c", "print('x', flush=True); import time; time.sleep(30)"],
+        stdout=subprocess.PIPE,
+        start_new_session=True,
+    )
+    jm._procs[job.id] = proc
+    jm._save(job.model_copy(update={"status": "running"}))
+    log = BrokenLog()
+    jm._pump(job.id, proc, log)
+    final = jm.get(job.id)
+    assert final.status == "failed" and "disk full" in final.error and log.closed
+    assert job.id not in jm._procs
+
+
+def test_event_stream_waits_between_polls_until_the_job_ends(tmp_path, sleeper):
+    """The stream polls a running job (sleeping between polls) and ends when it
+    ends: a slow job is cancelled from another thread while the stream is open."""
+    import threading
+
+    root = tmp_path / "data"
+    root.mkdir()
+    settings = GuiSettings.create([root], tmp_path / "work")
+    app = create_app(settings)
+    app.state.jobs = JobManager(settings.workdir, python=sleeper)
+    client = TestClient(app, base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    job = app.state.jobs.submit("quant3d", {"input_dir": str(root)}, None, "slow")
+    assert app.state.jobs.get(job.id).status == "running"
+    threading.Timer(0.6, app.state.jobs.cancel, args=(job.id,)).start()
+    text = client.get(f"/api/jobs/{job.id}/events", params={"interval": 0.1}).text
+    assert text.count("event: job") >= 2  # running, then cancelled
+    assert '"running"' in text and '"cancelled"' in text

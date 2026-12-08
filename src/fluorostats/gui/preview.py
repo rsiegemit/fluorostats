@@ -1,0 +1,348 @@
+"""Live previews: one analysis on one stack, through the batch drivers' own code.
+
+Each preview runs the exact per-stack function its batch command runs
+(`cli_measure.measure_loaded_volume` for quant3d, `domains_batch.analyse_volume`,
+`depth_batch.analyse_volume`), so what the user tunes is what the run computes.
+The stack comes from the viewer's `stacks.StackCache` (never read again per
+change), and blank levels / profiles are remembered per file, modification time
+and the settings they depend on. Results are kept in a small LRU so the viewer can
+fetch overlay planes and a 3D mesh of what was found.
+"""
+
+from __future__ import annotations
+
+import math
+import struct
+import threading
+import time
+import uuid
+import warnings
+from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+import numpy as np
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+from scipy import ndimage as ndi
+
+from .. import cli_measure, depth_batch, domains_batch
+from ..io import READ_ERRORS
+from ..manifest import _window_problems
+from .security import confine
+from .stacks import Axis, _stack, png, take_plane
+
+router = APIRouter(prefix="/api/preview", tags=["preview"])
+OVERLAY_RGB = (255, 79, 196)  # the reserved analysis ink (surface brief): what was found
+
+
+@dataclass
+class Result:
+    """One preview's arrays on its own grid (``scale`` = stack pixels per grid pixel in Y/X)."""
+
+    found: np.ndarray  # int labels (domains) or bool mask (quant3d), (Z, Y, X)
+    voxel_size_um: tuple[float, float, float]
+    scale: int
+
+
+class PreviewStore:
+    def __init__(self, size: int = 4):
+        self.size = size
+        self._items: OrderedDict[str, Result] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def put(self, result: Result) -> str:
+        key = uuid.uuid4().hex[:12]
+        with self._lock:
+            self._items[key] = result
+            while len(self._items) > self.size:
+                self._items.popitem(last=False)
+        return key
+
+    def get(self, key: str) -> Result:
+        with self._lock:
+            if key not in self._items:
+                raise HTTPException(404, "preview expired; run it again")
+            return self._items[key]
+
+
+class Memo:
+    """Thread-safe LRU of computed values (blank levels and profiles) with the
+    warnings raised computing them, keyed by what they depend on."""
+
+    def __init__(self, size: int = 16):
+        self.size = size
+        self._items: OrderedDict[tuple, tuple[Any, list[str]]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: tuple, compute) -> tuple[Any, list[str]]:
+        """The value for ``key`` and its warnings, from ``compute(notes)`` on a miss."""
+        with self._lock:
+            if key in self._items:
+                self._items.move_to_end(key)
+                return self._items[key]
+        notes: list[str] = []
+        item = (compute(notes), notes)
+        with self._lock:
+            self._items[key] = item
+            while len(self._items) > self.size:
+                self._items.popitem(last=False)
+        return item
+
+
+def _blank(request: Request, path: Path, settings: tuple, compute) -> tuple[Any, list[str]]:
+    """A blank's level or profile, computed once per (file, mtime, ``settings``)."""
+    key = (str(path), path.stat().st_mtime_ns, *settings)
+    return request.app.state.blanks.get(key, compute)
+
+
+def clean(obj: Any) -> Any:
+    """JSON-safe copy: NaN/inf become None, numpy scalars and arrays become Python."""
+    if isinstance(obj, dict):
+        return {str(k): clean(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [clean(v) for v in obj]
+    if isinstance(obj, np.ndarray):
+        return clean(obj.tolist())
+    if isinstance(obj, (np.bool_, bool)):
+        return bool(obj)
+    if isinstance(obj, (np.integer, int)):
+        return int(obj)
+    if isinstance(obj, (np.floating, float)):
+        return float(obj) if math.isfinite(float(obj)) else None
+    return obj
+
+
+def _path(request: Request, value: str | None) -> Path | None:
+    if not value:
+        return None
+    p = confine(value, request.app.state.settings.readable)
+    if not p.exists():
+        raise HTTPException(404, f"{p} does not exist")
+    return p
+
+
+def _run(fn, *args, notes: list[str] | None = None, **kw):
+    """Run an analysis, turning a data or settings problem into HTTP 422; the
+    warnings it raises (missing calibration, a window past the stack) are appended
+    to ``notes`` for the interface to show."""
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            out = fn(*args, **kw)
+    except READ_ERRORS as e:
+        raise HTTPException(422, str(e)) from e
+    if notes is not None:
+        notes.extend(dict.fromkeys(str(w.message) for w in caught))
+    return out
+
+
+class PreviewOut(BaseModel):
+    id: str
+    seconds: float
+    scale: int
+    summary: dict[str, Any]
+    table: list[dict[str, Any]] = []
+    warnings: list[str] = []
+
+
+class Quant3DIn(BaseModel):
+    path: str
+    channel: int | str | None = None
+    threshold: str = "otsu"
+    threshold_scale: float = Field(0.9, gt=0)
+    min_size: int = Field(64, ge=0)
+    sigma: float = Field(1.0, ge=0)
+    bg_radius: int = Field(0, ge=0)
+    opening: str = "ball"
+    measure_skeleton: bool = False
+    prune: bool = False
+    min_branch_length: float = Field(5.0, ge=0)
+
+
+@router.post("/quant3d", response_model=PreviewOut)
+def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
+    st = _stack(request, body.path)
+    t0 = time.perf_counter()
+    notes = list(st.warnings)
+    metrics, _vol, mask = _run(
+        cli_measure.measure_loaded_volume,
+        st.data,
+        st.meta,
+        ch_override=body.channel,
+        no_skeleton=not body.measure_skeleton,
+        prune=body.prune,
+        min_branch_length=body.min_branch_length,
+        sigma=body.sigma,
+        bg_radius=body.bg_radius,
+        threshold=body.threshold,
+        threshold_scale=body.threshold_scale,
+        min_size=body.min_size,
+        opening=body.opening,
+        notes=notes,
+    )
+    vs = tuple(float(v) for v in st.meta["voxel_size_um"])
+    key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), 1))
+    return PreviewOut(
+        id=key, seconds=time.perf_counter() - t0, scale=1, summary=clean(metrics), warnings=notes
+    )
+
+
+class DomainsIn(BaseModel):
+    path: str
+    blank: str | None = None
+    channel: int = Field(0, ge=0)
+    surface: Literal["detect", "first_slice"] = "detect"
+    downsample_xy: int = Field(2, ge=1, le=8)
+    large_diameter_um: float = Field(50.0, gt=0)
+    params: dict[str, Any] = {}
+
+
+@router.post("/domains", response_model=PreviewOut)
+def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
+    problems = domains_batch.param_problems(body.params)
+    if problems:
+        raise HTTPException(422, "; ".join(problems))
+    st = _stack(request, body.path)
+    notes = list(st.warnings)
+    blank_path = _path(request, body.blank)
+    blank = 0.0
+    if blank_path is not None:
+        blank, blank_notes = _blank(
+            request,
+            blank_path,
+            ("domains", body.channel),
+            lambda n: _run(domains_batch.blank_level, str(blank_path), body.channel, notes=n),
+        )
+        notes += blank_notes
+    cfg = body.model_dump(
+        include={"channel", "surface", "downsample_xy", "params", "large_diameter_um"}
+    )
+    t0 = time.perf_counter()
+    res = _run(
+        domains_batch.analyse_volume, st.data, st.meta, blank, cfg, st.path.name, notes=notes
+    )
+    seg = res["seg"]
+    key = request.app.state.previews.put(Result(seg.labels, seg.voxel_size_um, body.downsample_xy))
+    table = res["table"]
+    rows = [{k: v[i] for k, v in table.items()} for i in range(len(table["label"]))]
+    return PreviewOut(
+        id=key,
+        seconds=time.perf_counter() - t0,
+        scale=body.downsample_xy,
+        summary=clean({**res["row"], "blank_level": blank}),
+        table=clean(rows),
+        warnings=notes,
+    )
+
+
+class DepthIn(BaseModel):
+    path: str
+    blank: str | None = None
+    channel: int = Field(0, ge=0)
+    surface: Literal["detect", "first_slice"] = "first_slice"
+    n_surface: int = Field(3, ge=1)
+    reducer: Literal["mean", "median"] = "mean"
+    windows: list[list[float] | str] = [[0, 100], [0, 200], "full"]
+
+
+class DepthOut(BaseModel):
+    seconds: float
+    profile: dict[str, Any]
+    auc: dict[str, Any]
+    fit: dict[str, Any]
+    surface: dict[str, Any]
+    warnings: list[str] = []
+
+
+@router.post("/depth", response_model=DepthOut)
+def preview_depth(request: Request, body: DepthIn) -> DepthOut:
+    if body.surface == "detect" and body.reducer != "mean":
+        raise HTTPException(422, "surface 'detect' supports only reducer 'mean'")
+    problems = _window_problems(body.windows)
+    if problems:
+        raise HTTPException(422, "; ".join(problems))
+    st = _stack(request, body.path)
+    windows = [depth_batch.depth.parse_window(w) for w in body.windows]
+    cfg = {
+        **body.model_dump(include={"channel", "surface", "n_surface", "reducer"}),
+        "windows": windows,
+    }
+    cfg |= {"fit_offset": False, "fit_r2_threshold": depth_batch.depth.FIT_R2_THRESHOLD}
+    blank_path = _path(request, body.blank)
+    t0 = time.perf_counter()
+    notes = list(st.warnings)
+    blank = None
+    if blank_path is not None:
+        blank, blank_notes = _blank(
+            request,
+            blank_path,
+            ("depth", body.channel, body.reducer),
+            lambda n: _run(depth_batch.load_blank, str(blank_path), cfg, notes=n),
+        )
+        notes += blank_notes
+    r = _run(depth_batch.analyse_volume, st.data, st.meta, blank, cfg, st.path.name, notes=notes)
+    fit = r["fit"]
+    return DepthOut(
+        seconds=time.perf_counter() - t0,
+        profile=clean({k: r[k] for k in ("depth_um", "raw_mean", "bg_subtracted", "normalized")}),
+        auc=clean(r["auc"]),
+        fit=clean(
+            {
+                "lambda_um": fit.lambda_um,
+                "I0": fit.I0,
+                "r_squared": fit.r_squared,
+                "fit_ok": fit.fit_ok,
+            }
+        ),
+        surface=clean(
+            {k: r[k] for k in ("surface_mode", "surface_offset_um", "surface_censored_fraction")}
+        ),
+        warnings=notes,
+    )
+
+
+@router.get("/{key}/overlay")
+def get_overlay(request: Request, key: str, axis: Axis = "z", index: int = 0):
+    """What the preview found on one plane, as RGBA: a translucent fill and a solid outline
+    in the reserved overlay ink, on the preview's grid (``scale`` from the preview)."""
+    res = request.app.state.previews.get(key)
+    plane = take_plane(res.found, axis, index)
+    labels = plane.astype(np.int64) if plane.dtype != bool else ndi.label(plane)[0]
+    edge = labels != ndi.grey_erosion(labels, size=3)
+    edge &= labels > 0
+    rgba = np.zeros((*labels.shape, 4), np.uint8)
+    rgba[..., :3] = OVERLAY_RGB
+    rgba[..., 3] = np.where(edge, 255, np.where(labels > 0, 56, 0))
+    return png(rgba)
+
+
+@router.get("/{key}/mesh")
+def get_mesh(request: Request, key: str, max_vertices: int = 400_000):
+    """An isosurface of everything found, in µm: little-endian ``uint32`` vertex and
+    face counts, then ``float32`` xyz vertices and ``uint32`` triangle indices."""
+    from skimage.measure import marching_cubes
+
+    res = request.app.state.previews.get(key)
+    found = res.found > 0
+    if not found.any():
+        return Response(struct.pack("<II", 0, 0), media_type="application/octet-stream")
+    step = 1
+    while True:
+        verts, faces, _, _ = marching_cubes(
+            np.pad(found, 1).astype(np.float32), 0.5, spacing=res.voxel_size_um, step_size=step
+        )
+        if len(verts) <= max_vertices or step >= 8:
+            break
+        step *= 2
+    verts = (verts - np.array(res.voxel_size_um)).astype("<f4")[:, ::-1]  # unpad; to x, y, z
+    body = (
+        struct.pack("<II", len(verts), len(faces)) + verts.tobytes() + faces.astype("<u4").tobytes()
+    )
+    return Response(
+        body, media_type="application/octet-stream", headers={"Cache-Control": "no-store"}
+    )
+
+
+__all__ = ["Memo", "PreviewStore", "Result", "clean", "router"]

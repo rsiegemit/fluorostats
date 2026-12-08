@@ -97,7 +97,9 @@ from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary,
 
 __all__ = [
     "load_manifest",
+    "load_blank",
     "analyse_stack",
+    "analyse_volume",
     "aggregate_group",
     "run",
     "write_profiles_csv",
@@ -150,29 +152,30 @@ def _validate(m: dict) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _load_stack(path: Path, cfg: dict) -> tuple[np.ndarray, float, str]:
-    """Load a stack: the (C, Z, Y, X) volume, z-step (µm) and where the calibration came from."""
-    vol, meta = load_volume(path)
+def _calibration(vol: np.ndarray, meta: dict, cfg: dict, name: str) -> tuple[float, str]:
+    """Check the channel exists; the z-step (µm) and where the calibration came from."""
     if cfg["channel"] >= vol.shape[0]:
         raise ValueError(
-            f"{Path(path).name}: channel {cfg['channel']} is out of range; the "
+            f"{name}: channel {cfg['channel']} is out of range; the "
             f"stack has {vol.shape[0]} channel(s)"
         )
     vz = float(meta.get("voxel_size_um", (1.0, 1.0, 1.0))[0])
-    return vol, vz, meta.get("voxel_size_source", "")
+    return vz, meta.get("voxel_size_source", "")
 
 
 def _load_profile(path: Path, cfg: dict) -> tuple[depth.DepthProfile, float, str]:
     """Load a stack: raw depth profile, z-step (µm) and where the calibration came from."""
-    vol, vz, source = _load_stack(path, cfg)
+    vol, meta = load_volume(path)
+    vz, source = _calibration(vol, meta, cfg, Path(path).name)
     prof = depth.intensity_depth_profile(vol, vz, channel=cfg["channel"], reducer=cfg["reducer"])
     return prof, vz, source
 
 
-def _registered_profile(path: Path, blank: depth.DepthProfile | None, cfg: dict):
+def _registered_profile(
+    vol: np.ndarray, vz: float, name: str, blank: depth.DepthProfile | None, cfg: dict
+):
     """Surface-registered raw profile (``surface: "detect"``), the scalar blank level
-    to subtract from it, z-step, calibration source and the surface QC values."""
-    vol, vz, source = _load_stack(path, cfg)
+    to subtract from it and the surface QC values."""
     plane = vol[cfg["channel"]].astype(np.float32)
     level = float(np.mean(blank.mean)) if blank is not None else 0.0
     try:
@@ -181,33 +184,43 @@ def _registered_profile(path: Path, blank: depth.DepthProfile | None, cfg: dict)
             plane, smap.z_index, vz, exclude=smap.no_sample, skip_surface_slice=True
         )
     except ValueError as e:
-        raise ValueError(f"{Path(path).name}: {e}") from e
+        raise ValueError(f"{name}: {e}") from e
     qc = {
         "surface_offset_um": float(np.median(smap.z_index[~smap.no_sample]) * vz),
         "surface_censored_fraction": smap.censored_fraction,
     }
-    return raw, level, vz, source, qc
+    return raw, level, qc
 
 
 def analyse_stack(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> dict:
     """Load one stack and compute raw/subtracted/normalised profiles + AUC + penetration (λ) fit."""
+    vol, meta = load_volume(path)
+    return analyse_volume(vol, meta, blank, cfg, Path(path).name)
+
+
+def analyse_volume(
+    vol: np.ndarray, meta: dict, blank: depth.DepthProfile | None, cfg: dict, name: str
+) -> dict:
+    """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
+    (``name`` labels errors and warnings); ``vol`` is not modified."""
+    vz, vz_source = _calibration(vol, meta, cfg, name)
     mode = cfg.get("surface", "first_slice")
     if mode == "detect":
-        raw, blank, vz, vz_source, qc = _registered_profile(path, blank, cfg)
+        raw, blank, qc = _registered_profile(vol, vz, name, blank, cfg)
     else:
-        raw, vz, vz_source = _load_profile(path, cfg)
+        raw = depth.intensity_depth_profile(vol, vz, channel=cfg["channel"], reducer=cfg["reducer"])
         qc = {"surface_offset_um": None, "surface_censored_fraction": None}
     need = 3 if cfg["fit_offset"] else 2
     if raw.depth_um.size < need:
         raise ValueError(
-            f"{Path(path).name}: has {raw.depth_um.size} z-slice(s); the λ fit "
+            f"{name}: has {raw.depth_um.size} z-slice(s); the λ fit "
             f"needs at least {need} (3 with fit_offset)"
         )
     subtracted = depth.subtract_background(raw, blank) if blank is not None else raw
     try:
         normalized = depth.normalize_to_surface(subtracted, n_surface=cfg["n_surface"])
     except ValueError as e:
-        raise ValueError(f"{Path(path).name}: {e}") from e
+        raise ValueError(f"{name}: {e}") from e
     norm_curve = normalized.normalized
     assert norm_curve is not None  # normalize_to_surface always sets it
 
@@ -218,7 +231,7 @@ def analyse_stack(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> di
         covered = max(min(z1, max_depth) - z0, 0.0)
         if z1 > max_depth:
             warnings.warn(
-                f"{Path(path).name}: AUC window {depth.window_title(w)} reaches past the "
+                f"{name}: AUC window {depth.window_title(w)} reaches past the "
                 f"stack's {max_depth:g} µm; only {covered:g} µm of it "
                 "is covered (see window_covered_um).",
                 RuntimeWarning,
@@ -255,6 +268,7 @@ def analyse_stack(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> di
         "auc": auc,
         "fit": fit,
         "surface_mode": mode,
+        "channel_names": list(meta.get("channel_names") or []),
         **qc,
     }
 
@@ -476,7 +490,12 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
     print_auc_summary(rows, windows, m["parametric"], tests)
     print_lambda_summary(rows, m["parametric"], tests)
     # The full record, last: it replaces the "incomplete" marker.
-    nested = {"resolved": m, "files_read": _files_read(m["groups"], out_dir)}
+    nested = {
+        "resolved": m,
+        "files_read": _files_read(m["groups"], out_dir),
+        # the first stack's channel names, so a record can name the channel it measured
+        "channel_names": rows[0]["result"]["channel_names"] if rows else [],
+    }
     report.write_run_config(out_dir, {"manifest": Path(manifest_path)}, nested, tool="depth")
     for line in report.stale_notices(previous):
         print(line)
@@ -522,7 +541,7 @@ def _analyse_groups(groups: list[dict], cfg: dict):
     for grp in groups:
         gname = grp["name"]
         bg = grp.get("background")
-        blank = _load_blank(bg, cfg) if bg else None
+        blank = load_blank(bg, cfg) if bg else None
         per_group_primary.setdefault(gname, [])
         for st in grp["stacks"]:
             role = st.get("role", "primary")
@@ -534,7 +553,7 @@ def _analyse_groups(groups: list[dict], cfg: dict):
     return rows, colors, per_group_primary
 
 
-def _load_blank(bg, cfg: dict) -> depth.DepthProfile:
+def load_blank(bg, cfg: dict) -> depth.DepthProfile:
     """Blank (no-fluorophore) profile from one path or a list of replicate paths.
 
     Replicates are averaged slice by slice over the first n slices, n being the

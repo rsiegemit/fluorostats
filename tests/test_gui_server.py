@@ -1,0 +1,251 @@
+"""GUI server: settings, local-only security, file browsing, app shell, launcher, CLI."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+import pytest
+
+pytest.importorskip("fastapi")
+
+from click.testing import CliRunner  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from fluorostats.cli import cli  # noqa: E402
+from fluorostats.gui import app as gui_app  # noqa: E402
+from fluorostats.gui import create_app  # noqa: E402
+from fluorostats.gui.files import classify  # noqa: E402
+from fluorostats.gui.security import TOKEN_HEADER, confine  # noqa: E402
+from fluorostats.gui.settings import GuiSettings  # noqa: E402
+from gui_data import make_tree  # noqa: E402
+
+
+@pytest.fixture
+def env(tmp_path):
+    root = tmp_path / "data"
+    root.mkdir()
+    paths = make_tree(root)
+    settings = GuiSettings.create([root], tmp_path / "work", static_dir=tmp_path / "static")
+    client = TestClient(create_app(settings), base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    return {"root": root, "paths": paths, "settings": settings, "client": client}
+
+
+def test_settings_resolve_roots_and_refuse_missing(tmp_path):
+    s = GuiSettings.create(None, tmp_path / "w")
+    assert s.roots == (s.roots[0],) and s.roots[0].is_dir()
+    assert (tmp_path / "w" / "jobs").is_dir() and s.readable[-1] == tmp_path / "w"
+    with pytest.raises(ValueError, match="not found"):
+        GuiSettings.create([tmp_path / "nope"])
+
+
+def test_api_needs_token_and_local_host(env):
+    s, c = env["settings"], env["client"]
+    anon = TestClient(c.app, base_url="http://localhost")
+    assert anon.get("/api/health").status_code == 401
+    assert anon.get("/api/health", headers={TOKEN_HEADER: "wrong"}).status_code == 401
+    assert TestClient(c.app, base_url="http://evil.example").get("/api/health").status_code == 403
+    from fluorostats.gui.security import _host_ok
+
+    assert _host_ok("[::1]:8000") and _host_ok("[::1]") and _host_ok("127.0.0.1:5")
+    assert not _host_ok("localhost.evil.example") and not _host_ok("")
+    assert anon.get("/?token=wrong").status_code == 403
+    r = anon.get(f"/?token={s.token}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["set-cookie"].startswith("fs_token_80=")
+    assert "samesite=strict" in r.headers["set-cookie"].lower()
+    assert anon.get("/api/health").json()["status"] == "ok"  # the cookie now authorises
+
+
+def test_token_cookie_is_per_port(env):
+    """Browsers share cookies across ports: two GUIs at once must not clobber each other."""
+    s, app = env["settings"], env["client"].app
+    first = TestClient(app, base_url="http://localhost:8123")
+    r = first.get(f"/?token={s.token}", follow_redirects=False)
+    assert r.headers["set-cookie"].startswith("fs_token_8123=")
+    assert first.get("/api/health").status_code == 200
+    other = TestClient(app, base_url="http://localhost:9000", cookies={"fs_token_8123": s.token})
+    assert other.get("/api/health").status_code == 401  # another port's cookie is not ours
+    legacy = TestClient(app, base_url="http://localhost:8123", cookies={"fs_token": s.token})
+    assert legacy.get("/api/health").status_code == 401
+
+
+def test_cross_site_writes_are_refused(env):
+    c = env["client"]  # http://localhost, port 80
+    body = {"kind": "domains", "manifest": {"groups": []}}
+
+    def post(**headers):
+        return c.post("/api/manifests/validate", json=body, headers=headers).status_code
+
+    assert post() == 200
+    assert post(**{"Sec-Fetch-Site": "same-origin"}) == 200
+    assert post(**{"Sec-Fetch-Site": "none"}) == 200
+    assert post(**{"Sec-Fetch-Site": "cross-site"}) == 403
+    assert post(**{"Sec-Fetch-Site": "same-site"}) == 403  # another port of localhost
+    assert post(Origin="http://localhost") == 200
+    assert post(Origin="http://127.0.0.1:80") == 200
+    assert post(Origin="http://[::1]") == 200
+    assert post(Origin="http://localhost:5173") == 403  # another local app
+    assert post(Origin="https://evil.example") == 403
+    assert post(Origin="null") == 403
+    assert post(Origin="http://localhost:notaport") == 403
+    # reads are not refused (a cross-site page cannot read the answer anyway)
+    assert c.get("/api/health", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200
+
+
+def test_a_symlink_out_of_a_root_is_refused(env, tmp_path):
+    secret = tmp_path / "secret"
+    secret.mkdir()
+    (secret / "key.txt").write_text("x")
+    os.symlink(secret, env["root"] / "escape")
+    c = env["client"]
+    assert c.get("/api/files", params={"path": str(env["root"] / "escape")}).status_code == 403
+    r = c.get("/api/raw", params={"path": str(env["root"] / "escape" / "key.txt")})
+    assert r.status_code == 403
+
+
+def test_confine_refuses_paths_outside_roots(env, tmp_path):
+    from fastapi import HTTPException
+
+    allowed = env["settings"].readable
+    assert confine(env["paths"]["a1"], allowed).name == "a1.tif"
+    with pytest.raises(HTTPException) as e:
+        confine(tmp_path / "elsewhere", allowed)
+    assert e.value.status_code == 403
+    loop = env["root"] / "loop"
+    os.symlink(loop, loop)
+    assert confine(loop, allowed) == loop  # a loop stays inside the root; reading it fails later
+    with pytest.raises(HTTPException) as e:
+        confine("bad\x00path", allowed)
+    assert e.value.status_code == 400
+    assert env["client"].get("/api/files", params={"path": str(tmp_path)}).status_code == 403
+
+
+def test_files_lists_and_classifies(env, monkeypatch):
+    c, root = env["client"], env["root"]
+    (root / ".hidden").write_text("x")
+    (root / "notes.txt").write_text("x")
+    (root / "other.json").write_text("[1, 2]")
+    (root / "broken.json").write_text("{")
+    (root / "s.oif").write_text("x")
+    (root / "s.oif.files").mkdir()
+    os.symlink(root / "missing", root / "dangling")
+    listing = c.get("/api/files", params={"path": str(root)}).json()
+    kinds = {e["name"]: e["kind"] for e in listing["entries"]}
+    assert listing["parent"] is None
+    assert kinds["A"] == "folder" and kinds["run1"] == "run"
+    assert kinds["blank.tif"] == "volume" and kinds["image.png"] == "image"
+    assert kinds["experiment.json"] == "manifest" and kinds["other.json"] == "other"
+    assert kinds["broken.json"] == "other" and kinds["notes.txt"] == "other"
+    assert ".hidden" not in kinds and "s.oif.files" not in kinds and "dangling" not in kinds
+    names = [e["name"] for e in listing["entries"]]
+    assert names.index("run1") < names.index("blank.tif")  # folders first
+    sub = c.get("/api/files", params={"path": str(root / "A")}).json()
+    assert sub["parent"] == str(root)
+    assert c.get("/api/files", params={"path": env["paths"]["a1"]}).status_code == 404
+    assert c.get("/api/roots").json()["roots"] == [str(root)]
+
+
+def test_classify_reader_missing_directory_formats_and_big_json(env, monkeypatch):
+    from fluorostats import io as fio
+
+    root = env["root"]
+    monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
+    assert classify(root / "x.czi") == ("volume", fio.FORMATS[".czi"].description, "czifile")
+    big = root / "big.json"
+    big.write_text(json.dumps({"groups": [], "pad": "x" * 2_100_000}))
+    assert classify(big)[0] == "other"
+
+    class Fake:
+        description = "Fake export"
+
+        @staticmethod
+        def probe(p):
+            return p.name == "A"
+
+    monkeypatch.setattr(fio, "DIRECTORY_FORMATS", (Fake,))
+    assert classify(root / "A") == ("volume", "Fake export", None)
+
+
+def test_spa_serves_built_interface_and_not_built_page(env, tmp_path):
+    c, static = env["client"], env["settings"].static_dir
+    assert "not built" in c.get("/").text
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text("<html>app</html>")
+    (static / "assets" / "a.js").write_text("js")
+    (static / "favicon.svg").write_text("<svg/>")
+    c2 = TestClient(create_app(env["settings"]), base_url="http://localhost")
+    c2.headers[TOKEN_HEADER] = env["settings"].token
+    assert c2.get("/viewer/anything").text == "<html>app</html>"
+    assert c2.get("/assets/a.js").text == "js"
+    assert c2.get("/favicon.svg").text == "<svg/>"
+    assert c2.get("/api/nope").status_code == 404
+    (tmp_path / "secret.txt").write_text("secret")
+    for attempt in (
+        "/..%2Fsecret.txt",
+        "/%2e%2e/secret.txt",
+        f"/{tmp_path}/secret.txt",
+        "/%00",
+    ):
+        assert c2.get(attempt).text == "<html>app</html>", attempt
+    assert c2.get("/assets/..%2F..%2Fsecret.txt").text != "secret"  # the mount refuses it
+
+
+def test_static_files_are_served_through_a_symlinked_install(env, tmp_path):
+    """site-packages under a symlink (conda, Homebrew): root files still load."""
+    real = tmp_path / "real_static"
+    real.mkdir()
+    (real / "index.html").write_text("<html>app</html>")
+    (real / "favicon.svg").write_text("<svg/>")
+    (tmp_path / "link").symlink_to(real)
+    s = GuiSettings.create([env["root"]], tmp_path / "work", static_dir=tmp_path / "link")
+    c = TestClient(create_app(s), base_url="http://localhost")
+    assert c.get("/favicon.svg").text == "<svg/>"
+    assert c.get("/viewer").text == "<html>app</html>"
+
+
+def test_serve_opens_browser_with_token(env, monkeypatch):
+    calls = {}
+    monkeypatch.setattr("uvicorn.run", lambda app, **kw: calls.update(kw))
+
+    class Timer:
+        def __init__(self, delay, fn, args):
+            calls["url"] = args[0]
+
+        def start(self):
+            calls["started"] = True
+
+    monkeypatch.setattr(gui_app.threading, "Timer", Timer)
+    gui_app.serve(env["settings"], port=0)
+    assert calls["host"] == "127.0.0.1" and calls["port"] > 0 and calls["started"]
+    assert calls["url"].endswith(f"?token={env['settings'].token}")
+    calls.clear()
+    gui_app.serve(env["settings"], port=8765, open_browser=False)
+    assert calls["port"] == 8765 and "url" not in calls
+
+
+def test_cli_gui_command(tmp_path, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(
+        "fluorostats.gui.serve",
+        lambda s, port, open_browser: seen.update(s=s, port=port, ob=open_browser),
+    )
+    r = CliRunner().invoke(
+        cli,
+        [
+            "gui",
+            "--root",
+            str(tmp_path),
+            "--port",
+            "9000",
+            "--no-browser",
+            "--workdir",
+            str(tmp_path / "w"),
+        ],
+    )
+    assert r.exit_code == 0, r.output
+    assert seen["port"] == 9000 and seen["ob"] is False and seen["s"].roots == (tmp_path.resolve(),)
+    monkeypatch.setitem(sys.modules, "fluorostats.gui", None)
+    r = CliRunner().invoke(cli, ["gui", "--no-browser"])
+    assert r.exit_code == 1 and 'pip install "fluorostats[gui]"' in r.output
