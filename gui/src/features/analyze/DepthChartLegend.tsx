@@ -1,0 +1,29 @@
+import s from "./Results.module.css";
+
+/** A short line in a series' style: the key to a measured or fitted curve. */
+export function LineSwatch({ width, series, hidden }: { width: number; series: "measured" | "fit"; hidden?: boolean }) {
+  return (
+    <svg width={width} height="6" aria-hidden={hidden ? "true" : undefined}>
+      <line x1="1" x2={width - 1} y1="3" y2="3" className={series === "fit" ? s.fitLine : s.measuredLine} />
+    </svg>
+  );
+}
+
+/** Above the depth chart: which line is which, and what the y axis is. */
+export function DepthChartLegend({ hasFit }: { hasFit: boolean }) {
+  return (
+    <div className={s.legendRow} aria-hidden="true">
+      <span className={s.key}>
+        <LineSwatch width={16} series="measured" />
+        Measured
+      </span>
+      {hasFit && (
+        <span className={s.key}>
+          <LineSwatch width={16} series="fit" />
+          Exponential fit
+        </span>
+      )}
+      <span className={s.yUnit}>Intensity, surface = 1</span>
+    </div>
+  );
+}
