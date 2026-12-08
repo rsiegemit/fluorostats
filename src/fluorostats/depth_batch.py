@@ -81,9 +81,11 @@ is not a manifest value and stays relative to the working directory.
 
 from __future__ import annotations
 
+import copy
 import json
 import warnings
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from matplotlib.colors import is_color_like
@@ -110,11 +112,28 @@ __all__ = [
     "write_profiles_csv",
     "write_auc_csv",
     "write_group_summary_csv",
+    "DEFAULTS",
 ]
 
 # ---------------------------------------------------------------------------
 # Manifest handling
 # ---------------------------------------------------------------------------
+
+# The value of every optional manifest field a manifest leaves out (``output_dir``,
+# "depth_output", apart: it is filled before paths are resolved).
+DEFAULTS: dict[str, Any] = {
+    "title": "Depth-penetration analysis",
+    "signal_label": "Signal",
+    "channel": 0,
+    "reducer": "mean",
+    "n_surface": 3,
+    "surface": "first_slice",
+    "fit_offset": False,
+    "fit_r2_threshold": depth.FIT_R2_THRESHOLD,
+    "parametric": False,
+    # default [0, 100] µm: no benchmark chose it (REU-5, open)
+    "auc_windows_um": [[0.0, 100.0]],
+}
 
 
 def load_manifest(path: Path) -> dict:
@@ -125,17 +144,8 @@ def load_manifest(path: Path) -> dict:
     require_groups(m)
     m.setdefault("output_dir", "depth_output")
     m = resolve_paths(m, path)
-    m.setdefault("title", "Depth-penetration analysis")
-    m.setdefault("signal_label", "Signal")
-    m.setdefault("channel", 0)
-    m.setdefault("reducer", "mean")
-    m.setdefault("n_surface", 3)
-    m.setdefault("surface", "first_slice")
-    m.setdefault("fit_offset", False)
-    m.setdefault("fit_r2_threshold", depth.FIT_R2_THRESHOLD)
-    m.setdefault("parametric", False)
-    # default [0, 100] µm: no benchmark chose it (REU-5, open)
-    m.setdefault("auc_windows_um", [[0.0, 100.0]])
+    for k, v in DEFAULTS.items():
+        m.setdefault(k, copy.deepcopy(v))
     _validate(m)
     m["windows"] = [depth.parse_window(w) for w in m["auc_windows_um"]]
     return m
@@ -386,7 +396,7 @@ def _analyse_groups(groups: list[dict], cfg: dict):
         per_group_primary.setdefault(gname, [])
         for st in grp["stacks"]:
             role = st.get("role", "primary")
-            print(f"  [{gname}/{role}] {st['label']}")
+            report.print_stack_line(f"{gname}/{role}", st["label"])
             res = analyse_stack(Path(st["path"]), blank, cfg)
             rows.append({"group": gname, "stack": st["label"], "role": role, "result": res})
             if role == "primary":

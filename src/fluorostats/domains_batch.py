@@ -52,9 +52,11 @@ between stacks.
 
 from __future__ import annotations
 
+import copy
 import csv
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -62,16 +64,27 @@ from . import domains, objects, report, surface
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import load_volume
 from .manifest import (
+    channel_problems,
     check_groups,
     is_int,
     is_number,
     not_strings,
     require_groups,
     resolve_paths,
+    surface_problems,
     unknown_keys,
 )
 
-SURFACE_MODES = ("detect", "first_slice")
+# The value of every optional manifest field a manifest leaves out (``title`` apart).
+DEFAULTS: dict[str, Any] = {
+    "channel": 0,
+    "surface": "detect",
+    "downsample_xy": 2,
+    "params": {},
+    "large_diameter_um": 50.0,
+    "figures": True,
+    "output_dir": "domains_out",
+}
 _FIELDS = (
     "title", "channel", "surface", "downsample_xy", "params", "large_diameter_um",
     "figures", "output_dir", "groups",
@@ -99,16 +112,8 @@ def load_manifest(path: Path) -> dict:
     """Read a domains manifest (module docstring), filling defaults and resolving paths."""
     m = json.loads(Path(path).read_text(encoding="utf-8"))
     require_groups(m)
-    for k, v in (
-        ("channel", 0),
-        ("surface", "detect"),
-        ("downsample_xy", 2),
-        ("params", {}),
-        ("large_diameter_um", 50.0),
-        ("figures", True),
-        ("output_dir", "domains_out"),
-    ):
-        m.setdefault(k, v)
+    for k, v in DEFAULTS.items():
+        m.setdefault(k, copy.deepcopy(v))
     m = resolve_paths(m, path)
     _validate(m)
     return m
@@ -117,10 +122,7 @@ def load_manifest(path: Path) -> dict:
 def _validate(m: dict) -> None:
     """Check a domains manifest before any image is loaded; raise listing every problem."""
     problems = unknown_keys("manifest", m, _FIELDS) + not_strings(m, ("title", "output_dir"))
-    if not is_int(m["channel"]) or m["channel"] < 0:
-        problems.append(f"channel must be a non-negative integer, got {m['channel']!r}")
-    if m["surface"] not in SURFACE_MODES:
-        problems.append(f"surface must be one of {SURFACE_MODES}, got {m['surface']!r}")
+    problems += channel_problems(m["channel"]) + surface_problems(m["surface"])
     if not is_int(m["downsample_xy"]) or m["downsample_xy"] < 1:
         problems.append(f"downsample_xy must be a positive integer, got {m['downsample_xy']!r}")
     if not is_number(m["large_diameter_um"]) or m["large_diameter_um"] <= 0:
@@ -261,7 +263,7 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
         blank = blank_level(grp.get("background"), cfg["channel"])
         for st in grp["stacks"]:
             role = st.get("role", "primary")
-            print(f"  [{grp['name']}/{role}] {st['label']}", flush=True)
+            report.print_stack_line(f"{grp['name']}/{role}", st["label"])
             res = analyse_stack(Path(st["path"]), blank, cfg)
             channel_names = channel_names or res["channel_names"]
             tag = {"group": grp["name"], "stack": st["label"], "role": role}
@@ -292,8 +294,7 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
             "resolved": m,
             "files_read": _files_read(m, out),
             # the first stack's channel names, so a record can name the channel it measured
-            "channel_names": channel_names,
-        },
+            "channel_names": channel_names,        },
         tool="domains",
     )
     print(f"\nOutputs written to {out}/")
@@ -354,7 +355,7 @@ def _files_read(m: dict, out: Path) -> dict:
 
 __all__ = [
     "CONTRAST_METRICS",
-    "SURFACE_MODES",
+    "DEFAULTS",
     "load_manifest",
     "param_problems",
     "blank_level",

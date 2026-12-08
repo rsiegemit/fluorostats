@@ -6,6 +6,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import re
 import subprocess
 import warnings
 from collections.abc import Iterable
@@ -139,6 +140,22 @@ def write_group_mean_sem_csv(
             d = stats.describe(vals, axis=0)
             for i, k in enumerate(metrics):
                 w.writerow([g, int(d["n"][i]), k, f"{d['mean'][i]:.5g}", f"{d['sem'][i]:.5g}"])
+
+
+# The line a manifest driver prints as it starts each stack, and its pattern (the GUI
+# counts these lines for a job's progress).
+STACK_LINE = re.compile(r"^\s{2}\[[^\]]+\]\s")
+
+
+def print_stack_line(tag: str, label: str) -> None:
+    """Print ``  [tag] label`` as a stack starts (``tag``: the group, or ``group/role``);
+    `STACK_LINE` matches it."""
+    print(f"  [{tag}] {label}", flush=True)
+
+
+def safe_name(label: str) -> str:
+    """A file-name stem for a stack label (anything but letters, digits, ``.-_`` → ``_``)."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", label).strip("_") or "stack"
 
 
 def environment() -> dict:

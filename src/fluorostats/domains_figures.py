@@ -8,7 +8,6 @@ XZ section; ``<label>_3d.png`` is an isosurface of every domain on a micrometre 
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -18,16 +17,11 @@ from skimage.segmentation import find_boundaries
 
 from .domains import DomainSegmentation
 from .pubfig import save_figure
+from .qc import FOUND_COLOR
 from .render3d import render_isosurface
+from .report import safe_name
 
-# What an analysis found: the GUI's overlay ink (`--found` in gui/src/styles/tokens.css).
-FOUND_COLOR = "#ff4fc4"
 FOUND_RGBA = to_rgba(FOUND_COLOR)
-
-
-def safe_name(label: str) -> str:
-    """A file-name stem for a stack label (anything but letters, digits, ``.-_`` → ``_``)."""
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", label).strip("_") or "stack"
 
 
 def write_stack_figures(
@@ -89,4 +83,4 @@ def _render_figure(label: str, seg: DomainSegmentation, path: Path) -> None:
     save_figure(fig, {path: 150}, bbox_inches="tight")
 
 
-__all__ = ["safe_name", "write_stack_figures"]
+__all__ = ["write_stack_figures"]

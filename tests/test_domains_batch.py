@@ -10,7 +10,7 @@ import pytest
 import tifffile
 from click.testing import CliRunner
 
-from fluorostats import domains_batch, domains_figures
+from fluorostats import domains_batch, report
 from fluorostats.cli import cli
 
 Z_UM, XY_UM = 4.8, 2.5
@@ -167,8 +167,8 @@ def test_cli_domains_runs_and_reports_manifest_errors(data, tmp_path):
 
 
 def test_safe_name():
-    assert domains_figures.safe_name("ALMA 1.5% #2 (field)") == "ALMA_1.5_2_field"
-    assert domains_figures.safe_name("%%%") == "stack"
+    assert report.safe_name("ALMA 1.5% #2 (field)") == "ALMA_1.5_2_field"
+    assert report.safe_name("%%%") == "stack"
 
 
 def test_analyse_volume_matches_analyse_stack_and_leaves_the_volume(data):
