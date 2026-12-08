@@ -27,12 +27,6 @@ export function lookup(min: number, max: number, gamma: number): Float32Array {
   return lut;
 }
 
-/** "#rrggbb" as [r, g, b] in [0, 1]. */
-export function hexToRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.replace("#", ""), 16);
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-}
-
 /** Additive composite of single-channel planes into opaque RGBA bytes, clamped.
     `planes[i]` is shown with `looks[i]`; `null` planes are skipped. */
 export function composite(

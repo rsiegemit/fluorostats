@@ -1,6 +1,7 @@
 // The experiment draft: conditions, their blanks and their stacks, and the pure
 // reducer that edits it. Everything here is immutable and free of React.
 
+import { SERIES_COUNT } from "@/lib/color";
 import { basename } from "@/lib/format";
 
 export type Role = "primary" | "aux";
@@ -29,8 +30,6 @@ export interface Draft {
   /** The data folder the experiment came from, when it came from one. */
   folder: string | null;
 }
-
-export const SERIES_COUNT = 8;
 
 export const emptyDraft = (): Draft => ({ conditions: [], folder: null });
 

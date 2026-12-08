@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
+import { seriesVar } from "@/lib/color";
 import { fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { useWidth } from "./hooks";
 import { formatTick, jitter, tickDecimals, type MetricSpec, type StripGroup } from "./summaryModel";
@@ -120,7 +121,7 @@ function StripGroupMarks({
     maxOffset,
   );
   const spread = Math.max(18, ...offsets.map((o) => Math.abs(o) + R + 6));
-  const color = `var(--series-${(g.series % 8) + 1})`;
+  const color = seriesVar(g.series);
   const name = truncate(g.name, band);
   return (
     <g>

@@ -5,7 +5,8 @@
 import type { Entry, Listing } from "@/api/types";
 import { basename } from "@/lib/format";
 import { naturalCompare } from "@/features/library/libraryModel";
-import { type Condition, type Draft, makeStack, newId, SERIES_COUNT, stemOf } from "./model";
+import { type Condition, type Draft, makeStack, newId, stemOf } from "./model";
+import { SERIES_COUNT } from "@/lib/color";
 
 /** A blank (no-dye) control, by its file name. */
 export const BLANK_RE = /control|blank|no.?fluo/i;

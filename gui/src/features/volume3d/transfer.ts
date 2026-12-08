@@ -2,6 +2,7 @@
 // same formulas; these TypeScript twins document and test them.
 
 import { CHANNEL_COLORS, type ChannelDisplay } from "@/app/store";
+import { hexToRgb } from "@/lib/color";
 
 /** A channel's contrast window on 0–1 texture values, plus its display gamma. */
 export interface Window {
@@ -35,14 +36,6 @@ export function sampleAlpha(brightness: number, density: number): number {
 export function correctAlpha(alpha: number, step: number, refStep: number): number {
   const a = Math.min(Math.max(alpha, 0), 0.9999);
   return 1 - (1 - a) ** (step / refStep);
-}
-
-/** A ``#rrggbb`` colour as 0–1 RGB. */
-export function hexToRgb(hex: string): [number, number, number] {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return [1, 1, 1];
-  const n = parseInt(m[1]!, 16);
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
 /** The RGB of a channel's colour map. */

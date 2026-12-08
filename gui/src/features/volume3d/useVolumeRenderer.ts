@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { VolumeData } from "@/api/types";
 import type { ViewPreset } from "./geometry";
+import { cssVar } from "@/lib/color";
 import { VolumeRenderer, type Theme } from "./renderer";
 
-const css = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-
+/** The design tokens the renderer draws with; read in an effect, so the stylesheet is loaded. */
 const readTheme = (): Theme => ({
-  found: css("--found", "#ff4fc4"),
-  line: css("--text-3", "#727b86"),
-  label: css("--text-3", "#727b86"),
-  font: css("--font", "system-ui, sans-serif"),
+  found: cssVar("--found"),
+  line: cssVar("--text-3"),
+  label: cssVar("--text-3"),
+  font: cssVar("--font"),
 });
 
 /** The renderer's lifetime: one per mount (and per restart after a lost graphics

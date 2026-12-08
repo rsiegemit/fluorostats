@@ -1,5 +1,5 @@
 import type { Analysis } from "@/api/types";
-import { seriesVar } from "./colors";
+import { seriesVar } from "@/lib/color";
 import type { useFolderInputs } from "./FolderInput";
 import { type ManifestKind, usesExtras } from "./manifest";
 import { type Counts, countDraft, type Draft, readiness } from "./model";

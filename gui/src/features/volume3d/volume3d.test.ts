@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clipRange, fitDistance, niceStep, physicalExtent, presetDirection, ticks, worldScale, worldSize } from "./geometry";
 import { adaptQuality, stepsFor, QUALITY_SPEC } from "./quality";
-import { applyWindow, channelWindow, correctAlpha, drawnChannels, hexToRgb, sampleAlpha } from "./transfer";
+import { applyWindow, channelWindow, correctAlpha, drawnChannels, sampleAlpha } from "./transfer";
 
 describe("geometry", () => {
   it("gives the physical box in x, y, z order from a Z, Y, X grid", () => {
@@ -81,9 +81,7 @@ describe("transfer", () => {
     expect(1 - (1 - half) ** 2).toBeCloseTo(a);
   });
 
-  it("parses colours and picks at most three visible channels", () => {
-    expect(hexToRgb("#ff4fc4")).toEqual([1, 79 / 255, 196 / 255]);
-    expect(hexToRgb("nope")).toEqual([1, 1, 1]);
+  it("picks at most three visible channels", () => {
     const vis = (v: boolean) => ({ visible: v });
     expect(drawnChannels([vis(true), vis(false), vis(true), vis(true), vis(true)])).toEqual([0, 2, 3]);
     expect(drawnChannels([vis(false)])).toEqual([]);

@@ -3,7 +3,8 @@ import { api } from "@/api/client";
 import type { Axis, StackMeta } from "@/api/types";
 import { CHANNEL_COLORS, useApp, type ChannelDisplay } from "@/app/store";
 import type { Layout } from "./layout";
-import { axisLength, hexToRgb, type ChannelLook } from "./maths";
+import { hexToRgb } from "@/lib/color";
+import { axisLength, type ChannelLook } from "./maths";
 import { prefetch, usePlanes, type Plane, type PlanesState } from "./planes";
 
 const ids = new WeakMap<Plane, number>();

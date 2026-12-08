@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { Analysis } from "@/api/types";
 import type { SettingValues } from "@/components";
-import { seriesHex } from "./colors";
+import { seriesHex } from "@/lib/color";
 import { buildManifest, type ManifestKind } from "./manifest";
 import type { Draft } from "./model";
 import { defaultTitle, shortSuffix } from "./naming";
