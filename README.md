@@ -142,6 +142,44 @@ Watch the console too: fluorostats warns, rather than guessing silently, when a
 file lacks calibration, when the channel is chosen by position because no name
 matched a dye, or when extra axes (time points, scenes) are dropped.
 
+## Graphical interface
+
+FluoroStats also has a point-and-click interface that runs in your web browser on your
+own computer. Install it with the `gui` extra and start it from a terminal:
+
+```bash
+pip install "fluorostats[gui]"
+fluorostats gui
+```
+
+In a source checkout, build the interface once first: `cd gui && npm ci && npm run build`.
+
+Your browser opens on the interface. In it you can:
+
+- explore a stack: open any supported file, scroll its slices and channels, and look at
+  it in orthogonal views and in 3D
+- tune one analysis live: pick an analysis and change its settings while the result on
+  your own data updates
+- run a whole experiment: group stacks by condition, give each condition its blank
+  control, and run the batch with statistics across conditions
+- read the results: tables, figures and a record of the parameters and version for the
+  methods section
+
+The interface does not have its own analysis code. Previews call the same library
+functions as the command-line tool, and runs use the same command-line drivers, so
+results match the CLI exactly and every run writes the same `run_config.json`.
+
+| Option | What it does |
+|---|---|
+| `--root FOLDER` | A folder the interface may open files from. Repeat it for several folders. Default: your home folder |
+| `--port N` | The port to listen on. Default: any free port |
+| `--no-browser` | Print the address instead of opening a browser |
+| `--workdir FOLDER` | Where runs keep their logs and default outputs. Default: `~/.fluorostats/gui` |
+
+It stays on your computer: the server listens only on `127.0.0.1`, every launch makes a
+new access token that is part of the address it opens, and it reads files only inside the
+`--root` folders (and its own work folder). Stop it with Ctrl+C in the terminal.
+
 ## Tuning
 
 Defaults are optimized for typical fluorescence microscopy, but two parameters are worth adjusting for specific datasets:
@@ -288,13 +326,15 @@ part = domains.depth_resolved_partition(seg, vol, surface_z_index=smap.z_index)
 
 Finds regions brighter (or darker) than the matrix *around them* in a depth-attenuated tracer volume — e.g. dextran-enriched droplets in a GelMA/ALMA blend — where a global threshold fails. The local matrix level is estimated per slice while ignoring both phases (works when the bright phase is the majority); each domain's edge is drawn at half its own local contrast, so measured size does not depend on how bright it is or on depth; touching domains are split with an anisotropy-aware watershed. Per domain: volume, equivalent diameter, elongation, sphericity, depth below the local surface, a truncation flag, and the inside / surrounding-matrix intensity ratio (enrichment). A homogeneous control returns ~no domains; report a sweep of `enrich` with any result.
 
+For many stacks grouped by condition, `fluorostats domains manifest.json` runs the whole pipeline (blank subtraction, surface detection, segmentation) and writes per-stack, per-domain and depth-partition tables, a group summary, two-group contrasts, QC overlays and 3D renders. See [`fluorostats.domains_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/domains_batch.py) for the schema.
+
 A parallel manifest-driven driver quantifies **Live/Dead viability** across many two-channel stacks grouped by condition (area/count consensus, regime detection, per-FOV density, 2D-vs-3D bias → tidy CSVs):
 
 ```bash
 fluorostats viability manifest.json   # or: from fluorostats.viability_batch import run
 ```
 
-See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema. (The five CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, and `formats`.)
+See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
 
 ### Per-object measurements
 
@@ -618,6 +658,7 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 | Command | Description |
 |---------|-------------|
 | `fluorostats depth MANIFEST [--output DIR] [--overwrite]` | Depth-penetration batch run from a JSON manifest (schema in `fluorostats.depth_batch`) |
+| `fluorostats domains MANIFEST [--output DIR] [--overwrite]` | Tracer-enriched domain batch run from a JSON manifest (schema in `fluorostats.domains_batch`) |
 | `fluorostats viability MANIFEST [--output DIR] [--overwrite]` | Live/Dead batch run from a JSON manifest (schema in `fluorostats.viability_batch`) |
 | `fluorostats formats` | List file formats and whether their readers are installed |
 

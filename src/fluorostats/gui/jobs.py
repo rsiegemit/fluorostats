@@ -1,0 +1,348 @@
+"""Background analyses: the fluorostats command line, run in a subprocess.
+
+A job is one CLI command (``quant3d``, ``quant2d``, ``depth``, ``viability`` or
+``domains``) with the same arguments a user would type, so a GUI run writes
+exactly the outputs and ``run_config.json`` of a command-line run. Jobs queue
+(``max_jobs`` at once), stream their console output, report progress from the
+batch drivers' per-stack lines, and can be cancelled. Each job keeps its manifest,
+log and record in ``<workdir>/jobs/<id>/``.
+
+Jobs never pass ``--overwrite``: a requested output folder that already holds
+files (or is another pending job's) is replaced by a free sibling (``<name> 2``,
+``<name> 3``, …), recorded in `Job.output_dir`, so two runs never share a folder.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+Kind = Literal["quant3d", "quant2d", "depth", "viability", "domains"]
+Status = Literal["queued", "running", "succeeded", "failed", "cancelled", "interrupted"]
+FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
+MANIFEST_KINDS = ("depth", "viability", "domains")
+_STACK_LINE = re.compile(r"^\s{2}\[[^\]]+\]\s")  # "  [group/role] label" per analysed stack
+KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
+_SIGKILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
+
+
+class Job(BaseModel):
+    id: str
+    kind: Kind
+    label: str
+    status: Status = "queued"
+    created: float
+    started: float | None = None
+    finished: float | None = None
+    returncode: int | None = None
+    output_dir: str  # the folder the run writes (may differ from the one requested)
+    total: int | None = None  # stacks to analyse, when known
+    done: int = 0
+    error: str | None = None
+
+
+def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) -> list[str]:
+    """The command-line arguments of a job (after ``fluorostats``)."""
+    if kind in MANIFEST_KINDS:
+        manifest = job_dir / "manifest.json"
+        manifest.write_text(json.dumps(spec["manifest"], indent=2), encoding="utf-8")
+        return [kind, str(manifest), "--output", str(output_dir)]
+    args = [kind, "--input", str(spec["input_dir"]), "--output", str(output_dir)]
+    return args + option_args(kind, spec.get("params", {}))
+
+
+def unique_output_dir(requested: Path, taken: set[str]) -> Path:
+    """``requested`` when it is free, else its first free sibling ``<name> 2``,
+    ``<name> 3``, …; free means absent or an empty folder, and not in ``taken``."""
+
+    def free(p: Path) -> bool:
+        return str(p) not in taken and (not p.exists() or (p.is_dir() and not any(p.iterdir())))
+
+    n, out = 2, requested
+    while not free(out):
+        out = requested.with_name(f"{requested.name} {n}")
+        n += 1
+    return out
+
+
+def option_args(kind: str, params: dict[str, Any]) -> list[str]:
+    """Click options for the GUI's settings of a quant command (switches that the
+    catalog shows inverted, e.g. "Save overlay images" for ``--no-overlays``, flip back).
+    ValueError for a setting the command does not have or a value that is not a
+    single number, text or switch."""
+    from ..cli import cli
+    from .catalog import catalog
+
+    inverted = {p.name for a in catalog() if a.id == kind for p in a.params if p.invert}
+    options = cli.commands[kind].params
+    unknown = sorted(set(params) - {p.name for p in options})
+    if unknown:
+        raise ValueError(f"{kind} has no setting(s) {', '.join(unknown)}")
+    nested = sorted(k for k, v in params.items() if isinstance(v, (list, dict)))
+    if nested:
+        raise ValueError(f"{kind} setting(s) {', '.join(nested)} must be a single value")
+    out: list[str] = []
+    for p in options:
+        if p.name not in params or p.name in ("input_dir", "output_dir", "overwrite"):
+            continue
+        v = params[p.name]
+        if getattr(p, "is_flag", False):
+            on = (not v) if p.name in inverted else bool(v)
+            if p.secondary_opts:
+                out.append(p.opts[0] if on else p.secondary_opts[0])
+            elif on:
+                out.append(p.opts[0])
+        elif v is not None and v != "":
+            out += [p.opts[0], str(v)]
+    return out
+
+
+def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
+    if kind in MANIFEST_KINDS:
+        return sum(len(g.get("stacks", [])) for g in spec["manifest"].get("groups", []))
+    return None
+
+
+class JobManager:
+    """Queue and run jobs; every state change is saved to the job's ``job.json``."""
+
+    def __init__(self, workdir: Path, max_jobs: int = 1, python: str = sys.executable):
+        self.root = workdir / "jobs"
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.max_jobs = max_jobs
+        self.python = python
+        self._jobs: dict[str, Job] = {}
+        self._args: dict[str, list[str]] = {}
+        self._procs: dict[str, subprocess.Popen] = {}
+        self._lock = threading.RLock()
+        self._load()
+
+    def _load(self) -> None:
+        """Earlier jobs from disk; one that was running when the server stopped is interrupted."""
+        for f in sorted(self.root.glob("*/job.json")):
+            try:
+                job = Job.model_validate_json(f.read_text(encoding="utf-8"))
+            except ValueError:
+                continue
+            if job.status not in FINAL:
+                job = job.model_copy(update={"status": "interrupted", "finished": time.time()})
+                f.write_text(job.model_dump_json(indent=2), encoding="utf-8")
+            self._jobs[job.id] = job
+
+    def dir(self, job_id: str) -> Path:
+        return self.root / job_id
+
+    def submit(self, kind: Kind, spec: dict[str, Any], output_dir: Path | None, label: str) -> Job:
+        """Queue a job writing to ``output_dir`` (or a free sibling of it; default
+        ``<job dir>/output``)."""
+        job_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+        job_dir = self.dir(job_id)
+        job_dir.mkdir(parents=True)
+        with self._lock:
+            if output_dir is None:
+                out = job_dir / "output"
+            else:
+                pending = {j.output_dir for j in self._jobs.values() if j.status not in FINAL}
+                out = unique_output_dir(output_dir, pending)
+            job = Job(
+                id=job_id,
+                kind=kind,
+                label=label,
+                created=time.time(),
+                output_dir=str(out),
+                total=count_stacks(kind, spec),
+            )
+            self._args[job_id] = cli_args(kind, job_dir, out, spec)
+            self._save(job)
+        self._schedule()
+        return self._jobs[job_id]
+
+    def list(self) -> list[Job]:
+        with self._lock:
+            return sorted(self._jobs.values(), key=lambda j: j.created, reverse=True)
+
+    def get(self, job_id: str) -> Job | None:
+        with self._lock:
+            return self._jobs.get(job_id)
+
+    def log(self, job_id: str, offset: int = 0) -> tuple[str, int]:
+        """Console output from byte ``offset``; returns the text and the new offset."""
+        f = self.dir(job_id) / "log.txt"
+        offset = max(0, offset)
+        if not f.exists():
+            return "", offset
+        with open(f, "rb") as fh:
+            fh.seek(offset)
+            data = fh.read()
+        return data.decode("utf-8", errors="replace"), offset + len(data)
+
+    def cancel(self, job_id: str) -> Job | None:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None or job.status in FINAL:
+                return job
+            proc = self._procs.get(job_id)
+            if proc is None:  # still queued
+                self._save(job.model_copy(update={"status": "cancelled", "finished": time.time()}))
+            else:  # it keeps its slot until the process has exited (`_finish`)
+                self._save(job.model_copy(update={"status": "cancelled"}))
+                _terminate(proc)
+                timer = threading.Timer(KILL_AFTER, _kill, args=(proc,))
+                timer.daemon = True
+                timer.start()
+        self._schedule()
+        return self._jobs[job_id]
+
+    def wait(self, job_id: str, timeout: float = 600.0) -> Job:
+        """Block until a job ends (tests and scripted use)."""
+        end = time.time() + timeout
+        while time.time() < end:
+            job = self.get(job_id)
+            if job is not None and job.status in FINAL and job_id not in self._procs:
+                return job
+            time.sleep(0.05)
+        raise TimeoutError(f"job {job_id} still running after {timeout} s")
+
+    def _save(self, job: Job) -> None:
+        self._jobs[job.id] = job
+        (self.dir(job.id) / "job.json").write_text(job.model_dump_json(indent=2), encoding="utf-8")
+
+    def _schedule(self) -> None:
+        """Start queued jobs, oldest first, while a slot is free. Every job with a
+        process (a cancelled one too, until it has exited) occupies a slot."""
+        with self._lock:
+            queued = sorted(
+                (j for j in self._jobs.values() if j.status == "queued"), key=lambda j: j.created
+            )
+            for job in queued:
+                if len(self._procs) >= self.max_jobs:
+                    break
+                self._start(job)
+
+    def _start(self, job: Job) -> None:
+        """Start a job's process; one that cannot start fails with the reason."""
+        cmd = [
+            self.python,
+            "-c",
+            "from fluorostats.cli import cli; cli(prog_name='fluorostats')",
+            *self._args.pop(job.id),
+        ]
+        env = {**os.environ, "PYTHONUNBUFFERED": "1", "MPLBACKEND": "Agg"}
+        try:
+            proc = subprocess.Popen(
+                cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, **_GROUP
+            )
+        except (OSError, ValueError) as e:  # e.g. the interpreter is gone
+            error = f"could not start the analysis: {e}"
+            self._save(
+                job.model_copy(update={"status": "failed", "finished": time.time(), "error": error})
+            )
+            return
+        log = open(self.dir(job.id) / "log.txt", "wb")
+        self._procs[job.id] = proc
+        self._save(job.model_copy(update={"status": "running", "started": time.time()}))
+        threading.Thread(target=self._pump, args=(job.id, proc, log), daemon=True).start()
+
+    def _pump(self, job_id: str, proc: subprocess.Popen, log) -> None:
+        """Follow a job to its end: whatever goes wrong here, its final state is
+        recorded and its slot freed."""
+        error = None
+        try:
+            error = self._follow(job_id, proc, log)
+        except Exception as e:  # e.g. the log's disk is full: stop the job, say why
+            error = f"the GUI lost track of the analysis: {e}"
+            _terminate(proc, _SIGKILL)
+        finally:
+            log.close()
+            self._finish(job_id, proc.wait(), error)
+
+    def _follow(self, job_id: str, proc: subprocess.Popen, log) -> str | None:
+        """Copy output to the log and count analysed stacks; the CLI's last error."""
+        assert proc.stdout is not None
+        last_error = None
+        for raw in iter(proc.stdout.readline, b""):
+            log.write(raw)
+            log.flush()
+            line = raw.decode("utf-8", errors="replace")
+            if line.startswith("Error:"):
+                last_error = line[len("Error:") :].strip()
+            if _STACK_LINE.match(line):
+                with self._lock:
+                    job = self._jobs[job_id]
+                    # drivers also print per-stack summaries in this shape after the
+                    # stacks are analysed (depth's λ lines): never count past the total
+                    if job.total is None or job.done < job.total:
+                        self._save(job.model_copy(update={"done": job.done + 1}))
+        return last_error
+
+    def _finish(self, job_id: str, code: int, error: str | None) -> None:
+        """Record how a job ended (a run that completed counts as succeeded even when
+        a cancel arrived as it exited) and free its slot."""
+        with self._lock:
+            job = self._jobs[job_id]
+            status: Status = (
+                "succeeded"
+                if code == 0
+                else ("cancelled" if job.status == "cancelled" else "failed")
+            )
+            error = None if status != "failed" else (error or f"exited with status {code}")
+            self._save(
+                job.model_copy(
+                    update={
+                        "status": status,
+                        "finished": time.time(),
+                        "returncode": code,
+                        "error": error,
+                    }
+                )
+            )
+            self._procs.pop(job_id, None)
+        self._schedule()
+
+
+# each job leads its own process group, so cancelling stops everything it started
+_GROUP: dict[str, Any] = (
+    {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+    if os.name == "nt"
+    else {"start_new_session": True}
+)
+
+
+def _terminate(proc: subprocess.Popen, sig: int = signal.SIGTERM) -> None:
+    """Stop a job's whole process group (the CLI and anything it started)."""
+    if os.name == "nt":  # pragma: no cover — Windows only
+        proc.terminate()  # TerminateProcess: already forceful
+        return
+    try:
+        os.killpg(proc.pid, sig)
+    except (ProcessLookupError, PermissionError):  # pragma: no cover — already gone
+        pass
+
+
+def _kill(proc: subprocess.Popen) -> None:
+    """Kill a cancelled job's process group that did not stop when asked."""
+    if proc.poll() is None:
+        _terminate(proc, _SIGKILL)
+
+
+__all__ = [
+    "FINAL",
+    "KILL_AFTER",
+    "Job",
+    "JobManager",
+    "Kind",
+    "cli_args",
+    "option_args",
+    "unique_output_dir",
+]

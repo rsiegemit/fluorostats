@@ -9,6 +9,7 @@ replicate. The commands themselves (options, output folder, reports) are in `cli
 from __future__ import annotations
 
 import click
+import numpy as np
 
 from . import cli_paths
 from . import io as iq_io
@@ -63,6 +64,26 @@ def measure_volume(
 ) -> dict:
     """quant3d's per-file metrics (volume fraction, connectivity, skeleton, coverage)."""
     arr, meta = iq_io.load_volume(fpath)
+    metrics, vol, mask = measure_loaded_volume(
+        arr,
+        meta,
+        ch_override=ch_override,
+        no_skeleton=no_skeleton,
+        prune=prune,
+        min_branch_length=min_branch_length,
+        **seg,
+    )
+    if overlay_dir is not None:
+        qc.overlay_3d(vol, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
+    return metrics
+
+
+def measure_loaded_volume(
+    arr, meta, *, ch_override, no_skeleton, prune, min_branch_length, **seg
+) -> tuple[dict, np.ndarray, np.ndarray]:
+    """quant3d's metrics for an already-loaded (C, Z, Y, X) volume, plus the
+    preprocessed channel and its mask: the code path both ``quant3d`` and the GUI
+    preview run, so a preview is exactly what the run measures."""
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     vol, mask = _segment(arr[ch], **seg)
@@ -75,9 +96,7 @@ def measure_volume(
         skel = skeleton.skeleton_metrics(
             mask, voxel_size_um=voxel_size, prune=prune, min_branch_length_um=min_branch_length
         )
-    if overlay_dir is not None:
-        qc.overlay_3d(vol, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
-    return {
+    metrics = {
         "shape": str(arr.shape),
         "voxel_size_um": str(voxel_size),
         "voxel_size_source": meta.get("voxel_size_source", ""),
@@ -87,6 +106,7 @@ def measure_volume(
         **skel,
         **spatial.coverage_heterogeneity(mask),
     }
+    return metrics, vol, mask
 
 
 def measure_image(fpath, *, ch_override, auto_crop, overlay_dir, input_root, **seg) -> dict:

@@ -1,0 +1,346 @@
+"""API routes: the analysis catalog, jobs (with a live event stream), manifest
+validation and saving, and reading a finished run's outputs."""
+
+from __future__ import annotations
+
+import asyncio
+import importlib
+import csv
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel
+
+from ..manifest import resolve_paths
+from .catalog import Analysis, catalog
+from .jobs import FINAL, MANIFEST_KINDS, Job, Kind, option_args
+from .security import confine
+
+router = APIRouter(prefix="/api", tags=["analyses"])
+
+
+@router.get("/analyses", response_model=list[Analysis])
+def get_analyses() -> list[Analysis]:
+    return catalog()
+
+
+# --- manifests ---------------------------------------------------------------
+
+
+def _driver(kind: str) -> Any:
+    """The batch driver module that reads ``kind`` manifests."""
+    if kind not in MANIFEST_KINDS:
+        raise HTTPException(400, f"{kind} takes a folder, not a manifest")
+    return importlib.import_module(f"..{kind}_batch", __package__)
+
+
+def check_manifest(kind: str, manifest: dict[str, Any]) -> tuple[dict | None, list[str]]:
+    """The manifest as the batch driver reads it (defaults filled, paths resolved) and
+    every problem the driver finds in it (None and the problems when it would not run)."""
+    mod = _driver(kind)
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "manifest.json"
+        p.write_text(json.dumps(manifest), encoding="utf-8")
+        try:
+            return mod.load_manifest(p), []
+        except ValueError as e:
+            lines = str(e).split("\n  - ")
+            return None, (lines[1:] if len(lines) > 1 else lines)
+
+
+def manifest_problems(kind: str, manifest: dict[str, Any]) -> list[str]:
+    """Every problem the batch driver finds in ``manifest`` (empty when it would run)."""
+    return check_manifest(kind, manifest)[1]
+
+
+def confine_manifest(loaded: dict, allowed: tuple[Path, ...]) -> None:
+    """HTTP 403 naming the first stack or blank of a driver-read manifest that lies
+    outside ``allowed`` (a job must read only what the GUI may)."""
+    for group in loaded["groups"]:
+        background = group.get("background") or []
+        blanks = [background] if isinstance(background, str) else list(background)
+        for path in [*(st["path"] for st in group["stacks"]), *blanks]:
+            try:
+                confine(path, allowed)
+            except HTTPException as e:
+                raise HTTPException(
+                    e.status_code, f"group {group['name']!r}: {path}: {e.detail}"
+                ) from e
+
+
+class ManifestIn(BaseModel):
+    kind: Kind
+    manifest: dict[str, Any]
+
+
+class Problems(BaseModel):
+    ok: bool
+    problems: list[str]
+
+
+@router.post("/manifests/validate", response_model=Problems)
+def validate_manifest(body: ManifestIn) -> Problems:
+    problems = manifest_problems(body.kind, body.manifest)
+    return Problems(ok=not problems, problems=problems)
+
+
+class SaveIn(ManifestIn):
+    path: str
+
+
+@router.post("/manifests/save")
+def save_manifest(request: Request, body: SaveIn) -> dict[str, str]:
+    p = confine(body.path, request.app.state.settings.readable)
+    if p.suffix.lower() != ".json":
+        raise HTTPException(400, "a manifest is saved as a .json file")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(body.manifest, indent=2), encoding="utf-8")
+    return {"path": str(p)}
+
+
+@router.get("/manifests/load")
+def load_manifest(request: Request, path: str) -> dict[str, Any]:
+    p = confine(path, request.app.state.settings.readable)
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("groups"), list):
+            data = resolve_paths(data, p)  # relative paths name files beside the manifest
+    except (OSError, ValueError) as e:
+        raise HTTPException(422, f"cannot read {p.name}: {e}") from e
+    return {"path": str(p), "manifest": data}
+
+
+# --- jobs --------------------------------------------------------------------
+
+
+class JobIn(BaseModel):
+    kind: Kind
+    label: str = ""
+    output_dir: str | None = None
+    manifest: dict[str, Any] | None = None
+    input_dir: str | None = None
+    params: dict[str, Any] = {}
+
+
+@router.post("/jobs", response_model=Job, status_code=201)
+def submit_job(request: Request, body: JobIn) -> Job:
+    s = request.app.state.settings
+    out = confine(body.output_dir, s.readable) if body.output_dir else None
+    if body.kind in MANIFEST_KINDS:
+        if body.manifest is None:
+            raise HTTPException(400, f"a {body.kind} job needs a manifest")
+        loaded, problems = check_manifest(body.kind, body.manifest)
+        if loaded is None:
+            raise HTTPException(422, {"problems": problems})
+        confine_manifest(loaded, s.readable)
+        spec: dict[str, Any] = {"manifest": body.manifest}
+    else:
+        if not body.input_dir:
+            raise HTTPException(400, f"a {body.kind} job needs an input folder")
+        folder = confine(body.input_dir, s.readable)
+        if not folder.is_dir():
+            raise HTTPException(404, f"{folder} is not a folder")
+        try:
+            option_args(body.kind, body.params)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        spec = {"input_dir": str(folder), "params": body.params}
+    label = body.label or body.kind
+    return request.app.state.jobs.submit(body.kind, spec, out, label)
+
+
+@router.get("/jobs", response_model=list[Job])
+def list_jobs(request: Request) -> list[Job]:
+    return request.app.state.jobs.list()
+
+
+def _job(request: Request, job_id: str) -> Job:
+    job = request.app.state.jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, f"no job {job_id}")
+    return job
+
+
+@router.get("/jobs/{job_id}", response_model=Job)
+def get_job(request: Request, job_id: str) -> Job:
+    return _job(request, job_id)
+
+
+@router.post("/jobs/{job_id}/cancel", response_model=Job)
+def cancel_job(request: Request, job_id: str) -> Job:
+    _job(request, job_id)
+    return request.app.state.jobs.cancel(job_id)
+
+
+@router.get("/jobs/{job_id}/log")
+def get_log(request: Request, job_id: str, offset: int = 0) -> dict[str, Any]:
+    _job(request, job_id)
+    text, end = request.app.state.jobs.log(job_id, offset)
+    return {"text": text, "offset": end}
+
+
+@router.get("/jobs/{job_id}/events")
+async def job_events(request: Request, job_id: str, interval: float = Query(0.25, ge=0.1, le=5)):
+    """Server-sent events: ``log`` (new console text) and ``job`` (state), until the
+    job ends."""
+    _job(request, job_id)
+    jobs = request.app.state.jobs
+
+    async def stream():
+        offset, last = 0, None
+        while True:
+            # state before log: a job is final only after its last line is written,
+            # so the log read after a final state is complete
+            job = jobs.get(job_id)
+            text, offset = jobs.log(job_id, offset)
+            if text:
+                yield f"event: log\ndata: {json.dumps(text)}\n\n"
+            state = job.model_dump_json()
+            if state != last:
+                yield f"event: job\ndata: {state}\n\n"
+                last = state
+            if job.status in FINAL:
+                return
+            await asyncio.sleep(interval)
+            if await request.is_disconnected():  # pragma: no cover — browser went away
+                return
+
+    return StreamingResponse(
+        stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
+    )
+
+
+# --- results -----------------------------------------------------------------
+
+_KINDS = {
+    ".csv": "table",
+    ".png": "image",
+    ".jpg": "image",
+    ".pdf": "pdf",
+    ".json": "record",
+    ".txt": "text",
+}
+
+
+class RunFile(BaseModel):
+    name: str
+    path: str
+    kind: str
+    size: int
+
+
+class Run(BaseModel):
+    path: str
+    tool: str | None
+    config: dict[str, Any] | None
+    files: list[RunFile]
+    truncated: bool = False  # more files, or deeper folders, than are listed
+    warning: str | None = None  # run_config.json could not be read
+
+
+RUN_MAX_DEPTH = 3  # sub-folder levels listed below a run folder
+RUN_MAX_FILES = 2000
+
+
+def run_files(folder: Path) -> tuple[list[RunFile], bool]:
+    """A run folder's visible files, in path order, at most `RUN_MAX_DEPTH` folders
+    down and `RUN_MAX_FILES` in all; and whether any were left out."""
+    files: list[RunFile] = []
+    truncated = False
+    for here, dirs, names in os.walk(folder):
+        rel = Path(here).relative_to(folder)
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        if dirs and len(rel.parts) >= RUN_MAX_DEPTH:
+            truncated, dirs[:] = True, []
+        for name in sorted(n for n in names if not n.startswith(".")):
+            f = Path(here) / name
+            try:
+                size = f.stat().st_size
+            except OSError:  # e.g. a dangling link
+                continue
+            if len(files) >= RUN_MAX_FILES:
+                return files, True
+            kind = _KINDS.get(f.suffix.lower(), "other")
+            files.append(RunFile(name=str(rel / name), path=str(f), kind=kind, size=size))
+    return files, truncated
+
+
+@router.get("/run", response_model=Run)
+def get_run(request: Request, path: str) -> Run:
+    """A finished run: its ``run_config.json`` and files. 404 for a folder that is not
+    a run; a record that cannot be read gives ``config: null`` and a ``warning``."""
+    folder = confine(path, request.app.state.settings.readable)
+    record = folder / "run_config.json"
+    if not record.is_file():
+        raise HTTPException(404, f"{folder} is not a run folder (no run_config.json)")
+    config, warning = None, None
+    try:
+        config = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        warning = f"run_config.json cannot be read: {e}"
+    if config is not None and not isinstance(config, dict):
+        config, warning = None, "run_config.json does not hold a run record"
+    files, truncated = run_files(folder)
+    return Run(
+        path=str(folder),
+        tool=(config or {}).get("tool"),
+        config=config,
+        files=files,
+        truncated=truncated,
+        warning=warning,
+    )
+
+
+class Table(BaseModel):
+    columns: list[str]
+    rows: list[list[Any]]
+    truncated: bool
+
+
+def _cell(v: str) -> Any:
+    try:
+        f = float(v)
+    except ValueError:
+        return v
+    return f if f == f else None  # NaN -> None
+
+
+@router.get("/run/table", response_model=Table)
+def get_table(request: Request, path: str, max_rows: int = 5000) -> Table:
+    p = confine(path, request.app.state.settings.readable)
+    if p.suffix.lower() != ".csv":
+        raise HTTPException(400, "only .csv tables can be read")
+    if not p.is_file():
+        raise HTTPException(404, f"{p} is not a file")
+    try:
+        return _read_table(p, max_rows)
+    except (OSError, ValueError, csv.Error) as e:  # UnicodeDecodeError is a ValueError
+        raise HTTPException(422, f"cannot read {p.name}: {e}") from e
+
+
+def _read_table(p: Path, max_rows: int) -> Table:
+    with open(p, newline="", encoding="utf-8") as f:
+        reader = csv.reader(f)
+        columns = next(reader, [])
+        rows: list[list[Any]] = []
+        for i, r in enumerate(reader):
+            if i >= max_rows:
+                return Table(columns=columns, rows=rows, truncated=True)
+            rows.append([_cell(v) for v in r])
+    return Table(columns=columns, rows=rows, truncated=False)
+
+
+@router.get("/raw")
+def get_raw(request: Request, path: str, download: bool = False):
+    p = confine(path, request.app.state.settings.readable)
+    if not p.is_file():
+        raise HTTPException(404, f"{p} is not a file")
+    return FileResponse(p, filename=p.name if download else None)
+
+
+__all__ = ["check_manifest", "confine_manifest", "manifest_problems", "router", "run_files"]

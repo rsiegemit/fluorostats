@@ -36,10 +36,21 @@ from typing import Callable, cast
 
 import imageio.v3 as iio
 import numpy as np
+import tifffile
 
 from . import io_tiff, io_vendors, keyence
 from .io_canonical import canonicalize_image, canonicalize_volume
 from .io_vendors import READER_EXTRAS
+
+# What a failed read raises: a malformed or truncated file, an unreadable path, or a
+# missing reader extra. tifffile's TiffFileError is a ValueError only in recent
+# releases (2025.5.10, the last for Python 3.10, derives it from Exception).
+READ_ERRORS: tuple[type[Exception], ...] = (
+    ValueError,
+    OSError,
+    ImportError,
+    tifffile.TiffFileError,
+)
 
 
 def _record_calibration(meta: dict, axes: str, path: Path) -> None:

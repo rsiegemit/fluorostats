@@ -1,0 +1,290 @@
+"""Stack data for the viewer: metadata, 8-bit planes and projections, 3D textures.
+
+Stacks are loaded with `fluorostats.io` (the reader the analyses use) and kept in
+an LRU cache keyed by path and modification time, bounded by bytes (the data plus
+its 8-bit copies), which the live previews share. Each channel is mapped to
+8 bits once, over its 0.1–99.9th percentile ("display range"); the browser then
+applies contrast, gamma and colour maps to those bytes without asking again.
+"""
+
+from __future__ import annotations
+
+import io
+import os
+import threading
+import warnings
+from collections import OrderedDict
+from concurrent.futures import Future
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
+import numpy as np
+from fastapi import APIRouter, HTTPException, Request, Response
+from PIL import Image
+from pydantic import BaseModel
+
+from .. import io as fio
+from .security import confine
+
+Axis = Literal["z", "y", "x"]
+router = APIRouter(prefix="/api/stack", tags=["stack"])
+
+
+@dataclass
+class Stack:
+    """One loaded stack, ``data`` canonical (C, Z, Y, X)."""
+
+    path: Path
+    data: np.ndarray
+    meta: dict
+    display: list[tuple[float, float]] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)  # raised while reading (e.g. no calibration)
+    _bytes: dict[int, np.ndarray] = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def channel8(self, c: int) -> np.ndarray:
+        """Channel ``c`` as uint8 over its display range (computed once, cached;
+        concurrent requests for it wait for the one computing it)."""
+        with self._lock:
+            if c not in self._bytes:
+                lo, hi = self.display[c]
+                scaled = (self.data[c].astype(np.float32) - lo) * (255.0 / max(hi - lo, 1e-12))
+                self._bytes[c] = np.clip(scaled, 0, 255).astype(np.uint8)
+            return self._bytes[c]
+
+    @property
+    def nbytes(self) -> int:
+        """Memory held: the data and the 8-bit channel copies made so far."""
+        return self.data.nbytes + sum(b.nbytes for b in list(self._bytes.values()))
+
+
+def _display_range(channel: np.ndarray) -> tuple[float, float]:
+    sample = channel.ravel()[:: max(1, channel.size // 2_000_000)].astype(np.float32)
+    lo, hi = np.percentile(sample, [0.1, 99.9])
+    return float(lo), float(hi if hi > lo else lo + 1)
+
+
+def load_stack(path: Path) -> Stack:
+    """A volume (or a 2D image, as one z-slice) with its display ranges and the
+    reader's warnings."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        if path.is_dir() or path.suffix.lower() in fio.VOLUME_SUFFIXES:
+            data, meta = fio.load_volume(path)
+        else:
+            img, meta = fio.load_image(path)  # (C, Y, X)
+            data = img[:, None]
+            vs = meta.get("voxel_size_um", (1.0, 1.0))
+            meta = {**meta, "voxel_size_um": (1.0, *tuple(vs)[-2:])}
+    notes = list(dict.fromkeys(str(w.message) for w in caught))
+    return Stack(path, data, meta, [_display_range(data[c]) for c in range(data.shape[0])], notes)
+
+
+FALLBACK_BUDGET = 2 * 2**30  # bytes, where physical memory cannot be read
+MAX_BUDGET = 4 * 2**30
+
+
+def default_budget() -> int:
+    """Bytes the stack cache may hold: a quarter of physical memory, at most 4 GB."""
+    try:
+        physical = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (AttributeError, ValueError, OSError):  # e.g. Windows has no sysconf
+        return FALLBACK_BUDGET
+    return min(physical // 4, MAX_BUDGET) if physical > 0 else FALLBACK_BUDGET
+
+
+class StackCache:
+    """Thread-safe LRU of loaded stacks, keyed by (path, mtime) and bounded by
+    ``max_bytes`` (`Stack.nbytes`; the newest stack is kept even when larger). A
+    stack requested while it is loading is loaded once: later callers wait for it."""
+
+    def __init__(self, max_bytes: int | None = None):
+        self.max_bytes = default_budget() if max_bytes is None else max_bytes
+        self._items: OrderedDict[tuple[str, int], Stack] = OrderedDict()
+        self._loading: dict[tuple[str, int], Future[Stack]] = {}
+        self._lock = threading.Lock()
+
+    def get(self, path: Path) -> Stack:
+        key = (str(path), path.stat().st_mtime_ns)
+        with self._lock:
+            if key in self._items:
+                self._items.move_to_end(key)
+                self._trim()  # channel copies made since the last call count now
+                return self._items[key]
+            pending = self._loading.get(key)
+            if pending is None:
+                future: Future[Stack] = Future()
+                self._loading[key] = future
+        if pending is not None:
+            return pending.result()
+        try:
+            stack = load_stack(path)
+        except BaseException as e:
+            future.set_exception(e)
+            raise
+        else:
+            future.set_result(stack)
+            with self._lock:
+                self._items[key] = stack
+                self._trim()
+            return stack
+        finally:
+            with self._lock:
+                self._loading.pop(key, None)
+
+    def _trim(self) -> None:
+        """Drop least recently used stacks until the rest fit (caller holds the lock)."""
+        total = sum(st.nbytes for st in self._items.values())
+        while len(self._items) > 1 and total > self.max_bytes:
+            total -= self._items.popitem(last=False)[1].nbytes
+
+
+class ChannelInfo(BaseModel):
+    index: int
+    name: str
+    display_min: float
+    display_max: float
+
+
+class StackMeta(BaseModel):
+    path: str
+    name: str
+    shape: tuple[int, int, int, int]
+    dtype: str
+    voxel_size_um: tuple[float, float, float]
+    voxel_size_source: str
+    channels: list[ChannelInfo]
+    warnings: list[str]
+
+
+def png(arr: np.ndarray) -> Response:
+    buf = io.BytesIO()
+    Image.fromarray(np.ascontiguousarray(arr)).save(buf, format="PNG", compress_level=1)
+    return Response(buf.getvalue(), media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+def take_plane(vol: np.ndarray, axis: Axis, index: int) -> np.ndarray:
+    """The plane of a (Z, Y, X) array at ``index`` along ``axis`` (HTTP 400 if out of range)."""
+    ax = "zyx".index(axis)
+    if not 0 <= index < vol.shape[ax]:
+        raise HTTPException(400, f"index {index} is outside 0..{vol.shape[ax] - 1} along {axis}")
+    return np.take(vol, index, axis=ax)
+
+
+def _stack(request: Request, path: str) -> Stack:
+    s = request.app.state
+    p = confine(path, s.settings.readable)
+    if not p.exists():
+        raise HTTPException(404, f"{p} does not exist")
+    try:
+        return s.stacks.get(p)
+    except fio.READ_ERRORS as e:
+        raise HTTPException(422, f"cannot read {p.name}: {e}") from e
+
+
+def _channel(stack: Stack, c: int) -> int:
+    if not 0 <= c < stack.data.shape[0]:
+        raise HTTPException(400, f"channel {c} is outside 0..{stack.data.shape[0] - 1}")
+    return c
+
+
+@router.get("/meta", response_model=StackMeta)
+def get_meta(request: Request, path: str) -> StackMeta:
+    st = _stack(request, path)
+    names = list(st.meta.get("channel_names") or [])
+    vz, vy, vx = (float(v) for v in st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:])
+    return StackMeta(
+        path=str(st.path),
+        name=st.path.name,
+        shape=st.data.shape,
+        dtype=str(st.data.dtype),
+        voxel_size_um=(vz, vy, vx),
+        voxel_size_source=st.meta.get("voxel_size_source", ""),
+        channels=[
+            ChannelInfo(
+                index=c,
+                name=names[c] if c < len(names) else f"Channel {c}",
+                display_min=st.display[c][0],
+                display_max=st.display[c][1],
+            )
+            for c in range(st.data.shape[0])
+        ],
+        warnings=st.warnings,
+    )
+
+
+@router.get("/plane")
+def get_plane(request: Request, path: str, channel: int = 0, axis: Axis = "z", index: int = 0):
+    st = _stack(request, path)
+    return png(take_plane(st.channel8(_channel(st, channel)), axis, index))
+
+
+@router.get("/mip")
+def get_mip(request: Request, path: str, channel: int = 0, axis: Axis = "z"):
+    st = _stack(request, path)
+    return png(st.channel8(_channel(st, channel)).max(axis="zyx".index(axis)))
+
+
+@router.get("/volume")
+def get_volume(request: Request, path: str, channel: int = 0, max_dim: int = 256):
+    """The channel as raw uint8 bytes (Z, Y, X order), strided so no axis exceeds
+    ``max_dim``; ``X-Shape`` and ``X-Spacing-Um`` headers describe the grid."""
+    st = _stack(request, path)
+    vol = st.channel8(_channel(st, channel))
+    steps = [max(1, -(-n // max(8, max_dim))) for n in vol.shape]
+    small = np.ascontiguousarray(vol[:: steps[0], :: steps[1], :: steps[2]])
+    vs = st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:]
+    spacing = [float(v) * s for v, s in zip(vs, steps)]
+    return Response(
+        small.tobytes(),
+        media_type="application/octet-stream",
+        headers={
+            "X-Shape": ",".join(map(str, small.shape)),
+            "X-Spacing-Um": ",".join(f"{v:.6g}" for v in spacing),
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+class Histogram(BaseModel):
+    counts: list[int]
+    display_min: float
+    display_max: float
+
+
+@router.get("/histogram", response_model=Histogram)
+def get_histogram(request: Request, path: str, channel: int = 0) -> Histogram:
+    st = _stack(request, path)
+    c = _channel(st, channel)
+    counts = np.bincount(st.channel8(c).ravel(), minlength=256)
+    return Histogram(
+        counts=counts.tolist(), display_min=st.display[c][0], display_max=st.display[c][1]
+    )
+
+
+class Profile(BaseModel):
+    depth_um: list[float]
+    mean: list[float]
+
+
+@router.get("/profile", response_model=Profile)
+def get_profile(request: Request, path: str, channel: int = 0) -> Profile:
+    """Raw mean intensity per z-slice (a quick look before a depth analysis)."""
+    st = _stack(request, path)
+    vol = st.data[_channel(st, channel)]
+    vz = float(st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[0])
+    means = vol.reshape(vol.shape[0], -1).mean(axis=1, dtype=np.float64)
+    return Profile(depth_um=(np.arange(vol.shape[0]) * vz).tolist(), mean=means.tolist())
+
+
+__all__ = [
+    "Stack",
+    "StackCache",
+    "StackMeta",
+    "default_budget",
+    "load_stack",
+    "png",
+    "router",
+    "take_plane",
+]
