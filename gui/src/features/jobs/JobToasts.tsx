@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { CircleAlert, CircleCheck, X } from "lucide-react";
+import clsx from "clsx";
+import type { Job } from "@/api/types";
+import { IconButton } from "@/components";
+import { resultsHref } from "./jobModel";
+import s from "./JobToasts.module.css";
+
+export interface Toast {
+  key: string;
+  job: Job;
+}
+
+const LIFETIME_MS = { ok: 7000, error: 14000 };
+const MAX_TOASTS = 3;
+
+/** Finish notifications, newest last. */
+export function useToasts() {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const push = useCallback((job: Job) => {
+    setToasts((t) => [...t.filter((x) => x.job.id !== job.id), { key: `${job.id}:${job.status}`, job }].slice(-MAX_TOASTS));
+  }, []);
+  const dismiss = useCallback((key: string) => setToasts((t) => t.filter((x) => x.key !== key)), []);
+  return { toasts, push, dismiss };
+}
+
+/** Bottom-right notices: "ALMA dextran finished — Open results", failures with the error. */
+export function JobToasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (key: string) => void }) {
+  return (
+    <div className={s.region} role="status" aria-live="polite">
+      {toasts.map((t) => (
+        <JobToast key={t.key} toast={t} onDismiss={() => onDismiss(t.key)} />
+      ))}
+    </div>
+  );
+}
+
+function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+  const navigate = useNavigate();
+  const { job } = toast;
+  const ok = job.status === "succeeded";
+  const failed = job.status === "failed";
+  const [paused, setPaused] = useState(false);
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
+
+  useEffect(() => {
+    if (paused) return;
+    const t = window.setTimeout(() => dismissRef.current(), failed ? LIFETIME_MS.error : LIFETIME_MS.ok);
+    return () => window.clearTimeout(t);
+  }, [paused, failed]);
+
+  const Icon = failed ? CircleAlert : CircleCheck;
+  const verb = ok ? "finished" : failed ? "failed" : job.status === "cancelled" ? "was cancelled" : "stopped";
+  return (
+    <div
+      className={clsx(s.toast, failed && s.failed)}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <Icon size={16} strokeWidth={1.75} className={clsx(s.icon, ok && s.iconOk, failed && s.iconError)} aria-hidden="true" />
+      <div className={s.body}>
+        <p className={s.line}>
+          <strong>{job.label}</strong> {verb}
+        </p>
+        {failed && job.error && <p className={s.error}>{job.error}</p>}
+        <button
+          type="button"
+          className={s.link}
+          onClick={() => {
+            onDismiss();
+            navigate(resultsHref(job.id));
+          }}
+        >
+          {ok ? "Open results" : "See what happened"}
+        </button>
+      </div>
+      <IconButton size="sm" label="Dismiss" icon={<X size={14} strokeWidth={1.75} />} onClick={onDismiss} />
+    </div>
+  );
+}

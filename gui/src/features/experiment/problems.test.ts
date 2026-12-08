@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { emptyDraft, reducer, type Draft } from "./model";
+import { localProblems, mapProblem } from "./problems";
+
+function draft(): Draft {
+  let d = reducer(emptyDraft(), { type: "addCondition", name: "A" });
+  d = reducer(d, { type: "addCondition", name: "it's B" });
+  const a = d.conditions[0]!;
+  d = reducer(d, { type: "addStacks", id: a.id, paths: ["/x/a.oib", "/x/b.oib"] });
+  return reducer(d, { type: "setLabel", id: a.id, stackId: d.conditions[0]!.stacks[1]!.id, label: "A a" });
+}
+
+describe("mapProblem", () => {
+  const d = draft();
+  const [a, b] = d.conditions;
+
+  it("pins a missing stack to its condition and stack", () => {
+    const p = mapProblem("group 'A': stack /x/a.oib does not exist", d);
+    expect(p.conditionId).toBe(a!.id);
+    expect(p.stackIds).toEqual([a!.stacks[0]!.id]);
+    expect(p.text).toMatch(/^a\.oib was not found/);
+  });
+
+  it("pins a missing blank", () => {
+    const p = mapProblem("group 'A': background /x/control.oib does not exist", d);
+    expect(p).toMatchObject({ conditionId: a!.id, blank: true });
+    expect(p.text).toMatch(/blank control\.oib was not found/);
+  });
+
+  it("pins duplicate labels to both stacks", () => {
+    const p = mapProblem("group 'A': stack label 'A a' is used by more than one stack; labels must be unique within a group", d);
+    expect(p.stackIds).toEqual(a!.stacks.map((s) => s.id));
+    expect(p.text).toMatch(/Two samples are labelled “A a”/);
+  });
+
+  it("handles names with apostrophes, empty groups, duplicate and missing names", () => {
+    expect(mapProblem("group 'it's B' has no stacks", d)).toMatchObject({ conditionId: b!.id, text: expect.stringMatching(/No samples yet/) });
+    expect(mapProblem("group 'it's B': stack /q.oib does not exist", d).conditionId).toBe(b!.id);
+    expect(mapProblem("group name 'A' is used by more than one group; names must be unique", d)).toMatchObject({ conditionId: a!.id });
+    expect(mapProblem("group 1 has no 'name'", d)).toMatchObject({ conditionId: b!.id, text: "This condition needs a name." });
+  });
+
+  it("pins a shared name to every condition that has it", () => {
+    const twin = reducer(d, { type: "renameCondition", id: b!.id, name: "A" });
+    expect(mapProblem("group name 'A' is used by more than one group; names must be unique", twin).conditionIds).toEqual([a!.id, b!.id]);
+  });
+
+  it("rewrites a stack-label problem and passes unknown messages through", () => {
+    const p = mapProblem("group 'A': stack 'A b' role must be one of ('primary', 'aux'), got 'bad'", d);
+    expect(p.stackIds).toEqual([]);
+    expect(p.text).toBe("A b: role must be one of ('primary', 'aux'), got 'bad'");
+    const q = mapProblem("group 'A': stack 'A a' role must be one of ('primary', 'aux'), got 'bad'", d);
+    expect(q.stackIds).toEqual(a!.stacks.map((s) => s.id));
+    expect(mapProblem("channel must be an integer", d)).toEqual({ text: "channel must be an integer", conditionId: null, conditionIds: [], stackIds: [], blank: false });
+    expect(mapProblem("group 'Z': color 'q' is not a matplotlib colour", d)).toMatchObject({ conditionId: null, text: "Color 'q' is not a matplotlib colour" });
+  });
+});
+
+describe("localProblems", () => {
+  it("asks for a condition, then for names", () => {
+    expect(mapProblem(localProblems(emptyDraft())[0]!, emptyDraft()).text).toBe("Add at least one condition with stacks.");
+    const d = reducer(reducer(emptyDraft(), { type: "addCondition", name: " " }), { type: "addCondition", name: "ok" });
+    expect(localProblems(d)).toEqual(["group 0 has no 'name'"]);
+  });
+});

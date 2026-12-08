@@ -1,0 +1,267 @@
+import type { Analysis, Param } from "@/api/types";
+import { describeSetting, methodsParagraph, readRecord, settingLabel, settingValue } from "./record";
+
+const env = {
+  python: "3.13.5",
+  packages: { fluorostats: "0.9.1", numpy: "2.4.6" },
+  fluorostats_commit: "42ebbe5",
+  optional_readers: { oiffile: true, nd2: false },
+};
+
+const depth = {
+  tool: "depth",
+  status: "complete",
+  manifest: "/exp/manifest.json",
+  resolved: {
+    title: "FITC-dextran penetration",
+    signal_label: "FITC-dextran",
+    channel: 0,
+    reducer: "mean",
+    n_surface: 3,
+    auc_windows_um: [[0, 100], [0, 200], "full"],
+    output_dir: "/exp/results",
+    surface: "detect",
+    fit_offset: false,
+    fit_r2_threshold: 0.85,
+    groups: [
+      { name: "GelMA", background: "/d/GelMA/control.oib", stacks: [{ label: "1", path: "/d/a" }, { label: "2", path: "/d/b" }, { label: "3", path: "/d/c" }] },
+      {
+        name: "ALMA 1%",
+        background: "/d/ALMA/control.oib",
+        stacks: [{ label: "1", path: "/d/e" }, { label: "2", path: "/d/f" }, { label: "3", path: "/d/g" }, { label: "x", path: "/d/h", role: "aux" }],
+      },
+    ],
+  },
+  files_read: { stacks: ["/d/a", "/d/b", "/d/a"], backgrounds: ["/d/GelMA/control.oib"], output_dir: "/exp/results" },
+  _environment: env,
+};
+
+const quant3d = {
+  tool: "quant3d",
+  status: "complete",
+  input_dir: "/d/B",
+  output_dir: "/out",
+  condition_from: "parent",
+  channel: null,
+  threshold: "otsu",
+  threshold_scale: 0.9,
+  min_size: 64,
+  sigma: 1.0,
+  bg_radius: 0,
+  no_skeleton: false,
+  overwrite: true,
+  input_path: "/d/B",
+  output_path: "/out",
+  files_read: { files: ["/d/B/b1.tif", "/d/B/b2.tif"], output_dir: "/out" },
+  _environment: env,
+};
+
+describe("readRecord", () => {
+  it("reads a manifest run: version, settings, conditions, files", () => {
+    const r = readRecord(depth)!;
+    expect(r).toMatchObject({
+      tool: "depth",
+      toolLabel: "Dye penetration with depth",
+      complete: true,
+      version: "0.9.1",
+      commit: "42ebbe5",
+      python: "3.13.5",
+      title: "FITC-dextran penetration",
+      outputDir: "/exp/results",
+    });
+    expect(r.settings.find((s) => s.key === "auc_windows_um")?.value).toBe("0–100 µm, 0–200 µm, full depth");
+    expect(r.settings.some((s) => s.key === "groups" || s.key === "title" || s.key === "output_dir")).toBe(false);
+    expect(r.conditions).toEqual([
+      { name: "GelMA", primary: 3, aux: 0, background: ["/d/GelMA/control.oib"] },
+      { name: "ALMA 1%", primary: 3, aux: 1, background: ["/d/ALMA/control.oib"] },
+    ]);
+    expect(r.inputs).toEqual([
+      { label: "Stacks", paths: ["/d/a", "/d/b"] },
+      { label: "Blanks", paths: ["/d/GelMA/control.oib"] },
+    ]);
+    expect(r.readers).toEqual([
+      ["oiffile", true],
+      ["nd2", false],
+    ]);
+  });
+
+  it("reads a folder run's flat settings", () => {
+    const r = readRecord(quant3d)!;
+    expect(r.settings.map((s) => s.key)).toEqual([
+      "condition_from",
+      "channel",
+      "threshold",
+      "threshold_scale",
+      "min_size",
+      "sigma",
+      "bg_radius",
+      "no_skeleton",
+    ]);
+    expect(r.settings.find((s) => s.key === "channel")?.value).toBe("Chosen automatically");
+    expect(r.settings.find((s) => s.key === "sigma")?.value).toBe("1 px");
+    expect(r.inputs[0]).toEqual({ label: "Input folder", paths: ["/d/B"] });
+    expect(r.outputDir).toBe("/out");
+  });
+
+  it("marks an incomplete record and rejects a missing one", () => {
+    expect(readRecord({ ...depth, status: "incomplete" })!.complete).toBe(false);
+    expect(readRecord(null)).toBeNull();
+    expect(readRecord(undefined)).toBeNull();
+  });
+});
+
+describe("settings in words", () => {
+  it("labels known and unknown keys", () => {
+    expect(settingLabel("n_surface")).toBe("Slices averaged at the surface");
+    expect(settingLabel("params.enrich")).toBe("Brighter than surroundings by");
+    expect(settingLabel("brand_new_um")).toBe("Brand new");
+    expect(settingLabel("other.min_size")).toBe("Minimum object size (other)");
+  });
+
+  it("formats values with units", () => {
+    expect(settingValue("min_diameter_um", 20)).toBe("20 µm");
+    expect(settingValue("smooth_sigma_um", [5, 7.5, 7.5])).toBe("5, 7.5, 7.5 µm");
+    expect(settingValue("downsample_xy", 2)).toBe("2×");
+    expect(settingValue("figures", true)).toBe("Drawn for every stack");
+    expect(settingValue("fit_offset", false)).toBe("Without an offset");
+    expect(settingValue("brand_new_switch", true)).toBe("Yes");
+    expect(settingValue("x", { a: 1 })).toBe('{"a":1}');
+  });
+});
+
+describe("settings as the analysis form labels them", () => {
+  const param = (p: Partial<Param> & Pick<Param, "name" | "label" | "kind">): Param => ({
+    help: "",
+    default: null,
+    min: null,
+    max: null,
+    step: null,
+    unit: null,
+    choices: null,
+    choice_labels: null,
+    advanced: false,
+    invert: false,
+    ...p,
+  });
+  const catalog: Analysis[] = [
+    {
+      id: "domains",
+      title: "Find rounded structures",
+      summary: "",
+      input: "manifest",
+      needs: "",
+      params: [
+        param({ name: "channel", label: "Tracer channel", kind: "channel" }),
+        param({ name: "surface", label: "Gel surface", kind: "choice", choice_labels: { detect: "Detect automatically" } }),
+        param({ name: "reducer", label: "Slice average", kind: "choice" }),
+        param({ name: "enrich", label: "Brighter than surroundings by", kind: "number", unit: "×" }),
+        param({ name: "background_sigma_um", label: "Surroundings scale", kind: "number", unit: "µm" }),
+      ],
+    },
+    {
+      id: "quant3d",
+      title: "3D network and coverage",
+      summary: "",
+      input: "folder",
+      needs: "",
+      params: [param({ name: "no_overlays", label: "Save overlay images", kind: "boolean", invert: true })],
+    },
+  ];
+  const domains = {
+    tool: "domains",
+    status: "complete",
+    resolved: {
+      channel: 1,
+      channel_names: ["DAPI", "FITC-dextran"],
+      surface: "detect",
+      reducer: "median",
+      windows: [[0, 100], ["full"]],
+      figures: true,
+      params: { enrich: 1.5, background_sigma_um: 100 },
+      unknown_knob_um: 4,
+    },
+  };
+  const byKey = (r: ReturnType<typeof readRecord>) => new Map(r!.settings.map((s) => [s.key, s]));
+
+  it("uses the catalog's labels, choice labels and units", () => {
+    const r = byKey(readRecord(domains, catalog));
+    expect(r.get("surface")).toMatchObject({ label: "Gel surface", value: "Detect automatically" });
+    expect(r.get("params.enrich")).toMatchObject({ label: "Brighter than surroundings by", value: "1.5×" });
+    expect(r.get("params.background_sigma_um")).toMatchObject({ label: "Surroundings scale", value: "100 µm" });
+    expect(r.get("figures")).toMatchObject({ label: "Figures", value: "Drawn for every stack" });
+    expect(r.get("unknown_knob_um")).toMatchObject({ label: "Unknown knob", value: "4 µm" });
+    expect(r.get("reducer")?.value).toBe("Median");
+    expect(r.has("channel_names")).toBe(false);
+    expect(r.has("windows")).toBe(false);
+  });
+
+  it("names channels when the record has their names", () => {
+    expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Tracer channel", value: "FITC-dextran (channel 1)" });
+    const bare = { ...domains, resolved: { ...domains.resolved, channel_names: undefined } };
+    expect(byKey(readRecord(bare, catalog)).get("channel")?.value).toBe("Channel 1");
+  });
+
+  it("reads inverted switches the way the form shows them", () => {
+    expect(describeSetting("no_overlays", false, new Map(catalog[1]!.params.map((p) => [p.name, p])))).toEqual({
+      key: "no_overlays",
+      label: "Save overlay images",
+      value: "Yes",
+    });
+  });
+
+  it("names the analysis by the catalog title", () => {
+    expect(readRecord(domains, catalog)!.toolLabel).toBe("Find rounded structures");
+    expect(readRecord(domains)!.toolLabel).toBe("Find rounded structures");
+  });
+});
+
+describe("methodsParagraph", () => {
+  it("describes a depth run from its record only", () => {
+    const text = methodsParagraph(depth);
+    expect(text).toContain("fluorostats 0.9.1 (Python 3.13.5)");
+    expect(text).toContain("(FITC-dextran, channel 0)");
+    expect(text).toContain("surface detected locally");
+    expect(text).toContain("first 3 slices");
+    expect(text).toContain("0–100 µm, 0–200 µm and full depth");
+    expect(text).toContain("R² below 0.85");
+    expect(text).toContain("GelMA (n = 3) and ALMA 1% (n = 3)");
+    expect(text).toContain("One additional field was analysed");
+    expect(text).toContain("Mann–Whitney U");
+    expect(text).toContain("Library source revision 42ebbe5.");
+  });
+
+  it("leaves out the tests when there are not exactly two conditions", () => {
+    const three = { ...depth, resolved: { ...depth.resolved, groups: [...depth.resolved.groups, { name: "C", stacks: [] }] } };
+    expect(methodsParagraph(three)).not.toContain("Mann–Whitney");
+  });
+
+  it("states only the domain settings that were changed", () => {
+    const domains = {
+      tool: "domains",
+      resolved: { channel: 1, surface: "detect", downsample_xy: 2, params: { enrich: 1.5 }, groups: depth.resolved.groups },
+      _environment: env,
+    };
+    const text = methodsParagraph(domains);
+    expect(text).toContain("Segmentation settings changed from the library defaults: enrichment threshold 1.5.");
+    expect(text).toContain("pooled 2× laterally");
+    expect(methodsParagraph({ ...domains, resolved: { ...domains.resolved, params: {} } })).toContain("library's default settings");
+  });
+
+  it("describes viability and quantification runs", () => {
+    const viability = {
+      tool: "viability",
+      resolved: { live_channel: 0, dead_channel: 1, seg: { method: "otsu", min_size: 32 }, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] },
+      _environment: env,
+    };
+    expect(methodsParagraph(viability)).toMatch(/live channel 0, dead channel 1.*otsu thresholding, removing objects below 32 pixels/);
+    const q = methodsParagraph(quant3d);
+    expect(q).toContain("on 2 z-stacks, grouped into conditions by their parent folder");
+    expect(q).toContain("Gaussian σ = 1 px in-plane");
+    expect(q).not.toContain("background-subtracted");
+    expect(q).toContain("skeleton length and branching");
+  });
+
+  it("is empty without a record", () => {
+    expect(methodsParagraph(null)).toBe("");
+  });
+});

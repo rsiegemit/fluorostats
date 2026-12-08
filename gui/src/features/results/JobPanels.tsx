@@ -1,0 +1,113 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowDown } from "lucide-react";
+import clsx from "clsx";
+import type { Job } from "@/api/types";
+import { Button, Notice } from "@/components";
+import { failureAdvice, isActive, progress, progressText } from "@/features/jobs/jobModel";
+import { ProgressLine } from "@/features/jobs/ProgressLine";
+import { useJobStream } from "@/features/jobs/useJobStream";
+import s from "./JobPanels.module.css";
+
+/** A queued or running job: progress and its console output as it arrives. */
+export function LivePanel({ job }: { job: Job }) {
+  const stream = useJobStream(job.id, isActive(job.status));
+  const current = stream.job ?? job;
+  const p = progress(current);
+  return (
+    <div className={s.panel}>
+      <div className={s.progress}>
+        <div className={s.progressText}>
+          <span className={s.big}>{progressText(current)}</span>
+          {p.fraction !== null && <span className={s.pct}>{Math.round(p.fraction * 100)} %</span>}
+        </div>
+        <ProgressLine fraction={current.status === "queued" ? null : p.fraction} active={current.status === "running"} label="Run progress" />
+        <p className={s.hint}>
+          {current.status === "queued"
+            ? "Another analysis is running; this one starts when it ends."
+            : "You can keep working elsewhere in FluoroStats; the Jobs button in the top bar shows progress, and you will be told when it ends."}
+        </p>
+      </div>
+      <LogView text={stream.log} live={!stream.ended} />
+    </div>
+  );
+}
+
+/** A failed, cancelled or interrupted job: what happened, what to try, and the log's end. */
+export function StoppedPanel({ job }: { job: Job }) {
+  const stream = useJobStream(job.id, false);
+  const navigate = useNavigate();
+  const failed = job.status === "failed";
+  return (
+    <div className={s.panel}>
+      <div className={s.stopped}>
+        <Notice
+          tone={failed ? "error" : job.status === "interrupted" ? "warn" : "info"}
+          title={failed ? "The run failed" : job.status === "cancelled" ? "The run was cancelled" : "The run was interrupted"}
+        >
+          {failed && job.error && <span className={s.error}>{job.error}</span>}
+          <span className={s.advice}>{failureAdvice(job)}</span>
+        </Notice>
+        <div className={s.actions}>
+          <Button variant="secondary" size="sm" onClick={() => navigate("/experiment")}>
+            Go to Experiment
+          </Button>
+        </div>
+      </div>
+      {stream.log && (
+        <>
+          <h2 className={s.logTitle}>Log</h2>
+          <LogView text={stream.log} live={false} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Console output in monospace; follows new lines unless the reader scrolls up. */
+function LogView({ text, live }: { text: string; live: boolean }) {
+  const box = useRef<HTMLPreElement>(null);
+  const [follow, setFollow] = useState(true);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && follow) el.scrollTop = el.scrollHeight;
+  }, [text, follow]);
+
+  useEffect(() => {
+    if (!live) return;
+    setFollow(true);
+  }, [live]);
+
+  const onScroll = () => {
+    const el = box.current;
+    if (!el) return;
+    setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
+  };
+
+  return (
+    <div className={s.logWrap}>
+      <pre
+        ref={box}
+        className={clsx(s.log, !text && s.logEmpty)}
+        tabIndex={0}
+        aria-label="Run log"
+        aria-live={live ? "off" : undefined}
+        onScroll={onScroll}
+      >
+        {text || "Waiting for output…"}
+      </pre>
+      {!follow && text && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className={s.jump}
+          icon={<ArrowDown size={14} strokeWidth={1.75} />}
+          onClick={() => setFollow(true)}
+        >
+          {live ? "Follow new output" : "Jump to the end"}
+        </Button>
+      )}
+    </div>
+  );
+}

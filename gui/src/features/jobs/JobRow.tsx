@@ -1,0 +1,60 @@
+import { Badge, Button } from "@/components";
+import type { Job } from "@/api/types";
+import { durationText, fmtWhen, isActive, progress, progressText, statusLabel, statusTone } from "./jobModel";
+import { useKindLabel } from "./useKindLabel";
+import { ProgressLine } from "./ProgressLine";
+import s from "./JobsIndicator.module.css";
+
+/** One job in the popover: what it is, its state and what can be done with it. */
+export function JobRow({
+  job,
+  now,
+  cancelling,
+  onCancel,
+  onOpen,
+}: {
+  job: Job;
+  now: number;
+  cancelling: boolean;
+  onCancel: () => void;
+  onOpen: () => void;
+}) {
+  const kindLabel = useKindLabel();
+  const active = isActive(job.status);
+  const p = progress(job);
+  const duration = durationText(job, now);
+  const detail = active ? progressText(job) : fmtWhen(job.finished ?? job.created);
+  return (
+    <li className={s.item}>
+      <div className={s.itemTop}>
+        <span className={s.label} title={job.label}>
+          {job.label || kindLabel(job.kind)}
+        </span>
+        <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>
+      </div>
+      <div className={s.meta}>
+        <span>{kindLabel(job.kind)}</span>
+        {detail && <span>{detail}</span>}
+        {duration && <span className={s.num}>{duration}</span>}
+      </div>
+      {job.status === "running" && (
+        <ProgressLine fraction={p.fraction} label={`${job.label}: ${progressText(job)}`} className={s.itemBar} />
+      )}
+      {job.status === "failed" && job.error && (
+        <p className={s.itemError} title={job.error}>
+          {job.error}
+        </p>
+      )}
+      <div className={s.itemActions}>
+        {active && (
+          <Button variant="danger" size="sm" loading={cancelling} onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" onClick={onOpen}>
+          {active ? "Watch progress" : job.status === "succeeded" ? "Open results" : "See what happened"}
+        </Button>
+      </div>
+    </li>
+  );
+}

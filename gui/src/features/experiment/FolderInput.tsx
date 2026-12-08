@@ -1,0 +1,141 @@
+import { useState } from "react";
+import { FolderSearch } from "lucide-react";
+import type { Entry, Param } from "@/api/types";
+import { useQueries } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import { keys, useFiles } from "@/api/hooks";
+import { Button, EmptyState, Field, Notice, Select, Skeleton } from "@/components";
+import { basename } from "@/lib/format";
+import { FolderPicker } from "@/features/library/FolderPicker";
+import { KindIcon } from "@/features/library/FileList";
+import { naturalCompare } from "@/features/library/libraryModel";
+import { seriesVar } from "./colors";
+import s from "./FolderInput.module.css";
+
+const isInput = (e: Entry) => e.kind === "volume" || e.kind === "image";
+
+interface FolderInputProps {
+  folder: string | null;
+  onFolder: (path: string) => void;
+  /** The analysis's "condition comes from" setting, shown beside the folder it reads. */
+  conditionParam: Param | undefined;
+  conditionFrom: string;
+  onConditionFrom: (v: string) => void;
+}
+
+/** The input of a folder analysis: the folder, its condition sub-folders (read-only)
+    and how samples are grouped into conditions. */
+export function FolderInput({ folder, onFolder, conditionParam, conditionFrom, onConditionFrom }: FolderInputProps) {
+  const [picking, setPicking] = useState(!folder);
+  const files = useFiles(folder);
+  const subfolders = (files.data?.entries ?? []).filter((e) => e.kind === "folder").sort((a, b) => naturalCompare(a.name, b.name));
+  const loose = (files.data?.entries ?? []).filter(isInput);
+
+  return (
+    <div className={s.wrap}>
+      <div className={s.folderRow}>
+        <div className={s.folderText}>
+          <span className={s.caption}>Input folder</span>
+          <strong className={s.folder} title={folder ?? undefined}>
+            {folder ? basename(folder) : "None chosen"}
+          </strong>
+        </div>
+        <Button size="sm" icon={<FolderSearch size={14} strokeWidth={1.75} />} onClick={() => setPicking(!picking)} aria-expanded={picking}>
+          {folder ? "Change" : "Choose folder"}
+        </Button>
+      </div>
+      {picking && (
+        <FolderPicker
+          title="Folder to analyse"
+          start={folder}
+          tall
+          mode={{
+            kind: "folder",
+            action: "Analyse",
+            onPick: (p) => {
+              onFolder(p);
+              setPicking(false);
+            },
+          }}
+          onCancel={() => setPicking(false)}
+        />
+      )}
+
+      {conditionParam && (
+        <Field label={conditionParam.label} help="Every stack is analysed; this decides how they are grouped for the statistics." htmlFor="condition-from">
+          <Select id="condition-from" value={conditionFrom} onChange={(ev) => onConditionFrom(ev.target.value)}>
+            {(conditionParam.choices ?? []).map((c) => (
+              <option key={c} value={c}>
+                {conditionParam.choice_labels?.[c] ?? c}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+
+      {folder &&
+        (files.isError ? (
+          <Notice tone="error" title="This folder could not be listed">
+            {files.error.message}
+          </Notice>
+        ) : files.isPending ? (
+          <div className={s.tree}>
+            {[60, 48, 54].map((w) => (
+              <Skeleton key={w} width={`${w}%`} height={14} />
+            ))}
+          </div>
+        ) : subfolders.length === 0 && loose.length === 0 ? (
+          <EmptyState title="Nothing to analyse here">This folder has no stacks or images. Choose the folder that holds one sub-folder per condition.</EmptyState>
+        ) : (
+          <ul className={s.tree} aria-label={`Contents of ${basename(folder)}`}>
+            {subfolders.map((f, i) => (
+              <SubFolder key={f.path} entry={f} color={conditionFrom === "parent" ? i : null} />
+            ))}
+            {loose.length > 0 && (
+              <li className={s.node}>
+                <span className={s.dot} aria-hidden="true" />
+                <span className={s.nodeName}>Stacks directly in {basename(folder)}</span>
+                <span className={s.count}>{loose.length}</span>
+              </li>
+            )}
+          </ul>
+        ))}
+    </div>
+  );
+}
+
+function SubFolder({ entry, color }: { entry: Entry; color: number | null }) {
+  const files = useFiles(entry.path);
+  const inputs = (files.data?.entries ?? []).filter(isInput).sort((a, b) => naturalCompare(a.name, b.name));
+  return (
+    <li className={s.node}>
+      <span className={s.dot} style={color === null ? undefined : { background: seriesVar(color) }} aria-hidden="true" />
+      <span className={s.nodeName}>{entry.name}</span>
+      <span className={s.count}>{files.isPending ? "…" : `${inputs.length} ${inputs.length === 1 ? "stack" : "stacks"}`}</span>
+      {inputs.length > 0 && (
+        <ul className={s.files}>
+          {inputs.map((e) => (
+            <li key={e.path} className={s.file}>
+              <KindIcon kind={e.kind} size={13} />
+              {e.name}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+/** How many stacks a folder analysis will read: in the folder and one level down. */
+export function useFolderInputs(folder: string | null): { stacks: number; conditions: number; pending: boolean } {
+  const top = useFiles(folder);
+  const subs = (top.data?.entries ?? []).filter((e) => e.kind === "folder");
+  const lists = useQueries({ queries: subs.map((e) => ({ queryKey: keys.files(e.path), queryFn: () => api.files(e.path) })) });
+  const per = lists.map((q) => (q.data?.entries ?? []).filter(isInput).length);
+  const loose = (top.data?.entries ?? []).filter(isInput).length;
+  return {
+    stacks: loose + per.reduce((a, b) => a + b, 0),
+    conditions: per.filter(Boolean).length + (loose ? 1 : 0),
+    pending: !!folder && (top.isPending || lists.some((q) => q.isPending)),
+  };
+}

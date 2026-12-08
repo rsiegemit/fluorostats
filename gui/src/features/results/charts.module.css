@@ -1,0 +1,187 @@
+/* Charts on the panel surface: recessive hairline grid, text in text tokens,
+   condition colour only on marks (dataviz rules). */
+
+.card {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  border: 1px solid var(--line-seam);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+}
+.caption {
+  display: grid;
+  gap: 2px;
+}
+.chartTitle {
+  font-weight: var(--weight-medium);
+}
+.unit {
+  color: var(--text-3);
+  font-weight: var(--weight-regular);
+}
+.help {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.plot {
+  position: relative;
+  min-width: 0;
+}
+.plot svg {
+  display: block;
+  overflow: visible;
+}
+.grid {
+  stroke: var(--line-seam);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.axis {
+  stroke: var(--line-border);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.tick {
+  fill: var(--text-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.axisLabel {
+  fill: var(--text-2);
+  font-size: var(--text-xs);
+}
+.category {
+  fill: var(--text-1);
+  font-size: var(--text-sm);
+}
+.n {
+  fill: var(--text-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.swatch {
+  stroke: none;
+}
+.mean {
+  stroke: var(--text-1);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.dot {
+  stroke: var(--surface-panel);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+.dotAux {
+  fill: var(--surface-panel);
+  stroke-width: 1.75;
+}
+.hit {
+  fill: transparent;
+  cursor: default;
+}
+.band {
+  opacity: 0.12;
+}
+.line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.end {
+  stroke: var(--surface-panel);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+.endLabel {
+  fill: var(--text-2);
+  font-size: var(--text-xs);
+}
+.crosshair {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.overlay {
+  fill: transparent;
+  cursor: crosshair;
+}
+.noData {
+  padding: var(--space-6) 0;
+  color: var(--text-3);
+  text-align: center;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  min-width: 140px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+  white-space: nowrap;
+}
+.tooltip strong {
+  color: var(--text-1);
+  font-weight: var(--weight-medium);
+}
+.tipValue {
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+.tipRow {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+.tipName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile {
+  display: grid;
+  gap: var(--space-2);
+}
+.profile .tooltip {
+  transform: translate(12px, 0);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-1);
+  font-size: var(--text-sm);
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.legendN {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.legendNote {
+  color: var(--text-3);
+}

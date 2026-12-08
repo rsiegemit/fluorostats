@@ -1,0 +1,214 @@
+import type { ReactNode } from "react";
+import { Check, Copy, Download } from "lucide-react";
+import { api } from "@/api/client";
+import { useAnalyses } from "@/api/hooks";
+import type { Run } from "@/api/types";
+import { Badge, Button, EmptyState } from "@/components";
+import { basename } from "@/lib/format";
+import { useCopy } from "./hooks";
+import { methodsParagraph, readRecord } from "./record";
+import { fileNamed } from "./summaryModel";
+import s from "./RecordTab.module.css";
+
+/** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
+export function RecordTab({ run }: { run: Run }) {
+  const { data: catalog } = useAnalyses();
+  const record = readRecord(run.config, catalog);
+  const methods = methodsParagraph(run.config);
+  const recordFile = fileNamed(run.files, "run_config.json");
+  const { copy, copied, failed } = useCopy();
+
+  const warning = (run as Run & { warning?: unknown }).warning;
+  if (!record && typeof warning === "string" && warning) {
+    return (
+      <EmptyState title="The record could not be read">
+        {warning} The settings and version that made these results are unknown; the tables and figures are still the run’s own.
+      </EmptyState>
+    );
+  }
+  if (!record) {
+    return (
+      <EmptyState title="No record in this folder">
+        There is no run_config.json here, so the settings and version that made these results are unknown. Results from FluoroStats
+        always write one; this folder may have been made by hand or copied without it.
+      </EmptyState>
+    );
+  }
+
+  return (
+    <div className={s.page}>
+      <section className={s.methods} aria-labelledby="methods-title">
+        <div className={s.head}>
+          <h2 id="methods-title" className={s.h2}>
+            Methods paragraph
+          </h2>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={copied ? <Check size={14} strokeWidth={1.75} /> : <Copy size={14} strokeWidth={1.75} />}
+            onClick={() => void copy(methods)}
+          >
+            {copied ? "Copied" : "Copy"}
+          </Button>
+        </div>
+        <p className={s.paragraph}>{methods}</p>
+        <p className={s.small}>
+          {failed
+            ? "Copying was blocked by the browser: select the paragraph and copy it by hand."
+            : "Written only from this run's record. Read it through, and add your imaging details (microscope, objective, dyes) before using it."}
+        </p>
+      </section>
+
+      <div className={s.columns}>
+        <section aria-labelledby="run-title" className={s.block}>
+          <h2 id="run-title" className={s.h2}>
+            Run
+          </h2>
+          <dl className={s.facts}>
+            <Fact label="Analysis">
+              {record.toolLabel}
+              {record.tool && <span className={s.muted}> (fluorostats {record.tool})</span>}
+            </Fact>
+            <Fact label="Status">
+              {record.complete ? <Badge tone="ok">Finished</Badge> : <Badge tone="warn">Did not finish</Badge>}
+            </Fact>
+            {record.title && <Fact label="Title">{record.title}</Fact>}
+            <Fact label="FluoroStats version">{record.version ?? "not recorded"}</Fact>
+            {record.commit && <Fact label="Source revision">{record.commit}</Fact>}
+            {record.python && <Fact label="Python">{record.python}</Fact>}
+            {record.manifest && (
+              <Fact label="Experiment file">
+                <Path path={record.manifest} />
+              </Fact>
+            )}
+            {/* Where these results are: the record's own output_dir can name the folder the
+                manifest asked for rather than the one the run was told to write into. */}
+            <Fact label="Output folder">
+              <Path path={run.path || record.outputDir || ""} />
+            </Fact>
+          </dl>
+          {recordFile && (
+            <a className={s.download} href={api.rawUrl(recordFile.path, true)} download="run_config.json">
+              <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+              Download record (JSON)
+            </a>
+          )}
+        </section>
+
+        <section aria-labelledby="settings-title" className={s.block}>
+          <h2 id="settings-title" className={s.h2}>
+            Settings
+          </h2>
+          {record.settings.length === 0 ? (
+            <p className={s.muted}>No settings were changed from the defaults.</p>
+          ) : (
+            <dl className={s.facts}>
+              {record.settings.map((st) => (
+                <Fact key={st.key} label={st.label} hint={st.key}>
+                  {st.value}
+                </Fact>
+              ))}
+            </dl>
+          )}
+        </section>
+      </div>
+
+      {record.conditions.length > 0 && (
+        <section aria-labelledby="conditions-title" className={s.block}>
+          <h2 id="conditions-title" className={s.h2}>
+            Conditions
+          </h2>
+          <table className={s.table}>
+            <thead>
+              <tr>
+                <th scope="col">Condition</th>
+                <th scope="col" className={s.r}>
+                  Samples
+                </th>
+                <th scope="col" className={s.r}>
+                  Extra fields
+                </th>
+                <th scope="col">Blank</th>
+              </tr>
+            </thead>
+            <tbody>
+              {record.conditions.map((c) => (
+                <tr key={c.name}>
+                  <th scope="row">{c.name}</th>
+                  <td className={s.r}>{c.primary}</td>
+                  <td className={s.r}>{c.aux || "—"}</td>
+                  <td>{c.background.length ? c.background.map((b) => <Path key={b} path={b} />) : <span className={s.muted}>none</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {record.inputs.length > 0 && (
+        <section aria-labelledby="inputs-title" className={s.block}>
+          <h2 id="inputs-title" className={s.h2}>
+            Files read
+          </h2>
+          {record.inputs.map((group) => (
+            <details key={group.label} className={s.files} open={group.paths.length <= 12}>
+              <summary>
+                {group.label} <span className={s.muted}>{group.paths.length}</span>
+              </summary>
+              <ul>
+                {group.paths.map((p) => (
+                  <li key={p}>
+                    <Path path={p} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </section>
+      )}
+
+      {record.packages.length > 0 && (
+        <section aria-labelledby="env-title" className={s.block}>
+          <h2 id="env-title" className={s.h2}>
+            Environment
+          </h2>
+          <dl className={s.env}>
+            {record.packages.map(([name, version]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{version}</dd>
+              </div>
+            ))}
+            {record.readers.map(([name, ok]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd className={s.muted}>{ok ? "installed" : "not installed"}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Fact({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className={s.fact}>
+      <dt title={hint}>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** A path: the name in full, its folder muted (the whole path on hover). */
+function Path({ path }: { path: string }) {
+  const name = basename(path);
+  const folder = path.slice(0, Math.max(0, path.length - name.length));
+  return (
+    <span className={s.path} title={path}>
+      <span className={s.folder}>{folder}</span>
+      <span>{name}</span>
+    </span>
+  );
+}

@@ -1,0 +1,32 @@
+.start {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 620px;
+  padding: var(--space-10) var(--space-8);
+}
+.h {
+  font-size: var(--text-xl);
+}
+.lead {
+  max-width: 62ch;
+  color: var(--text-2);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.facts {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0 0 0 var(--space-4);
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.facts li::marker {
+  color: var(--line-strong);
+}
+.picker {
+  max-width: 560px;
+}

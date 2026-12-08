@@ -1,0 +1,124 @@
+// Cross-feature state only. Each feature keeps its private state in its own
+// folder; what lives here is read or written by more than one feature.
+
+import { create } from "zustand";
+import type { AnalysisId, Axis } from "@/api/types";
+
+/** Colour maps a channel can be shown in; cyan/yellow is the colour-blind-safe pair.
+    Magenta is not offered: it is reserved for what an analysis found (--found). */
+export const CHANNEL_COLORS = {
+  green: "#3fdc6a",
+  cyan: "#3fd2ff",
+  yellow: "#ffd43f",
+  red: "#ff5a4f",
+  blue: "#4f7dff",
+  gray: "#ffffff",
+} as const;
+export type ChannelColor = keyof typeof CHANNEL_COLORS;
+
+export interface ChannelDisplay {
+  visible: boolean;
+  color: ChannelColor;
+  /** Contrast window on the 0–255 display bytes the server sends. */
+  min: number;
+  max: number;
+  gamma: number;
+}
+
+export type ViewMode = "slice" | "ortho" | "3d";
+
+export interface Overlay {
+  previewId: string;
+  analysis: AnalysisId;
+  /** Stack pixels per overlay pixel in Y and X (domains run on a pooled grid). */
+  scale: number;
+  visible: boolean;
+  /** What the overlay shows, for the canvas legend, e.g. "Rounded structures (1.5×, ≥ 20 µm)". */
+  label?: string;
+  /** 0–1; the 2D overlay's opacity (default 1). */
+  opacity?: number;
+}
+
+export interface Cursor {
+  x: number;
+  y: number;
+  z: number;
+  value: number | null;
+}
+
+/** An analysis set up in Analyze and handed to Experiment to run on many stacks. */
+export interface PendingRun {
+  analysis: AnalysisId;
+  settings: Record<string, unknown>;
+  stackPath: string | null;
+}
+
+interface AppState {
+  stackPath: string | null;
+  openStack: (path: string | null) => void;
+  /** The folder the library is showing: the project context when no stack is open. */
+  folderPath: string | null;
+  setFolderPath: (path: string | null) => void;
+
+  viewMode: ViewMode;
+  setViewMode: (m: ViewMode) => void;
+  axis: Axis;
+  setAxis: (a: Axis) => void;
+  /** Current plane index along each axis. */
+  index: Record<Axis, number>;
+  setIndex: (axis: Axis, i: number) => void;
+
+  /** Display settings per channel of the open stack. */
+  channels: ChannelDisplay[];
+  setChannels: (c: ChannelDisplay[]) => void;
+  updateChannel: (i: number, patch: Partial<ChannelDisplay>) => void;
+
+  overlay: Overlay | null;
+  setOverlay: (o: Overlay | null) => void;
+
+  cursor: Cursor | null;
+  setCursor: (c: Cursor | null) => void;
+
+  pendingRun: PendingRun | null;
+  setPendingRun: (r: PendingRun | null) => void;
+}
+
+const DEFAULT_COLORS: ChannelColor[] = ["green", "cyan", "yellow", "blue", "red"];
+
+export function defaultChannels(n: number): ChannelDisplay[] {
+  return Array.from({ length: n }, (_, i) => ({
+    visible: true,
+    color: n === 1 ? "gray" : (DEFAULT_COLORS[i % DEFAULT_COLORS.length] ?? "gray"),
+    min: 0,
+    max: 255,
+    gamma: 1,
+  }));
+}
+
+export const useApp = create<AppState>((set) => ({
+  stackPath: null,
+  folderPath: null,
+  setFolderPath: (folderPath) => set({ folderPath }),
+  openStack: (path) => set({ stackPath: path, overlay: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 } }),
+
+  viewMode: "slice",
+  setViewMode: (viewMode) => set({ viewMode }),
+  axis: "z",
+  setAxis: (axis) => set({ axis }),
+  index: { z: 0, y: 0, x: 0 },
+  setIndex: (axis, i) => set((s) => ({ index: { ...s.index, [axis]: i } })),
+
+  channels: [],
+  setChannels: (channels) => set({ channels }),
+  updateChannel: (i, patch) =>
+    set((s) => ({ channels: s.channels.map((c, j) => (j === i ? { ...c, ...patch } : c)) })),
+
+  overlay: null,
+  setOverlay: (overlay) => set({ overlay }),
+
+  cursor: null,
+  setCursor: (cursor) => set({ cursor }),
+
+  pendingRun: null,
+  setPendingRun: (pendingRun) => set({ pendingRun }),
+}));

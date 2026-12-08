@@ -1,0 +1,86 @@
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}
+.progress {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 640px;
+}
+.progressText {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.big {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+.pct {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.hint {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.stopped {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 760px;
+}
+.error {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--text-1);
+  font-weight: var(--weight-medium);
+}
+.advice {
+  display: block;
+}
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.logTitle {
+  margin-bottom: calc(-1 * var(--space-2));
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+}
+.logWrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 160px;
+}
+.log {
+  flex: 1;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+  border: 1px solid var(--line-seam);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.logEmpty {
+  color: var(--text-3);
+  font-family: var(--font);
+}
+.jump {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-3);
+  box-shadow: var(--shadow-pop), var(--highlight);
+}
