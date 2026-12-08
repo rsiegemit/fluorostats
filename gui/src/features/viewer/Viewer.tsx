@@ -1,22 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CircleAlert, FileStack, Microscope } from "lucide-react";
-import { EmptyState, Kbd, Notice, Spinner } from "@/components";
+import { EmptyState, Kbd, Spinner } from "@/components";
 import { useMeta } from "@/api/hooks";
 import type { Axis, StackMeta } from "@/api/types";
-import { defaultChannels, useApp } from "@/app/store";
+import { useApp, type ViewMode } from "@/app/store";
 import { readRecent, safeLocalStorage } from "@/features/jobs/paletteModel";
 import { Volume3D } from "@/features/volume3d/Volume3D";
 import { basename, dirname } from "@/lib/format";
-import { DepthSlider } from "./DepthSlider";
-import { savePanePng } from "./exportPng";
-import { orthoLayout, sliceLayout } from "./layout";
+import { orthoLayout, sliceLayout, type Layout } from "./layout";
 import { overlayLabel } from "./overlayLabel";
-import { axisLength, niceScaleBar } from "./maths";
+import { axisLength } from "./maths";
 import type { PlanesState } from "./planes";
 import { Stage } from "./Stage";
+import { StackAlert, StackFoot, type Step } from "./StackFoot";
 import { Toolbar } from "./Toolbar";
+import { useFittedView } from "./useFittedView";
+import { usePanePngSave } from "./usePanePngSave";
+import { useOpenDefaults, useViewMode } from "./useStackState";
 import { useViewerKeys } from "./useViewerKeys";
-import { fitView, zoomAt, type View } from "./view";
+import type { View } from "./view";
 import s from "./Viewer.module.css";
 
 /** The centre of the Explore workspace: the open stack on black. */
@@ -74,8 +76,11 @@ function RecentStacks() {
   );
 }
 
-/** A quiet key for the overlay: the found ink and what it marks. */
-function OverlayLegend({ label }: { label: string }) {
+/** A quiet key for the overlay: the found ink and what it marks. Shown in 3D and on single planes. */
+function OverlayLegend({ mode, mip }: { mode: ViewMode; mip: boolean }) {
+  const overlay = useApp((st) => st.overlay);
+  const label = overlay ? overlayLabel(overlay) : null;
+  if (!(overlay?.visible && label && (mode === "3d" || !mip))) return null;
   return (
     <div className={s.legend} title={label}>
       <span className={s.legendSwatch} aria-hidden="true" />
@@ -84,110 +89,71 @@ function OverlayLegend({ label }: { label: string }) {
   );
 }
 
-const STEP_LABEL: Record<Axis, string> = { z: "z", y: "y", x: "x" };
+interface StackToolbarProps {
+  flat: boolean;
+  mip: boolean;
+  onMip: (v: boolean) => void;
+  layout: Layout;
+  view: View | null;
+  onZoom: (factor: number) => void;
+  onFit: () => void;
+  onSave: () => void;
+  saving: boolean;
+}
 
-function StackView({ meta }: { meta: StackMeta }) {
-  const [nc, nz] = meta.shape;
-  const flat = nz === 1;
-  const channels = useApp((st) => st.channels);
-  const setChannels = useApp((st) => st.setChannels);
-  const storeMode = useApp((st) => st.viewMode);
-  const setMode = useApp((st) => st.setViewMode);
-  const storeAxis = useApp((st) => st.axis);
-  const setAxis = useApp((st) => st.setAxis);
-  const index = useApp((st) => st.index);
-  const setIndex = useApp((st) => st.setIndex);
+/** The toolbar wired to the view mode, plane and analysis overlay in the store. */
+function StackToolbar({ flat, mip, onMip, layout, view, onZoom, onFit, onSave, saving }: StackToolbarProps) {
+  const { mode, axis, setMode, setAxis } = useViewMode(flat);
   const overlay = useApp((st) => st.overlay);
   const setOverlay = useApp((st) => st.setOverlay);
-  const overlayText = overlay ? overlayLabel(overlay) : null;
+  const zoomPct = view ? view.zoom * layout.panes[0]!.geo.umPerCol * 100 : 100;
+  return (
+    <Toolbar
+      mode={mode}
+      onMode={setMode}
+      axis={axis}
+      onAxis={setAxis}
+      flat={flat}
+      mip={mip}
+      onMip={onMip}
+      overlay={overlay}
+      onOverlay={() => overlay && setOverlay({ ...overlay, visible: !overlay.visible })}
+      zoomPct={zoomPct}
+      onZoom={onZoom}
+      onFit={onFit}
+      onSave={onSave}
+      saving={saving}
+    />
+  );
+}
 
-  const mode = flat ? "slice" : storeMode;
-  const axis: Axis = flat ? "z" : storeAxis;
+function StackView({ meta }: { meta: StackMeta }) {
+  const flat = meta.shape[1] === 1;
+  const { mode, axis } = useViewMode(flat);
+  const channels = useApp((st) => st.channels);
   const ortho = mode === "ortho";
   const [mip, setMip] = useState(false);
 
-  // On open: one display setting per channel, every index in the middle.
-  useEffect(() => {
-    if (useApp.getState().channels.length !== nc) setChannels(defaultChannels(nc));
-    const [, z, y, x] = meta.shape;
-    setIndex("z", Math.floor(z / 2));
-    setIndex("y", Math.floor(y / 2));
-    setIndex("x", Math.floor(x / 2));
-  }, [meta, nc, setChannels, setIndex]);
+  useOpenDefaults(meta);
 
   const layout = useMemo(
     () => (ortho ? orthoLayout(meta.shape, meta.voxel_size_um) : sliceLayout(meta.shape, meta.voxel_size_um, axis)),
     [ortho, axis, meta],
   );
-
-  // View: refit whenever the layout changes or the window resizes while fitted.
-  const root = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const [view, setView] = useState<View | null>(null);
-  const fitted = useRef(true);
-  useEffect(() => {
-    const el = root.current!;
-    const ro = new ResizeObserver(([e]) => e && setSize({ w: e.contentRect.width, h: e.contentRect.height }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const fit = useCallback(() => {
-    if (!size) return;
-    fitted.current = true;
-    setView(fitView(layout.width, layout.height, size.w, size.h, 56));
-  }, [layout, size]);
-  const layoutKey = `${mode}|${axis}`;
-  const lastKey = useRef("");
-  useEffect(() => {
-    if (lastKey.current !== layoutKey || fitted.current) fit();
-    lastKey.current = layoutKey;
-  }, [layoutKey, fit]);
-  const changeView = useCallback((v: View) => {
-    fitted.current = false;
-    setView(v);
-  }, []);
-  const zoomBy = useCallback(
-    (f: number) => size && view && changeView(zoomAt(view, f, size.w / 2, size.h / 2)),
-    [size, view, changeView],
-  );
+  const { root, view, fit, changeView, zoomBy } = useFittedView(layout, `${mode}|${axis}`);
 
   const stepAxis: Axis = ortho ? "z" : axis;
-  const stepLen = axisLength(meta.shape, stepAxis);
-  const umPerStep = meta.voxel_size_um["zyx".indexOf(stepAxis)]!;
+  const step: Step = {
+    axis: stepAxis,
+    length: axisLength(meta.shape, stepAxis),
+    umPerStep: meta.voxel_size_um["zyx".indexOf(stepAxis)]!,
+  };
   const space = useRef(false);
-  useViewerKeys({
-    root,
-    enabled: mode !== "3d",
-    stepAxis,
-    stepLen,
-    onFit: fit,
-    onZoom: zoomBy,
-    space,
-  });
+  useViewerKeys({ root, enabled: mode !== "3d", stepAxis, stepLen: step.length, onFit: fit, onZoom: zoomBy, space });
 
   const [status, setStatus] = useState<Pick<PlanesState, "loading" | "error">>({ loading: true, error: null });
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const save = async () => {
-    setSaving(true);
-    setSaveError(null);
-    const stem = meta.name.replace(/\.[^.]+$/, "");
-    const p0 = layout.panes[0]!;
-    const where = mip ? `${p0.geo.colAxis}${p0.geo.rowAxis}-max-projection` : `${p0.axis}${index[p0.axis] + 1}`;
-    try {
-      await savePanePng(root.current!, p0, `${stem}_${where}.png`);
-    } catch (e) {
-      setSaveError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const ready = channels.length === nc;
-  const pane0 = layout.panes[0]!;
-  const bar = view ? niceScaleBar(1 / view.zoom, 132) : null;
-  const zoomPct = view ? view.zoom * pane0.geo.umPerCol * 100 : 100;
-  const noneVisible = ready && !channels.some((c) => c.visible);
+  const { save, saving, saveError } = usePanePngSave(root, meta, layout, mip);
+  const ready = channels.length === meta.shape[0];
 
   return (
     <div ref={root} className={s.viewer} tabIndex={-1} onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}>
@@ -195,82 +161,17 @@ function StackView({ meta }: { meta: StackMeta }) {
         <Volume3D />
       ) : (
         ready &&
-        view && (
-          <Stage
-            meta={meta}
-            layout={layout}
-            view={view}
-            onView={changeView}
-            onFit={fit}
-            mip={mip}
-            ortho={ortho}
-            space={space}
-            onStatus={setStatus}
-          />
-        )
+        view && <Stage meta={meta} layout={layout} view={view} onView={changeView} onFit={fit} mip={mip} ortho={ortho} space={space} onStatus={setStatus} />
       )}
 
-      <Toolbar
-        mode={mode}
-        onMode={setMode}
-        axis={axis}
-        onAxis={setAxis}
-        flat={flat}
-        mip={mip}
-        onMip={setMip}
-        overlay={overlay}
-        onOverlay={() => overlay && setOverlay({ ...overlay, visible: !overlay.visible })}
-        zoomPct={zoomPct}
-        onZoom={zoomBy}
-        onFit={fit}
-        onSave={save}
-        saving={saving}
-      />
+      <StackToolbar flat={flat} mip={mip} onMip={setMip} layout={layout} view={view} onZoom={zoomBy} onFit={fit} onSave={save} saving={saving} />
 
-      {overlay?.visible && overlayText && (mode === "3d" || !mip) && <OverlayLegend label={overlayText} />}
+      <OverlayLegend mode={mode} mip={mip} />
 
       {mode !== "3d" && (
         <>
-          {!mip && stepLen > 1 && (
-            <DepthSlider
-              axis={stepAxis}
-              length={stepLen}
-              value={Math.min(index[stepAxis], stepLen - 1)}
-              umPerStep={umPerStep}
-              onChange={(i) => setIndex(stepAxis, i)}
-            />
-          )}
-          <div className={s.foot}>
-            {bar && (
-              <div className={s.scalebar} aria-label={`Scale bar ${bar.label}`}>
-                <span className={s.scalebarLabel}>{bar.label}</span>
-                <span className={s.scalebarBar} style={{ width: bar.px }} />
-              </div>
-            )}
-            <span className={s.where}>
-              {mip
-                ? `Maximum projection of ${axisLength(meta.shape, pane0.axis)} planes`
-                : stepLen > 1
-                  ? `${STEP_LABEL[stepAxis]} ${index[stepAxis] + 1} of ${stepLen}, ${(index[stepAxis] * umPerStep).toFixed(1)} µm`
-                  : "Single plane"}
-            </span>
-            {status.loading && !status.error && <Spinner size={14} className={s.footSpin} />}
-          </div>
-          {(status.error || saveError || noneVisible) && (
-            <div className={s.alert}>
-              {status.error ? (
-                <Notice tone="error" title="This plane could not be shown">
-                  {status.error.message}. Try another plane, or reopen the stack from the library.
-                </Notice>
-              ) : saveError ? (
-                <Notice tone="error" title="The PNG was not saved">
-                  {saveError}
-                </Notice>
-              ) : (
-                <Notice tone="info">All channels are hidden. Turn one on in the Display tab.</Notice>
-              )}
-            </div>
-          )}
+          <StackFoot meta={meta} layout={layout} view={view} step={step} mip={mip} loading={status.loading && !status.error} />
+          <StackAlert channelCount={meta.shape[0]} stageError={status.error} saveError={saveError} />
         </>
       )}
     </div>

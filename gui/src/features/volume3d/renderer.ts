@@ -7,7 +7,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Mesh as MeshData, VolumeData } from "@/api/types";
 import { buildAxes, drawAxisLabels, type AxesFrame } from "./axes";
 import { fitDistance, physicalExtent, presetDirection, worldScale, type Vec3, type ViewPreset } from "./geometry";
-import { outlineFragment, outlineVertex, volumeFragment, volumeVertex } from "./shaders";
+import { addLights, outlineMaterial, solidMaterial, volumeMaterial } from "./sceneParts";
 import type { Window } from "./transfer";
 
 export type RenderMode = "mip" | "translucent";
@@ -77,64 +77,16 @@ export class VolumeRenderer {
 
     this.camera.up.set(0, 0, 1);
     this.scene.add(this.camera);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x404048, 1.1));
-    const key = new THREE.DirectionalLight(0xffffff, 2.4);
-    key.position.set(-0.6, 1, 0.8);
-    this.camera.add(key);
-    const fill = new THREE.DirectionalLight(0xffffff, 0.6);
-    fill.position.set(0.8, -0.4, 0.5);
-    this.camera.add(fill);
+    addLights(this.scene, this.camera);
 
-    const material = new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3,
-      vertexShader: volumeVertex,
-      fragmentShader: volumeFragment,
-      side: THREE.BackSide,
-      depthWrite: false,
-      uniforms: {
-        uVol0: { value: this.dummy },
-        uVol1: { value: this.dummy },
-        uVol2: { value: this.dummy },
-        uCount: { value: 0 },
-        uColor: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
-        uWin: { value: [new THREE.Vector3(0, 1, 1), new THREE.Vector3(0, 1, 1), new THREE.Vector3(0, 1, 1)] },
-        uMode: { value: 0 },
-        uCam: { value: new THREE.Vector3() },
-        uSize: { value: new THREE.Vector3(1, 1, 1) },
-        uSteps: { value: 288 },
-        uClip: { value: new THREE.Vector2(0, 1) },
-        uDensity: { value: 0.5 },
-      },
-    });
-    this.box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+    this.box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), volumeMaterial(this.dummy));
     this.box.visible = false;
     this.box.renderOrder = 0;
     this.group.add(this.box);
     this.scene.add(this.group);
 
-    const found = new THREE.Color(theme.found);
-    this.solid = new THREE.MeshPhysicalMaterial({
-      color: found,
-      roughness: 0.42,
-      metalness: 0,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.28,
-      clippingPlanes: this.clipPlanes,
-    });
-    this.outline = new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3,
-      vertexShader: outlineVertex,
-      fragmentShader: outlineFragment,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      clipping: true,
-      clippingPlanes: this.clipPlanes,
-      uniforms: { uColor: { value: new THREE.Vector3(found.r, found.g, found.b) }, uOpacity: { value: 1 } },
-    });
-    // the ink must read as the reserved hex, so the outline skips colour conversion
-    const ink = new THREE.Color().setStyle(theme.found, THREE.LinearSRGBColorSpace);
-    (this.outline.uniforms.uColor!.value as THREE.Vector3).set(ink.r, ink.g, ink.b);
+    this.solid = solidMaterial(theme.found, this.clipPlanes);
+    this.outline = outlineMaterial(theme.found, this.clipPlanes);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.zoomToCursor = true;

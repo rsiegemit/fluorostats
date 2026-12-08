@@ -23,11 +23,10 @@ interface Props {
   saving: boolean;
 }
 
-/** The quiet floating toolbar over the canvas. */
-export function Toolbar(p: Props) {
-  const twoD = p.mode !== "3d";
+/** The view-mode and plane selectors. */
+function ViewSelectors(p: Pick<Props, "mode" | "onMode" | "axis" | "onAxis" | "flat">) {
   return (
-    <div className={s.toolbar} role="toolbar" aria-label="View">
+    <>
       {!p.flat && (
         <Segmented
           size="sm"
@@ -54,38 +53,66 @@ export function Toolbar(p: Props) {
           ]}
         />
       )}
+    </>
+  );
+}
+
+/** Maximum projection and analysis overlay toggles. */
+function ProjectionTools(p: Pick<Props, "flat" | "mip" | "onMip" | "overlay" | "onOverlay">) {
+  return (
+    <>
+      {!p.flat && <span className={s.sep} />}
+      {!p.flat && (
+        <IconButton
+          size="sm"
+          label={p.mip ? "Show single planes" : "Maximum projection"}
+          icon={<Layers {...ICON} />}
+          active={p.mip}
+          onClick={() => p.onMip(!p.mip)}
+        />
+      )}
+      {p.overlay && (
+        <IconButton
+          size="sm"
+          label={p.mip ? "Analysis overlay (shown on single planes only)" : p.overlay.visible ? "Hide what the analysis found" : "Show what the analysis found"}
+          icon={<ScanEye {...ICON} />}
+          active={p.overlay.visible && !p.mip}
+          disabled={p.mip}
+          onClick={p.onOverlay}
+        />
+      )}
+    </>
+  );
+}
+
+/** Zoom out / readout / zoom in, and fit to window. */
+function ZoomTools(p: Pick<Props, "zoomPct" | "onZoom" | "onFit">) {
+  return (
+    <>
+      {/* Dropped on a narrow canvas; the wheel and − / + keys still zoom. */}
+      <span className={s.zoomGroup}>
+        <IconButton size="sm" label="Zoom out (−)" icon={<ZoomOut {...ICON} />} onClick={() => p.onZoom(1 / 1.25)} />
+        <span className={s.zoom} aria-label="Zoom" title="Screen pixels per image pixel">
+          {p.zoomPct >= 10 ? Math.round(p.zoomPct) : p.zoomPct.toFixed(1)}%
+        </span>
+        <IconButton size="sm" label="Zoom in (+)" icon={<ZoomIn {...ICON} />} onClick={() => p.onZoom(1.25)} />
+      </span>
+      <IconButton size="sm" label="Fit to window (F)" icon={<Maximize {...ICON} />} onClick={p.onFit} />
+    </>
+  );
+}
+
+/** The quiet floating toolbar over the canvas. */
+export function Toolbar(p: Props) {
+  const twoD = p.mode !== "3d";
+  return (
+    <div className={s.toolbar} role="toolbar" aria-label="View">
+      <ViewSelectors mode={p.mode} onMode={p.onMode} axis={p.axis} onAxis={p.onAxis} flat={p.flat} />
       {twoD && (
         <>
-          {!p.flat && <span className={s.sep} />}
-          {!p.flat && (
-            <IconButton
-              size="sm"
-              label={p.mip ? "Show single planes" : "Maximum projection"}
-              icon={<Layers {...ICON} />}
-              active={p.mip}
-              onClick={() => p.onMip(!p.mip)}
-            />
-          )}
-          {p.overlay && (
-            <IconButton
-              size="sm"
-              label={p.mip ? "Analysis overlay (shown on single planes only)" : p.overlay.visible ? "Hide what the analysis found" : "Show what the analysis found"}
-              icon={<ScanEye {...ICON} />}
-              active={p.overlay.visible && !p.mip}
-              disabled={p.mip}
-              onClick={p.onOverlay}
-            />
-          )}
+          <ProjectionTools flat={p.flat} mip={p.mip} onMip={p.onMip} overlay={p.overlay} onOverlay={p.onOverlay} />
           <span className={s.sep} />
-          {/* Dropped on a narrow canvas; the wheel and − / + keys still zoom. */}
-          <span className={s.zoomGroup}>
-            <IconButton size="sm" label="Zoom out (−)" icon={<ZoomOut {...ICON} />} onClick={() => p.onZoom(1 / 1.25)} />
-            <span className={s.zoom} aria-label="Zoom" title="Screen pixels per image pixel">
-              {p.zoomPct >= 10 ? Math.round(p.zoomPct) : p.zoomPct.toFixed(1)}%
-            </span>
-            <IconButton size="sm" label="Zoom in (+)" icon={<ZoomIn {...ICON} />} onClick={() => p.onZoom(1.25)} />
-          </span>
-          <IconButton size="sm" label="Fit to window (F)" icon={<Maximize {...ICON} />} onClick={p.onFit} />
+          <ZoomTools zoomPct={p.zoomPct} onZoom={p.onZoom} onFit={p.onFit} />
           <span className={s.sep} />
           <IconButton
             size="sm"

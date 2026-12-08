@@ -13,6 +13,65 @@ interface Props {
 
 const um = (v: number) => (v >= 100 ? Math.round(v).toString() : v.toFixed(1).replace(/\.0$/, ""));
 
+/** Follow the pointer on `el` (its x each time it moves) until it lifts or is cancelled. */
+function trackPointer(e: React.PointerEvent<HTMLDivElement>, onX: (clientX: number) => void) {
+  e.preventDefault();
+  e.stopPropagation();
+  const el = e.currentTarget;
+  el.focus();
+  el.setPointerCapture(e.pointerId);
+  const move = (ev: PointerEvent) => onX(ev.clientX);
+  const up = () => {
+    el.removeEventListener("pointermove", move);
+    el.removeEventListener("pointerup", up);
+    el.removeEventListener("pointercancel", up);
+  };
+  el.addEventListener("pointermove", move);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+}
+
+/** Where a key press sends a handle at slice `cur`, or null for a key that does nothing. */
+function keyTarget(e: React.KeyboardEvent, cur: number, last: number): number | null {
+  const big = e.shiftKey ? 10 : 1;
+  let next: number | null = null;
+  if (e.key === "ArrowLeft" || e.key === "ArrowDown") next = cur - big;
+  if (e.key === "ArrowRight" || e.key === "ArrowUp") next = cur + big;
+  if (e.key === "PageDown") next = cur - 10;
+  if (e.key === "PageUp") next = cur + 10;
+  if (e.key === "Home") next = 0;
+  if (e.key === "End") next = last;
+  return next;
+}
+
+interface ThumbProps {
+  label: string;
+  value: number;
+  last: number;
+  stepUm: number;
+  onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onKeyDown: (e: React.KeyboardEvent) => void;
+}
+
+/** One draggable, keyboard-operable end of the range. */
+function RangeThumb({ label, value, last, stepUm, onPointerDown, onKeyDown }: ThumbProps) {
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={last}
+      aria-valuenow={value}
+      aria-valuetext={`${um(value * stepUm)} µm deep`}
+      className={s.rangeThumb}
+      style={{ left: `${(value / last) * 100}%` }}
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
+
 /** A two-handle depth range: drag either handle, or focus one and use the arrow keys
     (Shift moves ten slices, Home and End jump to the ends). */
 export function DepthRange({ value, onChange, slices, stepUm }: Props) {
@@ -30,33 +89,10 @@ export function DepthRange({ value, onChange, slices, stepUm }: Props) {
     if (next[0] !== a || next[1] !== b) onChange(next);
   };
 
-  const drag = (handle: 0 | 1) => (e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const el = e.currentTarget;
-    el.focus();
-    el.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => set(handle, at(ev.clientX));
-    const up = () => {
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", up);
-      el.removeEventListener("pointercancel", up);
-    };
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", up);
-  };
+  const drag = (handle: 0 | 1) => (e: React.PointerEvent<HTMLDivElement>) => trackPointer(e, (x) => set(handle, at(x)));
 
   const keys = (handle: 0 | 1) => (e: React.KeyboardEvent) => {
-    const cur = handle === 0 ? a : b;
-    const big = e.shiftKey ? 10 : 1;
-    let next: number | null = null;
-    if (e.key === "ArrowLeft" || e.key === "ArrowDown") next = cur - big;
-    if (e.key === "ArrowRight" || e.key === "ArrowUp") next = cur + big;
-    if (e.key === "PageDown") next = cur - 10;
-    if (e.key === "PageUp") next = cur + 10;
-    if (e.key === "Home") next = 0;
-    if (e.key === "End") next = last;
+    const next = keyTarget(e, handle === 0 ? a : b, last);
     if (next === null) return;
     e.preventDefault();
     e.stopPropagation();
@@ -68,33 +104,14 @@ export function DepthRange({ value, onChange, slices, stepUm }: Props) {
     set(Math.abs(i - a) <= Math.abs(i - b) ? 0 : 1, i);
   };
 
-  const handle = (h: 0 | 1, label: string) => {
-    const v = h === 0 ? a : b;
-    return (
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={last}
-        aria-valuenow={v}
-        aria-valuetext={`${um(v * stepUm)} µm deep`}
-        className={s.rangeThumb}
-        style={{ left: `${pct(v)}%` }}
-        onPointerDown={drag(h)}
-        onKeyDown={keys(h)}
-      />
-    );
-  };
-
   const full = a === 0 && b === last;
   return (
     <div className={s.depth}>
       <div className={s.rangeTrack} ref={track} onPointerDown={onTrack}>
         <div className={s.rangeRail} />
         <div className={clsx(s.rangeFill, full && s.rangeFull)} style={{ left: `${pct(a)}%`, right: `${100 - pct(b)}%` }} />
-        {handle(0, "Shallowest depth shown")}
-        {handle(1, "Deepest depth shown")}
+        <RangeThumb label="Shallowest depth shown" value={a} last={last} stepUm={stepUm} onPointerDown={drag(0)} onKeyDown={keys(0)} />
+        <RangeThumb label="Deepest depth shown" value={b} last={last} stepUm={stepUm} onPointerDown={drag(1)} onKeyDown={keys(1)} />
       </div>
       <span className={s.depthValue}>
         {um(a * stepUm)}–{um((b + 1) * stepUm)} µm

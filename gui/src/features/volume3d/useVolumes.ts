@@ -1,4 +1,5 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { Mesh, VolumeData } from "@/api/types";
 
@@ -35,4 +36,14 @@ export function useFoundMesh(previewId: string | null) {
     staleTime: Infinity,
     gcTime: 15_000,
   });
+}
+
+/** What the found-structures overlay is doing, for the settings panel (null when it is not shown). */
+export function useFoundStatus(showFound: boolean, mesh: Pick<UseQueryResult<Mesh>, "isError" | "data">) {
+  return useMemo(() => {
+    if (!showFound) return null;
+    if (mesh.isError) return { state: "error" as const, message: "The surface could not be built. Run the preview again." };
+    if (!mesh.data) return { state: "loading" as const };
+    return { state: mesh.data.indices.length > 0 ? ("ready" as const) : ("empty" as const) };
+  }, [showFound, mesh.isError, mesh.data]);
 }
