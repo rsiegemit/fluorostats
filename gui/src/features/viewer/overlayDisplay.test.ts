@@ -1,13 +1,13 @@
 import { CHANNEL_COLORS, defaultChannels } from "@/app/store";
-import { overlayLabel, overlayOpacity } from "./overlayLabel";
+import { overlayName, overlayOpacity } from "./overlayDisplay";
 
 describe("overlay legend", () => {
   it("uses the overlay's own label", () => {
-    expect(overlayLabel({ analysis: "domains", label: "Rounded structures (1.5×, ≥ 20 µm)" })).toBe("Rounded structures (1.5×, ≥ 20 µm)");
+    expect(overlayName({ analysis: "domains", label: "Rounded structures (1.5×, ≥ 20 µm)" })).toBe("Rounded structures (1.5×, ≥ 20 µm)");
   });
   it("falls back to the analysis's plain name", () => {
-    expect(overlayLabel({ analysis: "domains" })).toBe("Find rounded structures");
-    expect(overlayLabel({ analysis: "viability", label: "  " })).toBe("Live/Dead viability");
+    expect(overlayName({ analysis: "domains" })).toBe("Find rounded structures");
+    expect(overlayName({ analysis: "viability", label: "  " })).toBe("Live/Dead viability");
   });
   it("reads opacity as fully opaque by default and clamps it", () => {
     expect(overlayOpacity(null)).toBe(1);

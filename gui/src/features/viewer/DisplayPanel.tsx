@@ -6,7 +6,7 @@ import { useApp } from "@/app/store";
 import { fmtNumber } from "@/lib/format";
 import { ChannelControls } from "./ChannelControls";
 import { describeCalibration } from "./maths";
-import { overlayLabel, overlayOpacity } from "./overlayLabel";
+import { overlayName, overlayOpacity } from "./overlayDisplay";
 import s from "./DisplayPanel.module.css";
 
 /** The inspector's Display tab: facts about the open stack and how each channel is shown. */
@@ -89,7 +89,7 @@ function Loaded({ meta }: { meta: StackMeta }) {
 function OverlaySection() {
   const overlay = useApp((st) => st.overlay);
   const setOverlay = useApp((st) => st.setOverlay);
-  const label = overlay ? overlayLabel(overlay) : null;
+  const label = overlay ? overlayName(overlay) : null;
   if (!overlay) return null;
   const set = (patch: Partial<typeof overlay>) => setOverlay({ ...overlay, ...patch });
   return (

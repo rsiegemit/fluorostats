@@ -2,7 +2,7 @@ import type { Overlay } from "@/app/store";
 import { kindLabel } from "@/features/jobs/jobModel";
 
 /** What the overlay shows, in words: its own label, else the analysis's plain name. */
-export function overlayLabel(overlay: Pick<Overlay, "label" | "analysis">): string {
+export function overlayName(overlay: Pick<Overlay, "label" | "analysis">): string {
   return overlay.label?.trim() || kindLabel(overlay.analysis);
 }
 

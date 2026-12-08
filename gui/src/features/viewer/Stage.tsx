@@ -5,7 +5,7 @@ import type { Axis, StackMeta } from "@/api/types";
 import { useApp, type Overlay } from "@/app/store";
 import { crosshair, type Layout, type Pane } from "./layout";
 import { overlayIndex, type ChannelLook } from "./maths";
-import { overlayOpacity } from "./overlayLabel";
+import { overlayOpacity } from "./overlayDisplay";
 import { PlaneCanvas } from "./PlaneCanvas";
 import type { Plane, PlanesState } from "./planes";
 import { useStagePlanes } from "./useStagePlanes";
