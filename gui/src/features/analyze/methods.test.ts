@@ -1,0 +1,85 @@
+import type { Analysis, DepthOut, Param, PreviewOut } from "@/api/types";
+import { defaultValues } from "@/components";
+import { methodsParagraph } from "@/lib/analyses";
+import { analyzeRecord, type MethodsContext } from "./methods";
+
+const param = (p: Partial<Param> & Pick<Param, "name" | "kind">): Param => ({
+  label: p.name,
+  help: "",
+  default: null,
+  min: null,
+  max: null,
+  step: null,
+  unit: null,
+  choices: null,
+  choice_labels: null,
+  advanced: false,
+  invert: false,
+  ...p,
+});
+
+const analysis = (id: Analysis["id"], params: Param[], input: Analysis["input"] = "manifest", tested: string[] = []) =>
+  ({ id, title: id, params, input, uses_blank: false, previewable: true, tested_metrics: tested }) as unknown as Analysis;
+
+const ctx: MethodsContext = { channelNames: ["FITC", "TRITC"], blank: "/d/control.oib", version: "0.9.1", result: null };
+
+/** The Analyze panel's paragraph: its settings as a run record, through the Record's generator. */
+const methods = (a: Analysis, values: Record<string, unknown>, c: MethodsContext = ctx) => methodsParagraph(analyzeRecord(a, values, c), [a]);
+
+describe("the Analyze panel's methods", () => {
+  it("describes domains settings as a finished run's record would, with the preview's grid", () => {
+    const a = analysis("domains", [param({ name: "enrich", kind: "number", unit: "×" }), param({ name: "min_diameter_um", kind: "number", unit: "µm" })], "manifest", ["volume_fraction"]);
+    const out = { id: "p", seconds: 1, scale: 2, summary: { large_diameter_um: 50 }, table: [], warnings: [] } satisfies PreviewOut;
+    const text = methods(a, { channel: 0, surface: "detect", enrich: 1.3, min_diameter_um: 10, min_signal_fraction: 0.25 }, { ...ctx, result: { kind: "domains", out } });
+    expect(text).toMatch(/^Tracer-enriched domains were segmented with fluorostats 0\.9\.1 using its domain analysis\./);
+    expect(text).toContain("Each z-stack (FITC, channel 0) had the mean intensity of its condition's blank stack subtracted, its surface detected per column");
+    expect(text).toContain("pooled 2× laterally");
+    expect(text).toContain("Segmentation settings: enrichment threshold 1.3×, minimum signal fraction 0.25 and minimum domain diameter 10 µm.");
+    expect(text).toContain("Domains of 50 µm or more in equivalent diameter were counted as large.");
+    // One stack, no conditions: no conditions or tests sentence.
+    expect(text).not.toContain("Conditions:");
+    expect(text).not.toContain("Mann–Whitney");
+  });
+
+  it("states depth settings, the server's windows and R² threshold once previewed, and a missing blank", () => {
+    const a = analysis("depth", []);
+    const values = { channel: 1, surface: "first_slice", n_surface: 3, reducer: "median" };
+    const before = methods(a, values, { ...ctx, blank: null });
+    expect(before).toContain("For each z-stack (TRITC, channel 1), the median intensity of every slice was computed, taking the first slice as the sample surface, without blank subtraction.");
+    expect(before).toContain("first 3 slices");
+    expect(before).not.toContain("integrated over");
+    expect(before).not.toContain("R² below");
+    const out = { r2_threshold: 0.8, windows: [{ label: "0_100um", title: "0–100 µm" }, { label: "full", title: "full depth" }], profile: {} } as unknown as DepthOut;
+    const after = methods(a, values, { ...ctx, blank: null, result: { kind: "depth", out } });
+    expect(after).toContain("integrated over 0–100 µm and full depth");
+    expect(after).toContain("fits with R² below 0.8 were not accepted");
+  });
+
+  it("describes quant3d steps in the form's words, the skeleton only when measured", () => {
+    const params = [
+      param({ name: "threshold", kind: "choice", choice_labels: { otsu: "Otsu (most stacks)" } }),
+      param({ name: "opening", kind: "choice", choice_labels: { ball: "3D (removes structures thinner than 3 slices)" } }),
+      param({ name: "no_skeleton", kind: "boolean", invert: true }),
+    ];
+    const a = analysis("quant3d", params, "folder");
+    const v = { channel: null, sigma: 1, bg_radius: 0, threshold: "otsu", threshold_scale: 0.9, opening: "ball", min_size: 64, no_skeleton: false, prune: false, min_branch_length: 5 };
+    const off = methods(a, v);
+    expect(off).toContain("Stacks were smoothed (Gaussian σ = 1 px in-plane) and segmented with Otsu thresholding scaled by 0.9, cleaned by morphological opening (3D)");
+    expect(off).not.toContain("background-subtracted");
+    expect(off).toContain("Volume fraction, connectivity and coverage uniformity were measured per stack.");
+    const on = methods(a, { ...v, bg_radius: 25, no_skeleton: true, prune: true });
+    expect(on).toContain("background-subtracted (radius 25 px)");
+    expect(on).toContain("skeleton length and branching (spurs shorter than 5 µm pruned)");
+  });
+
+  it("describes viability from the catalog's defaults", () => {
+    const params = [
+      param({ name: "live_channel", kind: "channel" }),
+      param({ name: "method", kind: "choice", default: "otsu", choice_labels: { otsu: "Otsu (most stacks)" } }),
+      param({ name: "min_size", kind: "integer", default: 20, unit: "px" }),
+    ];
+    const text = methods(analysis("viability", params), defaultValues(params));
+    expect(text).toContain("segmented with Otsu thresholding, removing objects below 20 pixels");
+    expect(text).not.toContain("live channel");
+  });
+});

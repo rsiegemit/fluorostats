@@ -1,0 +1,88 @@
+// Analyze: live previews on the open stack, the overlay, and the methods sentence.
+
+import type { Locator, Page } from "@playwright/test";
+import { expect, login, openStack, test, waitForApi } from "./fixtures";
+
+const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
+const toolbar = (page: Page) => page.getByRole("region", { name: "Viewer" }).getByRole("toolbar", { name: "View" });
+/** One result row ("Structures found 2"): its label and value, as one text. */
+const stat = (scope: Locator, label: string) => scope.getByText(label, { exact: true }).locator("xpath=..");
+const structures = (page: Page) => inspector(page).getByRole("group", { name: "Structures summary" });
+const PREVIEW_DONE = /^Preview took /;
+
+test.beforeEach(async ({ page }) => login(page));
+
+test("Find rounded structures previews on b1: 2 structures, their share of the gel, the overlay and the methods", async ({ page }) => {
+  const preview = waitForApi(page, "/api/preview/domains");
+  await openStack(page, ["B"], "b1.tif");
+  const panel = inspector(page);
+  await expect(panel.getByRole("combobox", { name: "Analysis" })).toHaveValue("domains");
+
+  // It runs on its own, without pressing anything.
+  const body = (await preview).request().postDataJSON() as { path: string };
+  expect(body.path).toMatch(/\/B\/b1\.tif$/);
+  await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
+  await expect(stat(structures(page), "Structures found")).toHaveText(/^Structures found\s*2$/);
+  await expect(stat(structures(page), "Share of gel volume")).toHaveText(/^Share of gel volume\s*\d+(\.\d+)?\s*%$/);
+  const share = Number((await stat(structures(page), "Share of gel volume").innerText()).match(/([\d.]+)\s*%/)![1]);
+  expect(share).toBeGreaterThan(0);
+  expect(share).toBeLessThan(100);
+  await expect(panel.getByRole("heading", { name: "Each structure" })).toBeVisible();
+
+  // The overlay of what was found joins the viewer's toolbar and toggles.
+  const hide = toolbar(page).getByRole("button", { name: "Hide what the analysis found" });
+  await expect(hide).toBeVisible();
+  await hide.click();
+  await expect(toolbar(page).getByRole("button", { name: "Show what the analysis found" })).toBeVisible();
+
+  // The methods sentence states the settings and the version.
+  const methods = panel.getByText(/^Tracer-enriched domains were segmented with fluorostats \S+ using its domain analysis\./);
+  await expect(methods).toBeVisible();
+  await expect(methods).toContainText("channel 0)");
+  await expect(methods).toContainText("enrichment threshold 1.5×");
+  await expect(panel.getByRole("button", { name: "Copy methods" })).toBeVisible();
+});
+
+test("changing Brighter than surroundings by re-runs the preview with the new value", async ({ page }) => {
+  await openStack(page, ["B"], "b1.tif");
+  const panel = inspector(page);
+  await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
+
+  const enrich = panel.getByRole("textbox", { name: "Brighter than surroundings by value" });
+  const rerun = page.waitForResponse(
+    (r) => r.url().endsWith("/api/preview/domains") && r.ok() && r.request().postDataJSON()?.params?.enrich === 3,
+  );
+  await enrich.fill("3");
+  await enrich.press("Enter");
+  await rerun;
+  await expect(panel.getByRole("slider", { name: "Brighter than surroundings by" })).toHaveValue("3");
+  await expect(panel.getByText(/Tracer-enriched domains/)).toContainText("enrichment threshold 3×");
+  await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
+  await expect(stat(structures(page), "Structures found")).toHaveText(/^Structures found\s*\d+$/);
+});
+
+test("a1, which has no droplets, reports 0 structures", async ({ page }) => {
+  await openStack(page, ["A"], "a1.tif");
+  await expect(inspector(page).getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
+  await expect(stat(structures(page), "Structures found")).toHaveText(/^Structures found\s*0$/);
+  await expect(inspector(page).getByRole("heading", { name: "Each structure" })).toHaveCount(0);
+});
+
+test("Dye penetration with depth on b1 draws the depth profile and reports AUC values", async ({ page }) => {
+  await openStack(page, ["B"], "b1.tif");
+  const panel = inspector(page);
+  const preview = waitForApi(page, "/api/preview/depth");
+  await panel.getByRole("combobox", { name: "Analysis" }).selectOption("depth");
+  await preview;
+  await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
+
+  // 24 slices, 4.8 µm apart: the last is at 110.4 µm.
+  await expect(panel.getByRole("img", { name: /^Intensity against depth, 24 slices to 110\.4 µm/ })).toBeVisible();
+  const auc = panel.getByRole("group", { name: "Area under the normalised curve" });
+  for (const window of ["0–100 µm", "0–200 µm", "Full depth"]) {
+    await expect(stat(auc, window)).toHaveText(new RegExp(`^${window}\\s*\\d[\\d,.]*\\s*µm$`));
+  }
+  // The stack is shallower than 200 µm, and the panel says so.
+  await expect(panel.getByText(/^0–200 µm: The stack covers only/)).toBeVisible();
+  await expect(panel.getByText(/^Probe penetration was quantified with fluorostats/)).toBeVisible();
+});

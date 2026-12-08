@@ -48,9 +48,20 @@ examples/publication_figure/results/
 benchmarks/figures/
 benchmarks/data/
 
+# GUI: the built interface (made by `npm run build` in gui/) and front-end tooling
+src/fluorostats/gui/static/
+gui/node_modules/
+gui/test-results/
+gui/playwright-report/
+gui/*.tsbuildinfo
+
 # Internal documents: kept locally, never in the public repository
 docs/ENGINEERING.md
 CHANGELOG.md
 benchmarks/README.md
 benchmarks/VALIDATION.md
 benchmarks/DATA_MANIFEST.md
+PRODUCT.md
+DESIGN.md
+.impeccable/
+gui/README.md

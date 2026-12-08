@@ -1,0 +1,22 @@
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+.more {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+.more:hover {
+  color: var(--accent-hover);
+}
+.text {
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}

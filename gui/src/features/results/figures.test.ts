@@ -1,0 +1,93 @@
+import type { RunFile } from "@/api/types";
+import { figureCaption, figureTitle, groupFigures, neighbour, sampleNames } from "./figures";
+
+const f = (name: string, kind: RunFile["kind"] = name.endsWith(".pdf") ? "pdf" : "image"): RunFile => ({
+  name,
+  path: `/run/${name}`,
+  kind,
+  size: 10,
+});
+
+describe("groupFigures", () => {
+  const files = [
+    f("fig_depth_normalized.png"),
+    f("fig_depth_normalized.pdf"),
+    f("fig_auc_normalized_0_100um.pdf"),
+    f("figures/GelMA_10_qc.png"),
+    f("figures/GelMA_2_qc.png"),
+    f("figures/GelMA_2_3d.png"),
+    f("overlays/b1_overlay.png"),
+    f("render3d/GelMA 1.png"),
+    f("qc/GelMA 1 slices.png"),
+    f("table.csv", "table"),
+  ];
+  const groups = groupFigures(files);
+
+  it("groups by what the figure shows, in a fixed order", () => {
+    expect(groups.map((g) => g.id)).toEqual(["qc", "3d", "overlay", "figures"]);
+    expect(groups[0]!.figures.map((x) => x.stem)).toEqual(["figures/GelMA_2_qc", "figures/GelMA_10_qc", "qc/GelMA 1 slices"]);
+    expect(groups[1]!.figures.map((x) => x.stem)).toEqual(["figures/GelMA_2_3d", "render3d/GelMA 1"]);
+  });
+
+  it("pairs a PNG with its PDF and keeps PDF-only figures", () => {
+    const summary = groups[3]!.figures;
+    const depth = summary.find((x) => x.stem === "fig_depth_normalized")!;
+    expect(depth.image?.name).toBe("fig_depth_normalized.png");
+    expect(depth.pdf?.name).toBe("fig_depth_normalized.pdf");
+    const auc = summary.find((x) => x.stem === "fig_auc_normalized_0_100um")!;
+    expect(auc.image).toBeNull();
+    expect(auc.pdf).not.toBeNull();
+  });
+
+  it("ignores non-figures and returns nothing for no figures", () => {
+    expect(groupFigures([f("a.csv", "table")])).toEqual([]);
+  });
+});
+
+describe("captions from sample names", () => {
+  const config = {
+    tool: "domains",
+    resolved: {
+      groups: [
+        { name: "GelMA", stacks: [{ label: "S1", path: "/a" }] },
+        { name: "ALMA", stacks: [{ label: "ALMA 1.5 % dextran 2", path: "/b" }, { label: 7 }, null] },
+      ],
+    },
+    figure_labels: { S1: "S1", ALMA_1_5_dextran_2: "ALMA 1.5 % dextran 2", odd: 3 },
+  };
+  const names = sampleNames(config);
+
+  it("maps the run's figure stems to sample names, naming the condition once", () => {
+    expect([...names]).toEqual([
+      ["S1", "GelMA S1"],
+      ["ALMA_1_5_dextran_2", "ALMA 1.5 % dextran 2"],
+    ]);
+  });
+
+  it("captions per-stack figures with the sample and what they show", () => {
+    expect(figureCaption("figures/ALMA_1_5_dextran_2_qc", "qc", names)).toBe("ALMA 1.5 % dextran 2, quality check");
+    expect(figureCaption("figures/S1_3d", "3d", names)).toBe("GelMA S1, 3D");
+    expect(figureCaption("figures/S9_qc", "qc", names)).toBe("S9 qc");
+    const groups = groupFigures([f("figures/S1_qc.png"), f("figures/S1_3d.png"), f("fig_depth.png")], names);
+    expect(groups.map((g) => g.figures.map((x) => x.title))).toEqual([["GelMA S1, quality check"], ["GelMA S1, 3D"], ["Depth"]]);
+  });
+
+  it("returns no names for records without figure labels, so figures keep their stems", () => {
+    expect(sampleNames(null).size).toBe(0);
+    expect(sampleNames({ tool: "quant3d" }).size).toBe(0);
+    expect(sampleNames({ ...config, figure_labels: undefined }).size).toBe(0);
+  });
+});
+
+describe("figure titles and navigation", () => {
+  it("turns file names into readable titles", () => {
+    expect(figureTitle("fig_auc_normalized_0_100um")).toBe("Auc normalized 0 100um");
+    expect(figureTitle("figures/GelMA-ALMA_1_2_qc")).toBe("GelMA-ALMA 1 2 qc");
+  });
+
+  it("wraps around", () => {
+    expect(neighbour(3, 2, 1)).toBe(0);
+    expect(neighbour(3, 0, -1)).toBe(2);
+    expect(neighbour(0, 0, 1)).toBe(-1);
+  });
+});

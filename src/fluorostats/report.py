@@ -3,15 +3,19 @@ run_config.json record of how an output folder was produced."""
 
 from __future__ import annotations
 
+import csv
 import json
 import os
+import re
 import subprocess
 import warnings
 from collections.abc import Iterable
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
+from . import stats
 from .io import OPTIONAL_READERS
 
 
@@ -114,6 +118,44 @@ def write_per_condition_csv(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     summary.to_csv(str(out_path), index=False)
     return summary
+
+
+def write_group_mean_sem_csv(
+    path: Path, rows: list[dict], groups: list[str], id_cols: tuple[str, ...]
+) -> None:
+    """Mean and SEM (`stats.describe`: NaN SEM for n < 2) of every numeric column of
+    ``rows`` (all but ``id_cols`` and text columns, as in the first row), per group in
+    ``groups`` order, as ``group, n, metric, mean, sem`` rows; a group without rows is
+    left out. The manifest drivers' ``*_group_summary.csv``."""
+    metrics = (
+        [k for k in rows[0] if k not in id_cols and not isinstance(rows[0][k], str)] if rows else []
+    )
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["group", "n", "metric", "mean", "sem"])
+        for g in groups:
+            vals = np.array([[r[k] for k in metrics] for r in rows if r["group"] == g], float)
+            if not vals.size:
+                continue
+            d = stats.describe(vals, axis=0)
+            for i, k in enumerate(metrics):
+                w.writerow([g, int(d["n"][i]), k, f"{d['mean'][i]:.5g}", f"{d['sem'][i]:.5g}"])
+
+
+# The line a manifest driver prints as it starts each stack, and its pattern (the GUI
+# counts these lines for a job's progress).
+STACK_LINE = re.compile(r"^\s{2}\[[^\]]+\]\s")
+
+
+def print_stack_line(tag: str, label: str) -> None:
+    """Print ``  [tag] label`` as a stack starts (``tag``: the group, or ``group/role``);
+    `STACK_LINE` matches it."""
+    print(f"  [{tag}] {label}", flush=True)
+
+
+def safe_name(label: str) -> str:
+    """A file-name stem for a stack label (anything but letters, digits, ``.-_`` → ``_``)."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", label).strip("_") or "stack"
 
 
 def environment() -> dict:

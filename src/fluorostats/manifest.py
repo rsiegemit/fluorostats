@@ -234,7 +234,7 @@ def _stack_problems(group: str | None, st, roles, stack_keys) -> list[str]:
 # Depth manifests (`depth_batch`): the stack roles, and every field a manifest, group
 # and stack may have (anything else is refused).
 _DEPTH_ROLES = ("primary", "aux")
-_DEPTH_FIELDS = (
+DEPTH_FIELDS = (
     "title",
     "signal_label",
     "channel",
@@ -249,8 +249,30 @@ _DEPTH_FIELDS = (
     "groups",
 )
 SURFACE_MODES = ("first_slice", "detect")
-_DEPTH_GROUP_FIELDS = ("name", "color", "background", "stacks")
+DEPTH_GROUP_FIELDS = ("name", "color", "background", "stacks")
 _DEPTH_STACK_FIELDS = ("label", "path", "role")
+
+
+def channel_problems(channel) -> list[str]:
+    """Problems with a depth or domains manifest's tracer ``channel`` (an index)."""
+    if is_int(channel) and channel >= 0:
+        return []
+    return [f"channel must be a non-negative integer, got {channel!r}"]
+
+
+def surface_problems(surface) -> list[str]:
+    """Problems with a depth or domains manifest's ``surface`` (one of `SURFACE_MODES`)."""
+    if surface in SURFACE_MODES:
+        return []
+    return [f"surface must be one of {SURFACE_MODES}, got {surface!r}"]
+
+
+def depth_reducer_problems(surface: str, reducer: str) -> list[str]:
+    """Surface detection registers each block's profile by its mean, so it works
+    with the mean slice average only."""
+    if surface == "detect" and reducer != "mean":
+        return ["surface 'detect' supports only reducer 'mean'"]
+    return []
 
 
 def check_depth(m: dict) -> list[str]:
@@ -258,20 +280,17 @@ def check_depth(m: dict) -> list[str]:
     from group colours, which `depth_batch` checks with matplotlib."""
     # the removed singular window key is named with its replacement, not as unknown
     known = {k: v for k, v in m.items() if k != "auc_window_um"}
-    problems = unknown_keys("manifest", known, _DEPTH_FIELDS)
+    problems = unknown_keys("manifest", known, DEPTH_FIELDS)
     if "auc_window_um" in m:
         problems.append("'auc_window_um' was removed; use 'auc_windows_um': [[z0, z1]]")
-    if not is_int(m["channel"]) or m["channel"] < 0:
-        problems.append(f"channel must be a non-negative integer, got {m['channel']!r}")
+    problems += channel_problems(m["channel"])
     reducers = tuple(REDUCERS)
     if m["reducer"] not in reducers:
         problems.append(f"reducer must be one of {reducers}, got {m['reducer']!r}")
     if not is_int(m["n_surface"]) or m["n_surface"] < 1:
         problems.append(f"n_surface must be a positive integer, got {m['n_surface']!r}")
-    if m["surface"] not in SURFACE_MODES:
-        problems.append(f"surface must be one of {SURFACE_MODES}, got {m['surface']!r}")
-    elif m["surface"] == "detect" and m["reducer"] != "mean":
-        problems.append("surface 'detect' supports only reducer 'mean'")
+    problems += surface_problems(m["surface"])
+    problems += depth_reducer_problems(m["surface"], m["reducer"])
     problems += [
         f"{k} must be true or false, got {m[k]!r}"
         for k in ("fit_offset", "parametric")
@@ -281,16 +300,16 @@ def check_depth(m: dict) -> list[str]:
     r2 = m["fit_r2_threshold"]
     if not (is_number(r2) and 0 <= r2 <= 1):
         problems.append(f"fit_r2_threshold must be a number in [0, 1], got {r2!r}")
-    problems += _window_problems(m["auc_windows_um"])
+    problems += window_problems(m["auc_windows_um"])
     return problems + check_groups(
         m["groups"],
         roles=_DEPTH_ROLES,
-        group_keys=_DEPTH_GROUP_FIELDS,
+        group_keys=DEPTH_GROUP_FIELDS,
         stack_keys=_DEPTH_STACK_FIELDS,
     )
 
 
-def _window_problems(windows) -> list[str]:
+def window_problems(windows) -> list[str]:
     """Problems with ``auc_windows_um``: a list of distinct [z0, z1] pairs (µm) and/or
     "full" (windows with one label, e.g. [0, 100] and [0, 100.0], are the same)."""
     form = "a list of [z0, z1] pairs (µm) and/or 'full', e.g. [[0, 100], 'full']"

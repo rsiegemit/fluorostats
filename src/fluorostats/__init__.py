@@ -25,7 +25,7 @@ Public API surface, grouped by module:
   - ``domains`` — tracer-enriched / -depleted domains in a soaked-tracer volume:
     local-matrix-contrast segmentation, anisotropic watershed split, per-domain
     size/shape/depth and inside-vs-shell enrichment, depth-resolved partition.
-  - ``depth_batch`` / ``viability_batch`` — manifest-driven batch drivers (many
+  - ``depth_batch`` / ``viability_batch`` / ``domains_batch`` — manifest-driven batch drivers (many
     stacks by condition → tidy CSVs + figures); ``depth_figures`` draws the
     depth driver's figures and ``depth_contrasts`` computes, prints and writes
     its two-group statistics.
@@ -98,6 +98,8 @@ _LAZY = {
     "depth_contrasts",
     "depth_figures",
     "viability_batch",
+    "domains_batch",
+    "domains_figures",
     "render3d",
     "projections",
     "plots",

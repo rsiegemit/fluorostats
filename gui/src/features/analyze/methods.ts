@@ -1,0 +1,43 @@
+// The Methods paragraph of the current settings: the panel's settings as the
+// record a run of them would write (run_config.json's shape), described by the
+// same generator a finished run's Record uses (`methodsParagraph`).
+
+import type { Analysis } from "@/api/types";
+import type { SettingValues } from "@/components";
+import { ANALYSES } from "@/lib/analyses";
+import { asFinite } from "@/lib/format";
+import { isProfile, type PreviewResult } from "./usePreview";
+
+export interface MethodsContext {
+  /** The open stack's channel names, by index. */
+  channelNames: string[];
+  /** The blank (no-dye) stack in effect, or null for none. */
+  blank: string | null;
+  /** fluorostats version, when known. */
+  version: string | null;
+  /** The newest preview: what the server ran with that the settings do not say (AUC windows, R² threshold, grid). */
+  result: PreviewResult | null;
+}
+
+/** What the newest preview of this analysis ran with, in the record's keys. */
+function previewFacts(a: Analysis, result: PreviewResult | null): Record<string, unknown> {
+  if (!result || result.kind !== a.id) return {};
+  const out = result.out;
+  if (isProfile(out)) return { auc_windows_um: out.windows.map((w) => w.label), fit_r2_threshold: out.r2_threshold };
+  const large = asFinite(out.summary.large_diameter_um);
+  return { ...(out.scale !== 1 && { downsample_xy: out.scale }), ...(large !== null && { large_diameter_um: large }) };
+}
+
+/** The run record these settings would make: a manifest's keys under `resolved`, a folder run's flat. */
+export function analyzeRecord(a: Analysis, values: SettingValues, ctx: MethodsContext): Record<string, unknown> {
+  // A run records its command's own switches: an inverted form switch ("Measure network branches") is the opposite flag.
+  const flags = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === "boolean" && a.params.some((p) => p.name === k && p.invert) ? !v : v]));
+  const settings = { ...(ANALYSES[a.id].manifest?.(flags) ?? flags), ...previewFacts(a, ctx.result) };
+  const common = {
+    tool: a.id,
+    channel_names: ctx.channelNames,
+    files_read: { backgrounds: ctx.blank ? [ctx.blank] : [] },
+    _environment: { packages: ctx.version ? { fluorostats: ctx.version } : {} },
+  };
+  return a.input === "manifest" ? { ...common, resolved: settings } : { ...common, ...settings };
+}

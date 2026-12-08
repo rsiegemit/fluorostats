@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCommands, type Command } from "./paletteCommands";
+import { step } from "./paletteModel";
+import { PaletteFooter } from "./PaletteFooter";
+import { optionId, PaletteResults } from "./PaletteResults";
+import { PaletteSearch } from "./PaletteSearch";
+import { OPEN_EVENT, usePaletteShortcuts } from "./usePaletteShortcuts";
+import { usePaletteResults } from "./usePaletteResults";
+import s from "./CommandPalette.module.css";
+
+/** Open the command palette from anywhere (the top bar's search button). */
+export function openCommandPalette() {
+  window.dispatchEvent(new CustomEvent(OPEN_EVENT));
+}
+
+/** The palette's keys: arrows move, Enter runs the highlighted command, Esc closes
+    (here rather than through the dialog's cancel, which WebKit on Linux does not
+    always fire). */
+function onPaletteKey(e: ReactKeyboardEvent, on: { move: (by: 1 | -1) => void; enter: () => void; close: () => void }) {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") on.move(e.key === "ArrowDown" ? 1 : -1);
+  else if (e.key === "Enter") on.enter();
+  else if (e.key === "Escape") on.close();
+  else return;
+  e.preventDefault();
+}
+
+/** ⌘K / Ctrl+K: jump anywhere, open recent stacks and results, start a run. */
+export function CommandPalette() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const listId = useId();
+  const commands = useCommands();
+
+  const show = useCallback(() => {
+    const d = dialog.current;
+    if (!d || d.open) return;
+    setQuery("");
+    setActive(0);
+    d.showModal();
+    setOpen(true);
+  }, []);
+  const close = useCallback(() => dialog.current?.close(), []);
+  usePaletteShortcuts(dialog, show, close);
+
+  useEffect(() => setActive(0), [query]);
+  const { groups, flat, activeIndex, current } = usePaletteResults(commands, query, active, open, listId);
+
+  const choose = (cmd: Command) => {
+    close();
+    cmd.run();
+  };
+
+  const onKeyDown = (e: ReactKeyboardEvent) =>
+    onPaletteKey(e, {
+      move: (by) => setActive((i) => step(i, by, flat.length)),
+      enter: () => current && choose(current.item),
+      close,
+    });
+
+  return (
+    <dialog
+      ref={dialog}
+      className={s.dialog}
+      aria-label="Command palette"
+      // The close event is queued: ignore one that arrives after the palette reopened.
+      onClose={() => {
+        if (!dialog.current?.open) setOpen(false);
+      }}
+      onMouseDown={(e) => {
+        if (e.target === dialog.current) close(); // a click on the backdrop
+      }}
+    >
+      {open && (
+        <div className={s.panel} onKeyDown={onKeyDown}>
+          <PaletteSearch query={query} onQueryChange={setQuery} listId={listId} activeId={current ? optionId(listId, activeIndex) : undefined} />
+          <PaletteResults groups={groups} query={query} listId={listId} activeIndex={activeIndex} onHover={setActive} onChoose={choose} />
+          <PaletteFooter />
+        </div>
+      )}
+    </dialog>
+  );
+}

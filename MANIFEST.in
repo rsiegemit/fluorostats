@@ -1,2 +1,3 @@
 recursive-include tests *.py
 include CITATION.cff
+recursive-include src/fluorostats/gui/static *

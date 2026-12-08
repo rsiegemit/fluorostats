@@ -1,0 +1,144 @@
+// The app shell: sign-in, workspaces, status bar, keyboard focus, basic accessibility.
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Page } from "@playwright/test";
+import { dataRoot, expect, login, test, waitForApi } from "./fixtures";
+import { PORT } from "./env";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const pyproject = readFileSync(path.resolve(here, "..", "..", "pyproject.toml"), "utf8");
+const VERSION = /^version = "(.+)"$/m.exec(pyproject)![1];
+
+const WORKSPACES = [
+  { name: "Explore", url: /\/$/ },
+  { name: "Experiment", url: /\/experiment$/ },
+  { name: "Results", url: /\/results(\?job=[^&]+)?$/ },
+];
+
+const apiStatus = (page: Page, url: string) => page.evaluate((u) => fetch(u).then((r) => r.status), url);
+const workspaceLink = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Workspaces" }).getByRole("link", { name, exact: true });
+
+test.describe("sign-in", () => {
+  // Opening the app without the launch link: the browser logs the refused requests.
+  test.use({ expectedConsoleErrors: [/status of 401/] });
+
+  test("without the launch link the window explains how to connect", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "This window is not connected to FluoroStats" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("the launch URL sets the token cookie and the API answers", async ({ page, context }) => {
+    await page.goto("/");
+    await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
+    // Probe with the context's request client: it shares the cookie jar but not the console.
+    expect((await page.request.get("/api/health")).status()).toBe(401);
+
+    await login(page);
+    const cookie = (await context.cookies()).find((c) => c.name === `fs_token_${PORT}`);
+    expect(cookie).toMatchObject({ value: "e2e-token", httpOnly: true, sameSite: "Strict" });
+    // The token does not stay in the address bar.
+    expect(page.url()).not.toContain("token");
+
+    const roots = waitForApi(page, "/api/roots");
+    expect(await apiStatus(page, "/api/roots")).toBe(200);
+    expect((await (await roots).json()).roots).toEqual([dataRoot()]);
+  });
+
+  test.describe("with a wrong token", () => {
+    test.use({ expectedConsoleErrors: [/status of 403/] });
+
+    test("the server refuses it and sets no cookie", async ({ page, context }) => {
+      const res = await page.goto("/?token=not-the-token");
+      expect(res?.status()).toBe(403);
+      await expect(page.locator("body")).toContainText("invalid token");
+      expect((await context.cookies()).some((c) => c.name === `fs_token_${PORT}`)).toBe(false);
+      expect((await page.request.get("/api/health")).status()).toBe(401);
+    });
+  });
+});
+
+test.describe("shell", () => {
+  test.beforeEach(async ({ page }) => login(page));
+
+  test("/api/health from the page reports the package version", async ({ page }) => {
+    const body = await page.evaluate(() => fetch("/api/health").then((r) => r.json()));
+    expect(body).toEqual({ status: "ok", version: VERSION });
+  });
+
+  test("the top-bar links reach each workspace and mark only it as current", async ({ page }) => {
+    for (const ws of [...WORKSPACES].reverse()) {
+      await workspaceLink(page, ws.name).click();
+      await expect(page).toHaveURL(ws.url);
+      for (const other of WORKSPACES) {
+        const link = workspaceLink(page, other.name);
+        if (other.name === ws.name) await expect(link).toHaveAttribute("aria-current", "page");
+        else await expect(link).not.toHaveAttribute("aria-current", "page");
+      }
+    }
+  });
+
+  test("the status bar says no stack is open", async ({ page }) => {
+    await expect(page.getByRole("contentinfo")).toHaveText("No stack open");
+  });
+
+  test("the command bar button is present", async ({ page }) => {
+    const button = page.getByRole("button", { name: /Open a stack, run an analysis/ });
+    await expect(button).toBeVisible();
+    await expect(button).toBeEnabled();
+  });
+
+  test("an unknown route goes back to Explore", async ({ page }) => {
+    await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
+    await page.goto("/no/such/place");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(workspaceLink(page, "Explore")).toHaveAttribute("aria-current", "page");
+  });
+
+  test("each workspace loads without console errors", async ({ page, consoleErrors }) => {
+    await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
+    for (const ws of ["/", "/experiment", "/results"]) {
+      await page.goto(ws);
+      await page.waitForLoadState("networkidle");
+    }
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("Tab reaches the workspace links with a visible focus ring", async ({ page, browserName }) => {
+    // Safari (WebKit) moves focus to links with Option-Tab by default, as on a Mac.
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    const explore = workspaceLink(page, "Explore");
+    for (let i = 0; i < 10 && !(await explore.evaluate((el) => el === el.ownerDocument.activeElement)); i++) {
+      await page.keyboard.press(tab);
+    }
+    await expect(explore).toBeFocused();
+    const ring = await explore.evaluate((el) => ({
+      visible: el.matches(":focus-visible"),
+      shadow: el.ownerDocument.defaultView!.getComputedStyle(el).boxShadow,
+    }));
+    expect(ring.visible).toBe(true);
+    expect(ring.shadow).not.toBe("none");
+    expect(ring.shadow).not.toBe("");
+
+    await page.keyboard.press(tab);
+    await expect(workspaceLink(page, "Experiment")).toBeFocused();
+  });
+
+  test("every button has an accessible name and every image has alt text", async ({ page }) => {
+    await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
+    for (const ws of ["/", "/experiment", "/results"]) {
+      await page.goto(ws);
+      await page.waitForLoadState("networkidle");
+      const buttons = await page.getByRole("button").all();
+      expect(buttons.length, `buttons on ${ws}`).toBeGreaterThan(0);
+      for (const b of buttons) await expect(b, `a button on ${ws}`).toHaveAccessibleName(/\S/);
+      await expect(page.locator("img:not([alt])"), `images without alt on ${ws}`).toHaveCount(0);
+      for (const img of await page.locator('[role="img"]').all()) {
+        await expect(img, `a role=img element on ${ws}`).toHaveAccessibleName(/\S/);
+      }
+    }
+  });
+});

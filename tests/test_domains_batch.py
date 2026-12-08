@@ -1,0 +1,196 @@
+"""Tests for fluorostats.domains_batch, domains_figures and the `domains` CLI command."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+import tifffile
+from click.testing import CliRunner
+
+from fluorostats import domains_batch, report
+from fluorostats.cli import cli
+
+Z_UM, XY_UM = 4.8, 2.5
+SHAPE = (24, 128, 128)
+PARAMS = {"background_sigma_um": 100.0}
+
+
+def _write(path, vol):
+    """A calibrated single-channel ImageJ stack (ZCYX)."""
+    tifffile.imwrite(
+        path,
+        np.ascontiguousarray(vol[:, None]).astype(np.float32),
+        imagej=True,
+        resolution=(1 / XY_UM, 1 / XY_UM),
+        metadata={"spacing": Z_UM, "unit": "um", "axes": "ZCYX"},
+    )
+    return str(path)
+
+
+def _stack(seed, spheres=(), offset=100.0):
+    rng = np.random.default_rng(seed)
+    z, y, x = np.indices(SHAPE).astype(float)
+    z, y, x = z * Z_UM, y * XY_UM, x * XY_UM
+    vol = 1000.0 * np.exp(-z / 150.0) * (1.0 + 0.04 * rng.standard_normal(SHAPE))
+    for c in spheres:
+        vol[(z - c[0]) ** 2 + (y - c[1]) ** 2 + (x - c[2]) ** 2 <= 30.0**2] *= 2.5
+    return vol + offset
+
+
+SPHERES = [(50, 80, 80), (50, 230, 230), (60, 80, 230)]
+
+
+@pytest.fixture(scope="module")
+def data(tmp_path_factory):
+    d = tmp_path_factory.mktemp("domains")
+    blank = _write(d / "blank.tif", np.full(SHAPE, 100.0))
+    return {
+        "dir": d,
+        "blank": blank,
+        "ctrl": [_write(d / f"ctrl{i}.tif", _stack(i)) for i in range(2)],
+        "dom": [_write(d / f"dom{i}.tif", _stack(10 + i, SPHERES)) for i in range(2)],
+        "aux": _write(d / "aux.tif", _stack(20, SPHERES[:1])),
+    }
+
+
+def _manifest(data, tmp_path, **extra):
+    m = {
+        "params": PARAMS,
+        "output_dir": str(tmp_path / "out"),
+        "groups": [
+            {
+                "name": "Control",
+                "background": data["blank"],
+                "stacks": [{"label": f"C{i}", "path": p} for i, p in enumerate(data["ctrl"])],
+            },
+            {
+                "name": "Blend",
+                "background": [data["blank"], data["blank"]],
+                "stacks": [{"label": f"B{i}", "path": p} for i, p in enumerate(data["dom"])]
+                + [{"label": "B aux", "path": data["aux"], "role": "aux"}],
+            },
+        ],
+        **extra,
+    }
+    path = tmp_path / "m.json"
+    path.write_text(json.dumps(m))
+    return path
+
+
+def test_run_writes_every_table_and_separates_groups(data, tmp_path):
+    out = domains_batch.run(_manifest(data, tmp_path))
+    per = pd.read_csv(out / "domains_per_stack.csv")
+    assert list(per["stack"]) == ["C0", "C1", "B0", "B1", "B aux"]
+    ctrl, blend = per[per["group"] == "Control"], per[per["role"] == "primary"].iloc[2:]
+    assert (ctrl["n_domains"] == 0).all() and (ctrl["volume_fraction"] < 0.001).all()
+    assert (blend["n_domains"] == 3).all()
+    assert np.allclose(blend["median_enrichment"], 2.5, rtol=0.05)
+    dom = pd.read_csv(out / "domains_per_domain.csv")
+    assert len(dom) == 3 * 2 + 1 and set(dom["role"]) == {"primary", "aux"}
+    assert np.allclose(dom["eq_diameter_um"], 60.0, rtol=0.1)
+    part = pd.read_csv(out / "domains_depth_partition.csv")
+    assert {"depth_um", "mean_domain", "mean_matrix", "stack"} <= set(part.columns)
+    summ = pd.read_csv(out / "domains_group_summary.csv")
+    assert set(summ.loc[summ["group"] == "Blend", "n"]) == {2}  # aux excluded
+    con = pd.read_csv(out / "contrasts.csv")
+    # median_enrichment is skipped: no control stack has a domain to measure
+    assert list(con["metric"]) == ["volume_fraction", "density_per_mm3"]
+    figs = sorted(p.name for p in (out / "figures").iterdir())
+    assert "B0_qc.png" in figs and "B_aux_3d.png" in figs and "C0_3d.png" in figs
+    cfg = json.loads((out / "run_config.json").read_text())
+    assert cfg["tool"] == "domains" and len(cfg["files_read"]["backgrounds"]) == 3
+    assert isinstance(cfg["channel_names"], list) and len(cfg["channel_names"]) == 1
+    assert cfg["figure_labels"]["B_aux"] == "B aux" and cfg["figure_labels"]["C0"] == "C0"
+    assert {f"{s}_qc.png" for s in cfg["figure_labels"]} == {
+        f for f in figs if f.endswith("_qc.png")
+    }
+
+
+def test_first_slice_mode_without_blank_or_figures(data, tmp_path):
+    m = {
+        "surface": "first_slice",
+        "figures": False,
+        "downsample_xy": 1,
+        "params": {**PARAMS, "smooth_sigma_um": [5.0, 7.5, 7.5]},
+        "output_dir": str(tmp_path / "out1"),
+        "groups": [
+            {"name": "A", "stacks": [{"label": "a", "path": data["dom"][0]}]},
+            {"name": "only aux", "stacks": [{"label": "x", "path": data["aux"], "role": "aux"}]},
+        ],
+    }
+    p = tmp_path / "m1.json"
+    p.write_text(json.dumps(m))
+    out = domains_batch.run(p)
+    per = pd.read_csv(out / "domains_per_stack.csv")
+    assert per["n_domains"].iloc[0] == 3
+    assert not (out / "figures").exists()
+    assert json.loads((out / "run_config.json").read_text())["figure_labels"] == {}
+    assert set(pd.read_csv(out / "domains_group_summary.csv")["group"]) == {"A"}
+    assert pd.read_csv(out / "contrasts.csv").empty  # one group with primaries: header only
+
+
+@pytest.mark.parametrize(
+    "extra, msg",
+    [
+        ({"surface": "auto"}, "surface must be one of"),
+        ({"channel": -1}, "channel must be"),
+        ({"downsample_xy": 0}, "downsample_xy must be"),
+        ({"large_diameter_um": 0}, "large_diameter_um must be"),
+        ({"figures": "yes"}, "figures must be"),
+        ({"params": []}, "params must be an object"),
+        ({"params": {"enrich": -1}}, "params.enrich must be"),
+        ({"params": {"smooth_sigma_um": [1, 2]}}, "smooth_sigma_um must be"),
+        ({"params": {"nope": 1}}, "nope"),
+        ({"bogus": 1}, "bogus"),
+    ],
+)
+def test_manifest_validation_lists_problems(data, tmp_path, extra, msg):
+    with pytest.raises(ValueError, match=msg):
+        domains_batch.load_manifest(_manifest(data, tmp_path, **extra))
+
+
+def test_channel_out_of_range_names_the_file(data, tmp_path):
+    with pytest.raises(ValueError, match="ctrl0.tif: channel 3"):
+        domains_batch.analyse_stack(data["ctrl"][0], 0.0, {
+            "channel": 3, "surface": "detect", "downsample_xy": 2,
+            "params": {}, "large_diameter_um": 50.0,
+        })  # fmt: skip
+    with pytest.raises(ValueError, match="blank blank.tif: channel 2"):
+        domains_batch.blank_level(data["blank"], 2)
+
+
+def test_cli_domains_runs_and_reports_manifest_errors(data, tmp_path):
+    runner = CliRunner()
+    good = runner.invoke(cli, ["domains", str(_manifest(data, tmp_path, figures=False))])
+    assert good.exit_code == 0, good.output
+    assert "Done. Outputs in" in good.output
+    bad = runner.invoke(cli, ["domains", str(_manifest(data, tmp_path, surface="x"))])
+    assert bad.exit_code == 1 and "surface must be one of" in bad.output
+
+
+def test_safe_name():
+    assert report.safe_name("ALMA 1.5% #2 (field)") == "ALMA_1.5_2_field"
+    assert report.safe_name("%%%") == "stack"
+
+
+def test_analyse_volume_matches_analyse_stack_and_leaves_the_volume(data):
+    from fluorostats.io import load_volume
+
+    cfg = {
+        "channel": 0, "surface": "detect", "downsample_xy": 2,
+        "params": PARAMS, "large_diameter_um": 50.0,
+    }  # fmt: skip
+    vol, meta = load_volume(data["dom"][0])
+    before = vol.copy()
+    a = domains_batch.analyse_stack(data["dom"][0], 100.0, cfg)
+    b = domains_batch.analyse_volume(vol, meta, 100.0, cfg, "dom0.tif")
+    np.testing.assert_array_equal(vol, before)
+    np.testing.assert_array_equal(a["seg"].labels, b["seg"].labels)
+    np.testing.assert_array_equal(a["volume"], b["volume"])
+    assert json.dumps(a["row"], default=str) == json.dumps(b["row"], default=str)
+    assert a["table"].keys() == b["table"].keys()
+    for k in a["table"]:
+        np.testing.assert_array_equal(a["table"][k], b["table"][k])

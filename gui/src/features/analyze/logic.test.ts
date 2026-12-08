@@ -1,0 +1,131 @@
+import type { Analysis, AnalysisId, Entry } from "@/api/types";
+import { ApiError } from "@/api/client";
+import { blankCandidates, defaultBlank, resolveBlank } from "./blank";
+import { previewErrorText } from "./errors";
+import { buildPreviewRequest, requestKey } from "./requests";
+
+const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
+  name,
+  path: `/data/ALMA/${name}`,
+  kind,
+  size: 1,
+  modified: 0,
+  format: "oib",
+  reader_missing: null,
+});
+
+/** A catalog entry with only the facts a request reads. */
+const analysis = (id: AnalysisId, uses_blank = false, previewable = true) => ({ id, uses_blank, previewable, params: [] }) as unknown as Analysis;
+const QUANT3D = analysis("quant3d");
+const DOMAINS = analysis("domains", true);
+const DEPTH = analysis("depth", true);
+
+describe("buildPreviewRequest", () => {
+  it("maps quant3d settings to Quant3DIn, turning the inverted skeleton switch into measure_skeleton", () => {
+    const values = {
+      condition_from: "parent",
+      channel: null,
+      threshold: "li",
+      threshold_scale: 0.8,
+      min_size: 10,
+      sigma: 1.5,
+      bg_radius: 20,
+      opening: "disk",
+      no_overlays: true,
+      no_plots: true,
+      no_skeleton: true,
+      prune: true,
+      min_branch_length: 3,
+    };
+    expect(buildPreviewRequest(QUANT3D, values, "/s.tif", "/blank.tif")).toEqual({
+      kind: "quant3d",
+      body: {
+        path: "/s.tif",
+        threshold: "li",
+        threshold_scale: 0.8,
+        min_size: 10,
+        sigma: 1.5,
+        bg_radius: 20,
+        opening: "disk",
+        measure_skeleton: true,
+        prune: true,
+        min_branch_length: 3,
+      },
+    });
+    const off = buildPreviewRequest(QUANT3D, { ...values, no_skeleton: false, channel: 1 }, "/s.tif", null)!;
+    expect(off.body.measure_skeleton).toBe(false);
+    expect(off.body.channel).toBe(1);
+  });
+
+  it("maps domains settings to DomainsIn with segmentation parameters nested", () => {
+    const values = { channel: 1, surface: "first_slice", enrich: 1.4, n_sigma: 3, min_signal_fraction: 0.2, min_diameter_um: 12, background_sigma_um: 150, split_min_distance_um: 10 };
+    expect(buildPreviewRequest(DOMAINS, values, "/s.oib", "/control.oib")).toEqual({
+      kind: "domains",
+      body: {
+        path: "/s.oib",
+        blank: "/control.oib",
+        channel: 1,
+        surface: "first_slice",
+        params: { enrich: 1.4, n_sigma: 3, min_signal_fraction: 0.2, min_diameter_um: 12, background_sigma_um: 150, split_min_distance_um: 10 },
+      },
+    });
+  });
+
+  it("sends only the settings that are set, leaving the rest to the server's defaults", () => {
+    expect(buildPreviewRequest(QUANT3D, { channel: null, threshold: "", sigma: 2 }, "/s.tif", null)!.body).toEqual({ path: "/s.tif", sigma: 2 });
+    expect(buildPreviewRequest(DOMAINS, {}, "/s.oib", null)!.body).toEqual({ path: "/s.oib", blank: null, params: {} });
+  });
+
+  it("maps depth settings to DepthIn and leaves the AUC windows to the server default", () => {
+    expect(buildPreviewRequest(DEPTH, { channel: 0, surface: "detect", n_surface: 5, reducer: "mean" }, "/s.oib", null)).toEqual({
+      kind: "depth",
+      body: { path: "/s.oib", blank: null, channel: 0, surface: "detect", n_surface: 5, reducer: "mean" },
+    });
+  });
+
+  it("has no preview where the catalog says none, or the interface has no request for it", () => {
+    expect(buildPreviewRequest(analysis("viability", false, false), {}, "/s", null)).toBeNull();
+    expect(buildPreviewRequest(analysis("quant2d", false, true), {}, "/s", null)).toBeNull();
+    expect(buildPreviewRequest(analysis("quant3d", false, false), {}, "/s", null)).toBeNull();
+  });
+
+  it("gives equal keys for equal requests only", () => {
+    const a = buildPreviewRequest(DEPTH, { channel: 0 }, "/s", null);
+    expect(requestKey(a)).toBe(requestKey(buildPreviewRequest(DEPTH, { channel: 0 }, "/s", null)));
+    expect(requestKey(a)).not.toBe(requestKey(buildPreviewRequest(DEPTH, { channel: 1 }, "/s", null)));
+    expect(requestKey(null)).toBe("");
+  });
+});
+
+describe("blank choice", () => {
+  const entries = [entry("dextran 2.oib"), entry("dextran 1.oib"), entry("control.oib"), entry("notes.txt", "other"), entry("sub", "folder")];
+
+  it("offers the other volume files in the folder, naturally sorted", () => {
+    expect(blankCandidates(entries, "/data/ALMA/dextran 1.oib").map((e) => e.name)).toEqual(["control.oib", "dextran 2.oib"]);
+  });
+
+  it("suggests a file named like a blank, and nothing otherwise", () => {
+    expect(defaultBlank(blankCandidates(entries, "/x"))).toBe("/data/ALMA/control.oib");
+    expect(defaultBlank([entry("Blank_1.tif")])).toBe("/data/ALMA/Blank_1.tif");
+    expect(defaultBlank([entry("no fluo.czi")])).toBe("/data/ALMA/no fluo.czi");
+    expect(defaultBlank([entry("nofluo.czi")])).toBe("/data/ALMA/nofluo.czi");
+    expect(defaultBlank([entry("dextran 1.oib")])).toBeNull();
+  });
+
+  it("keeps the user's choice, including None, over the suggestion", () => {
+    const c = blankCandidates(entries, "/x");
+    expect(resolveBlank(undefined, c)).toBe("/data/ALMA/control.oib");
+    expect(resolveBlank(null, c)).toBeNull();
+    expect(resolveBlank("/data/ALMA/dextran 2.oib", c)).toBe("/data/ALMA/dextran 2.oib");
+  });
+});
+
+describe("previewErrorText", () => {
+  it("keeps the server's message and adds a fix", () => {
+    const e = previewErrorText(new ApiError(422, "blank b.tif: channel 2 is out of range"));
+    expect(e.message).toBe("Blank b.tif: channel 2 is out of range.");
+    expect(e.fix).toMatch(/settings or the blank/);
+    expect(previewErrorText(new ApiError(404, "gone")).fix).toMatch(/library/);
+    expect(previewErrorText(new TypeError("Failed to fetch")).message).toMatch(/did not answer/);
+  });
+});

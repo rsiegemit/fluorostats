@@ -1,0 +1,104 @@
+// Helpers every end-to-end spec shares: sign in with the launch token and wait
+// for API calls, plus a `test` whose pages fail on any console error.
+
+import { realpathSync } from "node:fs";
+import path from "node:path";
+import { test as base, expect, request, type APIRequestContext, type Locator, type Page, type Response } from "@playwright/test";
+import { BASE_URL, E2E_BASE, TOKEN } from "./env";
+
+const TOKEN_HEADER = "X-Fluorostats-Token";
+
+export { expect };
+
+/** The fixture folder the server may read, as the server reports paths (symlinks resolved). */
+export const dataRoot = () => realpathSync(path.join(E2E_BASE, "data"));
+
+/** Open the launch URL so the server sets the token cookie, then land on `to`. */
+export async function login(page: Page, to = "/"): Promise<void> {
+  await page.goto(`/?token=${TOKEN}`);
+  await expect(page).toHaveURL(/\/$/);
+  if (to === "/") return;
+  // Let Explore's first requests finish: Firefox and WebKit log every request a
+  // navigation cancels as a console error, which would fail the next page's check.
+  await page.waitForLoadState("networkidle");
+  await page.goto(to);
+}
+
+/** The next successful response of an API call whose path starts with `apiPath` (e.g. "/api/files"). */
+export function waitForApi(page: Page, apiPath: string): Promise<Response> {
+  return page.waitForResponse((r) => new URL(r.url()).pathname.startsWith(apiPath) && r.ok());
+}
+
+/**
+ * Every test fails if its page logged a console error or threw an uncaught
+ * exception, unless the message matches one of `expectedConsoleErrors`
+ * (set with `test.use({ expectedConsoleErrors: [/403/] })` where an error is the point).
+ */
+export const test = base.extend<{ expectedConsoleErrors: RegExp[]; consoleErrors: string[] }>({
+  expectedConsoleErrors: [[], { option: true }],
+  consoleErrors: [
+    async ({ page, expectedConsoleErrors }, use) => {
+      const errors: string[] = [];
+      page.on("console", (m) => {
+        if (m.type() === "error") errors.push(m.text());
+      });
+      page.on("pageerror", (e) => errors.push(e.message));
+      await use(errors);
+      const unexpected = errors.filter((e) => !expectedConsoleErrors.some((re) => re.test(e)));
+      expect(unexpected, "console errors").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+/** The Explore library's file list (its name is "Files in <folder>"). */
+export const libraryList = (page: Page, folder: string) => page.getByRole("listbox", { name: `Files in ${folder}` });
+
+/** The row of `name` in a file list. */
+export const fileRow = (list: Locator, name: string) =>
+  list.getByRole("option").filter({ has: list.page().getByText(name, { exact: true }) });
+
+/**
+ * In Explore, browse from the allowed folder ("data") into `folders` and open the stack `file`;
+ * resolves once the status bar names it.
+ */
+export async function openStack(page: Page, folders: string[], file: string): Promise<void> {
+  let here = "data";
+  for (const folder of folders) {
+    await fileRow(libraryList(page, here), folder).dblclick();
+    here = folder;
+  }
+  await fileRow(libraryList(page, here), file).click();
+  await expect(page.getByRole("contentinfo")).toContainText(file);
+}
+
+/** An API client signed in with the token header (for set-up outside the page). */
+export const apiClient = (): Promise<APIRequestContext> =>
+  request.newContext({ baseURL: BASE_URL, extraHTTPHeaders: { [TOKEN_HEADER]: TOKEN } });
+
+/** The two-condition fixture experiment as a "Find rounded structures" manifest. */
+export function experimentManifest(): Record<string, unknown> {
+  const dir = path.join(dataRoot(), "experiment");
+  const group = (name: string, labels: string[]) => ({
+    name,
+    background: path.join(dir, name, "blank.tif"),
+    stacks: labels.map((label) => ({ label, path: path.join(dir, name, `${label}.tif`), role: "primary" })),
+  });
+  return { figures: true, groups: [group("Control", ["c1", "c2"]), group("Treated", ["t1", "t2"])] };
+}
+
+/** Submit the fixture experiment through the API and wait until it ends; returns the job id. */
+export async function runExperimentJob(label: string, timeoutMs = 120_000): Promise<string> {
+  const api = await apiClient();
+  try {
+    const res = await api.post("/api/jobs", { data: { kind: "domains", label, manifest: experimentManifest() } });
+    expect(res.status(), await res.text()).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    await expect
+      .poll(async () => ((await (await api.get(`/api/jobs/${id}`)).json()) as { status: string }).status, { timeout: timeoutMs })
+      .toBe("succeeded");
+    return id;
+  } finally {
+    await api.dispose();
+  }
+}

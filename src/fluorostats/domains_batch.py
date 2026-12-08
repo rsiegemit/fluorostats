@@ -1,0 +1,371 @@
+"""Batch tracer-enriched domain analysis — manifest driven.
+
+Segments the domains (`fluorostats.domains`) of every stack in a JSON manifest,
+grouped by condition, and writes tidy tables: one row per stack, one per domain,
+the depth-resolved inside-vs-matrix partition and a per-group summary. Each
+stack is blank-subtracted (the group's ``background`` stack, its mean as a
+scalar), its surface is detected per column (`surface.surface_map`) unless
+``"surface": "first_slice"``, and Y/X are pooled by ``downsample_xy`` before
+segmentation (2 brings ~2.5 µm pixels close to a ~5 µm z-step).
+
+Usage::
+
+    fluorostats domains manifest.json [--output DIR]
+    # or
+    from fluorostats import domains_batch
+    domains_batch.run(Path("manifest.json"))
+
+Manifest schema (all fields except groups/stacks optional)::
+
+    {
+      "title": "...",
+      "channel": 0,                 # channel index of the tracer
+      "surface": "detect",          # "detect" | "first_slice" (slice 0 = surface)
+      "downsample_xy": 2,           # lateral pooling before segmentation
+      "params": {                   # `domains.segment_domains` keyword arguments
+        "enrich": 1.5, "n_sigma": 3.0, "min_signal_fraction": 0.25,
+        "min_diameter_um": 20.0, "background_sigma_um": 150.0,
+        "split_min_distance_um": 16.0, "smooth_sigma_um": [5.0, 7.5, 7.5]
+      },
+      "large_diameter_um": 50.0,    # also count domains at least this large
+      "figures": true,              # QC slice overlays + 3D renders per stack
+      "output_dir": "domains_out",
+      "groups": [
+        {"name": "Control", "background": "/abs/blank.oib",
+         "stacks": [{"label": "Control 1", "path": "/abs/a.oib"},
+                    {"label": "Control 1b", "path": "/abs/b.oib", "role": "aux"}]}
+      ]
+    }
+
+``aux`` stacks are analysed and written but left out of the group summary and
+the contrasts. Validation is strict: unknown fields are refused. Relative paths
+resolve against the manifest's folder (`manifest.resolve_path`).
+
+Outputs: ``domains_per_stack.csv``, ``domains_per_domain.csv``,
+``domains_depth_partition.csv``, ``domains_group_summary.csv`` (mean and SEM of
+primary stacks), ``contrasts.csv`` (two-sided Mann-Whitney on the
+`CONTRAST_METRICS`, BH-FDR across them; header only unless exactly two groups),
+``figures/`` (when ``figures``) and, last, ``run_config.json`` (its
+``figure_labels`` maps each figure file stem, `report.safe_name`, to its stack label). Counts and
+densities are per *usable* volume (`domains.segment_domains`), which differs
+between stacks.
+"""
+
+from __future__ import annotations
+
+import copy
+import csv
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from . import domains, objects, report, surface
+from .depth_contrasts import metric_contrasts, write_contrasts_csv
+from .io import load_volume
+from .manifest import (
+    channel_problems,
+    check_groups,
+    is_int,
+    is_number,
+    not_strings,
+    require_groups,
+    resolve_paths,
+    surface_problems,
+    unknown_keys,
+)
+
+# The value of every optional manifest field a manifest leaves out (``title`` apart).
+DEFAULTS: dict[str, Any] = {
+    "channel": 0,
+    "surface": "detect",
+    "downsample_xy": 2,
+    "params": {},
+    "large_diameter_um": 50.0,
+    "figures": True,
+    "output_dir": "domains_out",
+}
+FIELDS = (
+    "title", "channel", "surface", "downsample_xy", "params", "large_diameter_um",
+    "figures", "output_dir", "groups",
+)  # fmt: skip
+GROUP_FIELDS = ("name", "color", "background", "stacks")
+_STACK_FIELDS = ("label", "path", "role")
+_ROLES = ("primary", "aux")
+_NUMBER_PARAMS = (
+    "enrich", "n_sigma", "min_signal_fraction", "min_diameter_um",
+    "background_sigma_um", "split_min_distance_um",
+)  # fmt: skip
+_PARAMS = (*_NUMBER_PARAMS, "smooth_sigma_um")
+CONTRAST_METRICS = ("volume_fraction", "density_per_mm3", "median_enrichment")
+_OUTPUTS = (
+    "domains_per_stack.csv",
+    "domains_per_domain.csv",
+    "domains_depth_partition.csv",
+    "domains_group_summary.csv",
+    "contrasts.csv",
+    "run_config.json",
+)
+
+
+def load_manifest(path: Path) -> dict:
+    """Read a domains manifest (module docstring), filling defaults and resolving paths."""
+    m = json.loads(Path(path).read_text(encoding="utf-8"))
+    require_groups(m)
+    for k, v in DEFAULTS.items():
+        m.setdefault(k, copy.deepcopy(v))
+    m = resolve_paths(m, path)
+    _validate(m)
+    return m
+
+
+def _validate(m: dict) -> None:
+    """Check a domains manifest before any image is loaded; raise listing every problem."""
+    problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
+    problems += channel_problems(m["channel"]) + surface_problems(m["surface"])
+    if not is_int(m["downsample_xy"]) or m["downsample_xy"] < 1:
+        problems.append(f"downsample_xy must be a positive integer, got {m['downsample_xy']!r}")
+    if not is_number(m["large_diameter_um"]) or m["large_diameter_um"] <= 0:
+        problems.append(
+            f"large_diameter_um must be a positive number, got {m['large_diameter_um']!r}"
+        )
+    if not isinstance(m["figures"], bool):
+        problems.append(f"figures must be true or false, got {m['figures']!r}")
+    problems += param_problems(m["params"])
+    problems += check_groups(
+        m["groups"], roles=_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
+    )
+    if problems:
+        raise ValueError("invalid domains manifest:\n  - " + "\n  - ".join(problems))
+
+
+def param_problems(params) -> list[str]:
+    if not isinstance(params, dict):
+        return [f"params must be an object of segment_domains settings, got {params!r}"]
+    problems = unknown_keys("params", params, _PARAMS)
+    problems += [
+        f"params.{k} must be a positive number, got {params[k]!r}"
+        for k in _NUMBER_PARAMS
+        if k in params and not (is_number(params[k]) and params[k] > 0)
+    ]
+    s = params.get("smooth_sigma_um", [1.0, 1.0, 1.0])
+    if not (isinstance(s, list) and len(s) == 3 and all(is_number(v) and v > 0 for v in s)):
+        problems.append(f"params.smooth_sigma_um must be three positive numbers, got {s!r}")
+    return problems
+
+
+def analyse_stack(path: Path, blank: float, cfg: dict) -> dict:
+    """Segment one stack; return its summary row, domain table, partition and arrays."""
+    vol, meta = load_volume(Path(path))
+    return analyse_volume(vol, meta, blank, cfg, Path(path).name)
+
+
+def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: str) -> dict:
+    """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
+    (``name`` labels errors); ``vol`` is not modified."""
+    ch = cfg["channel"]
+    if ch >= vol.shape[0]:
+        raise ValueError(f"{name}: channel {ch} is out of range ({vol.shape[0]})")
+    plane = vol[ch].astype(np.float32)  # one float copy, blank-subtracted in place
+    plane -= np.float32(blank)
+    vz, vy, vx = (float(v) for v in meta["voxel_size_um"])
+    f = cfg["downsample_xy"]
+    sub = domains.downsample_xy(plane, f)
+    vs = (vz, vy * f, vx * f)
+    if cfg["surface"] == "detect":
+        smap = surface.surface_map(plane).downsampled(f, sub.shape[1:])
+        in_sample, surf = smap.gel_mask(sub.shape[0]), smap.z_index
+    else:
+        in_sample, surf = np.ones(sub.shape, bool), None
+    params = dict(cfg["params"])
+    if "smooth_sigma_um" in params:
+        params["smooth_sigma_um"] = tuple(params["smooth_sigma_um"])
+    seg = domains.segment_domains(sub, vs, in_sample, **params)
+    table = domains.domain_table(seg, sub, surface_z_index=surf)
+    part = domains.depth_resolved_partition(seg, sub, surface_z_index=surf)
+    row = summarise(seg, table, sub, cfg["large_diameter_um"])
+    names = list(meta.get("channel_names") or [])
+    return {
+        "row": row,
+        "table": table,
+        "partition": part,
+        "seg": seg,
+        "volume": sub,
+        "channel_names": names,
+    }
+
+
+def summarise(
+    seg: domains.DomainSegmentation, table: dict, intensity: np.ndarray, large_um: float
+) -> dict:
+    """One stack's summary: usable volume, counts, densities, size, shape, enrichment."""
+    vs = seg.voxel_size_um
+    usable = int(seg.usable.sum())
+    mm3 = usable * float(np.prod(vs)) / 1e9
+    dom = seg.labels > 0
+    keep = ~table["truncated"]
+    n, n_large = len(table["label"]), int((table["eq_diameter_um"] >= large_um).sum())
+    pts = np.column_stack([table["z_um"], table["y_um"], table["x_um"]])
+    nn = objects.nearest_neighbor_stats(pts) if n > 1 else {}
+    mean_dom = float(intensity[dom].mean()) if dom.any() else np.nan
+    mean_mat = float(intensity[seg.matrix].mean()) if seg.matrix.any() else np.nan
+    depth_idx = np.flatnonzero(seg.usable.any(axis=(1, 2)))
+
+    def med(col, mask=None):
+        v = table[col] if mask is None else table[col][mask]
+        v = v[np.isfinite(v)]
+        return float(np.median(v)) if v.size else np.nan
+
+    def per_mm3(count):
+        return count / mm3 if mm3 > 0 else np.nan
+
+    return {
+        "usable_volume_mm3": mm3,
+        "usable_depth_um": float(np.max(depth_idx) * vs[0]) if depth_idx.size else 0.0,
+        "n_domains": n,
+        "n_domains_untruncated": int(keep.sum()),
+        "n_domains_large": n_large,
+        "density_per_mm3": per_mm3(n),
+        "density_large_per_mm3": per_mm3(n_large),
+        "volume_fraction": float(dom.sum() / usable) if usable else np.nan,
+        "depleted_fraction": float(seg.depleted.sum() / usable) if usable else np.nan,
+        "median_eq_diameter_um": med("eq_diameter_um", keep),
+        "volume_weighted_eq_diameter_um": _weighted(table, "eq_diameter_um"),
+        "median_sphericity": med("sphericity", keep),
+        "median_elongation": med("elongation", keep),
+        "median_depth_um": med("depth_um"),
+        "median_enrichment": med("enrichment"),
+        "volume_weighted_enrichment": _weighted(table, "enrichment"),
+        "mean_intensity_domain": mean_dom,
+        "mean_intensity_matrix": mean_mat,
+        "domain_matrix_ratio": mean_dom / mean_mat if mean_mat else np.nan,
+        "nn_distance_um": nn.get("mean_nn_dist", np.nan),
+        "clark_evans_R": nn.get("clark_evans_R", np.nan),
+    }
+
+
+def _weighted(table: dict, col: str) -> float:
+    v, w = table[col], table["volume_um3"]
+    ok = np.isfinite(v)
+    return float(np.average(v[ok], weights=w[ok])) if ok.any() else np.nan
+
+
+def run(manifest_path: Path, output_override: str | None = None, overwrite: bool = False) -> Path:
+    """Analyse every stack in a manifest and write the tables (module docstring)."""
+    m = load_manifest(Path(manifest_path))
+    out = Path(output_override or m["output_dir"])
+    owned = [out / n for n in _OUTPUTS]
+    report.claim_output_dir(out, "domains", owned, overwrite)
+    cfg = {k: m[k] for k in ("channel", "surface", "downsample_xy", "params", "large_diameter_um")}
+    rows, tables, parts, figs = [], [], [], []
+    channel_names: list[str] = []
+    for grp in m["groups"]:
+        blank = blank_level(grp.get("background"), cfg["channel"])
+        for st in grp["stacks"]:
+            role = st.get("role", "primary")
+            report.print_stack_line(f"{grp['name']}/{role}", st["label"])
+            res = analyse_stack(Path(st["path"]), blank, cfg)
+            channel_names = channel_names or res["channel_names"]
+            tag = {"group": grp["name"], "stack": st["label"], "role": role}
+            rows.append({**tag, **res["row"]})
+            tables.append((tag, res["table"]))
+            parts.append((tag, res["partition"]))
+            if m["figures"]:
+                figs.append((st["label"], res))
+    report.mark_output_dir(out, "domains")
+    _write_rows(out / "domains_per_stack.csv", rows)
+    _write_tagged(out / "domains_per_domain.csv", tables)
+    _write_tagged(out / "domains_depth_partition.csv", parts)
+    groups = [g["name"] for g in m["groups"]]
+    primary = [r for r in rows if r["role"] == "primary"]
+    report.write_group_mean_sem_csv(
+        out / "domains_group_summary.csv", primary, groups, ("group", "stack", "role")
+    )
+    write_contrasts_csv(out / "contrasts.csv", contrasts(primary, groups))
+    if figs:
+        from .domains_figures import write_stack_figures  # matplotlib only when asked
+
+        for label, res in figs:
+            write_stack_figures(out / "figures", label, res["volume"], res["seg"])
+    report.write_run_config(
+        out,
+        {"manifest": Path(manifest_path)},
+        nested={
+            "resolved": m,
+            "files_read": _files_read(m, out),
+            # the first stack's channel names, so a record can name the channel it measured
+            "channel_names": channel_names,
+            # figures/<stem>_qc.png and _3d.png: the stack label each stem was made from
+            "figure_labels": {report.safe_name(label): label for label, _ in figs},
+        },
+        tool="domains",
+    )
+    print(f"\nOutputs written to {out}/")
+    return out
+
+
+def blank_level(background, channel: int) -> float:
+    """The group blank's mean intensity (one path or replicate paths); 0 without one."""
+    if not background:
+        return 0.0
+    paths = [background] if isinstance(background, str) else list(background)
+    levels = []
+    for p in paths:
+        vol, _ = load_volume(Path(p))
+        if channel >= vol.shape[0]:
+            raise ValueError(f"blank {Path(p).name}: channel {channel} is out of range")
+        levels.append(float(vol[channel].mean()))
+    return float(np.mean(levels))
+
+
+def _write_rows(path: Path, rows: list[dict]) -> None:
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _write_tagged(path: Path, items: list[tuple[dict, dict]]) -> None:
+    """Columnar dicts (one per stack) as one long table, each row tagged with its stack."""
+    rows = [
+        {**tag, **{k: v[i] for k, v in cols.items()}}
+        for tag, cols in items
+        for i in range(len(next(iter(cols.values()))))
+    ]
+    header = [*items[0][0], *items[0][1]]
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=header)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def contrasts(rows: list[dict], groups: list[str]) -> list[dict]:
+    """Two-group Mann-Whitney on `CONTRAST_METRICS` (NaN dropped), BH-FDR across them
+    (`depth_contrasts.metric_contrasts`)."""
+    return metric_contrasts(rows, groups, CONTRAST_METRICS)
+
+
+def _files_read(m: dict, out: Path) -> dict:
+    stacks = [str(Path(st["path"]).resolve()) for g in m["groups"] for st in g["stacks"]]
+    blanks = [
+        str(Path(b).resolve())
+        for g in m["groups"]
+        if g.get("background")
+        for b in ([g["background"]] if isinstance(g["background"], str) else g["background"])
+    ]
+    return {"stacks": stacks, "backgrounds": blanks, "output_dir": str(out.resolve())}
+
+
+__all__ = [
+    "CONTRAST_METRICS",
+    "DEFAULTS",
+    "load_manifest",
+    "param_problems",
+    "blank_level",
+    "analyse_stack",
+    "analyse_volume",
+    "summarise",
+    "run",
+    "contrasts",
+]

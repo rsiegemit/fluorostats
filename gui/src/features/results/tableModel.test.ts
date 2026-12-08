@@ -1,0 +1,83 @@
+import type { Table } from "@/api/types";
+import { formatCell, formatNumber, nextSort, sortRows, typeColumns } from "./tableModel";
+
+const table: Table = {
+  columns: ["group", "n", "volume_fraction", "truncated", "empty"],
+  rows: [
+    ["GelMA", 3, 0.0306, "False", null],
+    ["ALMA 1%", 10, null, "True", null],
+    ["ALMA 0.5%", 2, 0.0000669, "false", null],
+  ],
+  truncated: false,
+};
+
+describe("typeColumns", () => {
+  it("types columns from their non-empty cells", () => {
+    const cols = typeColumns(table);
+    expect(cols.map((c) => c.type)).toEqual(["text", "number", "number", "boolean", "number"]);
+    expect(cols[1]!.integer).toBe(true);
+    expect(cols[2]!.integer).toBe(false);
+  });
+
+  it("treats a mixed column as text", () => {
+    const cols = typeColumns({ columns: ["x"], rows: [[1], ["a"]], truncated: false });
+    expect(cols[0]!.type).toBe("text");
+  });
+});
+
+describe("formatCell", () => {
+  const [, n, frac, flag] = typeColumns(table);
+  it("shows missing values as an em dash", () => {
+    expect(formatCell(null, frac!)).toBe("—");
+    expect(formatCell(undefined, frac!)).toBe("—");
+    expect(formatCell("", frac!)).toBe("—");
+    expect(formatCell(Number.NaN, frac!)).toBe("—");
+  });
+
+  it("keeps integers whole and small values readable", () => {
+    expect(formatCell(1234, n!)).toBe("1,234");
+    expect(formatCell(0.0306, frac!)).toBe("0.0306");
+    expect(formatCell(0.0000669, frac!)).toBe("6.69e-5");
+  });
+
+  it("writes booleans as Yes / No", () => {
+    expect(formatCell("True", flag!)).toBe("Yes");
+    expect(formatCell("false", flag!)).toBe("No");
+    expect(formatCell(true, flag!)).toBe("Yes");
+  });
+});
+
+describe("formatNumber", () => {
+  it("rounds to about four significant figures", () => {
+    expect(formatNumber(0)).toBe("0");
+    expect(formatNumber(123.456)).toBe("123.46");
+    expect(formatNumber(12345.67)).toBe("12,345.7");
+    expect(formatNumber(1.23456)).toBe("1.235");
+    expect(formatNumber(0.012345)).toBe("0.01235");
+    expect(formatNumber(-0.55556)).toBe("-0.5556");
+    expect(formatNumber(2.5e8)).toBe("2.50e8");
+  });
+});
+
+describe("sorting", () => {
+  it("sorts numbers numerically with missing values last both ways", () => {
+    const asc = sortRows(table.rows, { column: 2, dir: "asc" }).map((r) => r[0]);
+    expect(asc).toEqual(["ALMA 0.5%", "GelMA", "ALMA 1%"]);
+    const desc = sortRows(table.rows, { column: 2, dir: "desc" }).map((r) => r[0]);
+    expect(desc).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%"]);
+  });
+
+  it("sorts text naturally and is stable", () => {
+    const rows = [["S10"], ["S2"], ["s1"], ["S2"]];
+    expect(sortRows(rows, { column: 0, dir: "asc" }).map((r) => r[0])).toEqual(["s1", "S2", "S2", "S10"]);
+    expect(sortRows(rows, null)).toEqual(rows);
+    expect(sortRows(rows, null)).not.toBe(rows);
+  });
+
+  it("cycles ascending, descending, unsorted", () => {
+    expect(nextSort(null, 2)).toEqual({ column: 2, dir: "asc" });
+    expect(nextSort({ column: 2, dir: "asc" }, 2)).toEqual({ column: 2, dir: "desc" });
+    expect(nextSort({ column: 2, dir: "desc" }, 2)).toBeNull();
+    expect(nextSort({ column: 2, dir: "desc" }, 1)).toEqual({ column: 1, dir: "asc" });
+  });
+});

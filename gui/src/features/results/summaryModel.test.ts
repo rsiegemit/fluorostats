@@ -1,0 +1,203 @@
+import type { Table } from "@/api/types";
+import {
+  contrastLabel,
+  deltaWords,
+  formatTick,
+  groupOrder,
+  jitter,
+  metricsFor,
+  minimumP,
+  nearestPoints,
+  parseContrasts,
+  profileSeries,
+  smallestN,
+  stripGroups,
+  summarySpec,
+  tickDecimals,
+} from "./summaryModel";
+
+const perStack: Table = {
+  columns: ["group", "stack", "role", "density_per_mm3"],
+  rows: [
+    ["GelMA", "GelMA 1", "primary", 10],
+    ["GelMA", "GelMA 2", "primary", 20],
+    ["GelMA", "GelMA 3", "primary", null],
+    ["ALMA", "ALMA 1", "primary", 30],
+    ["ALMA", "ALMA 1b", "aux", 99],
+  ],
+  truncated: false,
+};
+
+describe("summary specs", () => {
+  it("reads each analysis's table from the registry", () => {
+    expect(summarySpec("quant3d").groupColumn).toBe("condition");
+    expect(summarySpec("depth").profiles).toBe("group_depth_summary.csv");
+  });
+
+  it("keeps only metrics present in the table", () => {
+    expect(metricsFor("domains", perStack.columns).map((m) => m.column)).toEqual(["density_per_mm3"]);
+  });
+
+  it("finds one normalised-AUC metric per depth window, then λ", () => {
+    const cols = ["auc_normalized_0_100um", "auc_absolute_0_100um", "auc_normalized_full", "lambda_um"];
+    expect(metricsFor("depth", cols).map((m) => [m.column, m.label])).toEqual([
+      ["auc_normalized_0_100um", "Normalised AUC, 0–100 µm"],
+      ["auc_normalized_full", "Normalised AUC, full depth"],
+      ["lambda_um", "Penetration constant λ"],
+    ]);
+  });
+
+  it("labels a column by what it means in that analysis", () => {
+    const cols = ["volume_fraction"];
+    expect(metricsFor("domains", cols)[0]!.label).toBe("Share of gel volume");
+    expect(metricsFor("quant3d", cols)[0]!.label).toBe("Volume fraction");
+  });
+});
+
+describe("stripGroups", () => {
+  const spec = summarySpec("domains");
+
+  it("groups samples by condition, in manifest order when given", () => {
+    const groups = stripGroups(perStack, spec, "density_per_mm3", ["ALMA", "GelMA"]);
+    expect(groups.map((g) => [g.name, g.series])).toEqual([
+      ["ALMA", 0],
+      ["GelMA", 1],
+    ]);
+  });
+
+  it("means primary samples only, counts extra fields and missing values apart", () => {
+    const [gelma, alma] = stripGroups(perStack, spec, "density_per_mm3");
+    expect(gelma).toMatchObject({ n: 2, nPrimary: 3, missing: 1, nAux: 0, mean: 15 });
+    expect(alma).toMatchObject({ n: 1, nPrimary: 1, nAux: 1, mean: 30 });
+    expect(alma!.points.find((p) => p.aux)?.label).toBe("ALMA 1b");
+    expect(smallestN([gelma!, alma!])).toBe(1);
+  });
+
+  it("returns nothing for a missing column", () => {
+    expect(stripGroups(perStack, spec, "nope")).toEqual([]);
+  });
+
+  it("orders unknown groups after preferred ones", () => {
+    expect(groupOrder(["b", "a", "c", "a"], ["c", "x", "a"])).toEqual(["c", "a", "b"]);
+  });
+});
+
+describe("jitter", () => {
+  const R = 4.5;
+  const overlaps = (ys: number[], xs: number[]) =>
+    xs.some((x, i) => xs.some((x2, j) => j > i && Math.hypot(x - x2, ys[i]! - ys[j]!) < 2 * R));
+
+  it("leaves lone values on the centre line", () => {
+    expect(jitter([10, 100, 40], R, 40)).toEqual([0, 0, 0]);
+    expect(jitter([], R, 40)).toEqual([]);
+  });
+
+  it("makes every one of many identical values visible, within the band", () => {
+    const ys = new Array(8).fill(120);
+    const xs = jitter(ys, R, 50);
+    expect(overlaps(ys, xs)).toBe(false);
+    expect(xs.every((x) => Math.abs(x) <= 50)).toBe(true);
+    expect(xs[0]).toBe(0);
+    expect(Math.sign(xs[1]!)).toBe(-1); // odd samples try the left first
+    expect(Math.sign(xs[2]!)).toBe(1);
+  });
+
+  it("separates near-equal values that would touch", () => {
+    const ys = [100, 104, 108, 200];
+    const xs = jitter(ys, R, 40);
+    expect(overlaps(ys, xs)).toBe(false);
+    expect(xs[3]).toBe(0);
+  });
+
+  it("is deterministic and stays bounded when the band is too narrow", () => {
+    const ys = new Array(12).fill(50);
+    expect(jitter(ys, R, 10)).toEqual(jitter(ys, R, 10));
+    expect(jitter(ys, R, 10).every((x) => Math.abs(x) <= 10)).toBe(true);
+    expect(jitter(ys, R, 0)).toEqual(new Array(12).fill(0));
+  });
+});
+
+describe("depth profiles", () => {
+  const summary: Table = {
+    columns: ["group", "n_primary_stacks", "depth_um", "normalized_mean", "normalized_sem"],
+    rows: [
+      ["GelMA", 3, 4.8, 0.9, 0.01],
+      ["GelMA", 3, 0, 1, 0.001],
+      ["ALMA", 3, 0, 1, null],
+      ["ALMA", 3, 4.8, null, null],
+    ],
+    truncated: false,
+  };
+
+  it("reshapes the group summary into sorted series", () => {
+    const series = profileSeries(summary, "normalized");
+    expect(series.map((s) => [s.name, s.n, s.points.length])).toEqual([
+      ["GelMA", 3, 2],
+      ["ALMA", 3, 1],
+    ]);
+    expect(series[0]!.points.map((p) => p.depth)).toEqual([0, 4.8]);
+    expect(series[1]!.points[0]!.sem).toBeNull();
+    expect(profileSeries(summary, "bg_subtracted")).toEqual([]);
+  });
+
+  it("reads the nearest point of each series", () => {
+    const read = nearestPoints(profileSeries(summary, "normalized"), 4);
+    expect(read.map((r) => r.point?.depth)).toEqual([4.8, 0]);
+  });
+});
+
+describe("contrasts", () => {
+  const table: Table = {
+    columns: ["metric", "window", "group_a", "group_b", "n_a", "n_b", "U", "p", "q", "cliffs_delta", "test", "correction", "reason", "n_partial"],
+    rows: [
+      ["auc_normalized", "0_100um", "GelMA", "ALMA", 3, 3, 2, 0.4, 0.4, -0.5556, "Mann-Whitney U, two-sided", "BH", null, 0],
+      ["median_enrichment", null, "GelMA", "ALMA", 1, 3, null, null, null, null, "Mann-Whitney U, two-sided", "BH", "n<2", 0],
+    ],
+    truncated: false,
+  };
+
+  it("parses rows, keeping missing values as null", () => {
+    const [a, b] = parseContrasts(table);
+    expect(a).toMatchObject({ metric: "auc_normalized", window: "0_100um", nA: 3, p: 0.4, delta: -0.5556 });
+    expect(b).toMatchObject({ window: "", p: null, reason: "n<2" });
+  });
+
+  it("labels contrasts with the summary's names", () => {
+    const metrics = metricsFor("depth", ["auc_normalized_0_100um"]);
+    expect(contrastLabel({ metric: "auc_normalized", window: "0_100um" }, metrics)).toBe("Normalised AUC, 0–100 µm");
+    expect(contrastLabel({ metric: "lambda_um", window: "" }, [])).toBe("Penetration constant λ");
+    expect(contrastLabel({ metric: "auc_absolute", window: "full" }, [])).toBe("Auc absolute, full depth");
+  });
+
+  it("puts Cliff's δ in words naming the condition that tends higher", () => {
+    expect(deltaWords(-0.5556, "GelMA", "ALMA")).toBe("ALMA tends higher (large)");
+    expect(deltaWords(0.4, "GelMA", "ALMA")).toBe("GelMA tends higher (medium)");
+    expect(deltaWords(0.2, "GelMA", "ALMA")).toBe("GelMA tends higher (small)");
+    expect(deltaWords(0.1, "GelMA", "ALMA")).toBe("no clear tendency");
+    expect(deltaWords(null, "GelMA", "ALMA")).toBe("not computed");
+  });
+
+  it("knows the smallest p an exact Mann-Whitney test can reach", () => {
+    expect(minimumP(3, 3)).toBeCloseTo(0.1);
+    expect(minimumP(4, 4)).toBeCloseTo(2 / 70);
+    expect(minimumP(1, 3)).toBe(0.5);
+    expect(minimumP(0, 3)).toBe(1);
+  });
+});
+
+describe("axis ticks", () => {
+  it("uses as many decimals as the tick step needs", () => {
+    expect(tickDecimals([0, 50, 100])).toBe(0);
+    expect(tickDecimals([0, 0.5, 1])).toBe(1);
+    expect(tickDecimals([0.1, 0.2])).toBe(1);
+    expect(tickDecimals([0, 0.02, 0.04])).toBe(2);
+    expect(tickDecimals([0.0358, 0.0359], 100)).toBe(2);
+    expect(tickDecimals([1])).toBe(0);
+  });
+
+  it("formats ticks in the metric's style", () => {
+    expect(formatTick(0.035, "percent", 1)).toBe("3.5 %");
+    expect(formatTick(2.5, "fold", 1)).toBe("2.5×");
+    expect(formatTick(1500, "number", 0)).toBe("1,500");
+  });
+});

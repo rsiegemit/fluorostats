@@ -1,0 +1,46 @@
+import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fileStem, fmtNumber, fmtPercent, isFiniteNumber, asFinite } from "./format";
+
+describe("format", () => {
+  it("formats numbers, percents and folds", () => {
+    expect(fmtNumber(1234.5)).toBe("1,235");
+    expect(fmtNumber(0.12345)).toBe("0.123");
+    expect(fmtNumber(Number.NaN)).toBe("—");
+    expect(fmtPercent(0.1349)).toBe("13.5 %");
+    expect(fmtFold(1.8612)).toBe("1.86×");
+  });
+  it("formats sizes, durations and paths", () => {
+    expect(fmtBytes(1_234_000_000)).toBe("1.2 GB");
+    expect(fmtDuration(8.24)).toBe("8.2 s");
+    expect(fmtDuration(185)).toBe("3 min 05 s");
+  });
+  it("never shows 60 seconds in a duration", () => {
+    expect(fmtDuration(119.6)).toBe("2 min 00 s");
+    expect(fmtDuration(119.4)).toBe("1 min 59 s");
+    expect(fmtDuration(59.97)).toBe("1 min 00 s");
+    expect(fmtDuration(59.94)).toBe("59.9 s");
+    expect(fmtDuration(3599.5)).toBe("60 min 00 s");
+    expect(fmtDuration(null)).toBe("—");
+  });
+  it("formats paths", () => {
+    expect(basename("/a/b/c.oib")).toBe("c.oib");
+    expect(dirname("/a/b/c.oib")).toBe("/a/b");
+    expect(commonFolder(["/d/exp/GelMA/1.oib", "/d/exp/ALMA/2.oib"])).toBe("/d/exp");
+    expect(commonFolder(["/d/exp/GelMA/1.oib"])).toBe("/d/exp/GelMA");
+    expect(commonFolder([])).toBeNull();
+    expect(commonFolder(["/a/1.tif", "/b/2.tif"])).toBeNull();
+  });
+
+  it("drops the extension, OME-TIFF included, keeping any folder", () => {
+    expect(fileStem("dextran 1.oib")).toBe("dextran 1");
+    expect(fileStem("x.ome.tif")).toBe("x");
+    expect(fileStem(basename("/a/ALMA 1.5%/s 1.tif"))).toBe("s 1");
+    expect(fileStem("figures/GelMA_2_qc.png")).toBe("figures/GelMA_2_qc");
+    expect(fileStem("ALMA 1.5%")).toBe("ALMA 1.5%");
+  });
+
+  it("guards finite numbers", () => {
+    expect([1, 0, Number.NaN, Infinity, "3", null, undefined].map(isFiniteNumber)).toEqual([true, true, false, false, false, false, false]);
+    expect(asFinite(2.5)).toBe(2.5);
+    expect(asFinite(Number.NaN)).toBeNull();
+  });
+});

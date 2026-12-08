@@ -10,12 +10,7 @@ import tifffile
 
 from depth_data import decay_stack, flat_stack
 from fluorostats import depth, depth_batch
-from fluorostats.depth_batch import (
-    _common_grid,
-    _load_blank,
-    write_group_summary_csv,
-    aggregate_group,
-)
+from fluorostats.depth_batch import load_blank
 
 
 def _smoke_decay_stack(path, lam, n_z=20, yx=8, bg=10.0, i0=200.0):
@@ -89,59 +84,6 @@ def _zero_tail_blank(path, n_z=16, yx=8, good_slices=8):
 
 
 # ---------------------------------------------------------------------------
-# _common_grid — single-slice stack guard  (line 186)
-# ---------------------------------------------------------------------------
-
-
-def test_common_grid_single_slice_stack():
-    """A stack with only 1 slice gives depth_um of size 1; np.diff -> []; guard fires."""
-    # Simulate a 1-slice profile (depth_um has 1 element)
-    single = {
-        "depth_um": np.array([0.0]),
-        "bg_subtracted": np.array([5.0]),
-        "normalized": np.array([1.0]),
-        "max_depth_um": 0.0,
-    }
-    multi = {
-        "depth_um": np.array([0.0, 2.0, 4.0]),
-        "bg_subtracted": np.array([5.0, 4.0, 3.0]),
-        "normalized": np.array([1.0, 0.8, 0.6]),
-        "max_depth_um": 4.0,
-    }
-    # The single-slice member has no step; the grid uses the other's 2 µm step and
-    # stops at the shallowest stack (0 µm).
-    np.testing.assert_array_equal(_common_grid([single, multi]), [0.0])
-    np.testing.assert_array_equal(_common_grid([multi]), [0.0, 2.0, 4.0])
-    np.testing.assert_array_equal(_common_grid([single]), [0.0])  # no steps at all -> 1 µm
-
-
-# ---------------------------------------------------------------------------
-# write_group_summary_csv — agg is None branch  (line 272)
-# ---------------------------------------------------------------------------
-
-
-def test_write_group_summary_csv_skips_none_agg(tmp_path):
-    """Groups with agg=None are silently skipped."""
-    out = tmp_path / "summary.csv"
-    aggregates = {"A": None, "B": None}
-    write_group_summary_csv(out, aggregates)
-    assert out.exists()
-    content = out.read_text()
-    # Only the header row, no data rows
-    lines = [line for line in content.splitlines() if line.strip()]
-    assert len(lines) == 1  # header only
-
-
-# ---------------------------------------------------------------------------
-# aggregate_group — no primary stacks returns None  (indirectly tests line 272)
-# ---------------------------------------------------------------------------
-
-
-def test_aggregate_group_empty_returns_none():
-    assert aggregate_group([]) is None
-
-
-# ---------------------------------------------------------------------------
 # Full run with multiple replicate blanks  (lines 458-461)
 # ---------------------------------------------------------------------------
 
@@ -182,7 +124,7 @@ def test_run_with_replicate_blanks(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# _load_blank — replicate lengths and dropped non-positive slices are announced
+# load_blank — replicate lengths and dropped non-positive slices are announced
 # ---------------------------------------------------------------------------
 
 _CFG = {"channel": 0, "reducer": "mean"}
@@ -192,7 +134,7 @@ def test_load_blank_announces_replicates_cut_to_the_shortest(tmp_path):
     flat_stack(tmp_path / "b1.tif", value=5.0, n_z=16)
     flat_stack(tmp_path / "b2.tif", value=7.0, n_z=10)
     with pytest.warns(RuntimeWarning, match=r"replicate blanks have \[10, 16\] slices.*first 10"):
-        blank = _load_blank([str(tmp_path / "b1.tif"), str(tmp_path / "b2.tif")], _CFG)
+        blank = load_blank([str(tmp_path / "b1.tif"), str(tmp_path / "b2.tif")], _CFG)
     np.testing.assert_allclose(blank.mean, np.full(10, 6.0))
 
 
@@ -206,7 +148,7 @@ def test_load_blank_announces_dropped_mid_stack_slices(tmp_path):
         match="dropped 4 of 12 slices with mean <= 0 "
         r"\(1 mid-stack, 3 trailing\)",
     ):
-        blank = _load_blank(str(tmp_path / "b.tif"), _CFG)
+        blank = load_blank(str(tmp_path / "b.tif"), _CFG)
     np.testing.assert_array_equal(blank.depth_um, [0, 1, 2, 3, 5, 6, 7, 8])
 
 
@@ -308,27 +250,6 @@ def test_window_covered_um_is_clamped_at_zero(tmp_path):
     assert np.isnan(res["auc"]["50_60um"]["normalized"])
 
 
-def test_aggregate_group_single_stack_has_no_spread():
-    """One primary stack has no measured spread: curve SEMs and λ SEM are NaN, not 0."""
-    z = np.arange(0.0, 10.0)
-    fit = depth.PenetrationFit(
-        lambda_um=5.0, I0=1.0, offset=None, r_squared=0.99, rmse=0.0, n_points=z.size, fit_ok=True
-    )
-    agg = aggregate_group(
-        [
-            {
-                "depth_um": z,
-                "max_depth_um": 9.0,
-                "bg_subtracted": np.exp(-z / 5),
-                "normalized": np.exp(-z / 5),
-                "fit": fit,
-            }
-        ]
-    )
-    assert np.isnan(agg["sub_sem"]).all() and np.isnan(agg["norm_sem"]).all()
-    assert agg["lambda_mean_um"] == 5.0 and np.isnan(agg["lambda_sem_um"])
-
-
 def test_rerun_removes_stale_figures_and_writes_run_config_last(tmp_path, capsys, monkeypatch):
     # Regression: figures of windows dropped from the manifest survived a rerun, and
     # run_config.json was written before analysis, so a failed run left the new
@@ -359,6 +280,7 @@ def test_rerun_removes_stale_figures_and_writes_run_config_last(tmp_path, capsys
             assert f"{stem}.{ext} (not produced by this run)" in text
     assert "fig_auc_normalized_0_8um.png (not" not in text  # rewritten, not removed
     assert (out / "fig_auc_normalized_0_8um.png").exists() and (out / "notes.png").exists()
+    assert json.loads((out / "run_config.json").read_text())["channel_names"] == ["Ch1"]
     assert json.loads((out / "run_config.json").read_text())["resolved"]["auc_windows_um"] == [
         [0, 8]
     ]
@@ -396,22 +318,6 @@ def test_an_interrupted_run_leaves_a_marker_and_the_rerun_is_accepted(tmp_path, 
     assert json.loads((out / "run_config.json").read_text()) == marker
     depth_batch.run(tmp_path / "m.json")
     assert json.loads((out / "run_config.json").read_text())["status"] == "complete"
-
-
-def test_common_grid_never_extends_past_the_shallowest_stack():
-    # Regression: the point count was rounded, so a shallowest depth that is not a
-    # whole number of steps put a grid point past it (np.interp then held the last
-    # value: extrapolation the docstring ruled out).
-    def prof(n, step):
-        z = np.arange(n) * step
-        return {"depth_um": z, "max_depth_um": float(z[-1])}
-
-    short = {"depth_um": np.linspace(0, 38, 11), "max_depth_um": 38.0}  # 3.8 µm steps
-    grid = _common_grid([prof(16, 4.0), prof(16, 4.0), short])  # median step 4 µm
-    np.testing.assert_array_equal(grid, np.arange(10) * 4.0)  # 0-36 µm, not 0-40
-    # a whole number of steps keeps its last point despite float rounding
-    np.testing.assert_allclose(_common_grid([prof(11, 0.3)])[-1], 3.0)
-    assert len(_common_grid([prof(11, 0.3)])) == 11
 
 
 def test_r2_threshold_decides_fit_ok(tmp_path):
@@ -463,6 +369,31 @@ def test_out_of_range_channel_names_the_file(tmp_path):
         depth_batch.analyse_stack(s0, None, _cfg(channel=3))
 
 
+@pytest.mark.parametrize("mode", ["first_slice", "detect"])
+def test_analyse_volume_matches_analyse_stack_and_leaves_the_volume(tmp_path, mode):
+    from fluorostats.io import load_volume
+
+    s = tmp_path / "s.tif"
+    z = np.arange(40, dtype=np.float32)[:, None, None]
+    sig = 500.0 * np.exp(-z / 10.0) + 20.0
+    tifffile.imwrite(s, np.ascontiguousarray(np.broadcast_to(sig, (40, 64, 64)), np.float32))
+    blank = depth.intensity_depth_profile(np.full((40, 8, 8), 20.0, np.float32), 1.0)
+    cfg = {**_cfg(surface=mode), "windows": [(0.0, 20.0), depth.parse_window("full")]}
+    with pytest.warns(RuntimeWarning):
+        vol, meta = load_volume(s)
+    before = vol.copy()
+    with pytest.warns(RuntimeWarning):
+        a = depth_batch.analyse_stack(s, blank, cfg)
+    b = depth_batch.analyse_volume(vol, meta, blank, cfg, "s.tif")
+    np.testing.assert_array_equal(vol, before)
+    for k in ("depth_um", "raw_mean", "bg_subtracted", "normalized"):
+        np.testing.assert_array_equal(a[k], b[k])
+    assert a["auc"] == b["auc"] and a["fit"] == b["fit"]
+    assert a["surface_offset_um"] == b["surface_offset_um"]
+    with pytest.raises(ValueError, match="named.tif: channel 2"):
+        depth_batch.analyse_volume(vol, meta, None, _cfg(channel=2), "named.tif")
+
+
 @pytest.mark.parametrize("n_z,fit_offset,need", [(1, False, 2), (2, True, 3)])
 def test_too_few_slices_names_the_file(tmp_path, n_z, fit_offset, need):
     s0 = tmp_path / "s0.tif"
@@ -488,7 +419,7 @@ def test_load_blank_with_no_positive_slice_names_the_blank(tmp_path):
     # "array of sample points is empty" later, naming no file.
     flat_stack(tmp_path / "b.tif", value=-5.0)
     with pytest.raises(ValueError, match="blank b.tif: no slice has a mean > 0"):
-        _load_blank(str(tmp_path / "b.tif"), _CFG)
+        load_blank(str(tmp_path / "b.tif"), _CFG)
 
 
 def test_auc_csv_flags_a_window_the_stack_covers_only_partly(tmp_path):

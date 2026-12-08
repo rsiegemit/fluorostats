@@ -1,0 +1,47 @@
+// React Query hooks for the read-only API. Mutations and previews live with the
+// features that call them.
+
+import { useQuery } from "@tanstack/react-query";
+import { api } from "./client";
+
+export const keys = {
+  roots: ["roots"] as const,
+  files: (path: string) => ["files", path] as const,
+  meta: (path: string) => ["meta", path] as const,
+  histogram: (path: string, ch: number) => ["histogram", path, ch] as const,
+  analyses: ["analyses"] as const,
+  formats: ["formats"] as const,
+  jobs: ["jobs"] as const,
+  run: (path: string) => ["run", path] as const,
+  table: (path: string) => ["table", path] as const,
+};
+
+export const useHealth = () => useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: Infinity });
+
+export const useRoots = () => useQuery({ queryKey: keys.roots, queryFn: api.roots, staleTime: Infinity });
+
+export const useFiles = (path: string | null) =>
+  useQuery({ queryKey: keys.files(path ?? ""), queryFn: () => api.files(path!), enabled: !!path });
+
+export const useMeta = (path: string | null) =>
+  useQuery({ queryKey: keys.meta(path ?? ""), queryFn: () => api.meta(path!), enabled: !!path, staleTime: Infinity });
+
+export const useHistogram = (path: string | null, channel: number) =>
+  useQuery({
+    queryKey: keys.histogram(path ?? "", channel),
+    queryFn: () => api.histogram(path!, channel),
+    enabled: !!path,
+    staleTime: Infinity,
+  });
+
+export const useAnalyses = () => useQuery({ queryKey: keys.analyses, queryFn: api.analyses, staleTime: Infinity });
+
+export const useFormats = () => useQuery({ queryKey: keys.formats, queryFn: api.formats, staleTime: Infinity });
+
+export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, refetchInterval: 2000 });
+
+export const useRun = (path: string | null) =>
+  useQuery({ queryKey: keys.run(path ?? ""), queryFn: () => api.run(path!), enabled: !!path });
+
+export const useTable = (path: string | null) =>
+  useQuery({ queryKey: keys.table(path ?? ""), queryFn: () => api.table(path!), enabled: !!path, staleTime: Infinity });

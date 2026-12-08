@@ -1,0 +1,92 @@
+// Where each plane sits in the viewer's world. World units are µm, so every
+// pane keeps its true aspect and one scale bar serves them all. Pure functions.
+
+import type { Axis } from "@/api/types";
+import { planeGeometry, type PlaneGeometry } from "./maths";
+
+type Shape = [number, number, number, number];
+type Voxel = [number, number, number];
+
+export interface Pane {
+  axis: Axis;
+  /** Top-left corner and size in µm. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Shown transposed (columns run down): the YZ pane beside XY in orthogonal view. */
+  transpose: boolean;
+  geo: PlaneGeometry;
+  /** µm per plane row. */
+  umPerRow: number;
+}
+
+export interface Layout {
+  panes: Pane[];
+  width: number;
+  height: number;
+}
+
+function pane(shape: Shape, voxel: Voxel, axis: Axis, x: number, y: number, transpose = false): Pane {
+  const geo = planeGeometry(shape, voxel, axis);
+  const umPerRow = geo.umPerCol * geo.rowAspect;
+  const across = geo.cols * geo.umPerCol;
+  const down = geo.rows * umPerRow;
+  return { axis, x, y, w: transpose ? down : across, h: transpose ? across : down, transpose, geo, umPerRow };
+}
+
+/** One plane perpendicular to `axis`. */
+export function sliceLayout(shape: Shape, voxel: Voxel, axis: Axis): Layout {
+  const p = pane(shape, voxel, axis, 0, 0);
+  return { panes: [p], width: p.w, height: p.h };
+}
+
+/** XY with XZ below it and YZ (transposed, z across) to its right, sharing axes. */
+export function orthoLayout(shape: Shape, voxel: Voxel): Layout {
+  const xy = pane(shape, voxel, "z", 0, 0);
+  const gap = Math.max(xy.w, xy.h) * 0.015;
+  const xz = pane(shape, voxel, "y", 0, xy.h + gap);
+  const yz = pane(shape, voxel, "x", xy.w + gap, 0, true);
+  return { panes: [xy, xz, yz], width: xy.w + gap + yz.w, height: xy.h + gap + xz.h };
+}
+
+export interface Hit {
+  pane: number;
+  col: number;
+  row: number;
+}
+
+/** The plane pixel under a world point, or null outside every pane. */
+export function hitTest(layout: Layout, wx: number, wy: number): Hit | null {
+  for (let i = 0; i < layout.panes.length; i++) {
+    const p = layout.panes[i]!;
+    const lx = wx - p.x;
+    const ly = wy - p.y;
+    if (lx < 0 || ly < 0 || lx >= p.w || ly >= p.h) continue;
+    const [along, down] = p.transpose ? [ly, lx] : [lx, ly];
+    const col = Math.min(p.geo.cols - 1, Math.floor(along / p.geo.umPerCol));
+    const row = Math.min(p.geo.rows - 1, Math.floor(down / p.umPerRow));
+    return { pane: i, col, row };
+  }
+  return null;
+}
+
+/** Stack coordinates of a plane pixel; the third coordinate is the plane's index. */
+export function toStack(axis: Axis, col: number, row: number, index: Record<Axis, number>): Record<Axis, number> {
+  if (axis === "z") return { x: col, y: row, z: index.z };
+  if (axis === "y") return { x: col, z: row, y: index.y };
+  return { y: col, z: row, x: index.x };
+}
+
+/** Crosshair lines of the orthogonal view for one pane, as world segments. */
+export function crosshair(p: Pane, index: Record<Axis, number>): [number, number, number, number][] {
+  const c = index[p.geo.colAxis] + 0.5;
+  const r = index[p.geo.rowAxis] + 0.5;
+  const a = c * p.geo.umPerCol;
+  const d = r * p.umPerRow;
+  const [vx, hy] = p.transpose ? [d, a] : [a, d];
+  return [
+    [p.x + vx, p.y, p.x + vx, p.y + p.h],
+    [p.x, p.y + hy, p.x + p.w, p.y + hy],
+  ];
+}

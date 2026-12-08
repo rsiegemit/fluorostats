@@ -1,0 +1,86 @@
+"""The GUI's FastAPI application and the launcher behind ``fluorostats gui``."""
+
+from __future__ import annotations
+
+import socket
+import threading
+import webbrowser
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+from .. import __version__
+from . import files, preview, routes, stacks
+from .jobs import JobManager
+from .security import LocalOnlyMiddleware
+from .settings import GuiSettings
+
+NOT_BUILT = """<!doctype html><meta charset="utf-8"><title>FluoroStats</title>
+<body style="font:16px system-ui;background:#15171a;color:#e7eaee;padding:48px;max-width:640px">
+<h1 style="font-size:22px">The FluoroStats interface is not built</h1>
+<p>The server is running, but this copy of fluorostats has no built interface.
+In a source checkout run <code>npm ci && npm run build</code> in <code>gui/</code>,
+then restart <code>fluorostats gui</code>.</p></body>"""
+
+
+def create_app(settings: GuiSettings) -> FastAPI:
+    """The app for one launch: state (settings, stack cache, previews, jobs), the
+    local-only middleware, the API routers and the built interface."""
+    app = FastAPI(title="FluoroStats", version=__version__, docs_url=None, redoc_url=None)
+    app.state.settings = settings
+    app.state.stacks = stacks.StackCache()
+    app.state.previews = preview.PreviewStore()
+    app.state.blanks = preview.Memo()
+    app.state.jobs = JobManager(settings.workdir, settings.max_jobs)
+    app.add_middleware(LocalOnlyMiddleware, token=settings.token)
+    for module in (files, stacks, preview, routes):
+        app.include_router(module.router)
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok", "version": __version__}
+
+    static = settings.static_dir.resolve()  # compared resolved: site-packages may be a symlink
+    index = static / "index.html"
+    if (static / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
+
+    @app.get("/{rest:path}", include_in_schema=False)
+    def spa(rest: str):
+        """The single-page interface for every non-API path (client-side routes)."""
+        if rest.startswith("api/"):
+            return HTMLResponse("not found", status_code=404)
+        try:
+            target = (static / rest).resolve()
+            found = bool(rest) and static in target.parents and target.is_file()
+        except (OSError, ValueError):  # e.g. a NUL byte in the path
+            found = False
+        if found:
+            return FileResponse(target)
+        if index.is_file():
+            return FileResponse(index, headers={"Cache-Control": "no-store"})
+        return HTMLResponse(NOT_BUILT)
+
+    return app
+
+
+def free_port(host: str = "127.0.0.1") -> int:
+    with socket.socket() as s:
+        s.bind((host, 0))
+        return s.getsockname()[1]
+
+
+def serve(settings: GuiSettings, port: int = 0, open_browser: bool = True) -> None:
+    """Run the server on 127.0.0.1 and open the interface with this launch's token."""
+    import uvicorn
+
+    port = port or free_port()
+    url = f"http://127.0.0.1:{port}/?token={settings.token}"
+    print(f"FluoroStats is running at {url}\nPress Ctrl+C to stop.", flush=True)
+    if open_browser:
+        threading.Timer(0.8, webbrowser.open, args=(url,)).start()
+    uvicorn.run(create_app(settings), host="127.0.0.1", port=port, log_level="warning")
+
+
+__all__ = ["create_app", "free_port", "serve"]

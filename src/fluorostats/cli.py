@@ -1,4 +1,4 @@
-"""CLI entry point: fluorostats quant3d / quant2d / depth / viability / formats."""
+"""CLI entry point: fluorostats quant3d / quant2d / depth / viability / domains / gui / formats."""
 
 from __future__ import annotations
 
@@ -32,6 +32,10 @@ _overwrite_option = click.option(
     help="Replace files in the output folder that another tool or the user wrote "
     "(default: refuse; an earlier run of the same command is always replaced)",
 )
+
+# The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
+# metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
+QUANT3D_TESTED = tuple(m for m in report.METRICS_3D if m != "n_branches")
 
 
 @click.group()
@@ -111,6 +115,76 @@ def viability_cmd(manifest, output_dir, overwrite):
 
     out = _run_driver(viability_batch.run, manifest, output_dir, overwrite)
     click.echo(f"Done. Outputs in {out}/")
+
+
+# ---------------------------------------------------------------------------
+# domains — tracer-enriched domain segmentation (manifest driven)
+# ---------------------------------------------------------------------------
+
+
+@cli.command("domains")
+@click.argument("manifest", type=click.Path(exists=True))
+@click.option(
+    "--output",
+    "output_dir",
+    default=None,
+    type=click.Path(),
+    help="Output folder; default: the manifest's output_dir",
+)
+@_overwrite_option
+def domains_cmd(manifest, output_dir, overwrite):
+    """Tracer-enriched domain analysis from a JSON manifest.
+
+    Segments phase-separated inclusions brighter than the matrix around them
+    in soaked-tracer z-stacks (e.g. FITC-dextran in a hydrogel blend), grouped
+    by condition: count, density, volume fraction, size, shape, depth and
+    inside-vs-matrix enrichment, with QC overlays and 3D renders. See
+    ``fluorostats.domains_batch`` for the manifest schema.
+    """
+    from . import domains_batch  # on use: the other commands never load the batch driver
+
+    out = _run_driver(domains_batch.run, manifest, output_dir, overwrite)
+    click.echo(f"Done. Outputs in {out}/")
+
+
+# ---------------------------------------------------------------------------
+# gui — the local web interface
+# ---------------------------------------------------------------------------
+
+
+@cli.command("gui")
+@click.option(
+    "--root",
+    "roots",
+    multiple=True,
+    type=click.Path(exists=True, file_okay=False),
+    help="A folder the interface may open files from (repeatable); default: your home folder",
+)
+@click.option(
+    "--port", type=click.IntRange(0, 65535), default=0, help="Port; default: any free port"
+)
+@click.option("--no-browser", is_flag=True, help="Do not open the interface in a browser")
+@click.option(
+    "--workdir",
+    type=click.Path(file_okay=False),
+    default=None,
+    help="Where jobs keep their logs and default outputs; default: ~/.fluorostats/gui",
+)
+def gui_cmd(roots, port, no_browser, workdir):
+    """Open the FluoroStats interface in your browser (runs locally only)."""
+    try:
+        # exception MOD-3: the gui extra (fastapi, uvicorn) is optional, so the interface
+        # is imported only when this command runs and a missing extra is reported here,
+        # not raised by every command; it also points up to gui, whose catalog reads
+        # this module's click options (the one source of the quant settings).
+        from .gui import GuiSettings, serve
+    except ImportError as e:
+        raise click.ClickException(
+            f"the interface needs the gui extra ({e.name} is missing): "
+            'pip install "fluorostats[gui]"'
+        ) from e
+    settings = GuiSettings.create(list(roots) or None, workdir)
+    serve(settings, port=port, open_browser=not no_browser)
 
 
 def _run_driver(run, manifest: str, *args) -> Path:
@@ -278,12 +352,15 @@ def quant3d(
         files, condition_from, "Processing volumes", measure
     )
 
-    # Every reported metric is plotted except n_branches, as in earlier releases.
-    plotted = [m for m in report.METRICS_3D if m != "n_branches"]
     report.mark_output_dir(output_path, "quant3d")  # before the first table
     if rows:  # no file measured: no tables, and the marker stays (_finish)
         _report_and_plot(
-            rows, output_path, "3d", plotted, no_plots, "3D Confocal Quantification Summary"
+            rows,
+            output_path,
+            "3d",
+            list(QUANT3D_TESTED),
+            no_plots,
+            "3D Confocal Quantification Summary",
         )
     _finish(output_path, config, previous, "quant3d", failures, len(files))
 
