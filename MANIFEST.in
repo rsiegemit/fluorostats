@@ -1,2 +1,2 @@
 recursive-include tests *.py
-include CHANGELOG.md CITATION.cff
+include CITATION.cff

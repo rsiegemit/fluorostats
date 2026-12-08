@@ -2,7 +2,7 @@
 
 The first 10 BBBC039 images (sorted), segmented ``N_RUNS`` times by each method:
 StarDist and Cellpose on the cluster CPU, each run a fresh process that reloads the
-model (``cluster/bbbc024_dl_infer.py ... 2d``, see DATA_MANIFEST.md), and the
+model (``cluster/bbbc024_dl_infer.py ... 2d``, see the README, Benchmark data), and the
 fluorostats default (raw Otsu+CC, ``b2_nuclei_methods_perimage``'s ``min_size``)
 here. Per run: the mean instance F1 (IoU 0.5) and the total object count over the
 10 images, and whether every label image equals run 1's exactly. The table gives,

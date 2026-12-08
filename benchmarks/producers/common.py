@@ -3,7 +3,7 @@
 Each producer in this folder regenerates one committed table in
 ``benchmarks/results/`` (same file name) from raw public data under
 ``$FLUOROSTATS_DATA`` (default ``<repo>/data/downloads``; folder layout in
-``benchmarks/DATA_MANIFEST.md``). Run from the repo root::
+README, Benchmark data). Run from the repo root::
 
     PYTHONPATH=src python benchmarks/producers/<table_stem>.py
 
@@ -142,7 +142,7 @@ def write_table(df, stem: str, params: dict, *, timing: bool = False, **csv_kw) 
 def require(path: Path) -> Path:
     """Return ``path`` or exit with the dataset the producer needs (ERR-1)."""
     if not path.exists():
-        raise SystemExit(f"missing {path}: download it per benchmarks/DATA_MANIFEST.md "
+        raise SystemExit(f"missing {path}: download it per the README's Benchmark data section "
                          f"into $FLUOROSTATS_DATA (currently {DATA})")
     return path
 

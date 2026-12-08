@@ -7,7 +7,7 @@ reconstruction of ``common.bbbc039_gt_instances``, with ``validate.instance_f1``
 at IoU 0.5. Per image: the predicted object count and F1 (4 d.p.). Each table's
 ``.run.json`` carries the cluster run's ``versions.json`` (library versions,
 model, weights file and SHA-256, command).
-Predictions: ``$FLUOROSTATS_DATA/BBBC039_dl/<tool>/<image>.tif`` (DATA_MANIFEST.md).
+Predictions: ``$FLUOROSTATS_DATA/BBBC039_dl/<tool>/<image>.tif`` (README, Benchmark data).
 """
 from __future__ import annotations
 

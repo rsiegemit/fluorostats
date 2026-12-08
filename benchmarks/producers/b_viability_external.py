@@ -8,7 +8,7 @@ watershed object count (``objects.watershed_split``), area fraction
 (``viability.live_dead_fractions``), native peak counting
 (``viability.live_dead_by_count(method="maxima")``) and plain Otsu-CC counts.
 ``kerkhoff_macro`` is the published Fiji macro's own viability, read from the
-``Summary.csv`` it wrote (``cluster/kerkhoff_macro_headless.py``; DATA_MANIFEST.md).
+``Summary.csv`` it wrote (``cluster/kerkhoff_macro_headless.py``; README, Benchmark data).
 Data: ``$FLUOROSTATS_DATA/kerkhoff_lda/{synthetic,macro_output}``.
 """
 from __future__ import annotations
