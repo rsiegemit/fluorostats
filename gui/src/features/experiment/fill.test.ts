@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Listing } from "@/api/types";
-import { conditionsFromFolders, isBlankName, suggestExtras } from "./fill";
+import { conditionsFromFolders, suggestExtras } from "./fill";
 
 const ROOT = "/data/Dextran";
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({
@@ -28,13 +28,6 @@ const subs = [
   listing(`${ROOT}/ALMA 1%`, ["control.oib", "dextran 1.oib", "dextran 2.oib", "dextran 3 better.oib", "dextran 3.oib"]),
   listing(`${ROOT}/ALMA 1.5%`, ["control.oib", "dextran 1.oib", "dextran 1_2.oib", "dextran 2.oib", "dextran 2_2.oib", "dextran 3.oib"]),
 ];
-
-describe("isBlankName", () => {
-  it("recognises control, blank and no-fluo names", () => {
-    for (const n of ["control.oib", "Blank 2.tif", "no fluo.oib", "nofluo.czi", "no-fluo.lif"]) expect(isBlankName(`/x/${n}`)).toBe(true);
-    expect(isBlankName("/x/dextran 1.oib")).toBe(false);
-  });
-});
 
 describe("suggestExtras", () => {
   it("suggests underscore repeats, numbered fields and second images of a sample", () => {

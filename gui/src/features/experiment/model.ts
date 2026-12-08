@@ -2,7 +2,7 @@
 // reducer that edits it. Everything here is immutable and free of React.
 
 import { SERIES_COUNT } from "@/lib/color";
-import { basename } from "@/lib/format";
+import { basename, fileStem } from "@/lib/format";
 
 export type Role = "primary" | "aux";
 
@@ -37,14 +37,9 @@ let seq = 0;
 /** A unique id for a condition or stack within this page. */
 export const newId = (prefix: string) => `${prefix}${(seq += 1)}`;
 
-/** A file's name without its extension(s): "dextran 1.oib" → "dextran 1". */
-export function stemOf(path: string): string {
-  return basename(path).replace(/(\.ome)?\.[A-Za-z0-9]+$/, "");
-}
-
 /** The label a stack carries in the manifest and the results. */
 export function stackLabel(condition: Condition, stack: DraftStack): string {
-  return stack.label ?? `${condition.name} ${stemOf(stack.path)}`.trim();
+  return stack.label ?? `${condition.name} ${fileStem(basename(stack.path))}`.trim();
 }
 
 /** The lowest series colour no condition uses yet. */

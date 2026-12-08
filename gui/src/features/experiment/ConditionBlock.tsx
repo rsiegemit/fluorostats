@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, CircleAlert, FolderSearch, Plus, Trash2, X } from "
 import { Button, IconButton, Segmented } from "@/components";
 import { basename, dirname } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
-import { type Action, type Condition, conditionSummary, type Role, stemOf } from "./model";
+import { type Action, type Condition, conditionSummary, type Role, stackLabel } from "./model";
 import type { MappedProblem } from "./problems";
 import { seriesVar } from "@/lib/color";
 import { type ConditionDrop, useConditionDrop } from "./useConditionDrop";
@@ -207,7 +207,7 @@ function StackTable({ condition: c, dispatch, problems, usesExtras }: ConditionP
           <StackRows
             key={st.id}
             n={i + 1}
-            label={st.label ?? `${c.name} ${stemOf(st.path)}`.trim()}
+            label={stackLabel(c, st)}
             path={st.path}
             role={st.role}
             suggestion={usesExtras ? st.suggestion : null}

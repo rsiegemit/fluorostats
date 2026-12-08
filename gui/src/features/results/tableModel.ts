@@ -40,7 +40,8 @@ export function formatCell(v: Scalar | undefined, column: Pick<Column, "type" | 
   return v;
 }
 
-/** A measured value to about four significant figures; scientific only when tiny or huge. */
+/** A measured value to about four significant figures; scientific only when tiny or huge.
+    Deliberately finer than fmtNumber (123.456 → "123.46", not "123.5"): a table shows the data itself. */
 export function formatNumber(v: number): string {
   if (v === 0) return "0";
   const a = Math.abs(v);

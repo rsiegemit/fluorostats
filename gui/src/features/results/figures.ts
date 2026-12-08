@@ -1,6 +1,7 @@
 // Figures of a run folder: PNG/PDF pairs grouped by what they show.
 
 import type { RunFile } from "@/api/types";
+import { fileStem } from "@/lib/format";
 
 export interface Figure {
   /** Name without extension, relative to the run folder ("figures/GelMA_1_qc"). */
@@ -46,7 +47,6 @@ const GROUPS: { id: string; title: string; description: string; test: (stem: str
   },
 ];
 
-const stemOf = (name: string) => name.replace(/\.[^./]+$/, "");
 
 /** "figures/GelMA-ALMA_1_2_qc" → "GelMA-ALMA 1 2 qc"; "fig_auc_normalized_0_100um" → "Auc normalized 0 100um". */
 export function figureTitle(stem: string): string {
@@ -102,7 +102,7 @@ export function groupFigures(files: readonly RunFile[], names: ReadonlyMap<strin
   const byStem = new Map<string, Figure>();
   for (const f of files) {
     if (f.kind !== "image" && f.kind !== "pdf") continue;
-    const stem = stemOf(f.name);
+    const stem = fileStem(f.name);
     const fig = byStem.get(stem) ?? { stem, title: figureTitle(stem), image: null, pdf: null };
     byStem.set(stem, f.kind === "pdf" ? { ...fig, pdf: f } : { ...fig, image: fig.image ?? f });
   }

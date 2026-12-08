@@ -2,6 +2,7 @@
 // chart data: per-sample strips, group depth profiles and the contrasts.
 
 import type { RunFile, Scalar, Table } from "@/api/types";
+import { asFinite } from "@/lib/format";
 
 export type Tool = "domains" | "depth" | "viability" | "quant3d" | "quant2d";
 export type ValueFormat = "number" | "percent" | "fold";
@@ -156,7 +157,6 @@ export interface StripGroup {
 }
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
-const num = (v: Scalar | undefined): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Group names in the order they first appear, after any given order (the manifest's). */
 export function groupOrder(names: readonly string[], preferred: readonly string[] = []): string[] {
@@ -181,7 +181,7 @@ export function stripGroups(table: Table, spec: Pick<SummarySpec, "groupColumn" 
     const points: StripPoint[] = [];
     let missing = 0;
     for (const r of rows) {
-      const value = num(r[mi]);
+      const value = asFinite(r[mi]);
       if (value === null) missing += 1;
       else points.push({ label: String(li >= 0 ? (r[li] ?? "") : ""), value, aux: ri >= 0 && r[ri] === "aux" });
     }
@@ -261,10 +261,10 @@ export function profileSeries(table: Table, measure: ProfileMeasure, order: read
   return names.map((name, series) => {
     const rows = table.rows.filter((r) => String(r[gi] ?? "") === name);
     const points = rows
-      .map((r) => ({ depth: num(r[di]), mean: num(r[mi]), sem: si >= 0 ? num(r[si]) : null }))
+      .map((r) => ({ depth: asFinite(r[di]), mean: asFinite(r[mi]), sem: si >= 0 ? asFinite(r[si]) : null }))
       .filter((p): p is { depth: number; mean: number; sem: number | null } => p.depth !== null && p.mean !== null)
       .sort((a, b) => a.depth - b.depth);
-    const n = ni >= 0 ? (num(rows[0]?.[ni]) ?? 0) : 0;
+    const n = ni >= 0 ? (asFinite(rows[0]?.[ni]) ?? 0) : 0;
     return { name, series, n, points };
   });
 }
@@ -308,11 +308,11 @@ export function parseContrasts(table: Table): Contrast[] {
     window: str(at(r, "window")),
     a: str(at(r, "group_a")),
     b: str(at(r, "group_b")),
-    nA: num(at(r, "n_a") ?? undefined),
-    nB: num(at(r, "n_b") ?? undefined),
-    p: num(at(r, "p") ?? undefined),
-    q: num(at(r, "q") ?? undefined),
-    delta: num(at(r, "cliffs_delta") ?? undefined),
+    nA: asFinite(at(r, "n_a") ?? undefined),
+    nB: asFinite(at(r, "n_b") ?? undefined),
+    p: asFinite(at(r, "p") ?? undefined),
+    q: asFinite(at(r, "q") ?? undefined),
+    delta: asFinite(at(r, "cliffs_delta") ?? undefined),
     test: str(at(r, "test")),
     correction: str(at(r, "correction")),
     reason: str(at(r, "reason")),

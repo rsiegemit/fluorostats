@@ -4,6 +4,7 @@
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { line } from "d3-shape";
 import type { DepthOut } from "@/api/types";
+import { isFiniteNumber } from "@/lib/format";
 
 export interface ChartBox {
   width: number;
@@ -27,7 +28,6 @@ export interface DepthChartModel {
   yTicks: number[];
 }
 
-const finite = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 
 /**
  * The divisor between the background-subtracted and normalised curves (the mean
@@ -38,7 +38,7 @@ export function surfaceReference(profile: DepthOut["profile"]): number | null {
   const ratios: number[] = [];
   profile.bg_subtracted.forEach((b, i) => {
     const n = profile.normalized[i];
-    if (finite(b) && finite(n) && n !== 0) ratios.push(b / n);
+    if (isFiniteNumber(b) && isFiniteNumber(n) && n !== 0) ratios.push(b / n);
   });
   if (!ratios.length) return null;
   ratios.sort((a, b) => a - b);
@@ -50,12 +50,12 @@ export function surfaceReference(profile: DepthOut["profile"]): number | null {
 export function depthPoints(out: Pick<DepthOut, "profile" | "fit">): Point[] {
   const { profile, fit } = out;
   const ref = surfaceReference(profile);
-  const useFit = fit.fit_ok && finite(fit.lambda_um) && fit.lambda_um > 0 && finite(fit.I0) && ref !== null;
+  const useFit = fit.fit_ok && isFiniteNumber(fit.lambda_um) && fit.lambda_um > 0 && isFiniteNumber(fit.I0) && ref !== null;
   return profile.depth_um.map((depth, i) => {
     const m = profile.normalized[i];
     return {
       depth,
-      measured: finite(m) ? m : null,
+      measured: isFiniteNumber(m) ? m : null,
       fit: useFit ? (fit.I0! * Math.exp(-depth / fit.lambda_um!)) / ref! : null,
     };
   });
@@ -65,14 +65,14 @@ export function depthPoints(out: Pick<DepthOut, "profile" | "fit">): Point[] {
 export function depthChartModel(points: Point[], box: ChartBox): DepthChartModel {
   const { width, height, margin } = box;
   const maxDepth = Math.max(1, ...points.map((p) => p.depth));
-  const values = points.flatMap((p) => [p.measured, p.fit]).filter(finite);
+  const values = points.flatMap((p) => [p.measured, p.fit]).filter(isFiniteNumber);
   const top = Math.max(1.1, ...values.map((v) => v * 1.08));
   const bottom = Math.min(0, ...values);
   const x = scaleLinear().domain([0, maxDepth]).range([margin.left, width - margin.right]);
   const y = scaleLinear().domain([bottom, top]).nice(4).range([height - margin.bottom, margin.top]);
   const path = (get: (p: Point) => number | null) =>
     line<Point>()
-      .defined((p) => finite(get(p)))
+      .defined((p) => isFiniteNumber(get(p)))
       .x((p) => x(p.depth))
       .y((p) => y(get(p) as number))(points) ?? "";
   const hasFit = points.some((p) => p.fit !== null);

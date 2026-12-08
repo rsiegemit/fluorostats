@@ -1,14 +1,12 @@
-import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtNumber, fmtPercent, fmtUnit } from "./format";
+import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fileStem, fmtNumber, fmtPercent, isFiniteNumber, asFinite } from "./format";
 
 describe("format", () => {
-  it("formats numbers, percents, folds and units", () => {
+  it("formats numbers, percents and folds", () => {
     expect(fmtNumber(1234.5)).toBe("1,235");
     expect(fmtNumber(0.12345)).toBe("0.123");
     expect(fmtNumber(Number.NaN)).toBe("—");
     expect(fmtPercent(0.1349)).toBe("13.5 %");
     expect(fmtFold(1.8612)).toBe("1.86×");
-    expect(fmtUnit(37.04, "µm")).toBe("37 µm");
-    expect(fmtUnit(null, "µm")).toBe("—");
   });
   it("formats sizes, durations and paths", () => {
     expect(fmtBytes(1_234_000_000)).toBe("1.2 GB");
@@ -30,5 +28,19 @@ describe("format", () => {
     expect(commonFolder(["/d/exp/GelMA/1.oib"])).toBe("/d/exp/GelMA");
     expect(commonFolder([])).toBeNull();
     expect(commonFolder(["/a/1.tif", "/b/2.tif"])).toBeNull();
+  });
+
+  it("drops the extension, OME-TIFF included, keeping any folder", () => {
+    expect(fileStem("dextran 1.oib")).toBe("dextran 1");
+    expect(fileStem("x.ome.tif")).toBe("x");
+    expect(fileStem(basename("/a/ALMA 1.5%/s 1.tif"))).toBe("s 1");
+    expect(fileStem("figures/GelMA_2_qc.png")).toBe("figures/GelMA_2_qc");
+    expect(fileStem("ALMA 1.5%")).toBe("ALMA 1.5%");
+  });
+
+  it("guards finite numbers", () => {
+    expect([1, 0, Number.NaN, Infinity, "3", null, undefined].map(isFiniteNumber)).toEqual([true, true, false, false, false, false, false]);
+    expect(asFinite(2.5)).toBe(2.5);
+    expect(asFinite(Number.NaN)).toBeNull();
   });
 });

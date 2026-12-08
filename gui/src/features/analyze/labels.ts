@@ -2,7 +2,7 @@
 // formatted and explained. Keys are the batch drivers' own column names.
 
 import type { DepthOut, Scalar } from "@/api/types";
-import { fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
+import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 
 export interface StatRow {
   key: string;
@@ -12,16 +12,15 @@ export interface StatRow {
   hint?: string;
 }
 
-const asNum = (v: Scalar | undefined): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const count = (v: Scalar | undefined) => (asNum(v) === null ? "—" : fmtNumber(asNum(v), 0));
-const percent = (v: Scalar | undefined) => fmtPercent(asNum(v)).replace(" %", "");
+const count = (v: Scalar | undefined) => (asFinite(v) === null ? "—" : fmtNumber(asFinite(v), 0));
+const percent = (v: Scalar | undefined) => fmtPercent(asFinite(v)).replace(" %", "");
 
 // ---------------------------------------------------------------- domains
 
 /** The summary rows of a "Find rounded structures" preview. */
 export function domainStats(summary: Record<string, Scalar>, largeDiameterUm: number): StatRow[] {
-  const n = asNum(summary.n_domains);
-  const whole = asNum(summary.n_domains_untruncated);
+  const n = asFinite(summary.n_domains);
+  const whole = asFinite(summary.n_domains_untruncated);
   return [
     {
       key: "n_domains",
@@ -34,28 +33,28 @@ export function domainStats(summary: Record<string, Scalar>, largeDiameterUm: nu
     {
       key: "median_eq_diameter_um",
       label: "Typical diameter",
-      value: fmtNumber(asNum(summary.median_eq_diameter_um)),
+      value: fmtNumber(asFinite(summary.median_eq_diameter_um)),
       unit: "µm",
       hint: "Median equivalent-sphere diameter of the structures that lie fully inside the stack.",
     },
-    { key: "median_sphericity", label: "Roundness", value: fmtNumber(asNum(summary.median_sphericity), 2), hint: "Median sphericity: 1 is a perfect sphere." },
+    { key: "median_sphericity", label: "Roundness", value: fmtNumber(asFinite(summary.median_sphericity), 2), hint: "Median sphericity: 1 is a perfect sphere." },
     {
       key: "median_enrichment",
       label: "Brighter inside than outside",
-      value: fmtFold(asNum(summary.median_enrichment)),
+      value: fmtFold(asFinite(summary.median_enrichment)),
       hint: "Median of each structure's mean intensity divided by the gel just around it.",
     },
     {
       key: "domain_matrix_ratio",
       label: "Domain/matrix intensity ratio",
-      value: fmtFold(asNum(summary.domain_matrix_ratio)),
+      value: fmtFold(asFinite(summary.domain_matrix_ratio)),
       hint: "Mean intensity of all structures divided by the mean of all surrounding gel (blank subtracted).",
     },
-    { key: "usable_depth_um", label: "Usable depth", value: fmtNumber(asNum(summary.usable_depth_um)), unit: "µm", hint: "Deepest slice with enough tracer signal to analyse." },
+    { key: "usable_depth_um", label: "Usable depth", value: fmtNumber(asFinite(summary.usable_depth_um)), unit: "µm", hint: "Deepest slice with enough tracer signal to analyse." },
     {
       key: "nn_distance_um",
       label: "Nearest-neighbour spacing",
-      value: fmtNumber(asNum(summary.nn_distance_um)),
+      value: fmtNumber(asFinite(summary.nn_distance_um)),
       unit: "µm",
       hint: "Mean centre-to-centre distance to the closest other structure.",
     },
@@ -75,12 +74,12 @@ export interface Structure {
 /** The per-structure table rows the server sends, typed. */
 export function toStructures(table: Record<string, Scalar>[]): Structure[] {
   return table.map((r) => ({
-    label: asNum(r.label) ?? 0,
-    diameter: asNum(r.eq_diameter_um),
-    depth: asNum(r.depth_um),
-    zUm: asNum(r.z_um),
-    enrichment: asNum(r.enrichment),
-    sphericity: asNum(r.sphericity),
+    label: asFinite(r.label) ?? 0,
+    diameter: asFinite(r.eq_diameter_um),
+    depth: asFinite(r.depth_um),
+    zUm: asFinite(r.z_um),
+    enrichment: asFinite(r.enrichment),
+    sphericity: asFinite(r.sphericity),
     truncated: r.truncated === true,
   }));
 }
@@ -113,13 +112,13 @@ const QUANT3D: { key: string; label: string; fmt: Fmt; unit?: string; hint: stri
   { key: "n_components", label: "Connected pieces", fmt: count, hint: "Separate connected objects (26-connectivity)." },
   { key: "largest_component_fraction", label: "Largest piece", fmt: percent, unit: "%", hint: "Share of all signal in the single largest connected object; near 100 % means one network." },
   { key: "euler_number", label: "Euler number", fmt: count, hint: "Topology: pieces minus loops plus cavities. Strongly negative means a highly looped network." },
-  { key: "total_length_um", label: "Network length", fmt: (v) => fmtNumber(asNum(v ?? null)), unit: "µm", hint: "Total skeleton length.", skeleton: true },
+  { key: "total_length_um", label: "Network length", fmt: (v) => fmtNumber(asFinite(v ?? null)), unit: "µm", hint: "Total skeleton length.", skeleton: true },
   { key: "n_branches", label: "Branches", fmt: count, hint: "Skeleton branches.", skeleton: true },
   { key: "n_junction_nodes", label: "Junctions", fmt: count, hint: "Branch points where three or more branches meet (as AngioTool and AnalyzeSkeleton count them).", skeleton: true },
   { key: "n_junctions", label: "Junction-to-junction branches", fmt: count, hint: "Branches that connect two junctions.", skeleton: true },
-  { key: "mean_branch_length_um", label: "Mean branch length", fmt: (v) => fmtNumber(asNum(v ?? null)), unit: "µm", hint: "Average skeleton branch length.", skeleton: true },
-  { key: "coverage_tile_cv", label: "Coverage unevenness", fmt: (v) => fmtNumber(asNum(v ?? null), 2), hint: "Tile-to-tile coefficient of variation of coverage; 0 means evenly filled." },
-  { key: "coverage_morans_i", label: "Coverage clustering", fmt: (v) => fmtNumber(asNum(v ?? null), 2), hint: "Moran's I of coverage: above 0 is patchy, near 0 is random, below 0 is evenly spread." },
+  { key: "mean_branch_length_um", label: "Mean branch length", fmt: (v) => fmtNumber(asFinite(v ?? null)), unit: "µm", hint: "Average skeleton branch length.", skeleton: true },
+  { key: "coverage_tile_cv", label: "Coverage unevenness", fmt: (v) => fmtNumber(asFinite(v ?? null), 2), hint: "Tile-to-tile coefficient of variation of coverage; 0 means evenly filled." },
+  { key: "coverage_morans_i", label: "Coverage clustering", fmt: (v) => fmtNumber(asFinite(v ?? null), 2), hint: "Moran's I of coverage: above 0 is patchy, near 0 is random, below 0 is evenly spread." },
 ];
 /** Descriptive keys already shown elsewhere (status bar, methods) rather than as results. */
 const QUANT3D_CONTEXT = new Set(["shape", "voxel_size_um", "voxel_size_source", "channel_used"]);
@@ -253,8 +252,8 @@ export function liveReadout(kind: "domains" | "quant3d" | "depth", out: { summar
     return [
       { key: "n_domains", label: "Structures found", value: count(s.n_domains) },
       { key: "volume_fraction", label: "Share of gel volume", value: percent(s.volume_fraction), unit: "%" },
-      { key: "median_eq_diameter_um", label: "Typical diameter", value: fmtNumber(asNum(s.median_eq_diameter_um)), unit: "µm" },
-      { key: "median_enrichment", label: "Inside vs outside", value: fmtFold(asNum(s.median_enrichment)), hint: "Median brightness of each structure relative to the gel just around it." },
+      { key: "median_eq_diameter_um", label: "Typical diameter", value: fmtNumber(asFinite(s.median_eq_diameter_um)), unit: "µm" },
+      { key: "median_enrichment", label: "Inside vs outside", value: fmtFold(asFinite(s.median_enrichment)), hint: "Median brightness of each structure relative to the gel just around it." },
     ];
   }
   const d = out && "fit" in out ? out : null;

@@ -4,13 +4,13 @@
 import type { Analysis, Param } from "@/api/types";
 import { kindLabel } from "@/features/jobs/jobModel";
 import { windowLabel } from "./summaryModel";
+import { asFinite } from "@/lib/format";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 type Obj = { [k: string]: Json };
 
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
-const numOr = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 export interface Setting {
   key: string;
@@ -301,14 +301,14 @@ function changedSettings(params: unknown): string {
 }
 
 function depthSentences(r: RecordView, m: Obj): string[] {
-  const ch = numOr(m.channel);
+  const ch = asFinite(m.channel);
   const signal = str(m.signal_label);
   const windows = Array.isArray(m.auc_windows_um)
     ? m.auc_windows_um.map((w) => (Array.isArray(w) && w.length === 2 ? windowLabel(`${w[0]}_${w[1]}um`) : windowLabel(String(w))))
     : [];
   const detect = m.surface === "detect";
-  const nSurf = numOr(m.n_surface);
-  const r2 = numOr(m.fit_r2_threshold);
+  const nSurf = asFinite(m.n_surface);
+  const r2 = asFinite(m.fit_r2_threshold);
   return [
     `Probe penetration was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
     `For each z-stack${signal ? ` (${signal}` : ""}${ch !== null ? `${signal ? ", " : " ("}channel ${ch}` : ""}${signal || ch !== null ? ")" : ""}, the ${str(m.reducer) ?? "mean"} intensity of every slice was computed${detect ? ", with depth measured below the sample surface detected locally across the field" : ", taking the first slice as the sample surface"}, and the condition's blank (no-fluorophore) stack was subtracted as background.`,
@@ -320,9 +320,9 @@ function depthSentences(r: RecordView, m: Obj): string[] {
 }
 
 function domainsSentences(r: RecordView, m: Obj): string[] {
-  const ch = numOr(m.channel);
+  const ch = asFinite(m.channel);
   const detect = m.surface !== "first_slice";
-  const pool = numOr(m.downsample_xy);
+  const pool = asFinite(m.downsample_xy);
   const changed = changedSettings(m.params);
   return [
     `Tracer-enriched domains were segmented with ${versionPhrase(r)} using its domain analysis.`,
@@ -336,10 +336,10 @@ function domainsSentences(r: RecordView, m: Obj): string[] {
 
 function viabilitySentences(r: RecordView, m: Obj): string[] {
   const seg = isObj(m.seg) ? m.seg : {};
-  const live = numOr(m.live_channel);
-  const dead = numOr(m.dead_channel);
+  const live = asFinite(m.live_channel);
+  const dead = asFinite(m.dead_channel);
   const method = str(seg.method);
-  const minSize = numOr(seg.min_size);
+  const minSize = asFinite(seg.min_size);
   const count = str(m.count_method);
   return [
     `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis${live !== null && dead !== null ? ` (live channel ${live}, dead channel ${dead})` : ""}.`,
@@ -352,11 +352,11 @@ function viabilitySentences(r: RecordView, m: Obj): string[] {
 function quantSentences(r: RecordView, m: Obj): string[] {
   const is3d = r.tool === "quant3d";
   const files = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
-  const sigma = numOr(m.sigma);
-  const bg = numOr(m.bg_radius);
+  const sigma = asFinite(m.sigma);
+  const bg = asFinite(m.bg_radius);
   const thr = str(m.threshold);
-  const scale = numOr(m.threshold_scale);
-  const minSize = numOr(m.min_size);
+  const scale = asFinite(m.threshold_scale);
+  const minSize = asFinite(m.min_size);
   const skeleton = is3d && m.no_skeleton !== true;
   return [
     `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${is3d ? "z-stacks" : "images"}` : ""}, grouped into conditions by ${m.condition_from === "parent" ? "their parent folder" : `${str(m.condition_from) ?? "folder"}`}.`,

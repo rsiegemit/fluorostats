@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, CircleDashed } from "lucide-react";
-import { fmtNumber } from "@/lib/format";
+import { fmtFold, fmtNumber } from "@/lib/format";
 import type { Structure, StructureSortKey } from "./labels";
 import s from "./Results.module.css";
 
@@ -12,7 +12,7 @@ export interface StructureSort {
 const COLUMNS: { key: StructureSortKey; label: string; unit?: string; fmt: (v: number | null) => string }[] = [
   { key: "diameter", label: "Diameter", unit: "µm", fmt: (v) => fmtNumber(v) },
   { key: "depth", label: "Depth", unit: "µm", fmt: (v) => fmtNumber(v) },
-  { key: "enrichment", label: "Brighter", fmt: (v) => (v === null ? "—" : `${v.toFixed(2)}×`) },
+  { key: "enrichment", label: "Brighter", fmt: (v) => fmtFold(v) },
   { key: "sphericity", label: "Round", fmt: (v) => (v === null ? "—" : v.toFixed(2)) },
 ];
 
