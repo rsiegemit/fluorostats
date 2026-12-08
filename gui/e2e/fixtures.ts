@@ -17,7 +17,11 @@ export const dataRoot = () => realpathSync(path.join(E2E_BASE, "data"));
 export async function login(page: Page, to = "/"): Promise<void> {
   await page.goto(`/?token=${TOKEN}`);
   await expect(page).toHaveURL(/\/$/);
-  if (to !== "/") await page.goto(to);
+  if (to === "/") return;
+  // Let Explore's first requests finish: Firefox and WebKit log every request a
+  // navigation cancels as a console error, which would fail the next page's check.
+  await page.waitForLoadState("networkidle");
+  await page.goto(to);
 }
 
 /** The next successful response of an API call whose path starts with `apiPath` (e.g. "/api/files"). */
