@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { ArrowRight, ListChecks } from "lucide-react";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
-import { Badge, Button } from "@/components";
+import { Badge, Button, usePopoverDismissal, usePopoverPosition } from "@/components";
 import {
   isActive,
   lastEnded,
@@ -22,7 +22,6 @@ import { useCancelJob } from "./useCancelJob";
 import { useFinishToasts } from "./useFinishToasts";
 import { useLiveJobs } from "./useJobStream";
 import { useNow } from "./useNow";
-import { usePopoverDismissal, usePopoverPosition } from "./usePopover";
 import s from "./JobsIndicator.module.css";
 
 const RECENT = 8;
