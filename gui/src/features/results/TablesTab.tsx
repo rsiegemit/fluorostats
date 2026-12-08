@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { ArrowDown, ArrowUp, Columns3, Download, Table2 } from "lucide-react";
 import { api } from "@/api/client";
 import { useTable } from "@/api/hooks";
-import type { RunFile } from "@/api/types";
+import type { RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Skeleton } from "@/components";
 import { fmtBytes } from "@/lib/format";
 import { formatCell, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
@@ -48,21 +48,7 @@ function DataTable({ file }: { file: RunFile }) {
 
   return (
     <div className={s.main}>
-      <div className={s.toolbar}>
-        <div className={s.what}>
-          <span className={s.name}>{file.name}</span>
-          {table.data && (
-            <span className={s.dims}>
-              {table.data.rows.length.toLocaleString("en-US")} rows, {columns.length} columns
-            </span>
-          )}
-        </div>
-        {table.data && <ColumnPicker columns={columns} hidden={hidden} onChange={setHidden} />}
-        <a className={s.download} href={api.rawUrl(file.path, true)} download={file.name}>
-          <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-          Download CSV
-        </a>
-      </div>
+      <TableToolbar file={file} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} />
       {table.data?.truncated && (
         <div className={s.notice}>
           <Notice tone="info">Showing the first {table.data.rows.length.toLocaleString("en-US")} rows. Download the CSV for all of them.</Notice>
@@ -83,66 +69,127 @@ function DataTable({ file }: { file: RunFile }) {
       ) : columns.length === 0 ? (
         <EmptyState title="This table is empty">The file has no header row.</EmptyState>
       ) : (
-        <div className={s.scroll} tabIndex={0} aria-label={`${file.name} table`}>
-          <table className={s.table}>
-            <thead>
-              <tr>
-                {visible.map((c) => {
-                  const on = sort?.column === c.index;
-                  return (
-                    <th
-                      key={c.index}
-                      scope="col"
-                      className={clsx(c.type === "number" && s.num)}
-                      aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
-                    >
-                      <button type="button" className={s.sortButton} onClick={() => setSort(nextSort(sort, c.index))}>
-                        <span>{c.name}</span>
-                        {on &&
-                          (sort!.dir === "asc" ? (
-                            <ArrowUp size={12} strokeWidth={2} aria-hidden="true" />
-                          ) : (
-                            <ArrowDown size={12} strokeWidth={2} aria-hidden="true" />
-                          ))}
-                      </button>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(0, shown).map((row, i) => (
-                <tr key={i}>
-                  {visible.map((c) => {
-                    const text = formatCell(row[c.index], c);
-                    return (
-                      <td key={c.index} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text)}>
-                        {text}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {rows.length === 0 && <p className={s.noRows}>The table has a header but no rows.</p>}
-          {rows.length > shown && (
-            <div className={s.more}>
-              <Button variant="secondary" size="sm" onClick={() => setShown((n) => n + PAGE * 3)}>
-                Show more rows ({(rows.length - shown).toLocaleString("en-US")} not shown)
-              </Button>
-            </div>
-          )}
+        <TableGrid
+          file={file}
+          visible={visible}
+          rows={rows}
+          shown={shown}
+          sort={sort}
+          onSort={setSort}
+          onShowMore={() => setShown((n) => n + PAGE * 3)}
+        />
+      )}
+    </div>
+  );
+}
+
+interface ToolbarProps {
+  file: RunFile;
+  data: Table | undefined;
+  columns: Column[];
+  hidden: Set<number>;
+  onHide: (hidden: Set<number>) => void;
+}
+
+/** The file name and shape, the column picker and the download link. */
+function TableToolbar({ file, data, columns, hidden, onHide }: ToolbarProps) {
+  return (
+    <div className={s.toolbar}>
+      <div className={s.what}>
+        <span className={s.name}>{file.name}</span>
+        {data && (
+          <span className={s.dims}>
+            {data.rows.length.toLocaleString("en-US")} rows, {columns.length} columns
+          </span>
+        )}
+      </div>
+      {data && <ColumnPicker columns={columns} hidden={hidden} onChange={onHide} />}
+      <a className={s.download} href={api.rawUrl(file.path, true)} download={file.name}>
+        <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+        Download CSV
+      </a>
+    </div>
+  );
+}
+
+interface GridProps {
+  file: RunFile;
+  visible: Column[];
+  rows: Scalar[][];
+  shown: number;
+  sort: Sort | null;
+  onSort: (sort: Sort | null) => void;
+  onShowMore: () => void;
+}
+
+/** The sortable table of the first `shown` rows, with a button for more. */
+function TableGrid({ file, visible, rows, shown, sort, onSort, onShowMore }: GridProps) {
+  return (
+    <div className={s.scroll} tabIndex={0} aria-label={`${file.name} table`}>
+      <table className={s.table}>
+        <TableHead visible={visible} sort={sort} onSort={onSort} />
+        <tbody>
+          {rows.slice(0, shown).map((row, i) => (
+            <tr key={i}>
+              {visible.map((c) => {
+                const text = formatCell(row[c.index], c);
+                return (
+                  <td key={c.index} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text)}>
+                    {text}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length === 0 && <p className={s.noRows}>The table has a header but no rows.</p>}
+      {rows.length > shown && (
+        <div className={s.more}>
+          <Button variant="secondary" size="sm" onClick={onShowMore}>
+            Show more rows ({(rows.length - shown).toLocaleString("en-US")} not shown)
+          </Button>
         </div>
       )}
     </div>
   );
 }
 
+function TableHead({ visible, sort, onSort }: { visible: Column[]; sort: Sort | null; onSort: (sort: Sort | null) => void }) {
+  return (
+    <thead>
+      <tr>
+        {visible.map((c) => {
+          const on = sort?.column === c.index;
+          return (
+            <th
+              key={c.index}
+              scope="col"
+              className={clsx(c.type === "number" && s.num)}
+              aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
+            >
+              <button type="button" className={s.sortButton} onClick={() => onSort(nextSort(sort, c.index))}>
+                <span>{c.name}</span>
+                {on &&
+                  (sort!.dir === "asc" ? (
+                    <ArrowUp size={12} strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <ArrowDown size={12} strokeWidth={2} aria-hidden="true" />
+                  ))}
+              </button>
+            </th>
+          );
+        })}
+      </tr>
+    </thead>
+  );
+}
+
 /** Full precision on hover when the display rounds. */
 const titleOf = (v: unknown, text: string) => (typeof v === "number" && String(v) !== text ? String(v) : undefined);
 
-function ColumnPicker({ columns, hidden, onChange }: { columns: Column[]; hidden: Set<number>; onChange: (h: Set<number>) => void }) {
+/** Open state, placement and dismissal (Escape, a click outside) of the column picker's panel. */
+function usePickerPanel() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -175,6 +222,12 @@ function ColumnPicker({ columns, hidden, onChange }: { columns: Column[]; hidden
     };
   }, [open]);
 
+  return { open, setOpen, button, panel, pos };
+}
+
+function ColumnPicker({ columns, hidden, onChange }: { columns: Column[]; hidden: Set<number>; onChange: (h: Set<number>) => void }) {
+  const { open, setOpen, button, panel, pos } = usePickerPanel();
+
   const toggle = (i: number) => {
     const next = new Set(hidden);
     if (next.has(i)) next.delete(i);
@@ -185,15 +238,15 @@ function ColumnPicker({ columns, hidden, onChange }: { columns: Column[]; hidden
   return (
     <>
       <span ref={button} className={s.pickerAnchor}>
-      <Button
-        variant="ghost"
-        size="sm"
-        icon={<Columns3 size={14} strokeWidth={1.75} />}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {hidden.size ? `Columns ${columns.length - hidden.size} of ${columns.length}` : "Columns"}
-      </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<Columns3 size={14} strokeWidth={1.75} />}
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {hidden.size ? `Columns ${columns.length - hidden.size} of ${columns.length}` : "Columns"}
+        </Button>
       </span>
       {open && (
         <div ref={panel} className={s.picker} role="dialog" aria-label="Choose columns" style={pos ?? { visibility: "hidden" }}>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FolderOpen } from "lucide-react";
 import { useJobs, useRun } from "@/api/hooks";
+import type { Job } from "@/api/types";
 import { Button, EmptyState } from "@/components";
 import { sortJobs } from "@/features/jobs/jobModel";
 import { readRecent, safeLocalStorage, withRecent, writeRecent } from "@/features/jobs/paletteModel";
@@ -18,7 +19,6 @@ export function ResultsWorkspace() {
   const jobId = params.get("job");
   const path = params.get("path");
   const [browsing, setBrowsing] = useState(params.get("browse") === "1");
-  const [folders, setFolders] = useState<string[]>(() => readRecent(safeLocalStorage(), RECENT_FOLDERS));
 
   useEffect(() => {
     if (params.get("browse") === "1") setBrowsing(true);
@@ -33,19 +33,7 @@ export function ResultsWorkspace() {
     if (fallback) setParams({ job: fallback.id }, { replace: true });
   }, [fallback, setParams]);
 
-  // A folder that opened (from the rail or a ?path= link) joins the recent folders;
-  // one the server cannot read as results does not.
-  const opened = useRun(path && !jobId ? path : null);
-  const openedOk = opened.isSuccess;
-  useEffect(() => {
-    if (!path || jobId || !openedOk) return;
-    setFolders((list) => {
-      if (list[0] === path) return list;
-      const updated = withRecent(list, path, 8);
-      writeRecent(safeLocalStorage(), updated, RECENT_FOLDERS);
-      return updated;
-    });
-  }, [path, jobId, openedOk]);
+  const { folders, forgetFolder } = useRecentFolders(path, jobId);
 
   const select = useCallback(
     (next: { job: string } | { path: string }) => {
@@ -54,40 +42,6 @@ export function ResultsWorkspace() {
     },
     [setParams],
   );
-
-  const forgetFolder = (p: string) =>
-    setFolders((list) => {
-      const updated = list.filter((x) => x !== p);
-      writeRecent(safeLocalStorage(), updated, RECENT_FOLDERS);
-      return updated;
-    });
-
-  let main;
-  if (jobId && job) main = <RunView key={job.id} job={job} path={job.output_dir} />;
-  else if (jobId && isPending) main = null;
-  else if (jobId)
-    main = (
-      <EmptyState title="This run is not in the list">
-        The job “{jobId}” is not known to this FluoroStats session. It may belong to another work folder; open its output folder
-        instead.
-      </EmptyState>
-    );
-  else if (path) main = <RunView key={path} job={null} path={path} />;
-  else if (!isPending)
-    main = (
-      <EmptyState
-        icon={<FolderOpen size={28} strokeWidth={1.5} />}
-        title="No results yet"
-        action={
-          <Button variant="primary" onClick={() => setBrowsing(true)}>
-            Open a results folder
-          </Button>
-        }
-      >
-        Runs started from Experiment appear here as they run. You can also open the output folder of an earlier run, from this
-        app or the command line, to read its tables, figures and record.
-      </EmptyState>
-    );
 
   return (
     <div className={s.workspace}>
@@ -106,8 +60,73 @@ export function ResultsWorkspace() {
         />
       </aside>
       <section className={s.main} aria-label="Run">
-        {main}
+        <RunPane jobId={jobId} job={job} path={path} loading={isPending} onOpenFolder={() => setBrowsing(true)} />
       </section>
     </div>
+  );
+}
+
+/** The recent folders, kept in local storage. */
+function useRecentFolders(path: string | null, jobId: string | null) {
+  const [folders, setFolders] = useState<string[]>(() => readRecent(safeLocalStorage(), RECENT_FOLDERS));
+
+  // A folder that opened (from the rail or a ?path= link) joins the recent folders;
+  // one the server cannot read as results does not.
+  const opened = useRun(path && !jobId ? path : null);
+  const openedOk = opened.isSuccess;
+  useEffect(() => {
+    if (!path || jobId || !openedOk) return;
+    setFolders((list) => {
+      if (list[0] === path) return list;
+      const updated = withRecent(list, path, 8);
+      writeRecent(safeLocalStorage(), updated, RECENT_FOLDERS);
+      return updated;
+    });
+  }, [path, jobId, openedOk]);
+
+  const forgetFolder = (p: string) =>
+    setFolders((list) => {
+      const updated = list.filter((x) => x !== p);
+      writeRecent(safeLocalStorage(), updated, RECENT_FOLDERS);
+      return updated;
+    });
+
+  return { folders, forgetFolder };
+}
+
+interface RunPaneProps {
+  jobId: string | null;
+  job: Job | null;
+  path: string | null;
+  loading: boolean;
+  onOpenFolder: () => void;
+}
+
+/** What the main pane shows: the chosen job or folder, or why there is nothing to show. */
+function RunPane({ jobId, job, path, loading, onOpenFolder }: RunPaneProps) {
+  if (jobId && job) return <RunView key={job.id} job={job} path={job.output_dir} />;
+  if (jobId && loading) return null;
+  if (jobId)
+    return (
+      <EmptyState title="This run is not in the list">
+        The job “{jobId}” is not known to this FluoroStats session. It may belong to another work folder; open its output folder
+        instead.
+      </EmptyState>
+    );
+  if (path) return <RunView key={path} job={null} path={path} />;
+  if (loading) return null;
+  return (
+    <EmptyState
+      icon={<FolderOpen size={28} strokeWidth={1.5} />}
+      title="No results yet"
+      action={
+        <Button variant="primary" onClick={onOpenFolder}>
+          Open a results folder
+        </Button>
+      }
+    >
+      Runs started from Experiment appear here as they run. You can also open the output folder of an earlier run, from this app or
+      the command line, to read its tables, figures and record.
+    </EmptyState>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { scaleBand, scaleLinear } from "d3-scale";
+import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { useWidth } from "./hooks";
 import { formatTick, jitter, tickDecimals, type MetricSpec, type StripGroup } from "./summaryModel";
@@ -28,13 +28,15 @@ interface Hover {
   aux: boolean;
 }
 
-/** One metric across conditions: every sample a dot, the condition mean a short bar. */
-export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: StripGroup[] }) {
-  const [ref, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<Hover | null>(null);
-  const w = Math.max(width, 240);
-  const all = groups.flatMap((g) => g.points.map((p) => p.value));
+interface StripScales {
+  x: ScaleBand<string>;
+  y: ScaleLinear<number, number>;
+  ticks: number[];
+  decimals: number;
+}
 
+/** The value (y) and condition (x) scales for a plot `w` px wide; `all` is every dot's value. */
+function stripScales(groups: StripGroup[], all: number[], metric: MetricSpec, w: number): StripScales {
   const lo = Math.min(...all);
   const hi = Math.max(...all);
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.12;
@@ -49,6 +51,15 @@ export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: Stri
     .range([M.left, w - M.right])
     .paddingInner(0.2)
     .paddingOuter(0.1);
+  return { x, y, ticks, decimals };
+}
+
+/** One metric across conditions: every sample a dot, the condition mean a short bar. */
+export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: StripGroup[] }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<Hover | null>(null);
+  const w = Math.max(width, 240);
+  const all = groups.flatMap((g) => g.points.map((p) => p.value));
 
   if (all.length === 0) {
     return (
@@ -59,8 +70,7 @@ export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: Stri
     );
   }
 
-  const band = x.bandwidth();
-  const maxOffset = Math.max(0, band / 2 - R - 2);
+  const { x, y, ticks, decimals } = stripScales(groups, all, metric, w);
   const describe = groups
     .map((g) => `${g.name}: mean ${formatValue(g.mean, metric.format, metric.unit)}, n = ${g.n}`)
     .join("; ");
@@ -78,90 +88,110 @@ export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: Stri
               </text>
             </g>
           ))}
-          {groups.map((g) => {
-            const cx = (x(g.name) ?? 0) + band / 2;
-            const offsets = jitter(
-              g.points.map((p) => y(p.value)),
-              R,
-              maxOffset,
-            );
-            const spread = Math.max(18, ...offsets.map((o) => Math.abs(o) + R + 6));
-            const color = `var(--series-${(g.series % 8) + 1})`;
-            const name = truncate(g.name, band);
-            return (
-              <g key={g.name}>
-                {g.mean !== null && (
-                  <line className={s.mean} x1={cx - spread} x2={cx + spread} y1={y(g.mean)} y2={y(g.mean)} />
-                )}
-                {g.points.map((p, i) => {
-                  const px = cx + (offsets[i] ?? 0);
-                  const py = y(p.value);
-                  return (
-                    <g key={`${p.label}-${i}`}>
-                      <circle
-                        className={p.aux ? s.dotAux : s.dot}
-                        cx={px}
-                        cy={py}
-                        r={R}
-                        style={p.aux ? { stroke: color } : { fill: color }}
-                      />
-                      <circle
-                        className={s.hit}
-                        cx={px}
-                        cy={py}
-                        r={11}
-                        onMouseEnter={() => setHover({ x: px, y: py, group: g.name, label: p.label, value: p.value, aux: p.aux })}
-                      />
-                    </g>
-                  );
-                })}
-                <circle className={s.swatch} cx={cx - textHalf(name) - 5} cy={H - M.bottom + 17} r={4} style={{ fill: color }} />
-                <text className={s.category} x={cx + 5} y={H - M.bottom + 17} dy="0.32em" textAnchor="middle">
-                  {name}
-                </text>
-                <text className={s.n} x={cx} y={H - M.bottom + 33} dy="0.32em" textAnchor="middle">
-                  {nText(g)}
-                </text>
-              </g>
-            );
-          })}
+          {groups.map((g) => (
+            <StripGroupMarks key={g.name} group={g} x={x} y={y} onHover={setHover} />
+          ))}
         </svg>
-        {hover && (
-          <div className={s.tooltip} style={{ left: hover.x, top: hover.y }} role="presentation">
-            <strong>{hover.label}</strong>
-            <span>
-              {hover.group}
-              {hover.aux ? ", extra field" : ""}
-            </span>
-            <span className={s.tipValue}>{formatValue(hover.value, metric.format, metric.unit)}</span>
-          </div>
-        )}
+        {hover && <StripTooltip hover={hover} metric={metric} />}
       </div>
-      <table className="visually-hidden">
-        <caption>{metric.label} per sample</caption>
-        <thead>
-          <tr>
-            <th>Condition</th>
-            <th>Sample</th>
-            <th>Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          {groups.flatMap((g) =>
-            g.points.map((p, i) => (
-              <tr key={`${g.name}-${i}`}>
-                <td>{g.name}</td>
-                <td>
-                  {p.label}
-                  {p.aux ? " (extra field)" : ""}
-                </td>
-                <td>{formatValue(p.value, metric.format, metric.unit)}</td>
-              </tr>
-            )),
-          )}
-        </tbody>
-      </table>
+      <StripSampleTable groups={groups} metric={metric} />
     </figure>
+  );
+}
+
+/** One condition's column: the mean bar, a jittered dot per sample, and its labels. */
+function StripGroupMarks({
+  group: g,
+  x,
+  y,
+  onHover,
+}: {
+  group: StripGroup;
+  x: ScaleBand<string>;
+  y: ScaleLinear<number, number>;
+  onHover: (hover: Hover) => void;
+}) {
+  const band = x.bandwidth();
+  const maxOffset = Math.max(0, band / 2 - R - 2);
+  const cx = (x(g.name) ?? 0) + band / 2;
+  const offsets = jitter(
+    g.points.map((p) => y(p.value)),
+    R,
+    maxOffset,
+  );
+  const spread = Math.max(18, ...offsets.map((o) => Math.abs(o) + R + 6));
+  const color = `var(--series-${(g.series % 8) + 1})`;
+  const name = truncate(g.name, band);
+  return (
+    <g>
+      {g.mean !== null && <line className={s.mean} x1={cx - spread} x2={cx + spread} y1={y(g.mean)} y2={y(g.mean)} />}
+      {g.points.map((p, i) => {
+        const px = cx + (offsets[i] ?? 0);
+        const py = y(p.value);
+        return (
+          <g key={`${p.label}-${i}`}>
+            <circle className={p.aux ? s.dotAux : s.dot} cx={px} cy={py} r={R} style={p.aux ? { stroke: color } : { fill: color }} />
+            <circle
+              className={s.hit}
+              cx={px}
+              cy={py}
+              r={11}
+              onMouseEnter={() => onHover({ x: px, y: py, group: g.name, label: p.label, value: p.value, aux: p.aux })}
+            />
+          </g>
+        );
+      })}
+      <circle className={s.swatch} cx={cx - textHalf(name) - 5} cy={H - M.bottom + 17} r={4} style={{ fill: color }} />
+      <text className={s.category} x={cx + 5} y={H - M.bottom + 17} dy="0.32em" textAnchor="middle">
+        {name}
+      </text>
+      <text className={s.n} x={cx} y={H - M.bottom + 33} dy="0.32em" textAnchor="middle">
+        {nText(g)}
+      </text>
+    </g>
+  );
+}
+
+function StripTooltip({ hover, metric }: { hover: Hover; metric: MetricSpec }) {
+  return (
+    <div className={s.tooltip} style={{ left: hover.x, top: hover.y }} role="presentation">
+      <strong>{hover.label}</strong>
+      <span>
+        {hover.group}
+        {hover.aux ? ", extra field" : ""}
+      </span>
+      <span className={s.tipValue}>{formatValue(hover.value, metric.format, metric.unit)}</span>
+    </div>
+  );
+}
+
+/** Every sample's value as a table, for screen readers. */
+function StripSampleTable({ groups, metric }: { groups: StripGroup[]; metric: MetricSpec }) {
+  return (
+    <table className="visually-hidden">
+      <caption>{metric.label} per sample</caption>
+      <thead>
+        <tr>
+          <th>Condition</th>
+          <th>Sample</th>
+          <th>Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {groups.flatMap((g) =>
+          g.points.map((p, i) => (
+            <tr key={`${g.name}-${i}`}>
+              <td>{g.name}</td>
+              <td>
+                {p.label}
+                {p.aux ? " (extra field)" : ""}
+              </td>
+              <td>{formatValue(p.value, metric.format, metric.unit)}</td>
+            </tr>
+          )),
+        )}
+      </tbody>
+    </table>
   );
 }
 

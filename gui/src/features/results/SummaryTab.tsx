@@ -13,7 +13,10 @@ import {
   smallestN,
   stripGroups,
   summarySpec,
+  type MetricSpec,
   type ProfileMeasure,
+  type StripGroup,
+  type SummarySpec,
   type Tool,
 } from "./summaryModel";
 import s from "./SummaryTab.module.css";
@@ -37,22 +40,7 @@ export function SummaryTab({ run, tool, onShowTables }: { run: Run; tool: Tool |
   const [measure, setMeasure] = useState<ProfileMeasure>("normalized");
   const order = manifestOrder(run);
 
-  if (!spec || !perSample) {
-    return (
-      <EmptyState
-        title="No summary for this folder"
-        action={
-          <Button variant="secondary" onClick={onShowTables}>
-            Show the tables
-          </Button>
-        }
-      >
-        {tool
-          ? `The per-sample table (${spec?.perSample}) is missing, so there is nothing to chart. Its other tables and figures are still here.`
-          : "This folder was not written by a FluoroStats analysis the summary knows. Its tables and figures are still here."}
-      </EmptyState>
-    );
-  }
+  if (!spec || !perSample) return <NoSummary tool={tool} spec={spec} onShowTables={onShowTables} />;
   if (table.isPending) {
     return (
       <div className={s.page}>
@@ -77,83 +65,123 @@ export function SummaryTab({ run, tool, onShowTables }: { run: Run; tool: Tool |
   const strips = metrics.map((m) => ({ metric: m, groups: stripGroups(table.data, spec, m.column, order) }));
   const minN = strips[0] ? smallestN(strips[0].groups) : Infinity;
   const nGroups = strips[0]?.groups.length ?? 0;
-  const tests = contrasts.data ? parseContrasts(contrasts.data) : [];
-  const series = profiles.data ? profileSeries(profiles.data, measure, order) : [];
 
   return (
     <div className={s.page}>
-      {Number.isFinite(minN) && minN > 0 && minN < 5 && (
-        <Notice tone="info" title={`Small samples: ${minN === 1 ? "a single sample" : `as few as ${minN} samples`} per condition`}>
-          Treat these results as a description of what was measured. With so few samples per condition, p-values are weak evidence
-          either way: a real difference can easily miss significance, and an apparent one can be chance. Report every sample (the
-          dots), not only the means.
-        </Notice>
-      )}
-
-      {profilesFile && (
-        <section className={s.section} aria-labelledby="profiles-title">
-          <div className={s.sectionHead}>
-            <h2 id="profiles-title" className={s.h2}>
-              Depth profiles
-            </h2>
-            <Segmented
-              label="Profile measure"
-              size="sm"
-              value={measure}
-              onChange={setMeasure}
-              options={[
-                { value: "normalized", label: "Relative to surface" },
-                { value: "bg_subtracted", label: "Background-subtracted" },
-              ]}
-            />
-          </div>
-          <p className={s.lede}>Mean of each condition's primary stacks at every depth; the shaded band is ± one standard error.</p>
-          <div className={s.chartCard}>
-            {profiles.isPending ? <Skeleton height={300} /> : profiles.isError ? <p>{profiles.error.message}</p> : <ProfileChart series={series} measure={measure} />}
-          </div>
-        </section>
-      )}
-
-      <section className={s.section} aria-labelledby="samples-title">
-        <div className={s.sectionHead}>
-          <h2 id="samples-title" className={s.h2}>
-            Per sample
-          </h2>
-          <span className={s.key}>
-            <span className={s.keyDot} aria-hidden="true" /> sample
-            <span className={s.keyHollow} aria-hidden="true" /> extra field, not in the mean
-            <span className={s.keyBar} aria-hidden="true" /> condition mean
-          </span>
-        </div>
-        {strips.length === 0 ? (
-          <p className={s.lede}>The per-sample table has none of the measures this summary charts; see the Tables tab.</p>
-        ) : (
-          <div className={s.grid}>
-            {strips.map((st) => (
-              <StripPlot key={st.metric.column} metric={st.metric} groups={st.groups} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {contrastsFile && (
-        <section className={s.section} aria-labelledby="tests-title">
-          <h2 id="tests-title" className={s.h2}>
-            Comparison between conditions
-          </h2>
-          {contrasts.isPending ? (
-            <Skeleton height={120} />
-          ) : tests.length === 0 ? (
-            <p className={s.lede}>
-              {nGroups === 2
-                ? "No test could be run (each condition needs at least two samples with a value)."
-                : `Tests are run when an experiment has exactly two conditions; this one has ${nGroups}. Compare the conditions from the per-sample values above.`}
-            </p>
-          ) : (
-            <ContrastsTable tests={tests} metrics={metrics} />
-          )}
-        </section>
-      )}
+      <SmallSamplesNotice minN={minN} />
+      {profilesFile && <ProfilesSection profiles={profiles} measure={measure} onMeasure={setMeasure} order={order} />}
+      <PerSampleSection strips={strips} />
+      {contrastsFile && <ComparisonSection contrasts={contrasts} metrics={metrics} nGroups={nGroups} />}
     </div>
+  );
+}
+
+function NoSummary({ tool, spec, onShowTables }: { tool: Tool | null; spec: SummarySpec | null; onShowTables: () => void }) {
+  return (
+    <EmptyState
+      title="No summary for this folder"
+      action={
+        <Button variant="secondary" onClick={onShowTables}>
+          Show the tables
+        </Button>
+      }
+    >
+      {tool
+        ? `The per-sample table (${spec?.perSample}) is missing, so there is nothing to chart. Its other tables and figures are still here.`
+        : "This folder was not written by a FluoroStats analysis the summary knows. Its tables and figures are still here."}
+    </EmptyState>
+  );
+}
+
+function SmallSamplesNotice({ minN }: { minN: number }) {
+  if (!(Number.isFinite(minN) && minN > 0 && minN < 5)) return null;
+  return (
+    <Notice tone="info" title={`Small samples: ${minN === 1 ? "a single sample" : `as few as ${minN} samples`} per condition`}>
+      Treat these results as a description of what was measured. With so few samples per condition, p-values are weak evidence either
+      way: a real difference can easily miss significance, and an apparent one can be chance. Report every sample (the dots), not only
+      the means.
+    </Notice>
+  );
+}
+
+interface ProfilesSectionProps {
+  profiles: ReturnType<typeof useTable>;
+  measure: ProfileMeasure;
+  onMeasure: (measure: ProfileMeasure) => void;
+  order: string[];
+}
+
+function ProfilesSection({ profiles, measure, onMeasure, order }: ProfilesSectionProps) {
+  const series = profiles.data ? profileSeries(profiles.data, measure, order) : [];
+  return (
+    <section className={s.section} aria-labelledby="profiles-title">
+      <div className={s.sectionHead}>
+        <h2 id="profiles-title" className={s.h2}>
+          Depth profiles
+        </h2>
+        <Segmented
+          label="Profile measure"
+          size="sm"
+          value={measure}
+          onChange={onMeasure}
+          options={[
+            { value: "normalized", label: "Relative to surface" },
+            { value: "bg_subtracted", label: "Background-subtracted" },
+          ]}
+        />
+      </div>
+      <p className={s.lede}>Mean of each condition's primary stacks at every depth; the shaded band is ± one standard error.</p>
+      <div className={s.chartCard}>
+        {profiles.isPending ? <Skeleton height={300} /> : profiles.isError ? <p>{profiles.error.message}</p> : <ProfileChart series={series} measure={measure} />}
+      </div>
+    </section>
+  );
+}
+
+function PerSampleSection({ strips }: { strips: { metric: MetricSpec; groups: StripGroup[] }[] }) {
+  return (
+    <section className={s.section} aria-labelledby="samples-title">
+      <div className={s.sectionHead}>
+        <h2 id="samples-title" className={s.h2}>
+          Per sample
+        </h2>
+        <span className={s.key}>
+          <span className={s.keyDot} aria-hidden="true" /> sample
+          <span className={s.keyHollow} aria-hidden="true" /> extra field, not in the mean
+          <span className={s.keyBar} aria-hidden="true" /> condition mean
+        </span>
+      </div>
+      {strips.length === 0 ? (
+        <p className={s.lede}>The per-sample table has none of the measures this summary charts; see the Tables tab.</p>
+      ) : (
+        <div className={s.grid}>
+          {strips.map((st) => (
+            <StripPlot key={st.metric.column} metric={st.metric} groups={st.groups} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ComparisonSection({ contrasts, metrics, nGroups }: { contrasts: ReturnType<typeof useTable>; metrics: MetricSpec[]; nGroups: number }) {
+  const tests = contrasts.data ? parseContrasts(contrasts.data) : [];
+  return (
+    <section className={s.section} aria-labelledby="tests-title">
+      <h2 id="tests-title" className={s.h2}>
+        Comparison between conditions
+      </h2>
+      {contrasts.isPending ? (
+        <Skeleton height={120} />
+      ) : tests.length === 0 ? (
+        <p className={s.lede}>
+          {nGroups === 2
+            ? "No test could be run (each condition needs at least two samples with a value)."
+            : `Tests are run when an experiment has exactly two conditions; this one has ${nGroups}. Compare the conditions from the per-sample values above.`}
+        </p>
+      ) : (
+        <ContrastsTable tests={tests} metrics={metrics} />
+      )}
+    </section>
   );
 }
