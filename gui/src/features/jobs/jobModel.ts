@@ -42,10 +42,6 @@ export function kindLabel(kind: string | null | undefined, catalog?: Titles): st
   return kind in KIND ? KIND[kind as JobKind] : kind;
 }
 
-/** The record's name: the title plus the command that ran ("Find rounded structures (fluorostats domains)"). */
-export const kindRecordLabel = (kind: string | null | undefined, catalog?: Titles): string =>
-  kind ? `${kindLabel(kind, catalog)} (fluorostats ${kind})` : kindLabel(kind, catalog);
-
 /** Done stacks clamped to the total (the server's count may overshoot). */
 export function progress(job: Pick<Job, "done" | "total">): { done: number; total: number | null; fraction: number | null } {
   const total = job.total && job.total > 0 ? job.total : null;

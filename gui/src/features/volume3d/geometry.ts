@@ -17,12 +17,6 @@ export function worldScale(extentUm: Vec3): number {
   return longest > 0 ? 1 / longest : 1;
 }
 
-/** The box size in world units: true proportions, longest side 1. */
-export function worldSize(extentUm: Vec3): Vec3 {
-  const k = worldScale(extentUm);
-  return [extentUm[0] * k, extentUm[1] * k, extentUm[2] * k];
-}
-
 /** A round tick step (1, 2 or 5 × 10^n) giving at most ``maxTicks`` intervals over ``length``. */
 export function niceStep(length: number, maxTicks: number): number {
   if (!(length > 0) || maxTicks < 1) return 0;

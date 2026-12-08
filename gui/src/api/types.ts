@@ -50,11 +50,6 @@ export interface Histogram {
   display_max: number;
 }
 
-export interface Profile {
-  depth_um: number[];
-  mean: number[];
-}
-
 export interface VolumeData {
   data: Uint8Array; // Z, Y, X order
   shape: [number, number, number];
