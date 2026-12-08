@@ -5,3 +5,4 @@ export { Field, NumberInput, Slider, Select, Switch, Segmented, TextInput } from
 export { PanelHeader, Section, Tabs, Stat } from "./Layout";
 export { SettingsForm, defaultValues, type SettingValues } from "./SettingsForm";
 export { usePopoverPosition, usePopoverDismissal } from "./usePopover";
+export { ProgressLine } from "./ProgressLine";

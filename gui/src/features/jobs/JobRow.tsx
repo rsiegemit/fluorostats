@@ -1,8 +1,7 @@
-import { Badge, Button } from "@/components";
+import { Badge, Button, ProgressLine } from "@/components";
 import type { Job } from "@/api/types";
-import { durationText, fmtWhen, isActive, progress, progressText, statusLabel, statusTone } from "./jobModel";
+import { durationText, fmtWhen, isActive, progress, progressText, remainingText, statusLabel, statusTone } from "./jobModel";
 import { useKindLabel } from "@/lib/kindLabel";
-import { ProgressLine } from "./ProgressLine";
 import s from "./JobsIndicator.module.css";
 
 /** One job in the popover: what it is, its state and what can be done with it. */
@@ -24,6 +23,7 @@ export function JobRow({
   const p = progress(job);
   const duration = durationText(job, now);
   const detail = active ? progressText(job) : fmtWhen(job.finished ?? job.created);
+  const eta = remainingText(job, now);
   return (
     <li className={s.item}>
       <div className={s.itemTop}>
@@ -36,6 +36,7 @@ export function JobRow({
         <span>{kindLabel(job.kind)}</span>
         {detail && <span>{detail}</span>}
         {duration && <span className={s.num}>{duration}</span>}
+        {eta && <span>{eta}</span>}
       </div>
       {job.status === "running" && (
         <ProgressLine fraction={p.fraction} label={`${job.label}: ${progressText(job)}`} className={s.itemBar} />

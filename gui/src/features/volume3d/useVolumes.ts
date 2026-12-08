@@ -1,15 +1,39 @@
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { Mesh, VolumeData } from "@/api/types";
 
+/** Bytes arrived across downloads in flight, re-rendering at most once per whole percent. */
+function useByteProgress() {
+  const [bytes, setBytes] = useState<Record<string, { loaded: number; total: number | null }>>({});
+  const track = useCallback(
+    (key: string) => (loaded: number, total: number | null) =>
+      setBytes((b) => {
+        const was = b[key];
+        const step = total ? Math.floor((100 * loaded) / total) : loaded;
+        const wasStep = was && total ? Math.floor((100 * was.loaded) / total) : was?.loaded;
+        return step === wasStep ? b : { ...b, [key]: { loaded, total } };
+      }),
+    [],
+  );
+  /** The share of `keys`' bytes that has arrived; null until every one has reported its size. */
+  const fractionOf = (keys: string[]): number | null => {
+    const now = keys.map((k) => bytes[k]);
+    if (!now.length || now.some((b) => !b || b.total === null)) return null;
+    return now.reduce((n, b) => n + b!.loaded, 0) / now.reduce((n, b) => n + b!.total!, 0);
+  };
+  return { fractionOf, track };
+}
+
 /** The drawn channels' volumes at ``maxDim``. While a new quality level streams
     in, the previous level of the same stack and channel stays on screen. */
 export function useVolumes(path: string, channels: number[], maxDim: number) {
+  const { fractionOf, track } = useByteProgress();
+  const keyOf = (ch: number) => `${path}|${ch}|${maxDim}`;
   const results = useQueries({
     queries: channels.map((ch) => ({
       queryKey: ["volume3d", path, ch, maxDim] as const,
-      queryFn: () => api.volume(path, ch, maxDim),
+      queryFn: () => api.volume(path, ch, maxDim, track(keyOf(ch))),
       staleTime: Infinity,
       gcTime: 15_000, // volumes are large: keep only what is on screen for long
       placeholderData: (prev: VolumeData | undefined, prevQuery?: { queryKey: readonly unknown[] }) =>
@@ -22,6 +46,8 @@ export function useVolumes(path: string, channels: number[], maxDim: number) {
     volumes: ready ? (data as VolumeData[]) : null,
     /** Channels still arriving (first load or a new quality level). */
     pending: results.filter((r) => r.isFetching).length,
+    /** How much of what is arriving has arrived (0–1), or null when the size is unknown. */
+    fraction: results.some((r) => r.isFetching) ? fractionOf(channels.map(keyOf)) : null,
     error: results.find((r) => r.error)?.error ?? null,
     retry: () => results.forEach((r) => r.error && r.refetch()),
   };

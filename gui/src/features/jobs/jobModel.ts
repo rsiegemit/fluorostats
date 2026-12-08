@@ -3,6 +3,7 @@
 // event stream into job state.
 
 import type { Job, JobStatus } from "@/api/types";
+import { fmtRemaining, projectRemaining } from "@/lib/eta";
 import type { Tone } from "@/components";
 import { fmtDuration, isFiniteNumber } from "@/lib/format";
 
@@ -46,6 +47,14 @@ export function progressText(job: Pick<Job, "done" | "total" | "status">): strin
 export function durationSeconds(job: Pick<Job, "started" | "finished">, nowSeconds: number): number | null {
   if (job.started === null) return null;
   return Math.max(0, (job.finished ?? nowSeconds) - job.started);
+}
+
+/** "about 4 min left" for a running job, projected from its stacks so far; "" until one is done. */
+export function remainingText(job: Pick<Job, "status" | "started" | "done" | "total">, nowSeconds: number): string {
+  if (job.status !== "running" || job.started === null) return "";
+  const { done, total } = progress(job);
+  const left = projectRemaining(done, total, nowSeconds - job.started);
+  return left === null ? "" : fmtRemaining(left);
 }
 
 export const durationText = (job: Pick<Job, "started" | "finished">, nowSeconds: number) => {

@@ -156,12 +156,3 @@ export function writeRecent(storage: Pick<Storage, "setItem"> | undefined, list:
     /* storage full or blocked: the list just is not remembered */
   }
 }
-
-/** `window.localStorage`, or undefined where reading it throws (blocked storage). */
-export function safeLocalStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}

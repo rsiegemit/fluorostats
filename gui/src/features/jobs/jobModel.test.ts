@@ -1,5 +1,6 @@
 import type { Job, JobStatus } from "@/api/types";
 import {
+  remainingText,
   durationSeconds,
   emptyStream,
   failureAdvice,
@@ -180,5 +181,17 @@ describe("failure advice", () => {
     expect(failureAdvice({ status: "failed", error: "boom" })).toMatch(/last lines of the log/);
     expect(failureAdvice({ status: "cancelled", error: null })).toMatch(/You cancelled/);
     expect(failureAdvice({ status: "interrupted", error: null })).toMatch(/closed while this ran/);
+  });
+});
+
+describe("remainingText", () => {
+  const job = { status: "running" as const, started: 1000, done: 3, total: 15 };
+  it("projects the stacks so far onto the rest", () => {
+    expect(remainingText(job, 1060)).toBe("about 4 min left");
+  });
+  it("is empty before a stack is done, when not running, or not started", () => {
+    expect(remainingText({ ...job, done: 0 }, 1060)).toBe("");
+    expect(remainingText({ ...job, status: "queued" }, 1060)).toBe("");
+    expect(remainingText({ ...job, started: null }, 1060)).toBe("");
   });
 });

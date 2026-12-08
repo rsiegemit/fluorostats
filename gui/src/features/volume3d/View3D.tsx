@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from "react";
-import { Button, Notice } from "@/components";
+import { Button, Notice, ProgressLine } from "@/components";
 import type { ChannelDisplay, Overlay } from "@/app/store";
 import type { StackMeta } from "@/api/types";
 import { ControlsPanel, type Settings } from "./ControlsPanel";
@@ -51,11 +51,14 @@ function VolumeCanvas({ wrap, canvas, labels, generation, name, onReset }: Canva
 }
 
 /** The thin progress line while volumes stream in. */
-function LoadingNote({ pending, reloading }: { pending: number; reloading: boolean }) {
+function LoadingNote({ pending, reloading, fraction }: { pending: number; reloading: boolean; fraction: number | null }) {
+  const what = reloading ? "Loading the new quality level" : pending > 1 ? `Loading ${pending} channels` : "Loading the volume";
   return (
     <div className={s.loading} role="status">
-      <div className={s.loadingLine} />
-      <span className={s.loadingText}>{reloading ? "Loading the new quality level…" : pending > 1 ? `Loading ${pending} channels…` : "Loading the volume…"}</span>
+      <ProgressLine fraction={fraction} label={what} className={s.loadingLine} />
+      <span className={s.loadingText}>
+        {what}… {fraction !== null && `${Math.round(fraction * 100)} %`}
+      </span>
     </div>
   );
 }
@@ -101,7 +104,7 @@ export function View3D({ meta, channels, drawn, overlay, adaptive = true }: Prop
   const slices = meta.shape[1];
   const { settings, change, panelOpen, setPanelOpen } = useViewSettings(slices);
 
-  const { volumes, pending, error, retry } = useVolumes(meta.path, drawn, QUALITY_SPEC[settings.quality].maxDim);
+  const { volumes, pending, fraction, error, retry } = useVolumes(meta.path, drawn, QUALITY_SPEC[settings.quality].maxDim);
   const showFound = !!overlay && overlay.visible;
   const mesh = useFoundMesh(showFound ? overlay.previewId : null);
   const found = useFoundStatus(showFound, mesh);
@@ -120,7 +123,7 @@ export function View3D({ meta, channels, drawn, overlay, adaptive = true }: Prop
   return (
     <div ref={root} className={s.root}>
       <VolumeCanvas wrap={gl.wrap} canvas={gl.canvas} labels={gl.labels} generation={gl.generation} name={meta.name} onReset={() => gl.view("reset")} />
-      {pending > 0 && !error && <LoadingNote pending={pending} reloading={!!volumes} />}
+      {pending > 0 && !error && <LoadingNote pending={pending} reloading={!!volumes} fraction={fraction} />}
       <VolumeNotices error={error} onRetry={retry} lost={gl.lost} onRestart={gl.restart} saveError={saveError} />
 
       <div className={s.panelDock}>

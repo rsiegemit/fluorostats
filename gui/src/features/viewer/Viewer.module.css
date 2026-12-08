@@ -22,6 +22,9 @@
   color: var(--text-3);
   font-size: var(--text-sm);
 }
+.statusBar {
+  width: min(320px, 60%);
+}
 
 /* The canvas surface */
 .stage {

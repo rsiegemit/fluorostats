@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { CircleAlert, FileStack, Microscope } from "lucide-react";
-import { EmptyState, Kbd, Spinner } from "@/components";
+import { EmptyState, Kbd } from "@/components";
 import { useMeta } from "@/api/hooks";
 import type { Axis, StackMeta } from "@/api/types";
 import { useApp, type ViewMode } from "@/app/store";
-import { readRecent, safeLocalStorage } from "@/features/jobs/paletteModel";
+import { readRecent } from "@/features/jobs/paletteModel";
+import { safeLocalStorage } from "@/lib/storage";
 import { Volume3D } from "@/features/volume3d/Volume3D";
 import { basename, dirname } from "@/lib/format";
 import { orthoLayout, sliceLayout, type Layout } from "./layout";
@@ -21,11 +22,13 @@ import { useOpenDefaults, useViewMode } from "./useStackState";
 import { useViewerKeys } from "./useViewerKeys";
 import type { View } from "./view";
 import s from "./Viewer.module.css";
+import { StackLoading, useListedSize, useReadSpeed } from "./StackLoading";
 
 /** The centre of the Explore workspace: the open stack on black. */
 export function Viewer() {
   const path = useApp((st) => st.stackPath);
   const meta = useMeta(path);
+  useReadSpeed(meta.isPending && !!path, meta.isSuccess, useListedSize(path ?? ""));
   if (!path)
     return (
       <EmptyState icon={<Microscope size={22} strokeWidth={1.75} />} title="No stack open" action={<RecentStacks />}>
@@ -33,14 +36,7 @@ export function Viewer() {
         <Kbd>↑</Kbd> <Kbd>↓</Kbd>, zoom with the scroll wheel, and drag to move around.
       </EmptyState>
     );
-  if (meta.isPending)
-    return (
-      <div className={s.status} role="status">
-        <Spinner size={18} />
-        <span>Reading {basename(path)}</span>
-        <span className={s.statusHint}>Large stacks can take several seconds the first time.</span>
-      </div>
-    );
+  if (meta.isPending) return <StackLoading path={path} />;
   if (meta.isError)
     return (
       <EmptyState icon={<CircleAlert size={22} strokeWidth={1.75} />} title={`${basename(path)} could not be opened`}>

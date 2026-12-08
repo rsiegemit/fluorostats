@@ -137,39 +137,14 @@
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
-/* Thin indeterminate line along the status row's foot while computing */
+/* The thin progress line along the status row's foot while computing */
 .progress {
   position: absolute;
   left: 0;
   right: 0;
   bottom: -1px;
   height: 2px;
-  overflow: hidden;
-}
-.progress::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 35%;
-  border-radius: 1px;
-  background: var(--accent);
-  animation: sweep 1.3s var(--ease-out) infinite;
-}
-@keyframes sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .progress::after {
-    width: 100%;
-    animation: none;
-    opacity: 0.6;
-  }
+  border-radius: 0;
 }
 
 /* Live readout: two columns of label over value, tabular, quiet */

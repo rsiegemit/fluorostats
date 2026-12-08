@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { ArrowDown } from "lucide-react";
 import clsx from "clsx";
 import type { Job } from "@/api/types";
-import { Button, Notice } from "@/components";
-import { failureAdvice, isActive, progress, progressText } from "@/features/jobs/jobModel";
-import { ProgressLine } from "@/features/jobs/ProgressLine";
+import { Button, Notice, ProgressLine } from "@/components";
+import { durationText, failureAdvice, isActive, progress, progressText, remainingText } from "@/features/jobs/jobModel";
+import { useNow } from "@/features/jobs/useNow";
 import { useJobStream } from "@/features/jobs/useJobStream";
 import s from "./JobPanels.module.css";
 
@@ -14,6 +14,8 @@ export function LivePanel({ job }: { job: Job }) {
   const stream = useJobStream(job.id, isActive(job.status));
   const current = stream.job ?? job;
   const p = progress(current);
+  const now = useNow(1000);
+  const timing = [durationText(current, now) && `${durationText(current, now)} so far`, remainingText(current, now)].filter(Boolean).join(", ");
   return (
     <div className={s.panel}>
       <div className={s.progress}>
@@ -21,6 +23,7 @@ export function LivePanel({ job }: { job: Job }) {
           <span className={s.big}>{progressText(current)}</span>
           {p.fraction !== null && <span className={s.pct}>{Math.round(p.fraction * 100)} %</span>}
         </div>
+        {current.status === "running" && timing && <p className={s.timing}>{timing}</p>}
         <ProgressLine fraction={current.status === "queued" ? null : p.fraction} active={current.status === "running"} label="Run progress" />
         <p className={s.hint}>
           {current.status === "queued"
