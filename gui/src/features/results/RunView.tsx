@@ -11,7 +11,7 @@ import { useKindLabel } from "@/features/jobs/useKindLabel";
 import { useNow } from "@/features/jobs/useNow";
 import { useApp } from "@/app/store";
 import { basename, commonFolder } from "@/lib/format";
-import { useCopy } from "./hooks";
+import { useCopy } from "@/lib/useCopy";
 import { LivePanel, StoppedPanel } from "./JobPanels";
 import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
