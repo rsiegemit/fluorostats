@@ -22,7 +22,7 @@ from ..cli import cli as _cli
 from ..manifest import DEPTH_FIELDS, DEPTH_GROUP_FIELDS, SURFACE_MODES
 from ..report import METRICS_2D
 
-ParamKind = Literal["number", "integer", "choice", "boolean", "text", "channel"]
+ParamKind = Literal["number", "integer", "choice", "boolean", "text", "channel", "windows"]
 
 
 class Param(BaseModel):
@@ -319,6 +319,10 @@ def _domains_analysis() -> Analysis:
 
 
 _DEPTH = depth_batch.DEFAULTS
+# The GUI's AUC windows (``auc_windows_um``; a "windows" setting): three rather than
+# the driver's one, so near-surface and whole-depth uptake both show. A GUI choice,
+# not the driver's default; the live preview's default too.
+GUI_AUC_WINDOWS: list[list[float] | str] = [[0, 100], [0, 200], "full"]
 
 
 def _depth_analysis() -> Analysis:
@@ -346,6 +350,15 @@ def _depth_analysis() -> Analysis:
                 choice_labels=SURFACE_LABELS,
             ),
             Param(
+                name="auc_windows_um",
+                label="Depth ranges for the area under the curve",
+                help="Ranges below the surface in µm, separated by commas, e.g. 0-100, 0-200, full; "
+                "full is each stack's whole depth.",
+                kind="windows",
+                default=GUI_AUC_WINDOWS,
+                unit="µm",
+            ),
+            Param(
                 name="n_surface",
                 label="Surface slices to normalise by",
                 help="Profiles are divided by the mean of this many top slices.",
@@ -371,6 +384,17 @@ def _depth_analysis() -> Analysis:
         manifest_fields=list(DEPTH_FIELDS),
         group_fields=list(DEPTH_GROUP_FIELDS),
     )
+
+
+# The viability ``seg`` defaults the driver leaves to `segment.binarize`.
+_BINARIZE = inspect.signature(segment.binarize).parameters
+COUNT_LABELS = {
+    "all": "All methods, with their consensus",
+    "auto": "Choose per image",
+    "cc": "Separate objects",
+    "watershed": "Split touching cells",
+    "maxima": "Brightness peaks (crowded cells)",
+}
 
 
 def _viability_analysis() -> Analysis:
@@ -405,6 +429,16 @@ def _viability_analysis() -> Analysis:
                 choice_labels=THRESHOLD_LABELS,
             ),
             Param(
+                name="count_method",
+                label="How cells are counted",
+                help="All methods reports each count and their consensus; their spread "
+                "shows when crowding makes counting uncertain.",
+                kind="choice",
+                default=viability_batch.DEFAULT_COUNT_METHOD,
+                choices=list(viability_batch.COUNT_MODES),
+                choice_labels=COUNT_LABELS,
+            ),
+            Param(
                 name="min_size",
                 label="Ignore specks smaller than",
                 help="In pixels.",
@@ -412,6 +446,28 @@ def _viability_analysis() -> Analysis:
                 default=viab.AREA_MIN_SIZE,
                 min=0,
                 unit="px",
+                advanced=True,
+            ),
+            Param(
+                name="threshold_scale",
+                label="Sensitivity",
+                help="Multiplies the automatic threshold: below 1 counts fainter cells as signal.",
+                kind="number",
+                default=_BINARIZE["threshold_scale"].default,
+                min=0.1,
+                max=3.0,
+                step=0.05,
+                advanced=True,
+            ),
+            Param(
+                name="opening",
+                label="Speck removal",
+                help="Clean-up after thresholding. Per slice keeps cells thinner than 3 slices "
+                "in the 3D coverage comparison.",
+                kind="choice",
+                default=_BINARIZE["opening"].default,
+                choices=list(segment.OPENINGS),
+                choice_labels=OPENING_LABELS,
                 advanced=True,
             ),
         ],

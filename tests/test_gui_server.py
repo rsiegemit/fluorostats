@@ -210,6 +210,29 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert surface.default == "first_slice" and surface.choices == ["first_slice", "detect"]
 
 
+def test_catalog_settings_for_depth_windows_and_viability_counting():
+    import inspect
+
+    from fluorostats import viability, viability_batch
+    from fluorostats.gui.catalog import GUI_AUC_WINDOWS, catalog
+    from fluorostats.gui.preview import DepthIn
+    from fluorostats.manifest import window_problems
+
+    by_id = {a.id: {p.name: p for p in a.params} for a in catalog()}
+    windows = by_id["depth"]["auc_windows_um"]
+    # one default for the Experiment form and the live preview, and a valid one
+    assert windows.kind == "windows" and windows.default == GUI_AUC_WINDOWS
+    assert DepthIn(path="x").windows == GUI_AUC_WINDOWS and window_problems(GUI_AUC_WINDOWS) == []
+    via = by_id["viability"]
+    assert via["count_method"].default == viability_batch.DEFAULT_COUNT_METHOD == "all"
+    assert via["count_method"].choices == list(viability_batch.COUNT_MODES)
+    # the seg defaults the driver uses when a manifest leaves them out (viability._mask's)
+    used = inspect.signature(viability._mask).parameters
+    for name in ("threshold_scale", "opening"):
+        assert via[name].default == used[name].default and via[name].advanced
+    assert set(viability_batch._SEG_FIELDS) <= set(via)
+
+
 def test_spa_serves_built_interface_and_not_built_page(env, tmp_path):
     c, static = env["client"], env["settings"].static_dir
     assert "not built" in c.get("/").text

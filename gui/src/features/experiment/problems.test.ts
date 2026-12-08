@@ -54,6 +54,13 @@ describe("mapProblem", () => {
     expect(mapProblem("channel must be an integer", d)).toEqual({ text: "channel must be an integer", conditionId: null, conditionIds: [], stackIds: [], blank: false });
     expect(mapProblem("group 'Z': color 'q' is not a matplotlib colour", d)).toMatchObject({ conditionId: null, text: "Color 'q' is not a matplotlib colour" });
   });
+
+  it("says a depth-range problem in words", () => {
+    expect(mapProblem("AUC window 0_100um is given more than once; each window must be distinct", d)).toMatchObject({
+      text: "The depth range 0–100 µm is given more than once.",
+      conditionId: null,
+    });
+  });
 });
 
 describe("localProblems", () => {
