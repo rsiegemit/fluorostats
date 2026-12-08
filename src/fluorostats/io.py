@@ -198,7 +198,7 @@ def supported_formats() -> dict[str, str]:
             io_vendors.require(fmt.package, fmt.extra)
             formats[ext] = fmt.description
         except ImportError:
-            formats[ext] = f"{fmt.description} (requires: pip install {fmt.package})"
+            formats[ext] = f"{fmt.description} (requires: {io_vendors.install_hint(fmt.package)})"
     return formats
 
 

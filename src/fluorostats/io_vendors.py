@@ -29,6 +29,11 @@ from .io_canonical import canonicalize_volume, squeeze_singleton_dims
 READER_EXTRAS = {"oiffile": "olympus", "czifile": "zeiss", "nd2": "nikon", "readlif": "leica"}
 
 
+def install_hint(package: str) -> str:
+    """The command that installs an optional reader package."""
+    return f"pip install {package}"
+
+
 def require(package: str, extra: str | None) -> ModuleType:
     """Import a package or raise an ImportError naming the pip extra that installs it."""
     try:
@@ -36,7 +41,7 @@ def require(package: str, extra: str | None) -> ModuleType:
     except ImportError:
         raise ImportError(
             f"Reading this format requires the '{package}' package.\n"
-            f"Install it with: pip install {package}\n"
+            f"Install it with: {install_hint(package)}\n"
             f'(or, from a fluorostats checkout: pip install -e ".[{extra}]")'
         ) from None
 

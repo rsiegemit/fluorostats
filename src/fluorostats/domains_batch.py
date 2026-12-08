@@ -45,7 +45,8 @@ Outputs: ``domains_per_stack.csv``, ``domains_per_domain.csv``,
 ``domains_depth_partition.csv``, ``domains_group_summary.csv`` (mean and SEM of
 primary stacks), ``contrasts.csv`` (two-sided Mann-Whitney on the
 `CONTRAST_METRICS`, BH-FDR across them; header only unless exactly two groups),
-``figures/`` (when ``figures``) and, last, ``run_config.json``. Counts and
+``figures/`` (when ``figures``) and, last, ``run_config.json`` (its
+``figure_labels`` maps each figure file stem, `report.safe_name`, to its stack label). Counts and
 densities are per *usable* volume (`domains.segment_domains`), which differs
 between stacks.
 """
@@ -294,7 +295,10 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
             "resolved": m,
             "files_read": _files_read(m, out),
             # the first stack's channel names, so a record can name the channel it measured
-            "channel_names": channel_names,        },
+            "channel_names": channel_names,
+            # figures/<stem>_qc.png and _3d.png: the stack label each stem was made from
+            "figure_labels": {report.safe_name(label): label for label, _ in figs},
+        },
         tool="domains",
     )
     print(f"\nOutputs written to {out}/")

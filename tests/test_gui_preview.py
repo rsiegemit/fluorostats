@@ -11,7 +11,8 @@ pytest.importorskip("fastapi")
 
 
 from fluorostats import domains_batch  # noqa: E402
-from fluorostats.gui.preview import clean  # noqa: E402
+from fluorostats.depth import FIT_R2_THRESHOLD, window_title  # noqa: E402
+from fluorostats.gui.preview import DomainsIn, Quant3DIn, clean  # noqa: E402
 from gui_data import SHAPE, png_array, served  # noqa: E402
 
 
@@ -80,6 +81,17 @@ def test_depth_preview(env):
     assert any("reaches past" in w for w in out["warnings"])  # the 0-200 µm window
     plain = c.post("/api/preview/depth", json={"path": p["b1"]}).json()
     assert plain["surface"]["surface_offset_um"] is None
+    assert plain["r2_threshold"] == FIT_R2_THRESHOLD
+    assert (
+        [w["label"] for w in plain["windows"]]
+        == list(plain["auc"])
+        == [
+            "0_100um",
+            "0_200um",
+            "full",
+        ]
+    )
+    assert plain["windows"][0]["title"] == window_title((0.0, 100.0))
     bad = c.post(
         "/api/preview/depth", json={"path": p["b1"], "surface": "detect", "reducer": "median"}
     )
@@ -175,3 +187,10 @@ def test_clean_makes_json_safe():
         4: "x",
     }
     assert clean(data) == {"a": None, "b": [3, True], "c": [1.5, None], "4": "x"}
+
+
+def test_preview_defaults_are_the_batch_defaults():
+    q = Quant3DIn(path="x")
+    assert (q.threshold, q.threshold_scale, q.min_size, q.opening) == ("otsu", 0.9, 64, "ball")
+    d = DomainsIn(path="x")
+    assert (d.surface, d.downsample_xy, d.large_diameter_um) == ("detect", 2, 50.0)
