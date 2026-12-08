@@ -19,7 +19,7 @@ from .. import viability as viab
 from .. import viability_batch
 from ..cli import QUANT3D_TESTED
 from ..cli import cli as _cli
-from ..manifest import SURFACE_MODES
+from ..manifest import DEPTH_FIELDS, DEPTH_GROUP_FIELDS, SURFACE_MODES
 from ..report import METRICS_2D
 
 ParamKind = Literal["number", "integer", "choice", "boolean", "text", "channel"]
@@ -51,6 +51,8 @@ class Analysis(BaseModel):
     uses_blank: bool = False  # the run takes a blank (no-dye) stack per condition
     previewable: bool = False  # /api/preview/<id> runs it live on one stack
     tested_metrics: list[str] = []  # the per-stack metrics the run compares between conditions
+    manifest_fields: list[str] = []  # the top-level keys its batch manifest accepts
+    group_fields: list[str] = []  # the keys each manifest group accepts
 
 
 THRESHOLD_LABELS = {
@@ -311,6 +313,8 @@ def _domains_analysis() -> Analysis:
         uses_blank=True,
         previewable=True,
         tested_metrics=list(domains_batch.CONTRAST_METRICS),
+        manifest_fields=list(domains_batch.FIELDS),
+        group_fields=list(domains_batch.GROUP_FIELDS),
     )
 
 
@@ -364,6 +368,8 @@ def _depth_analysis() -> Analysis:
         uses_blank=True,
         previewable=True,
         tested_metrics=list(depth_contrasts.CONTRAST_METRICS),
+        manifest_fields=list(DEPTH_FIELDS),
+        group_fields=list(DEPTH_GROUP_FIELDS),
     )
 
 
@@ -410,6 +416,8 @@ def _viability_analysis() -> Analysis:
             ),
         ],
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
+        manifest_fields=list(viability_batch.FIELDS),
+        group_fields=list(viability_batch.GROUP_FIELDS),
     )
 
 

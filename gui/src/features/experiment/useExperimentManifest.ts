@@ -26,8 +26,8 @@ export function useExperimentManifest({ manifestKind, analysis, settings, draft,
   const colors = useMemo(() => seriesHex(), []);
 
   const manifest = useMemo(
-    () => (manifestKind ? buildManifest({ kind: manifestKind, draft, settings, title, colors, extras }) : null),
-    [manifestKind, draft, settings, title, colors, extras],
+    () => (manifestKind && analysis ? buildManifest({ kind: manifestKind, analysis, draft, settings, title, colors, extras }) : null),
+    [manifestKind, analysis, draft, settings, title, colors, extras],
   );
   const local = useMemo(() => (manifestKind ? localProblems(draft) : []), [manifestKind, draft]);
   const validation = useValidation(manifestKind, manifest, local);

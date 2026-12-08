@@ -128,8 +128,8 @@ MIP_COLUMNS = {
 # Viability runs analyse every stack; there is no auxiliary stack role.
 _ROLES = ("primary",)
 # Every field a manifest, group, stack and seg block may have (anything else is refused).
-_FIELDS = ("title", "live_channel", "dead_channel", "seg", "count_method", "output_dir", "groups")
-_GROUP_FIELDS = ("name", "stacks")
+FIELDS = ("title", "live_channel", "dead_channel", "seg", "count_method", "output_dir", "groups")
+GROUP_FIELDS = ("name", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 _SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
 # The metrics of the two-group contrast (console and contrasts.csv).
@@ -160,7 +160,7 @@ def load_manifest(path: Path) -> dict:
 
 def _validate(m: dict) -> None:
     """Check a viability manifest before any image is loaded; raise listing every problem."""
-    problems = unknown_keys("manifest", m, _FIELDS) + not_strings(m, ("title", "output_dir"))
+    problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
     for key in ("live_channel", "dead_channel"):
         v = m[key]
         if v is not None and (not is_int(v) or v < 0):
@@ -172,7 +172,7 @@ def _validate(m: dict) -> None:
         problems.append(f"count_method must be one of {methods}, got {m['count_method']!r}")
     problems += _check_seg(m["seg"])
     problems += check_groups(
-        m["groups"], roles=_ROLES, group_keys=_GROUP_FIELDS, stack_keys=_STACK_FIELDS
+        m["groups"], roles=_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
     )
     if problems:
         raise ValueError("invalid viability manifest:\n  - " + "\n  - ".join(problems))

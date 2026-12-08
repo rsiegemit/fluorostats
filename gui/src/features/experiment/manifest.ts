@@ -1,9 +1,11 @@
 // Experiment draft ⇄ batch manifest, per analysis. The server refuses unknown
-// keys, so each analysis writes exactly the keys its driver reads.
+// keys, so each analysis writes exactly the keys its driver reads: which keys a
+// manifest and its groups accept comes from the catalog (the drivers' own lists),
+// what the interface writes for each analysis from the registry (lib/analyses).
 
-import type { AnalysisId, Manifest, ManifestGroup } from "@/api/types";
+import type { Analysis, AnalysisId, Manifest, ManifestGroup } from "@/api/types";
 import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
-import { ANALYSES, DOMAIN_PARAMS } from "@/lib/analyses";
+import { ANALYSES } from "@/lib/analyses";
 import { SERIES_COUNT } from "@/lib/color";
 
 export type ManifestKind = "domains" | "depth" | "viability";
@@ -15,24 +17,8 @@ export const isManifestKind = (k: AnalysisId): k is ManifestKind => (MANIFEST_KI
 /** Whether an analysis's stacks take a role, so extra fields stay out of the means. */
 export const usesExtras = (k: AnalysisId) => ANALYSES[k].extras;
 
-/** Values the GUI does not show but each manifest carries. */
-const FIXED: Record<ManifestKind, Record<string, unknown>> = {
-  domains: { downsample_xy: 2, large_diameter_um: 50, figures: true },
-  depth: { auc_windows_um: [[0, 100], [0, 200], "full"], signal_label: "Signal" },
-  viability: { count_method: "all" },
-};
-
-/** Keys built from the settings form (never carried over from a loaded file). */
-const FROM_SETTINGS: Record<ManifestKind, string[]> = {
-  domains: ["channel", "surface", "params"],
-  depth: ["channel", "surface", "n_surface", "reducer"],
-  viability: ["live_channel", "dead_channel", "seg"],
-};
-
 type Settings = Record<string, unknown>;
 
-const defined = <T extends Record<string, unknown>>(o: T): T =>
-  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 const isObject = (v: unknown): v is Settings => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** The manifest keys of the settings (the registry's `manifest`); a loaded file's other domain `params` are kept. */
@@ -41,21 +27,21 @@ function settingsPart(kind: ManifestKind, s: Settings, extras: Record<string, un
   return isObject(part.params) && isObject(extras.params) ? { ...part, params: { ...extras.params, ...part.params } } : part;
 }
 
-function group(kind: ManifestKind, c: Condition, colorHex: string): ManifestGroup {
+/** One condition as a manifest group, with only the group keys its driver accepts. */
+function group(kind: ManifestKind, fields: readonly string[], c: Condition, colorHex: string): ManifestGroup {
   const stacks = c.stacks.map((st: DraftStack) =>
-    kind === "viability"
-      ? { label: stackLabel(c, st), path: st.path }
-      : { label: stackLabel(c, st), path: st.path, role: st.role },
+    ANALYSES[kind].extras ? { label: stackLabel(c, st), path: st.path, role: st.role } : { label: stackLabel(c, st), path: st.path },
   );
-  if (kind === "viability") return { name: c.name, stacks };
-  const g: ManifestGroup = { name: c.name, color: colorHex, stacks };
-  if (c.blanks.length === 1) g.background = c.blanks[0];
-  else if (c.blanks.length > 1) g.background = [...c.blanks];
+  const g: ManifestGroup = { name: c.name, stacks };
+  if (fields.includes("color")) g.color = colorHex;
+  if (fields.includes("background") && c.blanks.length) g.background = c.blanks.length === 1 ? c.blanks[0] : [...c.blanks];
   return g;
 }
 
 export interface BuildInput {
   kind: ManifestKind;
+  /** The analysis's catalog entry (its accepted group keys). */
+  analysis: Analysis;
   draft: Draft;
   settings: Settings;
   title: string;
@@ -66,34 +52,34 @@ export interface BuildInput {
 }
 
 /** The manifest the batch driver reads for this draft. */
-export function buildManifest({ kind, draft, settings, title, colors, extras = {} }: BuildInput): Manifest {
-  const keep = Object.fromEntries(
-    Object.entries(extras).filter(([k]) => k !== "groups" && k !== "title" && !FROM_SETTINGS[kind].includes(k)),
-  );
+export function buildManifest({ kind, analysis, draft, settings, title, colors, extras = {} }: BuildInput): Manifest {
+  const fromSettings = ANALYSES[kind].manifestKeys ?? [];
+  const keep = Object.fromEntries(Object.entries(extras).filter(([k]) => k !== "groups" && k !== "title" && !fromSettings.includes(k)));
   return {
     title,
-    ...FIXED[kind],
+    ...ANALYSES[kind].manifestFixed,
     ...keep,
     ...settingsPart(kind, settings, extras),
-    groups: draft.conditions.map((c) => group(kind, c, colors[c.color % colors.length] ?? "#a2abb5")),
+    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, colors[c.color % colors.length] ?? "#a2abb5")),
   };
 }
 
-/** Keys only one batch driver reads. */
-const ONLY: Record<ManifestKind, string[]> = {
-  depth: ["auc_windows_um", "signal_label", "n_surface", "reducer", "fit_offset", "fit_r2_threshold", "parametric"],
-  domains: ["params", "downsample_xy", "large_diameter_um", "figures"],
-  viability: ["live_channel", "dead_channel", "seg", "count_method"],
-};
+/** Per manifest analysis, the keys only its driver accepts (from the catalog). */
+function ownKeys(analyses: readonly Analysis[]): Record<ManifestKind, string[]> {
+  const fields = (k: ManifestKind) => analyses.find((a) => a.id === k)?.manifest_fields ?? [];
+  const own = (k: ManifestKind) => fields(k).filter((f) => MANIFEST_KINDS.every((o) => o === k || !fields(o).includes(f)));
+  return { domains: own("domains"), depth: own("depth"), viability: own("viability") };
+}
 
 /**
  * Which analysis a manifest belongs to, from the keys only that analysis reads;
  * null when its keys do not say (e.g. only groups), so the caller must ask the
  * server or the user rather than guess.
  */
-export function detectKind(m: Manifest): ManifestKind | null {
+export function detectKind(m: Manifest, analyses: readonly Analysis[]): ManifestKind | null {
   const has = (k: string) => k in m;
-  const found = MANIFEST_KINDS.filter((kind) => ONLY[kind].some(has));
+  const only = ownKeys(analyses);
+  const found = MANIFEST_KINDS.filter((kind) => only[kind].some(has));
   if (found.length === 1) return found[0]!;
   if (found.length > 1) return null;
   // Domains read channel and surface; a depth manifest that sets them also sets one of its own keys.
@@ -107,8 +93,12 @@ export type KindResolution = { kind: ManifestKind } | { choices: ManifestKind[] 
  * The analysis of a manifest: from its keys when they say, else the one kind the
  * server accepts it as, else the kinds the user must choose between.
  */
-export async function resolveKind(m: Manifest, validate: (kind: ManifestKind, m: Manifest) => Promise<{ ok: boolean }>): Promise<KindResolution> {
-  const known = detectKind(m);
+export async function resolveKind(
+  m: Manifest,
+  analyses: readonly Analysis[],
+  validate: (kind: ManifestKind, m: Manifest) => Promise<{ ok: boolean }>,
+): Promise<KindResolution> {
+  const known = detectKind(m, analyses);
   if (known) return { kind: known };
   const checks = await Promise.all(MANIFEST_KINDS.map((k) => validate(k, m).then((r) => r.ok, () => false)));
   const valid = MANIFEST_KINDS.filter((_, i) => checks[i]);
@@ -127,18 +117,7 @@ export interface Loaded {
 /** A saved manifest back into a draft and its settings. Labels equal to the
     default "<condition> <stem>" stay default so renaming a condition updates them. */
 export function loadManifest(m: Manifest, folder: string | null, kind: ManifestKind): Loaded {
-  const settings: Settings = {};
-  if (kind === "viability") {
-    const seg = (m.seg ?? {}) as Settings;
-    Object.assign(settings, defined({ live_channel: m.live_channel, dead_channel: m.dead_channel, method: seg.method, min_size: seg.min_size }));
-  } else {
-    Object.assign(settings, defined({ channel: m.channel, surface: m.surface }));
-    if (kind === "depth") Object.assign(settings, defined({ n_surface: m.n_surface, reducer: m.reducer }));
-    if (kind === "domains") {
-      const p = (m.params ?? {}) as Settings;
-      for (const k of DOMAIN_PARAMS) if (p[k] !== undefined) settings[k] = p[k];
-    }
-  }
+  const settings: Settings = ANALYSES[kind].loadSettings?.(m) ?? {};
   const extras = Object.fromEntries(Object.entries(m).filter(([k]) => k !== "groups" && k !== "title"));
   const conditions: Condition[] = (m.groups ?? []).map((g, i) => {
     const c: Condition = {

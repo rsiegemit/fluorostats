@@ -28,12 +28,16 @@ export interface AnalysisUi {
   readout: readonly string[];
   /** Settings → the preview request's fields besides path and blank (src/fluorostats/gui/preview.py models). */
   previewBody?: (s: Settings) => Settings;
-  /** Settings the server would refuse, in words that say how to fix them. */
-  problems?: (s: Settings) => string[];
   /** What a preview overlay shows, from its request body and the analysis's settings form. */
   overlay?: (body: Settings, params: readonly Param[]) => string;
   /** Settings → the keys its batch manifest carries (manifest analyses). */
   manifest?: (s: Settings) => Settings;
+  /** The manifest keys `manifest` writes, which a loaded file's values never override. */
+  manifestKeys?: readonly string[];
+  /** A loaded manifest → the settings form's values (the inverse of `manifest`). */
+  loadSettings?: (m: Settings) => Settings;
+  /** Manifest values the interface chooses but does not show (not the driver's defaults). */
+  manifestFixed?: Settings;
   /** The manifest's stacks take a role, so extra fields can be kept out of the means. */
   extras: boolean;
   /** The Methods sentences, from a run record (lib/methods.ts). */
@@ -72,10 +76,9 @@ function signalOverlay(body: Settings, params: readonly Param[]): string {
   return rule ? `Segmented signal (${rule})` : "Segmented signal";
 }
 
-const depthProblems = (s: Settings) =>
-  s.surface === "detect" && s.reducer !== undefined && s.reducer !== "mean"
-    ? ["Automatic surface detection works with the mean slice average only. Set Slice average to mean, or Gel surface to First slice."]
-    : [];
+/** The values a loaded manifest sets, of the named keys. */
+const present = (m: Settings, names: readonly string[]): Settings =>
+  Object.fromEntries(names.filter((n) => m[n] !== undefined).map((n) => [n, m[n]]));
 
 const QUANT3D_BODY = ["channel", "threshold", "threshold_scale", "min_size", "sigma", "bg_radius", "opening", "prune", "min_branch_length"];
 
@@ -93,6 +96,8 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     previewBody: domainsSettings,
     overlay: domainsOverlay,
     manifest: domainsSettings,
+    manifestKeys: ["channel", "surface", "params"],
+    loadSettings: (m) => ({ ...present(m, ["channel", "surface"]), ...present(isObj(m.params) ? m.params : {}, DOMAIN_PARAMS) }),
     extras: true,
     methods: domainsSentences,
   },
@@ -100,8 +105,11 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     summary: { perSample: "auc_per_stack.csv", groupColumn: "group", labelColumn: "stack", metrics: ["auc_normalized", "lambda_um"], profiles: "group_depth_summary.csv" },
     readout: ["lambda_um", "auc_normalized"],
     previewBody: depthSettings,
-    problems: depthProblems,
     manifest: depthSettings,
+    manifestKeys: ["channel", "surface", "n_surface", "reducer"],
+    loadSettings: (m) => present(m, ["channel", "surface", "n_surface", "reducer"]),
+    // three windows rather than the driver's one, so near-surface and whole-depth uptake both show
+    manifestFixed: { auc_windows_um: [[0, 100], [0, 200], "full"] },
     extras: true,
     methods: depthSentences,
   },
@@ -109,6 +117,8 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     summary: { perSample: "viability_per_stack.csv", groupColumn: "group", labelColumn: "stack", metrics: ["viability_area", "live_cov_frac", "live_density_permm2"] },
     readout: [],
     manifest: (s) => ({ ...pick(s, ["live_channel", "dead_channel"]), seg: pick(s, ["method", "min_size"]) }),
+    manifestKeys: ["live_channel", "dead_channel", "seg"],
+    loadSettings: (m) => ({ ...present(m, ["live_channel", "dead_channel"]), ...present(isObj(m.seg) ? m.seg : {}, ["method", "min_size"]) }),
     extras: false,
     methods: viabilitySentences,
   },

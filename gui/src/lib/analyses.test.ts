@@ -30,9 +30,10 @@ describe("the analysis registry", () => {
     expect(ANALYSES.viability.manifest!({ live_channel: 0, dead_channel: null, method: "li", min_size: 20 })).toEqual({ live_channel: 0, seg: { method: "li", min_size: 20 } });
   });
 
-  it("flags surface detection with a median slice average, as the server would", () => {
-    expect(ANALYSES.depth.problems!({ surface: "detect", reducer: "median" })).toHaveLength(1);
-    expect(ANALYSES.depth.problems!({ surface: "detect", reducer: "mean" })).toEqual([]);
+  it("loads each manifest analysis's settings back as the form names them", () => {
+    expect(ANALYSES.domains.loadSettings!({ channel: 1, surface: "detect", params: { enrich: 1.5, smooth_sigma_um: 5 } })).toEqual({ channel: 1, surface: "detect", enrich: 1.5 });
+    expect(ANALYSES.depth.loadSettings!({ channel: 0, reducer: "median", auc_windows_um: [] })).toEqual({ channel: 0, reducer: "median" });
+    expect(ANALYSES.viability.loadSettings!({ dead_channel: 1, seg: { method: "li", opening: 2 } })).toEqual({ dead_channel: 1, method: "li" });
   });
 
   it("describes a record of an analysis it does not know in one sentence", () => {

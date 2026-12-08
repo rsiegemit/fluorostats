@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { api } from "@/api/client";
+import { keys } from "@/api/hooks";
 import type { Manifest } from "@/api/types";
 import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
@@ -38,6 +40,7 @@ export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, 
 export function useOpenManifest(setup: ExperimentSetup) {
   const { dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted, setLoading, setStartError } = setup;
 
+  const queryClient = useQueryClient();
   const apply = useCallback(
     (manifest: Manifest, path: string, kind: ManifestKind) => {
       const loaded = loadManifest(manifest, dirname(path), kind);
@@ -60,7 +63,8 @@ export function useOpenManifest(setup: ExperimentSetup) {
       setKindChoice(null);
       try {
         const { manifest } = await api.loadManifest(path);
-        const found = await resolveKind(manifest, api.validateManifest);
+        const analyses = await queryClient.ensureQueryData({ queryKey: keys.analyses, queryFn: api.analyses });
+        const found = await resolveKind(manifest, analyses, api.validateManifest);
         if ("kind" in found) apply(manifest, path, found.kind);
         else setKindChoice({ path, manifest, choices: found.choices });
       } catch (e) {
@@ -69,7 +73,7 @@ export function useOpenManifest(setup: ExperimentSetup) {
         setLoading(null);
       }
     },
-    [apply, setLoading, setStartError, setKindChoice],
+    [apply, queryClient, setLoading, setStartError, setKindChoice],
   );
 
   return { apply, open };

@@ -1,5 +1,5 @@
 import type { Analysis, ChannelInfo } from "@/api/types";
-import { Notice, Section, SettingsForm, type SettingValues } from "@/components";
+import { Section, SettingsForm, type SettingValues } from "@/components";
 import { BlankPicker } from "./BlankPicker";
 
 interface SettingsSectionProps {
@@ -10,20 +10,15 @@ interface SettingsSectionProps {
   blank: string | null;
   onBlankChange: (path: string | null) => void;
   channels: ChannelInfo[] | undefined;
-  problems: string[];
 }
 
-/** The chosen analysis's settings, with the blank picker where it needs one and the reasons a combination cannot run. */
-export function SettingsSection({ analysis, values, onChange, stackPath, blank, onBlankChange, channels, problems }: SettingsSectionProps) {
+/** The chosen analysis's settings, with the blank picker where it needs one. A
+    combination the server cannot run comes back as the preview's error, in the form's words. */
+export function SettingsSection({ analysis, values, onChange, stackPath, blank, onBlankChange, channels }: SettingsSectionProps) {
   return (
     <Section title="Settings">
       {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} />}
       <SettingsForm params={analysis.params} values={values} onChange={onChange} channels={channels} />
-      {problems.map((p) => (
-        <Notice key={p} tone="warn" title="This combination cannot run">
-          {p}
-        </Notice>
-      ))}
     </Section>
   );
 }

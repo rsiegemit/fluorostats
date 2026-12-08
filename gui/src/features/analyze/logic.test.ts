@@ -2,7 +2,7 @@ import type { Analysis, AnalysisId, Entry } from "@/api/types";
 import { ApiError } from "@/api/client";
 import { blankCandidates, defaultBlank, resolveBlank } from "./blank";
 import { previewErrorText } from "./errors";
-import { buildPreviewRequest, requestKey, settingProblems } from "./requests";
+import { buildPreviewRequest, requestKey } from "./requests";
 
 const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   name,
@@ -94,14 +94,6 @@ describe("buildPreviewRequest", () => {
     expect(requestKey(a)).toBe(requestKey(buildPreviewRequest(DEPTH, { channel: 0 }, "/s", null)));
     expect(requestKey(a)).not.toBe(requestKey(buildPreviewRequest(DEPTH, { channel: 1 }, "/s", null)));
     expect(requestKey(null)).toBe("");
-  });
-});
-
-describe("settingProblems", () => {
-  it("flags surface detection with a median slice average, as the server would", () => {
-    expect(settingProblems("depth", { surface: "detect", reducer: "median" })).toHaveLength(1);
-    expect(settingProblems("depth", { surface: "detect", reducer: "mean" })).toEqual([]);
-    expect(settingProblems("depth", { surface: "first_slice", reducer: "median" })).toEqual([]);
   });
 });
 

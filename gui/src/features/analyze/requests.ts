@@ -11,9 +11,6 @@ export interface PreviewRequest {
   body: Record<string, unknown>;
 }
 
-/** Settings the server would reject, in words that say how to fix them. Empty when fine. */
-export const settingProblems = (id: AnalysisId, values: SettingValues): string[] => ANALYSES[id].problems?.(values) ?? [];
-
 /** The preview request for an analysis, or null when it has no live preview. */
 export function buildPreviewRequest(analysis: Analysis, values: SettingValues, path: string, blank: string | null): PreviewRequest | null {
   const body = ANALYSES[analysis.id].previewBody;

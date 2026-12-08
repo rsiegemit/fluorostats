@@ -198,6 +198,13 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert by_id["viability"].tested_metrics == list(viability_batch.CONTRAST_METRICS)
     assert by_id["depth"].tested_metrics == ["auc_normalized", "lambda_um"]
     assert "n_branches" not in by_id["quant3d"].tested_metrics
+    # the manifest keys each driver accepts, so the interface can tell manifests apart
+    assert by_id["domains"].manifest_fields == list(domains_batch.FIELDS)
+    assert by_id["viability"].manifest_fields == list(viability_batch.FIELDS)
+    assert {"auc_windows_um", "reducer"} <= set(by_id["depth"].manifest_fields)
+    assert by_id["quant3d"].manifest_fields == []
+    assert by_id["viability"].group_fields == ["name", "stacks"]
+    assert "background" in by_id["depth"].group_fields and "color" in by_id["domains"].group_fields
     assert "area_fraction" in by_id["quant2d"].tested_metrics
     surface = {p.name: p for p in by_id["depth"].params}["surface"]
     assert surface.default == "first_slice" and surface.choices == ["first_slice", "detect"]
