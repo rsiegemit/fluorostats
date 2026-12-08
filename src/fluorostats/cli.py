@@ -376,7 +376,7 @@ def quant3d(
     "input_dir",
     required=True,
     type=click.Path(exists=True),
-    help="Folder with .png/.tif images",
+    help="Folder with 2D images (.png/.tif, or single-plane .oib/.czi/.nd2/.lif; z-stacks are refused)",
 )
 @click.option(
     "--output",
@@ -468,9 +468,7 @@ def quant2d(
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
-            f"(quant2d matches {sorted(iq_io.IMAGE_SUFFIXES)}). "
-            "Vendor volume formats (.oib/.czi/.nd2/.lif) are handled by "
-            "`quant3d`."
+            f"(quant2d matches {sorted(iq_io.IMAGE_SUFFIXES)})."
         )
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(output_path, "quant2d", overwrite, not no_overlays)
