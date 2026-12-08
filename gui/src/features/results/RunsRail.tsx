@@ -6,7 +6,7 @@ import { fmtWhen, isActive, progress, progressText, statusLabel, statusTone } fr
 import { useKindLabel } from "@/features/jobs/useKindLabel";
 import { ProgressLine } from "@/features/jobs/ProgressLine";
 import { basename, dirname } from "@/lib/format";
-import { FolderPicker } from "./FolderPicker";
+import { OpenRunFolder } from "./OpenRunFolder";
 import s from "./RunsRail.module.css";
 
 interface Props {
@@ -38,7 +38,7 @@ export function RunsRail({ jobs, loading, failed, folders, selectedJob, selected
           />
         }
       />
-      {browsing && <FolderPicker onOpen={(path) => onSelect({ path })} onClose={() => onBrowse(false)} />}
+      {browsing && <OpenRunFolder onOpen={(path) => onSelect({ path })} onClose={() => onBrowse(false)} />}
       <div className={s.scroll}>
         <RunList jobs={jobs} loading={loading} failed={failed} selectedJob={selectedJob} onSelect={onSelect} />
 
