@@ -35,7 +35,7 @@ import figstyle  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(HERE, "results")
 
-# published StarDist trained-DL AP@0.5 on DSB2018 test (Schmidt et al. 2018; VALIDATION.md):
+# published StarDist trained-DL AP@0.5 on DSB2018 test (Schmidt et al. 2018):
 # an external literature value, so it has no results table to be read from
 STARDIST_AP50 = 0.864
 

@@ -7,7 +7,7 @@ Each pass is a new process; the time is per image, model loading and file readin
 excluded (Cellpose's diameter estimate included). The table gives the median and
 quartiles over the 50 timings per method; the run record names the node's CPU,
 the fluorostats commit installed there and the model versions.
-Inputs: ``$FLUOROSTATS_DATA/BBBC039_timing/`` (see DATA_MANIFEST.md).
+Inputs: ``$FLUOROSTATS_DATA/BBBC039_timing/`` (see the README, Benchmark data).
 """
 from __future__ import annotations
 
