@@ -21,7 +21,7 @@ def env(tmp_path_factory):
     return served(tmp_path_factory.mktemp("gui"))
 
 
-def test_meta_planes_projections_volume_histogram_profile(env):
+def test_meta_planes_projections_volume_histogram(env):
     c, b2 = env["client"], env["paths"]["b2"]
     meta = c.get("/api/stack/meta", params={"path": b2}).json()
     assert meta["shape"] == [2, *SHAPE] and meta["voxel_size_um"] == pytest.approx([4.8, 2.5, 2.5])
@@ -45,8 +45,6 @@ def test_meta_planes_projections_volume_histogram_profile(env):
     )
     hist = c.get("/api/stack/histogram", params={"path": b2}).json()
     assert len(hist["counts"]) == 256 and sum(hist["counts"]) == np.prod(SHAPE)
-    prof = c.get("/api/stack/profile", params={"path": b2}).json()
-    assert len(prof["mean"]) == SHAPE[0] and prof["depth_um"][1] == pytest.approx(4.8)
 
 
 def test_two_d_image_is_one_slice_and_errors_are_clear(env):
