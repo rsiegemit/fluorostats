@@ -168,6 +168,41 @@ def test_classify_reader_missing_directory_formats_and_big_json(env, monkeypatch
     assert classify(root / "A") == ("volume", "Fake export", None)
 
 
+def test_formats_lists_every_readable_suffix_with_its_reader(env, monkeypatch):
+    from fluorostats import io as fio
+
+    formats = {f["name"]: f for f in env["client"].get("/api/formats").json()}
+    assert sorted(e for f in formats.values() for e in f["extensions"]) == sorted(fio.FORMATS)
+    tiff = formats["TIFF / OME-TIFF"]
+    assert tiff["extensions"] == [".tif", ".tiff"] and tiff["reader"] is None
+    assert tiff["install"] is None and not tiff["reader_missing"]
+    czi = formats[fio.FORMATS[".czi"].description]
+    assert (czi["reader"], czi["extra"], czi["install"]) == (
+        "czifile",
+        "zeiss",
+        "pip install czifile",
+    )
+    monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
+    missing = {f["name"]: f["reader_missing"] for f in env["client"].get("/api/formats").json()}
+    assert missing[czi["name"]] and not missing["PNG"]
+
+
+def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
+    from fluorostats import domains_batch, viability_batch
+    from fluorostats.gui.catalog import catalog
+
+    by_id = {a.id: a for a in catalog()}
+    assert {i for i, a in by_id.items() if a.uses_blank} == {"domains", "depth"}
+    assert {i for i, a in by_id.items() if a.previewable} == {"domains", "depth", "quant3d"}
+    assert by_id["domains"].tested_metrics == list(domains_batch.CONTRAST_METRICS)
+    assert by_id["viability"].tested_metrics == list(viability_batch.CONTRAST_METRICS)
+    assert by_id["depth"].tested_metrics == ["auc_normalized", "lambda_um"]
+    assert "n_branches" not in by_id["quant3d"].tested_metrics
+    assert "area_fraction" in by_id["quant2d"].tested_metrics
+    surface = {p.name: p for p in by_id["depth"].params}["surface"]
+    assert surface.default == "first_slice" and surface.choices == ["first_slice", "detect"]
+
+
 def test_spa_serves_built_interface_and_not_built_page(env, tmp_path):
     c, static = env["client"], env["settings"].static_dir
     assert "not built" in c.get("/").text

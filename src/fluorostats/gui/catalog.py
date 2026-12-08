@@ -14,9 +14,13 @@ from typing import Any, Literal
 import click
 from pydantic import BaseModel
 
-from .. import depth, domains, segment
+from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment
 from .. import viability as viab
+from .. import viability_batch
+from ..cli import QUANT3D_TESTED
 from ..cli import cli as _cli
+from ..manifest import SURFACE_MODES
+from ..report import METRICS_2D
 
 ParamKind = Literal["number", "integer", "choice", "boolean", "text", "channel"]
 
@@ -44,6 +48,9 @@ class Analysis(BaseModel):
     input: Literal["folder", "manifest"]
     needs: str
     params: list[Param]
+    uses_blank: bool = False  # the run takes a blank (no-dye) stack per condition
+    previewable: bool = False  # /api/preview/<id> runs it live on one stack
+    tested_metrics: list[str] = []  # the per-stack metrics the run compares between conditions
 
 
 THRESHOLD_LABELS = {
@@ -144,6 +151,11 @@ _QUANT_TEXT: dict[str, tuple[str, str, bool, bool, str | None]] = {
         "µm",
     ),
 }
+
+
+def click_defaults(command: str) -> dict[str, Any]:
+    """The default of every option of a CLI command, by parameter name."""
+    return {p.name: p.default for p in _cli.commands[command].params if p.name}
 
 
 def _from_click(command: str) -> list[Param]:
@@ -283,20 +295,26 @@ def _domains_analysis() -> Analysis:
                 label="Tracer channel",
                 help="The channel with the soaked dye.",
                 kind="channel",
-                default=0,
+                default=domains_batch.DEFAULTS["channel"],
             ),
             Param(
                 name="surface",
                 label="Gel surface",
                 help="Where depth 0 is.",
                 kind="choice",
-                default="detect",
-                choices=["detect", "first_slice"],
+                default=domains_batch.DEFAULTS["surface"],
+                choices=list(SURFACE_MODES),
                 choice_labels=SURFACE_LABELS,
             ),
             *_domain_params(),
         ],
+        uses_blank=True,
+        previewable=True,
+        tested_metrics=list(domains_batch.CONTRAST_METRICS),
     )
+
+
+_DEPTH = depth_batch.DEFAULTS
 
 
 def _depth_analysis() -> Analysis:
@@ -312,15 +330,15 @@ def _depth_analysis() -> Analysis:
                 label="Dye channel",
                 help="The channel with the dye.",
                 kind="channel",
-                default=0,
+                default=_DEPTH["channel"],
             ),
             Param(
                 name="surface",
                 label="Gel surface",
                 help="Detect it when stacks start above the gel or the gel is tilted.",
                 kind="choice",
-                default="first_slice",
-                choices=["first_slice", "detect"],
+                default=_DEPTH["surface"],
+                choices=list(SURFACE_MODES),
                 choice_labels=SURFACE_LABELS,
             ),
             Param(
@@ -328,7 +346,7 @@ def _depth_analysis() -> Analysis:
                 label="Surface slices to normalise by",
                 help="Profiles are divided by the mean of this many top slices.",
                 kind="integer",
-                default=3,
+                default=_DEPTH["n_surface"],
                 min=1,
                 max=20,
                 advanced=True,
@@ -338,11 +356,14 @@ def _depth_analysis() -> Analysis:
                 label="Slice average",
                 help="Median resists bright debris and bubbles.",
                 kind="choice",
-                default="mean",
+                default=_DEPTH["reducer"],
                 choices=list(depth.REDUCERS),
                 advanced=True,
             ),
         ],
+        uses_blank=True,
+        previewable=True,
+        tested_metrics=list(depth_contrasts.CONTRAST_METRICS),
     )
 
 
@@ -388,6 +409,7 @@ def _viability_analysis() -> Analysis:
                 advanced=True,
             ),
         ],
+        tested_metrics=list(viability_batch.CONTRAST_METRICS),
     )
 
 
@@ -404,6 +426,8 @@ def catalog() -> list[Analysis]:
             input="folder",
             needs="A folder of stacks, one sub-folder per condition.",
             params=_from_click("quant3d"),
+            previewable=True,
+            tested_metrics=list(QUANT3D_TESTED),
         ),
         Analysis(
             id="quant2d",
@@ -412,8 +436,9 @@ def catalog() -> list[Analysis]:
             input="folder",
             needs="A folder of images, one sub-folder per condition.",
             params=_from_click("quant2d"),
+            tested_metrics=list(METRICS_2D),
         ),
     ]
 
 
-__all__ = ["Analysis", "Param", "catalog"]
+__all__ = ["Analysis", "Param", "catalog", "click_defaults"]

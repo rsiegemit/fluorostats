@@ -1,4 +1,5 @@
-"""Folder browsing: list a folder's entries, each classified for the UI."""
+"""Folder browsing: list a folder's entries, each classified for the UI, and the
+readable file formats."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 
 from .. import io as fio
 from ..cli_paths import is_companion_folder
+from ..io_vendors import install_hint
 from .security import confine
 
 Kind = Literal["folder", "volume", "image", "manifest", "run", "other"]
@@ -39,6 +41,15 @@ class Roots(BaseModel):
     workdir: str
 
 
+class FileFormat(BaseModel):
+    name: str  # `io.Format.description`, as `Entry.format` names it
+    extensions: list[str]  # lower-case, with the dot
+    reader: str | None = None  # the optional reader package it needs
+    extra: str | None = None  # the fluorostats extra that installs that reader
+    install: str | None = None  # the command that installs it (`io_vendors.install_hint`)
+    reader_missing: bool = False  # the reader is not installed here
+
+
 def classify(p: Path) -> tuple[Kind, str | None, str | None]:
     """``(kind, format description, missing reader package)`` of one path."""
     if p.is_dir():
@@ -54,9 +65,13 @@ def classify(p: Path) -> tuple[Kind, str | None, str | None]:
     spec = fio.FORMATS.get(ext)
     if spec is None:
         return "other", None, None
-    missing = spec.package if spec.package and not importlib.util.find_spec(spec.package) else None
     kind: Kind = "volume" if ext in fio.VOLUME_SUFFIXES else "image"
-    return kind, spec.description, missing
+    return kind, spec.description, _missing_reader(spec)
+
+
+def _missing_reader(spec: fio.Format) -> str | None:
+    """The optional reader package a format needs and this environment lacks, if any."""
+    return spec.package if spec.package and not importlib.util.find_spec(spec.package) else None
 
 
 def _is_manifest(p: Path) -> bool:
@@ -104,6 +119,23 @@ def get_roots(request: Request) -> Roots:
     return Roots(roots=[str(r) for r in s.roots], workdir=str(s.workdir))
 
 
+@router.get("/formats", response_model=list[FileFormat])
+def get_formats() -> list[FileFormat]:
+    """Every readable file format (`io.FORMATS`), suffixes read alike listed together."""
+    specs = {f.description: f for f in fio.FORMATS.values()}
+    return [
+        FileFormat(
+            name=name,
+            extensions=[ext for ext, f in fio.FORMATS.items() if f.description == name],
+            reader=spec.package,
+            extra=spec.extra,
+            install=install_hint(spec.package) if spec.package else None,
+            reader_missing=_missing_reader(spec) is not None,
+        )
+        for name, spec in specs.items()
+    ]
+
+
 @router.get("/files", response_model=Listing)
 def get_files(request: Request, path: str) -> Listing:
     s = request.app.state.settings
@@ -115,4 +147,4 @@ def get_files(request: Request, path: str) -> Listing:
     return list_folder(folder, s.readable)
 
 
-__all__ = ["Entry", "Listing", "Roots", "classify", "list_folder", "router"]
+__all__ = ["Entry", "FileFormat", "Listing", "Roots", "classify", "list_folder", "router"]

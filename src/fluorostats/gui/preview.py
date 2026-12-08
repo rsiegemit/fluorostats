@@ -28,13 +28,15 @@ from pydantic import BaseModel, Field
 from scipy import ndimage as ndi
 
 from .. import cli_measure, depth_batch, domains_batch
+from ..depth import parse_window, window_label, window_title
 from ..io import READ_ERRORS
 from ..manifest import window_problems
+from ..qc import FOUND_RGB
+from .catalog import click_defaults
 from .security import confine
 from .stacks import Axis, png, request_stack, take_plane
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
-OVERLAY_RGB = (255, 79, 196)  # the reserved analysis ink (surface brief): what was found
 
 
 @dataclass
@@ -147,18 +149,21 @@ class PreviewOut(BaseModel):
     warnings: list[str] = []
 
 
+_Q3 = click_defaults("quant3d")  # the preview's defaults are the command's
+
+
 class Quant3DIn(BaseModel):
     path: str
-    channel: int | str | None = None
-    threshold: str = "otsu"
-    threshold_scale: float = Field(0.9, gt=0)
-    min_size: int = Field(64, ge=0)
-    sigma: float = Field(1.0, ge=0)
-    bg_radius: int = Field(0, ge=0)
-    opening: str = "ball"
-    measure_skeleton: bool = False
-    prune: bool = False
-    min_branch_length: float = Field(5.0, ge=0)
+    channel: int | str | None = _Q3["channel"]
+    threshold: str = _Q3["threshold"]
+    threshold_scale: float = Field(_Q3["threshold_scale"], gt=0)
+    min_size: int = Field(_Q3["min_size"], ge=0)
+    sigma: float = Field(_Q3["sigma"], ge=0)
+    bg_radius: int = Field(_Q3["bg_radius"], ge=0)
+    opening: str = _Q3["opening"]
+    measure_skeleton: bool = False  # a preview skips the slow skeleton unless asked
+    prune: bool = _Q3["prune"]
+    min_branch_length: float = Field(_Q3["min_branch_length"], ge=0)
 
 
 @router.post("/quant3d", response_model=PreviewOut)
@@ -189,13 +194,16 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
     )
 
 
+_DOM = domains_batch.DEFAULTS
+
+
 class DomainsIn(BaseModel):
     path: str
     blank: str | None = None
-    channel: int = Field(0, ge=0)
-    surface: Literal["detect", "first_slice"] = "detect"
-    downsample_xy: int = Field(2, ge=1, le=8)
-    large_diameter_um: float = Field(50.0, gt=0)
+    channel: int = Field(_DOM["channel"], ge=0)
+    surface: Literal["detect", "first_slice"] = _DOM["surface"]
+    downsample_xy: int = Field(_DOM["downsample_xy"], ge=1, le=8)
+    large_diameter_um: float = Field(_DOM["large_diameter_um"], gt=0)
     params: dict[str, Any] = {}
 
 
@@ -237,14 +245,22 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
     )
 
 
+_DEPTH = depth_batch.DEFAULTS
+
+
 class DepthIn(BaseModel):
     path: str
     blank: str | None = None
-    channel: int = Field(0, ge=0)
-    surface: Literal["detect", "first_slice"] = "first_slice"
-    n_surface: int = Field(3, ge=1)
-    reducer: Literal["mean", "median"] = "mean"
+    channel: int = Field(_DEPTH["channel"], ge=0)
+    surface: Literal["detect", "first_slice"] = _DEPTH["surface"]
+    n_surface: int = Field(_DEPTH["n_surface"], ge=1)
+    reducer: Literal["mean", "median"] = _DEPTH["reducer"]
     windows: list[list[float] | str] = [[0, 100], [0, 200], "full"]
+
+
+class Window(BaseModel):
+    label: str  # `depth.window_label`: the key of ``auc`` (and of the run's AUC columns)
+    title: str  # `depth.window_title`: the window in words
 
 
 class DepthOut(BaseModel):
@@ -253,6 +269,8 @@ class DepthOut(BaseModel):
     auc: dict[str, Any]
     fit: dict[str, Any]
     surface: dict[str, Any]
+    r2_threshold: float  # the fit is accepted (``fit_ok``) at this R² or above
+    windows: list[Window]  # the AUC windows computed, in request order
     warnings: list[str] = []
 
 
@@ -264,12 +282,13 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
     if problems:
         raise HTTPException(422, "; ".join(problems))
     st = request_stack(request, body.path)
-    windows = [depth_batch.depth.parse_window(w) for w in body.windows]
+    windows = [parse_window(w) for w in body.windows]
     cfg = {
         **body.model_dump(include={"channel", "surface", "n_surface", "reducer"}),
         "windows": windows,
+        "fit_offset": _DEPTH["fit_offset"],
+        "fit_r2_threshold": _DEPTH["fit_r2_threshold"],
     }
-    cfg |= {"fit_offset": False, "fit_r2_threshold": depth_batch.depth.FIT_R2_THRESHOLD}
     blank_path = _path(request, body.blank)
     t0 = time.perf_counter()
     notes = list(st.warnings)
@@ -299,6 +318,8 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         surface=clean(
             {k: r[k] for k in ("surface_mode", "surface_offset_um", "surface_censored_fraction")}
         ),
+        r2_threshold=cfg["fit_r2_threshold"],
+        windows=[Window(label=window_label(w), title=window_title(w)) for w in windows],
         warnings=notes,
     )
 
@@ -313,7 +334,7 @@ def get_overlay(request: Request, key: str, axis: Axis = "z", index: int = 0):
     edge = labels != ndi.grey_erosion(labels, size=3)
     edge &= labels > 0
     rgba = np.zeros((*labels.shape, 4), np.uint8)
-    rgba[..., :3] = OVERLAY_RGB
+    rgba[..., :3] = FOUND_RGB
     rgba[..., 3] = np.where(edge, 255, np.where(labels > 0, 56, 0))
     return png(rgba)
 

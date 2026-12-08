@@ -103,6 +103,10 @@ def test_run_writes_every_table_and_separates_groups(data, tmp_path):
     cfg = json.loads((out / "run_config.json").read_text())
     assert cfg["tool"] == "domains" and len(cfg["files_read"]["backgrounds"]) == 3
     assert isinstance(cfg["channel_names"], list) and len(cfg["channel_names"]) == 1
+    assert cfg["figure_labels"]["B_aux"] == "B aux" and cfg["figure_labels"]["C0"] == "C0"
+    assert {f"{s}_qc.png" for s in cfg["figure_labels"]} == {
+        f for f in figs if f.endswith("_qc.png")
+    }
 
 
 def test_first_slice_mode_without_blank_or_figures(data, tmp_path):
@@ -123,6 +127,7 @@ def test_first_slice_mode_without_blank_or_figures(data, tmp_path):
     per = pd.read_csv(out / "domains_per_stack.csv")
     assert per["n_domains"].iloc[0] == 3
     assert not (out / "figures").exists()
+    assert json.loads((out / "run_config.json").read_text())["figure_labels"] == {}
     assert set(pd.read_csv(out / "domains_group_summary.csv")["group"]) == {"A"}
     assert pd.read_csv(out / "contrasts.csv").empty  # one group with primaries: header only
 
