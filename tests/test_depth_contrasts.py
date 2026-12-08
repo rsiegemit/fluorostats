@@ -153,3 +153,13 @@ def test_n_partial_counts_only_the_tested_groups():
 def test_welch_print_says_why_a_pair_is_not_tested(capsys):
     depth_contrasts._print_welch("Welch", {"a": [1.0], "b": [2.0, float("nan"), 3.0]})
     assert "Welch a vs b: not tested (n<2) (n=1,2" in capsys.readouterr().out
+
+
+def test_metric_contrasts_drop_nan_and_skip_a_metric_with_an_empty_group():
+    values = (("a", 1.0), ("a", 2.0), ("a", np.nan), ("b", 3.0), ("b", 4.0))
+    rows = [{"group": g, "m": v, "e": np.nan if g == "b" else 1.0} for g, v in values]
+    assert depth_contrasts.by_group(rows, ["a", "b"], "m") == {"a": [1.0, 2.0], "b": [3.0, 4.0]}
+    (c,) = depth_contrasts.metric_contrasts(rows, ["a", "b"], ["m", "e"])
+    assert (c["metric"], c["window"], c["n_a"], c["n_b"]) == ("m", "", 2, 2)
+    assert c["correction"] == "Benjamini-Hochberg FDR across 1 metrics"
+    assert depth_contrasts.metric_contrasts(rows, ["a"], ["m"]) == []

@@ -271,3 +271,22 @@ def test_claim_output_dir_names_files_relative_to_the_folder(tmp_path):
         report.claim_output_dir(tmp_path, "quant2d", owned)
     with pytest.warns(RuntimeWarning, match="replacing A/s0_overlay.png, B/s0_overlay.png,"):
         report.claim_output_dir(tmp_path, "quant2d", owned, overwrite=True)
+
+
+def test_group_mean_sem_csv_summarises_numeric_columns_per_group(tmp_path):
+    rows = [
+        {"group": "a", "stack": "a1", "name": "x", "v": 1.0, "n": 2},
+        {"group": "a", "stack": "a2", "name": "y", "v": 3.0, "n": 4},
+        {"group": "b", "stack": "b1", "name": "z", "v": 5.0, "n": 6},
+    ]
+    path = tmp_path / "summary.csv"
+    report.write_group_mean_sem_csv(path, rows, ["a", "b", "empty"], ("group", "stack"))
+    assert path.read_text().splitlines() == [
+        "group,n,metric,mean,sem",
+        "a,2,v,2,1",
+        "a,2,n,3,1",
+        "b,1,v,5,nan",
+        "b,1,n,6,nan",
+    ]
+    report.write_group_mean_sem_csv(path, [], ["a"], ("group",))
+    assert path.read_text().splitlines() == ["group,n,metric,mean,sem"]

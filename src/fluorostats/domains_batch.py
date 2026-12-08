@@ -58,8 +58,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import domains, objects, report, stats, surface
-from .depth_contrasts import mann_whitney_contrasts, write_contrasts_csv
+from . import domains, objects, report, surface
+from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import load_volume
 from .manifest import (
     check_groups,
@@ -276,7 +276,9 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
     _write_tagged(out / "domains_depth_partition.csv", parts)
     groups = [g["name"] for g in m["groups"]]
     primary = [r for r in rows if r["role"] == "primary"]
-    _write_group_summary(out / "domains_group_summary.csv", primary, groups)
+    report.write_group_mean_sem_csv(
+        out / "domains_group_summary.csv", primary, groups, ("group", "stack", "role")
+    )
     write_contrasts_csv(out / "contrasts.csv", contrasts(primary, groups))
     if figs:
         from .domains_figures import write_stack_figures  # matplotlib only when asked
@@ -333,29 +335,10 @@ def _write_tagged(path: Path, items: list[tuple[dict, dict]]) -> None:
         w.writerows(rows)
 
 
-def _write_group_summary(path: Path, rows: list[dict], groups: list[str]) -> None:
-    """Mean and SEM (`stats.describe`) of every numeric column over each group's primaries."""
-    metrics = [k for k in rows[0] if k not in ("group", "stack", "role")] if rows else []
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["group", "n", "metric", "mean", "sem"])
-        for g in groups:
-            vals = np.array([[r[k] for k in metrics] for r in rows if r["group"] == g], float)
-            if not vals.size:
-                continue
-            d = stats.describe(vals, axis=0)
-            for i, k in enumerate(metrics):
-                w.writerow([g, int(d["n"][i]), k, f"{d['mean'][i]:.5g}", f"{d['sem'][i]:.5g}"])
-
-
 def contrasts(rows: list[dict], groups: list[str]) -> list[dict]:
-    """Two-group Mann-Whitney on `CONTRAST_METRICS` (NaN dropped), BH-FDR across them."""
-    entries = []
-    for mk in CONTRAST_METRICS:
-        bg = {g: [r[mk] for r in rows if r["group"] == g and r[mk] == r[mk]] for g in groups}
-        if len(bg) == 2 and all(bg.values()):
-            entries.append((mk, "", bg))
-    return mann_whitney_contrasts(entries, across="metrics")
+    """Two-group Mann-Whitney on `CONTRAST_METRICS` (NaN dropped), BH-FDR across them
+    (`depth_contrasts.metric_contrasts`)."""
+    return metric_contrasts(rows, groups, CONTRAST_METRICS)
 
 
 def _files_read(m: dict, out: Path) -> dict:
