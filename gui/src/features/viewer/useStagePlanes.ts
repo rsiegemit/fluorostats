@@ -67,6 +67,8 @@ export function useStagePlanes({ meta, layout, mip, ortho, onStatus }: Options) 
   const planeKey = planes.map(planeId).join("|");
   const panePlanes = useMemo(
     () => layout.panes.map((_, i) => planes.slice(i * nCh, (i + 1) * nCh)),
+    // Keyed by planeKey, not planes: usePlanes returns a new array every render,
+    // which would redraw every pane each time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [planeKey, layout, nCh],
   );
