@@ -221,6 +221,10 @@ fluorostats formats   # check availability on the current system
 | `.lif` | Leica LAS X | `pip install readlif` (extra `leica`) |
 | `*_CHF*.ome.tif` folder + `.gci` | Keyence BZ-X (per-slice z-stack export) | included |
 
+`quant2d` reads every format above except Keyence folders: a vendor file
+(`.oib`, `.oif`, `.czi`, `.nd2`, `.lif`) must hold a single z plane, and a z-stack is
+reported as a failed file (measure stacks with `quant3d`).
+
 Keyence BZ-X exports a z-stack as one OME-TIFF per slice (all channels inside each file) plus an `Image .gci` metadata archive. Load the whole stack — pixel size, z-step, and channel names read from the `.gci` — in one call:
 
 ```python
@@ -642,7 +646,7 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--input` | required | Folder containing image files |
+| `--input` | required | Folder containing 2D images (single-plane vendor files included; z-stacks are refused) |
 | `--output` | required | Output folder for results |
 | `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` |
 | `--channel` | auto | Force channel by index or name |

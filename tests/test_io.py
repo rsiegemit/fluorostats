@@ -570,10 +570,30 @@ def test_read_voxel_size_other_formats_are_not_implemented(tmp_path):
         io.read_voxel_size(p)
 
 
-@pytest.mark.parametrize("suffix", [".oib", ".czi", ".nd2", ".lif"])
-def test_load_image_refuses_volume_only_formats_by_name(tmp_path, suffix):
-    # Regression: these fell through to imageio ("Could not find a backend").
+@pytest.mark.parametrize("suffix", [".oib", ".oif", ".czi", ".nd2", ".lif"])
+def test_load_image_reads_one_plane_of_volume_formats_and_refuses_stacks(
+    tmp_path, monkeypatch, suffix
+):
+    # Formats read only as volumes go through their volume reader (they once fell
+    # through to imageio, "Could not find a backend"): one z plane is a 2D image.
+    planes = {"n": 1}
+
+    def volume(path):
+        meta = {
+            "voxel_size_um": (2.0, 0.5, 0.25),
+            "channel_names": ["a", "b"],
+            "_read_axes": {"z", "y", "x"},
+        }
+        return np.arange(2 * planes["n"] * 12, dtype=np.uint16).reshape(2, planes["n"], 3, 4), meta
+
+    monkeypatch.setitem(io.FORMATS, suffix, io.Format("vendor", volume, None))
     p = tmp_path / f"x{suffix}"
-    p.write_bytes(b"")
-    with pytest.raises(ValueError, match="use load_volume or load_auto"):
+    arr, meta = load_image(p)
+    assert arr.shape == (2, 3, 4) and arr[1, 2, 3] == 23
+    assert meta["voxel_size_um"] == (0.5, 0.25) and meta["voxel_size_source"] == "y:file,x:file"
+    assert suffix in io.IMAGE_SUFFIXES and suffix not in io.IMAGE_ONLY_SUFFIXES
+    planes["n"] = 5
+    with pytest.raises(
+        ValueError, match=r"z-stack of 5 planes, not a 2D image; measure it with quant3d"
+    ):
         load_image(p)
