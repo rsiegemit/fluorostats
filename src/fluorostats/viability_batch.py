@@ -100,7 +100,7 @@ import numpy as np
 
 from .io import load_volume
 from . import stats
-from .depth_contrasts import mann_whitney_contrasts, write_contrasts_csv
+from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
 from .manifest import (
     check_groups,
     is_int,
@@ -133,7 +133,7 @@ _GROUP_FIELDS = ("name", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 _SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
 # The metrics of the two-group contrast (console and contrasts.csv).
-_CONTRAST_METRICS = ("live_cov_frac", "live_density_permm2", "viability_area")
+CONTRAST_METRICS = ("live_cov_frac", "live_density_permm2", "viability_area")
 # Every file a run writes; an earlier run's copies are removed when a run starts.
 _OUTPUTS = (
     "viability_per_stack.csv",
@@ -300,7 +300,9 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
         w.writerows(rows)
 
     groups = [g["name"] for g in m["groups"]]
-    _write_group_summary(out / "viability_group_summary.csv", rows, groups)
+    report.write_group_mean_sem_csv(
+        out / "viability_group_summary.csv", rows, groups, ("group", "stack")
+    )
     tests = contrasts(rows, groups)
     write_contrasts_csv(out / "contrasts.csv", tests)
 
@@ -331,39 +333,13 @@ def _describe(rows: list[dict], group: str, metrics: list[str]) -> dict:
     return stats.describe(vals, axis=0)
 
 
-def _write_group_summary(path: Path, rows: list[dict], groups: list[str]) -> None:
-    """Mean and SEM (`stats.describe`: NaN SEM for n < 2) of every numeric column, by group."""
-    metrics = [
-        k for k in rows[0] if k not in ("group", "stack") and not isinstance(rows[0][k], str)
-    ]  # numeric columns only
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        sw = csv.writer(f)
-        sw.writerow(["group", "n", "metric", "mean", "sem"])
-        for g in groups:
-            d = _describe(rows, g, metrics)
-            for i, mk in enumerate(metrics):
-                sw.writerow([g, int(d["n"][i]), mk, f"{d['mean'][i]:.5g}", f"{d['sem'][i]:.5g}"])
-
-
-def _by_group(rows: list[dict], groups: list[str], metric: str) -> dict[str, list[float]]:
-    """``metric``'s non-NaN values per group, in manifest order."""
-    return {
-        g: [r[metric] for r in rows if r["group"] == g and r[metric] == r[metric]] for g in groups
-    }
-
-
 def contrasts(rows: list[dict], groups: list[str]) -> list[dict]:
     """The two-group statistics of a run, as `depth_contrasts.mann_whitney_contrasts`
     rows (the contrasts.csv columns; ``window`` empty): two-sided Mann-Whitney with
-    Cliff's delta on each of ``live_cov_frac``, ``live_density_permm2`` and
-    ``viability_area`` (NaN stacks dropped; a metric with an empty group is skipped),
-    BH-FDR across those metrics. None unless there are exactly two groups."""
-    entries = []
-    for mk in _CONTRAST_METRICS:
-        bg = _by_group(rows, groups, mk)
-        if len(bg) == 2 and all(bg.values()):
-            entries.append((mk, "", bg))
-    return mann_whitney_contrasts(entries, across="metrics")
+    Cliff's delta on each of `CONTRAST_METRICS` (NaN stacks dropped; a metric with an
+    empty group is skipped), BH-FDR across those metrics. None unless there are
+    exactly two groups (`depth_contrasts.metric_contrasts`)."""
+    return metric_contrasts(rows, groups, CONTRAST_METRICS)
 
 
 def _print_summary(rows: list[dict], groups: list[str], tests: list[dict]) -> None:
@@ -396,7 +372,7 @@ def _print_contrast(rows: list[dict], groups: list[str], tests: list[dict]) -> N
         "BH-FDR q across these tests) ==="
     )
     for c in tests:
-        a, b = _by_group(rows, groups, c["metric"]).values()
+        a, b = by_group(rows, groups, c["metric"]).values()
         fold = float(np.mean(b) / np.mean(a)) if np.mean(a) else float("nan")
         print(
             f"  {c['metric']:<26} {c['group_a']} vs {c['group_b']}: U={c['U']:.0f}, "

@@ -92,6 +92,26 @@ def mann_whitney_contrasts(
     return [{**c, "q": float(q), "correction": correction} for c, q in zip(rows, qs)]
 
 
+def by_group(rows: list[dict], groups: list[str], metric: str) -> dict[str, list[float]]:
+    """``metric``'s non-NaN values of ``rows`` per group, in ``groups`` order."""
+    return {
+        g: [r[metric] for r in rows if r["group"] == g and r[metric] == r[metric]] for g in groups
+    }
+
+
+def metric_contrasts(rows: list[dict], groups: list[str], metrics: Sequence[str]) -> list[dict]:
+    """Per-stack ``metrics`` contrasted between two groups: two-sided Mann-Whitney
+    (`mann_whitney_contrasts`; ``window`` empty) on each metric's non-NaN values, a
+    metric with an empty group skipped, BH-FDR across the metrics. None unless there
+    are exactly two groups. The domains and viability drivers' contrasts."""
+    entries = []
+    for mk in metrics:
+        bg = by_group(rows, groups, mk)
+        if len(bg) == 2 and all(bg.values()):
+            entries.append((mk, "", bg))
+    return mann_whitney_contrasts(entries, across="metrics")
+
+
 def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
     """The two-group statistics of a depth run (none unless there are exactly two groups).
 
