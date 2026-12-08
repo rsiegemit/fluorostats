@@ -17,18 +17,22 @@ export function usePopoverPosition(anchor: RefObject<HTMLElement>) {
   return pos;
 }
 
+/** `el` when it matches `selector`, else the first element inside it that does. */
+const selfOrInside = (el: HTMLElement | null, selector: string) => (el?.matches(selector) ? el : el?.querySelector<HTMLElement>(selector));
+
 /**
- * Takes focus when it opens and closes on Escape (returning focus to `anchor`)
- * or on a press outside both the panel and its anchor.
+ * Takes focus when it opens (its first input, else the panel itself) and closes on
+ * Escape (returning focus to `anchor`, or the button it wraps) or on a press outside
+ * both the panel and its anchor.
  */
 export function usePopoverDismissal(panel: RefObject<HTMLElement>, anchor: RefObject<HTMLElement>, onClose: () => void) {
   useEffect(() => {
-    panel.current?.focus();
+    (panel.current?.querySelector("input") ?? panel.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
         onClose();
-        anchor.current?.focus();
+        selfOrInside(anchor.current, "button")?.focus();
       }
     };
     const onDown = (e: PointerEvent) => {

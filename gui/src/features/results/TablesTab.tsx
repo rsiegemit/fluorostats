@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, Columns3, Download, Table2 } from "lucide-react";
 import { api } from "@/api/client";
 import { useTable } from "@/api/hooks";
 import type { RunFile, Scalar, Table } from "@/api/types";
-import { Button, EmptyState, Notice, Skeleton } from "@/components";
+import { Button, EmptyState, Notice, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { fmtBytes } from "@/lib/format";
 import { formatCell, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import s from "./TablesTab.module.css";
@@ -188,56 +188,20 @@ function TableHead({ visible, sort, onSort }: { visible: Column[]; sort: Sort | 
 /** Full precision on hover when the display rounds. */
 const titleOf = (v: unknown, text: string) => (typeof v === "number" && String(v) !== text ? String(v) : undefined);
 
-/** Open state, placement and dismissal (Escape, a click outside) of the column picker's panel. */
-function usePickerPanel() {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLSpanElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const r = button.current?.getBoundingClientRect();
-    if (r) setPos({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    panel.current?.querySelector("input")?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        button.current?.querySelector("button")?.focus();
-      }
-    };
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (!panel.current?.contains(t) && !button.current?.contains(t)) setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onDown);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onDown);
-    };
-  }, [open]);
-
-  return { open, setOpen, button, panel, pos };
+interface ColumnsProps {
+  columns: Column[];
+  hidden: Set<number>;
+  onChange: (h: Set<number>) => void;
 }
 
-function ColumnPicker({ columns, hidden, onChange }: { columns: Column[]; hidden: Set<number>; onChange: (h: Set<number>) => void }) {
-  const { open, setOpen, button, panel, pos } = usePickerPanel();
-
-  const toggle = (i: number) => {
-    const next = new Set(hidden);
-    if (next.has(i)) next.delete(i);
-    else if (columns.length - next.size > 1) next.add(i); // keep at least one column
-    onChange(next);
-  };
+function ColumnPicker({ columns, hidden, onChange }: ColumnsProps) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setOpen(false), []);
 
   return (
     <>
-      <span ref={button} className={s.pickerAnchor}>
+      <span ref={anchor} className={s.pickerAnchor}>
         <Button
           variant="ghost"
           size="sm"
@@ -248,25 +212,41 @@ function ColumnPicker({ columns, hidden, onChange }: { columns: Column[]; hidden
           {hidden.size ? `Columns ${columns.length - hidden.size} of ${columns.length}` : "Columns"}
         </Button>
       </span>
-      {open && (
-        <div ref={panel} className={s.picker} role="dialog" aria-label="Choose columns" style={pos ?? { visibility: "hidden" }}>
-          <div className={s.pickerHead}>
-            <button type="button" className={s.linkButton} onClick={() => onChange(new Set())} disabled={hidden.size === 0}>
-              Show all
-            </button>
-          </div>
-          <ul className={s.pickerList}>
-            {columns.map((c) => (
-              <li key={c.index}>
-                <label className={s.check}>
-                  <input type="checkbox" checked={!hidden.has(c.index)} onChange={() => toggle(c.index)} />
-                  <span>{c.name}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {open && <ColumnPanel anchor={anchor} onClose={close} columns={columns} hidden={hidden} onChange={onChange} />}
     </>
+  );
+}
+
+/** The column picker's open panel: placed under its anchor, dismissed by Escape or a click outside. */
+function ColumnPanel({ anchor, onClose, columns, hidden, onChange }: ColumnsProps & { anchor: RefObject<HTMLSpanElement>; onClose: () => void }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const pos = usePopoverPosition(anchor);
+  usePopoverDismissal(panel, anchor, onClose);
+
+  const toggle = (i: number) => {
+    const next = new Set(hidden);
+    if (next.has(i)) next.delete(i);
+    else if (columns.length - next.size > 1) next.add(i); // keep at least one column
+    onChange(next);
+  };
+
+  return (
+    <div ref={panel} className={s.picker} role="dialog" aria-label="Choose columns" style={pos ?? { visibility: "hidden" }}>
+      <div className={s.pickerHead}>
+        <button type="button" className={s.linkButton} onClick={() => onChange(new Set())} disabled={hidden.size === 0}>
+          Show all
+        </button>
+      </div>
+      <ul className={s.pickerList}>
+        {columns.map((c) => (
+          <li key={c.index}>
+            <label className={s.check}>
+              <input type="checkbox" checked={!hidden.has(c.index)} onChange={() => toggle(c.index)} />
+              <span>{c.name}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
