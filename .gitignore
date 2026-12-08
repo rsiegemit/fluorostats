@@ -47,3 +47,10 @@ examples/**/figures/
 examples/publication_figure/results/
 benchmarks/figures/
 benchmarks/data/
+
+# Internal documents: kept locally, never in the public repository
+docs/ENGINEERING.md
+CHANGELOG.md
+benchmarks/README.md
+benchmarks/VALIDATION.md
+benchmarks/DATA_MANIFEST.md

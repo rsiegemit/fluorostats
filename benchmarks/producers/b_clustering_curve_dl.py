@@ -1,7 +1,7 @@
 """Produce results/b_clustering_curve_dl.csv and b_clustering_curve_2d.csv — deep learning on BBBC024.
 
 Scores the StarDist and Cellpose label predictions made by
-``benchmarks/cluster/bbbc024_dl_infer.py`` (run on a GPU node; see DATA_MANIFEST.md)
+``benchmarks/cluster/bbbc024_dl_infer.py`` (run on a GPU node; see the README, Benchmark data)
 with ``validate.instance_f1``, the scorer of ``b_clustering_curve.py``.
 
 - ``b_clustering_curve_dl``: 3D, the same first 5 volumes per clustering level as

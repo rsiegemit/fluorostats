@@ -1,5 +1,5 @@
 """Deep-learning label predictions for the benchmark producers (BBBC024 crowding,
-BBBC039 baselines, repeat runs and timing; see DATA_MANIFEST.md).
+BBBC039 baselines, repeat runs and timing; see the README, Benchmark data).
 
 Runs on a GPU/CPU node with Cellpose 3, Omnipose and StarDist installed (not
 fluorostats dependencies), writes one label TIFF per input plus ``versions.json``
