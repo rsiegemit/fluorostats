@@ -6,6 +6,7 @@ import { useApp } from "@/app/store";
 import { fmtNumber } from "@/lib/format";
 import { ChannelControls } from "./ChannelControls";
 import { describeCalibration } from "./maths";
+import { useKindLabel } from "@/lib/kindLabel";
 import { overlayName, overlayOpacity } from "./overlayDisplay";
 import s from "./DisplayPanel.module.css";
 
@@ -89,7 +90,8 @@ function Loaded({ meta }: { meta: StackMeta }) {
 function OverlaySection() {
   const overlay = useApp((st) => st.overlay);
   const setOverlay = useApp((st) => st.setOverlay);
-  const label = overlay ? overlayName(overlay) : null;
+  const kindLabel = useKindLabel();
+  const label = overlay ? overlayName(overlay, kindLabel) : null;
   if (!overlay) return null;
   const set = (patch: Partial<typeof overlay>) => setOverlay({ ...overlay, ...patch });
   return (

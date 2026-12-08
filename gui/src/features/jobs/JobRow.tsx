@@ -1,7 +1,7 @@
 import { Badge, Button } from "@/components";
 import type { Job } from "@/api/types";
 import { durationText, fmtWhen, isActive, progress, progressText, statusLabel, statusTone } from "./jobModel";
-import { useKindLabel } from "./useKindLabel";
+import { useKindLabel } from "@/lib/kindLabel";
 import { ProgressLine } from "./ProgressLine";
 import s from "./JobsIndicator.module.css";
 

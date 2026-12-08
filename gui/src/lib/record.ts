@@ -1,16 +1,15 @@
 // run_config.json in plain words: what ran, with which settings, on which files,
-// in which environment, plus a methods paragraph generated from it.
+// in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
 import type { Analysis, Param } from "@/api/types";
-import { kindLabel } from "@/features/jobs/jobModel";
-import { windowLabel } from "./summaryModel";
-import { asFinite } from "@/lib/format";
+import { kindLabel } from "./kindLabel";
+import { windowLabelOf, windowTitle } from "./windows";
 
-type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
-type Obj = { [k: string]: Json };
+export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
+export type Obj = { [k: string]: Json };
 
-const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
-const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+export const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+export const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
 export interface Setting {
   key: string;
@@ -40,6 +39,10 @@ export interface RecordView {
   outputDir: string | null;
   packages: [string, string][];
   readers: [string, boolean][];
+  /** The recorded channel names, by index. */
+  channelNames: string[];
+  /** A blank (no-dye) stack was subtracted: a condition or the files read name one. */
+  blanked: boolean;
 }
 
 const LABELS: Record<string, string> = {
@@ -82,16 +85,6 @@ const LABELS: Record<string, string> = {
   method: "Threshold method",
   count_seg_method: "Counting threshold method",
   input_dir: "Input folder",
-};
-
-// The Methods paragraph names settings as a paper would; the interface uses plainer labels.
-const METHODS_TERMS: Record<string, string> = {
-  enrich: "enrichment threshold",
-  n_sigma: "noise threshold (σ)",
-  min_signal_fraction: "minimum signal fraction",
-  min_diameter_um: "minimum domain diameter",
-  background_sigma_um: "local-matrix scale",
-  split_min_distance_um: "split distance",
 };
 
 const UNITS: Record<string, string> = {
@@ -152,7 +145,7 @@ export function settingValue(key: string, v: Json): string {
   if (typeof v === "number") return leaf === "downsample_xy" ? `${v}×` : withUnit(String(v));
   if (typeof v === "string") return v;
   if (leaf === "auc_windows_um" && Array.isArray(v)) {
-    return v.map((w) => (Array.isArray(w) && w.length === 2 ? `${w[0]}–${w[1]} µm` : w === "full" ? "full depth" : JSON.stringify(w))).join(", ");
+    return v.map((w) => windowTitle(windowLabelOf(w) ?? JSON.stringify(w))).join(", ");
   }
   if (Array.isArray(v) && v.every((x) => typeof x === "number" || typeof x === "string")) return withUnit(v.join(", "));
   return JSON.stringify(v);
@@ -184,7 +177,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   return { key, label: param.label, value };
 }
 
-function flatten(obj: Obj, prefix = ""): [string, Json][] {
+export function flatten(obj: Obj, prefix = ""): [string, Json][] {
   return Object.entries(obj).flatMap(([k, v]) =>
     isObj(v) ? flatten(v, `${prefix}${k}.`) : ([[`${prefix}${k}`, v]] as [string, Json][]),
   );
@@ -245,6 +238,8 @@ export function readRecord(
     }))
     .filter((i) => i.paths.length > 0);
   if (!resolved && str(config.input_dir)) inputs.unshift({ label: "Input folder", paths: [str(config.input_dir)!] });
+  const conditions = conditionsOf(resolved);
+  const backgrounds = Array.isArray(filesRead.backgrounds) && filesRead.backgrounds.length > 0;
 
   return {
     tool,
@@ -256,141 +251,12 @@ export function readRecord(
     manifest: str(config.manifest),
     title: str(resolved?.title),
     settings: settings.filter((s) => s.key !== "input_dir"),
-    conditions: conditionsOf(resolved),
+    conditions,
     inputs,
     outputDir: str(filesRead.output_dir) ?? str(resolved?.output_dir) ?? str(config.output_dir) ?? str(config.output_path),
     packages: Object.entries(packages).map(([k, v]) => [k, String(v)] as [string, string]),
     readers: Object.entries(readers).map(([k, v]) => [k, v === true] as [string, boolean]),
+    channelNames,
+    blanked: backgrounds || conditions.some((c) => c.background.length > 0),
   };
-}
-
-// --- methods paragraph -----------------------------------------------------------
-
-const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
-/** A count that starts a sentence ("Two", "12"). */
-const countWord = (n: number) => WORDS[n] ?? String(n);
-
-const list = (items: string[]) =>
-  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-
-function conditionsSentence(conditions: Condition[]): string {
-  if (conditions.length === 0) return "";
-  const parts = conditions.map((c) => `${c.name} (n = ${c.primary})`);
-  const aux = conditions.reduce((a, c) => a + c.aux, 0);
-  let text = `Conditions: ${list(parts)}.`;
-  if (aux > 0) {
-    text += ` ${countWord(aux)} additional ${aux === 1 ? "field was" : "fields were"} analysed but excluded from the condition means and tests.`;
-  }
-  return text;
-}
-
-function statsSentence(conditions: Condition[], measures: string, correction: string): string {
-  const base = "Values are reported per stack and as the mean ± SEM of each condition.";
-  if (conditions.length !== 2) return base;
-  return `${base} The two conditions were compared with two-sided Mann–Whitney U tests on ${measures} (Benjamini–Hochberg false-discovery-rate correction ${correction}); effect sizes are given as Cliff's δ.`;
-}
-
-const versionPhrase = (r: RecordView) =>
-  `fluorostats${r.version ? ` ${r.version}` : ""}${r.python ? ` (Python ${r.python})` : ""}`;
-
-function changedSettings(params: unknown): string {
-  if (!isObj(params) || Object.keys(params).length === 0) return "";
-  return list(
-    flatten(params).map(([k, v]) => `${METHODS_TERMS[k] ?? settingLabel(k).toLowerCase()} ${settingValue(k, v)}`),
-  );
-}
-
-function depthSentences(r: RecordView, m: Obj): string[] {
-  const ch = asFinite(m.channel);
-  const signal = str(m.signal_label);
-  const windows = Array.isArray(m.auc_windows_um)
-    ? m.auc_windows_um.map((w) => (Array.isArray(w) && w.length === 2 ? windowLabel(`${w[0]}_${w[1]}um`) : windowLabel(String(w))))
-    : [];
-  const detect = m.surface === "detect";
-  const nSurf = asFinite(m.n_surface);
-  const r2 = asFinite(m.fit_r2_threshold);
-  return [
-    `Probe penetration was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
-    `For each z-stack${signal ? ` (${signal}` : ""}${ch !== null ? `${signal ? ", " : " ("}channel ${ch}` : ""}${signal || ch !== null ? ")" : ""}, the ${str(m.reducer) ?? "mean"} intensity of every slice was computed${detect ? ", with depth measured below the sample surface detected locally across the field" : ", taking the first slice as the sample surface"}, and the condition's blank (no-fluorophore) stack was subtracted as background.`,
-    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
-    `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
-    conditionsSentence(r.conditions),
-    statsSentence(r.conditions, "the normalised AUC of each window and on λ", "across windows"),
-  ];
-}
-
-function domainsSentences(r: RecordView, m: Obj): string[] {
-  const ch = asFinite(m.channel);
-  const detect = m.surface !== "first_slice";
-  const pool = asFinite(m.downsample_xy);
-  const changed = changedSettings(m.params);
-  return [
-    `Tracer-enriched domains were segmented with ${versionPhrase(r)} using its domain analysis.`,
-    `Each z-stack${ch !== null ? ` (channel ${ch})` : ""} had the mean intensity of its condition's blank stack subtracted${detect ? ", its surface detected per column so that depth is measured below the local surface" : ", with the first slice taken as the surface"}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
-    changed ? `Segmentation settings changed from the library defaults: ${changed}.` : "Segmentation used the library's default settings.",
-    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and tracer enrichment inside domains relative to the surrounding gel were measured.",
-    conditionsSentence(r.conditions),
-    statsSentence(r.conditions, "volume fraction, domain density and median enrichment", "across these measures"),
-  ];
-}
-
-function viabilitySentences(r: RecordView, m: Obj): string[] {
-  const seg = isObj(m.seg) ? m.seg : {};
-  const live = asFinite(m.live_channel);
-  const dead = asFinite(m.dead_channel);
-  const method = str(seg.method);
-  const minSize = asFinite(seg.min_size);
-  const count = str(m.count_method);
-  return [
-    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis${live !== null && dead !== null ? ` (live channel ${live}, dead channel ${dead})` : ""}.`,
-    `Each channel was maximum-projected over depth and segmented${method ? ` with ${method} thresholding` : ""}${minSize !== null ? `, removing objects below ${minSize} pixels` : ""}, giving live and dead coverage and area-based viability; cells were counted on the projections${count ? ` (counting method: ${count})` : ""} and expressed per mm² using each stack's pixel calibration.`,
-    conditionsSentence(r.conditions),
-    statsSentence(r.conditions, "live coverage, live cell density and area-based viability", "across these measures"),
-  ];
-}
-
-function quantSentences(r: RecordView, m: Obj): string[] {
-  const is3d = r.tool === "quant3d";
-  const files = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
-  const sigma = asFinite(m.sigma);
-  const bg = asFinite(m.bg_radius);
-  const thr = str(m.threshold);
-  const scale = asFinite(m.threshold_scale);
-  const minSize = asFinite(m.min_size);
-  const skeleton = is3d && m.no_skeleton !== true;
-  return [
-    `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${is3d ? "z-stacks" : "images"}` : ""}, grouped into conditions by ${m.condition_from === "parent" ? "their parent folder" : `${str(m.condition_from) ?? "folder"}`}.`,
-    `${is3d ? "Stacks" : "Images"} were smoothed${sigma !== null ? ` (Gaussian σ = ${sigma} px${is3d ? " in-plane" : ""})` : ""}${bg ? `, background-subtracted (radius ${bg} px)` : ""} and segmented${thr ? ` with ${thr} thresholding` : ""}${scale !== null ? ` scaled by ${scale}` : ""}${minSize !== null ? `; objects smaller than ${minSize} ${is3d ? "voxels" : "pixels"} were removed` : ""}.`,
-    is3d
-      ? `Volume fraction, connectivity${skeleton ? ", skeleton length and branching" : ""} and coverage uniformity were measured per stack.`
-      : "Area fraction, cluster size and coverage uniformity were measured per image.",
-    "Values are reported per file and summarised per condition.",
-  ];
-}
-
-/** The sentences specific to the analysis that ran. */
-function toolSentences(r: RecordView, m: Obj): string[] {
-  switch (r.tool) {
-    case "depth":
-      return depthSentences(r, m);
-    case "domains":
-      return domainsSentences(r, m);
-    case "viability":
-      return viabilitySentences(r, m);
-    case "quant3d":
-    case "quant2d":
-      return quantSentences(r, m);
-    default:
-      return [`Images were analysed with ${versionPhrase(r)} (${r.toolLabel}).`];
-  }
-}
-
-/** A methods-section paragraph built only from what the record states. */
-export function methodsParagraph(config: Record<string, unknown> | null | undefined): string {
-  const r = readRecord(config);
-  if (!r || !isObj(config)) return "";
-  const m: Obj = isObj(config.resolved) ? config.resolved : config;
-  const sentences = toolSentences(r, m);
-  if (r.commit) sentences.push(`Library source revision ${r.commit}.`);
-  return sentences.filter(Boolean).join(" ");
 }

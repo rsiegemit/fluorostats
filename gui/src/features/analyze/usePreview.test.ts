@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { PreviewRequest } from "./requests";
 import { usePreview } from "./usePreview";
 
-const { api } = vi.hoisted(() => ({ api: { previewDomains: vi.fn(), previewQuant3d: vi.fn(), previewDepth: vi.fn() } }));
+const { api } = vi.hoisted(() => ({ api: { preview: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 const REQ: PreviewRequest = { kind: "quant3d", body: { path: "/d/a.oib", threshold: "otsu" } };
@@ -13,7 +13,7 @@ afterEach(() => vi.useRealTimers());
 describe("usePreview", () => {
   it("stops computing when the request becomes null mid-run", async () => {
     let finish: (v: unknown) => void = () => undefined;
-    api.previewQuant3d.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    api.preview.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { result, rerender } = renderHook(({ req }: { req: PreviewRequest | null }) => usePreview(req, "scope"), { initialProps: { req: REQ as PreviewRequest | null } });
     act(() => {
       vi.advanceTimersByTime(400);

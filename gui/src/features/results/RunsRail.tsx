@@ -3,7 +3,7 @@ import { FolderOpen, FolderSearch, X } from "lucide-react";
 import type { Job } from "@/api/types";
 import { Badge, Button, EmptyState, IconButton, PanelHeader, Skeleton } from "@/components";
 import { fmtWhen, isActive, progress, progressText, statusLabel, statusTone } from "@/features/jobs/jobModel";
-import { useKindLabel } from "@/features/jobs/useKindLabel";
+import { useKindLabel } from "@/lib/kindLabel";
 import { ProgressLine } from "@/features/jobs/ProgressLine";
 import { basename, dirname } from "@/lib/format";
 import { OpenRunFolder } from "./OpenRunFolder";

@@ -1,5 +1,6 @@
 import type { Analysis, Param } from "@/api/types";
-import { describeSetting, methodsParagraph, readRecord, settingLabel, settingValue } from "./record";
+import { methodsParagraph } from "./analyses";
+import { describeSetting, readRecord, settingLabel, settingValue } from "./record";
 
 const env = {
   python: "3.13.5",
@@ -61,7 +62,7 @@ describe("readRecord", () => {
     const r = readRecord(depth)!;
     expect(r).toMatchObject({
       tool: "depth",
-      toolLabel: "Dye penetration with depth",
+      toolLabel: "depth", // the catalog title once it has loaded
       complete: true,
       version: "0.9.1",
       commit: "42ebbe5",
@@ -150,6 +151,9 @@ describe("settings as the analysis form labels them", () => {
       summary: "",
       input: "manifest",
       needs: "",
+      uses_blank: true,
+      previewable: true,
+      tested_metrics: ["volume_fraction", "density_per_mm3"],
       params: [
         param({ name: "channel", label: "Tracer channel", kind: "channel" }),
         param({ name: "surface", label: "Gel surface", kind: "choice", choice_labels: { detect: "Detect automatically" } }),
@@ -164,6 +168,9 @@ describe("settings as the analysis form labels them", () => {
       summary: "",
       input: "folder",
       needs: "",
+      uses_blank: false,
+      previewable: true,
+      tested_metrics: [],
       params: [param({ name: "no_overlays", label: "Save overlay images", kind: "boolean", invert: true })],
     },
   ];
@@ -211,7 +218,7 @@ describe("settings as the analysis form labels them", () => {
 
   it("names the analysis by the catalog title", () => {
     expect(readRecord(domains, catalog)!.toolLabel).toBe("Find rounded structures");
-    expect(readRecord(domains)!.toolLabel).toBe("Find rounded structures");
+    expect(readRecord(domains)!.toolLabel).toBe("domains");
   });
 });
 
@@ -242,7 +249,7 @@ describe("methodsParagraph", () => {
       _environment: env,
     };
     const text = methodsParagraph(domains);
-    expect(text).toContain("Segmentation settings changed from the library defaults: enrichment threshold 1.5.");
+    expect(text).toContain("Segmentation settings: enrichment threshold 1.5.");
     expect(text).toContain("pooled 2× laterally");
     expect(methodsParagraph({ ...domains, resolved: { ...domains.resolved, params: {} } })).toContain("library's default settings");
   });
@@ -259,6 +266,20 @@ describe("methodsParagraph", () => {
     expect(q).toContain("Gaussian σ = 1 px in-plane");
     expect(q).not.toContain("background-subtracted");
     expect(q).toContain("skeleton length and branching");
+  });
+
+  it("names the tested metrics from the catalog in the metric dictionary's words", () => {
+    const catalog = [{ id: "depth", title: "Dye penetration with depth", params: [], tested_metrics: ["auc_normalized", "lambda_um"] }] as unknown as Analysis[];
+    expect(methodsParagraph(depth, catalog)).toContain("Mann–Whitney U tests on normalised AUC of each window and penetration constant λ (Benjamini–Hochberg");
+    // Without the catalog the tests are still stated, without the list.
+    expect(methodsParagraph(depth)).toContain("Mann–Whitney U tests (Benjamini–Hochberg");
+  });
+
+  it("says when no blank was subtracted", () => {
+    const groups = depth.resolved.groups.map(({ background: _, ...g }) => g);
+    const text = methodsParagraph({ ...depth, resolved: { ...depth.resolved, groups }, files_read: { stacks: ["/d/a"] } });
+    expect(text).toContain("without blank subtraction");
+    expect(text).not.toContain("blank (no-fluorophore) stack was subtracted");
   });
 
   it("is empty without a record", () => {

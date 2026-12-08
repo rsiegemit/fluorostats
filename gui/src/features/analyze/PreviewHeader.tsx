@@ -2,12 +2,12 @@ import { Notice } from "@/components";
 import { liveReadout } from "./labels";
 import { LiveReadout } from "./LiveReadout";
 import { PreviewStatus } from "./PreviewStatus";
-import type { PreviewKind } from "./requests";
+import type { AnalysisId } from "@/api/types";
 import type { usePreview } from "./usePreview";
 import s from "./AnalyzePanel.module.css";
 
 /** What pins above the settings: the preview's status and key numbers, and why it failed if it did. */
-export function PreviewHeader({ id, preview, error, paused }: { id: PreviewKind; preview: ReturnType<typeof usePreview>; error: { message: string; fix: string } | null; paused: string | null }) {
+export function PreviewHeader({ id, preview, error, paused }: { id: AnalysisId; preview: ReturnType<typeof usePreview>; error: { message: string; fix: string } | null; paused: string | null }) {
   return (
     <>
       <div className={s.pinned}>

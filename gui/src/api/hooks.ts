@@ -10,6 +10,7 @@ export const keys = {
   meta: (path: string) => ["meta", path] as const,
   histogram: (path: string, ch: number) => ["histogram", path, ch] as const,
   analyses: ["analyses"] as const,
+  formats: ["formats"] as const,
   jobs: ["jobs"] as const,
   run: (path: string) => ["run", path] as const,
   table: (path: string) => ["table", path] as const,
@@ -34,6 +35,8 @@ export const useHistogram = (path: string | null, channel: number) =>
   });
 
 export const useAnalyses = () => useQuery({ queryKey: keys.analyses, queryFn: api.analyses, staleTime: Infinity });
+
+export const useFormats = () => useQuery({ queryKey: keys.formats, queryFn: api.formats, staleTime: Infinity });
 
 export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, refetchInterval: 2000 });
 

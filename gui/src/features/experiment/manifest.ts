@@ -3,8 +3,8 @@
 
 import type { AnalysisId, Manifest, ManifestGroup } from "@/api/types";
 import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
+import { ANALYSES, DOMAIN_PARAMS } from "@/lib/analyses";
 import { SERIES_COUNT } from "@/lib/color";
-import { asFinite } from "@/lib/format";
 
 export type ManifestKind = "domains" | "depth" | "viability";
 
@@ -12,18 +12,8 @@ export const MANIFEST_KINDS: ManifestKind[] = ["domains", "depth", "viability"];
 
 export const isManifestKind = (k: AnalysisId): k is ManifestKind => (MANIFEST_KINDS as AnalysisId[]).includes(k);
 
-/** Whether an analysis subtracts a blank and accepts extra fields. */
-export const usesBlanks = (k: AnalysisId) => k === "domains" || k === "depth";
-export const usesExtras = usesBlanks;
-
-const DOMAIN_PARAMS = [
-  "enrich",
-  "n_sigma",
-  "min_signal_fraction",
-  "min_diameter_um",
-  "background_sigma_um",
-  "split_min_distance_um",
-] as const;
+/** Whether an analysis's stacks take a role, so extra fields stay out of the means. */
+export const usesExtras = (k: AnalysisId) => ANALYSES[k].extras;
 
 /** Values the GUI does not show but each manifest carries. */
 const FIXED: Record<ManifestKind, Record<string, unknown>> = {
@@ -41,28 +31,14 @@ const FROM_SETTINGS: Record<ManifestKind, string[]> = {
 
 type Settings = Record<string, unknown>;
 
-const num = (v: unknown): number | undefined => asFinite(v) ?? undefined;
-const str = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
 const defined = <T extends Record<string, unknown>>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+const isObject = (v: unknown): v is Settings => !!v && typeof v === "object" && !Array.isArray(v);
 
+/** The manifest keys of the settings (the registry's `manifest`); a loaded file's other domain `params` are kept. */
 function settingsPart(kind: ManifestKind, s: Settings, extras: Record<string, unknown>): Record<string, unknown> {
-  if (kind === "domains") {
-    const loaded = (extras.params && typeof extras.params === "object" ? extras.params : {}) as Settings;
-    return defined({
-      channel: num(s.channel),
-      surface: str(s.surface),
-      params: { ...loaded, ...defined(Object.fromEntries(DOMAIN_PARAMS.map((k) => [k, num(s[k])]))) },
-    });
-  }
-  if (kind === "depth") {
-    return defined({ channel: num(s.channel), surface: str(s.surface), n_surface: num(s.n_surface), reducer: str(s.reducer) });
-  }
-  return defined({
-    live_channel: num(s.live_channel),
-    dead_channel: num(s.dead_channel),
-    seg: defined({ method: str(s.method), min_size: num(s.min_size) }),
-  });
+  const part = ANALYSES[kind].manifest?.(s) ?? {};
+  return isObject(part.params) && isObject(extras.params) ? { ...part, params: { ...extras.params, ...part.params } } : part;
 }
 
 function group(kind: ManifestKind, c: Condition, colorHex: string): ManifestGroup {

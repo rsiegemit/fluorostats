@@ -1,6 +1,8 @@
-import type { DepthOut } from "@/api/types";
+import type { DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { depthChartModel, depthPoints, nearestIndex, surfaceReference } from "./depthGeometry";
-import { aucRows, domainStats, humanise, lambdaText, liveReadout, quant3dView, sliceOf, sortStructures, surfaceRows, toStructures, uniqueWarnings, windowTitle } from "./labels";
+import { aucRows, domainStats, lambdaText, liveReadout, quant3dView, sliceOf, sortStructures, surfaceRows, toStructures, uniqueWarnings } from "./labels";
+
+const found = (summary: Record<string, Scalar>) => ({ summary }) as PreviewOut;
 
 // The shape of a real /preview/domains summary (synthetic droplets).
 const domainsSummary = {
@@ -14,11 +16,12 @@ const domainsSummary = {
   median_enrichment: 2.4613,
   domain_matrix_ratio: 2.464,
   nn_distance_um: 134.54,
+  large_diameter_um: 50,
 };
 
 describe("domainStats", () => {
   it("labels and formats every summary number the brief asks for", () => {
-    const rows = domainStats(domainsSummary, 50);
+    const rows = domainStats(domainsSummary);
     const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
     expect(rows.map((r) => r.label)).toEqual([
       "Structures found",
@@ -26,7 +29,7 @@ describe("domainStats", () => {
       "Share of gel volume",
       "Typical diameter",
       "Roundness",
-      "Brighter inside than outside",
+      "Brightness inside vs outside",
       "Domain/matrix intensity ratio",
       "Usable depth",
       "Nearest-neighbour spacing",
@@ -40,8 +43,9 @@ describe("domainStats", () => {
   });
 
   it("shows missing values as an em dash", () => {
-    const rows = domainStats({ n_domains: 0, nn_distance_um: null }, 50);
+    const rows = domainStats({ n_domains: 0, nn_distance_um: null });
     expect(rows.find((r) => r.key === "nn_distance_um")!.value).toBe("—");
+    expect(rows.find((r) => r.key === "n_domains_large")!.label).toBe("Large structures");
     expect(rows.find((r) => r.key === "median_enrichment")!.value).toBe("—");
   });
 });
@@ -90,7 +94,7 @@ describe("quant3dView", () => {
 
   it("labels known metrics and leaves out the skeleton when it was not measured", () => {
     const v = quant3dView({ ...base, ...unmeasured });
-    expect(v.rows.map((r) => r.label)).toEqual(["Volume fraction", "Connected pieces", "Largest piece", "Euler number", "Coverage unevenness", "Coverage clustering"]);
+    expect(v.rows.map((r) => r.label)).toEqual(["Volume fraction", "Separate pieces", "In the largest piece", "Euler number", "Coverage unevenness", "Coverage clustering"]);
     expect(v.rows[0]).toMatchObject({ value: "3.6", unit: "%" });
     expect(v.skeleton).toEqual([]);
     expect(v.other).toEqual([]);
@@ -101,11 +105,6 @@ describe("quant3dView", () => {
     const v = quant3dView({ ...base, total_length_um: 1234.5, n_branches: 12, n_junctions: 3, n_junction_nodes: 5, mean_branch_length_um: 20.1, porosity_pct: 4 });
     expect(v.skeleton.map((r) => r.label)).toEqual(["Network length", "Branches", "Junctions", "Junction-to-junction branches", "Mean branch length"]);
     expect(v.other).toEqual([{ key: "porosity_pct", label: "Porosity (%)", value: "4" }]);
-  });
-
-  it("humanises unknown keys", () => {
-    expect(humanise("mean_cluster_area_px")).toBe("Mean cluster area (px)");
-    expect(humanise("clark_evans")).toBe("Clark evans");
   });
 });
 
@@ -123,29 +122,28 @@ const depthOut: DepthOut = {
   },
   fit: { lambda_um: 19.58, I0: 100, r_squared: 0.99, fit_ok: true },
   surface: { surface_mode: "detect", surface_offset_um: 12.5, surface_censored_fraction: 0.25 },
+  r2_threshold: 0.8,
+  windows: [
+    { label: "0_100um", title: "0–100 µm" },
+    { label: "full", title: "full depth" },
+  ],
   warnings: [],
 };
 
 describe("depth labels", () => {
-  it("titles windows", () => {
-    expect(windowTitle("full")).toBe("Full depth");
-    expect(windowTitle("0_100um")).toBe("0–100 µm");
-    expect(windowTitle("12.5_200um")).toBe("12.5–200 µm");
-  });
-
-  it("lists AUC windows with full depth last and a coverage caveat", () => {
-    const rows = aucRows(depthOut.auc);
+  it("lists AUC windows by the server's titles, full depth last, with a coverage caveat", () => {
+    const rows = aucRows({ ...depthOut, windows: [...depthOut.windows].reverse() });
     expect(rows.map((r) => r.label)).toEqual(["0–100 µm", "Full depth"]);
     expect(rows[0]!.caveat).toMatch(/covers only 30 of these 100 µm/);
     expect(rows[1]!.caveat).toBeUndefined();
   });
 
   it("explains λ or why it is missing", () => {
-    expect(lambdaText(depthOut.fit).value).toBe("19.6");
-    const poor = lambdaText({ lambda_um: 40, I0: 1, r_squared: 0.42, fit_ok: false });
+    expect(lambdaText(depthOut.fit, 0.8).value).toBe("19.6");
+    const poor = lambdaText({ lambda_um: 40, I0: 1, r_squared: 0.42, fit_ok: false }, 0.8);
     expect(poor.value).toBeNull();
-    expect(poor.explanation).toMatch(/R² = 0.42/);
-    expect(lambdaText({ lambda_um: null, I0: null, r_squared: null, fit_ok: false }).explanation).toMatch(/does not fall with depth/);
+    expect(poor.explanation).toMatch(/R² = 0.42; at least 0.8 is needed/);
+    expect(lambdaText({ lambda_um: null, I0: null, r_squared: null, fit_ok: false }, 0.8).explanation).toMatch(/does not fall with depth/);
   });
 
   it("states surface facts only when the surface was detected", () => {
@@ -187,28 +185,32 @@ describe("depth chart geometry", () => {
 
 describe("liveReadout", () => {
   it("pins the four structure numbers for domains", () => {
-    const rows = liveReadout("domains", { summary: domainsSummary });
+    const rows = liveReadout("domains", found(domainsSummary));
     expect(rows.map((r) => [r.label, r.value, r.unit])).toEqual([
       ["Structures found", "3", undefined],
       ["Share of gel volume", "3.1", "%"],
       ["Typical diameter", "58", "µm"],
-      ["Inside vs outside", "2.46×", undefined],
+      ["Brightness inside vs outside", "2.46×", undefined],
     ]);
   });
 
   it("keeps the same rows with dashes before the first result", () => {
     expect(liveReadout("domains", null).map((r) => r.value)).toEqual(["—", "—", "—", "—"]);
-    expect(liveReadout("quant3d", null).map((r) => r.label)).toEqual(["Volume fraction", "Connected pieces"]);
+    expect(liveReadout("quant3d", null).map((r) => r.label)).toEqual(["Volume fraction", "Separate pieces"]);
   });
 
   it("shows volume fraction and pieces for quant3d", () => {
-    expect(liveReadout("quant3d", { summary: { volume_fraction: 0.125, n_components: 14 } }).map((r) => r.value)).toEqual(["12.5", "14"]);
+    expect(liveReadout("quant3d", found({ volume_fraction: 0.125, n_components: 14 })).map((r) => r.value)).toEqual(["12.5", "14"]);
   });
 
-  it("shows λ and the 0–100 µm area for depth, λ dashed without a fit", () => {
+  it("shows λ and the first window's area for depth, λ dashed without a fit", () => {
     expect(liveReadout("depth", depthOut).map((r) => [r.label, r.value])).toEqual([
-      ["Penetration λ", "19.6"],
-      ["AUC 0–100 µm", "18.4"],
+      ["Penetration constant λ", "19.6"],
+      ["Normalised AUC, 0–100 µm", "18.4"],
+    ]);
+    expect(liveReadout("depth", null).map((r) => [r.label, r.value])).toEqual([
+      ["Penetration constant λ", "—"],
+      ["Normalised AUC", "—"],
     ]);
     expect(liveReadout("depth", { ...depthOut, fit: { ...depthOut.fit, fit_ok: false } })[0]!.value).toBe("—");
   });

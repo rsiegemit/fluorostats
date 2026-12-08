@@ -2,10 +2,8 @@ import type { Table } from "@/api/types";
 import {
   contrastLabel,
   deltaWords,
-  depthMetrics,
   formatTick,
   groupOrder,
-  isTool,
   jitter,
   metricsFor,
   minimumP,
@@ -16,7 +14,6 @@ import {
   stripGroups,
   summarySpec,
   tickDecimals,
-  windowLabel,
 } from "./summaryModel";
 
 const perStack: Table = {
@@ -32,10 +29,9 @@ const perStack: Table = {
 };
 
 describe("summary specs", () => {
-  it("knows the five analyses", () => {
-    expect(isTool("depth")).toBe(true);
-    expect(isTool("nope")).toBe(false);
+  it("reads each analysis's table from the registry", () => {
     expect(summarySpec("quant3d").groupColumn).toBe("condition");
+    expect(summarySpec("depth").profiles).toBe("group_depth_summary.csv");
   });
 
   it("keeps only metrics present in the table", () => {
@@ -44,13 +40,17 @@ describe("summary specs", () => {
 
   it("finds one normalised-AUC metric per depth window, then λ", () => {
     const cols = ["auc_normalized_0_100um", "auc_absolute_0_100um", "auc_normalized_full", "lambda_um"];
-    expect(depthMetrics(cols).map((m) => m.label)).toEqual([
-      "Normalised AUC, 0–100 µm",
-      "Normalised AUC, full depth",
-      "Penetration constant λ",
+    expect(metricsFor("depth", cols).map((m) => [m.column, m.label])).toEqual([
+      ["auc_normalized_0_100um", "Normalised AUC, 0–100 µm"],
+      ["auc_normalized_full", "Normalised AUC, full depth"],
+      ["lambda_um", "Penetration constant λ"],
     ]);
-    expect(windowLabel("12.5_50um")).toBe("12.5–50 µm");
-    expect(windowLabel("odd_window")).toBe("odd window");
+  });
+
+  it("labels a column by what it means in that analysis", () => {
+    const cols = ["volume_fraction"];
+    expect(metricsFor("domains", cols)[0]!.label).toBe("Share of gel volume");
+    expect(metricsFor("quant3d", cols)[0]!.label).toBe("Volume fraction");
   });
 });
 
@@ -163,9 +163,9 @@ describe("contrasts", () => {
   });
 
   it("labels contrasts with the summary's names", () => {
-    const metrics = depthMetrics(["auc_normalized_0_100um"]);
+    const metrics = metricsFor("depth", ["auc_normalized_0_100um"]);
     expect(contrastLabel({ metric: "auc_normalized", window: "0_100um" }, metrics)).toBe("Normalised AUC, 0–100 µm");
-    expect(contrastLabel({ metric: "lambda_um", window: "" }, [])).toBe("Lambda um");
+    expect(contrastLabel({ metric: "lambda_um", window: "" }, [])).toBe("Penetration constant λ");
     expect(contrastLabel({ metric: "auc_absolute", window: "full" }, [])).toBe("Auc absolute, full depth");
   });
 

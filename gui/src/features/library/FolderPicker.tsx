@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, CornerLeftUp, X } from "lucide-react";
-import type { Entry, EntryKind } from "@/api/types";
-import { useFiles, useRoots } from "@/api/hooks";
+import type { Entry, EntryKind, FileFormat } from "@/api/types";
+import { useFiles, useFormats, useRoots } from "@/api/hooks";
 import { Button, EmptyState, IconButton, Notice, Skeleton } from "@/components";
 import { basename } from "@/lib/format";
 import { FileList } from "./FileList";
-import { breadcrumbs, recallFolder, RECOGNISED_FORMATS, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import { breadcrumbs, formatsText, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 import s from "./FolderPicker.module.css";
 
 type Mode =
@@ -152,11 +152,12 @@ function PickerPath({ browse: { atRoots, canUp, up, go, crumbs } }: { browse: Br
   );
 }
 
-const EMPTY: Record<Mode["kind"], { title: string; body: string }> = {
-  folder: { title: "No folders inside", body: "This folder has no sub-folders. You can still use it." },
-  stacks: { title: "No stacks here", body: `Open a folder with z-stacks: ${RECOGNISED_FORMATS}` },
-  stack: { title: "No stacks here", body: `Open a folder with z-stacks: ${RECOGNISED_FORMATS}` },
-  run: { title: "No folders here", body: "A results folder holds the run_config.json a run wrote." },
+const noStacks = { title: "No stacks here", body: (formats?: FileFormat[]) => `Open a folder with z-stacks: ${formatsText(formats)}` };
+const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]) => string }> = {
+  folder: { title: "No folders inside", body: () => "This folder has no sub-folders. You can still use it." },
+  stacks: noStacks,
+  stack: noStacks,
+  run: { title: "No folders here", body: () => "A results folder holds the run_config.json a run wrote." },
 };
 
 const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", run: "Folders and results" };
@@ -164,6 +165,7 @@ const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Fo
 /** The folder's listing: loading, failed, empty or the keyboard-driven list. */
 function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOpen: (e: Entry) => void }) {
   const { folder, atRoots, pending, files, entries, ticked, tookFocus, canUp, up } = browse;
+  const { data: formats } = useFormats();
   if (!atRoots && files.isError)
     return (
       <div className={s.pad}>
@@ -180,7 +182,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
         ))}
       </div>
     );
-  if (entries.length === 0) return <EmptyState title={EMPTY[mode.kind].title}>{EMPTY[mode.kind].body}</EmptyState>;
+  if (entries.length === 0) return <EmptyState title={EMPTY[mode.kind].title}>{EMPTY[mode.kind].body(formats)}</EmptyState>;
   return (
     <FileList
       key={folder ?? ""}

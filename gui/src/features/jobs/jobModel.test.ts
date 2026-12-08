@@ -6,7 +6,6 @@ import {
   fmtWhen,
   isActive,
   isFinal,
-  kindLabel,
   lastEnded,
   lastRunText,
   LOG_LIMIT,
@@ -44,16 +43,6 @@ describe("status vocabulary", () => {
     expect(isFinal("succeeded")).toBe(true);
     expect(isFinal("interrupted")).toBe(true);
     expect(isFinal("running")).toBe(false);
-  });
-
-  it("names analyses as the picker does, with the catalog's title first", () => {
-    expect(kindLabel("domains")).toBe("Find rounded structures");
-    expect(kindLabel("depth")).toBe("Dye penetration with depth");
-    expect(kindLabel("quant2d")).toBe("2D coverage");
-    expect(kindLabel("domains", [{ id: "domains", title: "Find round things" }])).toBe("Find round things");
-    expect(kindLabel("depth", [{ id: "domains", title: "Find round things" }])).toBe("Dye penetration with depth");
-    expect(kindLabel("mystery")).toBe("mystery");
-    expect(kindLabel(null)).toBe("Analysis");
   });
 });
 

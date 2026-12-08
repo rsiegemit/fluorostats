@@ -2,7 +2,6 @@ import clsx from "clsx";
 import { useState } from "react";
 import type { Analysis, AnalysisId } from "@/api/types";
 import { Select } from "@/components";
-import { hasPreview } from "./requests";
 import s from "./AnalyzePanel.module.css";
 
 /** The analysis as one compact menu (so the live readout and the core settings stay
@@ -15,7 +14,7 @@ export function AnalysisPicker({ analyses, value, onChange }: { analyses: Analys
       <Select aria-label="Analysis" className={s.pickerSelect} value={value} onChange={(e) => onChange(e.target.value as AnalysisId)}>
         {analyses.map((a) => (
           <option key={a.id} value={a.id}>
-            {hasPreview(a.id) ? a.title : `${a.title} (experiment only)`}
+            {a.previewable ? a.title : `${a.title} (experiment only)`}
           </option>
         ))}
       </Select>

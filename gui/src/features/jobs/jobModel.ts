@@ -2,7 +2,7 @@
 // status vocabulary, progress text, durations, and the reduction of the server's
 // event stream into job state.
 
-import type { Analysis, Job, JobKind, JobStatus } from "@/api/types";
+import type { Job, JobStatus } from "@/api/types";
 import type { Tone } from "@/components";
 import { fmtDuration, isFiniteNumber } from "@/lib/format";
 
@@ -22,25 +22,6 @@ const STATUS: Record<JobStatus, { label: string; tone: Tone }> = {
 
 export const statusLabel = (status: JobStatus) => STATUS[status].label;
 export const statusTone = (status: JobStatus): Tone => STATUS[status].tone;
-
-/** The catalog's titles (what the analysis picker shows), used until the catalog loads. */
-const KIND: Record<JobKind, string> = {
-  domains: "Find rounded structures",
-  depth: "Dye penetration with depth",
-  viability: "Live/Dead viability",
-  quant3d: "3D network and coverage",
-  quant2d: "2D coverage",
-};
-
-type Titles = readonly Pick<Analysis, "id" | "title">[];
-
-/** The analysis's one name, as the picker shows it ("Find rounded structures"). */
-export function kindLabel(kind: string | null | undefined, catalog?: Titles): string {
-  if (!kind) return "Analysis";
-  const title = catalog?.find((a) => a.id === kind)?.title;
-  if (title) return title;
-  return kind in KIND ? KIND[kind as JobKind] : kind;
-}
 
 /** Done stacks clamped to the total (the server's count may overshoot). */
 export function progress(job: Pick<Job, "done" | "total">): { done: number; total: number | null; fraction: number | null } {

@@ -13,6 +13,17 @@ export interface Entry {
   reader_missing: string | null;
 }
 
+/** A readable file format (`io.FORMATS`); `name` is what `Entry.format` names. */
+export interface FileFormat {
+  name: string;
+  extensions: string[];
+  reader: string | null;
+  extra: string | null;
+  /** The command that installs the reader package. */
+  install: string | null;
+  reader_missing: boolean;
+}
+
 export interface Listing {
   path: string;
   parent: string | null;
@@ -83,6 +94,12 @@ export interface Analysis {
   input: "folder" | "manifest";
   needs: string;
   params: Param[];
+  /** The run takes a blank (no-dye) stack per condition. */
+  uses_blank: boolean;
+  /** `/api/preview/<id>` runs it live on one stack. */
+  previewable: boolean;
+  /** The per-stack metrics the run compares between conditions (depth: `metric` values of contrasts.csv). */
+  tested_metrics: string[];
 }
 
 export type Scalar = number | string | boolean | null;
@@ -107,6 +124,10 @@ export interface DepthOut {
   auc: Record<string, { absolute: number | null; normalized: number | null; covered_um: number; width_um: number }>;
   fit: { lambda_um: number | null; I0: number | null; r_squared: number | null; fit_ok: boolean };
   surface: { surface_mode: string; surface_offset_um: number | null; surface_censored_fraction: number | null };
+  /** The fit is accepted (`fit_ok`) at this R² or above. */
+  r2_threshold: number;
+  /** The AUC windows computed, in request order; `label` is the key of `auc`. */
+  windows: { label: string; title: string }[];
   warnings: string[];
 }
 

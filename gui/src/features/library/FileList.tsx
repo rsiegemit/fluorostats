@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { ChartColumn, File, FileJson, Folder, Image, Layers } from "lucide-react";
 import type { Entry, EntryKind } from "@/api/types";
 import { Badge } from "@/components";
+import { useFormats } from "@/api/hooks";
 import { fmtBytes } from "@/lib/format";
 import { DRAG_TYPE, isStack, readerHint } from "./libraryModel";
 import s from "./FileList.module.css";
@@ -100,6 +101,7 @@ interface FileRowProps {
 
 function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, actions, singleClickFolders, draggable }: FileRowProps) {
   const folderish = e.kind === "folder";
+  const { data: formats } = useFormats();
   return (
     <div
       id={id}
@@ -107,7 +109,7 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
       role="option"
       aria-selected={selected}
       className={clsx(s.row, isCursor && s.cursor, selected && s.selected)}
-      title={e.reader_missing ? readerHint(e.reader_missing) : e.path}
+      title={e.reader_missing ? readerHint(e, formats) : e.path}
       draggable={draggable && isStack(e)}
       onDragStart={(ev) => {
         ev.dataTransfer.setData(DRAG_TYPE, e.path);

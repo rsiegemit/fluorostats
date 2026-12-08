@@ -6,7 +6,8 @@ import type { Run } from "@/api/types";
 import { Badge, Button, EmptyState } from "@/components";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
-import { methodsParagraph, readRecord, type RecordView } from "./record";
+import { methodsParagraph } from "@/lib/analyses";
+import { readRecord, type RecordView } from "@/lib/record";
 import { fileNamed } from "./summaryModel";
 import s from "./RecordTab.module.css";
 
@@ -14,7 +15,7 @@ import s from "./RecordTab.module.css";
 export function RecordTab({ run }: { run: Run }) {
   const { data: catalog } = useAnalyses();
   const record = readRecord(run.config, catalog);
-  const methods = methodsParagraph(run.config);
+  const methods = methodsParagraph(run.config, catalog);
   const { copy, copied, failed } = useCopy();
 
   const warning = (run as Run & { warning?: unknown }).warning;
