@@ -38,9 +38,105 @@ const MODES: { value: RenderMode; label: string; title: string }[] = [
   { value: "translucent", label: "Translucent", title: "See-through rendering that keeps depth order" },
 ];
 
+type RowsProps = Pick<Props, "settings" | "onChange" | "slices" | "sliceUm" | "qualityNote">;
+
+/** How the stack is drawn: render mode, density, quality, and the depth range shown. */
+function RenderRows({ settings: st, onChange, slices, sliceUm, qualityNote }: RowsProps) {
+  return (
+    <>
+      <div className={s.row}>
+        <span className={s.rowLabel}>Render</span>
+        <Segmented size="sm" label="Rendering" value={st.mode} onChange={(mode) => onChange({ mode })} options={MODES} />
+      </div>
+      {st.mode === "translucent" && (
+        <div className={s.rowStack}>
+          <span className={s.rowLabel}>Density</span>
+          <Slider label="Density" value={st.density} min={0.05} max={1} step={0.05} onChange={(density) => onChange({ density })} ends={["airy", "solid"]} />
+        </div>
+      )}
+      <div className={s.row}>
+        <span className={s.rowLabel}>Quality</span>
+        <Segmented
+          size="sm"
+          label="Quality"
+          value={st.quality}
+          onChange={(quality) => onChange({ quality })}
+          options={QUALITIES.map((q) => ({ value: q, label: QUALITY_LABEL[q] }))}
+        />
+      </div>
+      {qualityNote && <p className={s.note}>{qualityNote}</p>}
+      <div className={s.rowStack}>
+        <span className={s.rowLabel}>Depth shown</span>
+        <DepthRange value={st.depth} onChange={(depth) => onChange({ depth })} slices={slices} stepUm={sliceUm} />
+      </div>
+    </>
+  );
+}
+
+type FoundProps = Pick<Props, "settings" | "onChange"> & { found: NonNullable<Props["found"]> };
+
+/** How the analysis's found structures are drawn, and what the overlay is doing. */
+function FoundBlock({ settings: st, onChange, found }: FoundProps) {
+  return (
+    <div className={s.foundBlock}>
+      <div className={s.row}>
+        <span className={s.rowLabel}>
+          <span className={s.foundSwatch} aria-hidden="true" />
+          Found
+        </span>
+        <Segmented
+          size="sm"
+          label="Found structures drawn as"
+          value={st.surface}
+          onChange={(surface) => onChange({ surface })}
+          options={[
+            { value: "surface", label: "Surface", title: "Solid, lit surfaces" },
+            { value: "outline", label: "Outline", title: "Glowing outlines that let the stack show through" },
+          ]}
+        />
+      </div>
+      {found.state === "ready" && (
+        <div className={s.rowStack}>
+          <span className={s.rowLabel}>Opacity</span>
+          <Slider label="Found opacity" value={st.surfaceOpacity} min={0} max={1} step={0.05} onChange={(surfaceOpacity) => onChange({ surfaceOpacity })} />
+        </div>
+      )}
+      {found.state === "loading" && (
+        <p className={s.note}>
+          <Spinner size={12} /> Building the surface…
+        </p>
+      )}
+      {found.state === "empty" && <p className={s.note}>The analysis found nothing to draw with these settings.</p>}
+      {found.state === "error" && <p className={s.noteError}>{found.message}</p>}
+    </div>
+  );
+}
+
+/** Preset camera views, and saving the picture. */
+function PanelFoot({ onView, onSave, saving, canSave }: Pick<Props, "onView" | "onSave" | "saving" | "canSave">) {
+  return (
+    <footer className={s.panelFoot}>
+      <div className={s.views} role="group" aria-label="Preset views">
+        <Button size="sm" variant="ghost" onClick={() => onView("top")} title="Top view (1)">
+          Top
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => onView("side")} title="Side view (2)">
+          Side
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => onView("oblique")} title="Oblique view (3)">
+          Oblique
+        </Button>
+        <IconButton size="sm" label="Reset view (R)" icon={<RotateCcw size={14} strokeWidth={1.75} />} onClick={() => onView("reset")} />
+      </div>
+      <Button size="sm" icon={<Download size={14} strokeWidth={1.75} />} onClick={onSave} loading={saving} disabled={!canSave}>
+        Save PNG
+      </Button>
+    </footer>
+  );
+}
+
 /** The 3D view's own settings, docked in the canvas's bottom-right corner. */
 export function ControlsPanel(p: Props) {
-  const { settings: st, onChange } = p;
   if (!p.open) {
     return (
       <button type="button" className={s.panelPill} onClick={() => p.onOpen(true)} aria-expanded={false}>
@@ -57,84 +153,11 @@ export function ControlsPanel(p: Props) {
       </header>
 
       <div className={s.rows}>
-        <div className={s.row}>
-          <span className={s.rowLabel}>Render</span>
-          <Segmented size="sm" label="Rendering" value={st.mode} onChange={(mode) => onChange({ mode })} options={MODES} />
-        </div>
-        {st.mode === "translucent" && (
-          <div className={s.rowStack}>
-            <span className={s.rowLabel}>Density</span>
-            <Slider label="Density" value={st.density} min={0.05} max={1} step={0.05} onChange={(density) => onChange({ density })} ends={["airy", "solid"]} />
-          </div>
-        )}
-        <div className={s.row}>
-          <span className={s.rowLabel}>Quality</span>
-          <Segmented
-            size="sm"
-            label="Quality"
-            value={st.quality}
-            onChange={(quality) => onChange({ quality })}
-            options={QUALITIES.map((q) => ({ value: q, label: QUALITY_LABEL[q] }))}
-          />
-        </div>
-        {p.qualityNote && <p className={s.note}>{p.qualityNote}</p>}
-        <div className={s.rowStack}>
-          <span className={s.rowLabel}>Depth shown</span>
-          <DepthRange value={st.depth} onChange={(depth) => onChange({ depth })} slices={p.slices} stepUm={p.sliceUm} />
-        </div>
-
-        {p.found && (
-          <div className={s.foundBlock}>
-            <div className={s.row}>
-              <span className={s.rowLabel}>
-                <span className={s.foundSwatch} aria-hidden="true" />
-                Found
-              </span>
-              <Segmented
-                size="sm"
-                label="Found structures drawn as"
-                value={st.surface}
-                onChange={(surface) => onChange({ surface })}
-                options={[
-                  { value: "surface", label: "Surface", title: "Solid, lit surfaces" },
-                  { value: "outline", label: "Outline", title: "Glowing outlines that let the stack show through" },
-                ]}
-              />
-            </div>
-            {p.found.state === "ready" && (
-              <div className={s.rowStack}>
-                <span className={s.rowLabel}>Opacity</span>
-                <Slider label="Found opacity" value={st.surfaceOpacity} min={0} max={1} step={0.05} onChange={(surfaceOpacity) => onChange({ surfaceOpacity })} />
-              </div>
-            )}
-            {p.found.state === "loading" && (
-              <p className={s.note}>
-                <Spinner size={12} /> Building the surface…
-              </p>
-            )}
-            {p.found.state === "empty" && <p className={s.note}>The analysis found nothing to draw with these settings.</p>}
-            {p.found.state === "error" && <p className={s.noteError}>{p.found.message}</p>}
-          </div>
-        )}
+        <RenderRows settings={p.settings} onChange={p.onChange} slices={p.slices} sliceUm={p.sliceUm} qualityNote={p.qualityNote} />
+        {p.found && <FoundBlock settings={p.settings} onChange={p.onChange} found={p.found} />}
       </div>
 
-      <footer className={s.panelFoot}>
-        <div className={s.views} role="group" aria-label="Preset views">
-          <Button size="sm" variant="ghost" onClick={() => p.onView("top")} title="Top view (1)">
-            Top
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => p.onView("side")} title="Side view (2)">
-            Side
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => p.onView("oblique")} title="Oblique view (3)">
-            Oblique
-          </Button>
-          <IconButton size="sm" label="Reset view (R)" icon={<RotateCcw size={14} strokeWidth={1.75} />} onClick={() => p.onView("reset")} />
-        </div>
-        <Button size="sm" icon={<Download size={14} strokeWidth={1.75} />} onClick={p.onSave} loading={p.saving} disabled={!p.canSave}>
-          Save PNG
-        </Button>
-      </footer>
+      <PanelFoot onView={p.onView} onSave={p.onSave} saving={p.saving} canSave={p.canSave} />
       <div className={s.hint}>
         <p>
           Drag to rotate, <Kbd>Shift</Kbd> drag to pan, scroll to zoom.

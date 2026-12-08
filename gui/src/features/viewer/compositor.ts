@@ -42,19 +42,21 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string) {
   return sh;
 }
 
-function glCompositor(canvas: HTMLCanvasElement): Compositor | null {
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, preserveDrawingBuffer: true, premultipliedAlpha: false });
-  if (!gl) return null;
-  let prog: WebGLProgram;
+/** Links the compositing program, or null when the shaders do not build. */
+function linkProgram(gl: WebGL2RenderingContext): WebGLProgram | null {
   try {
-    prog = gl.createProgram()!;
+    const prog = gl.createProgram()!;
     gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
     gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
     gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    return gl.getProgramParameter(prog, gl.LINK_STATUS) ? prog : null;
   } catch {
     return null;
   }
+}
+
+/** A full-screen quad, bound to the program's `a_pos` attribute. */
+function createQuad(gl: WebGL2RenderingContext, prog: WebGLProgram) {
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -63,6 +65,42 @@ function glCompositor(canvas: HTMLCanvasElement): Compositor | null {
   const loc = gl.getAttribLocation(prog, "a_pos");
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  return { buf, vao };
+}
+
+/** One texture per channel slot, re-uploaded only when its plane changes. */
+function createTextureSlots(gl: WebGL2RenderingContext) {
+  const slots: { tex: WebGLTexture; plane: Plane | null }[] = [];
+  return {
+    bind(i: number, plane: Plane) {
+      let slot = slots[i];
+      if (!slot) {
+        const tex = gl.createTexture()!;
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        slot = { tex, plane: null };
+        slots[i] = slot;
+      }
+      gl.bindTexture(gl.TEXTURE_2D, slot.tex);
+      if (slot.plane !== plane) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, plane.width, plane.height, 0, gl.RED, gl.UNSIGNED_BYTE, plane.data);
+        slot.plane = plane;
+      }
+    },
+    dispose() {
+      for (const s of slots) gl.deleteTexture(s.tex);
+    },
+  };
+}
+
+function glCompositor(canvas: HTMLCanvasElement): Compositor | null {
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, preserveDrawingBuffer: true, premultipliedAlpha: false });
+  if (!gl) return null;
+  const prog = linkProgram(gl);
+  if (!prog) return null;
+  const { buf, vao } = createQuad(gl, prog);
   const u = (n: string) => gl.getUniformLocation(prog, n);
   const uMin = u("u_min");
   const uMax = u("u_max");
@@ -72,25 +110,7 @@ function glCompositor(canvas: HTMLCanvasElement): Compositor | null {
   gl.uniform1i(u("u_tex"), 0);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 
-  // One texture per channel slot, re-uploaded only when its plane changes.
-  const slots: { tex: WebGLTexture; plane: Plane | null }[] = [];
-  const texFor = (i: number, plane: Plane) => {
-    let slot = slots[i];
-    if (!slot) {
-      const tex = gl.createTexture()!;
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      slot = { tex, plane: null };
-      slots[i] = slot;
-    }
-    gl.bindTexture(gl.TEXTURE_2D, slot.tex);
-    if (slot.plane !== plane) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, plane.width, plane.height, 0, gl.RED, gl.UNSIGNED_BYTE, plane.data);
-      slot.plane = plane;
-    }
-  };
+  const textures = createTextureSlots(gl);
 
   return {
     draw(planes, looks, width, height) {
@@ -108,7 +128,7 @@ function glCompositor(canvas: HTMLCanvasElement): Compositor | null {
       planes.forEach((plane, i) => {
         const look = looks[i];
         if (!plane || !look) return;
-        texFor(i, plane);
+        textures.bind(i, plane);
         gl.uniform1f(uMin, look.min);
         gl.uniform1f(uMax, look.max);
         gl.uniform1f(uGamma, look.gamma);
@@ -117,7 +137,7 @@ function glCompositor(canvas: HTMLCanvasElement): Compositor | null {
       });
     },
     dispose() {
-      for (const s of slots) gl.deleteTexture(s.tex);
+      textures.dispose();
       gl.deleteBuffer(buf);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(prog);
