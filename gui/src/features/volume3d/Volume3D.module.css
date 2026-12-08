@@ -53,24 +53,7 @@
 }
 .loadingLine {
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent);
-  background-size: 40% 100%;
-  background-repeat: no-repeat;
-  animation: sweep 1.3s var(--ease-out) infinite;
-}
-@keyframes sweep {
-  from {
-    background-position: -40% 0;
-  }
-  to {
-    background-position: 140% 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .loadingLine {
-    animation: none;
-    background: var(--accent-line);
-  }
+  border-radius: 0;
 }
 .loadingText {
   display: inline-block;

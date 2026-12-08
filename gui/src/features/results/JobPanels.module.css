@@ -25,6 +25,11 @@
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
+.timing {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
 .hint {
   color: var(--text-3);
   font-size: var(--text-sm);

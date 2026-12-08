@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { ArrowRight, ListChecks } from "lucide-react";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
-import { Badge, Button, usePopoverDismissal, usePopoverPosition } from "@/components";
+import { Badge, Button, usePopoverDismissal, usePopoverPosition, ProgressLine } from "@/components";
 import {
   isActive,
   lastEnded,
@@ -17,7 +17,6 @@ import {
 } from "./jobModel";
 import { JobsList } from "./JobsList";
 import { JobToasts } from "./JobToasts";
-import { ProgressLine } from "./ProgressLine";
 import { useCancelJob } from "./useCancelJob";
 import { useFinishToasts } from "./useFinishToasts";
 import { useLiveJobs } from "./useJobStream";

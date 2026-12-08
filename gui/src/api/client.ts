@@ -85,6 +85,32 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 export const imageUrl = (path: string, params: Record<string, string | number | boolean | undefined | null>) =>
   `/api${path}?${q(params)}`;
 
+/** Bytes received so far, and the total when the server said it (Content-Length). */
+export type OnBytes = (loaded: number, total: number | null) => void;
+
+/** A response's body, reporting progress while it streams in. */
+export async function readBytes(res: Response, onProgress?: OnBytes): Promise<Uint8Array> {
+  if (!onProgress || !res.body) return new Uint8Array(await res.arrayBuffer());
+  const total = Number(res.headers.get("Content-Length")) || null;
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.length;
+    onProgress(loaded, total);
+  }
+  const out = new Uint8Array(loaded);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out;
+}
+
 export const api = {
   health: () => get<{ status: string; version: string }>("/health"),
   roots: () => get<Roots>("/roots"),
@@ -96,12 +122,13 @@ export const api = {
   planeUrl: (path: string, channel: number, axis: Axis, index: number) =>
     imageUrl("/stack/plane", { path, channel, axis, index }),
   mipUrl: (path: string, channel: number, axis: Axis) => imageUrl("/stack/mip", { path, channel, axis }),
-  async volume(path: string, channel: number, maxDim = 256): Promise<VolumeData> {
+  /** One channel's 8-bit volume; `onProgress` hears the bytes as they arrive. */
+  async volume(path: string, channel: number, maxDim = 256, onProgress?: OnBytes): Promise<VolumeData> {
     const res = await fetch(`/api/stack/volume?${q({ path, channel, max_dim: maxDim })}`, { credentials: "same-origin" });
     if (!res.ok) return fail(res);
     const shape = res.headers.get("X-Shape")!.split(",").map(Number) as [number, number, number];
     const spacing = res.headers.get("X-Spacing-Um")!.split(",").map(Number) as [number, number, number];
-    return { data: new Uint8Array(await res.arrayBuffer()), shape, spacing_um: spacing };
+    return { data: await readBytes(res, onProgress), shape, spacing_um: spacing };
   },
 
   analyses: () => get<Analysis[]>("/analyses"),

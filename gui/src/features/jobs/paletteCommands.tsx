@@ -7,7 +7,8 @@ import { useApp } from "@/app/store";
 import { Badge } from "@/components";
 import { basename, dirname } from "@/lib/format";
 import { fmtWhen, resultsHref, sortJobs, statusLabel, statusTone } from "./jobModel";
-import { readRecent, safeLocalStorage, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
+import { readRecent, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
+import { safeLocalStorage } from "@/lib/storage";
 import { useKindLabel } from "@/lib/kindLabel";
 
 export interface Command extends PaletteItem {

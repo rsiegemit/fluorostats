@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type { AnalysisId, DepthOut, PreviewOut } from "@/api/types";
+import { recall, remember } from "@/lib/eta";
 import { createPreviewScheduler } from "./scheduler";
 import { requestKey, type PreviewRequest } from "./requests";
 
@@ -22,9 +23,15 @@ export interface PreviewState {
   error: unknown;
   /** When the running computation started (ms since epoch), or null when idle. */
   startedAt: number | null;
+  /** How long it is expected to take (s), from earlier previews on this computer; null when unknown. */
+  expected: number | null;
 }
 
-const EMPTY: PreviewState = { result: null, resultRequest: null, error: null, startedAt: null };
+const EMPTY: PreviewState = { result: null, resultRequest: null, error: null, startedAt: null, expected: null };
+
+/** Durations are remembered per analysis and stack, and per analysis for stacks not previewed yet. */
+const timingKeys = (req: PreviewRequest) => [`preview:${req.kind}:${String(req.body.path ?? "")}`, `preview:${req.kind}`];
+const expectedFor = (req: PreviewRequest) => timingKeys(req).map((k) => recall(k)).find((v) => v !== null) ?? null;
 
 const run = (req: PreviewRequest): Promise<PreviewResult> => api.preview(req.kind, req.body).then((out) => ({ kind: req.kind, out }));
 
@@ -35,6 +42,7 @@ const run = (req: PreviewRequest): Promise<PreviewResult> => api.preview(req.kin
  */
 export function usePreview(request: PreviewRequest | null, scope: string, onResult?: (r: PreviewResult, req: PreviewRequest) => void) {
   const [state, setState] = useState<PreviewState>(EMPTY);
+  const started = useRef(0);
   const onResultRef = useRef(onResult);
   useEffect(() => {
     onResultRef.current = onResult;
@@ -44,9 +52,14 @@ export function usePreview(request: PreviewRequest | null, scope: string, onResu
     () =>
       createPreviewScheduler<PreviewRequest, PreviewResult>({
         run,
-        onStart: () => setState((s) => ({ ...s, startedAt: Date.now() })),
+        onStart: (req) => {
+          started.current = Date.now();
+          setState((s) => ({ ...s, startedAt: started.current, expected: expectedFor(req) }));
+        },
         onResult: (result, req) => {
-          setState({ result, resultRequest: req, error: null, startedAt: null });
+          const took = (Date.now() - started.current) / 1000;
+          for (const k of timingKeys(req)) remember(k, took);
+          setState({ result, resultRequest: req, error: null, startedAt: null, expected: null });
           onResultRef.current?.(result, req);
         },
         onError: (error) => setState((s) => ({ ...s, error, startedAt: null })),

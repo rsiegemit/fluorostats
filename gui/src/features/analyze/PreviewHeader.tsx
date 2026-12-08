@@ -11,7 +11,7 @@ export function PreviewHeader({ id, preview, error, paused }: { id: AnalysisId; 
   return (
     <>
       <div className={s.pinned}>
-        <PreviewStatus startedAt={preview.startedAt} seconds={preview.result?.out.seconds ?? null} hasResult={!!preview.result} failed={!!error} onUpdate={preview.update} paused={paused} />
+        <PreviewStatus startedAt={preview.startedAt} expected={preview.expected} seconds={preview.result?.out.seconds ?? null} hasResult={!!preview.result} failed={!!error} onUpdate={preview.update} paused={paused} />
         <LiveReadout rows={liveReadout(id, preview.result?.out ?? null)} computing={preview.computing} />
       </div>
       {error && (
