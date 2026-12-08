@@ -29,9 +29,9 @@ from scipy import ndimage as ndi
 
 from .. import cli_measure, depth_batch, domains_batch
 from ..io import READ_ERRORS
-from ..manifest import _window_problems
+from ..manifest import window_problems
 from .security import confine
-from .stacks import Axis, _stack, png, take_plane
+from .stacks import Axis, png, request_stack, take_plane
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 OVERLAY_RGB = (255, 79, 196)  # the reserved analysis ink (surface brief): what was found
@@ -163,7 +163,7 @@ class Quant3DIn(BaseModel):
 
 @router.post("/quant3d", response_model=PreviewOut)
 def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
-    st = _stack(request, body.path)
+    st = request_stack(request, body.path)
     t0 = time.perf_counter()
     notes = list(st.warnings)
     metrics, _vol, mask = _run(
@@ -204,7 +204,7 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
     problems = domains_batch.param_problems(body.params)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = _stack(request, body.path)
+    st = request_stack(request, body.path)
     notes = list(st.warnings)
     blank_path = _path(request, body.blank)
     blank = 0.0
@@ -260,10 +260,10 @@ class DepthOut(BaseModel):
 def preview_depth(request: Request, body: DepthIn) -> DepthOut:
     if body.surface == "detect" and body.reducer != "mean":
         raise HTTPException(422, "surface 'detect' supports only reducer 'mean'")
-    problems = _window_problems(body.windows)
+    problems = window_problems(body.windows)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = _stack(request, body.path)
+    st = request_stack(request, body.path)
     windows = [depth_batch.depth.parse_window(w) for w in body.windows]
     cfg = {
         **body.model_dump(include={"channel", "surface", "n_surface", "reducer"}),

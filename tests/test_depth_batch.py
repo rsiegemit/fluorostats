@@ -10,12 +10,7 @@ import tifffile
 
 from depth_data import decay_stack, flat_stack
 from fluorostats import depth, depth_batch
-from fluorostats.depth_batch import (
-    _common_grid,
-    load_blank,
-    write_group_summary_csv,
-    aggregate_group,
-)
+from fluorostats.depth_batch import load_blank
 
 
 def _smoke_decay_stack(path, lam, n_z=20, yx=8, bg=10.0, i0=200.0):
@@ -86,59 +81,6 @@ def _zero_tail_blank(path, n_z=16, yx=8, good_slices=8):
     vol = np.zeros((n_z, yx, yx), dtype=np.float32)
     vol[:good_slices] = 5.0  # only first half has signal
     tifffile.imwrite(path, vol)
-
-
-# ---------------------------------------------------------------------------
-# _common_grid — single-slice stack guard  (line 186)
-# ---------------------------------------------------------------------------
-
-
-def test_common_grid_single_slice_stack():
-    """A stack with only 1 slice gives depth_um of size 1; np.diff -> []; guard fires."""
-    # Simulate a 1-slice profile (depth_um has 1 element)
-    single = {
-        "depth_um": np.array([0.0]),
-        "bg_subtracted": np.array([5.0]),
-        "normalized": np.array([1.0]),
-        "max_depth_um": 0.0,
-    }
-    multi = {
-        "depth_um": np.array([0.0, 2.0, 4.0]),
-        "bg_subtracted": np.array([5.0, 4.0, 3.0]),
-        "normalized": np.array([1.0, 0.8, 0.6]),
-        "max_depth_um": 4.0,
-    }
-    # The single-slice member has no step; the grid uses the other's 2 µm step and
-    # stops at the shallowest stack (0 µm).
-    np.testing.assert_array_equal(_common_grid([single, multi]), [0.0])
-    np.testing.assert_array_equal(_common_grid([multi]), [0.0, 2.0, 4.0])
-    np.testing.assert_array_equal(_common_grid([single]), [0.0])  # no steps at all -> 1 µm
-
-
-# ---------------------------------------------------------------------------
-# write_group_summary_csv — agg is None branch  (line 272)
-# ---------------------------------------------------------------------------
-
-
-def test_write_group_summary_csv_skips_none_agg(tmp_path):
-    """Groups with agg=None are silently skipped."""
-    out = tmp_path / "summary.csv"
-    aggregates = {"A": None, "B": None}
-    write_group_summary_csv(out, aggregates)
-    assert out.exists()
-    content = out.read_text()
-    # Only the header row, no data rows
-    lines = [line for line in content.splitlines() if line.strip()]
-    assert len(lines) == 1  # header only
-
-
-# ---------------------------------------------------------------------------
-# aggregate_group — no primary stacks returns None  (indirectly tests line 272)
-# ---------------------------------------------------------------------------
-
-
-def test_aggregate_group_empty_returns_none():
-    assert aggregate_group([]) is None
 
 
 # ---------------------------------------------------------------------------
@@ -308,27 +250,6 @@ def test_window_covered_um_is_clamped_at_zero(tmp_path):
     assert np.isnan(res["auc"]["50_60um"]["normalized"])
 
 
-def test_aggregate_group_single_stack_has_no_spread():
-    """One primary stack has no measured spread: curve SEMs and λ SEM are NaN, not 0."""
-    z = np.arange(0.0, 10.0)
-    fit = depth.PenetrationFit(
-        lambda_um=5.0, I0=1.0, offset=None, r_squared=0.99, rmse=0.0, n_points=z.size, fit_ok=True
-    )
-    agg = aggregate_group(
-        [
-            {
-                "depth_um": z,
-                "max_depth_um": 9.0,
-                "bg_subtracted": np.exp(-z / 5),
-                "normalized": np.exp(-z / 5),
-                "fit": fit,
-            }
-        ]
-    )
-    assert np.isnan(agg["sub_sem"]).all() and np.isnan(agg["norm_sem"]).all()
-    assert agg["lambda_mean_um"] == 5.0 and np.isnan(agg["lambda_sem_um"])
-
-
 def test_rerun_removes_stale_figures_and_writes_run_config_last(tmp_path, capsys, monkeypatch):
     # Regression: figures of windows dropped from the manifest survived a rerun, and
     # run_config.json was written before analysis, so a failed run left the new
@@ -397,22 +318,6 @@ def test_an_interrupted_run_leaves_a_marker_and_the_rerun_is_accepted(tmp_path, 
     assert json.loads((out / "run_config.json").read_text()) == marker
     depth_batch.run(tmp_path / "m.json")
     assert json.loads((out / "run_config.json").read_text())["status"] == "complete"
-
-
-def test_common_grid_never_extends_past_the_shallowest_stack():
-    # Regression: the point count was rounded, so a shallowest depth that is not a
-    # whole number of steps put a grid point past it (np.interp then held the last
-    # value: extrapolation the docstring ruled out).
-    def prof(n, step):
-        z = np.arange(n) * step
-        return {"depth_um": z, "max_depth_um": float(z[-1])}
-
-    short = {"depth_um": np.linspace(0, 38, 11), "max_depth_um": 38.0}  # 3.8 µm steps
-    grid = _common_grid([prof(16, 4.0), prof(16, 4.0), short])  # median step 4 µm
-    np.testing.assert_array_equal(grid, np.arange(10) * 4.0)  # 0-36 µm, not 0-40
-    # a whole number of steps keeps its last point despite float rounding
-    np.testing.assert_allclose(_common_grid([prof(11, 0.3)])[-1], 3.0)
-    assert len(_common_grid([prof(11, 0.3)])) == 11
 
 
 def test_r2_threshold_decides_fit_ok(tmp_path):

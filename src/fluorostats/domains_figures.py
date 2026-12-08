@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib.colors import to_rgba
 import numpy as np
 from skimage.segmentation import find_boundaries
 
@@ -19,7 +20,9 @@ from .domains import DomainSegmentation
 from .pubfig import save_figure
 from .render3d import render_isosurface
 
-FOUND_RGBA = (1.0, 0.31, 0.77, 1.0)  # #ff4fc4: what an analysis found (the GUI's overlay ink)
+# What an analysis found: the GUI's overlay ink (`--found` in gui/src/styles/tokens.css).
+FOUND_COLOR = "#ff4fc4"
+FOUND_RGBA = to_rgba(FOUND_COLOR)
 
 
 def safe_name(label: str) -> str:
@@ -77,7 +80,7 @@ def _render_figure(label: str, seg: DomainSegmentation, path: Path) -> None:
             ax=ax,
             downsample=(1, 1, 1),
             smooth_iter=2,
-            color="#ff4fc4",
+            color=FOUND_COLOR,
             scalebar_um=200.0,
             title=label,
         )

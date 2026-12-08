@@ -238,6 +238,7 @@ class JobManager:
             "from fluorostats.cli import cli; cli(prog_name='fluorostats')",
             *self._args.pop(job.id),
         ]
+        # exception CFG-3: the analysis inherits the user's environment; nothing here reads it
         env = {**os.environ, "PYTHONUNBUFFERED": "1", "MPLBACKEND": "Agg"}
         try:
             proc = subprocess.Popen(
@@ -260,7 +261,9 @@ class JobManager:
         error = None
         try:
             error = self._follow(job_id, proc, log)
-        except Exception as e:  # e.g. the log's disk is full: stop the job, say why
+        except Exception as e:
+            # exception ERR-2: whatever breaks the follow (e.g. a full disk), the job must
+            # end recorded with the reason and its slot freed, never hang as "running"
             error = f"the GUI lost track of the analysis: {e}"
             _terminate(proc, _SIGKILL)
         finally:

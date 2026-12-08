@@ -35,7 +35,7 @@ CONDITION_FROM = {
 _COMPANION_FOLDER_OWNERS = (".oif",)
 
 
-def _is_companion_folder(d: Path) -> bool:
+def is_companion_folder(d: Path) -> bool:
     """``d`` is "<file>.files" and <file>, one of :data:`_COMPANION_FOLDER_OWNERS`, is beside it."""
     if not d.name.lower().endswith(".files"):
         return False
@@ -60,7 +60,7 @@ def find_files(
     """
     entries = [root, *sorted(root.rglob("*"))]
     folders = [d for d in entries if d.is_dir() and any(f.probe(d) for f in directory_formats)]
-    skipped = folders + [d for d in entries if d.is_dir() and _is_companion_folder(d)]
+    skipped = folders + [d for d in entries if d.is_dir() and is_companion_folder(d)]
     files = [
         f
         for f in entries

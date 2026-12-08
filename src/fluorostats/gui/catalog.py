@@ -185,64 +185,68 @@ def _from_click(command: str) -> list[Param]:
     return out
 
 
+# The domains settings the GUI shows: label, help, advanced, unit, min, max, step.
+# Defaults come from `domains.segment_domains` itself.
+DOMAIN_SETTINGS = {
+    "enrich": (
+        "Brighter than surroundings by",
+        "How much brighter than the gel around it a region must be.",
+        False,
+        "×",
+        1.1,
+        4.0,
+        0.05,
+    ),
+    "min_diameter_um": (
+        "Smallest structure",
+        "Structures smaller than this are ignored.",
+        False,
+        "µm",
+        5.0,
+        200.0,
+        1.0,
+    ),
+    "min_signal_fraction": (
+        "Analyse down to",
+        "Only depths where the tracer is at least this fraction of its peak.",
+        True,
+        None,
+        0.05,
+        0.9,
+        0.05,
+    ),
+    "n_sigma": (
+        "Noise margin",
+        "How many noise levels above the gel a region must also be.",
+        True,
+        "σ",
+        1.0,
+        10.0,
+        0.5,
+    ),
+    "background_sigma_um": (
+        "Surroundings scale",
+        "How far around a structure counts as its surroundings.",
+        True,
+        "µm",
+        30.0,
+        600.0,
+        10.0,
+    ),
+    "split_min_distance_um": (
+        "Split touching structures",
+        "Larger keeps touching structures together.",
+        True,
+        "µm",
+        4.0,
+        100.0,
+        1.0,
+    ),
+}
+
+
 def _domain_params() -> list[Param]:
     sig = inspect.signature(domains.segment_domains).parameters
-    text = {
-        "enrich": (
-            "Brighter than surroundings by",
-            "How much brighter than the gel around it a region must be.",
-            False,
-            "×",
-            1.1,
-            4.0,
-            0.05,
-        ),
-        "min_diameter_um": (
-            "Smallest structure",
-            "Structures smaller than this are ignored.",
-            False,
-            "µm",
-            5.0,
-            200.0,
-            1.0,
-        ),
-        "min_signal_fraction": (
-            "Analyse down to",
-            "Only depths where the tracer is at least this fraction of its peak.",
-            True,
-            None,
-            0.05,
-            0.9,
-            0.05,
-        ),
-        "n_sigma": (
-            "Noise margin",
-            "How many noise levels above the gel a region must also be.",
-            True,
-            "σ",
-            1.0,
-            10.0,
-            0.5,
-        ),
-        "background_sigma_um": (
-            "Surroundings scale",
-            "How far around a structure counts as its surroundings.",
-            True,
-            "µm",
-            30.0,
-            600.0,
-            10.0,
-        ),
-        "split_min_distance_um": (
-            "Split touching structures",
-            "Larger keeps touching structures together.",
-            True,
-            "µm",
-            4.0,
-            100.0,
-            1.0,
-        ),
-    }
     return [
         Param(
             name=n,
@@ -256,7 +260,7 @@ def _domain_params() -> list[Param]:
             step=st,
             advanced=adv,
         )
-        for n, (lab, h, adv, u, lo, hi, st) in text.items()
+        for n, (lab, h, adv, u, lo, hi, st) in DOMAIN_SETTINGS.items()
     ]
 
 
@@ -266,121 +270,133 @@ SURFACE_LABELS = {
 }
 
 
+def _domains_analysis() -> Analysis:
+    return Analysis(
+        id="domains",
+        title="Find rounded structures",
+        summary="Count and measure regions brighter than the gel around them, such as dextran-rich droplets: size, number, depth, and fluorescence inside versus outside.",
+        input="manifest",
+        needs="Stacks grouped by condition, ideally with a blank (no-dye) stack per condition.",
+        params=[
+            Param(
+                name="channel",
+                label="Tracer channel",
+                help="The channel with the soaked dye.",
+                kind="channel",
+                default=0,
+            ),
+            Param(
+                name="surface",
+                label="Gel surface",
+                help="Where depth 0 is.",
+                kind="choice",
+                default="detect",
+                choices=["detect", "first_slice"],
+                choice_labels=SURFACE_LABELS,
+            ),
+            *_domain_params(),
+        ],
+    )
+
+
+def _depth_analysis() -> Analysis:
+    return Analysis(
+        id="depth",
+        title="Dye penetration with depth",
+        summary="How far a dye gets into a material: intensity against depth below the surface, area under the curve, and the penetration constant λ.",
+        input="manifest",
+        needs="Stacks grouped by condition, with a blank (no-dye) stack per condition.",
+        params=[
+            Param(
+                name="channel",
+                label="Dye channel",
+                help="The channel with the dye.",
+                kind="channel",
+                default=0,
+            ),
+            Param(
+                name="surface",
+                label="Gel surface",
+                help="Detect it when stacks start above the gel or the gel is tilted.",
+                kind="choice",
+                default="first_slice",
+                choices=["first_slice", "detect"],
+                choice_labels=SURFACE_LABELS,
+            ),
+            Param(
+                name="n_surface",
+                label="Surface slices to normalise by",
+                help="Profiles are divided by the mean of this many top slices.",
+                kind="integer",
+                default=3,
+                min=1,
+                max=20,
+                advanced=True,
+            ),
+            Param(
+                name="reducer",
+                label="Slice average",
+                help="Median resists bright debris and bubbles.",
+                kind="choice",
+                default="mean",
+                choices=list(depth.REDUCERS),
+                advanced=True,
+            ),
+        ],
+    )
+
+
+def _viability_analysis() -> Analysis:
+    return Analysis(
+        id="viability",
+        title="Live/Dead viability",
+        summary="Live and dead coverage, cell counts, viability, and cell density for two-channel Live/Dead stacks.",
+        input="manifest",
+        needs="Two-channel stacks grouped by condition, for example culture day.",
+        params=[
+            Param(
+                name="live_channel",
+                label="Live channel",
+                help="Calcein or similar; leave empty to detect from channel names.",
+                kind="channel",
+                default=None,
+            ),
+            Param(
+                name="dead_channel",
+                label="Dead channel",
+                help="Propidium iodide or similar; leave empty to detect.",
+                kind="channel",
+                default=None,
+            ),
+            Param(
+                name="method",
+                label="Signal threshold",
+                help="How bright counts as a cell.",
+                kind="choice",
+                default=viab.DEFAULT_SEG_METHOD,
+                choices=list(segment.METHODS),
+                choice_labels=THRESHOLD_LABELS,
+            ),
+            Param(
+                name="min_size",
+                label="Ignore specks smaller than",
+                help="In pixels.",
+                kind="integer",
+                default=viab.AREA_MIN_SIZE,
+                min=0,
+                unit="px",
+                advanced=True,
+            ),
+        ],
+    )
+
+
 def catalog() -> list[Analysis]:
     """Every analysis the GUI offers, in the order the UI lists them."""
     return [
-        Analysis(
-            id="domains",
-            title="Find rounded structures",
-            summary="Count and measure regions brighter than the gel around them, such as dextran-rich droplets: size, number, depth, and fluorescence inside versus outside.",
-            input="manifest",
-            needs="Stacks grouped by condition, ideally with a blank (no-dye) stack per condition.",
-            params=[
-                Param(
-                    name="channel",
-                    label="Tracer channel",
-                    help="The channel with the soaked dye.",
-                    kind="channel",
-                    default=0,
-                ),
-                Param(
-                    name="surface",
-                    label="Gel surface",
-                    help="Where depth 0 is.",
-                    kind="choice",
-                    default="detect",
-                    choices=["detect", "first_slice"],
-                    choice_labels=SURFACE_LABELS,
-                ),
-                *_domain_params(),
-            ],
-        ),
-        Analysis(
-            id="depth",
-            title="Dye penetration with depth",
-            summary="How far a dye gets into a material: intensity against depth below the surface, area under the curve, and the penetration constant λ.",
-            input="manifest",
-            needs="Stacks grouped by condition, with a blank (no-dye) stack per condition.",
-            params=[
-                Param(
-                    name="channel",
-                    label="Dye channel",
-                    help="The channel with the dye.",
-                    kind="channel",
-                    default=0,
-                ),
-                Param(
-                    name="surface",
-                    label="Gel surface",
-                    help="Detect it when stacks start above the gel or the gel is tilted.",
-                    kind="choice",
-                    default="first_slice",
-                    choices=["first_slice", "detect"],
-                    choice_labels=SURFACE_LABELS,
-                ),
-                Param(
-                    name="n_surface",
-                    label="Surface slices to normalise by",
-                    help="Profiles are divided by the mean of this many top slices.",
-                    kind="integer",
-                    default=3,
-                    min=1,
-                    max=20,
-                    advanced=True,
-                ),
-                Param(
-                    name="reducer",
-                    label="Slice average",
-                    help="Median resists bright debris and bubbles.",
-                    kind="choice",
-                    default="mean",
-                    choices=list(depth.REDUCERS),
-                    advanced=True,
-                ),
-            ],
-        ),
-        Analysis(
-            id="viability",
-            title="Live/Dead viability",
-            summary="Live and dead coverage, cell counts, viability, and cell density for two-channel Live/Dead stacks.",
-            input="manifest",
-            needs="Two-channel stacks grouped by condition, for example culture day.",
-            params=[
-                Param(
-                    name="live_channel",
-                    label="Live channel",
-                    help="Calcein or similar; leave empty to detect from channel names.",
-                    kind="channel",
-                    default=None,
-                ),
-                Param(
-                    name="dead_channel",
-                    label="Dead channel",
-                    help="Propidium iodide or similar; leave empty to detect.",
-                    kind="channel",
-                    default=None,
-                ),
-                Param(
-                    name="method",
-                    label="Signal threshold",
-                    help="How bright counts as a cell.",
-                    kind="choice",
-                    default=viab.DEFAULT_SEG_METHOD,
-                    choices=list(segment.METHODS),
-                    choice_labels=THRESHOLD_LABELS,
-                ),
-                Param(
-                    name="min_size",
-                    label="Ignore specks smaller than",
-                    help="In pixels.",
-                    kind="integer",
-                    default=viab.AREA_MIN_SIZE,
-                    min=0,
-                    unit="px",
-                    advanced=True,
-                ),
-            ],
-        ),
+        _domains_analysis(),
+        _depth_analysis(),
+        _viability_analysis(),
         Analysis(
             id="quant3d",
             title="3D network and coverage",

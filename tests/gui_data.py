@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 
@@ -78,3 +79,30 @@ def domains_manifest(paths: dict[str, str], figures: bool = False) -> dict:
             },
         ],
     }
+
+
+def served(tmp: Path) -> dict:
+    """A GUI launch over a fresh `make_tree` folder under ``tmp``: the tree's paths,
+    an authenticated test client and the data root."""
+    # imported here: fastapi is the optional `gui` extra, and other tests use this module
+    from fastapi.testclient import TestClient
+
+    from fluorostats.gui import create_app
+    from fluorostats.gui.security import TOKEN_HEADER
+    from fluorostats.gui.settings import GuiSettings
+
+    root = tmp / "data"
+    root.mkdir()
+    paths = make_tree(root)
+    settings = GuiSettings.create([root], tmp / "work")
+    client = TestClient(create_app(settings), base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    return {"paths": paths, "client": client, "root": root}
+
+
+def png_array(resp) -> np.ndarray:
+    """The pixels of a successful PNG response."""
+    from PIL import Image
+
+    assert resp.status_code == 200 and resp.headers["content-type"] == "image/png"
+    return np.asarray(Image.open(io.BytesIO(resp.content)))
