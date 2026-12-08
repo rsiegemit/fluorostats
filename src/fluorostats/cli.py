@@ -32,6 +32,34 @@ _overwrite_option = click.option(
     help="Replace files in the output folder that another tool or the user wrote "
     "(default: refuse; an earlier run of the same command is always replaced)",
 )
+# The manifest commands' --output, and the options quant2d and quant3d share.
+_manifest_output_option = click.option(
+    "--output",
+    "output_dir",
+    default=None,
+    type=click.Path(),
+    help="Output folder; default: the manifest's output_dir",
+)
+_quant_output_option = click.option(
+    "--output",
+    "output_dir",
+    required=True,
+    type=click.Path(),
+    help="Output folder for results (not inside --input)",
+)
+_condition_option = click.option(
+    "--condition-from",
+    "condition_from",
+    type=click.Choice(list(CONDITION_FROM)),
+    default="parent",
+    show_default=True,
+    help="How to assign condition labels",
+)
+_channel_option = click.option(
+    "--channel",
+    default=None,
+    help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
+)
 
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
 # metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
@@ -64,13 +92,7 @@ def formats():
 
 @cli.command("depth")
 @click.argument("manifest", type=click.Path(exists=True))
-@click.option(
-    "--output",
-    "output_dir",
-    default=None,
-    type=click.Path(),
-    help="Output folder; default: the manifest's output_dir",
-)
+@_manifest_output_option
 @_overwrite_option
 def depth_cmd(manifest, output_dir, overwrite):
     """Depth-penetration analysis from a JSON manifest.
@@ -94,13 +116,7 @@ def depth_cmd(manifest, output_dir, overwrite):
 
 @cli.command("viability")
 @click.argument("manifest", type=click.Path(exists=True))
-@click.option(
-    "--output",
-    "output_dir",
-    default=None,
-    type=click.Path(),
-    help="Output folder; default: the manifest's output_dir",
-)
+@_manifest_output_option
 @_overwrite_option
 def viability_cmd(manifest, output_dir, overwrite):
     """Live/Dead viability analysis from a JSON manifest.
@@ -124,13 +140,7 @@ def viability_cmd(manifest, output_dir, overwrite):
 
 @cli.command("domains")
 @click.argument("manifest", type=click.Path(exists=True))
-@click.option(
-    "--output",
-    "output_dir",
-    default=None,
-    type=click.Path(),
-    help="Output folder; default: the manifest's output_dir",
-)
+@_manifest_output_option
 @_overwrite_option
 def domains_cmd(manifest, output_dir, overwrite):
     """Tracer-enriched domain analysis from a JSON manifest.
@@ -210,26 +220,9 @@ def _run_driver(run, manifest: str, *args) -> Path:
     type=click.Path(exists=True),
     help="Folder with .oib/.oif/.tif volumes",
 )
-@click.option(
-    "--output",
-    "output_dir",
-    required=True,
-    type=click.Path(),
-    help="Output folder for results (not inside --input)",
-)
-@click.option(
-    "--condition-from",
-    "condition_from",
-    type=click.Choice(list(CONDITION_FROM)),
-    default="parent",
-    show_default=True,
-    help="How to assign condition labels",
-)
-@click.option(
-    "--channel",
-    default=None,
-    help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
-)
+@_quant_output_option
+@_condition_option
+@_channel_option
 @click.option(
     "--threshold",
     type=click.Choice(segment.METHODS),
@@ -378,26 +371,9 @@ def quant3d(
     type=click.Path(exists=True),
     help="Folder with 2D images (.png/.tif, or single-plane .oib/.czi/.nd2/.lif; z-stacks are refused)",
 )
-@click.option(
-    "--output",
-    "output_dir",
-    required=True,
-    type=click.Path(),
-    help="Output folder for results (not inside --input)",
-)
-@click.option(
-    "--condition-from",
-    "condition_from",
-    type=click.Choice(list(CONDITION_FROM)),
-    default="parent",
-    show_default=True,
-    help="How to assign condition labels",
-)
-@click.option(
-    "--channel",
-    default=None,
-    help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
-)
+@_quant_output_option
+@_condition_option
+@_channel_option
 @click.option(
     "--threshold",
     type=click.Choice(segment.METHODS),
