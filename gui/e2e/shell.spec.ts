@@ -33,6 +33,7 @@ test.describe("sign-in", () => {
 
   test("the launch URL sets the token cookie and the API answers", async ({ page, context }) => {
     await page.goto("/");
+    await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
     // Probe with the context's request client: it shares the cookie jar but not the console.
     expect((await page.request.get("/api/health")).status()).toBe(401);
 

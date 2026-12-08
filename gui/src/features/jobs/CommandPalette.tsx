@@ -13,6 +13,17 @@ export function openCommandPalette() {
   window.dispatchEvent(new CustomEvent(OPEN_EVENT));
 }
 
+/** The palette's keys: arrows move, Enter runs the highlighted command, Esc closes
+    (here rather than through the dialog's cancel, which WebKit on Linux does not
+    always fire). */
+function onPaletteKey(e: ReactKeyboardEvent, on: { move: (by: 1 | -1) => void; enter: () => void; close: () => void }) {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") on.move(e.key === "ArrowDown" ? 1 : -1);
+  else if (e.key === "Enter") on.enter();
+  else if (e.key === "Escape") on.close();
+  else return;
+  e.preventDefault();
+}
+
 /** ⌘K / Ctrl+K: jump anywhere, open recent stacks and results, start a run. */
 export function CommandPalette() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -41,15 +52,12 @@ export function CommandPalette() {
     cmd.run();
   };
 
-  const onKeyDown = (e: ReactKeyboardEvent) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      setActive((i) => step(i, e.key === "ArrowDown" ? 1 : -1, flat.length));
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (current) choose(current.item);
-    }
-  };
+  const onKeyDown = (e: ReactKeyboardEvent) =>
+    onPaletteKey(e, {
+      move: (by) => setActive((i) => step(i, by, flat.length)),
+      enter: () => current && choose(current.item),
+      close,
+    });
 
   return (
     <dialog
