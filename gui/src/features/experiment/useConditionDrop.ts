@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from "react";
 import { DRAG_TYPE } from "@/features/library/libraryModel";
-import { isBlankName } from "./fill";
+import { isBlankName } from "@/features/library/libraryModel";
 import type { Action, Condition } from "./model";
 
 type Zone = "block" | "blank";

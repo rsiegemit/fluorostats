@@ -3,6 +3,7 @@
 
 import type { AnalysisId } from "@/api/types";
 import type { SettingValues } from "@/components";
+import { asFinite } from "@/lib/format";
 
 export type PreviewKind = "domains" | "quant3d" | "depth";
 
@@ -23,7 +24,7 @@ export const hasPreview = (id: AnalysisId): id is PreviewKind => PREVIEWABLE.inc
 /** Analyses whose batch run takes a blank (no-dye) stack per condition. */
 export const usesBlank = (id: AnalysisId) => id === "domains" || id === "depth";
 
-const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+const num = (v: unknown, fallback: number) => asFinite(v) ?? fallback;
 const str = (v: unknown, fallback: string) => (typeof v === "string" && v !== "" ? v : fallback);
 const channelIndex = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0);
 

@@ -1,18 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { conditionSummary, countDraft, type Draft, emptyDraft, readiness, reducer, stackLabel, stemOf } from "./model";
+import { conditionSummary, countDraft, type Draft, emptyDraft, readiness, reducer, stackLabel } from "./model";
 
 const withTwo = (): Draft => {
   const d = reducer(emptyDraft(), { type: "addCondition", name: "GelMA" });
   return reducer(d, { type: "addCondition" });
 };
-
-describe("stemOf", () => {
-  it("drops the extension, OME-TIFF included", () => {
-    expect(stemOf("/a/dextran 1.oib")).toBe("dextran 1");
-    expect(stemOf("/a/x.ome.tif")).toBe("x");
-    expect(stemOf("/a/ALMA 1.5%/s 1.tif")).toBe("s 1");
-  });
-});
 
 describe("reducer", () => {
   it("adds conditions with fresh names and the next free colour", () => {

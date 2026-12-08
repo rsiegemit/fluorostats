@@ -4,6 +4,7 @@
 import type { AnalysisId, Manifest, ManifestGroup } from "@/api/types";
 import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
 import { SERIES_COUNT } from "@/lib/color";
+import { asFinite } from "@/lib/format";
 
 export type ManifestKind = "domains" | "depth" | "viability";
 
@@ -40,7 +41,7 @@ const FROM_SETTINGS: Record<ManifestKind, string[]> = {
 
 type Settings = Record<string, unknown>;
 
-const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const num = (v: unknown): number | undefined => asFinite(v) ?? undefined;
 const str = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
 const defined = <T extends Record<string, unknown>>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;

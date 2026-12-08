@@ -3,15 +3,10 @@
 // (never applied without a click) and everything is in natural order.
 
 import type { Entry, Listing } from "@/api/types";
-import { basename } from "@/lib/format";
-import { naturalCompare } from "@/features/library/libraryModel";
-import { type Condition, type Draft, makeStack, newId, stemOf } from "./model";
+import { basename, fileStem } from "@/lib/format";
+import { isBlankName, naturalCompare } from "@/features/library/libraryModel";
+import { type Condition, type Draft, makeStack, newId } from "./model";
 import { SERIES_COUNT } from "@/lib/color";
-
-/** A blank (no-dye) control, by its file name. */
-export const BLANK_RE = /control|blank|no.?fluo/i;
-
-export const isBlankName = (path: string) => BLANK_RE.test(stemOf(path));
 
 /** Entries that can be a sample in a batch analysis (z-stacks). */
 const isVolume = (e: Entry) => e.kind === "volume";
@@ -58,14 +53,14 @@ export interface Filled {
 
 function conditionFrom(name: string, color: number, volumes: string[], sharedBlanks: string[]): Condition {
   const blanks = volumes.filter(isBlankName);
-  const samples = volumes.filter((p) => !isBlankName(p)).sort((a, b) => naturalCompare(stemOf(a), stemOf(b)));
-  const extras = suggestExtras(samples.map(stemOf));
+  const samples = volumes.filter((p) => !isBlankName(p)).sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))));
+  const extras = suggestExtras(samples.map((p) => fileStem(basename(p))));
   return {
     id: newId("c"),
     name,
     color: color % SERIES_COUNT,
     blanks: blanks.length ? blanks : sharedBlanks,
-    stacks: samples.map((p) => makeStack(p, extras.get(stemOf(p)) ?? null)),
+    stacks: samples.map((p) => makeStack(p, extras.get(fileStem(basename(p))) ?? null)),
   };
 }
 

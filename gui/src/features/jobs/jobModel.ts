@@ -4,7 +4,7 @@
 
 import type { Analysis, Job, JobKind, JobStatus } from "@/api/types";
 import type { Tone } from "@/components";
-import { fmtDuration } from "@/lib/format";
+import { fmtDuration, isFiniteNumber } from "@/lib/format";
 
 export const FINAL_STATUSES: readonly JobStatus[] = ["succeeded", "failed", "cancelled", "interrupted"];
 
@@ -81,7 +81,7 @@ const sameDay = (a: Date, b: Date) =>
 
 /** A timestamp (seconds) as "Today 11:29", "Yesterday 14:02" or "3 Dec 2026, 11:29". */
 export function fmtWhen(seconds: number | null | undefined, now: Date = new Date()): string {
-  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return "—";
+  if (!isFiniteNumber(seconds)) return "—";
   const d = new Date(seconds * 1000);
   const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   if (sameDay(d, now)) return `Today ${time}`;

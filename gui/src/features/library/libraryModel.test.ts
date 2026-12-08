@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@/api/types";
-import { breadcrumbs, filterEntries, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import { breadcrumbs, filterEntries, isBlankName, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 
 const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   name,
@@ -77,5 +77,12 @@ describe("remembered folder", () => {
     };
     expect(() => rememberFolder("/y", broken)).not.toThrow();
     expect(recallFolder(broken)).toBeNull();
+  });
+});
+
+describe("isBlankName", () => {
+  it("recognises control, blank and no-fluo names", () => {
+    for (const n of ["control.oib", "Blank 2.tif", "no fluo.oib", "nofluo.czi", "no-fluo.lif"]) expect(isBlankName(`/x/${n}`)).toBe(true);
+    expect(isBlankName("/x/dextran 1.oib")).toBe(false);
   });
 });

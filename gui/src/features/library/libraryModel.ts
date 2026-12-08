@@ -2,6 +2,7 @@
 // fix for a missing reader and the remembered folder.
 
 import type { Entry, EntryKind } from "@/api/types";
+import { basename, fileStem } from "@/lib/format";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base" });
 const TOKEN = /(\d+(?:\.\d+)?)|(\D+)/g;
@@ -29,14 +30,13 @@ export function naturalCompare(a: string, b: string): number {
 }
 
 const FOLDERISH: EntryKind[] = ["folder", "run"];
-const stem = (name: string) => name.replace(/(\.ome)?\.[A-Za-z0-9]+$/, "");
 
 /** Folders (and run folders) first, then everything else; natural order within. */
 export function sortEntries(entries: Entry[]): Entry[] {
   return [...entries].sort((a, b) => {
     const fa = FOLDERISH.includes(a.kind) ? 0 : 1;
     const fb = FOLDERISH.includes(b.kind) ? 0 : 1;
-    return fa - fb || naturalCompare(stem(a.name), stem(b.name)) || naturalCompare(a.name, b.name);
+    return fa - fb || naturalCompare(fileStem(a.name), fileStem(b.name)) || naturalCompare(a.name, b.name);
   });
 }
 
@@ -49,6 +49,9 @@ export function filterEntries(entries: Entry[], query: string): Entry[] {
     return words.every((w) => name.includes(w));
   });
 }
+
+/** A blank (no-dye) control, by its file name. */
+export const isBlankName = (path: string) => /control|blank|no.?fluo/i.test(basename(path));
 
 /** Stacks open in the viewer; everything else does something else. */
 export const isStack = (e: Entry) => e.kind === "volume" || e.kind === "image";

@@ -1,10 +1,16 @@
 // Number formatting shared by every view: one style for µm, %, fold-changes.
 
+/** Whether `v` is a number other than NaN or ±Infinity. */
+export const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** `v` when it is a finite number, else null. */
+export const asFinite = (v: unknown): number | null => (isFiniteNumber(v) ? v : null);
+
 const nf = (digits: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 
 /** A number with sensible precision for its size; em dash for missing values. */
 export function fmtNumber(v: number | null | undefined, digits?: number): string {
-  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  if (!isFiniteNumber(v)) return "—";
   const a = Math.abs(v);
   const d = digits ?? (a >= 1000 ? 0 : a >= 100 ? 1 : a >= 10 ? 1 : a >= 1 ? 2 : 3);
   return nf(d).format(v);
@@ -12,25 +18,19 @@ export function fmtNumber(v: number | null | undefined, digits?: number): string
 
 /** A fraction in [0, 1] as a percentage ("13.5 %"). */
 export function fmtPercent(fraction: number | null | undefined, digits = 1): string {
-  if (fraction === null || fraction === undefined || !Number.isFinite(fraction)) return "—";
+  if (!isFiniteNumber(fraction)) return "—";
   return `${nf(digits).format(fraction * 100)} %`;
 }
 
 /** A ratio as a fold-change ("1.86×"). */
 export function fmtFold(v: number | null | undefined, digits = 2): string {
-  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  if (!isFiniteNumber(v)) return "—";
   return `${nf(digits).format(v)}×`;
-}
-
-/** A value with its unit, separated by a thin space ("37 µm"). */
-export function fmtUnit(v: number | null | undefined, unit: string, digits?: number): string {
-  const n = fmtNumber(v, digits);
-  return n === "—" ? n : `${n} ${unit}`;
 }
 
 /** Bytes as a file size ("1.2 GB"). */
 export function fmtBytes(bytes: number | null | undefined): string {
-  if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "—";
+  if (!isFiniteNumber(bytes)) return "—";
   const units = ["B", "KB", "MB", "GB", "TB"];
   let v = bytes;
   let i = 0;
@@ -43,7 +43,7 @@ export function fmtBytes(bytes: number | null | undefined): string {
 
 /** A duration in seconds ("8.2 s", "3 min 05 s"). */
 export function fmtDuration(seconds: number | null | undefined): string {
-  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return "—";
+  if (!isFiniteNumber(seconds)) return "—";
   // Round once, up front, so 119.6 s reads "2 min 00 s", never "1 min 60 s".
   if (Math.round(seconds * 10) / 10 < 60) return `${nf(1).format(seconds)} s`;
   const total = Math.round(seconds);
@@ -69,6 +69,10 @@ export function commonFolder(paths: string[]): string | null {
 
 /** The last path component. */
 export const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? path;
+
+/** A file name without its extension (".ome.tif" counts as one): "dextran 1.oib" → "dextran 1".
+    Any folder part is kept: "figures/a.png" → "figures/a". */
+export const fileStem = (name: string) => name.replace(/(\.ome)?\.[A-Za-z0-9]+$/, "");
 
 /** The folder holding a path. */
 export const dirname = (path: string) => path.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "") || "/";
