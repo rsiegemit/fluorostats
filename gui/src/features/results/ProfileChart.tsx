@@ -1,6 +1,7 @@
 import { useState, type PointerEvent } from "react";
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { area, line, type Area, type Line } from "d3-shape";
+import { seriesVar } from "@/lib/color";
 import { fmtNumber } from "@/lib/format";
 import { useWidth } from "./hooks";
 import { formatTick, nearestPoints, tickDecimals, type ProfileMeasure, type ProfileSeries } from "./summaryModel";
@@ -17,8 +18,6 @@ const MEASURE: Record<ProfileMeasure, { axis: string }> = {
   normalized: { axis: "Intensity relative to the surface" },
   bg_subtracted: { axis: "Background-subtracted intensity" },
 };
-
-const seriesColor = (i: number) => `var(--series-${(i % 8) + 1})`;
 
 interface ProfileGeometry {
   x: ScaleLinear<number, number>;
@@ -116,7 +115,7 @@ function ProfileLegend({ series }: { series: ProfileSeries[] }) {
     <ul className={s.legend} aria-label="Conditions">
       {series.map((sr) => (
         <li key={sr.name}>
-          <span className={s.key} style={{ background: seriesColor(sr.series) }} aria-hidden="true" />
+          <span className={s.key} style={{ background: seriesVar(sr.series) }} aria-hidden="true" />
           {sr.name}
           <span className={s.legendN}>n = {sr.n}</span>
         </li>
@@ -161,15 +160,15 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
   return (
     <>
       {series.map((sr) => (
-        <path key={`b-${sr.name}`} d={band(sr.points) ?? ""} className={s.band} style={{ fill: seriesColor(sr.series) }} />
+        <path key={`b-${sr.name}`} d={band(sr.points) ?? ""} className={s.band} style={{ fill: seriesVar(sr.series) }} />
       ))}
       {series.map((sr) => (
-        <path key={`l-${sr.name}`} d={path(sr.points) ?? ""} className={s.line} style={{ stroke: seriesColor(sr.series) }} />
+        <path key={`l-${sr.name}`} d={path(sr.points) ?? ""} className={s.line} style={{ stroke: seriesVar(sr.series) }} />
       ))}
       {labelsFit &&
         ends.map((e) => (
           <g key={`e-${e.sr.name}`}>
-            <circle className={s.end} cx={x(e.last.depth)} cy={e.y} r={4} style={{ fill: seriesColor(e.sr.series) }} />
+            <circle className={s.end} cx={x(e.last.depth)} cy={e.y} r={4} style={{ fill: seriesVar(e.sr.series) }} />
             <text className={s.endLabel} x={x(e.last.depth) + 9} y={e.y} dy="0.32em">
               {e.sr.name.length > 14 ? `${e.sr.name.slice(0, 13)}…` : e.sr.name}
             </text>
@@ -187,7 +186,7 @@ function ProfileCrosshair({ geo, at, read }: { geo: ProfileGeometry; at: number;
       {read.map(
         (r) =>
           r.point && (
-            <circle key={r.name} className={s.end} cx={x(r.point.depth)} cy={y(r.point.mean)} r={4} style={{ fill: seriesColor(r.series) }} />
+            <circle key={r.name} className={s.end} cx={x(r.point.depth)} cy={y(r.point.mean)} r={4} style={{ fill: seriesVar(r.series) }} />
           ),
       )}
     </g>
@@ -202,7 +201,7 @@ function ProfileTooltip({ left, at, read }: { left: number; at: number; read: Re
         (r) =>
           r.point && (
             <span key={r.name} className={s.tipRow}>
-              <span className={s.key} style={{ background: seriesColor(r.series) }} />
+              <span className={s.key} style={{ background: seriesVar(r.series) }} />
               <span className={s.tipName}>{r.name}</span>
               <span className={s.tipValue}>
                 {fmtNumber(r.point.mean)}

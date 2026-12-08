@@ -1,9 +1,9 @@
+import { hexToRgb } from "@/lib/color";
 import {
   axisLength,
   composite,
   describeCalibration,
   displayValue,
-  hexToRgb,
   logHeights,
   niceScaleBar,
   overlayIndex,
@@ -53,10 +53,6 @@ describe("composite", () => {
     const out = composite([null, new Uint8Array([255])], [green, magenta], 1, 1);
     expect([...out]).toEqual([255, 0, 255, 255]);
   });
-});
-
-describe("hexToRgb", () => {
-  it("parses six-digit hex", () => expect(hexToRgb("#ff40d0")).toEqual([1, 64 / 255, 208 / 255]));
 });
 
 describe("niceScaleBar", () => {

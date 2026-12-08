@@ -2,7 +2,8 @@
 // keys, so each analysis writes exactly the keys its driver reads.
 
 import type { AnalysisId, Manifest, ManifestGroup } from "@/api/types";
-import { type Condition, type Draft, type DraftStack, makeStack, newId, SERIES_COUNT, stackLabel } from "./model";
+import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
+import { SERIES_COUNT } from "@/lib/color";
 
 export type ManifestKind = "domains" | "depth" | "viability";
 

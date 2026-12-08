@@ -6,7 +6,7 @@ import { basename, dirname } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { type Action, type Condition, conditionSummary, type Role, stemOf } from "./model";
 import type { MappedProblem } from "./problems";
-import { seriesVar } from "./colors";
+import { seriesVar } from "@/lib/color";
 import { type ConditionDrop, useConditionDrop } from "./useConditionDrop";
 import s from "./ConditionBlock.module.css";
 

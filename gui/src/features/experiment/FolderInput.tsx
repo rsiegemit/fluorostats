@@ -9,7 +9,7 @@ import { basename } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { KindIcon } from "@/features/library/FileList";
 import { naturalCompare } from "@/features/library/libraryModel";
-import { seriesVar } from "./colors";
+import { seriesVar } from "@/lib/color";
 import s from "./FolderInput.module.css";
 
 const isInput = (e: Entry) => e.kind === "volume" || e.kind === "image";

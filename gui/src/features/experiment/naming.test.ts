@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyDraft, reducer } from "./model";
 import { commonFolder, dataFolder, defaultSavePath, defaultTitle, isoDate, outputFolderName, shortSuffix } from "./naming";
-import { seriesHex, seriesVar } from "./colors";
 
 const day = new Date(2026, 11, 8, 9, 5);
 
@@ -40,18 +39,5 @@ describe("naming", () => {
     d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/A/1.oib", "/d/A/2.oib"] });
     expect(dataFolder(d)).toBe("/d/A");
     expect(defaultSavePath({ ...d, folder: "/d" }, "/root")).toBe("/d/fluorostats experiment.json");
-  });
-});
-
-describe("colors", () => {
-  it("falls back to the token hex values and names the CSS variable", () => {
-    expect(seriesHex(null)).toHaveLength(8);
-    expect(seriesHex(null)[0]).toBe("#e69f00");
-    expect(seriesVar(8)).toBe("var(--series-1)");
-  });
-  it("reads the live variable when it is a hex colour", () => {
-    document.documentElement.style.setProperty("--series-2", "#123456");
-    expect(seriesHex()[1]).toBe("#123456");
-    document.documentElement.style.removeProperty("--series-2");
   });
 });
