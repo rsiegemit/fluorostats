@@ -2,6 +2,7 @@
 // the analysis overlay when shown, and a burnt-in scale bar.
 
 import type { Pane } from "./layout";
+import { downloadBlob } from "@/lib/download";
 import { niceScaleBar } from "./maths";
 
 function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -42,13 +43,5 @@ export async function savePanePng(root: HTMLElement, pane: Pane, filename: strin
   ctx.textBaseline = "bottom";
   ctx.fillText(bar.label, x + bar.px / 2, y - Math.round(font * 0.3));
 
-  const blob = await toBlob(out);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(await toBlob(out), filename);
 }

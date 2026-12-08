@@ -5,7 +5,7 @@ import { useAnalyses } from "@/api/hooks";
 import type { Run } from "@/api/types";
 import { Badge, Button, EmptyState } from "@/components";
 import { basename } from "@/lib/format";
-import { useCopy } from "./hooks";
+import { useCopy } from "@/lib/useCopy";
 import { methodsParagraph, readRecord, type RecordView } from "./record";
 import { fileNamed } from "./summaryModel";
 import s from "./RecordTab.module.css";
