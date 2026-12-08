@@ -264,7 +264,20 @@ describe("methodsParagraph", () => {
       resolved: { live_channel: 0, dead_channel: 1, seg: { method: "otsu", min_size: 32 }, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] },
       _environment: env,
     };
-    expect(methodsParagraph(viability)).toMatch(/live channel 0, dead channel 1.*otsu thresholding, removing objects below 32 pixels/);
+    expect(methodsParagraph(viability)).toMatch(/live channel 0, dead channel 1.*otsu thresholding, removing objects below 32 pixels.*\(counting method: all\)/);
+    const catalog = [
+      {
+        id: "viability",
+        params: [
+          { name: "count_method", choice_labels: { cc: "Separate objects" } },
+          { name: "opening", choice_labels: { disk: "Per slice" } },
+        ],
+        tested_metrics: [],
+      },
+    ] as unknown as Analysis[];
+    const tuned = { ...viability, resolved: { ...viability.resolved, seg: { method: "otsu", threshold_scale: 0.8, opening: "disk" }, count_method: "cc" } };
+    expect(methodsParagraph(tuned, catalog)).toContain("otsu thresholding scaled by 0.8, cleaned by morphological opening (per slice), giving");
+    expect(methodsParagraph(tuned, catalog)).toContain("(counting method: separate objects)");
     const q = methodsParagraph(quant3d);
     expect(q).toContain("on 2 z-stacks, grouped into conditions by their parent folder");
     expect(q).toContain("Gaussian σ = 1 px in-plane");

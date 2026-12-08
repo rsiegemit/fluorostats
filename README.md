@@ -165,6 +165,12 @@ Your browser opens on the interface. In it you can:
 - read the results: tables, figures and a record of the parameters and version for the
   methods section
 
+The settings are the command-line options and manifest fields, with the same defaults,
+with one exception: a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
+full depth unless you type other ranges (for example `0-100, 0-384, full`). Live/Dead
+runs also take the counting method and, under "More settings", the threshold
+sensitivity and speck removal of the manifest's `seg` block.
+
 The interface does not have its own analysis code. Previews call the same library
 functions as the command-line tool, and runs use the same command-line drivers, so
 results match the CLI exactly and every run writes the same `run_config.json`.

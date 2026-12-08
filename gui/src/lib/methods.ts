@@ -137,9 +137,17 @@ const viabilitySentences: SentenceFn = (r, m, analysis) => {
   const method = str(seg.method);
   const minSize = asFinite(seg.min_size);
   const count = str(m.count_method);
+  const scale = asFinite(seg.threshold_scale);
+  const opening = str(seg.opening);
+  const segmented = [
+    method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
+    scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
+    opening && opening !== "none" ? `, cleaned by morphological opening (${inProse(choiceWord(analysis, "opening", opening))})` : "",
+    minSize !== null ? `, removing objects below ${minSize} pixels` : "",
+  ].join("");
   return [
     `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis${live !== null && dead !== null ? ` (live channel ${live}, dead channel ${dead})` : ""}.`,
-    `Each channel was maximum-projected over depth and segmented${method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : ""}${minSize !== null ? `, removing objects below ${minSize} pixels` : ""}, giving live and dead coverage and area-based viability; cells were counted on the projections${count ? ` (counting method: ${count})` : ""} and expressed per mm² using each stack's pixel calibration.`,
+    `Each channel was maximum-projected over depth and segmented${segmented}, giving live and dead coverage and area-based viability; cells were counted on the projections${count ? ` (counting method: ${inProse(choiceWord(analysis, "count_method", count))})` : ""} and expressed per mm² using each stack's pixel calibration.`,
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures"),
   ];

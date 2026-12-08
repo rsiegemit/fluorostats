@@ -2,6 +2,7 @@
 
 import { ApiError } from "@/api/client";
 import type { Param } from "@/api/types";
+import { windowProblem } from "@/lib/windows";
 
 /** A server message as a sentence: capitalised, ending in a full stop. */
 function sentence(m: string): string {
@@ -39,7 +40,7 @@ const FIXES: Record<number, string> = {
 /** What went wrong with a preview, and what to do about it. */
 export function previewErrorText(err: unknown, params: readonly Param[] = []): { message: string; fix: string } {
   if (err instanceof ApiError) {
-    return { message: sentence(plainSettingNames(err.message, params)), fix: FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more." };
+    return { message: sentence(windowProblem(err.message) ?? plainSettingNames(err.message, params)), fix: FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more." };
   }
   return { message: "The FluoroStats server did not answer.", fix: "Check that FluoroStats is still running, then update the preview." };
 }

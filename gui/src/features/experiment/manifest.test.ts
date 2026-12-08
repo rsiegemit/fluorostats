@@ -72,10 +72,13 @@ describe("buildManifest", () => {
     ]);
   });
 
-  it("writes exactly the depth keys", () => {
-    const m = buildManifest({ kind: "depth", analysis: analysis("depth"), draft: draft(), settings: { channel: 0, surface: "first_slice", n_surface: 3, reducer: "mean" }, title: "D", colors: COLORS });
+  it("writes exactly the depth keys, the AUC windows from the settings", () => {
+    const settings = { channel: 0, surface: "first_slice", n_surface: 3, reducer: "mean", auc_windows_um: [[0, 100], [0, 384], "full"] };
+    const m = buildManifest({ kind: "depth", analysis: analysis("depth"), draft: draft(), settings, title: "D", colors: COLORS });
     expect(Object.keys(m).sort()).toEqual(["auc_windows_um", "channel", "groups", "n_surface", "reducer", "surface", "title"].sort());
-    expect(m.auc_windows_um).toEqual([[0, 100], [0, 200], "full"]);
+    expect(m.auc_windows_um).toEqual([[0, 100], [0, 384], "full"]);
+    // a loaded file's windows become the form's setting
+    expect(loadManifest(m, null, "depth").settings.auc_windows_um).toEqual([[0, 100], [0, 384], "full"]);
     expect(m.groups[0]!.background).toBe("/d/GelMA/control.oib");
   });
 
@@ -160,7 +163,7 @@ describe("loadManifest", () => {
     const d = draft();
     const m = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: d, settings: DOMAIN_SETTINGS, title: "T", colors: COLORS });
     expect(detectKind(m, CATALOG)).toBe("domains");
-    expect(detectKind(buildManifest({ kind: "depth", analysis: analysis("depth"), draft: d, settings: { channel: 0, surface: "detect" }, title: "T", colors: COLORS }), CATALOG)).toBe("depth");
+    expect(detectKind(buildManifest({ kind: "depth", analysis: analysis("depth"), draft: d, settings: { channel: 0, surface: "detect", auc_windows_um: ["full"] }, title: "T", colors: COLORS }), CATALOG)).toBe("depth");
     const back = loadManifest(m, "/d", "domains");
     expect(back.kind).toBe("domains");
     expect(back.title).toBe("T");

@@ -115,6 +115,9 @@ from . import segment
 from . import viability as viab
 
 DEFAULT_SEG = {"method": viab.DEFAULT_SEG_METHOD, "min_size": viab.AREA_MIN_SIZE}
+# The manifest's ``count_method`` choices (`viability.live_dead_by_count` modes) and default.
+COUNT_MODES = ("all", "auto", *viab.COUNT_METHODS)
+DEFAULT_COUNT_METHOD = "all"
 # The two maximum-intensity-projection definitions in the per-stack table.
 MIP_COLUMNS = {
     "live_cov_frac": "fraction of the intensity MIP segmented live: each channel is "
@@ -151,7 +154,7 @@ def load_manifest(path: Path) -> dict:
     m.setdefault("live_channel", None)  # None: resolved from channel names
     m.setdefault("dead_channel", None)
     m.setdefault("seg", dict(DEFAULT_SEG))
-    m.setdefault("count_method", "all")
+    m.setdefault("count_method", DEFAULT_COUNT_METHOD)
     m.setdefault("output_dir", "viability_out")
     m = resolve_paths(m, path)
     _validate(m)
@@ -167,9 +170,8 @@ def _validate(m: dict) -> None:
             problems.append(f"{key} must be a non-negative integer, got {v!r}")
     if m["live_channel"] is not None and m["live_channel"] == m["dead_channel"]:
         problems.append(f"live_channel and dead_channel are both {m['live_channel']}")
-    methods = ("all", "auto", *viab.COUNT_METHODS)
-    if m["count_method"] not in methods:
-        problems.append(f"count_method must be one of {methods}, got {m['count_method']!r}")
+    if m["count_method"] not in COUNT_MODES:
+        problems.append(f"count_method must be one of {COUNT_MODES}, got {m['count_method']!r}")
     problems += _check_seg(m["seg"])
     problems += check_groups(
         m["groups"], roles=_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
