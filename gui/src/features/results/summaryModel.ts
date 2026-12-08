@@ -1,116 +1,30 @@
 // What a run's Summary shows, per analysis, and the reshaping of its CSVs into
 // chart data: per-sample strips, group depth profiles and the contrasts.
 
-import type { RunFile, Scalar, Table } from "@/api/types";
+import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
+import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { asFinite } from "@/lib/format";
+import { metricInfo, type MetricInfo, type ValueFormat } from "@/lib/metrics";
+import { windowTitle } from "@/lib/windows";
 
-export type Tool = "domains" | "depth" | "viability" | "quant3d" | "quant2d";
-export type ValueFormat = "number" | "percent" | "fold";
+export type { SummarySpec, ValueFormat };
 
-export interface MetricSpec {
+/** One charted column, in the metric dictionary's words. */
+export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format" | "help"> {
   column: string;
-  label: string;
-  unit?: string;
-  format: ValueFormat;
-  /** What the metric means, in a sentence a biologist would use. */
-  help: string;
 }
 
-export interface SummarySpec {
-  perSample: string;
-  groupColumn: string;
-  labelColumn: string;
-  metrics: MetricSpec[];
-  /** Depth: the group mean ± SEM profile table. */
-  profiles?: string;
-}
+export const summarySpec = (tool: AnalysisId): SummarySpec => ANALYSES[tool].summary;
 
-const SPECS: Record<Tool, SummarySpec> = {
-  domains: {
-    perSample: "domains_per_stack.csv",
-    groupColumn: "group",
-    labelColumn: "stack",
-    metrics: [
-      { column: "density_per_mm3", label: "Domains per mm³", format: "number", help: "Domains counted per cubic millimetre of usable gel." },
-      { column: "volume_fraction", label: "Volume in domains", format: "percent", help: "Share of the usable volume inside domains." },
-      { column: "median_eq_diameter_um", label: "Median domain diameter", unit: "µm", format: "number", help: "Equivalent-sphere diameter of the typical domain." },
-      { column: "median_enrichment", label: "Median enrichment", format: "fold", help: "Tracer inside a domain relative to the gel just around it." },
-    ],
-  },
-  depth: {
-    perSample: "auc_per_stack.csv",
-    groupColumn: "group",
-    labelColumn: "stack",
-    profiles: "group_depth_summary.csv",
-    metrics: [
-      { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "Depth at which the signal falls to 1/e (37 %) of its surface value, from an exponential fit. Missing where the fit was not accepted." },
-    ],
-  },
-  viability: {
-    perSample: "viability_per_stack.csv",
-    groupColumn: "group",
-    labelColumn: "stack",
-    metrics: [
-      { column: "viability_area", label: "Viability (by area)", format: "percent", help: "Live area as a share of live plus dead area on the projection." },
-      { column: "live_cov_frac", label: "Live coverage", format: "percent", help: "Share of the projected field covered by live signal." },
-      { column: "live_density_permm2", label: "Live cells per mm²", format: "number", help: "Live cells counted per square millimetre of field." },
-    ],
-  },
-  quant3d: {
-    perSample: "per_file.csv",
-    groupColumn: "condition",
-    labelColumn: "file",
-    metrics: [
-      { column: "volume_fraction", label: "Volume fraction", format: "percent", help: "Share of the volume segmented as structure." },
-      { column: "n_components", label: "Separate pieces", format: "number", help: "Connected structures found in the stack." },
-      { column: "largest_component_fraction", label: "In the largest piece", format: "percent", help: "Share of the structure belonging to its largest connected piece." },
-      { column: "total_length_um", label: "Skeleton length", unit: "µm", format: "number", help: "Total centre-line length of the network." },
-      { column: "coverage_tile_cv", label: "Coverage unevenness (CV)", format: "number", help: "Variation of coverage between tiles; higher is patchier." },
-    ],
-  },
-  quant2d: {
-    perSample: "per_file.csv",
-    groupColumn: "condition",
-    labelColumn: "file",
-    metrics: [
-      { column: "area_fraction", label: "Area fraction", format: "percent", help: "Share of the image segmented as structure." },
-      { column: "n_components", label: "Separate pieces", format: "number", help: "Connected structures found in the image." },
-      { column: "mean_cluster_area_um2", label: "Mean cluster area", unit: "µm²", format: "number", help: "Average area of one cluster." },
-      { column: "coverage_tile_cv", label: "Coverage unevenness (CV)", format: "number", help: "Variation of coverage between tiles; higher is patchier." },
-    ],
-  },
-};
+const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help });
 
-export const isTool = (t: unknown): t is Tool => typeof t === "string" && t in SPECS;
-
-export const summarySpec = (tool: Tool): SummarySpec => SPECS[tool];
-
-/** "0_100um" → "0–100 µm"; "full" → "full depth". */
-export function windowLabel(window: string): string {
-  if (window === "full") return "full depth";
-  const m = /^(\d+(?:\.\d+)?)_(\d+(?:\.\d+)?)um$/.exec(window);
-  return m ? `${m[1]}–${m[2]} µm` : window.replace(/_/g, " ");
-}
-
-/** Depth: one normalised-AUC metric per window found in the table, then λ. */
-export function depthMetrics(columns: readonly string[]): MetricSpec[] {
-  const windows = columns.filter((c) => c.startsWith("auc_normalized_")).map((c) => c.slice("auc_normalized_".length));
-  return [
-    ...windows.map<MetricSpec>((w) => ({
-      column: `auc_normalized_${w}`,
-      label: `Normalised AUC, ${windowLabel(w)}`,
-      unit: "µm",
-      format: "number",
-      help: "Area under the surface-normalised profile over this depth window: how much probe got in, relative to the surface.",
-    })),
-    ...SPECS.depth.metrics,
-  ];
-}
-
-/** The metrics of a run present in its per-sample table. */
-export function metricsFor(tool: Tool, columns: readonly string[]): MetricSpec[] {
-  const list = tool === "depth" ? depthMetrics(columns) : SPECS[tool].metrics;
-  return list.filter((m) => columns.includes(m.column));
+/** The Summary's metrics present in a run's per-sample table; a per-window metric once per window found. */
+export function metricsFor(tool: AnalysisId, columns: readonly string[]): MetricSpec[] {
+  return ANALYSES[tool].summary.metrics.flatMap((column) => {
+    const info = metricInfo(column, tool);
+    if (!info.perWindow) return columns.includes(column) ? [spec(column, info)] : [];
+    return columns.filter((c) => c.startsWith(`${column}_`)).map((c) => spec(c, info, `${info.label}, ${windowTitle(c.slice(column.length + 1))}`));
+  });
 }
 
 /** Decimals that tell evenly spaced axis ticks apart (step 0.02 → 2; `scale` 100 for percent). */
@@ -347,7 +261,6 @@ export function minimumP(nA: number, nB: number): number {
 export function contrastLabel(c: Pick<Contrast, "metric" | "window">, metrics: readonly MetricSpec[]): string {
   const direct = metrics.find((m) => m.column === c.metric || (c.window && m.column === `${c.metric}_${c.window}`));
   if (direct) return direct.label;
-  const base = c.metric.replace(/_/g, " ");
-  const text = base.charAt(0).toUpperCase() + base.slice(1);
-  return c.window ? `${text}, ${windowLabel(c.window)}` : text;
+  const text = metricInfo(c.metric).label;
+  return c.window ? `${text}, ${windowTitle(c.window)}` : text;
 }

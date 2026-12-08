@@ -36,9 +36,10 @@ test("Find rounded structures previews on b1: 2 structures, their share of the g
   await expect(toolbar(page).getByRole("button", { name: "Show what the analysis found" })).toBeVisible();
 
   // The methods sentence states the settings and the version.
-  const methods = panel.getByText(/^Tracer-enriched domains were segmented in FluoroStats \S+ on channel 0/);
+  const methods = panel.getByText(/^Tracer-enriched domains were segmented with fluorostats \S+ using its domain analysis\./);
   await expect(methods).toBeVisible();
-  await expect(methods).toContainText("Regions at least 1.5× brighter than the local matrix");
+  await expect(methods).toContainText("channel 0)");
+  await expect(methods).toContainText("enrichment threshold 1.5×");
   await expect(panel.getByRole("button", { name: "Copy methods" })).toBeVisible();
 });
 
@@ -55,7 +56,7 @@ test("changing Brighter than surroundings by re-runs the preview with the new va
   await enrich.press("Enter");
   await rerun;
   await expect(panel.getByRole("slider", { name: "Brighter than surroundings by" })).toHaveValue("3");
-  await expect(panel.getByText(/Tracer-enriched domains/)).toContainText("Regions at least 3× brighter than the local matrix");
+  await expect(panel.getByText(/Tracer-enriched domains/)).toContainText("enrichment threshold 3×");
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
   await expect(stat(structures(page), "Structures found")).toHaveText(/^Structures found\s*\d+$/);
 });
@@ -83,5 +84,5 @@ test("Dye penetration with depth on b1 draws the depth profile and reports AUC v
   }
   // The stack is shallower than 200 µm, and the panel says so.
   await expect(panel.getByText(/^0–200 µm: The stack covers only/)).toBeVisible();
-  await expect(panel.getByText(/^Depth profiles were computed in FluoroStats/)).toBeVisible();
+  await expect(panel.getByText(/^Probe penetration was quantified with fluorostats/)).toBeVisible();
 });

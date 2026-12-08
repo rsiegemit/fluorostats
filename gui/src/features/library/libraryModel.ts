@@ -1,7 +1,7 @@
 // Pure helpers of the library browser: ordering, filtering, breadcrumbs, the
 // fix for a missing reader and the remembered folder.
 
-import type { Entry, EntryKind } from "@/api/types";
+import type { Entry, EntryKind, FileFormat } from "@/api/types";
 import { basename, fileStem } from "@/lib/format";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base" });
@@ -86,22 +86,21 @@ export function rootOf(path: string, roots: string[]): string | null {
   return hits.sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
-const READERS: Record<string, string> = {
-  oiffile: "Olympus .oib/.oif",
-  czifile: "Zeiss .czi",
-  nd2: "Nikon .nd2",
-  readlif: "Leica .lif",
-};
-
-/** What to tell a biologist when a file's reader package is not installed. */
-export function readerHint(pkg: string): string {
-  const what = READERS[pkg] ?? "These";
-  return `${what} files need the ${pkg} package. Install it with "pip install ${pkg}" in the Python that runs FluoroStats, then restart FluoroStats.`;
+/** What to tell a biologist when a file's reader package is not installed: the entry's
+    format and missing package, and the install command `/api/formats` gives for it. */
+export function readerHint(entry: Pick<Entry, "format" | "reader_missing">, formats?: readonly FileFormat[]): string {
+  const pkg = entry.reader_missing ?? "";
+  const install = formats?.find((f) => f.reader === pkg)?.install;
+  const how = install ? `Install it with "${install}"` : "Install it";
+  return `${entry.format ?? "These"} files need the ${pkg} package. ${how} in the Python that runs FluoroStats, then restart FluoroStats.`;
 }
 
-/** The formats the library recognises, for empty folders. */
-export const RECOGNISED_FORMATS =
-  "Olympus .oib and .oif, Zeiss .czi, Nikon .nd2, Leica .lif, TIFF and OME-TIFF, NumPy .npy, and PNG, JPEG or BMP images.";
+/** The file types FluoroStats reads (`/api/formats`), for empty folders: ".tif, .tiff, … or .lif files." */
+export function formatsText(formats?: readonly FileFormat[]): string {
+  const extensions = formats?.flatMap((f) => f.extensions) ?? [];
+  if (!extensions.length) return "the microscope and image formats it supports.";
+  return `${extensions.slice(0, -1).join(", ")} or ${extensions[extensions.length - 1]} files.`;
+}
 
 const FOLDER_KEY = "fluorostats.library.folder";
 

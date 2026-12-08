@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTable } from "@/api/hooks";
-import type { Run } from "@/api/types";
+import type { AnalysisId, Run } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Skeleton } from "@/components";
 import { ContrastsTable } from "./ContrastsTable";
 import { ProfileChart } from "./ProfileChart";
@@ -17,7 +17,7 @@ import {
   type ProfileMeasure,
   type StripGroup,
   type SummarySpec,
-  type Tool,
+
 } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 
@@ -29,7 +29,7 @@ function manifestOrder(run: Run): string[] {
 }
 
 /** The key measures per sample by condition, depth profiles, and the two-group tests. */
-export function SummaryTab({ run, tool, onShowTables }: { run: Run; tool: Tool | null; onShowTables: () => void }) {
+export function SummaryTab({ run, tool, onShowTables }: { run: Run; tool: AnalysisId | null; onShowTables: () => void }) {
   const spec = tool ? summarySpec(tool) : null;
   const perSample = spec ? fileNamed(run.files, spec.perSample) : null;
   const contrastsFile = fileNamed(run.files, "contrasts.csv");
@@ -76,7 +76,7 @@ export function SummaryTab({ run, tool, onShowTables }: { run: Run; tool: Tool |
   );
 }
 
-function NoSummary({ tool, spec, onShowTables }: { tool: Tool | null; spec: SummarySpec | null; onShowTables: () => void }) {
+function NoSummary({ tool, spec, onShowTables }: { tool: AnalysisId | null; spec: SummarySpec | null; onShowTables: () => void }) {
   return (
     <EmptyState
       title="No summary for this folder"

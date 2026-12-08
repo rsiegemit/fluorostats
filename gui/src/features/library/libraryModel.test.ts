@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Entry } from "@/api/types";
-import { breadcrumbs, filterEntries, isBlankName, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import type { Entry, FileFormat } from "@/api/types";
+import { breadcrumbs, filterEntries, formatsText, isBlankName, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 
 const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   name,
@@ -55,9 +55,23 @@ describe("rootOf", () => {
   });
 });
 
+const formats: FileFormat[] = [
+  { name: "TIFF / OME-TIFF", extensions: [".tif", ".tiff"], reader: null, extra: null, install: null, reader_missing: false },
+  { name: "Olympus FluoView (OIB)", extensions: [".oib"], reader: "oiffile", extra: "olympus", install: "uv pip install oiffile", reader_missing: true },
+];
+
 describe("readerHint", () => {
-  it("names the formats and the install command", () => {
-    expect(readerHint("oiffile")).toMatch(/Olympus .*pip install oiffile/);
+  it("names the entry's format, its missing package and the server's install command", () => {
+    const entry = { format: "Olympus FluoView (OIB)", reader_missing: "oiffile" };
+    expect(readerHint(entry, formats)).toMatch(/^Olympus FluoView \(OIB\) files need the oiffile package\. Install it with "uv pip install oiffile"/);
+    expect(readerHint(entry)).toMatch(/oiffile package\. Install it in the Python/);
+  });
+});
+
+describe("formatsText", () => {
+  it("lists the extensions the server reads", () => {
+    expect(formatsText(formats)).toBe(".tif, .tiff or .oib files.");
+    expect(formatsText(undefined)).toMatch(/formats it supports/);
   });
 });
 

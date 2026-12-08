@@ -1,12 +1,13 @@
 import { useRef, type ReactNode, type RefObject } from "react";
 import { useNavigate, type NavigateFunction } from "react-router-dom";
 import { ChartColumn, CornerLeftUp, FlaskConical, FolderOpen, HardDrive, Search, X } from "lucide-react";
+import { useFormats } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { EmptyState, IconButton, Notice, Select, Skeleton } from "@/components";
 import { useApp } from "@/app/store";
 import { basename } from "@/lib/format";
 import { FileList } from "./FileList";
-import { isStack, readerHint, RECOGNISED_FORMATS } from "./libraryModel";
+import { formatsText, isStack, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
 
@@ -36,6 +37,7 @@ function entryActions(e: Entry, navigate: NavigateFunction, open: (e: Entry) => 
 export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNode; startFolder?: string | null } = {}) {
   const library = useLibraryFolder(startFolder);
   const { go, filter, setFilter, missing, crumbs } = library;
+  const { data: formats } = useFormats();
   const filterRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const stackPath = useApp((st) => st.stackPath);
@@ -57,7 +59,7 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
       {missing && (
         <div className={s.pad}>
           <Notice tone="warn" title="Some files need a reader">
-            {readerHint(missing)}
+            {readerHint(missing, formats)}
           </Notice>
         </div>
       )}
@@ -150,6 +152,7 @@ interface LibraryBodyProps {
 
 function LibraryBody({ library, filterRef, selectedPath, onOpen, actions }: LibraryBodyProps) {
   const { roots, folder, files, entries, filter, setFilter, keepFocus, up, bodyRef } = library;
+  const { data: formats } = useFormats();
   return (
     <div className={s.body} ref={bodyRef}>
       {roots.isError || files.isError ? (
@@ -171,7 +174,7 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, actions }: Libr
           </EmptyState>
         ) : (
           <EmptyState icon={<FolderOpen size={20} strokeWidth={1.5} />} title="No stacks in this folder">
-            FluoroStats opens {RECOGNISED_FORMATS}
+            FluoroStats opens {formatsText(formats)}
           </EmptyState>
         )
       ) : (

@@ -2,11 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/api/client";
-import type { DepthOut, PreviewOut } from "@/api/types";
+import type { AnalysisId, DepthOut, PreviewOut } from "@/api/types";
 import { createPreviewScheduler } from "./scheduler";
 import { requestKey, type PreviewRequest } from "./requests";
 
-export type PreviewResult = { kind: "domains" | "quant3d"; out: PreviewOut } | { kind: "depth"; out: DepthOut };
+export interface PreviewResult {
+  kind: AnalysisId;
+  out: PreviewOut | DepthOut;
+}
+
+/** A depth profile, rather than what a preview found in the stack (`PreviewOut`). */
+export const isProfile = (out: PreviewOut | DepthOut): out is DepthOut => "profile" in out;
 
 export interface PreviewState {
   /** Newest successful result (kept, dimmed, while the next one computes). */
@@ -20,11 +26,7 @@ export interface PreviewState {
 
 const EMPTY: PreviewState = { result: null, resultRequest: null, error: null, startedAt: null };
 
-function run(req: PreviewRequest): Promise<PreviewResult> {
-  if (req.kind === "depth") return api.previewDepth(req.body).then((out) => ({ kind: "depth", out }));
-  const call = req.kind === "domains" ? api.previewDomains : api.previewQuant3d;
-  return call(req.body).then((out) => ({ kind: req.kind as "domains" | "quant3d", out }));
-}
+const run = (req: PreviewRequest): Promise<PreviewResult> => api.preview(req.kind, req.body).then((out) => ({ kind: req.kind, out }));
 
 /**
  * Previews `request` ~400 ms after it last changed. `scope` names what results

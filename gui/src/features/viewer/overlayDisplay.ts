@@ -1,8 +1,7 @@
 import type { Overlay } from "@/app/store";
-import { kindLabel } from "@/features/jobs/jobModel";
 
-/** What the overlay shows, in words: its own label, else the analysis's plain name. */
-export function overlayName(overlay: Pick<Overlay, "label" | "analysis">): string {
+/** What the overlay shows, in words: its own label, else the analysis's name (from `useKindLabel`). */
+export function overlayName(overlay: Pick<Overlay, "label" | "analysis">, kindLabel: (kind: string) => string): string {
   return overlay.label?.trim() || kindLabel(overlay.analysis);
 }
 

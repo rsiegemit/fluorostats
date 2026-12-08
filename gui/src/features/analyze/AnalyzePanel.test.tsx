@@ -12,17 +12,15 @@ const { api } = vi.hoisted(() => ({
     meta: vi.fn(),
     files: vi.fn(),
     health: vi.fn(),
-    previewDomains: vi.fn(),
-    previewQuant3d: vi.fn(),
-    previewDepth: vi.fn(),
+    preview: vi.fn(),
   },
 }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 const num = (name: string, def: number) => ({ name, label: name, help: "", kind: "number", default: def, min: 0, max: 10, step: 0.1, unit: null, choices: null, choice_labels: null, advanced: false, invert: false });
 const ANALYSES = [
-  { id: "domains", title: "Find rounded structures", summary: "Count regions.", input: "manifest", needs: "", params: [{ ...num("channel", 0), kind: "channel" }, num("enrich", 1.3)] },
-  { id: "viability", title: "Live/Dead viability", summary: "Live and dead.", input: "manifest", needs: "", params: [num("min_size", 20)] },
+  { id: "domains", title: "Find rounded structures", summary: "Count regions.", input: "manifest", needs: "", uses_blank: true, previewable: true, tested_metrics: [], params: [{ ...num("channel", 0), kind: "channel" }, num("enrich", 1.3)] },
+  { id: "viability", title: "Live/Dead viability", summary: "Live and dead.", input: "manifest", needs: "", uses_blank: false, previewable: false, tested_metrics: [], params: [num("min_size", 20)] },
 ] as unknown as Analysis[];
 const STACK = "/data/ALMA/dextran 1.oib";
 const META: StackMeta = { path: STACK, name: "dextran 1.oib", shape: [1, 24, 96, 96], dtype: "uint16", voxel_size_um: [4.8, 2.5, 2.5], voxel_size_source: "file", channels: [{ index: 0, name: "FITC", display_min: 0, display_max: 1 }], warnings: ["No z calibration in the file."] };
@@ -62,7 +60,7 @@ beforeEach(() => {
   api.meta.mockResolvedValue(META);
   api.files.mockResolvedValue(LISTING);
   api.health.mockResolvedValue({ status: "ok", version: "0.9.1" });
-  api.previewDomains.mockResolvedValue(OUT);
+  api.preview.mockResolvedValue(OUT);
   useApp.setState({ stackPath: null, overlay: null, pendingRun: null, index: { z: 0, y: 0, x: 0 } });
   useAnalyze.setState({ analysis: null, values: {}, blanks: {} });
 });
@@ -77,12 +75,13 @@ describe("AnalyzePanel", () => {
   it("previews the chosen analysis with the suggested blank, shows results and draws the overlay", async () => {
     useApp.setState({ stackPath: STACK });
     renderPanel();
-    await waitFor(() => expect(api.previewDomains).toHaveBeenCalledTimes(1), { timeout: 2000 });
-    expect(api.previewDomains.mock.calls[0]![0]).toMatchObject({ path: STACK, blank: "/data/ALMA/control.oib", channel: 0, params: { enrich: 1.3 } });
+    await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    expect(api.preview.mock.calls[0]![0]).toBe("domains");
+    expect(api.preview.mock.calls[0]![1]).toMatchObject({ path: STACK, blank: "/data/ALMA/control.oib", channel: 0, params: { enrich: 1.3 } });
     expect(await screen.findByRole("group", { name: "Structures summary" })).toBeInTheDocument();
     expect(screen.getByText("No z calibration in the file.")).toBeInTheDocument();
     expect(useApp.getState().overlay).toEqual({ previewId: "p1", analysis: "domains", scale: 2, visible: true, label: "Rounded structures (1.3×)" });
-    expect(screen.getByText(/control\.oib/, { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText(/its condition's blank stack subtracted/, { selector: "p" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("row", { name: /Structure 1/ }));
     expect(useApp.getState().index.z).toBe(10);
@@ -94,10 +93,10 @@ describe("AnalyzePanel", () => {
     const live = await screen.findByLabelText("Live results");
     await waitFor(() => expect(within(live).getByText("Structures found").nextSibling).toHaveTextContent("2"));
 
-    api.previewDomains.mockResolvedValue({ ...OUT, id: "p2", summary: { ...OUT.summary, n_domains: 7 } });
+    api.preview.mockResolvedValue({ ...OUT, id: "p2", summary: { ...OUT.summary, n_domains: 7 } });
     fireEvent.change(screen.getByRole("slider", { name: "enrich" }), { target: { value: "1.6" } });
     await waitFor(() => expect(within(live).getByText("Structures found").nextSibling).toHaveTextContent("7"), { timeout: 2000 });
-    expect(api.previewDomains.mock.calls.at(-1)![0]).toMatchObject({ params: { enrich: 1.6 } });
+    expect(api.preview.mock.calls.at(-1)![1]).toMatchObject({ params: { enrich: 1.6 } });
     expect(useApp.getState().overlay?.label).toBe("Rounded structures (1.6×)");
   });
 
@@ -107,7 +106,7 @@ describe("AnalyzePanel", () => {
     await waitFor(() => expect(useApp.getState().overlay?.previewId).toBe("p1"), { timeout: 2000 });
     useApp.setState((st) => ({ overlay: st.overlay && { ...st.overlay, visible: false, opacity: 0.4 } }));
 
-    api.previewDomains.mockResolvedValue({ ...OUT, id: "p2" });
+    api.preview.mockResolvedValue({ ...OUT, id: "p2" });
     fireEvent.change(screen.getByRole("slider", { name: "enrich" }), { target: { value: "1.6" } });
     await waitFor(() => expect(useApp.getState().overlay?.previewId).toBe("p2"), { timeout: 2000 });
     expect(useApp.getState().overlay).toMatchObject({ visible: false, opacity: 0.4, label: "Rounded structures (1.6×)" });
@@ -124,7 +123,7 @@ describe("AnalyzePanel", () => {
 
   it("shows the server's error with a fix", async () => {
     const { ApiError } = await import("@/api/client");
-    api.previewDomains.mockRejectedValue(new ApiError(422, "blank control.oib: channel 0 is out of range"));
+    api.preview.mockRejectedValue(new ApiError(422, "blank control.oib: channel 0 is out of range"));
     useApp.setState({ stackPath: STACK });
     renderPanel();
     const alert = await screen.findByRole("alert", {}, { timeout: 2000 });

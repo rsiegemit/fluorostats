@@ -5,13 +5,13 @@ import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Button, EmptyState, Notice, Section, Skeleton, defaultValues } from "@/components";
-import { basename } from "@/lib/format";
+import { methodsParagraph } from "@/lib/analyses";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
-import { methodsSentence } from "./methods";
+import { analyzeRecord } from "./methods";
 import { PreviewHeader } from "./PreviewHeader";
-import { buildPreviewRequest, hasPreview, settingProblems, usesBlank } from "./requests";
+import { buildPreviewRequest, settingProblems } from "./requests";
 import { ResultsSection } from "./ResultsSection";
 import { SettingsSection } from "./SettingsSection";
 import { uniqueWarnings } from "./labels";
@@ -68,19 +68,21 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const values = useMemo(() => allValues[id] ?? defaultValues(analysis.params), [allValues, id, analysis.params]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
-  const { folder, blank, blankSettled } = useBlankChoice(stackPath, id, blanks);
+  const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
   const problems = settingProblems(id, values);
-  const request = blankSettled && problems.length === 0 ? buildPreviewRequest(id, values, stackPath, blank) : null;
-  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, id);
+  const request = blankSettled && problems.length === 0 ? buildPreviewRequest(analysis, values, stackPath, blank) : null;
+  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis);
 
-  const channelName = (i: number) => meta.data?.channels.find((c) => c.index === i)?.name;
-  const methods = methodsSentence(analysis, values, { channelName, blankName: blank ? basename(blank) : null, version: health.data?.version ?? null });
+  const channels = meta.data?.channels ?? [];
+  const channelNames = Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
+  const record = analyzeRecord(analysis, values, { channelNames, blank, version: health.data?.version ?? null, result: preview.result });
+  const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings);
   const error = preview.error ? previewErrorText(preview.error, analysis.params) : null;
   const paused = problems.length ? "Paused until the settings can run" : !request ? "Waiting for the folder listing" : null;
 
   const runOnExperiment = () => {
-    setPendingRun({ analysis: id, settings: usesBlank(id) ? { ...values, blank } : values, stackPath });
+    setPendingRun({ analysis: id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath });
     navigate("/experiment");
   };
 
@@ -89,9 +91,9 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} />
       </div>
-      {hasPreview(id) && <PreviewHeader id={id} preview={preview} error={error} paused={paused} />}
+      {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} />}
       <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} problems={problems} />
-      <ResultsSection id={id} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
+      <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
       <Section title="Methods">
         <MethodsNote text={methods} />
       </Section>

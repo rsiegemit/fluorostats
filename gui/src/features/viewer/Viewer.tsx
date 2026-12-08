@@ -8,6 +8,7 @@ import { readRecent, safeLocalStorage } from "@/features/jobs/paletteModel";
 import { Volume3D } from "@/features/volume3d/Volume3D";
 import { basename, dirname } from "@/lib/format";
 import { orthoLayout, sliceLayout, type Layout } from "./layout";
+import { useKindLabel } from "@/lib/kindLabel";
 import { overlayName } from "./overlayDisplay";
 import { axisLength } from "./maths";
 import type { PlanesState } from "./planes";
@@ -79,7 +80,8 @@ function RecentStacks() {
 /** A quiet key for the overlay: the found ink and what it marks. Shown in 3D and on single planes. */
 function OverlayLegend({ mode, mip }: { mode: ViewMode; mip: boolean }) {
   const overlay = useApp((st) => st.overlay);
-  const label = overlay ? overlayName(overlay) : null;
+  const kindLabel = useKindLabel();
+  const label = overlay ? overlayName(overlay, kindLabel) : null;
   if (!(overlay?.visible && label && (mode === "3d" || !mip))) return null;
   return (
     <div className={s.legend} title={label}>

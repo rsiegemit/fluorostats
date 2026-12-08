@@ -1,19 +1,28 @@
-import { useMemo } from "react";
-import type { DepthOut, PreviewOut, StackMeta } from "@/api/types";
+import { useMemo, type ReactNode } from "react";
+import type { AnalysisId, DepthOut, PreviewOut, StackMeta } from "@/api/types";
 import { fmtNumber } from "@/lib/format";
 import { DepthChart } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
-import { LARGE_DIAMETER_UM } from "./requests";
 import { aucRows, domainStats, lambdaText, quant3dView, surfaceRows, toStructures } from "./labels";
 import { StatList } from "./StatList";
 import { StructureTable } from "./StructureTable";
+import { isProfile, type PreviewResult } from "./usePreview";
 import s from "./Results.module.css";
 
-export function DomainsResults({ out, meta }: { out: PreviewOut; meta: StackMeta | undefined }) {
+type FoundView = (props: { out: PreviewOut; meta: StackMeta | undefined }) => ReactNode;
+
+/** A preview result in its analysis's view; a depth profile has its own. */
+export function PreviewResults({ result, meta }: { result: PreviewResult; meta: StackMeta | undefined }) {
+  if (isProfile(result.out)) return <DepthResults out={result.out} />;
+  const View = FOUND_VIEWS[result.kind];
+  return View ? <View out={result.out} meta={meta} /> : null;
+}
+
+function DomainsResults({ out, meta }: { out: PreviewOut; meta: StackMeta | undefined }) {
   const structures = useMemo(() => toStructures(out.table), [out.table]);
   return (
     <>
-      <StatList rows={domainStats(out.summary, LARGE_DIAMETER_UM)} label="Structures summary" />
+      <StatList rows={domainStats(out.summary)} label="Structures summary" />
       {structures.length > 0 && meta && (
         <div className={s.block}>
           <h4 className={s.subhead}>Each structure</h4>
@@ -24,7 +33,7 @@ export function DomainsResults({ out, meta }: { out: PreviewOut; meta: StackMeta
   );
 }
 
-export function Quant3DResults({ out }: { out: PreviewOut }) {
+function Quant3DResults({ out }: { out: PreviewOut }) {
   const v = quant3dView(out.summary);
   return (
     <>
@@ -46,10 +55,10 @@ export function Quant3DResults({ out }: { out: PreviewOut }) {
   );
 }
 
-export function DepthResults({ out }: { out: DepthOut }) {
+function DepthResults({ out }: { out: DepthOut }) {
   const points = useMemo(() => depthPoints(out), [out]);
-  const auc = aucRows(out.auc);
-  const lambda = lambdaText(out.fit);
+  const auc = aucRows(out);
+  const lambda = lambdaText(out.fit, out.r2_threshold);
   const surface = surfaceRows(out.surface);
   return (
     <>
@@ -104,3 +113,6 @@ export function DepthResults({ out }: { out: DepthOut }) {
     </>
   );
 }
+
+/** How each analysis shows what its preview found. */
+const FOUND_VIEWS: Partial<Record<AnalysisId, FoundView>> = { domains: DomainsResults, quant3d: Quant3DResults };

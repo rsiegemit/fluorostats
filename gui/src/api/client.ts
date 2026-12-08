@@ -3,7 +3,9 @@
 
 import type {
   Analysis,
+  AnalysisId,
   DepthOut,
+  FileFormat,
   Histogram,
   Job,
   JobIn,
@@ -87,6 +89,7 @@ export const api = {
   health: () => get<{ status: string; version: string }>("/health"),
   roots: () => get<Roots>("/roots"),
   files: (path: string) => get<Listing>("/files", { path }),
+  formats: () => get<FileFormat[]>("/formats"),
 
   meta: (path: string) => get<StackMeta>("/stack/meta", { path }),
   histogram: (path: string, channel: number) => get<Histogram>("/stack/histogram", { path, channel }),
@@ -102,9 +105,8 @@ export const api = {
   },
 
   analyses: () => get<Analysis[]>("/analyses"),
-  previewQuant3d: (body: Record<string, unknown>) => post<PreviewOut>("/preview/quant3d", body),
-  previewDomains: (body: Record<string, unknown>) => post<PreviewOut>("/preview/domains", body),
-  previewDepth: (body: Record<string, unknown>) => post<DepthOut>("/preview/depth", body),
+  /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */
+  preview: (id: AnalysisId, body: Record<string, unknown>) => post<PreviewOut | DepthOut>(`/preview/${id}`, body),
   overlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/overlay`, { axis, index }),
   async mesh(id: string, maxVertices = 400_000): Promise<Mesh> {
     const res = await fetch(`/api/preview/${id}/mesh?${q({ max_vertices: maxVertices })}`, { credentials: "same-origin" });

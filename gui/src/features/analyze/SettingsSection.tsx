@@ -1,7 +1,6 @@
 import type { Analysis, ChannelInfo } from "@/api/types";
 import { Notice, Section, SettingsForm, type SettingValues } from "@/components";
 import { BlankPicker } from "./BlankPicker";
-import { usesBlank } from "./requests";
 
 interface SettingsSectionProps {
   analysis: Analysis;
@@ -18,7 +17,7 @@ interface SettingsSectionProps {
 export function SettingsSection({ analysis, values, onChange, stackPath, blank, onBlankChange, channels, problems }: SettingsSectionProps) {
   return (
     <Section title="Settings">
-      {usesBlank(analysis.id) && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} />}
+      {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} />}
       <SettingsForm params={analysis.params} values={values} onChange={onChange} channels={channels} />
       {problems.map((p) => (
         <Notice key={p} tone="warn" title="This combination cannot run">

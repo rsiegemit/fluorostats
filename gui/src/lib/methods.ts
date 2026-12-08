@@ -1,0 +1,187 @@
+// The Methods paragraph, sentence by sentence, from what a run records
+// (run_config.json). The Analyze panel builds the same shape from its settings,
+// so a preview and a finished run describe an analysis in the same words.
+// The registry (lib/analyses.ts) names each analysis's sentences and
+// `methodsParagraph` there joins them.
+
+import type { Analysis } from "@/api/types";
+import { asFinite } from "./format";
+import { inProse, metricInfo } from "./metrics";
+import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView } from "./record";
+import { windowLabelOf, windowTitle } from "./windows";
+
+/** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
+export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined) => string[];
+
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+/** A count that starts a sentence ("Two", "12"). */
+const countWord = (n: number) => WORDS[n] ?? String(n);
+
+const list = (items: string[]) =>
+  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+
+function conditionsSentence(conditions: Condition[]): string {
+  if (conditions.length === 0) return "";
+  const parts = conditions.map((c) => `${c.name} (n = ${c.primary})`);
+  const aux = conditions.reduce((a, c) => a + c.aux, 0);
+  let text = `Conditions: ${list(parts)}.`;
+  if (aux > 0) {
+    text += ` ${countWord(aux)} additional ${aux === 1 ? "field was" : "fields were"} analysed but excluded from the condition means and tests.`;
+  }
+  return text;
+}
+
+/** The metrics a run compares between conditions, in the metric dictionary's words. */
+function testedMetrics(analysis: Analysis | undefined): string {
+  if (!analysis) return "";
+  return list(
+    analysis.tested_metrics.map((column) => {
+      const info = metricInfo(column, analysis.id);
+      return `${inProse(info.label)}${info.perWindow ? " of each window" : ""}`;
+    }),
+  );
+}
+
+function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string): string {
+  if (conditions.length === 0) return "";
+  const base = "Values are reported per stack and as the mean ± SEM of each condition.";
+  if (conditions.length !== 2) return base;
+  const measures = testedMetrics(analysis);
+  return `${base} The two conditions were compared with two-sided Mann–Whitney U tests${measures ? ` on ${measures}` : ""} (Benjamini–Hochberg false-discovery-rate correction ${correction}); effect sizes are given as Cliff's δ.`;
+}
+
+const versionPhrase = (r: RecordView) =>
+  `fluorostats${r.version ? ` ${r.version}` : ""}${r.python ? ` (Python ${r.python})` : ""}`;
+
+/** " (FITC, channel 1)", " (channel 1)" or "" when the channel is not recorded. */
+function channelPhrase(ch: number | null, name: string | null | undefined): string {
+  if (ch === null) return "";
+  return name ? ` (${name}, channel ${ch})` : ` (channel ${ch})`;
+}
+
+const channelOf = (r: RecordView, m: Obj) => {
+  const ch = asFinite(m.channel);
+  return { ch, name: ch === null ? null : r.channelNames[ch] };
+};
+
+/** A choice in words, as the settings form names it, without its explanation: "Otsu (most stacks)" → "Otsu". */
+function choiceWord(analysis: Analysis | undefined, name: string, value: string): string {
+  const label = analysis?.params.find((p) => p.name === name)?.choice_labels?.[value];
+  return label ? label.replace(/\s*\(.*\)$/, "") : value;
+}
+
+// The Methods paragraph names domain settings as a paper would; the form uses plainer labels.
+const METHODS_TERMS: Record<string, string> = {
+  enrich: "enrichment threshold",
+  n_sigma: "noise threshold (σ)",
+  min_signal_fraction: "minimum signal fraction",
+  min_diameter_um: "minimum domain diameter",
+  background_sigma_um: "local-matrix scale",
+  split_min_distance_um: "split distance",
+};
+
+/** The recorded segmentation settings, with the form's units when the catalog is loaded. */
+function settingsWords(params: unknown, analysis: Analysis | undefined): string {
+  if (!isObj(params) || Object.keys(params).length === 0) return "";
+  const byName = new Map((analysis?.params ?? []).map((p) => [p.name, p]));
+  return list(
+    flatten(params).map(([k, v]) => {
+      const value = byName.has(k) ? describeSetting(k, v, byName).value : settingValue(k, v);
+      return `${METHODS_TERMS[k] ?? settingLabel(k).toLowerCase()} ${value}`;
+    }),
+  );
+}
+
+const depthSentences: SentenceFn = (r, m, analysis) => {
+  const { ch, name } = channelOf(r, m);
+  const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
+  const surface =
+    m.surface === "detect" ? ", with depth measured below the sample surface detected locally across the field" : m.surface === "first_slice" ? ", taking the first slice as the sample surface" : "";
+  const blank = r.blanked ? ", and the condition's blank (no-fluorophore) stack was subtracted as background" : ", without blank subtraction";
+  const reducer = str(m.reducer);
+  const nSurf = asFinite(m.n_surface);
+  const r2 = asFinite(m.fit_r2_threshold);
+  return [
+    `Probe penetration was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
+    `For each z-stack${channelPhrase(ch, str(m.signal_label) ?? name)}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
+    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
+    `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
+    conditionsSentence(r.conditions),
+    statsSentence(r.conditions, analysis, "across windows"),
+  ];
+};
+
+const domainsSentences: SentenceFn = (r, m, analysis) => {
+  const { ch, name } = channelOf(r, m);
+  const surface =
+    m.surface === "detect" ? ", its surface detected per column so that depth is measured below the local surface" : m.surface === "first_slice" ? ", with the first slice taken as the surface" : "";
+  const blank = r.blanked ? "had the mean intensity of its condition's blank stack subtracted" : "was analysed without blank subtraction";
+  const pool = asFinite(m.downsample_xy);
+  const large = asFinite(m.large_diameter_um);
+  const settings = settingsWords(m.params, analysis);
+  return [
+    `Tracer-enriched domains were segmented with ${versionPhrase(r)} using its domain analysis.`,
+    `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
+    settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
+    large !== null ? `Domains of ${large} µm or more in equivalent diameter were counted as large.` : "",
+    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and tracer enrichment inside domains relative to the surrounding gel were measured.",
+    conditionsSentence(r.conditions),
+    statsSentence(r.conditions, analysis, "across these measures"),
+  ];
+};
+
+const viabilitySentences: SentenceFn = (r, m, analysis) => {
+  const seg = isObj(m.seg) ? m.seg : {};
+  const live = asFinite(m.live_channel);
+  const dead = asFinite(m.dead_channel);
+  const method = str(seg.method);
+  const minSize = asFinite(seg.min_size);
+  const count = str(m.count_method);
+  return [
+    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis${live !== null && dead !== null ? ` (live channel ${live}, dead channel ${dead})` : ""}.`,
+    `Each channel was maximum-projected over depth and segmented${method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : ""}${minSize !== null ? `, removing objects below ${minSize} pixels` : ""}, giving live and dead coverage and area-based viability; cells were counted on the projections${count ? ` (counting method: ${count})` : ""} and expressed per mm² using each stack's pixel calibration.`,
+    conditionsSentence(r.conditions),
+    statsSentence(r.conditions, analysis, "across these measures"),
+  ];
+};
+
+/** How a folder run's images were segmented, in one sentence. */
+function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: boolean): string {
+  const sigma = asFinite(m.sigma);
+  const bg = asFinite(m.bg_radius);
+  const thr = str(m.threshold);
+  const scale = asFinite(m.threshold_scale);
+  const opening = str(m.opening);
+  const minSize = asFinite(m.min_size);
+  const steps = [
+    sigma !== null ? ` (Gaussian σ = ${sigma} px${is3d ? " in-plane" : ""})` : "",
+    bg ? `, background-subtracted (radius ${bg} px)` : "",
+    ` and segmented${thr ? ` with ${choiceWord(analysis, "threshold", thr)} thresholding` : ""}${scale !== null ? ` scaled by ${scale}` : ""}`,
+    opening && opening !== "none" ? `, cleaned by morphological opening (${inProse(choiceWord(analysis, "opening", opening))})` : "",
+    minSize !== null ? `; objects smaller than ${minSize} ${is3d ? "voxels" : "pixels"} were removed` : "",
+  ];
+  return `${is3d ? "Stacks" : "Images"} were smoothed${steps.join("")}.`;
+}
+
+/** quant3d and quant2d: one folder of images, conditions from the folders. */
+function quantSentences(is3d: boolean): SentenceFn {
+  return (r, m, analysis) => {
+    const files = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
+    const skeleton = is3d && m.no_skeleton !== true;
+    const prune = skeleton && m.prune === true && asFinite(m.min_branch_length) !== null ? ` (spurs shorter than ${m.min_branch_length} µm pruned)` : "";
+    const by = m.condition_from === "parent" ? "their parent folder" : (str(m.condition_from) ?? "folder");
+    return [
+      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${is3d ? "z-stacks" : "images"}` : ""}${channelPhrase(asFinite(m.channel), null)}, grouped into conditions by ${by}.`,
+      segmentationSentence(m, analysis, is3d),
+      is3d
+        ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity were measured per stack.`
+        : "Area fraction, cluster size and coverage uniformity were measured per image.",
+      "Values are reported per file and summarised per condition.",
+    ];
+  };
+}
+
+export { depthSentences, domainsSentences, quantSentences, viabilitySentences };
+
+/** For a record of an analysis this interface does not know. */
+export const fallbackSentence = (r: RecordView) => `Images were analysed with ${versionPhrase(r)} (${r.toolLabel}).`;

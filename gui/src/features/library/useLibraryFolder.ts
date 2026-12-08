@@ -45,7 +45,7 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
   };
 
   const entries = useMemo(() => filterEntries(sortEntries(files.data?.entries ?? []), filter), [files.data, filter]);
-  const missing = files.data?.entries.find((e) => e.reader_missing)?.reader_missing;
+  const missing = files.data?.entries.find((e) => e.reader_missing);
   const crumbs = folder && root ? breadcrumbs(folder, root) : [];
 
   return { roots, rootList, root, folder, files, filter, setFilter, bodyRef, keepFocus, go, up, entries, missing, crumbs };
