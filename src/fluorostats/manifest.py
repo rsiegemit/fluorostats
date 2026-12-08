@@ -281,7 +281,7 @@ def check_depth(m: dict) -> list[str]:
     r2 = m["fit_r2_threshold"]
     if not (is_number(r2) and 0 <= r2 <= 1):
         problems.append(f"fit_r2_threshold must be a number in [0, 1], got {r2!r}")
-    problems += _window_problems(m["auc_windows_um"])
+    problems += window_problems(m["auc_windows_um"])
     return problems + check_groups(
         m["groups"],
         roles=_DEPTH_ROLES,
@@ -290,7 +290,7 @@ def check_depth(m: dict) -> list[str]:
     )
 
 
-def _window_problems(windows) -> list[str]:
+def window_problems(windows) -> list[str]:
     """Problems with ``auc_windows_um``: a list of distinct [z0, z1] pairs (µm) and/or
     "full" (windows with one label, e.g. [0, 100] and [0, 100.0], are the same)."""
     form = "a list of [z0, z1] pairs (µm) and/or 'full', e.g. [[0, 100], 'full']"

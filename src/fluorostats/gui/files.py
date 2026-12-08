@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from .. import io as fio
-from ..cli_paths import _is_companion_folder
+from ..cli_paths import is_companion_folder
 from .security import confine
 
 Kind = Literal["folder", "volume", "image", "manifest", "run", "other"]
@@ -75,7 +75,7 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
     folders first then by name; ``parent`` is None at a root."""
     entries = []
     for p in folder.iterdir():
-        if p.name.startswith(".") or (p.is_dir() and _is_companion_folder(p)):
+        if p.name.startswith(".") or (p.is_dir() and is_companion_folder(p)):
             continue
         try:
             st = p.stat()

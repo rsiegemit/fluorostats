@@ -172,7 +172,9 @@ def take_plane(vol: np.ndarray, axis: Axis, index: int) -> np.ndarray:
     return np.take(vol, index, axis=ax)
 
 
-def _stack(request: Request, path: str) -> Stack:
+def request_stack(request: Request, path: str) -> Stack:
+    """The stack at ``path`` from this launch's cache, the path confined to the
+    readable roots: HTTP 404 when it does not exist, 422 when it cannot be read."""
     s = request.app.state
     p = confine(path, s.settings.readable)
     if not p.exists():
@@ -191,7 +193,7 @@ def _channel(stack: Stack, c: int) -> int:
 
 @router.get("/meta", response_model=StackMeta)
 def get_meta(request: Request, path: str) -> StackMeta:
-    st = _stack(request, path)
+    st = request_stack(request, path)
     names = list(st.meta.get("channel_names") or [])
     vz, vy, vx = (float(v) for v in st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:])
     return StackMeta(
@@ -216,13 +218,13 @@ def get_meta(request: Request, path: str) -> StackMeta:
 
 @router.get("/plane")
 def get_plane(request: Request, path: str, channel: int = 0, axis: Axis = "z", index: int = 0):
-    st = _stack(request, path)
+    st = request_stack(request, path)
     return png(take_plane(st.channel8(_channel(st, channel)), axis, index))
 
 
 @router.get("/mip")
 def get_mip(request: Request, path: str, channel: int = 0, axis: Axis = "z"):
-    st = _stack(request, path)
+    st = request_stack(request, path)
     return png(st.channel8(_channel(st, channel)).max(axis="zyx".index(axis)))
 
 
@@ -230,7 +232,7 @@ def get_mip(request: Request, path: str, channel: int = 0, axis: Axis = "z"):
 def get_volume(request: Request, path: str, channel: int = 0, max_dim: int = 256):
     """The channel as raw uint8 bytes (Z, Y, X order), strided so no axis exceeds
     ``max_dim``; ``X-Shape`` and ``X-Spacing-Um`` headers describe the grid."""
-    st = _stack(request, path)
+    st = request_stack(request, path)
     vol = st.channel8(_channel(st, channel))
     steps = [max(1, -(-n // max(8, max_dim))) for n in vol.shape]
     small = np.ascontiguousarray(vol[:: steps[0], :: steps[1], :: steps[2]])
@@ -255,7 +257,7 @@ class Histogram(BaseModel):
 
 @router.get("/histogram", response_model=Histogram)
 def get_histogram(request: Request, path: str, channel: int = 0) -> Histogram:
-    st = _stack(request, path)
+    st = request_stack(request, path)
     c = _channel(st, channel)
     counts = np.bincount(st.channel8(c).ravel(), minlength=256)
     return Histogram(
@@ -271,7 +273,7 @@ class Profile(BaseModel):
 @router.get("/profile", response_model=Profile)
 def get_profile(request: Request, path: str, channel: int = 0) -> Profile:
     """Raw mean intensity per z-slice (a quick look before a depth analysis)."""
-    st = _stack(request, path)
+    st = request_stack(request, path)
     vol = st.data[_channel(st, channel)]
     vz = float(st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[0])
     means = vol.reshape(vol.shape[0], -1).mean(axis=1, dtype=np.float64)
@@ -285,6 +287,7 @@ __all__ = [
     "default_budget",
     "load_stack",
     "png",
+    "request_stack",
     "router",
     "take_plane",
 ]
