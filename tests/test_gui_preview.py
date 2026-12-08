@@ -53,6 +53,7 @@ def test_domains_preview_runs_the_batch_function(env):
     assert out["summary"]["n_domains"] == direct["n_domains"] == 2
     assert out["summary"]["volume_fraction"] == pytest.approx(direct["volume_fraction"])
     assert len(out["table"]) == 2 and out["summary"]["blank_level"] == pytest.approx(100.0)
+    assert out["summary"]["large_diameter_um"] == domains_batch.DEFAULTS["large_diameter_um"]
     over = png_array(c.get(f"/api/preview/{out['id']}/overlay", params={"index": 10}))
     assert over.shape[:2] == (SHAPE[1] // 2, SHAPE[2] // 2)
     none = c.post(
