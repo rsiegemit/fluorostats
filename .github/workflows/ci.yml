@@ -74,7 +74,7 @@ jobs:
         working-directory: .
         run: python -m pip install -e ".[gui]"
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: End-to-end tests
         run: npx playwright test
         env:

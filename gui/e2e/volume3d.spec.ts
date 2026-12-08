@@ -4,6 +4,9 @@ import type { Page } from "@playwright/test";
 import { expect, login, openStack, test } from "./fixtures";
 
 // Software WebGL 2 so the volume renderer runs without a GPU (launch options force their own worker).
+// Only Chromium has a software WebGL 2 on GPU-less CI machines; Firefox and WebKit render
+// the 3D view on a real GPU (checked on Apple silicon), which CI does not have.
+test.skip(({ browserName }) => browserName !== "chromium", "3D needs a GPU outside Chromium");
 test.use({ launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } });
 
 const viewer = (page: Page) => page.getByRole("region", { name: "Viewer" });

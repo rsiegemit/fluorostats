@@ -91,12 +91,14 @@ test.describe("shell", () => {
   });
 
   test("an unknown route goes back to Explore", async ({ page }) => {
+    await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
     await page.goto("/no/such/place");
     await expect(page).toHaveURL(/\/$/);
     await expect(workspaceLink(page, "Explore")).toHaveAttribute("aria-current", "page");
   });
 
   test("each workspace loads without console errors", async ({ page, consoleErrors }) => {
+    await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
     for (const ws of ["/", "/experiment", "/results"]) {
       await page.goto(ws);
       await page.waitForLoadState("networkidle");
@@ -104,10 +106,12 @@ test.describe("shell", () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test("Tab reaches the workspace links with a visible focus ring", async ({ page }) => {
+  test("Tab reaches the workspace links with a visible focus ring", async ({ page, browserName }) => {
+    // Safari (WebKit) moves focus to links with Option-Tab by default, as on a Mac.
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
     const explore = workspaceLink(page, "Explore");
     for (let i = 0; i < 10 && !(await explore.evaluate((el) => el === el.ownerDocument.activeElement)); i++) {
-      await page.keyboard.press("Tab");
+      await page.keyboard.press(tab);
     }
     await expect(explore).toBeFocused();
     const ring = await explore.evaluate((el) => ({
@@ -118,11 +122,12 @@ test.describe("shell", () => {
     expect(ring.shadow).not.toBe("none");
     expect(ring.shadow).not.toBe("");
 
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     await expect(workspaceLink(page, "Experiment")).toBeFocused();
   });
 
   test("every button has an accessible name and every image has alt text", async ({ page }) => {
+    await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
     for (const ws of ["/", "/experiment", "/results"]) {
       await page.goto(ws);
       await page.waitForLoadState("networkidle");
