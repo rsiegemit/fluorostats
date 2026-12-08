@@ -73,15 +73,11 @@ export function RunView({ job, path }: { job: Job | null; path: string }) {
   );
 }
 
-function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
-  const now = useNow(1000);
-  const kindLabel = useKindLabel();
-  const { copy, copied, failed } = useCopy();
+/** Cancel a job, keeping the jobs list current with the server's answer. */
+function useCancelRun(job: Job | null) {
   const queryClient = useQueryClient();
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
-  const resolvedTitle = (run?.config?.resolved as { title?: unknown } | undefined)?.title;
-  const title = job?.label || (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
 
   const cancel = async () => {
     if (!job) return;
@@ -97,6 +93,17 @@ function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; ru
     }
   };
 
+  return { cancel, cancelling, cancelError };
+}
+
+function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
+  const now = useNow(1000);
+  const kindLabel = useKindLabel();
+  const { copy, copied, failed } = useCopy();
+  const { cancel, cancelling, cancelError } = useCancelRun(job);
+  const resolvedTitle = (run?.config?.resolved as { title?: unknown } | undefined)?.title;
+  const title = job?.label || (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
+
   return (
     <header className={s.header}>
       <div className={s.titleRow}>
@@ -108,38 +115,7 @@ function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; ru
           </Button>
         )}
       </div>
-      <dl className={s.facts}>
-        {tool && (
-          <div>
-            <dt>Analysis</dt>
-            <dd>{kindLabel(tool)}</dd>
-          </div>
-        )}
-        {job && (
-          <div>
-            <dt>Started</dt>
-            <dd>{fmtWhen(job.started ?? job.created)}</dd>
-          </div>
-        )}
-        {job && job.started !== null && (
-          <div>
-            <dt>{isActive(job.status) ? "Running for" : "Took"}</dt>
-            <dd className={s.num}>{durationText(job, now)}</dd>
-          </div>
-        )}
-        <div className={s.pathFact}>
-          <dt>Output folder</dt>
-          <dd className={s.path}>
-            <span title={path}>{path}</span>
-            <IconButton
-              size="sm"
-              label={copied ? "Copied" : failed ? "Copy failed: select the path and copy it by hand" : "Copy folder path"}
-              icon={copied ? <Check size={13} strokeWidth={1.75} /> : <Copy size={13} strokeWidth={1.75} />}
-              onClick={() => void copy(path)}
-            />
-          </dd>
-        </div>
-      </dl>
+      <RunFacts job={job} tool={tool} path={path} now={now} kindLabel={kindLabel} copied={copied} failed={failed} onCopy={() => void copy(path)} />
       {cancelError && (
         <p className={s.cancelError} role="alert">
           {cancelError}
@@ -149,7 +125,57 @@ function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; ru
   );
 }
 
-function Finished({ run, tool }: { run: Run; tool: Tool | null }) {
+interface RunFactsProps {
+  job: Job | null;
+  tool: string | null;
+  path: string;
+  now: number;
+  kindLabel: ReturnType<typeof useKindLabel>;
+  copied: boolean;
+  failed: boolean;
+  onCopy: () => void;
+}
+
+/** The analysis, when it ran and for how long, and the output folder with a copy button. */
+function RunFacts({ job, tool, path, now, kindLabel, copied, failed, onCopy }: RunFactsProps) {
+  return (
+    <dl className={s.facts}>
+      {tool && (
+        <div>
+          <dt>Analysis</dt>
+          <dd>{kindLabel(tool)}</dd>
+        </div>
+      )}
+      {job && (
+        <div>
+          <dt>Started</dt>
+          <dd>{fmtWhen(job.started ?? job.created)}</dd>
+        </div>
+      )}
+      {job && job.started !== null && (
+        <div>
+          <dt>{isActive(job.status) ? "Running for" : "Took"}</dt>
+          <dd className={s.num}>{durationText(job, now)}</dd>
+        </div>
+      )}
+      <div className={s.pathFact}>
+        <dt>Output folder</dt>
+        <dd className={s.path}>
+          <span title={path}>{path}</span>
+          <IconButton
+            size="sm"
+            label={copied ? "Copied" : failed ? "Copy failed: select the path and copy it by hand" : "Copy folder path"}
+            icon={copied ? <Check size={13} strokeWidth={1.75} /> : <Copy size={13} strokeWidth={1.75} />}
+            onClick={onCopy}
+          />
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+/** The open results tab, kept in the URL as ?tab=. */
+function useResultTab(): [Tab, (t: Tab) => void] {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab") as Tab | null;
   const tab: Tab = asked && TABS.includes(asked) ? asked : "summary";
@@ -162,6 +188,11 @@ function Finished({ run, tool }: { run: Run; tool: Tool | null }) {
       },
       { replace: true },
     );
+  return [tab, setTab];
+}
+
+function Finished({ run, tool }: { run: Run; tool: Tool | null }) {
+  const [tab, setTab] = useResultTab();
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
 
@@ -169,13 +200,37 @@ function Finished({ run, tool }: { run: Run; tool: Tool | null }) {
     return <EmptyState title="This folder is empty">The run wrote no files here. It may have stopped before writing its outputs.</EmptyState>;
   }
 
-  // Newer servers may add these (a long folder listing cut short, an unreadable record).
-  const extra = run;
-  const warning = extra.warning || null;
-
   return (
     <>
-      {extra.truncated === true && (
+      <RunNotices run={run} />
+      <Tabs
+        label="Result views"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: "summary", label: "Summary" },
+          { value: "tables", label: <TabLabel text="Tables" count={tables.length} /> },
+          { value: "figures", label: <TabLabel text="Figures" count={figures.length} /> },
+          { value: "record", label: "Record" },
+        ]}
+      />
+      <div className={s.tabBody} role="tabpanel" aria-label={tab}>
+        {tab === "summary" && <SummaryTab run={run} tool={tool} onShowTables={() => setTab("tables")} />}
+        {tab === "tables" && <TablesTab files={tables} />}
+        {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
+        {tab === "record" && <RecordTab run={run} />}
+      </div>
+    </>
+  );
+}
+
+/** Warnings above the tabs: a cut-short file list, an unreadable record, a run that did not finish. */
+function RunNotices({ run }: { run: Run }) {
+  // Newer servers may add these (a long folder listing cut short, an unreadable record).
+  const warning = run.warning || null;
+  return (
+    <>
+      {run.truncated === true && (
         <div className={s.pad}>
           <Notice tone="warn" title="Not every file is listed">
             This folder holds more files than FluoroStats lists at once, so the first {run.files.length} are shown. Open the folder
@@ -198,23 +253,6 @@ function Finished({ run, tool }: { run: Run; tool: Tool | null }) {
           </Notice>
         </div>
       )}
-      <Tabs
-        label="Result views"
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: "summary", label: "Summary" },
-          { value: "tables", label: <TabLabel text="Tables" count={tables.length} /> },
-          { value: "figures", label: <TabLabel text="Figures" count={figures.length} /> },
-          { value: "record", label: "Record" },
-        ]}
-      />
-      <div className={s.tabBody} role="tabpanel" aria-label={tab}>
-        {tab === "summary" && <SummaryTab run={run} tool={tool} onShowTables={() => setTab("tables")} />}
-        {tab === "tables" && <TablesTab files={tables} />}
-        {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
-        {tab === "record" && <RecordTab run={run} />}
-      </div>
     </>
   );
 }

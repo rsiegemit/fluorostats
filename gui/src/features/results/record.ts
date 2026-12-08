@@ -300,79 +300,97 @@ function changedSettings(params: unknown): string {
   );
 }
 
+function depthSentences(r: RecordView, m: Obj): string[] {
+  const ch = numOr(m.channel);
+  const signal = str(m.signal_label);
+  const windows = Array.isArray(m.auc_windows_um)
+    ? m.auc_windows_um.map((w) => (Array.isArray(w) && w.length === 2 ? windowLabel(`${w[0]}_${w[1]}um`) : windowLabel(String(w))))
+    : [];
+  const detect = m.surface === "detect";
+  const nSurf = numOr(m.n_surface);
+  const r2 = numOr(m.fit_r2_threshold);
+  return [
+    `Probe penetration was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
+    `For each z-stack${signal ? ` (${signal}` : ""}${ch !== null ? `${signal ? ", " : " ("}channel ${ch}` : ""}${signal || ch !== null ? ")" : ""}, the ${str(m.reducer) ?? "mean"} intensity of every slice was computed${detect ? ", with depth measured below the sample surface detected locally across the field" : ", taking the first slice as the sample surface"}, and the condition's blank (no-fluorophore) stack was subtracted as background.`,
+    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
+    `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
+    conditionsSentence(r.conditions),
+    statsSentence(r.conditions, "the normalised AUC of each window and on λ", "across windows"),
+  ];
+}
+
+function domainsSentences(r: RecordView, m: Obj): string[] {
+  const ch = numOr(m.channel);
+  const detect = m.surface !== "first_slice";
+  const pool = numOr(m.downsample_xy);
+  const changed = changedSettings(m.params);
+  return [
+    `Tracer-enriched domains were segmented with ${versionPhrase(r)} using its domain analysis.`,
+    `Each z-stack${ch !== null ? ` (channel ${ch})` : ""} had the mean intensity of its condition's blank stack subtracted${detect ? ", its surface detected per column so that depth is measured below the local surface" : ", with the first slice taken as the surface"}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
+    changed ? `Segmentation settings changed from the library defaults: ${changed}.` : "Segmentation used the library's default settings.",
+    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and tracer enrichment inside domains relative to the surrounding gel were measured.",
+    conditionsSentence(r.conditions),
+    statsSentence(r.conditions, "volume fraction, domain density and median enrichment", "across these measures"),
+  ];
+}
+
+function viabilitySentences(r: RecordView, m: Obj): string[] {
+  const seg = isObj(m.seg) ? m.seg : {};
+  const live = numOr(m.live_channel);
+  const dead = numOr(m.dead_channel);
+  const method = str(seg.method);
+  const minSize = numOr(seg.min_size);
+  const count = str(m.count_method);
+  return [
+    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis${live !== null && dead !== null ? ` (live channel ${live}, dead channel ${dead})` : ""}.`,
+    `Each channel was maximum-projected over depth and segmented${method ? ` with ${method} thresholding` : ""}${minSize !== null ? `, removing objects below ${minSize} pixels` : ""}, giving live and dead coverage and area-based viability; cells were counted on the projections${count ? ` (counting method: ${count})` : ""} and expressed per mm² using each stack's pixel calibration.`,
+    conditionsSentence(r.conditions),
+    statsSentence(r.conditions, "live coverage, live cell density and area-based viability", "across these measures"),
+  ];
+}
+
+function quantSentences(r: RecordView, m: Obj): string[] {
+  const is3d = r.tool === "quant3d";
+  const files = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
+  const sigma = numOr(m.sigma);
+  const bg = numOr(m.bg_radius);
+  const thr = str(m.threshold);
+  const scale = numOr(m.threshold_scale);
+  const minSize = numOr(m.min_size);
+  const skeleton = is3d && m.no_skeleton !== true;
+  return [
+    `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${is3d ? "z-stacks" : "images"}` : ""}, grouped into conditions by ${m.condition_from === "parent" ? "their parent folder" : `${str(m.condition_from) ?? "folder"}`}.`,
+    `${is3d ? "Stacks" : "Images"} were smoothed${sigma !== null ? ` (Gaussian σ = ${sigma} px${is3d ? " in-plane" : ""})` : ""}${bg ? `, background-subtracted (radius ${bg} px)` : ""} and segmented${thr ? ` with ${thr} thresholding` : ""}${scale !== null ? ` scaled by ${scale}` : ""}${minSize !== null ? `; objects smaller than ${minSize} ${is3d ? "voxels" : "pixels"} were removed` : ""}.`,
+    is3d
+      ? `Volume fraction, connectivity${skeleton ? ", skeleton length and branching" : ""} and coverage uniformity were measured per stack.`
+      : "Area fraction, cluster size and coverage uniformity were measured per image.",
+    "Values are reported per file and summarised per condition.",
+  ];
+}
+
+/** The sentences specific to the analysis that ran. */
+function toolSentences(r: RecordView, m: Obj): string[] {
+  switch (r.tool) {
+    case "depth":
+      return depthSentences(r, m);
+    case "domains":
+      return domainsSentences(r, m);
+    case "viability":
+      return viabilitySentences(r, m);
+    case "quant3d":
+    case "quant2d":
+      return quantSentences(r, m);
+    default:
+      return [`Images were analysed with ${versionPhrase(r)} (${r.toolLabel}).`];
+  }
+}
+
 /** A methods-section paragraph built only from what the record states. */
 export function methodsParagraph(config: Record<string, unknown> | null | undefined): string {
   const r = readRecord(config);
   if (!r || !isObj(config)) return "";
   const m: Obj = isObj(config.resolved) ? config.resolved : config;
-  const sentences: string[] = [];
-  const ch = numOr(m.channel);
-
-  if (r.tool === "depth") {
-    const signal = str(m.signal_label);
-    const windows = Array.isArray(m.auc_windows_um)
-      ? m.auc_windows_um.map((w) => (Array.isArray(w) && w.length === 2 ? windowLabel(`${w[0]}_${w[1]}um`) : windowLabel(String(w))))
-      : [];
-    const detect = m.surface === "detect";
-    sentences.push(
-      `Probe penetration was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
-      `For each z-stack${signal ? ` (${signal}` : ""}${ch !== null ? `${signal ? ", " : " ("}channel ${ch}` : ""}${signal || ch !== null ? ")" : ""}, the ${str(m.reducer) ?? "mean"} intensity of every slice was computed${detect ? ", with depth measured below the sample surface detected locally across the field" : ", taking the first slice as the sample surface"}, and the condition's blank (no-fluorophore) stack was subtracted as background.`,
-    );
-    const nSurf = numOr(m.n_surface);
-    sentences.push(
-      `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
-    );
-    const r2 = numOr(m.fit_r2_threshold);
-    sentences.push(
-      `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
-    );
-    sentences.push(conditionsSentence(r.conditions));
-    sentences.push(statsSentence(r.conditions, "the normalised AUC of each window and on λ", "across windows"));
-  } else if (r.tool === "domains") {
-    const detect = m.surface !== "first_slice";
-    const pool = numOr(m.downsample_xy);
-    const changed = changedSettings(m.params);
-    sentences.push(
-      `Tracer-enriched domains were segmented with ${versionPhrase(r)} using its domain analysis.`,
-      `Each z-stack${ch !== null ? ` (channel ${ch})` : ""} had the mean intensity of its condition's blank stack subtracted${detect ? ", its surface detected per column so that depth is measured below the local surface" : ", with the first slice taken as the surface"}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
-      changed ? `Segmentation settings changed from the library defaults: ${changed}.` : "Segmentation used the library's default settings.",
-      "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and tracer enrichment inside domains relative to the surrounding gel were measured.",
-      conditionsSentence(r.conditions),
-      statsSentence(r.conditions, "volume fraction, domain density and median enrichment", "across these measures"),
-    );
-  } else if (r.tool === "viability") {
-    const seg = isObj(m.seg) ? m.seg : {};
-    const live = numOr(m.live_channel);
-    const dead = numOr(m.dead_channel);
-    const method = str(seg.method);
-    const minSize = numOr(seg.min_size);
-    const count = str(m.count_method);
-    sentences.push(
-      `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis${live !== null && dead !== null ? ` (live channel ${live}, dead channel ${dead})` : ""}.`,
-      `Each channel was maximum-projected over depth and segmented${method ? ` with ${method} thresholding` : ""}${minSize !== null ? `, removing objects below ${minSize} pixels` : ""}, giving live and dead coverage and area-based viability; cells were counted on the projections${count ? ` (counting method: ${count})` : ""} and expressed per mm² using each stack's pixel calibration.`,
-      conditionsSentence(r.conditions),
-      statsSentence(r.conditions, "live coverage, live cell density and area-based viability", "across these measures"),
-    );
-  } else if (r.tool === "quant3d" || r.tool === "quant2d") {
-    const is3d = r.tool === "quant3d";
-    const files = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
-    const sigma = numOr(m.sigma);
-    const bg = numOr(m.bg_radius);
-    const thr = str(m.threshold);
-    const scale = numOr(m.threshold_scale);
-    const minSize = numOr(m.min_size);
-    const skeleton = is3d && m.no_skeleton !== true;
-    sentences.push(
-      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${is3d ? "z-stacks" : "images"}` : ""}, grouped into conditions by ${m.condition_from === "parent" ? "their parent folder" : `${str(m.condition_from) ?? "folder"}`}.`,
-      `${is3d ? "Stacks" : "Images"} were smoothed${sigma !== null ? ` (Gaussian σ = ${sigma} px${is3d ? " in-plane" : ""})` : ""}${bg ? `, background-subtracted (radius ${bg} px)` : ""} and segmented${thr ? ` with ${thr} thresholding` : ""}${scale !== null ? ` scaled by ${scale}` : ""}${minSize !== null ? `; objects smaller than ${minSize} ${is3d ? "voxels" : "pixels"} were removed` : ""}.`,
-      is3d
-        ? `Volume fraction, connectivity${skeleton ? ", skeleton length and branching" : ""} and coverage uniformity were measured per stack.`
-        : "Area fraction, cluster size and coverage uniformity were measured per image.",
-      "Values are reported per file and summarised per condition.",
-    );
-  } else {
-    sentences.push(`Images were analysed with ${versionPhrase(r)} (${r.toolLabel}).`);
-  }
+  const sentences = toolSentences(r, m);
   if (r.commit) sentences.push(`Library source revision ${r.commit}.`);
   return sentences.filter(Boolean).join(" ");
 }
