@@ -200,6 +200,19 @@ test.describe("a finished domains run", () => {
     await expect(index.getByRole("menu", { name: "Export" })).toHaveCount(0);
   });
 
+  test("Export gives the whole run as one .zip", async ({ page }) => {
+    const index = page.getByRole("complementary", { name: "Run index" });
+    await index.getByRole("button", { name: "Export" }).click();
+    const saved = page.waitForEvent("download");
+    await index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "Everything, as a .zip" }).click();
+    const download = await saved;
+    expect(download.suggestedFilename()).toMatch(/\.zip$/);
+    const bytes = readFileSync((await download.path())!);
+    // a zip archive, holding the run's record
+    expect(bytes.subarray(0, 2).toString()).toBe("PK");
+    expect(bytes.includes("run_config.json")).toBe(true);
+  });
+
   test("below 1280 px the board takes the width in one column and the index folds to its button", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     const index = page.getByRole("complementary", { name: "Run index" });

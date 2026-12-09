@@ -9,6 +9,7 @@ import csv
 import json
 import os
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -359,6 +360,28 @@ def get_run(request: Request, path: str) -> Run:
         truncated=truncated,
         warning=warning,
     )
+
+
+@router.get("/run/zip")
+def get_run_zip(request: Request, path: str) -> StreamingResponse:
+    """Every file a run folder lists (`run_files`), as one .zip download named after the folder."""
+    folder = confine(path, request.app.state.settings.readable)
+    if not (folder / "run_config.json").is_file():
+        raise HTTPException(404, f"{folder} is not a run folder (no run_config.json)")
+    files, _ = run_files(folder)
+    spool = tempfile.SpooledTemporaryFile(max_size=64 * 2**20)
+    with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
+        for f in files:
+            archive.write(f.path, arcname=str(Path(folder.name) / f.name))
+    spool.seek(0)
+
+    def chunks():
+        with spool:
+            while block := spool.read(2**20):
+                yield block
+
+    headers = {"Content-Disposition": f'attachment; filename="{folder.name}.zip"'}
+    return StreamingResponse(chunks(), media_type="application/zip", headers=headers)
 
 
 class Table(BaseModel):
