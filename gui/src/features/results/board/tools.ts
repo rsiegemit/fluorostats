@@ -11,3 +11,6 @@ export const TOOLS = {
 
 /** The copy button of a tool opened in place. */
 export const COPY_SENTENCE = "Copy as a sentence";
+
+/** The height of a panel's chart, opened or not: opening a tool never changes its row's height. */
+export const PANEL_CHART_H = 220;

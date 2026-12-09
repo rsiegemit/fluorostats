@@ -27,8 +27,8 @@ export function SummaryTab({ board }: { board: Board }) {
         <p className={s.empty}>No measure is on the board; add one from the list on the left.</p>
       ) : (
         <div className={s.board}>
-          {board.shown.map((m) => (
-            <ResultPanel key={m.column} board={board} metric={m} />
+          {board.shown.map((m, i) => (
+            <ResultPanel key={m.column} board={board} metric={m} index={i} />
           ))}
         </div>
       )}
