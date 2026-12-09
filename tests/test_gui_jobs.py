@@ -379,9 +379,9 @@ def test_jobs_name_their_source_and_side_runs_their_parent(tmp_path, sleeper):
     assert side.source == table and side.parent == run.id
     lone = jm.submit("power", {"input": str(tmp_path / "x.csv"), "params": {}}, None, "p")
     assert lone.parent is None
-    assert (
-        jm.submit("domains", {"manifest": {"groups": []}, "params": {}}, None, "e").source is None
-    )
+    empty = jm.submit("domains", {"manifest": {"groups": []}, "params": {}}, None, "e")
+    assert empty.source is None
+    (jm.dir(empty.id) / "manifest.json").unlink()  # a manifest run that kept no manifest
     # a run saved before jobs named their source gets it from the manifest it kept
     saved = jm.dir(run.id) / "job.json"
     saved.write_text(run.model_copy(update={"source": None}).model_dump_json())
@@ -394,6 +394,7 @@ def test_jobs_name_their_source_and_side_runs_their_parent(tmp_path, sleeper):
     again = JobManager(tmp_path / "w", max_jobs=0, python=sleeper)
     assert again.get(run.id).source == str(data)
     assert again.get(broken.id).source is None and again.get(folder.id).source == str(data)
+    assert again.get(empty.id).source is None
 
 
 def test_two_gui_runs_to_one_folder_keep_both_results(env):
