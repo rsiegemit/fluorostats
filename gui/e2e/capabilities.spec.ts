@@ -3,7 +3,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, fileRow, libraryList, login, openStack, test, waitForApi } from "./fixtures";
+import { dataRoot, expect, fileRow, libraryList, login, openStack, showLibrary, test, waitForApi } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const runHeader = (page: Page) => page.getByRole("region", { name: "Run" }).locator("header");
@@ -12,6 +12,7 @@ const summary = (page: Page) => page.getByRole("tabpanel", { name: "summary" });
 /** Pick tables/samples.csv in the library and choose what to run on it; resolves to the command's dialog. */
 async function openTableCommand(page: Page, action: string, title: string) {
   await login(page);
+  await showLibrary(page);
   await fileRow(libraryList(page, "data"), "tables").dblclick();
   await fileRow(libraryList(page, "tables"), "samples.csv").click();
   await page.getByRole("dialog", { name: "samples.csv" }).getByRole("button", { name: action }).click();
@@ -63,7 +64,8 @@ test("Export panels from the viewer writes the grey projection of the open stack
   test.setTimeout(JOB_TIMEOUT + 60_000);
   await login(page);
   await openStack(page, ["B"], "b1.tif");
-  await page.getByRole("toolbar", { name: "View" }).getByRole("button", { name: "Export panels…" }).click();
+  await page.getByRole("toolbar", { name: "View" }).getByRole("button", { name: "More view actions" }).click();
+  await page.getByRole("menu", { name: "More view actions" }).getByRole("menuitem", { name: "Export panels…" }).click();
   const dialog = page.getByRole("dialog", { name: "Export panels" });
   await dialog.getByRole("checkbox", { name: "Grey projection (MIP)" }).check();
   await expect(dialog.getByRole("textbox", { name: "Output folder" })).toHaveValue(/\/B\/b1 panels$/);
@@ -98,5 +100,5 @@ test("2D coverage previews a 2D image live: the area fraction and the outline of
   await expect(panel.getByText(/^Preview took /)).toBeVisible({ timeout: 30_000 });
   const coverage = panel.getByRole("group", { name: "Coverage" });
   await expect(coverage.getByText("Area fraction", { exact: true }).locator("xpath=..")).toHaveText(/^Area fraction\s*\d+(\.\d+)?\s*%$/);
-  await expect(page.getByRole("toolbar", { name: "View" }).getByRole("button", { name: "Hide what the analysis found" })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "View" }).getByRole("switch", { name: "Outlines" })).toHaveAttribute("aria-checked", "true");
 });

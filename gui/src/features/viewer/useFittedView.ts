@@ -3,8 +3,8 @@ import type { Layout } from "./layout";
 import { fitView, zoomAt, type View } from "./view";
 
 /** The pan/zoom of the viewer under `root`: refit whenever the layout changes
-    (`layoutKey`) or the window resizes while it is still fitted. */
-export function useFittedView(layout: Layout, layoutKey: string) {
+    (`layoutKey`) or the window resizes while it is still fitted; `pad` pixels kept around it. */
+export function useFittedView(layout: Layout, layoutKey: string, pad = 56) {
   const root = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -18,8 +18,8 @@ export function useFittedView(layout: Layout, layoutKey: string) {
   const fit = useCallback(() => {
     if (!size) return;
     fitted.current = true;
-    setView(fitView(layout.width, layout.height, size.w, size.h, 56));
-  }, [layout, size]);
+    setView(fitView(layout.width, layout.height, size.w, size.h, pad));
+  }, [layout, size, pad]);
   const lastKey = useRef("");
   useEffect(() => {
     if (lastKey.current !== layoutKey || fitted.current) fit();

@@ -1,33 +1,28 @@
-import clsx from "clsx";
-import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { Analysis, AnalysisId } from "@/api/types";
-import { Select } from "@/components";
+import { Tooltip } from "@/components";
 import s from "./AnalyzePanel.module.css";
 
-/** The analysis as one compact menu (so the live readout and the core settings stay
-    in view), with the chosen one's summary below: one line until the user opens it. */
+/** The notebook's title, the chosen analysis, with a quiet "Change" menu at its right.
+    The menu is the platform's own pop-up, laid over the word so it stays native and accessible. */
 export function AnalysisPicker({ analyses, value, onChange }: { analyses: Analysis[]; value: AnalysisId; onChange: (id: AnalysisId) => void }) {
-  const [open, setOpen] = useState(false);
   const current = analyses.find((a) => a.id === value);
   return (
-    <div className={s.picker}>
-      <Select aria-label="Analysis" className={s.pickerSelect} value={value} onChange={(e) => onChange(e.target.value as AnalysisId)}>
-        {analyses.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.previewable ? a.title : `${a.title} (experiment only)`}
-          </option>
-        ))}
-      </Select>
-      {current && (
-        <div className={clsx(s.summaryRow, open && s.summaryOpen)}>
-          <p className={s.summary} id="analysis-summary">
-            {current.summary}
-          </p>
-          <button type="button" className={s.summaryToggle} aria-expanded={open} aria-controls="analysis-summary" onClick={() => setOpen(!open)}>
-            {open ? "Less" : "More"}
-          </button>
-        </div>
-      )}
+    <div className={s.head}>
+      <Tooltip content={current?.summary} placement="bottom" className={s.titleTip}>
+        <h2 className={s.title}>{current?.title}</h2>
+      </Tooltip>
+      <span className={s.change}>
+        <span aria-hidden="true">Change</span>
+        <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+        <select aria-label="Analysis" className={s.changeSelect} value={value} onChange={(e) => onChange(e.target.value as AnalysisId)}>
+          {analyses.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.previewable ? a.title : `${a.title} (experiment only)`}
+            </option>
+          ))}
+        </select>
+      </span>
     </div>
   );
 }

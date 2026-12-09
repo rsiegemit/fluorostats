@@ -6,14 +6,26 @@ import type { AnalysisId } from "@/api/types";
 import type { usePreview } from "./usePreview";
 import s from "./AnalyzePanel.module.css";
 
-/** What pins above the settings: the preview's status and key numbers, and why it failed if it did. */
-export function PreviewHeader({ id, preview, error, paused }: { id: AnalysisId; preview: ReturnType<typeof usePreview>; error: { message: string; fix: string } | null; paused: string | null }) {
+interface PreviewHeaderProps {
+  id: AnalysisId;
+  preview: ReturnType<typeof usePreview>;
+  error: { message: string; fix: string } | null;
+  paused: string | null;
+  /** What the last change did to the readout, in one sentence. */
+  change: string | null;
+}
+
+/** Under the analysis's name: the preview's state, its key numbers, what the last change did, and why it failed if it did. */
+export function PreviewHeader({ id, preview, error, paused, change }: PreviewHeaderProps) {
   return (
     <>
-      <div className={s.pinned}>
-        <PreviewStatus startedAt={preview.startedAt} expected={preview.expected} seconds={preview.result?.out.seconds ?? null} hasResult={!!preview.result} failed={!!error} onUpdate={preview.update} paused={paused} />
-        <LiveReadout rows={liveReadout(id, preview.result?.out ?? null)} computing={preview.computing} />
-      </div>
+      <PreviewStatus startedAt={preview.startedAt} expected={preview.expected} seconds={preview.result?.out.seconds ?? null} hasResult={!!preview.result} failed={!!error} onUpdate={preview.update} paused={paused} />
+      <LiveReadout rows={liveReadout(id, preview.result?.out ?? null)} computing={preview.computing} />
+      {change && (
+        <p className={s.changeSentence} aria-live="polite">
+          {change}
+        </p>
+      )}
       {error && (
         <div className={s.failure}>
           <Notice tone="error" title="The preview could not be computed">

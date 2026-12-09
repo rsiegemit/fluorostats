@@ -1,11 +1,10 @@
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet } from "react-router-dom";
 import clsx from "clsx";
 import { useFiles } from "@/api/hooks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { basename, dirname } from "@/lib/format";
 import { ShortcutsButton } from "./ShortcutsSheet";
-import { StatusBar } from "./StatusBar";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
 
@@ -63,13 +62,10 @@ function Document() {
   );
 }
 
-/** The frame every workspace sits in: the top bar, the workspace, and (in Explore, with a stack open) the status bar. */
+/** The frame every workspace sits in: the top bar over the workspace. */
 export function AppShell() {
-  const explore = useLocation().pathname === "/";
-  const stack = useApp((st) => st.stackPath);
-  const status = explore && !!stack;
   return (
-    <div className={clsx(s.shell, status && s.withStatus)}>
+    <div className={s.shell}>
       <header className={s.topbar}>
         <Document />
         <nav className={s.modes} aria-label="Workspaces">
@@ -87,7 +83,6 @@ export function AppShell() {
       <main className={s.main}>
         <Outlet />
       </main>
-      {status && <StatusBar />}
       <CommandPalette />
     </div>
   );

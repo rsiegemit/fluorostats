@@ -142,6 +142,8 @@ export interface PreviewOut {
   summary: Record<string, Scalar>;
   table: Record<string, Scalar>[];
   warnings: string[];
+  /** How many structures each z slice cuts through, top slice first (3D previews). */
+  per_slice?: number[];
 }
 
 export interface DepthOut {

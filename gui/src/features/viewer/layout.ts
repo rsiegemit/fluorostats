@@ -90,3 +90,10 @@ export function crosshair(p: Pane, index: Record<Axis, number>): [number, number
     [p.x, p.y + hy, p.x + p.w, p.y + hy],
   ];
 }
+
+/** The largest box of the layout's aspect that fits `width` × `height` (whole pixels): the image is
+    framed at its own shape, so what sits beside it (the depth column) sits right against it. */
+export function fittedBox(layout: Pick<Layout, "width" | "height">, width: number, height: number): { width: number; height: number } {
+  const k = Math.max(0, Math.min(width / Math.max(layout.width, 1e-9), height / Math.max(layout.height, 1e-9)));
+  return { width: Math.floor(layout.width * k), height: Math.floor(layout.height * k) };
+}

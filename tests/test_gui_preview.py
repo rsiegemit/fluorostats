@@ -12,7 +12,14 @@ pytest.importorskip("fastapi")
 
 from fluorostats import domains_batch  # noqa: E402
 from fluorostats.depth import FIT_R2_THRESHOLD, window_title  # noqa: E402
-from fluorostats.gui.preview import DomainsIn, Quant2DIn, Quant3DIn, ViabilityIn, clean  # noqa: E402
+from fluorostats.gui.preview import (  # noqa: E402
+    DomainsIn,
+    Quant2DIn,
+    Quant3DIn,
+    ViabilityIn,
+    clean,
+    found_per_slice,
+)
 from gui_data import SHAPE, png_array, served  # noqa: E402
 
 
@@ -27,6 +34,7 @@ def test_quant3d_preview_matches_overlay_and_mesh(env):
     assert r.status_code == 200, r.text
     out = r.json()
     assert 0 < out["summary"]["volume_fraction"] < 1 and out["scale"] == 1
+    assert len(out["per_slice"]) == SHAPE[0] and max(out["per_slice"]) > 0
     over = png_array(c.get(f"/api/preview/{out['id']}/overlay", params={"index": 10}))
     assert over.shape == (*SHAPE[1:], 4) and (over[..., 3] == 255).any()
     mesh = c.get(f"/api/preview/{out['id']}/mesh").content
@@ -53,6 +61,7 @@ def test_domains_preview_runs_the_batch_function(env):
     assert out["summary"]["n_domains"] == direct["n_domains"] == 2
     assert out["summary"]["volume_fraction"] == pytest.approx(direct["volume_fraction"])
     assert len(out["table"]) == 2 and out["summary"]["blank_level"] == pytest.approx(100.0)
+    assert len(out["per_slice"]) == SHAPE[0] and max(out["per_slice"]) == 2
     assert out["summary"]["large_diameter_um"] == domains_batch.DEFAULTS["large_diameter_um"]
     over = png_array(c.get(f"/api/preview/{out['id']}/overlay", params={"index": 10}))
     assert over.shape[:2] == (SHAPE[1] // 2, SHAPE[2] // 2)
@@ -157,6 +166,17 @@ def test_preview_bad_stack_or_windows_are_422(env):
     for windows in ([[100, 0]], [["a", 1]], [], [[0, 100], [0, 100.0]], ["half"]):
         r = c.post("/api/preview/depth", json={"path": b1, "windows": windows})
         assert r.status_code == 422, windows
+
+
+def test_found_per_slice_counts_labels_or_regions_on_each_plane():
+    labels = np.zeros((3, 6, 6), np.int32)
+    labels[0, :2, :2] = 4
+    labels[0, 4:, 4:] = 9
+    labels[1, :2, :2] = 4
+    assert found_per_slice(labels) == [2, 1, 0]
+    mask = labels > 0
+    mask[2, 0, 0] = mask[2, 0, 5] = True  # two separate pixels
+    assert found_per_slice(mask) == [2, 1, 2]
 
 
 def test_memo_keeps_the_newest():

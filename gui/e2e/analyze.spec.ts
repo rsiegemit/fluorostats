@@ -29,11 +29,15 @@ test("Find rounded structures previews on b1: 2 structures, their share of the g
   expect(share).toBeLessThan(100);
   await expect(panel.getByRole("heading", { name: "Each structure" })).toBeVisible();
 
-  // The overlay of what was found joins the viewer's toolbar and toggles.
-  const hide = toolbar(page).getByRole("button", { name: "Hide what the analysis found" });
-  await expect(hide).toBeVisible();
-  await hide.click();
-  await expect(toolbar(page).getByRole("button", { name: "Show what the analysis found" })).toBeVisible();
+  // The outlines of what was found join the viewer's tools and toggle, by click or with O.
+  const outlines = toolbar(page).getByRole("switch", { name: "Outlines" });
+  await expect(outlines).toHaveAttribute("aria-checked", "true");
+  await outlines.click();
+  await expect(outlines).toHaveAttribute("aria-checked", "false");
+  await page.locator("body").press("o");
+  await expect(outlines).toHaveAttribute("aria-checked", "true");
+  // The depth column beside the image counts what each slice cuts through.
+  await expect(page.getByRole("region", { name: "Viewer" }).getByText("Found per depth", { exact: true })).toBeVisible();
 
   // The methods sentence states the settings and the version.
   const methods = panel.getByText(/^Tracer-enriched domains were segmented with fluorostats \S+ using its domain analysis\./);
@@ -59,6 +63,8 @@ test("changing Brighter than surroundings by re-runs the preview with the new va
   await expect(panel.getByText(/Tracer-enriched domains/)).toContainText("enrichment threshold 3×");
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
   await expect(stat(structures(page), "Structures found")).toHaveText(/^Structures found\s*\d+$/);
+  // One sentence says what the change did, with the old and new values.
+  await expect(panel.getByText(/^With brighter than surroundings by 3\u202f× instead of 1\.5\u202f×/)).toBeVisible();
 });
 
 test("a1, which has no droplets, reports 0 structures", async ({ page }) => {

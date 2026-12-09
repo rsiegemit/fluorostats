@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { Button, ProgressLine } from "@/components";
+import { IconButton, ProgressLine } from "@/components";
 import { estimate, fmtRemaining } from "@/lib/eta";
 import { fmtDuration } from "@/lib/format";
 import s from "./AnalyzePanel.module.css";
@@ -23,7 +23,7 @@ interface PreviewStatusProps {
   paused?: string | null;
 }
 
-/** One quiet line: what the preview is doing, how long it took or has left, and "Update preview". */
+/** The notebook's context line: what the preview is doing, how long it took or has left, and "Update preview". */
 export function PreviewStatus({ startedAt, expected, seconds, hasResult, failed, onUpdate, paused }: PreviewStatusProps) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -42,15 +42,13 @@ export function PreviewStatus({ startedAt, expected, seconds, hasResult, failed,
           ? "Preview failed"
           : hasResult && seconds !== null
             ? `Preview took ${fmtDuration(seconds)}`
-            : "Updates as you change settings";
+            : "Live on this stack";
   return (
     <div className={s.status}>
       <span className={s.statusText} aria-live="polite">
         {text}
       </span>
-      <Button variant="quiet" size="sm" icon={<RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />} onClick={onUpdate} disabled={!!paused}>
-        Update preview
-      </Button>
+      <IconButton size="sm" label="Update preview" icon={<RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={onUpdate} disabled={!!paused} />
       {startedAt !== null && <ProgressLine fraction={estimate(elapsed, expected).fraction} label="Computing the preview" className={s.progress} />}
     </div>
   );

@@ -1,0 +1,144 @@
+/* The rail: 88 px, "All stacks" on top, then the folder's stacks as small pictures. */
+.rail {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.allTip {
+  display: block;
+  flex: none;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+}
+.all {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.all:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding-bottom: var(--space-4);
+}
+.folder {
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-sm);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stacks,
+.others {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.thumb {
+  display: block;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  opacity: 0.78;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* A picture on its way: the tile breathes, quietly */
+.loading {
+  animation: breathe 1.4s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    background: var(--raise);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading {
+    animation: none;
+    background: var(--raise);
+  }
+}
+.tile:hover .thumb {
+  opacity: 1;
+}
+.tile:hover {
+  color: var(--ink);
+}
+.label {
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.current {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+.current .thumb {
+  opacity: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.others {
+  gap: 0;
+  margin-top: var(--space-4);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+}
+.other {
+  display: block;
+  width: 100%;
+  min-height: var(--row);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.other:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
