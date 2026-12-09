@@ -6,7 +6,7 @@ import { useWidth } from "./hooks";
 import { ChartFrame } from "./ChartFrame";
 import { formatValue } from "./StripPlot";
 import { paddedDomain, type ScatterGroup } from "./chartModel";
-import { formatTick, tickDecimals, type MetricSpec } from "./summaryModel";
+import { formatTick, tickDecimals, withUnit, type MetricSpec } from "./summaryModel";
 import s from "./charts.module.css";
 
 const H = 300;
@@ -27,7 +27,7 @@ export interface ReferenceLine {
 /** Each group's marker shape (circle, cross, diamond, square, star, triangle, wye), by index: shape and colour both name the group. */
 export const shapePath = (series: number, size = 64) => symbol(symbolsFill[series % symbolsFill.length]!, size)() ?? "";
 
-const axisTitle = (a: Axis) => (a.format === "percent" ? `${a.label} (%)` : a.unit && a.format === "number" ? `${a.label} (${a.unit})` : a.label);
+const axisTitle = (a: Axis) => (a.unit && a.format === "number" ? `${a.label} (${a.unit})` : withUnit(a.label, a.format));
 
 /** One measure against another, a point per row, coloured and shaped by group. */
 export function ScatterChart({ groups, x, y, title, help, things = "samples", controls, references = [] }: { groups: ScatterGroup[]; x: Axis; y: Axis; title: string; help?: string; things?: string; controls?: ReactNode; references?: ReferenceLine[] }) {

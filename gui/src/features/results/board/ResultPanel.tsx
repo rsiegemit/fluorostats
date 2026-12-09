@@ -44,6 +44,7 @@ export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricS
       )}
       {metric.unit && metric.format === "number" && !metric.label.includes(metric.unit) && <span className={s.unit}>{metric.unit}</span>}
       {metric.format === "percent" && <span className={s.unit}>%</span>}
+      {metric.format === "fold" && <span className={s.unit}>×</span>}
     </h2>
   );
 }

@@ -24,6 +24,11 @@
   justify-content: space-between;
   gap: var(--space-4);
 }
+.headTools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
 /* small multiples: one panel per condition, two across, on one shared scale */
 .multiples {
   display: grid;

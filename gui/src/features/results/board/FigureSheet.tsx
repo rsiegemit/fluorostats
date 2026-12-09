@@ -72,7 +72,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
             pair={o.pair}
             bracket={marked ? qText(marked.q) : null}
             options={o}
-            figure={{ axisTitle: `${metric.label}${metric.format === "percent" ? " (%)" : metric.unit && !metric.label.includes(metric.unit) ? ` (${metric.unit})` : ""}`, fontPx: size.fontPx }}
+            figure={{ axisTitle: `${metric.label}${metric.format === "percent" ? " (%)" : metric.format === "fold" ? " (×)" : metric.unit && !metric.label.includes(metric.unit) ? ` (${metric.unit})` : ""}`, fontPx: size.fontPx }}
           />
         </div>
       </div>

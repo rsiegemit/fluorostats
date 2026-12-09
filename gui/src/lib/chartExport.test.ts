@@ -1,4 +1,4 @@
-import { chartFileName, svgMarkup } from "./chartExport";
+import { chartFileName, composeSvg, svgMarkup } from "./chartExport";
 
 describe("saving a chart", () => {
   it("names the file after the chart, in plain letters", () => {
@@ -17,5 +17,26 @@ describe("saving a chart", () => {
     expect(markup).not.toContain('class="dot"');
     expect(markup).not.toContain('r="9"');
     expect(markup).toMatch(/font-size:\s*11px/);
+  });
+
+  it("composes small multiples into one drawing, laid out as on screen, each named above its panel", () => {
+    document.body.innerHTML = `<div style="background-color: rgb(28, 31, 35)"><svg id="a" width="300" height="200" role="img"></svg><svg id="b" width="300" height="200" role="img"></svg><svg id="c" width="300" height="200" role="img"></svg></div>`;
+    const at = (id: string, left: number, top: number) => {
+      const svg = document.getElementById(id) as unknown as SVGSVGElement;
+      svg.getBoundingClientRect = () => ({ left, top, width: 300, height: 200 }) as DOMRect;
+      return svg;
+    };
+    const set = composeSvg([
+      { svg: at("a", 100, 50), label: "Control, n = 3" },
+      { svg: at("b", 420, 50), label: "A & B" },
+      { svg: at("c", 100, 300), label: "C" },
+    ]);
+    expect(set).toMatchObject({ width: 620, height: 474 });
+    expect(set.markup).toContain('<rect width="620" height="474" fill="rgb(28, 31, 35)"/>');
+    expect(set.markup).toContain('<text x="8" y="16"');
+    expect(set.markup).toContain(">Control, n = 3</text><svg x=\"0\" y=\"24\"");
+    expect(set.markup).toContain(">A &amp; B</text><svg x=\"320\" y=\"24\"");
+    expect(set.markup).toContain(">C</text><svg x=\"0\" y=\"274\"");
+    expect(set.markup.match(/<\?xml/g)).toHaveLength(1);
   });
 });

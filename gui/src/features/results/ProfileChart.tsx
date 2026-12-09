@@ -5,7 +5,7 @@ import { seriesVar } from "@/lib/color";
 import { fmtNumber, fmtPercent } from "@/lib/format";
 import { useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
-import { formatTick, nearestPoints, tickDecimals, type ProfileSeries, type ValueFormat } from "./summaryModel";
+import { formatTick, nearestPoints, tickDecimals, withUnit, type ProfileSeries, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
 
 const H = 300;
@@ -134,12 +134,15 @@ export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, form
   const at = read.find((r) => r.point)?.point?.depth ?? null;
   // a small multiple leaves "± SEM" to its section, which says it once
   const banded = !domains && pts.some((p) => p.sem !== null);
+  const items = legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n }));
+  // a small multiple is saved with its set (its section's SVG / PNG), named by its legend
+  const multiple = domains ? items.map((it) => (it.n === undefined ? it.name : `${it.name}, n = ${it.n}`)).join("; ") : undefined;
 
   return (
-    <div className={s.profile} data-chart="">
+    <div className={s.profile} data-chart="" data-multiple={multiple}>
       <div className={s.head}>
-        <ProfileLegend items={legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n }))} banded={banded} />
-        <ChartActions title={`${axis} against ${xAxis.noun}`} />
+        <ProfileLegend items={items} banded={banded} />
+        {!domains && <ChartActions title={`${axis} against ${xAxis.noun}`} />}
       </div>
       <div ref={ref} className={s.plot}>
         <svg width={w} height={H} role="img" aria-label={`${axis} against ${xAxis.noun} for ${series.map((sr) => sr.name).join(", ")}`}>
@@ -211,7 +214,7 @@ function ProfileAxes({ geo, w, axis, xAxis }: { geo: ProfileGeometry; w: number;
         {xAxis.title}
       </text>
       <text className={s.axisLabel} transform={`translate(14 ${(M.top + H - M.bottom) / 2}) rotate(-90)`} textAnchor="middle">
-        {axis}
+        {withUnit(axis, format)}
       </text>
     </>
   );

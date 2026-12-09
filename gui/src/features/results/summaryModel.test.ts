@@ -6,6 +6,7 @@ import {
   contrastLabel,
   deltaWords,
   formatTick,
+  withUnit,
   groupOrder,
   jitter,
   meanSem,
@@ -276,9 +277,13 @@ describe("axis ticks", () => {
     expect(tickDecimals([1])).toBe(0);
   });
 
-  it("formats ticks in the metric's style", () => {
-    expect(formatTick(0.035, "percent", 1)).toBe("3.5 %");
-    expect(formatTick(2.5, "fold", 1)).toBe("2.5×");
+  it("formats ticks in the metric's style, the unit left to the axis title once", () => {
+    expect(formatTick(0.035, "percent", 1)).toBe("3.5");
+    expect(formatTick(2.5, "fold", 1)).toBe("2.5");
     expect(formatTick(1500, "number", 0)).toBe("1,500");
+    expect(withUnit("Viability", "percent")).toBe("Viability (%)");
+    expect(withUnit("Fold change (×)", "fold")).toBe("Fold change (×)");
+    expect(withUnit("Fold change", "fold")).toBe("Fold change (×)");
+    expect(withUnit("Count", "number")).toBe("Count");
   });
 });

@@ -3,7 +3,7 @@ import { seriesVar } from "@/lib/color";
 import { useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { formatValue } from "./StripPlot";
-import { formatTick, tickDecimals, type MetricSpec } from "./summaryModel";
+import { formatTick, tickDecimals, withUnit, type MetricSpec } from "./summaryModel";
 import type { PairRow } from "./viabilityModel";
 import s from "./charts.module.css";
 import x from "./extras.module.css";
@@ -70,7 +70,7 @@ export function PairedChart({ rows, a, b, title }: { rows: PairRow[]; a: MetricS
 function PairCaption({ a, b, title }: { a: MetricSpec; b: MetricSpec; title: string }) {
   return (
     <figcaption className={s.caption}>
-      <span className={s.chartTitle}>{title}</span>
+      <span className={s.chartTitle}>{withUnit(title, a.format)}</span>
       <span className={x.pairKey}>
         <svg width={12} height={12} aria-hidden="true">
           <circle cx={6} cy={6} r={5} className={x.keyMark} />
