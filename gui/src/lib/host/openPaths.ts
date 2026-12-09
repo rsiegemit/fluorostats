@@ -1,6 +1,7 @@
-// Opening paths the system handed over (the Open dialog, files dropped on the window):
-// a stack opens in Explore, a run's folder in Results, any other folder as the dataset
-// the library shows. What each path is comes from the engine's own listing.
+// Opening paths the system handed over (the Open dialog, files dropped on the window,
+// Open With and the Dock icon): a stack opens in Explore, a run's folder in Results, a
+// dataset folder at its first stack in Explore (the library when it holds none). What
+// each path is comes from the engine's own listing.
 
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
@@ -8,7 +9,8 @@ import { api } from "@/api/client";
 import { useFormats, useRoots } from "@/api/hooks";
 import type { FileFormat, Listing } from "@/api/types";
 import { useApp } from "@/app/store";
-import { rootOf } from "@/features/library/libraryModel";
+import { isBlankName, naturalCompare, rootOf } from "@/features/library/libraryModel";
+import { folderStacks } from "@/features/library/stackModel";
 import { basename, dirname } from "../format";
 import { host } from "./index";
 
@@ -40,7 +42,10 @@ export function chooseTarget(targets: OpenTarget[]): OpenTarget | null {
 
 /** Why a path cannot be opened, in words; null when it can. */
 export function refusal(target: OpenTarget, roots: string[]): string | null {
-  if (target.kind === "outside") return `FluoroStats can open files in ${roots.map(basename).join(", ")}; ${basename(target.path)} is elsewhere.`;
+  if (target.kind === "outside") {
+    const where = roots.map(basename).join(", ");
+    return `‘${basename(target.path)}’ is outside ${where}; FluoroStats can open files and folders only inside ${roots.length === 1 ? "it" : "those"}.`;
+  }
   if (target.kind === "unreadable") return `${basename(target.path)} is not a stack or a folder FluoroStats can open.`;
   return null;
 }
@@ -50,6 +55,20 @@ export function stackExtensions(formats: FileFormat[]): string[] {
   const all = formats.filter((f) => !f.reader_missing).flatMap((f) => f.extensions.map((e) => e.replace(/^\./, "")));
   // the system's choosers match one extension ("tif" covers "ome.tif")
   return [...new Set(all.filter((e) => !e.includes(".")))];
+}
+
+/** The stack a dataset folder opens at: its own first stack (not a blank), else the first of its
+    first sub-folder (a dataset holds one folder per condition); null when neither holds one. */
+export async function firstStackOf(folder: string, list: (folder: string) => Promise<Listing>): Promise<string | null> {
+  const first = (l: Listing) => {
+    const stacks = folderStacks(l.entries);
+    return (stacks.find((e) => !isBlankName(e.path)) ?? stacks[0])?.path ?? null;
+  };
+  const top = await list(folder);
+  const own = first(top);
+  if (own) return own;
+  const sub = top.entries.filter((e) => e.kind === "folder").sort((a, b) => naturalCompare(a.name, b.name))[0];
+  return sub ? first(await list(sub.path)) : null;
 }
 
 /** Open paths from the system: the first that can be opened, or say why none can. */
@@ -69,7 +88,14 @@ export function useOpenPaths() {
         openStack(target.path);
         navigate("/");
       } else if (target.kind === "run") navigate(`/results?path=${encodeURIComponent(target.path)}`);
-      else navigate("/", { state: { library: target.path } });
+      else {
+        // a dataset opens at its first stack, not in a second chooser
+        const stack = await firstStackOf(target.path, api.files).catch(() => null);
+        if (stack) {
+          openStack(stack);
+          navigate("/");
+        } else navigate("/", { state: { library: target.path } });
+      }
     },
     [roots, openStack, navigate],
   );

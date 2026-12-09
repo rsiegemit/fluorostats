@@ -65,7 +65,7 @@ describe("NativePicker", () => {
     await settle();
     expect(onPick).not.toHaveBeenCalled();
     expect(refused).toHaveBeenCalled();
-    expect(fake.notify).toHaveBeenCalledWith("FluoroStats can open files in me; usb is elsewhere.");
+    expect(fake.notify).toHaveBeenCalledWith("‘usb’ is outside me; FluoroStats can open files and folders only inside it.");
   });
 
   it("cancels when the chooser fails", async () => {

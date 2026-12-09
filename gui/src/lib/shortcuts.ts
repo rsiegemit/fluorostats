@@ -60,20 +60,22 @@ export const SHORTCUTS = {
   view3dOblique: { label: "Look at an angle", keys: ["Shift", "3"] },
   refreshPreview: { label: "Update the preview", keys: ["Enter"] },
   exportRun: { label: "Export the run's tables", keys: ["mod", "E"] },
+  saveExperiment: { label: "Save the experiment", keys: ["mod", "S"] },
+  settings: { label: "Settings", keys: ["mod", ","] },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
 
 /** The sheet's groups, in the order it shows them. */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
-  { title: "Anywhere", items: ["palette", "shortcuts", "openFolder", "goExplore", "goExperiment", "goResults"] },
+  { title: "Anywhere", items: ["palette", "shortcuts", "settings", "openFolder", "goExplore", "goExperiment", "goResults"] },
   { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "projection", "channel", "autoContrast"] },
   // the plane keys name the axis the slice is cut along, a scheme of their own beside the view keys
   { title: "Which way a slice is cut", items: ["planeXY", "planeXZ", "planeYZ"] },
   { title: "Moving through stacks", items: ["prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
   { title: "Comparing stacks", items: ["compareAdd", "compareEnd"] },
   { title: "3D view", items: ["view3dReset", "view3dTop", "view3dSide", "view3dOblique"] },
-  { title: "Analysis and results", items: ["refreshPreview", "exportRun"] },
+  { title: "Analysis and results", items: ["refreshPreview", "saveExperiment", "exportRun"] },
 ];
 
 /** Whether a key pressed with focus on `target` was typed into a text field, where no shortcut applies. */

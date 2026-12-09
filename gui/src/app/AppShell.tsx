@@ -15,6 +15,7 @@ import { installChromeMenuGuard } from "@/lib/chromeMenu";
 import { installFocusRescue, landOnView, takeOwnMove } from "@/lib/focusRescue";
 import { SavedNotice } from "@/lib/host/SavedNotice";
 import { useHostShell } from "@/lib/host/useHostShell";
+import { SettingsHost } from "./SettingsSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
@@ -126,6 +127,7 @@ export function AppShell() {
       <CommandPalette />
       <Announcer />
       <SavedNotice />
+      <SettingsHost />
     </div>
   );
 }

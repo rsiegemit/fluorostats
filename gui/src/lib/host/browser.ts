@@ -70,6 +70,7 @@ export function browserHost(): Host {
     setBusy: () => {},
     setMenu: async () => {},
     onDrop: () => () => {},
+    onOpened: () => () => {},
     notify: async (message) => {
       window.alert(message);
     },

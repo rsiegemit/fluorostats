@@ -1,0 +1,41 @@
+.rows {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.row {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  min-width: 0;
+}
+
+.row + .row {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.label {
+  color: var(--ink);
+  font-size: var(--text-md);
+}
+
+.path {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+
+.hint {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.reveal {
+  margin-top: var(--space-1);
+}

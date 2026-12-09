@@ -4,7 +4,7 @@
 
 import { basename, dirname, fileStem } from "../format";
 import { isMac, SHORTCUTS, type ShortcutId } from "../shortcuts";
-import type { AppMenu, MenuCommand } from "./types";
+import type { AppMenu, MenuCommand, RecentGroup } from "./types";
 
 /** A shortcut as a menu accelerator ("CmdOrCtrl+K"); none for keys a menu cannot carry (sequences, single keys). */
 export function accelerator(id: ShortcutId): string | undefined {
@@ -36,28 +36,63 @@ export interface MenuActions {
   pickStack: () => void;
   showLibrary: () => void;
   run: () => void;
+  /** The window's Run button is shown and disabled, so the menu's Run is dimmed too. */
+  runBlocked: boolean;
+  /** Experiment's "Save experiment…" can be used. */
+  canSave: boolean;
   press: (id: ShortcutId) => void;
-  /** The stacks opened lately, newest first, and how to open one again. */
-  recent: readonly string[];
+  /** The settings sheet, and the app's help pages in the browser. */
+  settings: () => void;
+  help: () => void;
+  /** The datasets, runs and stacks opened lately, newest first, and how to open each again. */
+  recent: { datasets: readonly RecentFolder[]; runs: readonly RecentRun[]; stacks: readonly string[] };
   open: (path: string) => void;
+  openRun: (id: string) => void;
 }
+
+/** A folder in Open Recent, named as the start screen names it. */
+export interface RecentFolder {
+  path: string;
+  label: string;
+}
+
+/** A run in Open Recent: its job, and its title as Results names it. */
+export interface RecentRun {
+  id: string;
+  title: string;
+}
+
+/** How many of each kind Open Recent lists. */
+export const RECENT_SHOWN = 5;
 
 /** How Open Recent names a stack: "dextran 1 — ALMA 1%", its condition folder telling apart stacks of one name. */
 export const recentLabel = (path: string) => `${fileStem(basename(path))} — ${basename(dirname(path))}`;
 
 const shortcut = (id: ShortcutId, label: string, press: (id: ShortcutId) => void): MenuCommand => ({ id, label, accelerator: accelerator(id), run: () => press(id) });
 
-/** File, View and Help; App, Edit and Window are the platform's own (lib/host/tauri.ts). */
+/** Open Recent: datasets by name, runs by title, stacks by name and condition. */
+function recentGroups(a: MenuActions): RecentGroup[] {
+  const { datasets, runs, stacks } = a.recent;
+  return [
+    { title: "Datasets", items: datasets.slice(0, RECENT_SHOWN).map((f, i) => ({ id: `recent-dataset-${i}`, label: f.label, run: () => a.open(f.path) })) },
+    { title: "Runs", items: runs.slice(0, RECENT_SHOWN).map((r, i) => ({ id: `recent-run-${i}`, label: r.title, run: () => a.openRun(r.id) })) },
+    { title: "Stacks", items: stacks.slice(0, RECENT_SHOWN).map((path, i) => ({ id: `recent-stack-${i}`, label: recentLabel(path), run: () => a.open(path) })) },
+  ];
+}
+
+/** File, View and Help, and the app menu's Settings…; the rest of App, Edit and Window are the platform's own (lib/host/tauri.ts). */
 export function appMenu(a: MenuActions): AppMenu {
   return {
+    app: [{ id: "settings", label: "Settings…", accelerator: accelerator("settings"), run: a.settings }],
     file: [
       { id: "openFolder", label: "Open Folder…", accelerator: accelerator("openFolder"), run: a.pickFolder },
       { id: "openStack", label: "Open Stack…", accelerator: "CmdOrCtrl+Shift+O", run: a.pickStack },
       "separator",
-      { id: "run", label: "Run the Experiment", accelerator: "CmdOrCtrl+R", run: a.run },
+      { ...shortcut("saveExperiment", "Save Experiment…", a.press), enabled: a.canSave },
+      { id: "run", label: "Run the Experiment", accelerator: "CmdOrCtrl+R", enabled: !a.runBlocked, run: a.run },
       shortcut("exportRun", "Export the Run’s Tables…", a.press),
     ],
-    recent: a.recent.map((path, i) => ({ id: `recent-${i}`, label: recentLabel(path), run: () => a.open(path) })),
+    recent: recentGroups(a),
     view: [
       { id: "goExplore", label: "Explore", accelerator: "CmdOrCtrl+1", run: () => a.go("/") },
       { id: "goExperiment", label: "Experiment", accelerator: "CmdOrCtrl+2", run: () => a.go("/experiment") },
@@ -66,7 +101,7 @@ export function appMenu(a: MenuActions): AppMenu {
       shortcut("palette", "Find a Stack or Command…", a.press),
       { id: "library", label: "Show the Library", accelerator: "CmdOrCtrl+L", run: a.showLibrary },
     ],
-    help: [shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
+    help: [{ id: "help", label: "FluoroStats Help", run: a.help }, shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
   };
 }
 

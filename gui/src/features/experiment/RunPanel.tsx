@@ -4,7 +4,10 @@ import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
 import { Button, Field, Menu, Notice, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename } from "@/lib/format";
+import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
+import { extrasLine } from "./ConditionHeader";
+import { usesExtras } from "./manifest";
 import { runEstimate, runTime } from "./runEstimate";
 import type { Experiment } from "./useExperiment";
 import s from "./RunPanel.module.css";
@@ -129,9 +132,37 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
   );
 }
 
+/** Run's one question before counting possible extra fields as samples. */
+function ExtrasQuestion({ n, onMark, onRun }: { n: number; onMark: () => void; onRun: () => void }) {
+  return (
+    <Notice>
+      <span id="run-extras">{`${extrasLine(n)} would be counted as samples.`}</span>{" "}
+      <button type="button" className={s.link} onClick={onMark}>
+        Mark {n === 1 ? "it" : "them"} as extra fields
+      </button>{" "}
+      <button type="button" className={s.link} onClick={onRun}>
+        Run anyway
+      </button>
+    </Notice>
+  );
+}
+
+/** Stacks that may be extra fields, still unanswered: Run asks once before counting them as samples. */
+const openSuggestions = (ex: Experiment) => (ex.manifestKind && usesExtras(ex.manifestKind) ? ex.counts.suggestions : 0);
+
 /** One sentence on what will run (or why it cannot yet), and Run. */
 function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
   const first = ex.checklist.find((item) => item.condition)?.condition;
+  const disabled = !!ex.blocked || ex.checking;
+  // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same question
+  useMenuFlag("runBlocked", disabled);
+  const unanswered = openSuggestions(ex);
+  const [asking, setAsking] = useState(false);
+  const run = () => {
+    if (unanswered && !asking) return setAsking(true);
+    setAsking(false);
+    void ex.run();
+  };
   return (
     <footer className={s.foot}>
       <div className={s.scope} aria-live="polite">
@@ -156,6 +187,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
         {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
+        {asking && unanswered > 0 && !ex.blocked && <ExtrasQuestion n={unanswered} onMark={() => ex.dispatch({ type: "acceptSuggestions" })} onRun={run} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}
@@ -166,10 +198,10 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         variant="primary"
         className={s.run}
         data-command="run"
-        disabled={!!ex.blocked || ex.checking}
+        disabled={disabled}
         loading={ex.submitting}
-        onClick={() => void ex.run()}
-        aria-describedby={ex.blocked ? "run-blocked" : undefined}
+        onClick={run}
+        aria-describedby={ex.blocked ? "run-blocked" : asking && unanswered ? "run-extras" : undefined}
       >
         {ex.runLabel}
       </Button>

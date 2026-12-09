@@ -16,16 +16,26 @@ export interface MenuCommand {
   label: string;
   /** Tauri's accelerator form, e.g. "CmdOrCtrl+O". */
   accelerator?: string;
+  /** Dimmed when false (the window's own button for it is disabled). */
+  enabled?: boolean;
   run: () => void;
 }
 
 export type MenuEntry = MenuCommand | "separator";
 
+/** One part of File › Open Recent: "Datasets", "Runs" or "Stacks", newest first. */
+export interface RecentGroup {
+  title: string;
+  items: MenuCommand[];
+}
+
 /** The app's own menus; App, Edit and Window hold the platform's standard items around them. */
 export interface AppMenu {
+  /** The app's own commands (Settings…): in the app menu after About on a Mac, at the end of File elsewhere. */
+  app: MenuEntry[];
   file: MenuEntry[];
-  /** File › Open Recent: the stacks opened lately, newest first. */
-  recent: MenuCommand[];
+  /** File › Open Recent: the datasets, runs and stacks opened lately. */
+  recent: RecentGroup[];
   view: MenuEntry[];
   help: MenuEntry[];
 }
@@ -65,6 +75,8 @@ export interface Host {
   setMenu(menu: AppMenu): Promise<void>;
   /** Files and folders dropped on the window, as paths; returns the way to stop listening. */
   onDrop(handler: (paths: string[]) => void): () => void;
+  /** Paths the system asks the app to open (Open With, the Dock icon, a second launch), those already waiting first; returns the way to stop listening. */
+  onOpened(handler: (paths: string[]) => void): () => void;
   /** A short message in the platform's own alert. */
   notify(message: string): Promise<void>;
 }

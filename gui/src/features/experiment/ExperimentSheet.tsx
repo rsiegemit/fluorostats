@@ -3,7 +3,9 @@ import { Plus } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Button } from "@/components";
 import { basename } from "@/lib/format";
+import { useMenuFlag } from "@/lib/host/menuState";
 import { datasetName } from "@/lib/runName";
+import { useModKey } from "@/lib/useModKey";
 import { count, type Draft, stacksSentence, type Uses } from "./model";
 import { usesExtras } from "./manifest";
 import { SaveForm } from "./SaveForm";
@@ -16,6 +18,12 @@ import s from "./ExperimentWorkspace.module.css";
 export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experiment; firstRoot: string | null; libraryToggle?: ReactNode }) {
   const [refill, setRefill] = useState(false);
   const { save, setSave, doSave, toggle } = useSaveExperiment(ex.manifestKind, ex.manifest, ex.draft, firstRoot);
+  // ⌘S and File › Save Experiment… open the save row, as the header's button does
+  const canSave = ex.showSheet && ex.counts.conditions > 0;
+  useMenuFlag("canSave", canSave);
+  useModKey("s", () => {
+    if (canSave && !save.open) toggle();
+  });
 
   return (
     <section className={s.sheet} aria-label="Experiment">

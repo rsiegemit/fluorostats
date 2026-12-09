@@ -5,7 +5,7 @@ import { browserHost } from "./browser";
 import { tauriHost } from "./tauri";
 import type { Host } from "./types";
 
-export type { AppMenu, Host, MenuCommand, MenuEntry, Platform } from "./types";
+export type { AppMenu, Host, MenuCommand, MenuEntry, Platform, RecentGroup } from "./types";
 
 /** Whether this page runs in the desktop app's window. */
 export const inDesktopApp = (): boolean => typeof window !== "undefined" && (isTauri() || "__TAURI_INTERNALS__" in window);
