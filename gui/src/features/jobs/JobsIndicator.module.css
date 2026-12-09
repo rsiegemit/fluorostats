@@ -233,3 +233,6 @@
   padding: var(--space-2);
   border-top: 1px solid var(--line-soft);
 }
+.done {
+  color: var(--accent);
+}
