@@ -125,6 +125,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
             onSelect={(mods) => selection.click(st.id, mods)}
             onMove={(key) => move(st.id, key)}
             onExtra={(extra) => dispatch({ type: "setRole", id: c.id, stackId: st.id, role: extra ? "aux" : "primary" })}
+            onKeep={() => dispatch({ type: "dismissSuggestion", id: c.id, stackId: st.id })}
             onLabel={(label) => dispatch({ type: "setLabel", id: c.id, stackId: st.id, label })}
             onLeaveOut={() => onLeaveOut([st.id])}
           />

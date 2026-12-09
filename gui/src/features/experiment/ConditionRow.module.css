@@ -225,11 +225,36 @@
 .link:hover {
   text-decoration-color: var(--accent);
 }
-.actions {
+/* A tile that may be an extra field: an amber corner mark opening its question */
+.suggest {
+  position: absolute;
+  left: 4px;
+  bottom: 28px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgb(20 19 17 / 0.72);
+  color: var(--warn);
+}
+.suggest:hover,
+.suggest[aria-expanded="true"] {
+  background: rgb(20 19 17 / 0.92);
+}
+.suggestPanel {
+  width: 240px;
+  padding: var(--space-3);
+}
+.suggestText {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+.suggestActions {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  margin-top: 2px;
+  gap: var(--space-2);
 }
 
 /* The tiles */

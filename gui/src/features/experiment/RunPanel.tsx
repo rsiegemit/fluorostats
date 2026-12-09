@@ -78,7 +78,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
       <h3 id="exp-output" className={s.h}>
         Results
       </h3>
-      <Field label="Run name" htmlFor="exp-title">
+      <Field label="Run name" htmlFor="exp-title" inline={false}>
         <TextInput id="exp-title" value={ex.title} aria-label="Experiment title" onChange={ex.setTitleEdit} />
       </Field>
       <Field label="Save in">

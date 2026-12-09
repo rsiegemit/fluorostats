@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { IconButton, Notice } from "@/components";
 import { SERIES_COUNT, seriesVar } from "@/lib/color";
 import { BlankLine } from "./BlankLine";
-import { type Action, type Condition, conditionSummary, stackName } from "./model";
+import { type Action, type Condition, conditionSummary } from "./model";
 import type { MappedProblem } from "./problems";
 import s from "./ConditionRow.module.css";
 
@@ -55,7 +55,7 @@ export function ConditionHeader(p: HeaderProps) {
 }
 
 /** Each problem as one sentence after a warning mark, with its one action. */
-function Problems({ condition: c, dispatch, problems, usesBlanks, usesExtras, onChooseBlank }: HeaderProps) {
+function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlank }: HeaderProps) {
   const suggested = usesExtras ? c.stacks.filter((st) => st.suggestion) : [];
   return (
     <>
@@ -70,22 +70,13 @@ function Problems({ condition: c, dispatch, problems, usesBlanks, usesExtras, on
       {problems.map((p) => (
         <Notice key={p.text}>{p.text}</Notice>
       ))}
-      {suggested.map((st) => (
-        <Notice key={st.id}>
-          {stackName(st)}: {st.suggestion}
-          <span className={s.actions}>
-            <button type="button" className={s.link} onClick={() => dispatch({ type: "setRole", id: c.id, stackId: st.id, role: "aux" })}>
-              Mark extra field
-            </button>
-            <button type="button" className={s.link} onClick={() => dispatch({ type: "dismissSuggestion", id: c.id, stackId: st.id })}>
-              Keep
-            </button>
-          </span>
-        </Notice>
-      ))}
+      {suggested.length > 0 && <Notice>{extrasLine(suggested.length)}</Notice>}
     </>
   );
 }
+
+/** One line for the stacks that may be extra fields; each tile carries its own question. */
+export const extrasLine = (n: number) => (n === 1 ? "One possible extra field, marked on its tile." : `${n} possible extra fields, marked on their tiles.`);
 
 /** The condition's colour: a dot, or (when the analysis draws conditions in their colours) a choice of the series. */
 function ColorDot({ condition: c, dispatch, colorable }: { condition: Condition; dispatch: (a: Action) => void; colorable: boolean }) {
