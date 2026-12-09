@@ -201,7 +201,33 @@ def test_browsing_starts_in_documents_not_the_whole_home(tmp_path, monkeypatch):
     other = home / "data"
     assert start_folder((other, home), home) == other
     monkeypatch.setenv("HOME", str(home))
-    assert start_folder((home,)) == home / "Documents"
+    assert start_folder((home,), platform="darwin") == home / "Documents"
+
+
+def test_browsing_starts_in_the_linux_desktops_own_documents_folder(tmp_path):
+    from fluorostats.gui.files import documents_folder, start_folder
+
+    home = tmp_path.resolve()
+    (home / "Documents").mkdir()
+    # no user-dirs.dirs, or one without the documents line: the usual name
+    assert documents_folder(home, "linux", {}) == home / "Documents"
+    config = home / ".config"
+    config.mkdir()
+    (config / "user-dirs.dirs").write_text('XDG_DESKTOP_DIR="$HOME/Desktop"\n')
+    assert documents_folder(home, "linux", {}) == home / "Documents"
+    # a German desktop's folder, read from the default config place and from XDG_CONFIG_HOME
+    (home / "Dokumente").mkdir()
+    lines = '# written by xdg-user-dirs-update\nXDG_DOCUMENTS_DIR="$HOME/Dokumente"\n'
+    (config / "user-dirs.dirs").write_text(lines)
+    assert start_folder((home,), home, "linux", {}) == home / "Dokumente"
+    elsewhere = home / "cfg"
+    elsewhere.mkdir()
+    (elsewhere / "user-dirs.dirs").write_text(f'XDG_DOCUMENTS_DIR="{home / "Docs"}"\n')
+    assert documents_folder(home, "linux", {"XDG_CONFIG_HOME": str(elsewhere)}) == home / "Docs"
+    # unreadable: the usual name; and macOS never reads it
+    (config / "user-dirs.dirs").write_bytes(b"\xff\xfe")
+    assert documents_folder(home, "linux", {}) == home / "Documents"
+    assert documents_folder(home, "darwin", {}) == home / "Documents"
 
 
 def test_network_volumes_are_listed_by_name_without_being_read(tmp_path, monkeypatch):
@@ -479,6 +505,17 @@ def test_cli_gui_command(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "fluorostats.gui", None)
     r = CliRunner().invoke(cli, ["gui", "--no-browser"])
     assert r.exit_code == 1 and 'pip install "fluorostats[gui]"' in r.output
+
+
+def test_gui_help_names_the_default_workdir_the_interface_uses():
+    """The help text states the workdir itself (the gui extra may be absent), so it is held here."""
+    from pathlib import Path
+
+    from fluorostats.gui.settings import DEFAULT_WORKDIR
+
+    shown = "~/" + DEFAULT_WORKDIR.relative_to(Path.home()).as_posix()
+    help_text = CliRunner().invoke(cli, ["gui", "--help"], terminal_width=200).output
+    assert f"default: {shown}" in " ".join(help_text.split())
 
 
 def test_the_interfaces_catalog_fixture_is_what_the_server_serves():

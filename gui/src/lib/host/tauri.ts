@@ -79,7 +79,7 @@ export function dispositionName(header: string | null): string {
   return /filename="?([^";]+)"?/i.exec(header ?? "")?.[1]?.trim() ?? "";
 }
 
-/** The shell's commands (main.rs generate_handler!, build.rs AppManifest; the splash calls restart_engine too). */
+/** The shell's commands, as desktop/shell.env names them (CMD_*; tests/test_gui_desktop.py holds them to one set). */
 const IPC = { save: "save_file", busy: "set_busy", restart: "restart_engine", takeOpened: "take_opened" } as const;
 /** The shell's word that paths wait to be opened (opened.rs OPEN_PATHS_EVENT). */
 const OPEN_PATHS_EVENT = "open-paths";

@@ -11,8 +11,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import re
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 
@@ -36,6 +39,11 @@ NETWORK_FS = frozenset(
 PROC_MOUNTS = Path("/proc/self/mounts")
 BSD_MOUNT = "/sbin/mount"  # macOS: prints the mount table without touching any volume
 MOUNT_TIMEOUT = 2.0  # seconds
+# The documents folder: this name in the home folder on macOS and Windows, in every locale;
+# on Linux the desktop's own (localised) folder, as xdg-user-dirs records it.
+DOCUMENTS = "Documents"
+USER_DIRS = "user-dirs.dirs"
+XDG_DOCUMENTS = re.compile(r'^XDG_DOCUMENTS_DIR="([^"]*)"', re.MULTILINE)
 
 
 class Entry(BaseModel):
@@ -160,12 +168,33 @@ def in_run(folder: Path, roots: tuple[Path, ...]) -> bool:
     return False
 
 
-def start_folder(roots: tuple[Path, ...], home: Path | None = None) -> Path:
-    """Where browsing starts: the Documents folder when the one allowed folder is the
+def documents_folder(
+    home: Path, platform: str = sys.platform, env: Mapping[str, str] = os.environ
+) -> Path:
+    """The user's documents folder: on Linux the one ``user-dirs.dirs`` names (a localised
+    "Dokumente", say), else ``home / DOCUMENTS``."""
+    if platform.startswith("linux"):
+        config = Path(env.get("XDG_CONFIG_HOME") or home / ".config")
+        try:
+            found = XDG_DOCUMENTS.search((config / USER_DIRS).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            found = None
+        if found:
+            return Path(found.group(1).replace("$HOME", str(home)))
+    return home / DOCUMENTS
+
+
+def start_folder(
+    roots: tuple[Path, ...],
+    home: Path | None = None,
+    platform: str = sys.platform,
+    env: Mapping[str, str] = os.environ,
+) -> Path:
+    """Where browsing starts: the documents folder when the one allowed folder is the
     home folder (not the whole home, with its downloads and settings), else the first
     allowed folder."""
     home = (home if home is not None else Path.home()).resolve()
-    documents = home / "Documents"
+    documents = documents_folder(home, platform, env)
     return documents if roots == (home,) and documents.is_dir() else roots[0]
 
 

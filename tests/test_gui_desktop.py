@@ -276,12 +276,37 @@ def test_desktop_associations_follow_the_readable_formats():
 
     conf = json.loads((REPO / "desktop" / "src-tauri" / "tauri.conf.json").read_text())
     assoc = conf["bundle"]["fileAssociations"]
-    assert {e for a in assoc for e in a["ext"]} == {ext.lstrip(".") for ext in fio.FORMATS}
-    names = {a["name"] for a in assoc if a["ext"]}
-    assert names == {f.description for f in fio.FORMATS.values()}
+    # each extension under its own format's name, not merely the same sets of both
+    pairs = {(e, a["name"]) for a in assoc for e in a["ext"]}
+    assert pairs == {(ext.lstrip("."), f.description) for ext, f in fio.FORMATS.items()}
     assert any(a.get("contentTypes") == ["public.folder"] for a in assoc)
     # never the default app for a type: other apps keep opening .tif and .png
     assert {a["rank"] for a in assoc} == {"Alternate"}
+
+
+def test_shell_commands_are_one_set_wherever_named():
+    """shell.env's CMD_ names are the Rust commands registered, the interface's IPC and the splash's call."""
+    shell = REPO / "desktop"
+    env = dict(
+        line.split("=", 1)
+        for line in (shell / "shell.env").read_text().splitlines()
+        if line.strip() and not line.startswith("#")
+    )
+    commands = {v for k, v in env.items() if k.startswith("CMD_")}
+    rust = "".join(p.read_text() for p in (shell / "src-tauri" / "src").glob("*.rs"))
+    defined = set(re.findall(r"#\[tauri::command\]\s*pub (?:async )?fn (\w+)", rust))
+    handler = re.search(r"generate_handler!\[([^\]]*)\]", rust)
+    assert handler is not None
+    registered = {n.strip().split("::")[-1] for n in handler.group(1).split(",") if n.strip()}
+    tauri_ts = (REPO / "gui" / "src" / "lib" / "host" / "tauri.ts").read_text()
+    ipc = re.search(r"const IPC = \{([^}]*)\}", tauri_ts)
+    assert ipc is not None
+    called = set(re.findall(r'"(\w+)"', ipc.group(1)))
+    assert commands == defined == registered == called
+    # the splash calls restart by its shell.env name, and build.rs allows every CMD_ name
+    assert "invoke(SPLASH.restart)" in (shell / "splash" / "splash.js").read_text()
+    build = (shell / "src-tauri" / "build.rs").read_text()
+    assert 'starts_with("CMD_")' in build and 'name("CMD_RESTART")' in build
 
 
 def test_debug_builds_have_their_own_identity():
