@@ -218,6 +218,19 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
 
 export const isAnalysisId = (t: unknown): t is AnalysisId => typeof t === "string" && Object.hasOwn(ANALYSES, t);
 
+/**
+ * The analysis whose per-sample table a side run (Compare groups, Agreement…) read, from
+ * the table its record names; null for any other table. Its measures then keep that
+ * analysis's names ("Share of gel volume", not "Volume fraction").
+ */
+export function tableTool(config: Record<string, unknown> | null | undefined): AnalysisId | null {
+  const read = config?.files_read;
+  const table = (read && typeof read === "object" && "table" in read ? (read as { table?: unknown }).table : undefined) ?? config?.table;
+  if (typeof table !== "string") return null;
+  const name = table.split(/[\\/]/).pop();
+  return (Object.keys(ANALYSES) as AnalysisId[]).find((id) => ANALYSES[id].summary.perSample === name) ?? null;
+}
+
 /** A Methods paragraph built only from what a run record (run_config.json, or the Analyze panel's equivalent) states. */
 export function methodsParagraph(config: Record<string, unknown> | null | undefined, catalog?: readonly Analysis[]): string {
   const r = readRecord(config, catalog);

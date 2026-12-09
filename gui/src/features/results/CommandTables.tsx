@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTable } from "@/api/hooks";
-import type { RunFile, Table } from "@/api/types";
+import type { AnalysisId, RunFile, Table } from "@/api/types";
+import { cellText, columnLabel } from "./columnNames";
 import { Notice, Skeleton } from "@/components";
 import { formatCell, typeColumns } from "./tableModel";
 import ct from "./ContrastsTable.module.css";
@@ -26,11 +27,11 @@ export function WithTable({ file, children }: { file: RunFile; children: (t: Tab
 }
 
 /** A results table as written, without the columns that repeat one fact on every row (named below it). */
-export function PlainTable({ table }: { table: Table }) {
+export function PlainTable({ table, tool = null }: { table: Table; tool?: AnalysisId | null }) {
   const same = (c: string) => new Set(table.rows.map((r) => r[table.columns.indexOf(c)])).size === 1;
   const repeated = ["test", "correction", "method", "agg", "ci", "seed", "n_boot"].filter((c) => table.columns.includes(c) && same(c));
   const cols = typeColumns(table).filter((c) => !repeated.includes(c.name));
-  const facts = repeated.map((c) => `${c}: ${table.rows[0]?.[table.columns.indexOf(c)] ?? "—"}`);
+  const facts = repeated.map((c) => `${columnLabel(c, tool)}: ${cellText(table.rows[0]?.[table.columns.indexOf(c)], { name: c, index: 0, type: "text", integer: false }, tool) || "—"}`);
   return (
     <div className={ct.wrap}>
       <div className={ct.scroll}>
@@ -39,7 +40,7 @@ export function PlainTable({ table }: { table: Table }) {
             <tr>
               {cols.map((c) => (
                 <th key={c.name} scope="col" className={c.type === "number" ? ct.r : undefined}>
-                  {c.name}
+                  {columnLabel(c.name, tool)}
                 </th>
               ))}
             </tr>
@@ -49,7 +50,7 @@ export function PlainTable({ table }: { table: Table }) {
               <tr key={i}>
                 {cols.map((c) => (
                   <td key={c.name} className={c.type === "number" ? ct.r : undefined}>
-                    {formatCell(r[c.index], c)}
+                    {cellText(r[c.index], c, tool)}
                   </td>
                 ))}
               </tr>
