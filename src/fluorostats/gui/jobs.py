@@ -55,6 +55,8 @@ class Job(BaseModel):
     total: int | None = None  # stacks to analyse, when known
     done: int = 0
     error: str | None = None
+    # the run recorded itself (run_config.json): a failed one may still have results
+    record: bool = False
 
 
 def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) -> list[str]:
@@ -332,6 +334,7 @@ class JobManager:
                         "finished": time.time(),
                         "returncode": code,
                         "error": error,
+                        "record": (Path(job.output_dir) / "run_config.json").is_file(),
                     }
                 )
             )
