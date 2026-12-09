@@ -105,7 +105,7 @@ function RunSection({ run, record }: { run: Run; record: RecordView }) {
   return (
     <section aria-labelledby="run-title" className={s.block}>
       <h2 id="run-title" className={s.h2}>
-        Run
+        About this run
       </h2>
       <dl className={s.facts}>
         <Fact label="Analysis">

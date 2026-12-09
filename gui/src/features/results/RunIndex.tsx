@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download } from "lucide-react";
 import { api } from "@/api/client";
@@ -16,6 +16,7 @@ import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
+import { land } from "@/lib/focusRescue";
 import { conditionOrder, stackNotes, stackPaths } from "./board/runFacts";
 import { fileLabel } from "./columnNames";
 import s from "./RunView.module.css";
@@ -68,9 +69,18 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   const facts = [gist, runSize(run), status, timing].filter((f): f is string => !!f);
   const notes = job ? stackNotes(job) : [];
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
+  // that sent us has gone: land on the run's title, never steal it from anything else.
+  useEffect(() => {
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (lost && heading.current) land(heading.current);
+  }, [job?.status, path]);
   return (
     <header className={s.header} data-status={job?.status}>
-      <h1 className={s.title}>{title}</h1>
+      <h1 ref={heading} className={s.title}>
+        {title}
+      </h1>
       <p className={s.status}>
         {facts.map((f) => (
           <span key={f} className={s.fact}>
