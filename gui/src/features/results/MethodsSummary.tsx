@@ -5,7 +5,7 @@ import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { ScatterChart, type ReferenceLine } from "./ScatterChart";
-import { agreementRows, apRows, blandAltmanGroups, concordanceRows, estimateText, objectCounts, scoreRows, type Agreement } from "./methodsModel";
+import { agreementRows, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, scoreRows, type Agreement } from "./methodsModel";
 import { fileNamed } from "./summaryModel";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
@@ -59,6 +59,29 @@ function AgreementTable({ rows }: { rows: Agreement[] }) {
   );
 }
 
+/** Each subset's bias, its limits of agreement as the whisker: where the groups differ in how the methods compare. */
+function BiasChart({ rows, summary }: { rows: Agreement[]; summary: Table }) {
+  const dots = biasRows(rows);
+  const title = "Bias and limits of agreement, by group";
+  const [a, b] = [rows[0]?.a ?? "a", rows[0]?.b ?? "b"];
+  return (
+    <ChartFrame title={title} help={`The mean difference (${a} − ${b}) of each group of samples; the line through it spans its 95% limits of agreement.`} data={tableData(summary)}>
+      <DotChart rows={dots} axis={{ title: `${a} − ${b}`, format: "number", reference: 0 }} ariaLabel={`${title}. ${dots.map((d) => `${d.label}: ${d.note}`).join("; ")}`} />
+    </ChartFrame>
+  );
+}
+
+/** Pearson's r and Spearman's ρ of each subset: how closely the methods rise together (not whether they agree). */
+function CorrelationChart({ rows, summary }: { rows: Agreement[]; summary: Table }) {
+  const dots = correlationRows(rows);
+  const title = "Correlation of the two methods";
+  return (
+    <ChartFrame title={title} help="Pearson's r and Spearman's ρ: how closely the two rise together. A high correlation does not mean they agree; the bias and limits say that." data={tableData(summary)}>
+      <DotChart rows={dots} axis={{ title: "Correlation", format: "number", domain: [-1, 1], reference: 0 }} ariaLabel={`${title}. ${dots.map((d) => `${d.label}, ${d.sub}: ${d.note}`).join("; ")}`} />
+    </ChartFrame>
+  );
+}
+
 function AgreementCharts({ summary, points }: { summary: Table; points: Table | null }) {
   const rows = agreementRows(summary);
   const all = rows[0];
@@ -76,6 +99,8 @@ function AgreementCharts({ summary, points }: { summary: Table; points: Table | 
         />
       )}
       <AgreementTable rows={rows} />
+      {rows.length > 1 && <BiasChart rows={rows} summary={summary} />}
+      <CorrelationChart rows={rows} summary={summary} />
       {(["ccc", "icc"] as const).map((which) => {
         const title = which === "ccc" ? "Concordance (Lin's CCC)" : "Intraclass correlation, ICC(A,1)";
         const dots = concordanceRows(rows, which);

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { agreementRows, apRows, blandAltmanGroups, concordanceRows, estimateText, objectCounts, scoreRows, trendMeans, trendText, trends } from "./methodsModel";
+import { agreementRows, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, scoreRows, trendMeans, trendText, trends } from "./methodsModel";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
 const AGREEMENT = table(
-  "subset method_a method_b n bias bias_ci_low bias_ci_high loa_lower loa_lower_ci_low loa_lower_ci_high loa_upper loa_upper_ci_low loa_upper_ci_high ccc ccc_ci_low ccc_ci_high icc icc_ci_low icc_ci_high".split(" "),
+  "subset method_a method_b n bias bias_ci_low bias_ci_high loa_lower loa_lower_ci_low loa_lower_ci_high loa_upper loa_upper_ci_low loa_upper_ci_high ccc ccc_ci_low ccc_ci_high icc icc_ci_low icc_ci_high pearson spearman".split(" "),
   [
-    ["all rows", "auto", "manual", 30, -0.25, -0.5, 0.004, -1.58, -2.02, -1.14, 1.08, 0.64, 1.52, 0.91, 0.82, 0.95, 0.91, 0.81, 0.96],
-    ["A", "auto", "manual", 1, 0.2, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    ["all rows", "auto", "manual", 30, -0.25, -0.5, 0.004, -1.58, -2.02, -1.14, 1.08, 0.64, 1.52, 0.91, 0.82, 0.95, 0.91, 0.81, 0.96, 0.93, 0.9],
+    ["A", "auto", "manual", 1, 0.2, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
   ],
 );
 
@@ -19,6 +19,20 @@ describe("agreement", () => {
     expect(all!.bias).toEqual({ value: -0.25, low: -0.5, high: 0.004 });
     expect(all!.upper).toEqual({ value: 1.08, low: 0.64, high: 1.52 });
     expect(a!.ccc).toEqual({ value: null, low: null, high: null });
+  });
+
+  it("charts each subset's bias with its limits of agreement as the whisker, and both correlations", () => {
+    const bias = biasRows(agreementRows(AGREEMENT));
+    expect(bias[0]).toMatchObject({ label: "all rows", value: -0.25, low: -1.58, high: 1.08, note: "bias -0.25, limits -1.58 to 1.08" });
+    expect(bias[1]).toMatchObject({ value: 0.2, low: null, high: null, note: "bias 0.2, too few samples for limits" });
+    const r = correlationRows(agreementRows(AGREEMENT));
+    expect(r.map((x) => [x.label, x.sub, x.value])).toEqual([
+      ["all rows", "Pearson r", 0.93],
+      ["all rows", "Spearman ρ", 0.9],
+      ["A", "Pearson r", null],
+      ["A", "Spearman ρ", null],
+    ]);
+    expect(r[2]!.note).toBe("too few samples");
   });
 
   it("writes an estimate with its interval, or a dash", () => {
