@@ -21,13 +21,16 @@
   justify-content: space-between;
   gap: var(--space-2);
 }
+/* the analysis on one line, as in Explore's inspector; its summary follows in full */
 .title {
+  min-width: 0;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  line-height: var(--leading-xl);
+  overflow: hidden;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
   font-weight: var(--weight-strong);
-  letter-spacing: var(--tracking-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .summary,
 .context {
