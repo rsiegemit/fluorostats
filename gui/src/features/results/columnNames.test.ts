@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toolOfTable } from "@/lib/analyses";
-import { TEST_CATALOG } from "@/lib/testCatalog";
+import { TEST_CATALOG } from "@/test/catalog";
 import { cellText, columnLabel, emptyColumns, fileLabel, pickerLabels } from "./columnNames";
 import type { Column } from "./tableModel";
 

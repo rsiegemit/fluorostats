@@ -387,7 +387,15 @@ def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
 
     from fluorostats.gui.routes import get_analyses
 
-    keys = ("id", "input", "uses_blank", "previewable", "manifest_fields", "group_fields")
+    keys = (
+        "id",
+        "input",
+        "uses_blank",
+        "previewable",
+        "manifest_fields",
+        "group_fields",
+        "outputs",
+    )
     served = [
         {
             **{k: getattr(a, k) for k in keys},

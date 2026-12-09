@@ -22,6 +22,13 @@
    "control",
    "stacks"
   ],
+  "outputs": {
+   "per_sample": "domains_per_stack.csv",
+   "per_object": "domains_per_domain.csv",
+   "partition": "domains_depth_partition.csv",
+   "group_summary": "domains_group_summary.csv",
+   "comparisons": "contrasts.csv"
+  },
   "preview_fields": [
    "channel",
    "surface",
@@ -123,6 +130,12 @@
    "control",
    "stacks"
   ],
+  "outputs": {
+   "stack_profiles": "depth_profiles_long.csv",
+   "per_sample": "auc_per_stack.csv",
+   "profiles": "group_depth_summary.csv",
+   "comparisons": "contrasts.csv"
+  },
   "preview_fields": [
    "channel",
    "surface",
@@ -206,6 +219,13 @@
    "control",
    "stacks"
   ],
+  "outputs": {
+   "per_sample": "viability_per_stack.csv",
+   "group_summary": "viability_group_summary.csv",
+   "comparisons": "contrasts.csv",
+   "stack_depth_profiles": "viability_depth_per_stack.csv",
+   "depth_profiles": "viability_depth_group.csv"
+  },
   "preview_fields": [
    "live_channel",
    "dead_channel",
@@ -276,6 +296,13 @@
   "previewable": true,
   "manifest_fields": [],
   "group_fields": [],
+  "outputs": {
+   "per_sample": "per_file.csv",
+   "group_summary": "per_condition.csv",
+   "comparisons": "plots/pvalues.csv",
+   "failures": "failures.csv",
+   "objects": "objects.csv"
+  },
   "preview_fields": [
    "channel",
    "threshold",
@@ -428,6 +455,13 @@
   "previewable": true,
   "manifest_fields": [],
   "group_fields": [],
+  "outputs": {
+   "per_sample": "per_file.csv",
+   "group_summary": "per_condition.csv",
+   "comparisons": "plots/pvalues.csv",
+   "failures": "failures.csv",
+   "objects": "objects.csv"
+  },
   "preview_fields": [
    "channel",
    "threshold",

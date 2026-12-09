@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec } from "../summaryModel";
 import { summarySpec } from "@/lib/analyses";
-import { TEST_CATALOG } from "@/lib/testCatalog";
+import { TEST_CATALOG } from "@/test/catalog";
 import { planCorrections } from "./plan";
 import { canonicalPair, powerJob } from "./usePowerPlan";
 

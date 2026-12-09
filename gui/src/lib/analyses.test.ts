@@ -1,6 +1,6 @@
 import type { AnalysisId } from "@/api/types";
 import { ANALYSES, isAnalysisId, methodsParagraph, summarySpec, tableTool } from "./analyses";
-import { TEST_CATALOG } from "./testCatalog";
+import { TEST_CATALOG } from "@/test/catalog";
 
 describe("the analysis a side run's table came from", () => {
   it("is read from the table the run recorded, so its measures keep that analysis's names", () => {

@@ -20,7 +20,7 @@ import {
   tickDecimals,
 } from "./summaryModel";
 import { summarySpec } from "@/lib/analyses";
-import { TEST_CATALOG } from "@/lib/testCatalog";
+import { TEST_CATALOG } from "@/test/catalog";
 
 const perStack: Table = {
   columns: ["group", "stack", "role", "density_per_mm3"],
