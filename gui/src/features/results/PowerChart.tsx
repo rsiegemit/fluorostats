@@ -31,7 +31,7 @@ export function PowerChart({ series, target }: { series: PowerSeries[]; target: 
       <div className={s.head}>
         <figcaption className={s.caption}>
           <span className={s.chartTitle}>{TITLE}</span>
-          <span className={s.help}>Each line is a measure; the dashed grey line is the target power.</span>
+          <span className={s.help}>Each line is a measure; the dashed line is the target power.</span>
         </figcaption>
         <ChartActions title={TITLE} />
       </div>
@@ -39,15 +39,19 @@ export function PowerChart({ series, target }: { series: PowerSeries[]; target: 
         {width > 0 && ns.length > 0 && (
           <svg width={width} height={H} role="img" aria-label={label}>
             <PowerAxes x={x} y={y} ns={ns} width={width} />
-            {target !== null && <line className={s.axis} x1={M.left} x2={width - M.right} y1={y(target)} y2={y(target)} strokeDasharray="4 4" />}
-            {series.map((sr, i) => (
-              <g key={`${sr.metric}-${sr.pair}`} style={{ color: seriesVar(i) }}>
-                <polyline className={s.line} style={{ stroke: "currentColor" }} strokeDasharray={dashFor(i) || undefined} points={sr.points.map((p) => `${x(p.n)},${y(p.power)}`).join(" ")} />
-                {sr.points.map((p) => (
-                  <path key={p.n} className={s.end} transform={`translate(${x(p.n)} ${y(p.power)})`} d={shapePath(i, 48)} fill="currentColor" />
-                ))}
-              </g>
-            ))}
+            {target !== null && <TargetLine y={y(target)} from={M.left} to={width - M.right} target={target} />}
+            {series.map((sr, i) => {
+              // lines that coincide (two at 100 %) are set a pixel apart, so none hides another
+              const dy = (i - (series.length - 1) / 2) * 1.5;
+              return (
+                <g key={`${sr.metric}-${sr.pair}`} style={{ color: seriesVar(i) }} transform={`translate(0 ${dy})`}>
+                  <polyline className={s.line} style={{ stroke: "currentColor" }} strokeDasharray={dashFor(i) || undefined} points={sr.points.map((p) => `${x(p.n)},${y(p.power)}`).join(" ")} />
+                  {sr.points.map((p) => (
+                    <path key={p.n} className={s.end} transform={`translate(${x(p.n)} ${y(p.power)})`} d={shapePath(i, 48)} fill="currentColor" />
+                  ))}
+                </g>
+              );
+            })}
           </svg>
         )}
       </div>
@@ -63,6 +67,18 @@ export function PowerChart({ series, target }: { series: PowerSeries[]; target: 
         ))}
       </ul>
     </figure>
+  );
+}
+
+/** The target power: a dashed ink line over the grid, named at its right end. */
+function TargetLine({ y, from, to, target }: { y: number; from: number; to: number; target: number }) {
+  return (
+    <g className={s.target}>
+      <line x1={from} x2={to} y1={y} y2={y} strokeDasharray="5 4" />
+      <text x={to} y={y - 5} textAnchor="end">
+        target {fmtPercent(target, 0)}
+      </text>
+    </g>
   );
 }
 

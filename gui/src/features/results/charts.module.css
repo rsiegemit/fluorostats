@@ -283,3 +283,12 @@
   align-items: center;
   gap: 6px;
 }
+/* the target power on a power curve: above the grid, in ink, named */
+.target line {
+  stroke: var(--ink-2);
+  stroke-width: 1.25;
+}
+.target text {
+  fill: var(--ink-2);
+  font-size: var(--text-xs);
+}
