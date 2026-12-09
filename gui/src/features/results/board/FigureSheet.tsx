@@ -39,7 +39,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
     const svg = art.current?.querySelector<SVGSVGElement>("svg[role='img']");
     if (!svg) return setError("Nothing to export yet.");
     setError(null);
-    exportFigure(svg, metric.label, o.format, size.pngScale, figureCaption(metric, groups, marked, board.nTests)).catch((e: unknown) =>
+    exportFigure(svg, metric.label, o.format, size.pngScale, figureCaption(metric, groups, marked, board.familyOf(metric.column))).catch((e: unknown) =>
       setError(`Could not export: ${e instanceof Error ? e.message : String(e)}.`),
     );
   };
