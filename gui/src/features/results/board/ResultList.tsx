@@ -63,8 +63,9 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
 }
 
 function ShownItem({ board, metric: m, onGo }: { board: Board; metric: MetricSpec; onGo: () => void }) {
-  const open = board.open?.column === m.column ? board.open.tool : null;
+  // One tool is in progress at a time in the index: the figure sheet, while it is up, over a tool opened on a panel.
   const making = board.figure === m.column;
+  const open = !board.figure && board.open?.column === m.column ? board.open.tool : null;
   const words = open ? OPEN_GIST[open] : making ? "Making a figure" : gist(board.groupsOf(m.column), board.testsOf(m.column));
   return (
     <li className={s.item}>
