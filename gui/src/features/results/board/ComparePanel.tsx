@@ -6,7 +6,7 @@ import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict, type F
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
 import { useOpenInExplore, WidePanel, type PanelContext } from "./ResultPanel";
-import { above, pairTest, qText } from "./words";
+import { above, correctionPhrase, pairTest, qText } from "./words";
 import s from "./Board.module.css";
 
 /** The facts in three columns: a number, and what it means under it. */
@@ -36,9 +36,10 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const t = pair ? pairTest(tests, pair.a, pair.b) : null;
   const bracket = t ? `${a && b && (above(a, b) || above(b, a)) ? "no overlap, " : ""}${qText(t.q)}` : null;
   const said = a && b ? verdict(metric, a, b, tests) : "Choose two conditions to compare.";
-  const facts = a && b ? compareFacts(metric, a, b, tests, board.nTests) : [];
+  const family = board.familyOf(metric.column);
+  const facts = a && b ? compareFacts(metric, a, b, tests, family) : [];
   const note = a && b ? smallSampleNote(a, b) : null;
-  const sentence = [said, ...facts.map((f) => `${f.value}: ${f.label}.`), t?.test ? `${t.test}${t.correction ? `, ${t.correction}` : ""}.` : ""].filter(Boolean).join(" ");
+  const sentence = [said, ...facts.map((f) => `${f.value}: ${f.label}.`), t?.test ? `${t.test}, ${correctionPhrase(family)}.` : ""].filter(Boolean).join(" ");
 
   const left = (
     <>

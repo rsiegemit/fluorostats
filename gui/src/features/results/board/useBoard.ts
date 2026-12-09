@@ -5,7 +5,7 @@ import type { AnalysisId, Run, Table } from "@/api/types";
 import { chartableMetrics, contrastLabel, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, summarySpec, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
-import { testCount, testsOf } from "./words";
+import { familyOf, testsOf, type TestFamily } from "./words";
 
 /** A tool opened in place on one result's panel. */
 export type PanelTool = "compare" | "plan";
@@ -29,11 +29,10 @@ export interface Board {
   shown: MetricSpec[];
   toggle: (column: string, on: boolean) => void;
   resetMeasures: () => void;
-  /** Every test of the run; `nTests` of them ran. */
+  /** Every test of the run. */
   tests: Contrast[];
-  nTests: number;
-  /** How the run corrected its tests, as its comparisons table says ("" when it does not). */
-  correction: string;
+  /** The tests a measure's q values were corrected across (its correction family). */
+  familyOf: (column: string) => TestFamily;
   /** The names of the measures the run tested, for a panel that has no test. */
   testedNames: string[];
   testsOf: (column: string) => Contrast[];
@@ -92,8 +91,7 @@ export function useBoardState(args: BoardTables): Board {
     shown,
     toggle,
     resetMeasures: () => choose(null),
-    nTests: testCount(tests),
-    correction: tests.find((t) => t.correction)?.correction ?? "",
+    familyOf: (column) => familyOf(tests, column),
     testedNames: [...new Set(tests.filter((t) => t.p !== null).map((t) => contrastLabel(t, all)))],
     testsOf: (column) => testsOf(tests, column),
     groupsOf,

@@ -17,8 +17,8 @@ const CURVE_HEIGHT = 330;
 
 /** The corrections on offer for this board, the run's own first, and the one chosen. */
 function useCorrection(ctx: PanelContext): [PlanCorrection[], PlanCorrection, (id: string) => void] {
-  const { board } = ctx;
-  const options = planCorrections(board.nTests, board.correction, testedColumns(board).length);
+  const { board, metric } = ctx;
+  const options = planCorrections(board.familyOf(metric.column), testedColumns(board).length);
   const [id, setId] = useState<string>(options[0]!.id);
   return [options, options.find((o) => o.id === id) ?? options[0]!, setId];
 }
