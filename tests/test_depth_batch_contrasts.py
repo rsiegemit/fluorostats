@@ -119,12 +119,14 @@ def test_contrasts_csv_has_only_a_header_without_two_groups(tmp_path):
     ]
 
 
-def test_run_with_three_groups_says_contrasts_were_skipped(tmp_path, capsys):
+def test_run_with_three_groups_writes_every_pair(tmp_path, capsys):
     stacks = {}
     for g, lam in (("a", 5.0), ("b", 8.0), ("c", 12.0)):
-        p = tmp_path / f"{g}.tif"
-        decay_stack(p, lam=lam, n_z=40)
-        stacks[g] = [{"label": g, "path": str(p)}]
+        stacks[g] = []
+        for i in range(2):
+            p = tmp_path / f"{g}{i}.tif"
+            decay_stack(p, lam=lam + i, n_z=40)
+            stacks[g].append({"label": f"{g}{i}", "path": str(p)})
     m = {
         "auc_windows_um": [[0, 10]],
         "output_dir": str(tmp_path / "out"),
@@ -132,8 +134,16 @@ def test_run_with_three_groups_says_contrasts_were_skipped(tmp_path, capsys):
     }
     mpath = tmp_path / "manifest.json"
     mpath.write_text(json.dumps(m))
-    depth_batch.run(mpath)
+    out = depth_batch.run(mpath)
     text = capsys.readouterr().out
-    assert "Welch" not in text and "Mann-Whitney" not in text
-    assert "contrasts skipped: 3 groups; a two-group contrast needs exactly 2" in text
-    assert "contrasts skipped: 3 groups with an accepted λ fit; a two-group" in text
+    assert "Welch" not in text and "skipped" not in text
+    con = pd.read_csv(out / "contrasts.csv", keep_default_na=False)
+    pairs = [("a", "b"), ("a", "c"), ("b", "c")]
+    assert list(zip(con["metric"], con["group_a"], con["group_b"])) == [
+        ("auc_normalized", a, b) for a, b in pairs
+    ] + [("lambda_um", a, b) for a, b in pairs]
+    assert set(con["correction"]) == {
+        "Benjamini-Hochberg FDR across 3 window x group-pair tests",
+        "Benjamini-Hochberg FDR across 3 group pairs",
+    }
+    assert text.count("Mann-Whitney a vs c:") == 1 and text.count("Mann-Whitney on λ,") == 3

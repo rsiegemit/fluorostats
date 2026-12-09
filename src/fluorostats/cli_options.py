@@ -1,0 +1,177 @@
+"""Click options shared by several commands, defined once (SIN-2).
+
+``--overwrite`` (every command that writes an output folder), the segmentation
+options ``quant3d`` and ``render`` share (so a render shows the mask quant3d
+measures), the coverage-uniformity tiling of ``quant2d`` and ``quant3d`` and
+``quant3d``'s ``--densities``, the figure theme options of the figure commands, and the parsing of a
+``--channel`` value.
+"""
+
+from __future__ import annotations
+
+import functools
+
+import click
+
+from . import pubfig, segment, stats
+
+# Every command that writes an output folder takes the same --overwrite (CFG-1).
+overwrite_option = click.option(
+    "--overwrite",
+    is_flag=True,
+    help="Replace files in the output folder that another tool or the user wrote "
+    "(default: refuse; an earlier run of the same command is always replaced)",
+)
+
+# quant3d's segmentation, in its option order: --channel, --threshold,
+# --threshold-scale, --min-size, --sigma, --bg-radius, --opening.
+_SEGMENTATION = (
+    click.option(
+        "--channel",
+        default=None,
+        help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
+    ),
+    click.option(
+        "--threshold",
+        type=click.Choice(segment.METHODS),
+        default="otsu",
+        show_default=True,
+        help="Threshold algorithm (CAN AFFECT RESULTS); see segment.binarize",
+    ),
+    click.option(
+        "--threshold-scale",
+        type=click.FloatRange(min=0, min_open=True),
+        default=0.9,
+        show_default=True,
+        help="Scale threshold by this factor (lower=more sensitive; CAN AFFECT RESULTS)",
+    ),
+    click.option(
+        "--min-size",
+        type=click.IntRange(min=0),
+        default=64,
+        show_default=True,
+        help="Remove objects smaller than this, in voxels (CAN AFFECT RESULTS)",
+    ),
+    click.option(
+        "--sigma",
+        type=click.FloatRange(min=0),
+        default=1.0,
+        show_default=True,
+        help="Gaussian blur sigma in pixels, in-plane per z-slice (CAN AFFECT RESULTS)",
+    ),
+    click.option(
+        "--bg-radius",
+        type=click.IntRange(min=0),
+        default=0,
+        show_default=True,
+        help="Background subtraction disk radius in pixels (0=off; enabling is recommended for confocal; CAN AFFECT RESULTS)",
+    ),
+    click.option(
+        "--opening",
+        type=click.Choice(list(segment.OPENINGS)),
+        default="ball",
+        show_default=True,
+        help="Salt-noise opening after thresholding: ball (3x3x3; erases structures thinner "
+        "than 3 z-slices), disk (per z-slice), none (CAN AFFECT RESULTS)",
+    ),
+)
+
+# The keywords of `cli_measure.segment_with_options` among the options above.
+SEGMENTATION_KEYWORDS = (
+    "threshold",
+    "threshold_scale",
+    "min_size",
+    "sigma",
+    "bg_radius",
+    "opening",
+)
+
+# The figure theme of the figure commands (pubfig.apply_style).
+_STYLE = (
+    click.option(
+        "--style",
+        type=click.Choice(list(pubfig.THEMES)),
+        default="house",
+        show_default=True,
+        help="Figure theme: house (11 pt, light grid) or compact (5-7 pt multi-panel figures)",
+    ),
+    click.option(
+        "--font-scale",
+        type=click.FloatRange(min=0, min_open=True),
+        default=1.0,
+        show_default=True,
+        help="Multiply every font size of the theme (e.g. 1.5 for slides)",
+    ),
+)
+
+
+def _tile_grid(ctx, param, value: str) -> str:
+    """``--tile-grid``: ``ROWS,COLUMNS``, two positive integers (kept as given, so
+    run_config.json records it; `parse_tile_grid` turns it into the grid)."""
+    try:
+        parse_tile_grid(value)
+    except ValueError as e:
+        raise click.BadParameter(str(e)) from e
+    return value
+
+
+def parse_tile_grid(value: str) -> tuple[int, int]:
+    """A ``--tile-grid`` value ``"ROWS,COLUMNS"`` as ``(rows, columns)``; ValueError
+    unless both are positive integers."""
+    parts = [p.strip() for p in value.split(",")]
+    if len(parts) != 2 or not all(p.isdigit() and int(p) >= 1 for p in parts):
+        raise ValueError(f"must be ROWS,COLUMNS (two positive integers), got {value!r}")
+    return int(parts[0]), int(parts[1])
+
+
+# quant2d and quant3d's coverage-uniformity tiling (spatial.coverage_heterogeneity);
+# the defaults are the grid and reducer of earlier releases.
+_COVERAGE_TILING = (
+    click.option(
+        "--tile-grid",
+        default="5,5",
+        show_default=True,
+        callback=_tile_grid,
+        help="Tiles (ROWS,COLUMNS) the field is cut into for coverage uniformity "
+        "(coverage_tile_cv, coverage_morans_i) (CAN AFFECT RESULTS)",
+    ),
+    click.option(
+        "--tile-reducer",
+        type=click.Choice(list(stats.REDUCERS)),
+        default="mean",
+        show_default=True,
+        help="Statistic of each tile's coverage map for coverage uniformity: mean (the "
+        "coverage fraction) or median (CAN AFFECT RESULTS)",
+    ),
+)
+
+# quant3d's zoom-safe densities (metrics_3d.normalise_skeleton_metrics).
+densities_option = click.option(
+    "--densities",
+    is_flag=True,
+    help="Add zoom-safe densities over the imaged volume: per_file.csv and "
+    "per_condition.csv gain fov_volume_mm3, length_density_um_per_mm3, "
+    "junction_density_per_mm3 and branch_density_per_mm3 (NaN with --no-skeleton)",
+)
+
+
+def _stack(options):
+    """One decorator applying ``options`` so they list in the given order."""
+    return lambda f: functools.reduce(lambda g, option: option(g), reversed(options), f)
+
+
+segmentation_options = _stack(_SEGMENTATION)
+# quant2d's --channel: the same option, without quant3d's segmentation defaults.
+channel_option = _SEGMENTATION[0]
+style_options = _stack(_STYLE)
+coverage_tiling_options = _stack(_COVERAGE_TILING)
+
+
+def parse_channel(channel: str | None) -> int | str | None:
+    """A ``--channel`` value: an index when it is an integer, else a name substring."""
+    if channel is None:
+        return None
+    try:
+        return int(channel)
+    except ValueError:
+        return channel

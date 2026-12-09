@@ -22,6 +22,38 @@
   border-radius: 3px;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
 }
+.colorPick {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.swatchButton {
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.swatchButton:focus-visible,
+.swatchOn {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.colors {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: -6px;
+  display: flex;
+  gap: 8px;
+  padding: var(--space-2);
+  border: 1px solid var(--line-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-pop);
+}
+.colors .swatch {
+  width: 16px;
+  height: 16px;
+}
 .name {
   min-width: 8ch;
   width: 22ch;

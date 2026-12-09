@@ -28,3 +28,41 @@ export function windowLabelOf(w: unknown): string | null {
   if (Array.isArray(w) && w.length === 2 && w.every((x) => typeof x === "number")) return `${w[0]}_${w[1]}um`;
   return typeof w === "string" ? w : null;
 }
+
+/** AUC windows as the settings form shows them: [[0, 100], "full"] → "0–100, full". */
+export function formatWindows(v: unknown): string {
+  if (!Array.isArray(v)) return "";
+  return v.map((w) => (Array.isArray(w) ? w.join("–") : String(w))).join(", ");
+}
+
+const NUM = String.raw`\d*\.?\d+(?:e[+-]?\d+)?`;
+const RANGE = new RegExp(`^(-?${NUM})\\s*(?:-|–|—|to)\\s*(-?${NUM})\\s*(?:µm|um)?$`, "i");
+
+/**
+ * A server problem with `auc_windows_um` (manifest.window_problems) in words, or null
+ * for any other message. Matched by its opening words, so the server's text stays the source.
+ */
+export function windowProblem(raw: string): string | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^auc_windows_um entry (.+?) must be/.exec(raw))) return `${m[1]} is not a depth range: write each range as 0-100 (in µm) or full.`;
+  if (raw.startsWith("auc_windows_um must be")) return "Give at least one depth range, for example 0-100, full.";
+  if ((m = /^AUC window \[(.+?), (.+?)\] must be/.exec(raw))) return `The depth range ${m[1]}–${m[2]} µm must start at 0 or deeper and end deeper than it starts.`;
+  if ((m = /^AUC window (\S+) is given more than once/.exec(raw))) return `The depth range ${windowTitle(m[1]!)} is given more than once.`;
+  return null;
+}
+
+/**
+ * Typed windows → `auc_windows_um`: "0-100" or "0–100 µm" → [0, 100], "full" → "full".
+ * Anything else is kept as typed, so the server's check (manifest.window_problems) names it.
+ */
+export function parseWindows(text: string): unknown[] {
+  return text
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => t !== "")
+    .map((t) => {
+      if (t.toLowerCase() === "full") return "full";
+      const m = RANGE.exec(t);
+      return m ? [Number(m[1]), Number(m[2])] : t;
+    });
+}

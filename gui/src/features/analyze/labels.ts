@@ -210,6 +210,18 @@ export function surfaceRows(surface: DepthOut["surface"]): StatRow[] | null {
   ];
 }
 
+// ---------------------------------------------------------------- 2D coverage, viability
+
+/** A preview's measurements the metric dictionary names, in the order the run writes them (records and text left out). */
+export function measuredRows(summary: Record<string, Scalar>, analysis: AnalysisId): StatRow[] {
+  return Object.entries(summary)
+    .filter(([k, v]) => {
+      const info = metricInfo(k, analysis);
+      return typeof v === "number" && !info.bookkeeping && info.help !== ""; // an unknown column has no help
+    })
+    .map(([k, v]) => statRow(k, v, analysis));
+}
+
 // ---------------------------------------------------------------- live readout
 
 /** A depth preview as the per-stack columns a run writes: λ where the fit holds, AUC per window. */

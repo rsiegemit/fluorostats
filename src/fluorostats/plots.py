@@ -91,20 +91,31 @@ def _condition_colors(n: int) -> list:
 def boxplot_by_condition(
     df: pd.DataFrame,
     metric: str,
-    out_path: Path,
+    out_path: Path | None = None,
     ylabel: str | None = None,
-) -> None:
-    """Boxplot of *metric* grouped by condition, with individual data points."""
-    conditions = sorted(df["condition"].unique())
-    data = [df.loc[df["condition"] == c, metric].dropna().values for c in conditions]
+    *,
+    group_col: str = "condition",
+    order: list | None = None,
+    palette: dict | None = None,
+    title: str | None = None,
+    figsize: tuple[float, float] | None = None,
+) -> plt.Figure:
+    """Boxplot of *metric* grouped by ``group_col``, with individual data points.
 
-    fig, ax = plt.subplots(figsize=(max(4, len(conditions) * 1.5), 5))
+    ``order`` lists the groups drawn, left to right (default: every group, sorted);
+    ``palette`` maps each group to its colour (default: the theme's colour cycle).
+    Saved to ``out_path`` when given; returns the figure.
+    """
+    conditions = list(order) if order is not None else sorted(df[group_col].unique())
+    data = [df.loc[df[group_col] == c, metric].dropna().values for c in conditions]
+
+    fig, ax = plt.subplots(figsize=figsize or (max(4, len(conditions) * 1.5), 5))
 
     bp = ax.boxplot(data, patch_artist=True, widths=0.5, showfliers=False)
     ax.set_xticks(range(1, len(conditions) + 1))
     ax.set_xticklabels(conditions)  # avoids the deprecated boxplot(labels=) kwarg
 
-    colors = _condition_colors(len(conditions))
+    colors = [palette[c] for c in conditions] if palette else _condition_colors(len(conditions))
     for patch, color in zip(bp["boxes"], colors):
         patch.set_facecolor(color)
         patch.set_alpha(0.6)
@@ -112,10 +123,12 @@ def boxplot_by_condition(
     _jittered_points(ax, range(1, len(conditions) + 1), data)
 
     ax.set_ylabel(ylabel or _label_for(metric))
-    ax.set_title(f"{_label_for(metric)} by Condition")
+    ax.set_title(title or f"{_label_for(metric)} by Condition")
 
     fig.tight_layout()
-    save_figure(fig, {out_path: 150})
+    if out_path is not None:
+        save_figure(fig, {out_path: 150})
+    return fig
 
 
 def bar_mean_sem(
@@ -443,16 +456,19 @@ def condition_strip(
     palette: dict | None = None,
     markers: dict | None = None,
     show_median: bool = True,
+    order: list | None = None,
 ) -> plt.Axes:
     """Strip plot with optional hue and per-point marker differentiation.
 
     `marker_col` is handy to distinguish e.g. "original" vs "new" batches
     in the same condition strip (▲/○) without duplicating the x ticks.
+    ``order`` lists the x levels drawn, left to right (default: all, sorted).
+    Without ``hue_col``, a ``palette`` keyed by x level colours each level.
     """
     if ax is None:
         fig, ax = plt.subplots(figsize=(max(4, df[x_col].nunique() * 0.8), 4))
     rng = np.random.default_rng(0)
-    x_levels = sorted(df[x_col].dropna().unique())
+    x_levels = list(order) if order is not None else sorted(df[x_col].dropna().unique())
     hue_levels = sorted(df[hue_col].dropna().unique()) if hue_col else [None]
     marker_levels = sorted(df[marker_col].dropna().unique()) if marker_col else [None]
     palette = palette or {
@@ -473,10 +489,11 @@ def condition_strip(
                     continue
                 offset = (hi - (n_hue - 1) / 2) * 0.25
                 x = xi + offset + _jitter(rng, vals.size)
+                color = palette.get(hv if hue_col else xv, palette.get(None, "k"))
                 ax.scatter(
                     x,
                     vals,
-                    color=palette.get(hv, "k"),
+                    color=color,
                     marker=markers.get(mv, "o"),
                     s=55,
                     alpha=0.8,
@@ -487,7 +504,7 @@ def condition_strip(
                     ax.plot(
                         [xi + offset - 0.13, xi + offset + 0.13],
                         [np.median(vals)] * 2,
-                        color=palette.get(hv, "k"),
+                        color=color,
                         linewidth=3,
                     )
     ax.set_xticks(range(len(x_levels)))
@@ -526,11 +543,14 @@ def modality_panel(
     out_path: Path | None = None,
     figsize: tuple[float, float] | None = None,
     title: str | None = None,
+    order: list | None = None,
+    palette: dict | None = None,
 ) -> plt.Figure:
     """Compare a set of metrics across staining modalities.
 
     Produces a grid with rows = modalities, cols = metrics. Each cell is
-    a condition strip with median markers.
+    a condition strip with median markers (``order`` and ``palette`` as in
+    `condition_strip`).
     """
     modalities = sorted(df[modality_col].dropna().unique())
     nrows, ncols = len(modalities), len(metrics)
@@ -543,7 +563,7 @@ def modality_panel(
             if metric not in sub.columns:
                 ax.set_visible(False)
                 continue
-            condition_strip(sub, group_col, metric, ax=ax)
+            condition_strip(sub, group_col, metric, ax=ax, order=order, palette=palette)
             if j == 0:
                 ax.set_ylabel(f"{mod}\n{_label_for(metric)}")
             else:
@@ -555,4 +575,23 @@ def modality_panel(
     fig.tight_layout()
     if out_path is not None:
         save_figure(fig, {out_path: 200}, bbox_inches="tight")
+    return fig
+
+
+def power_curve_plot(curve: pd.DataFrame, out_path: Path, target: float) -> plt.Figure:
+    """Power against planned group size, one line per comparison and metric (a
+    `table_power.power_curves` table: ``group_a``, ``group_b``, ``metric``, ``n``,
+    ``power``), with the ``target`` power dashed; saved to ``out_path``."""
+    fig, ax = plt.subplots(figsize=(6, 4))
+    several = curve[["group_a", "group_b"]].drop_duplicates().shape[0] > 1
+    for (a, b, m), sub in curve.groupby(["group_a", "group_b", "metric"], sort=False):
+        label = f"{_label_for(m)} ({b} vs {a})" if several else _label_for(m)
+        ax.plot(sub["n"], sub["power"], marker="o", label=label)
+    ax.axhline(target, color="black", lw=0.7, ls="--")
+    ax.set_ylim(0, 1.02)
+    ax.set_xlabel("n per group")
+    ax.set_ylabel("power")
+    ax.legend()
+    fig.tight_layout()
+    save_figure(fig, {out_path: 200}, bbox_inches="tight")
     return fig

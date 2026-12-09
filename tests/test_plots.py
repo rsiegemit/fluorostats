@@ -506,3 +506,34 @@ def test_plots_take_colours_and_type_from_the_theme(tmp_path, kept_figure):
     assert ax.yaxis.label.get_fontsize() == plt.rcParams["axes.labelsize"]
     assert ax.title.get_fontweight() == plt.rcParams["axes.titleweight"]
     plt.rcdefaults()
+
+
+def test_group_order_and_palette_set_the_strip_and_box_levels_and_colours():
+    from matplotlib.colors import to_hex
+
+    df = _replicate_df()
+    palette = {"treat": "#ff0000", "ctrl": "#0000ff"}
+    ax = condition_strip(
+        df, "condition", "volume_fraction", order=["treat", "ctrl"], palette=palette
+    )
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["treat", "ctrl"]
+    assert [to_hex(c.get_facecolor()[0]) for c in ax.collections] == ["#ff0000", "#0000ff"]
+    plt.close("all")
+
+    fig = boxplot_by_condition(
+        df.rename(columns={"condition": "group"}),
+        "volume_fraction",
+        group_col="group",
+        order=["treat"],
+        palette=palette,
+        title="T",
+        figsize=(3, 2),
+    )
+    ax = fig.axes[0]
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["treat"]
+    assert to_hex(ax.patches[0].get_facecolor()) == "#ff0000"
+    assert ax.get_title() == "T" and tuple(fig.get_size_inches()) == (3, 2)
+
+    fig = modality_panel(df.assign(modality="m"), ["volume_fraction"], order=["ctrl"])
+    assert [t.get_text() for t in fig.axes[0].get_xticklabels()] == ["ctrl"]
+    plt.close("all")

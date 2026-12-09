@@ -1,9 +1,11 @@
-"""Two-group statistics of a depth-penetration run (`depth_batch`).
+"""Group statistics of a depth-penetration run (`depth_batch`), shared by every driver.
 
-With exactly two groups, `contrasts` computes the two-sided Mann-Whitney contrasts
-(primary stacks' normalised AUC per window, BH-corrected across the windows, and
-the accepted λ fits); the console summary prints them and `write_contrasts_csv`
-writes them to ``contrasts.csv``. A Welch t-test is printed only when the manifest
+With two or more groups, `contrasts` computes the two-sided Mann-Whitney contrasts of
+every pair of groups (primary stacks' normalised AUC per window, BH-corrected across
+the windows, and the accepted λ fits); the console summary prints them and
+`write_contrasts_csv` writes them to ``contrasts.csv``. Two groups are one pair; with
+more, every pair (in manifest order) has its rows and the BH family is the whole
+window × pair grid (λ: the pairs). A Welch t-test is printed only when the manifest
 asks for parametric tests (EXP-2).
 """
 
@@ -11,6 +13,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Mapping, Sequence
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -74,11 +77,18 @@ def _mann_whitney_row(metric: str, window: str, by_group: Mapping[str, Sequence[
     }
 
 
+def across_pairs(noun: str, n_groups: int) -> str:
+    """The BH family a ``correction`` names: ``noun`` (e.g. ``"metrics"``) with two
+    groups, the grid ``"metric x group-pair tests"`` with more."""
+    return noun if n_groups <= 2 else f"{noun.removesuffix('s')} x group-pair tests"
+
+
 def mann_whitney_contrasts(
     entries: Sequence[tuple[str, str, Mapping[str, Sequence[float]]]], across: str | None = None
 ) -> list[dict]:
-    """Two-group contrast rows for any driver: one per ``(metric, window, by_group)``
-    entry whose ``by_group`` (group name -> values, in order) has exactly two groups.
+    """Contrast rows for any driver: one per ``(metric, window, by_group)`` entry and
+    pair of its groups (``by_group``: group name -> values; pairs in its order, so
+    two groups give one row and one group none).
 
     With ``across`` (a noun such as ``"windows"``) the entries are one family and
     their p-values are BH-corrected together ("Benjamini-Hochberg FDR across n
@@ -89,7 +99,11 @@ def mann_whitney_contrasts(
     is 0 here; `contrasts` sets it for depth AUC rows. Rows have the
     `write_contrasts_csv` columns.
     """
-    rows = [_mann_whitney_row(metric, window, bg) for metric, window, bg in entries if len(bg) == 2]
+    rows = [
+        _mann_whitney_row(metric, window, {a: bg[a], b: bg[b]})
+        for metric, window, bg in entries
+        for a, b in combinations(bg, 2)
+    ]
     if across is None:
         return [{**c, "q": c["p"], "correction": "none (single test; q = p)"} for c in rows]
     qs = stats.bh_fdr([c["p"] for c in rows])
@@ -106,23 +120,26 @@ def by_group(rows: list[dict], groups: list[str], metric: str) -> dict[str, list
 
 
 def metric_contrasts(rows: list[dict], groups: list[str], metrics: Sequence[str]) -> list[dict]:
-    """Per-stack ``metrics`` contrasted between two groups: two-sided Mann-Whitney
-    (`mann_whitney_contrasts`; ``window`` empty) on each metric's non-NaN values, a
-    metric with an empty group skipped, BH-FDR across the metrics. None unless there
-    are exactly two groups. The domains and viability drivers' contrasts."""
+    """Per-stack ``metrics`` contrasted between every pair of ``groups`` (in order):
+    two-sided Mann-Whitney (`mann_whitney_contrasts`; ``window`` empty) on each
+    metric's non-NaN values, a pair with an empty group skipped, BH-FDR across the
+    whole metric × pair grid (two groups: across the metrics). None with fewer than
+    two groups. The domains and viability drivers' contrasts."""
     entries = []
     for mk in metrics:
         bg = by_group(rows, groups, mk)
-        if len(bg) == 2 and all(bg.values()):
-            entries.append((mk, "", bg))
-    return mann_whitney_contrasts(entries, across="metrics")
+        entries += [(mk, "", {a: bg[a], b: bg[b]}) for a, b in combinations(groups, 2)]
+    tested = [e for e in entries if all(e[2].values())]
+    return mann_whitney_contrasts(tested, across=across_pairs("metrics", len(groups)))
 
 
 def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
-    """The two-group statistics of a depth run (none unless there are exactly two groups).
+    """The group statistics of a depth run: every pair of groups (none with fewer than two).
 
-    One row per AUC window on the primary stacks' normalised AUC, BH-corrected across
-    the windows, and one on accepted λ fits (a single test: q = p). Columns: metric,
+    One row per AUC window and pair on the primary stacks' normalised AUC, BH-corrected
+    across the windows (more than two groups: across the window × pair grid), and one
+    per pair on accepted λ fits (two groups with a fit: a single test, q = p; more:
+    BH across the pairs). Columns: metric,
     window, group_a, group_b, n_a, n_b, U, p, q, cliffs_delta, test, correction, reason,
     n_partial. ``n_partial`` counts the tested stacks whose depth covers the window
     only partly (their AUC is over the covered part: see ``window_covered_um`` in
@@ -130,12 +147,15 @@ def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
     `write_contrasts_csv` writes them.
     """
     auc = [(AUC_METRIC, window_label(w), _auc_by_group(rows, w)) for w in windows]
+    n_groups = max((len(bg) for _, _, bg in auc), default=0)
     by_label = {window_label(w): w for w in windows}
     auc_rows = [
         {**c, "n_partial": _n_partial(rows, by_label[c["window"]], (c["group_a"], c["group_b"]))}
-        for c in mann_whitney_contrasts(auc, across="windows")
+        for c in mann_whitney_contrasts(auc, across=across_pairs("windows", n_groups))
     ]
-    return auc_rows + mann_whitney_contrasts([(LAMBDA_METRIC, "", _lambda_by_group(rows))])
+    lam = _lambda_by_group(rows)
+    lam_across = None if len(lam) <= 2 else "group pairs"
+    return auc_rows + mann_whitney_contrasts([(LAMBDA_METRIC, "", lam)], across=lam_across)
 
 
 _CONTRAST_COLUMNS = [
@@ -188,19 +208,24 @@ def _print_mann_whitney(label: str, c: dict, q: str = "") -> None:
 
 
 def _print_skipped(n_groups: int, which: str = "") -> None:
-    """Say why no contrast is printed: it needs exactly two groups (``which`` qualifies them)."""
+    """Say why no contrast is printed: it needs two groups (``which`` qualifies them)."""
     print(
         f"  (contrasts skipped: {n_groups} group{'s' * (n_groups != 1)}{which}; "
-        "a two-group contrast needs exactly 2)"
+        "a contrast needs at least 2)"
     )
+
+
+def _pair(by_group: dict[str, list[float]], c: dict) -> dict[str, list[float]]:
+    """The two groups of contrast row ``c``, from ``by_group``."""
+    return {g: by_group[g] for g in (c["group_a"], c["group_b"])}
 
 
 def print_auc_summary(
     rows: list[dict], windows: list[tuple], parametric: bool, tests: list[dict]
 ) -> None:
-    """Per-window normalised AUC by group; with two groups, the Mann-Whitney contrasts
-    of ``tests`` (preceded by Welch when ``parametric``)."""
-    auc = {c["window"]: c for c in tests if c["metric"] == AUC_METRIC}
+    """Per-window normalised AUC by group; with two or more groups, the Mann-Whitney
+    contrasts of ``tests``, one per pair (each preceded by Welch when ``parametric``)."""
+    auc = [c for c in tests if c["metric"] == AUC_METRIC]
     for w in windows:
         by_group = _auc_by_group(rows, w)
         print(f"\n=== AUC {window_title(w)} (normalised) ===")
@@ -210,20 +235,21 @@ def print_auc_summary(
                 f"  {g:8s} n={d['n']}  mean={d['mean']:8.2f}  sd={d['sd']:6.2f}  "
                 f"values={[round(v, 1) for v in vals]}"
             )
-        c = auc.get(window_label(w))
-        if c is None:
+        pairs = [c for c in auc if c["window"] == window_label(w)]
+        if not pairs:
             _print_skipped(len(by_group))
-            continue
-        if parametric:
-            _print_welch("Welch t-test (parametric, requested)", by_group)
-        _print_mann_whitney("Mann-Whitney", c, f", BH q={c['q']:.4f} across {len(auc)} windows")
-        if c["n_partial"]:
-            print(f"  ({c['n_partial']} stack(s) cover only part of it; see window_covered_um)")
+        family = f"across {len(auc)} {across_pairs('windows', len(by_group))}"
+        for c in pairs:
+            if parametric:
+                _print_welch("Welch t-test (parametric, requested)", _pair(by_group, c))
+            _print_mann_whitney("Mann-Whitney", c, f", BH q={c['q']:.4f} {family}")
+            if c["n_partial"]:
+                print(f"  ({c['n_partial']} stack(s) cover only part of it; see window_covered_um)")
 
 
 def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) -> None:
-    """Per-group penetration constant λ and its Mann-Whitney contrast from ``tests``
-    (Welch too when ``parametric``)."""
+    """Per-group penetration constant λ and its Mann-Whitney contrasts from ``tests``,
+    one per pair of groups with accepted fits (Welch too when ``parametric``)."""
     print("\n=== Penetration constant λ (single-exponential fit, absolute profile) ===")
     for r in rows:
         fit = r["result"]["fit"]
@@ -243,6 +269,7 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
     if not lam:
         _print_skipped(len(by_group), " with an accepted λ fit")
         return
-    if parametric:
-        _print_welch("Welch t-test (parametric, requested) on λ,", by_group)
-    _print_mann_whitney("Mann-Whitney on λ,", lam[0])
+    for c in lam:
+        if parametric:
+            _print_welch("Welch t-test (parametric, requested) on λ,", _pair(by_group, c))
+        _print_mann_whitney("Mann-Whitney on λ,", c)

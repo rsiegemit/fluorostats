@@ -71,6 +71,16 @@ def test_equivalent_diameters_um_uses_voxel_spacing():
     assert sorted(diams.tolist()) == pytest.approx(expected, rel=1e-6)
 
 
+def test_equivalent_diameters_um_of_a_2d_image_are_circle_diameters():
+    labels = np.zeros((10, 12), int)
+    labels[1:5, 1:6] = 1  # 20 px
+    labels[6:9, 8:11] = 2  # 9 px
+    # (dy, dx), or the last two of (z, y, x): area = n_px * 0.5 * 0.25 µm²
+    for vs in ((0.5, 0.25), (7.0, 0.5, 0.25)):
+        expected = [2 * np.sqrt(20 * 0.125 / np.pi), 2 * np.sqrt(9 * 0.125 / np.pi)]
+        assert equivalent_diameters_um(labels, vs) == pytest.approx(expected, rel=1e-12)
+
+
 def test_object_centroids_have_expected_shape_and_position():
     mask = _two_blobs()
     labels, _ = label_3d(mask)

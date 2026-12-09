@@ -1,0 +1,207 @@
+"""Independent work run concurrently: whole stacks in worker processes, slices in threads.
+
+Nothing here can change a result. Each work item is computed exactly as it would
+be alone, and results come back in input order, so a table written from them is
+byte-identical whatever the worker or thread count (EXP-4).
+
+`resolve_workers` turns the command line's ``--workers`` (a count or ``"auto"``)
+into a process count, `map_stacks` analyses stacks in that many processes, and
+`map_slices` runs a per-slice function in threads, sharing the cores out so that
+processes x threads does not exceed them.
+"""
+
+from __future__ import annotations
+
+import multiprocessing
+import os
+import warnings
+from collections.abc import Callable, Sequence
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from pathlib import Path
+from typing import Any
+
+AUTO = "auto"
+# Peak resident memory of a process analysing one stack, as a multiple of the stack's
+# size on disk: the largest of the drivers' measured peaks. Measured with /usr/bin/time -l
+# (macOS; peak RSS of the whole process, interpreter and imports included) analysing one
+# 100 x 512 x 512 uint16 Olympus .oib stack (54.1 MB): domains 1.81 GB (34x), depth with
+# surface detection 1.45 GB (27x), quant3d with the skeleton 3.01 GB (56x). Compressed
+# files take more memory than this predicts; give them an explicit --workers.
+PEAK_BYTES_PER_FILE_BYTE = 56
+# The share of physical memory that auto's workers may fill together, leaving the
+# rest to the system, the parent process and whatever else the machine runs.
+MEMORY_FRACTION = 0.5
+
+# Threads each process may use for per-slice work; set in each worker process so
+# that workers x threads stays within the cores (None: all cores, one process).
+_thread_budget: int | None = None
+
+
+def resolve_workers(requested: int | str, paths: Sequence[Path]) -> int:
+    """The number of processes to analyse ``paths`` with (at least 1).
+
+    An integer is taken as given. ``"auto"`` is the smallest of the CPU count, the
+    number of stacks and the memory cap ``MEMORY_FRACTION`` x physical memory //
+    (``PEAK_BYTES_PER_FILE_BYTE`` x the largest stack's size on disk); without a
+    known physical memory size (e.g. Windows) the cap is 1.
+    """
+    if requested != AUTO:
+        return int(requested)
+    if not paths:
+        return 1
+    peak = PEAK_BYTES_PER_FILE_BYTE * max(max(input_bytes(Path(p)) for p in paths), 1)
+    memory = physical_memory_bytes()
+    cap = 1 if memory is None else int(MEMORY_FRACTION * memory) // peak
+    return max(1, min(os.cpu_count() or 1, len(paths), cap))
+
+
+def input_bytes(path: Path) -> int:
+    """Bytes a stack occupies on disk: a file (with an OIF's ``<name>.files`` planes)
+    or a folder-format volume (every file in it); 0 for a path that is not there."""
+    if path.is_dir():
+        return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+    if not path.is_file():
+        return 0
+    companion = path.with_name(path.name + ".files")
+    return path.stat().st_size + (input_bytes(companion) if companion.is_dir() else 0)
+
+
+def physical_memory_bytes() -> int | None:
+    """Total physical memory, or None where the platform does not report it."""
+    try:
+        return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    except (AttributeError, ValueError, OSError):  # no sysconf (Windows) or no such name
+        return _windows_memory_bytes()
+
+
+def _windows_memory_bytes() -> int | None:
+    """Total physical memory on Windows (GlobalMemoryStatusEx), else None: most lab PCs
+    run Windows, where an unknown memory would leave every run on one worker."""
+    import ctypes  # Windows only; imported here so other platforms never load it
+
+    class _MemoryStatus(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+            (name, ctypes.c_ulonglong)
+            for name in (
+                "total",
+                "avail",
+                "page_total",
+                "page_avail",
+                "virt_total",
+                "virt_avail",
+                "ext",
+            )
+        ]
+
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
+        return None
+    status = _MemoryStatus()
+    status.length = ctypes.sizeof(_MemoryStatus)
+    if not windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        return None
+    return int(status.total)
+
+
+def map_stacks(
+    fn: Callable[..., Any],
+    args: Sequence[tuple],
+    workers: int,
+    announce: Callable[[int], None],
+) -> list:
+    """``[fn(*a) for a in args]``, in ``workers`` processes when more than 1.
+
+    ``announce(i)`` is called (in this process) as item ``i`` starts with one
+    worker, or as it finishes with several. With one worker everything runs here,
+    in order, exactly as a plain loop. With several, ``fn`` must be a module-level
+    function (processes are spawned, as on Windows and macOS); warnings raised in a
+    worker are re-issued here in input order (a repeat from the same line shown once,
+    as the default warning filter shows it in one process), and the first item in input order
+    that raised has its error raised here (items after it are cancelled if not
+    started; their results are discarded).
+    """
+    if workers <= 1 or len(args) <= 1:
+        out = []
+        for i, a in enumerate(args):
+            announce(i)
+            out.append(fn(*a))
+        return out
+    threads = max(1, (os.cpu_count() or 1) // workers)
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(
+        workers, mp_context=context, initializer=set_thread_budget, initargs=(threads,)
+    ) as pool:
+        futures = [pool.submit(run_recording_warnings, fn, a) for a in args]
+        _follow(futures, announce)
+    registry: dict = {}  # what the warning filters have shown, across the items
+    return [_unwrap(f, registry) for f in futures]
+
+
+def _follow(futures: list[Future], announce: Callable[[int], None]) -> None:
+    """Announce each item as it finishes; after a failure, cancel the items after it."""
+    index = {f: i for i, f in enumerate(futures)}
+    for f in as_completed(futures):
+        if f.cancelled():
+            continue
+        ok, _, _ = f.result()
+        if ok:
+            announce(index[f])
+        else:
+            for later in futures[index[f] + 1 :]:
+                later.cancel()
+
+
+def _unwrap(f: Future, registry: dict) -> Any:
+    """A finished item's result, after re-issuing its warnings; its error, raised."""
+    ok, value, caught = f.result()
+    for w in caught:
+        warnings.warn_explicit(w.message, w.category, w.filename, w.lineno, registry=registry)
+    if not ok:
+        raise value
+    return value
+
+
+def run_recording_warnings(fn: Callable[..., Any], a: tuple) -> tuple[bool, Any, list]:
+    """``(True, fn(*a), warnings)``, or ``(False, the exception, warnings)``: what a
+    worker process sends back, so its warnings and its error reach the parent."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            value = fn(*a)
+        # exception ERR-2: the error is not swallowed; the parent raises it (_unwrap)
+        except Exception as e:
+            return False, e, list(caught)
+    return True, value, list(caught)
+
+
+def set_thread_budget(threads: int | None) -> None:
+    """Let this process use ``threads`` threads for `map_slices` (None: every core)."""
+    global _thread_budget
+    _thread_budget = threads
+
+
+def map_slices(fn: Callable[..., Any], args: Sequence[tuple]) -> list:
+    """``[fn(*a) for a in args]`` in threads (this process's thread budget), in order.
+
+    For per-slice work that releases the GIL (scipy.ndimage filters); each call is
+    independent, so the result is the same as the plain loop's.
+    """
+    threads = min(len(args), _thread_budget or os.cpu_count() or 1)
+    if threads <= 1:
+        return [fn(*a) for a in args]
+    with ThreadPoolExecutor(threads) as pool:
+        return list(pool.map(lambda a: fn(*a), args))
+
+
+__all__ = [
+    "AUTO",
+    "MEMORY_FRACTION",
+    "PEAK_BYTES_PER_FILE_BYTE",
+    "input_bytes",
+    "map_slices",
+    "map_stacks",
+    "physical_memory_bytes",
+    "resolve_workers",
+    "run_recording_warnings",
+    "set_thread_budget",
+]

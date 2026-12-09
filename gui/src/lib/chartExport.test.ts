@@ -1,0 +1,21 @@
+import { chartFileName, svgMarkup } from "./chartExport";
+
+describe("saving a chart", () => {
+  it("names the file after the chart, in plain letters", () => {
+    expect(chartFileName("Object diameter (µm)")).toBe("object-diameter-um");
+    expect(chartFileName("How far apart the conditions are (Cliff's δ)")).toBe("how-far-apart-the-conditions-are-cliffs");
+    expect(chartFileName("")).toBe("chart");
+  });
+
+  it("writes the page's styles into the SVG, drops hover targets and adds a background", () => {
+    document.body.innerHTML = `<div style="background-color: rgb(28, 31, 35)"><svg width="120" height="80" role="img"><circle class="dot" cx="5" cy="5" r="3" style="fill: rgb(230, 159, 0)"></circle><circle data-export="skip" r="9"></circle><text style="font-size: 11px">A</text></svg></div>`;
+    const markup = svgMarkup(document.querySelector("svg")!);
+    expect(markup.startsWith('<?xml version="1.0"')).toBe(true);
+    expect(markup).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(markup).toContain('<rect width="120" height="80" fill="rgb(28, 31, 35)"');
+    expect(markup).toMatch(/<circle[^>]*style="[^"]*fill:\s*rgb\(230, 159, 0\)/);
+    expect(markup).not.toContain('class="dot"');
+    expect(markup).not.toContain('r="9"');
+    expect(markup).toMatch(/font-size:\s*11px/);
+  });
+});

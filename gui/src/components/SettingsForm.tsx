@@ -1,9 +1,30 @@
 import { useState } from "react";
 import type { ChannelInfo, Param } from "@/api/types";
+import { formatWindows, parseWindows } from "@/lib/windows";
+import { ExtraField, isExtra, type FieldContext } from "./ExtraFields";
 import { Field, Select, Slider, Switch } from "./Form";
+import { shownParams, type SettingValues } from "./settingsModel";
 import s from "./SettingsForm.module.css";
 
-export type SettingValues = Record<string, unknown>;
+/** Depth windows typed as "0-100, 0-200, full"; the text is kept while it reads as the value. */
+function WindowsInput({ id, value, onChange }: { id: string; value: unknown; onChange: (v: unknown) => void }) {
+  const [text, setText] = useState(() => formatWindows(value));
+  const shown = JSON.stringify(parseWindows(text)) === JSON.stringify(value) ? text : formatWindows(value);
+  return (
+    <input
+      id={id}
+      className={s.text}
+      value={shown}
+      spellCheck={false}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(parseWindows(e.target.value));
+      }}
+    />
+  );
+}
+
+export type { SettingValues };
 
 /** Each parameter's default, as the server's catalog states it. */
 export function defaultValues(params: Param[]): SettingValues {
@@ -23,15 +44,24 @@ interface SettingsFormProps {
   onChange: (name: string, value: unknown) => void;
   /** The open stack's channels, for "channel" settings. */
   channels?: ChannelInfo[];
+  /** The input table and the palette, for column and colour settings. */
+  context?: FieldContext;
 }
 
-/** A settings form generated from an analysis's catalog entry: common settings
-    first, advanced ones folded under "More settings". */
-export function SettingsForm({ params, values, onChange, channels = [] }: SettingsFormProps) {
+/** A settings form generated from an analysis's or command's catalog entry: common
+    settings first, advanced ones folded under "More settings"; a setting that needs
+    another's value shows only with it. */
+export function SettingsForm({ params, values, onChange, channels = [], context = {} }: SettingsFormProps) {
   const [more, setMore] = useState(false);
-  const basic = params.filter((p) => !p.advanced);
-  const advanced = params.filter((p) => p.advanced);
-  const row = (p: Param) => <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} />;
+  const shown = shownParams(params, values);
+  const basic = shown.filter((p) => !p.advanced);
+  const advanced = shown.filter((p) => p.advanced);
+  const row = (p: Param) =>
+    isExtra(p) ? (
+      <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={context} />
+    ) : (
+      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} />
+    );
   return (
     <div className={s.form}>
       {basic.map(row)}
@@ -44,6 +74,23 @@ export function SettingsForm({ params, values, onChange, channels = [] }: Settin
         </>
       )}
     </div>
+  );
+}
+
+/** One of the choices, or none when the setting has no default. */
+function ChoiceRow({ param: p, value, onChange }: { param: Param; value: unknown; onChange: (v: unknown) => void }) {
+  const id = `setting-${p.name}`;
+  return (
+    <Field label={p.label} help={p.help} htmlFor={id}>
+      <Select id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
+        {p.default === null && <option value="">{p.choice_labels?.[""] ?? "None"}</option>}
+        {(p.choices ?? []).map((c) => (
+          <option key={c} value={c}>
+            {p.choice_labels?.[c] ?? c}
+          </option>
+        ))}
+      </Select>
+    </Field>
   );
 }
 
@@ -65,19 +112,7 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
       </Field>
     );
   }
-  if (p.kind === "choice") {
-    return (
-      <Field label={p.label} help={p.help} htmlFor={id}>
-        <Select id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)}>
-          {(p.choices ?? []).map((c) => (
-            <option key={c} value={c}>
-              {p.choice_labels?.[c] ?? c}
-            </option>
-          ))}
-        </Select>
-      </Field>
-    );
-  }
+  if (p.kind === "choice") return <ChoiceRow param={p} value={value} onChange={onChange} />;
   if (p.kind === "channel") {
     const automatic = p.default === null;
     return (
@@ -87,7 +122,7 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
           value={value === null || value === undefined || value === "" ? "" : String(value)}
           onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
         >
-          {automatic && <option value="">Automatic</option>}
+          {automatic && <option value="">{p.choice_labels?.[""] ?? "Automatic"}</option>}
           {(channels.length ? channels : [{ index: 0, name: "Channel 0" } as ChannelInfo]).map((c) => (
             <option key={c.index} value={c.index}>
               {c.name}
@@ -98,8 +133,12 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
     );
   }
   return (
-    <Field label={p.label} help={p.help} htmlFor={id}>
-      <input id={id} className={s.text} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />
+    <Field label={p.label} help={p.help} inline={p.kind !== "windows"} htmlFor={id}>
+      {p.kind === "windows" ? (
+        <WindowsInput id={id} value={value} onChange={onChange} />
+      ) : (
+        <input id={id} className={s.text} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />
+      )}
     </Field>
   );
 }

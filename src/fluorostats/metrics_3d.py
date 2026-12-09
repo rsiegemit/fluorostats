@@ -1,9 +1,10 @@
 """3D volumetric metrics: volume fraction, connectivity, skeleton analysis.
 
-Also exposes field-of-view normalisation helpers (``fov_volume_mm3`` and
-``*_per_mm3``). Use these whenever stacks have different voxel sizes
-(digital-zoom heterogeneity); they convert per-FOV counts to absolute
-densities that can be compared across acquisition settings.
+Also exposes field-of-view normalisation helpers (``fov_volume_mm3``,
+``*_per_mm3``, and ``density_per_mm2`` for a 2D image). Use these whenever
+stacks have different voxel sizes (digital-zoom heterogeneity); they convert
+per-FOV counts to absolute densities that can be compared across acquisition
+settings.
 """
 
 from __future__ import annotations
@@ -81,14 +82,28 @@ def fov_volume_mm3(
     return float(np.prod(shape_zyx)) * float(np.prod(voxel_size_um)) * 1e-9
 
 
-def _per_unit(count: float, volume: float) -> float:
-    """``count / volume``; NaN, with a warning, for a non-positive volume."""
+def _per_unit(count: float, volume: float, what: str = "volume", unit: str = "mm³") -> float:
+    """``count / volume``; NaN, with a warning, for a non-positive volume (or area)."""
     if volume > 0:
         return float(count / volume)
     warnings.warn(
-        f"non-positive imaged volume ({volume} mm³); density is NaN", RuntimeWarning, stacklevel=3
+        f"non-positive imaged {what} ({volume} {unit}); density is NaN",
+        RuntimeWarning,
+        stacklevel=3,
     )
     return float("nan")
+
+
+def density_per_mm2(
+    count: float, shape_yx: tuple[int, ...], pixel_size_um: tuple[float, ...]
+) -> float:
+    """Convert a per-field count of a 2D image to per-mm² density, the area from the
+    pixel count and the last two (y, x) entries of ``pixel_size_um``.
+
+    NaN, with a RuntimeWarning, when the imaged area is zero.
+    """
+    area_mm2 = float(np.prod(shape_yx)) * float(np.prod(pixel_size_um[-2:])) * 1e-6
+    return _per_unit(count, area_mm2, "area", "mm²")
 
 
 def density_per_mm3(

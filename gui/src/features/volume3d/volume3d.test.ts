@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clipRange, fitDistance, niceStep, physicalExtent, presetDirection, ticks, worldScale } from "./geometry";
+import { clipRange, fitDistance, niceStep, physicalExtent, presetDirection, renderCamera, ticks, worldScale } from "./geometry";
 import { adaptQuality, stepsFor, QUALITY_SPEC } from "./quality";
 import { applyWindow, channelWindow, correctAlpha, drawnChannels, sampleAlpha } from "./transfer";
 import { displayValue } from "@/features/viewer/maths";
@@ -35,6 +35,28 @@ describe("geometry", () => {
     for (const p of ["top", "side", "oblique"] as const) expect(Math.hypot(...presetDirection(p))).toBeCloseTo(1);
     expect(presetDirection("top")[2]).toBeCloseTo(1);
     expect(presetDirection("side")).toEqual([0, -1, 0]);
+  });
+
+  it("turns the view's camera into a render's elevation and azimuth, the first slice on top as in the view", () => {
+    // looking down the stack from its first slice is looking at the render from below its
+    // slice axis, just past the pole so the render turns over (image top up, as in the view)
+    expect(renderCamera(presetDirection("top"))).toEqual({ elev: -91, azim: -90 });
+    // level views: over the pole (elevation 180) and half a circle round, i.e. the same viewpoint upside down
+    expect(renderCamera([1, 0, 0])).toEqual({ elev: 180, azim: 180 });
+    // world y is image −y: a camera on the image's +y side looks from render azimuth +90
+    expect(renderCamera([0, -2, 0])).toEqual({ elev: 180, azim: -90 });
+    expect(renderCamera([0, 0, -1]).elev).toBe(91);
+  });
+
+  it("keeps the view's viewpoint: the render camera looks from the same side of the stack", () => {
+    const rad = Math.PI / 180;
+    const d = presetDirection("oblique");
+    const { elev, azim } = renderCamera(d);
+    expect(Math.abs(elev)).toBeGreaterThan(90); // turned over: the render's up is the first slice
+    // matplotlib's eye direction from (elev, azim), in render axes (image x, image y, slice)
+    const eye = [Math.cos(elev * rad) * Math.cos(azim * rad), Math.cos(elev * rad) * Math.sin(azim * rad), Math.sin(elev * rad)];
+    const expected = [d[0], -d[1], -d[2]]; // world y is image −y, world z points to the first slice
+    eye.forEach((v, i) => expect(v).toBeCloseTo(expected[i]!, 1));
   });
 
   it("maps an inclusive slice range to texture depth", () => {

@@ -2,6 +2,7 @@
 // reworded for a biologist. Unknown messages pass through unchanged.
 
 import { basename } from "@/lib/format";
+import { windowProblem } from "@/lib/windows";
 import { type Draft, stackLabel } from "./model";
 
 export interface MappedProblem {
@@ -59,6 +60,8 @@ export function mapProblem(raw: string, draft: Draft): MappedProblem {
     out.text = "This condition needs a name.";
   } else if (/^manifest needs a non-empty 'groups' list/.test(raw)) {
     out.text = "Add at least one condition with stacks.";
+  } else if (windowProblem(raw)) {
+    out.text = windowProblem(raw)!;
   } else if (prefixed) {
     out.text = rest.charAt(0).toUpperCase() + rest.slice(1);
   }

@@ -69,6 +69,7 @@ export type Action =
   | { type: "load"; draft: Draft }
   | { type: "addCondition"; name?: string }
   | { type: "renameCondition"; id: string; name: string }
+  | { type: "setColor"; id: string; color: number }
   | { type: "removeCondition"; id: string }
   | { type: "moveCondition"; id: string; delta: -1 | 1 }
   | { type: "addStacks"; id: string; paths: string[] }
@@ -102,6 +103,8 @@ export function reducer(d: Draft, a: Action): Draft {
       };
     case "renameCondition":
       return mapCondition(d, a.id, (c) => ({ ...c, name: a.name }));
+    case "setColor":
+      return mapCondition(d, a.id, (c) => ({ ...c, color: a.color }));
     case "removeCondition":
       return { ...d, conditions: d.conditions.filter((c) => c.id !== a.id) };
     case "moveCondition": {

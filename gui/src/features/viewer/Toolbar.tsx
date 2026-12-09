@@ -1,4 +1,4 @@
-import { ImageDown, Layers, Maximize, ScanEye, ZoomIn, ZoomOut } from "lucide-react";
+import { Box, ImageDown, Images, Layers, Maximize, ScanEye, ZoomIn, ZoomOut } from "lucide-react";
 import { IconButton, Segmented } from "@/components";
 import type { Axis } from "@/api/types";
 import type { ViewMode } from "@/app/store";
@@ -21,6 +21,8 @@ interface Props {
   onFit: () => void;
   onSave: () => void;
   saving: boolean;
+  /** Open the panels or 3D render export for the open stack. */
+  onExport: (command: "project" | "render") => void;
 }
 
 /** The view-mode and plane selectors. */
@@ -102,6 +104,17 @@ function ZoomTools(p: Pick<Props, "zoomPct" | "onZoom" | "onFit">) {
   );
 }
 
+/** Figure exports of the open stack, run as jobs: projection panels, and (for a z-stack) a 3D render. */
+function ExportTools(p: Pick<Props, "flat" | "onExport">) {
+  return (
+    <>
+      <span className={s.sep} />
+      <IconButton size="sm" label="Export panels…" icon={<Images {...ICON} />} onClick={() => p.onExport("project")} />
+      {!p.flat && <IconButton size="sm" label="3D render…" icon={<Box {...ICON} />} onClick={() => p.onExport("render")} />}
+    </>
+  );
+}
+
 /** The quiet floating toolbar over the canvas. */
 export function Toolbar(p: Props) {
   const twoD = p.mode !== "3d";
@@ -124,6 +137,7 @@ export function Toolbar(p: Props) {
           />
         </>
       )}
+      <ExportTools flat={p.flat} onExport={p.onExport} />
     </div>
   );
 }

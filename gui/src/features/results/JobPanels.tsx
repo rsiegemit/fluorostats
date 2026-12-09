@@ -7,6 +7,7 @@ import { Button, Notice, ProgressLine } from "@/components";
 import { durationText, failureAdvice, isActive, progress, progressText, remainingText } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
 import { useJobStream } from "@/features/jobs/useJobStream";
+import { isAnalysisId } from "@/lib/analyses";
 import s from "./JobPanels.module.css";
 
 /** A queued or running job: progress and its console output as it arrives. */
@@ -52,9 +53,18 @@ export function StoppedPanel({ job }: { job: Job }) {
           <span className={s.advice}>{failureAdvice(job)}</span>
         </Notice>
         <div className={s.actions}>
-          <Button variant="secondary" size="sm" onClick={() => navigate("/experiment")}>
-            Go to Experiment
-          </Button>
+          {failed && job.record && (
+            // a run that skipped some files fails, but recorded what it measured
+            <Button variant="primary" size="sm" onClick={() => navigate(`/results?path=${encodeURIComponent(job.output_dir)}`)}>
+              Show the results it wrote
+            </Button>
+          )}
+          {isAnalysisId(job.kind) && (
+            // only an analysis is set up in Experiment; a table or stack command is not
+            <Button variant="secondary" size="sm" onClick={() => navigate("/experiment")}>
+              Go to Experiment
+            </Button>
+          )}
         </div>
       </div>
       {stream.log && (

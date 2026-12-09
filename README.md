@@ -114,7 +114,20 @@ fluorostats quant2d --input ./endothelial_images/ --output ./results_2d/
 
 # depth-penetration / permeability (probe diffusion vs depth) — manifest driven
 fluorostats depth ./my_experiment/manifest.json
+
+# figures: from a results table, from one stack's projections, or a 3D render
+fluorostats figure strip ./results_3d/per_file.csv --metric volume_fraction --output ./figures/
+fluorostats project ./my_experiment/GelMA/sample1.oib --output ./panels/
+fluorostats render ./my_experiment/GelMA/sample1.oib --output ./render/ --mesh stl
 ```
+
+Every analysis command (`quant3d`, `quant2d`, `depth`, `viability`, `domains`) takes these
+options:
+
+| Option | What it does |
+|---|---|
+| `--workers N` | Stacks analysed at once, each in its own process. Default `auto`: the smallest of the CPU count, the number of stacks and a memory cap (half the computer's physical memory divided by 56 × the largest stack's size on disk, the measured peak memory of analysing one stack; 1 where the memory size is unknown). `--workers 1` analyses them one after another. Results are identical whatever it is; the count used is recorded in `run_config.json` as `workers` |
+| `--overwrite` | Replace files in the output folder that another tool or the user wrote (default: refuse) |
 
 ### Review Results
 
@@ -128,7 +141,11 @@ Then inspect:
 - `plots/summary_panel.png` — all metrics in one composite figure
 - `plots/pvalues.csv` — statistical comparisons (available when replicates are present):
   two-sided Mann-Whitney U, Cliff's δ and Benjamini–Hochberg q-values, which the
-  summary panel's stars use; pairs that cannot be tested are listed with a `reason`
+  summary panel's stars use; pairs that cannot be tested are listed with a `reason`.
+  The columns of the opt-in analyses (object shape, spacing, radial position,
+  association, texture, intensity morphometry, ring) are summarised per condition but
+  not tested here, so asking for them never moves the q-values of the standard
+  metrics; test them with `fluorostats stats per_file.csv --metric COLUMN`
 - `run_config.json` — the tool, parameters, package versions and code commit that produced the
   folder and the files it read. A run first writes it as a marker
   (`{"tool": ..., "status": "incomplete"}`) and replaces it with the full record
@@ -164,6 +181,44 @@ Your browser opens on the interface. In it you can:
   control, and run the batch with statistics across conditions
 - read the results: tables, figures and a record of the parameters and version for the
   methods section
+- compare groups, plan a sample size or make a publication figure from a results table
+  ("Compare groups…", "Plan sample size…", "Make a figure…" on a run's tables, or on a
+  CSV picked in the file list): `fluorostats stats`, `power` and `figure`
+- export projection panels or a 3D render of the open stack from the viewer's toolbar
+  ("Export panels…", "3D render…"): `fluorostats project` and `render`; a render
+  starts from the 3D view's camera, turned over past the pole (elevation beyond ±90°)
+  so the first slice is on top as in the view
+
+The settings are the command-line options and manifest fields, with the same defaults,
+with one exception: a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
+full depth unless you type other ranges (for example `0-100, 0-384, full`). Live/Dead
+runs also take the counting method and, under "More settings", the threshold
+sensitivity and speck removal of the manifest's `seg` block, `depth_profile` (the
+Results then chart live, dead and viability against depth) and `attenuation_correction`.
+The 3D and 2D analyses can count objects such as nuclei (`--count-objects`,
+`--split-min-distance-um`); the Results then chart their number, density and typical
+diameter, and every measure of every object (diameter; with `--object-shape` also
+elongation, solidity, axes and direction, the direction as a rose of 15° slices from 0
+to 180°), one measure per condition or two against each other. The Results chart
+every number a run writes, beside the tables: the per-sample measures (strips, or a
+rose for an angle) and any two of them as a scatter; each condition's mean ± SD or
+SEM, as the run's condition table (`per_condition.csv`, `*_group_summary.csv`) states
+it; Cliff's δ of every test on −1 to +1 with its size zones shaded (from 0.147, 0.33
+and 0.474) and q < 0.05 drawn as a diamond; Stouffer's Z, Scheirer-Ray-Hare H,
+bootstrap intervals and the samples a power plan needs as dot charts; and any table
+through "Chart this table" in the Tables tab (choose what goes across, the values and
+the colouring; the kind of chart follows the data). Every chart saves as SVG or PNG;
+the dot, rose and scatter charts also open their numbers as a table ("Show data"). Charts are computed from the run's
+own tables, never re-analysed. The
+opt-in quant measures (object shape and spacing, positions round a centre, texture,
+densities and the rest) are named and explained in the Results' measure picker, and
+positions round a centre are drawn as one chart of the share of objects per ring.
+"Compare groups…" and "Plan sample size…" take `--where` row filters ("Only rows where
+role is primary"). In depth and domains runs each
+condition can be given a colour from the colour-blind-safe series, written as the
+group's `color`. Every analysis previews live on the open stack (2D coverage on a 2D
+image). A folder run that skipped files ends as failed but keeps what it measured: its
+"Show the results it wrote" button opens them.
 
 The interface does not have its own analysis code. Previews call the same library
 functions as the command-line tool, and runs use the same command-line drivers, so
@@ -214,6 +269,10 @@ fluorostats formats   # check availability on the current system
 | `.nd2` | Nikon NIS-Elements | `pip install nd2` (extra `nikon`) |
 | `.lif` | Leica LAS X | `pip install readlif` (extra `leica`) |
 | `*_CHF*.ome.tif` folder + `.gci` | Keyence BZ-X (per-slice z-stack export) | included |
+
+`quant2d` reads every format above except Keyence folders: a vendor file
+(`.oib`, `.oif`, `.czi`, `.nd2`, `.lif`) must hold a single z plane, and a z-stack is
+reported as a failed file (measure stacks with `quant3d`).
 
 Keyence BZ-X exports a z-stack as one OME-TIFF per slice (all channels inside each file) plus an `Image .gci` metadata archive. Load the whole stack — pixel size, z-step, and channel names read from the `.gci` — in one call:
 
@@ -326,7 +385,7 @@ part = domains.depth_resolved_partition(seg, vol, surface_z_index=smap.z_index)
 
 Finds regions brighter (or darker) than the matrix *around them* in a depth-attenuated tracer volume — e.g. dextran-enriched droplets in a GelMA/ALMA blend — where a global threshold fails. The local matrix level is estimated per slice while ignoring both phases (works when the bright phase is the majority); each domain's edge is drawn at half its own local contrast, so measured size does not depend on how bright it is or on depth; touching domains are split with an anisotropy-aware watershed. Per domain: volume, equivalent diameter, elongation, sphericity, depth below the local surface, a truncation flag, and the inside / surrounding-matrix intensity ratio (enrichment). A homogeneous control returns ~no domains; report a sweep of `enrich` with any result.
 
-For many stacks grouped by condition, `fluorostats domains manifest.json` runs the whole pipeline (blank subtraction, surface detection, segmentation) and writes per-stack, per-domain and depth-partition tables, a group summary, two-group contrasts, QC overlays and 3D renders. See [`fluorostats.domains_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/domains_batch.py) for the schema.
+For many stacks grouped by condition, `fluorostats domains manifest.json` runs the whole pipeline (blank subtraction, surface detection, segmentation) and writes per-stack, per-domain and depth-partition tables, a group summary, contrasts between every pair of groups, QC overlays and 3D renders. See [`fluorostats.domains_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/domains_batch.py) for the schema.
 
 A parallel manifest-driven driver quantifies **Live/Dead viability** across many two-channel stacks grouped by condition (area/count consensus, regime detection, per-FOV density, 2D-vs-3D bias → tidy CSVs):
 
@@ -334,7 +393,7 @@ A parallel manifest-driven driver quantifies **Live/Dead viability** across many
 fluorostats viability manifest.json   # or: from fluorostats.viability_batch import run
 ```
 
-See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
+With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
 
 ### Per-object measurements
 
@@ -510,6 +569,9 @@ one implementation of each: `gini` and `coefficient_of_variation` (the `ddof` is
 explicit), `bootstrap_mean_ci` (seeded percentile bootstrap of a mean) and
 `welch_t` (for contrasts that ask for a parametric test by name).
 
+From the command line, `fluorostats stats` runs these on any results table (see
+[All CLI Options](#all-cli-options)).
+
 ### Bootstrap power analysis
 
 ```python
@@ -523,6 +585,9 @@ curve = power_curve(samples_a, samples_b,
 multi = fdr_power_curve(samples_per_metric_a, samples_per_metric_b,
                         ns=[4, 8, 12, 20], n_sims=500)
 ```
+
+From the command line, `fluorostats power` does this from a pilot results table and
+reports the smallest n per group that reaches a target power.
 
 ### Publication styling
 
@@ -565,7 +630,7 @@ render_isosurface(mask, voxel_size_um=meta["voxel_size_um"],
                   color="#F5C518", scalebar_um=100)
 ```
 
-Marching-cubes isosurface on a physical-micrometre grid. `style="dark"` renders on black with a faint box and white scalebar; `smooth_iter` applies Laplacian mesh smoothing for continuous tubes; `shade=True` adds Lambertian per-face shading for depth. `render_voxel_cloud` is a chunky voxel variant.
+Marching-cubes isosurface on a physical-micrometre grid. `style="dark"` renders on black with a faint box and white scalebar; `smooth_iter` applies Laplacian mesh smoothing for continuous tubes; `shade=True` adds Lambertian per-face shading for depth. `render_voxel_cloud` is a chunky voxel variant. `isosurface_mesh` returns the same surface as vertices (x, y, z in µm) and faces, and `save_mesh(verts, faces, "out/iso.stl")` writes it as OBJ or STL. From the command line: `fluorostats render` (All CLI Options).
 
 ### Image panels (no segmentation)
 
@@ -586,7 +651,7 @@ layer_split_mip(volume, ax_top=ax1, ax_bot=ax2, split=0.5)
 depth_coded_mip(volume, ax=ax, cmap="viridis")
 ```
 
-These build the qualitative image panels (raw Live/Dead grids, top-vs-middle layer views, depth maps) straight from the intensity volume — useful alongside the quantitative figures.
+These build the qualitative image panels (raw Live/Dead grids, top-vs-middle layer views, depth maps) straight from the intensity volume — useful alongside the quantitative figures. From the command line: `fluorostats project` (All CLI Options).
 
 ### Effect-size grids and forest plots
 
@@ -604,6 +669,9 @@ forest_plot(bootstrap_ci_df, "out/forest.png",
 modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
                modality_col="modality", out_path="out/modality.png")
 ```
+
+From the command line, `fluorostats figure` draws these, condition strips and box
+plots and lollipops from a results table (All CLI Options).
 
 ## All CLI Options
 
@@ -625,9 +693,23 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 | `--no-skeleton` | off | Skip skeleton analysis (faster); skeleton columns are left blank (cannot be combined with `--prune`) |
 | `--prune/--no-prune` | off | Prune skeleton spurs shorter than `--min-branch-length` |
 | `--min-branch-length` | `5.0` | Spur-pruning length in µm (with `--prune`) |
+| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
+| `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--object-spacing` | off | Adds `nn_mean_distance_um`, `nn_median_distance_um` and `clark_evans_r` (<1 clustered, 1 random, >1 regular; `objects.nearest_neighbor_stats`); implies `--count-objects` |
+| `--radial-centre` | `off` | `image` (field centre) or `objects` (their centroid): adds `radial_mean_norm_radius`, `radial_r_max_um`, `radial_fraction_shell_1`…`_8` (inner to outer) and `angular_gini`, `angular_resultant_length`, `angular_dominant_deg` of the objects' (y, x) centres (`objects.radial_distribution`, `objects.angular_homogeneity`); implies `--count-objects` |
+| `--exclude-border-objects` | off | Leave out objects touching any border, including the first and last slice (`objects.clear_border_labels`); implies `--count-objects`; changes the counts |
+| `--associate-channel` | none | Channel index of a second structure, segmented with the same options: adds `assoc_median_distance_um`, `assoc_mean_distance_um`, `assoc_fraction_within_voxel` (`objects.object_mask_association`); implies `--count-objects` |
+| `--texture` | off | Adds `texture_coherence` and `texture_orientation_deg` of the preprocessed channel's maximum projection (`texture.orientation_anisotropy`) and the mask's `mesh_size_um` (`texture.mesh_size`) |
+| `--intensity-morphometry` | off | Adds `lateral_intensity_gini`, `lateral_intensity_cv` (`morphometry.lateral_homogeneity`), `depth_span_um` (`morphometry.depth_span`) and `depth_centroid_um`, `depth_p25_um`, `depth_p50_um`, `depth_p75_um` (`morphometry.depth_centroid`) of the preprocessed channel, no mask involved |
+| `--tile-grid` | `5,5` | Tiles (`ROWS,COLUMNS`) the field is cut into for coverage uniformity (`coverage_tile_cv`, `coverage_morans_i`); changes those two columns |
+| `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
+| `--densities` | off | Zoom-safe densities over the imaged volume: adds `fov_volume_mm3`, `length_density_um_per_mm3`, `junction_density_per_mm3` and `branch_density_per_mm3` (`metrics_3d.normalise_skeleton_metrics`; NaN with `--no-skeleton`) to `per_file.csv` and `per_condition.csv`, after every other column |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
+
+The options from `--object-spacing` on add columns after the others of `per_file.csv` and
+`per_condition.csv` and change no other value, except `--exclude-border-objects`.
 
 </details>
 
@@ -636,7 +718,7 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--input` | required | Folder containing image files |
+| `--input` | required | Folder containing 2D images (single-plane vendor files included; z-stacks are refused) |
 | `--output` | required | Output folder for results |
 | `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` |
 | `--channel` | auto | Force channel by index or name |
@@ -646,9 +728,20 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 | `--sigma` | `1.0` | Gaussian blur sigma |
 | `--bg-radius` | `15` | Background subtraction radius (0 = off) |
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
+| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
+| `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--object-shape` | off | Adds `elongation`, `orientation_deg`, `solidity`, `major_axis_um`, `minor_axis_um` per object to `objects.csv` (`objects.object_shape_metrics`), and `median_elongation`, `median_solidity`, `median_major_axis_um`, `median_minor_axis_um`, `object_orientation_order`, `object_mean_orientation_deg` (`texture.orientation_order`) to `per_file.csv`; implies `--count-objects` |
+| `--object-spacing`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |
+| `--texture` | off | As quant3d, on the image itself |
+| `--ring` | off | Each image is one tube cross-section, its mask the wall (`ring.ring_morphometry`): adds `ring_outer_area_um2`, `ring_lumen_area_um2`, `ring_wall_area_um2`, `ring_wall_coverage_fraction`, `ring_outer_diameter_um`, `ring_inner_diameter_um`, `ring_wall_thickness_mean_um`, `ring_wall_thickness_cv`, `ring_lumen_circularity`, `ring_concentricity`, `ring_lumen_present` (1/0) |
+| `--tile-grid` | `5,5` | Tiles (`ROWS,COLUMNS`) the field is cut into for coverage uniformity (`coverage_tile_cv`, `coverage_morans_i`); changes those two columns |
+| `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
+
+As in quant3d, the options from `--object-shape` on only add columns, except
+`--exclude-border-objects`.
 
 </details>
 
@@ -664,9 +757,12 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 
 Manifests are checked before any image is loaded: an unknown field, a typo in a
 channel index, a role, an AUC window or a file path is reported at once, all
-problems together. Both commands write their two-group statistics to
-`contrasts.csv` (Mann-Whitney, Cliff's δ, BH q) and, last, `run_config.json` with
-the fully resolved manifest. Depth manifests take `"parametric": true` to also print
+problems together. The depth, viability and domains commands write their group
+statistics to `contrasts.csv` (Mann-Whitney, Cliff's δ, BH q; one row per metric and
+pair of groups, `group_a` and `group_b` naming the pair) and, last, `run_config.json`
+with the fully resolved manifest. With more than two groups every pair is compared and
+the BH family is the whole metric × pair grid (`correction` names it); two-group
+tables are unchanged. Depth manifests take `"parametric": true` to also print
 a Welch t-test and `fit_r2_threshold` (default `depth.FIT_R2_THRESHOLD`, 0.85) for the
 λ fit; λ is reported only when it lies between the z-step and the imaged depth.
 `contrasts.csv` flags windows a stack covers only partly (`n_partial`) and gives a
@@ -679,11 +775,138 @@ A relative path that exists only relative to the working directory is an error
 naming both locations (make it relative to the manifest's folder, or absolute).
 
 A run refuses an output folder that holds files it did not write (pass `--overwrite`
-to `quant2d`, `quant3d`, `depth` or `viability` to replace them); files the tool wrote in an
+to any command that writes a folder to replace them); files the tool wrote in an
 earlier run are replaced and named.
 
 `quant3d` also accepts Keyence BZ-X folders as volumes; an input folder with
 nothing to measure exits with status 2.
+
+</details>
+
+<details>
+<summary>fluorostats stats / power (statistics on a results table)</summary>
+
+Both commands read any table with one row per replicate, a column naming each row's
+group and numeric metric columns: `per_file.csv` from `quant2d`/`quant3d`, or
+`domains_per_stack.csv`, `auc_per_stack.csv`, `viability_per_stack.csv` from the
+manifest runs, or your own CSV of that shape.
+
+```bash
+# every pair of groups, Mann-Whitney U + Cliff's δ, BH-FDR across the grid
+fluorostats stats results/domains_per_stack.csv --output stats/ --where role=primary
+
+# within each day, then pooled across days; two-way on ranks; bootstrap intervals
+fluorostats stats per_file.csv --output stats/ --analysis stratified --stratum day \
+    --analysis srh --factor day --analysis bootstrap --seed 1
+
+# how many replicates per group reach 80% power, correcting across the metrics
+fluorostats power pilot/per_file.csv --output power/ --reference Control --fdr
+```
+
+Options of both commands:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--output` | required | Output folder |
+| `--group` | `group`, else `condition` | Column naming each row's group |
+| `--metric` | every numeric column | Metric to analyse (repeatable); identifier columns (`file`, `condition`, `replicate`, `group`, `stack`, `role`) and the group, stratum and factor columns are left out |
+| `--where COLUMN=VALUE` | all rows | Use only matching rows (repeatable), e.g. `role=primary` to leave out reference stacks |
+| `--seed` | `0` | Seed of every bootstrap draw; the same seed gives the same numbers |
+| `--overwrite` | off | Allow an output folder that holds files this tool did not write |
+
+`fluorostats stats` also takes:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--analysis` | `pairs` | Repeatable; one or more of the analyses below |
+| `--stratum` | none | Column to stratify by, for `stratified` (repeatable) |
+| `--factor` | none | Second factor column, for `srh` |
+| `--n-boot` | `5000` | Bootstrap resamples per interval, for `bootstrap` |
+
+| Analysis | Writes | What it computes |
+|----------|--------|------------------|
+| `pairs` | `pairwise.csv` | Two-sided Mann-Whitney U and Cliff's δ for every metric and pair of groups, BH-FDR across all of them |
+| `welch` | `welch.csv` | Welch's t-test in the same layout; parametric, so only when you ask for it, and labelled so |
+| `stratified` | `stratified.csv`, `stouffer.csv` | Mann-Whitney within each stratum, BH-FDR across strata, metrics and pairs; then each metric's per-stratum p-values pooled by Stouffer's Z (two-sided p-values carry no direction) |
+| `srh` | `scheirer_ray_hare.csv` | Scheirer-Ray-Hare two-way ANOVA on ranks of the group and `--factor` columns (group, factor, interaction), BH-FDR across metrics and sources |
+| `bootstrap` | `bootstrap_fold_change.csv`, `bootstrap_mean.csv` | 95% percentile-bootstrap intervals of median(group_b) / median(group_a) per pair, and of each group's mean |
+
+The two-group tables have one row per comparison: `metric`, `group_a`, `group_b`,
+`n_a`, `n_b`, `statistic` (U, or t for Welch), `p`, `q`, `cliffs_delta` (positive
+when `group_a` tends to be larger), `test`, `correction` and a `reason` when a pair
+could not be tested (e.g. `n<2`). Pairs follow the order in which groups first
+appear in the table.
+
+`fluorostats power` resamples the pilot table to simulate experiments of each
+planned size and counts how often a two-sided Mann-Whitney test reaches `--alpha`.
+It also takes:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--reference` | first group of a two-group table | Group compared with each other group (needed with more than two groups) |
+| `--ns` | `4,6,8,10,12,15,20` | Replicates per group to simulate |
+| `--alpha` | `0.05` | Level a simulated test must reach |
+| `--fdr` | off | Correct across the metrics (BH-FDR) in every simulated experiment |
+| `--target` | `0.8` | Power the summary asks for |
+| `--n-boot` | `1000` | Simulated experiments per group size |
+
+It writes `power_curve.csv` (`group_a` = the reference, `group_b`, `metric`, `n`,
+`power`, `alpha`, `correction`, `n_boot`, `seed`, `test`), `power_summary.csv`
+(per comparison and metric: pilot sizes `n_pilot_a`/`n_pilot_b`, `target_power`,
+`n_required`, the smallest simulated n that reaches it, empty when none does,
+`power_at_n_required`, `max_n`, `power_at_max_n`) and `power_curve.png`.
+
+Both print one line per result as they go and finish with `run_config.json`
+(options, the groups and metrics used, and the table read). A metric a pilot group
+measured fewer than twice, a group column with fewer than two groups and a metric
+that is not numeric are refused before anything is written.
+
+</details>
+
+<details>
+<summary>fluorostats figure / project / render</summary>
+
+Three commands draw publication figures without writing any code. Each writes every
+figure as PNG, PDF and SVG in one figure style (`--style house` or `compact`, with
+`--font-scale` to enlarge the text), prints a `Wrote <file>` line per file and
+finishes with `run_config.json`. Each refuses an output folder next to its input or
+holding files it did not write (`--overwrite` replaces them); a rerun into the same
+folder replaces the earlier figures. `fluorostats <command> --help` lists every
+option and its default.
+
+**`fluorostats figure KIND TABLE.csv --output DIR`** draws a results table:
+
+| KIND | Draws | Main options | Files |
+|------|-------|--------------|-------|
+| `strip` | Every replicate of a metric by group, with the median | `--metric` (repeatable), `--group`, `--order` | `strip_<metric>.*` |
+| `box` | Box plot of a metric by group, every replicate shown | as `strip` | `box_<metric>.*` |
+| `modality` | Metrics (columns) by staining modality (rows), strips by group | as `strip`, plus `--modality` | `modality.*` |
+| `heatmap` | Effect sizes as a metric x stratum grid, significant cells starred (e.g. a `contrasts.csv`) | `--rows`, `--columns`, `--value`, `--sig` | `heatmap.*` |
+| `forest` | Estimates with confidence intervals, log axis unless `--linear` | `--label`, `--value`, `--low`, `--high`, `--reference` | `forest.*` |
+| `lollipop` | The same estimates as dots, with whiskers when both bounds are columns | `--label`, `--value`, `--low`, `--high` | `lollipop.*` |
+
+`--order "GelMA,Hybrid"` draws only those groups, in that order; each group keeps
+the same colour in every figure (`pubfig.group_colors`). `--title`, `--width` and
+`--height` (inches) apply to every kind. A column the table lacks, or an option the
+kind does not use, is refused with the table's column names.
+
+**`fluorostats project STACK --output DIR`** draws maximum-intensity projections of
+one stack, without measuring it. `--panel` picks the panels (default: all):
+`mip` (grey MIP; `--overlay` outlines the mask quant3d would measure), `livedead`
+(green `--channel` plus magenta `--dead-channel`; drawn only when a dead channel is
+given), `grid` (every channel side by side), `depth` (colour codes the depth of the
+signal) and `layers` (top vs bottom of the stack, cut at `--split`). `--clip LOW
+HIGH` (intensity percentiles) and `--gamma` set the display. A `--scalebar` in µm is
+drawn when the file records its pixel size. Files: `<panel>.*`.
+
+**`fluorostats render STACK --output DIR`** thresholds one channel exactly as
+`quant3d` does (the same `--channel`, `--threshold`, `--threshold-scale`,
+`--min-size`, `--sigma`, `--bg-radius` and `--opening`) and draws it in 3D on the
+stack's micrometre grid: `--draw isosurface` (default) and/or `--draw voxels`, with
+`--theme light|dark`, `--color`, `--smooth`, `--shade/--flat`, `--downsample Z Y X`,
+`--elev`, `--azim`, `--scalebar` and `--title`. `--mesh obj` or `--mesh stl` also
+exports the surface in µm for Blender, MeshLab, ParaView or a 3D-printing slicer.
+Files: `isosurface.*`, `voxels.*`, `isosurface.obj|stl`.
 
 </details>
 

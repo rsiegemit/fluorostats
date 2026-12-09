@@ -193,7 +193,7 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
 
     by_id = {a.id: a for a in catalog()}
     assert {i for i, a in by_id.items() if a.uses_blank} == {"domains", "depth"}
-    assert {i for i, a in by_id.items() if a.previewable} == {"domains", "depth", "quant3d"}
+    assert all(a.previewable for a in by_id.values())
     assert by_id["domains"].tested_metrics == list(domains_batch.CONTRAST_METRICS)
     assert by_id["viability"].tested_metrics == list(viability_batch.CONTRAST_METRICS)
     assert by_id["depth"].tested_metrics == ["auc_normalized", "lambda_um"]
@@ -208,6 +208,69 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert "area_fraction" in by_id["quant2d"].tested_metrics
     surface = {p.name: p for p in by_id["depth"].params}["surface"]
     assert surface.default == "first_slice" and surface.choices == ["first_slice", "detect"]
+
+
+def test_catalog_settings_for_depth_windows_and_viability_counting():
+    import inspect
+
+    from fluorostats import viability, viability_batch
+    from fluorostats.gui.catalog import GUI_AUC_WINDOWS, catalog
+    from fluorostats.gui.preview import DepthIn
+    from fluorostats.manifest import window_problems
+
+    by_id = {a.id: {p.name: p for p in a.params} for a in catalog()}
+    windows = by_id["depth"]["auc_windows_um"]
+    # one default for the Experiment form and the live preview, and a valid one
+    assert windows.kind == "windows" and windows.default == GUI_AUC_WINDOWS
+    assert DepthIn(path="x").windows == GUI_AUC_WINDOWS and window_problems(GUI_AUC_WINDOWS) == []
+    via = by_id["viability"]
+    assert via["count_method"].default == viability_batch.DEFAULT_COUNT_METHOD == "all"
+    assert via["count_method"].choices == list(viability_batch.COUNT_MODES)
+    # the seg defaults the driver uses when a manifest leaves them out (viability._mask's)
+    used = inspect.signature(viability._mask).parameters
+    for name in ("threshold_scale", "opening"):
+        assert via[name].default == used[name].default and via[name].advanced
+    assert set(viability_batch._SEG_FIELDS) <= set(via)
+    # the depth settings: off when a manifest leaves them out, "off" standing for null
+    assert via["depth_profile"].kind == "boolean" and via["depth_profile"].default is False
+    att = via["attenuation_correction"]
+    assert att.default == "off" and att.choices == ["off", *viability.ATTENUATION_REFERENCES]
+    assert set(att.choice_labels or {}) == set(att.choices) and "Changes results" in att.help
+
+
+def test_catalog_depth_and_domains_run_settings_are_the_drivers_defaults():
+    import inspect
+
+    from fluorostats import depth_batch, domains, domains_batch
+    from fluorostats.gui.catalog import catalog
+
+    by_id = {a.id: {p.name: p for p in a.params} for a in catalog()}
+    depth = by_id["depth"]
+    for name in ("signal_label", "fit_offset", "fit_r2_threshold", "parametric"):
+        assert depth[name].default == depth_batch.DEFAULTS[name] and name in by_id["depth"]
+    assert "parametric" in depth["parametric"].label
+    dom = by_id["domains"]
+    for name in ("downsample_xy", "large_diameter_um", "figures"):
+        assert dom[name].default == domains_batch.DEFAULTS[name]
+    smooth = inspect.signature(domains.segment_domains).parameters["smooth_sigma_um"].default
+    assert dom["smooth_sigma_um"].default == list(smooth) and dom["smooth_sigma_um"].count == 3
+
+
+@pytest.mark.parametrize("kind", ["quant2d", "quant3d"])
+def test_catalog_object_count_settings_come_from_the_cli(kind):
+    from fluorostats.gui.catalog import catalog, click_defaults
+    from fluorostats.gui.jobs import option_args
+
+    params = {p.name: p for a in catalog() if a.id == kind for p in a.params}
+    count, split = params["count_objects"], params["split_min_distance_um"]
+    assert count.kind == "boolean" and count.default is False and not count.advanced
+    assert split.kind == "number" and split.default == click_defaults(kind)["split_min_distance_um"]
+    assert (split.min, split.max, split.step, split.unit) == (0.0, 30.0, 0.5, "µm")
+    assert option_args(kind, {"count_objects": True, "split_min_distance_um": 6.0}) == [
+        "--count-objects",
+        "--split-min-distance-um",
+        "6.0",
+    ]
 
 
 def test_spa_serves_built_interface_and_not_built_page(env, tmp_path):

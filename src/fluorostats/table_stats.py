@@ -1,0 +1,336 @@
+"""Statistics on any per-sample results table (`fluorostats stats`).
+
+A results table has one row per biological replicate (a stack, a file), a column
+naming each row's group and numeric metric columns: a run's ``per_file.csv``,
+``domains_per_stack.csv``, ``auc_per_stack.csv``, ``viability_per_stack.csv`` or any
+CSV of that shape. Every test here is the library's (`stats`, `stats_combine`,
+`depth_contrasts.mann_whitney_contrasts`); this module picks the rows and columns,
+runs the test over every metric and pair of groups, and lays the results out as tidy
+tables, one row per comparison.
+
+The analyses, by name (:data:`ANALYSES`), and the tables they return:
+
+- ``pairs`` — ``pairwise.csv``: two-sided Mann-Whitney U with Cliff's δ for every
+  pair of groups and metric, BH-FDR across that whole grid.
+- ``welch`` — ``welch.csv``: Welch's t-test in the same layout; parametric, so run
+  only when asked for (and labelled so in ``test``).
+- ``stratified`` — ``stratified.csv``: the Mann-Whitney test within each stratum
+  (``strata`` columns), BH-FDR across every stratum, metric and pair; and
+  ``stouffer.csv``: each metric and pair's per-stratum p-values pooled by Stouffer's
+  Z, BH-FDR across those rows.
+- ``srh`` — ``scheirer_ray_hare.csv``: Scheirer-Ray-Hare two-way ANOVA on ranks of
+  the group column and a second ``factor`` column, BH-FDR across metrics and sources.
+- ``bootstrap`` — ``bootstrap_fold_change.csv``: percentile-bootstrap interval of
+  median(group_b) / median(group_a) per pair; ``bootstrap_mean.csv``: of each
+  group's mean.
+
+In the two-group tables ``cliffs_delta`` > 0 means ``group_a`` tends to be larger.
+Pairs follow the order in which the groups first appear in the table.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from itertools import combinations, product
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from . import stats
+from .depth_contrasts import mann_whitney_contrasts
+
+# Columns that identify a row rather than measure it, so a default metric list leaves
+# them out even when they hold numbers (``replicate``).
+ID_COLUMNS = ("file", "condition", "replicate", "group", "stack", "role")
+# The group column when none is named: the first of these the table has (the batch
+# drivers' tables use ``group``, the quant commands' ``per_file.csv`` ``condition``).
+GROUP_COLUMNS = ("group", "condition")
+# Bootstrap intervals are central 95% intervals (the `stats` default).
+CI = 0.95
+
+MANN_WHITNEY_TEST = "Mann-Whitney U, two-sided"
+WELCH_TEST = "Welch t-test, two-sided (parametric, requested)"
+STOUFFER_TEST = (
+    "Stouffer Z of the per-stratum two-sided Mann-Whitney p-values "
+    "(unweighted; two-sided p carry no direction)"
+)
+SRH_TEST = "Scheirer-Ray-Hare two-way ANOVA on ranks (H vs chi-squared)"
+
+TWO_GROUP_COLUMNS = (
+    "metric group_a group_b n_a n_b statistic p q cliffs_delta test correction reason".split()
+)
+
+
+def load_table(path: Path, where: Sequence[str] = ()) -> pd.DataFrame:
+    """The CSV at ``path``, keeping only the rows that match every ``where`` filter
+    (``"COLUMN=VALUE"``, compared as text, e.g. ``"role=primary"``). ValueError for a
+    malformed filter, an unknown column or no row left."""
+    df = pd.read_csv(path)
+    for spec in where:
+        col, sep, value = spec.partition("=")
+        if not sep:
+            raise ValueError(f"--where {spec!r}: write it as COLUMN=VALUE, e.g. role=primary")
+        _require_columns(df, [col], "--where")
+        df = df[df[col].astype(str) == value]
+    if df.empty:
+        matching = f" matching --where {', '.join(where)}" if where else ""
+        raise ValueError(f"{path}: no rows to analyse{matching}")
+    return df
+
+
+def resolve_group(df: pd.DataFrame, group: str | None) -> str:
+    """``group``, checked to be a column; when None, the first of :data:`GROUP_COLUMNS`
+    the table has."""
+    if group is not None:
+        _require_columns(df, [group], "--group")
+        return group
+    for col in GROUP_COLUMNS:
+        if col in df.columns:
+            return col
+    raise ValueError(
+        f"the table has no {' or '.join(GROUP_COLUMNS)} column; name the column that "
+        f"holds each row's group with --group (columns: {', '.join(map(str, df.columns))})"
+    )
+
+
+def split_groups(df: pd.DataFrame, group_col: str) -> tuple[pd.DataFrame, list[str], int]:
+    """``(rows with a group label, the labels as text in order of first appearance,
+    the number of rows left out for having none)``. ValueError with fewer than two
+    groups."""
+    labelled = df[df[group_col].notna()]
+    labelled = labelled.assign(**{group_col: labelled[group_col].astype(str)})
+    groups = list(pd.unique(labelled[group_col]))
+    if len(groups) < 2:
+        raise ValueError(
+            f"group column {group_col!r} has {len(groups)} group(s) "
+            f"({', '.join(groups) or 'none'}); a comparison needs at least 2. "
+            "Name another column with --group."
+        )
+    return labelled, groups, len(df) - len(labelled)
+
+
+def resolve_metrics(df: pd.DataFrame, metrics: Sequence[str], exclude: Sequence[str]) -> list[str]:
+    """``metrics``, checked to be numeric columns; when empty, every numeric column but
+    :data:`ID_COLUMNS` and ``exclude`` (the group, strata and factor columns).
+    True/False columns are not metrics. ValueError naming the numeric columns
+    otherwise."""
+    numeric = [
+        c
+        for c in df.columns
+        if pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])
+    ]
+    if not metrics:
+        found = [c for c in numeric if c not in ID_COLUMNS and c not in exclude]
+        if not found:
+            raise ValueError("the table has no numeric metric column to test")
+        return found
+    _require_columns(df, metrics, "--metric")
+    if bad := [m for m in metrics if m not in numeric]:
+        raise ValueError(
+            f"--metric {', '.join(bad)}: not numeric; numeric columns: {', '.join(numeric)}"
+        )
+    return list(metrics)
+
+
+def _require_columns(df: pd.DataFrame, cols: Sequence[str], option: str) -> None:
+    """ValueError naming ``option`` and the table's columns unless all ``cols`` exist."""
+    if missing := [c for c in cols if c not in df.columns]:
+        raise ValueError(
+            f"{option} {', '.join(missing)}: no such column; the table has "
+            f"{', '.join(map(str, df.columns))}"
+        )
+
+
+@dataclass(frozen=True)
+class Design:
+    """What one `fluorostats stats` run tests: the rows (``df``), the group column and
+    its groups (in order), the metrics, and the options some analyses need."""
+
+    df: pd.DataFrame
+    group: str
+    groups: list[str]
+    metrics: list[str]
+    strata: tuple[str, ...] = ()
+    factor: str | None = None
+    n_boot: int = 5000
+    seed: int = 0
+
+    def values(self, group: str, metric: str) -> np.ndarray:
+        """``metric``'s non-NaN values in ``group``."""
+        return self.df.loc[self.df[self.group] == group, metric].dropna().to_numpy(float)
+
+    def pairs(self) -> list[tuple[str, str]]:
+        """Every pair of groups, in order of first appearance."""
+        return list(combinations(self.groups, 2))
+
+
+def _with_bh(rows: list[dict], across: str) -> list[dict]:
+    """``rows`` with BH ``q`` across them and the ``correction`` naming the family
+    (its size counts the rows with a p-value, which `stats.bh_fdr` corrects)."""
+    qs = stats.bh_fdr([r["p"] for r in rows])
+    n_tested = sum(r["p"] == r["p"] for r in rows)
+    correction = f"Benjamini-Hochberg FDR across {n_tested} {across}"
+    return [{**r, "q": float(q), "correction": correction} for r, q in zip(rows, qs)]
+
+
+def pairwise(d: Design) -> dict[str, pd.DataFrame]:
+    """``pairwise.csv``: `mann_whitney_contrasts` over every metric and pair of groups,
+    one BH family."""
+    entries = [
+        (m, "", {a: list(d.values(a, m)), b: list(d.values(b, m))})
+        for m, (a, b) in product(d.metrics, d.pairs())
+    ]
+    rows = mann_whitney_contrasts(entries, across="metric x group-pair tests")
+    return {
+        "pairwise.csv": pd.DataFrame([{**r, "statistic": r["U"]} for r in rows])[TWO_GROUP_COLUMNS]
+    }
+
+
+def welch(d: Design) -> dict[str, pd.DataFrame]:
+    """``welch.csv``: `stats.welch_t` over every metric and pair of groups, one BH
+    family, with Cliff's δ beside it."""
+    rows = []
+    for m, (a, b) in product(d.metrics, d.pairs()):
+        va, vb = d.values(a, m), d.values(b, m)
+        r = stats.welch_t(va, vb)
+        rows.append(
+            {
+                "metric": m,
+                "group_a": a,
+                "group_b": b,
+                "n_a": r["n_x"],
+                "n_b": r["n_y"],
+                "statistic": r["t"],
+                "p": r["p"],
+                "cliffs_delta": stats.cliffs_delta(va, vb),
+                "test": WELCH_TEST,
+                "reason": r["reason"],
+            }
+        )
+    return {
+        "welch.csv": pd.DataFrame(_with_bh(rows, "metric x group-pair tests"))[TWO_GROUP_COLUMNS]
+    }
+
+
+def stratified(d: Design) -> dict[str, pd.DataFrame]:
+    """``stratified.csv``: `stats.stratified_mann_whitney` for every pair of groups,
+    BH-FDR across all of its rows; ``stouffer.csv``: `stats.stouffer_combine` of each
+    metric and pair's per-stratum p-values."""
+    strata = list(d.strata)
+    frames = [
+        stats.stratified_mann_whitney(d.df, d.metrics, d.group, a, b, strata).assign(
+            group_a=a, group_b=b
+        )
+        for a, b in d.pairs()
+    ]
+    tab = pd.concat(frames, ignore_index=True).rename(columns={"u": "statistic"})
+    rows = _with_bh(
+        tab.drop(columns=["q", "sig_q05"]).to_dict("records"), "stratum x metric x group-pair tests"
+    )
+    cols = (
+        strata
+        + "metric group_a group_b n_a n_b median_a median_b statistic p q cliffs_delta".split()
+    )
+    out = pd.DataFrame(rows).assign(test=MANN_WHITNEY_TEST)
+    return {
+        "stratified.csv": out[cols + ["test", "correction", "reason"]],
+        "stouffer.csv": _stouffer(out, strata),
+    }
+
+
+def _stouffer(strat: pd.DataFrame, strata: list[str]) -> pd.DataFrame:
+    """Per metric and pair, `stats.stouffer_combine` of the per-stratum p-values."""
+    rows = []
+    for (m, a, b), sub in strat.groupby(["metric", "group_a", "group_b"], sort=False):
+        res = stats.stouffer_combine(sub["p"].to_numpy(float))
+        rows.append(
+            {
+                "metric": m,
+                "group_a": a,
+                "group_b": b,
+                "n_strata": res["n"],
+                "z": res["z"],
+                "p": res["p"],
+                "strata": " x ".join(strata),
+                "test": STOUFFER_TEST,
+            }
+        )
+    cols = "metric group_a group_b n_strata z p q strata test correction".split()
+    return pd.DataFrame(_with_bh(rows, "metric x group-pair tests"))[cols]
+
+
+def scheirer_ray_hare(d: Design) -> dict[str, pd.DataFrame]:
+    """``scheirer_ray_hare.csv``: `stats.scheirer_ray_hare` of each metric on the group
+    and ``factor`` columns, BH-FDR across every metric and source."""
+    assert d.factor is not None  # checked by `check_options`
+    rows = []
+    for m in d.metrics:
+        n = int(d.df[[m, d.group, d.factor]].dropna().shape[0])
+        res = stats.scheirer_ray_hare(d.df, m, d.group, d.factor)
+        rows += [{"metric": m, **r, "n": n, "test": SRH_TEST} for r in res.to_dict("records")]
+    cols = "metric source df H p q n test correction".split()
+    return {"scheirer_ray_hare.csv": pd.DataFrame(_with_bh(rows, "metric x source tests"))[cols]}
+
+
+def bootstrap(d: Design) -> dict[str, pd.DataFrame]:
+    """``bootstrap_fold_change.csv`` (`stats.bootstrap_fold_change_ci` of
+    median(group_b) / median(group_a) per metric and pair) and ``bootstrap_mean.csv``
+    (`stats.bootstrap_mean_ci` per metric and group), each drawn with ``seed``."""
+    fold = []
+    for m, (a, b) in product(d.metrics, d.pairs()):
+        va, vb = d.values(a, m), d.values(b, m)
+        r = stats.bootstrap_fold_change_ci(va, vb, n_boot=d.n_boot, ci=CI, seed=d.seed)
+        fold.append({"metric": m, "group_a": a, "group_b": b, "n_a": va.size, "n_b": vb.size, **r})
+    mean = []
+    for m, g in product(d.metrics, d.groups):
+        v = d.values(g, m)
+        nan = {"mean": np.nan, "ci_low": np.nan, "ci_high": np.nan}
+        r = stats.bootstrap_mean_ci(v, n_boot=d.n_boot, ci=CI, seed=d.seed) if v.size else nan
+        mean.append({"metric": m, "group": g, "n": v.size, **r, "n_boot": d.n_boot})
+    method = {"ci": CI, "seed": d.seed, "method": "percentile bootstrap"}
+    return {
+        "bootstrap_fold_change.csv": pd.DataFrame(fold).assign(**method, agg="median"),
+        "bootstrap_mean.csv": pd.DataFrame(mean).assign(**method),
+    }
+
+
+# The analyses by name (`fluorostats stats --analysis`), each with the files it writes.
+ANALYSES: dict[str, tuple[Callable[[Design], dict[str, pd.DataFrame]], tuple[str, ...]]] = {
+    "pairs": (pairwise, ("pairwise.csv",)),
+    "welch": (welch, ("welch.csv",)),
+    "stratified": (stratified, ("stratified.csv", "stouffer.csv")),
+    "srh": (scheirer_ray_hare, ("scheirer_ray_hare.csv",)),
+    "bootstrap": (bootstrap, ("bootstrap_fold_change.csv", "bootstrap_mean.csv")),
+}
+
+
+def check_options(
+    df: pd.DataFrame, analyses: Sequence[str], strata: Sequence[str], factor: str | None
+) -> None:
+    """ValueError unless each analysis has the columns it needs and no column option
+    is given that no chosen analysis uses."""
+    if "stratified" in analyses and not strata:
+        raise ValueError("--analysis stratified needs --stratum COLUMN (one or more)")
+    if strata and "stratified" not in analyses:
+        raise ValueError("--stratum is used only by --analysis stratified")
+    if "srh" in analyses and factor is None:
+        raise ValueError("--analysis srh needs --factor COLUMN (the second factor)")
+    if factor is not None and "srh" not in analyses:
+        raise ValueError("--factor is used only by --analysis srh")
+    _require_columns(df, list(strata), "--stratum")
+    _require_columns(df, [factor] if factor else [], "--factor")
+
+
+def summary_line(row: dict, keys: Sequence[str] = ()) -> str:
+    """One printed line for a result row: what was compared (the ``keys`` columns,
+    metric, groups, source), then its numbers, then why it was not tested."""
+    what = [f"{k}={row[k]}" for k in keys] + [str(row["metric"])]
+    if "group_a" in row:
+        what.append(f"{row['group_a']} vs {row['group_b']}")
+    what += [str(row[k]) for k in ("group", "source") if k in row]
+    nums = "statistic H z p q cliffs_delta fold_change_median mean ci_low ci_high".split()
+    shown = [f"{k}={row[k]:.4g}" for k in nums if k in row and row[k] == row[k]]
+    note = f" (not tested: {row['reason']})" if row.get("reason") else ""
+    return f"{' '.join(what)}: {', '.join(shown) or 'no value'}{note}"

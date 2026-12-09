@@ -30,6 +30,14 @@ export function waitForApi(page: Page, apiPath: string): Promise<Response> {
 }
 
 /**
+ * What Firefox and WebKit log when a navigation cancels a request still in flight
+ * (the jobs list refreshes every 2 s, so a navigation can always meet one). The app
+ * is same-origin, so WebKit's "access control checks" wording cannot be a real CORS
+ * failure. Chromium logs nothing for these.
+ */
+const CANCELLED_BY_NAVIGATION = [/was interrupted while the page was loading/, /due to access control checks/];
+
+/**
  * Every test fails if its page logged a console error or threw an uncaught
  * exception, unless the message matches one of `expectedConsoleErrors`
  * (set with `test.use({ expectedConsoleErrors: [/403/] })` where an error is the point).
@@ -44,7 +52,8 @@ export const test = base.extend<{ expectedConsoleErrors: RegExp[]; consoleErrors
       });
       page.on("pageerror", (e) => errors.push(e.message));
       await use(errors);
-      const unexpected = errors.filter((e) => !expectedConsoleErrors.some((re) => re.test(e)));
+      const allowed = [...CANCELLED_BY_NAVIGATION, ...expectedConsoleErrors];
+      const unexpected = errors.filter((e) => !allowed.some((re) => re.test(e)));
       expect(unexpected, "console errors").toEqual([]);
     },
     { auto: true },
@@ -85,6 +94,29 @@ export function experimentManifest(): Record<string, unknown> {
     stacks: labels.map((label) => ({ label, path: path.join(dir, name, `${label}.tif`), role: "primary" })),
   });
   return { figures: true, groups: [group("Control", ["c1", "c2"]), group("Treated", ["t1", "t2"])] };
+}
+
+/** Submit a job through the API and wait until it ends; returns how it ended and where it wrote. */
+export async function runJob(data: Record<string, unknown>, timeoutMs = 120_000): Promise<{ id: string; status: string; output_dir: string }> {
+  const api = await apiClient();
+  try {
+    const res = await api.post("/api/jobs", { data });
+    expect(res.status(), await res.text()).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    let job = { id, status: "", output_dir: "" };
+    await expect
+      .poll(
+        async () => {
+          job = (await (await api.get(`/api/jobs/${id}`)).json()) as typeof job;
+          return ["succeeded", "failed", "cancelled", "interrupted"].includes(job.status);
+        },
+        { timeout: timeoutMs },
+      )
+      .toBe(true);
+    return job;
+  } finally {
+    await api.dispose();
+  }
 }
 
 /** Submit the fixture experiment through the API and wait until it ends; returns the job id. */

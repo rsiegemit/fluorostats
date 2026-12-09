@@ -10,7 +10,7 @@ segmentation (2 brings ~2.5 µm pixels close to a ~5 µm z-step).
 
 Usage::
 
-    fluorostats domains manifest.json [--output DIR]
+    fluorostats domains manifest.json [--output DIR] [--workers N]
     # or
     from fluorostats import domains_batch
     domains_batch.run(Path("manifest.json"))
@@ -44,7 +44,8 @@ resolve against the manifest's folder (`manifest.resolve_path`).
 Outputs: ``domains_per_stack.csv``, ``domains_per_domain.csv``,
 ``domains_depth_partition.csv``, ``domains_group_summary.csv`` (mean and SEM of
 primary stacks), ``contrasts.csv`` (two-sided Mann-Whitney on the
-`CONTRAST_METRICS`, BH-FDR across them; header only unless exactly two groups),
+`CONTRAST_METRICS` for every pair of groups, BH-FDR across them, or with more than
+two groups across the metric × pair grid; header only with one group),
 ``figures/`` (when ``figures``) and, last, ``run_config.json`` (its
 ``figure_labels`` maps each figure file stem, `report.safe_name`, to its stack label). Counts and
 densities are per *usable* volume (`domains.segment_domains`), which differs
@@ -61,7 +62,7 @@ from typing import Any
 
 import numpy as np
 
-from . import domains, objects, report, surface
+from . import domains, objects, parallel, report, surface
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import load_volume
 from .manifest import (
@@ -251,28 +252,41 @@ def _weighted(table: dict, col: str) -> float:
     return float(np.average(v[ok], weights=w[ok])) if ok.any() else np.nan
 
 
-def run(manifest_path: Path, output_override: str | None = None, overwrite: bool = False) -> Path:
-    """Analyse every stack in a manifest and write the tables (module docstring)."""
+def run(
+    manifest_path: Path,
+    output_override: str | None = None,
+    overwrite: bool = False,
+    workers: int | str = 1,
+) -> Path:
+    """Analyse every stack in a manifest and write the tables (module docstring).
+
+    ``workers`` stacks are analysed at once (`parallel.resolve_workers`: a count or
+    ``"auto"``); the tables are the same whatever it is."""
     m = load_manifest(Path(manifest_path))
     out = Path(output_override or m["output_dir"])
     owned = [out / n for n in _OUTPUTS]
     report.claim_output_dir(out, "domains", owned, overwrite)
     cfg = {k: m[k] for k in ("channel", "surface", "downsample_xy", "params", "large_diameter_um")}
+    blanks = [blank_level(grp.get("background"), cfg["channel"]) for grp in m["groups"]]
+    jobs = [(grp, st, blank) for grp, blank in zip(m["groups"], blanks) for st in grp["stacks"]]
+    n_workers = parallel.resolve_workers(workers, [st["path"] for _, st, _ in jobs])
+
+    def announce(i: int) -> None:
+        grp, st, _ = jobs[i]
+        report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
+
+    args = [(Path(st["path"]), blank, cfg, m["figures"]) for _, st, blank in jobs]
+    results = parallel.map_stacks(_analyse_for_run, args, n_workers, announce)
     rows, tables, parts, figs = [], [], [], []
     channel_names: list[str] = []
-    for grp in m["groups"]:
-        blank = blank_level(grp.get("background"), cfg["channel"])
-        for st in grp["stacks"]:
-            role = st.get("role", "primary")
-            report.print_stack_line(f"{grp['name']}/{role}", st["label"])
-            res = analyse_stack(Path(st["path"]), blank, cfg)
-            channel_names = channel_names or res["channel_names"]
-            tag = {"group": grp["name"], "stack": st["label"], "role": role}
-            rows.append({**tag, **res["row"]})
-            tables.append((tag, res["table"]))
-            parts.append((tag, res["partition"]))
-            if m["figures"]:
-                figs.append((st["label"], res))
+    for (grp, st, _), res in zip(jobs, results):
+        channel_names = channel_names or res["channel_names"]
+        tag = {"group": grp["name"], "stack": st["label"], "role": st.get("role", "primary")}
+        rows.append({**tag, **res["row"]})
+        tables.append((tag, res["table"]))
+        parts.append((tag, res["partition"]))
+        if m["figures"]:
+            figs.append((st["label"], res))
     report.mark_output_dir(out, "domains")
     _write_rows(out / "domains_per_stack.csv", rows)
     _write_tagged(out / "domains_per_domain.csv", tables)
@@ -290,7 +304,7 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
             write_stack_figures(out / "figures", label, res["volume"], res["seg"])
     report.write_run_config(
         out,
-        {"manifest": Path(manifest_path)},
+        {"manifest": Path(manifest_path), "workers": n_workers},
         nested={
             "resolved": m,
             "files_read": _files_read(m, out),
@@ -303,6 +317,13 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
     )
     print(f"\nOutputs written to {out}/")
     return out
+
+
+def _analyse_for_run(path: Path, blank: float, cfg: dict, arrays: bool) -> dict:
+    """`analyse_stack`, keeping the segmentation and volume only when ``arrays`` (for
+    the figures), so a worker does not send them back for nothing."""
+    res = analyse_stack(path, blank, cfg)
+    return res if arrays else {k: v for k, v in res.items() if k not in ("seg", "volume")}
 
 
 def blank_level(background, channel: int) -> float:
@@ -341,8 +362,8 @@ def _write_tagged(path: Path, items: list[tuple[dict, dict]]) -> None:
 
 
 def contrasts(rows: list[dict], groups: list[str]) -> list[dict]:
-    """Two-group Mann-Whitney on `CONTRAST_METRICS` (NaN dropped), BH-FDR across them
-    (`depth_contrasts.metric_contrasts`)."""
+    """Mann-Whitney on `CONTRAST_METRICS` (NaN dropped) for every pair of groups, BH-FDR
+    across the metric × pair grid (`depth_contrasts.metric_contrasts`)."""
     return metric_contrasts(rows, groups, CONTRAST_METRICS)
 
 
