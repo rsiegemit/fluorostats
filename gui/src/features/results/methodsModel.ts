@@ -11,8 +11,11 @@ import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
 
-/** A number as `fmtNumber` gives it, with the real minus: "−0.079". */
-export const signed = (v: number | null | undefined): string => fmtNumber(v).replace(/^-/, "−");
+/** A number as `fmtNumber` gives it, with the real minus: "−0.079"; a value that rounds to zero has no sign. */
+export function signed(v: number | null | undefined): string {
+  const t = fmtNumber(v);
+  return /^-0(\.0*)?$/.test(t) ? t.slice(1) : t.replace(/^-/, "−");
+}
 
 const col = (t: Table, name: string) => t.columns.indexOf(name);
 const num = (t: Table, r: Scalar[], name: string) => (col(t, name) < 0 ? null : asFinite(r[col(t, name)]));

@@ -49,6 +49,7 @@ describe("agreement", () => {
     expect(estimateText({ value: 0.91, low: 0.82, high: 0.95 })).toBe("0.91 (0.82 to 0.95)");
     expect(estimateText({ value: 0.2, low: null, high: null })).toBe("0.2");
     expect(estimateText({ value: null, low: null, high: null })).toBe("—");
+    expect(estimateText({ value: 0, low: -0.0001, high: 0.0001 })).toBe("0 (0 to 0)");
   });
 
   it("charts CCC per subset with its interval, and says when a subset has too few samples", () => {
