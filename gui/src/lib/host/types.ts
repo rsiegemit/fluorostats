@@ -36,6 +36,8 @@ export interface AppMenu {
   file: MenuEntry[];
   /** File › Open Recent: the datasets, runs and stacks opened lately. */
   recent: RecentGroup[];
+  /** Open Recent's last item, under its own line: Clear Menu. */
+  recentClear?: MenuCommand;
   view: MenuEntry[];
   help: MenuEntry[];
 }

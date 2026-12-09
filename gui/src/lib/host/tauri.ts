@@ -33,13 +33,15 @@ async function submenu(text: string, entries: MenuEntry[], standard: Predefined[
 }
 
 /** File › Open Recent, after Open Stack…: datasets, runs and stacks, each under its dimmed title; or a dimmed line saying there are none yet. */
-async function openRecent(recent: AppMenu["recent"]) {
+async function openRecent(recent: AppMenu["recent"], clear?: AppMenu["recentClear"]) {
   const groups = recent.filter((g) => g.items.length);
   if (!groups.length) return Submenu.new({ text: "Open Recent", items: [await dimmed("recent-none", "No Recent Items")] });
   const parts = await Promise.all(
     groups.map(async (g, i) => [...(i ? [await predefined("Separator")] : []), await dimmed(`recent-${g.title}`, g.title), ...(await Promise.all(g.items.map(entryItem)))]),
   );
-  return Submenu.new({ text: "Open Recent", items: parts.flat() });
+  // the platform's last item, under a line of its own
+  const tail = clear ? [await predefined("Separator"), await entryItem(clear)] : [];
+  return Submenu.new({ text: "Open Recent", items: [...parts.flat(), ...tail] });
 }
 
 async function fileMenu(menu: AppMenu, mac: boolean) {
@@ -48,7 +50,7 @@ async function fileMenu(menu: AppMenu, mac: boolean) {
   const own = await Promise.all(entries.map(entryItem));
   const at = menu.file.findIndex((e) => e !== "separator" && e.id === "openStack") + 1;
   const rest = await Promise.all((mac ? ["CloseWindow"] : ["CloseWindow", "Quit"]).map((i) => predefined(i as Predefined)));
-  const items = at > 0 ? [...own.slice(0, at), await openRecent(menu.recent), ...own.slice(at)] : own;
+  const items = at > 0 ? [...own.slice(0, at), await openRecent(menu.recent, menu.recentClear), ...own.slice(at)] : own;
   return Submenu.new({ text: "File", items: [...items, ...rest] });
 }
 

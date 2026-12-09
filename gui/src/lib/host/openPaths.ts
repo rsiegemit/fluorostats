@@ -11,6 +11,8 @@ import type { FileFormat, Listing } from "@/api/types";
 import { useApp } from "@/app/store";
 import { isBlankName, naturalCompare, rootOf } from "@/features/library/libraryModel";
 import { folderStacks } from "@/features/library/stackModel";
+import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/features/jobs/paletteModel";
+import { safeLocalStorage } from "../storage";
 import { basename, dirname } from "../format";
 import { host } from "./index";
 
@@ -89,7 +91,9 @@ export function useOpenPaths() {
         navigate("/");
       } else if (target.kind === "run") navigate(`/results?path=${encodeURIComponent(target.path)}`);
       else {
-        // a dataset opens at its first stack, not in a second chooser
+        // a dataset opens at its first stack, not in a second chooser; Open Recent lists the dataset, not that stack's condition
+        const storage = safeLocalStorage();
+        writeRecent(storage, withRecent(readRecent(storage, RECENT_DATASETS_KEY), target.path), RECENT_DATASETS_KEY);
         const stack = await firstStackOf(target.path, api.files).catch(() => null);
         if (stack) {
           openStack(stack);
