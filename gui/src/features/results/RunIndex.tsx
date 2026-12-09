@@ -2,6 +2,8 @@ import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } 
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download } from "lucide-react";
 import { api } from "@/api/client";
+import { host } from "@/lib/host";
+import { SaveLink } from "@/lib/host/SaveLink";
 import { keys } from "@/api/hooks";
 import type { Job, Run } from "@/api/types";
 import { Button, Tooltip, usePopoverDismissal } from "@/components";
@@ -113,17 +115,23 @@ export function ExportMenu({ run, path }: { run: Run | null; path: string }) {
       {open && (
         <ExportPanel panel={panel} anchor={anchor} onClose={() => setOpen(false)}>
           {files.map((f) => (
-            <a key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} download={f.name} title={f.name}>
+            <SaveLink key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} filename={f.name} title={f.name}>
               {fileLabel(f.name)}
-            </a>
+            </SaveLink>
           ))}
           <span role="separator" className={s.menuRule} />
-          <a role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} download title="Every table, figure and the record, as one .zip named after the run">
+          <SaveLink role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} filename="" title="Every table, figure and the record, as one .zip named after the run">
             Everything, as a .zip
-          </a>
-          <button type="button" role="menuitem" className={s.menuItem} onClick={() => void copy(path)}>
-            {copied ? "Copied the folder's path" : "Copy the output folder's path"}
-          </button>
+          </SaveLink>
+          {host.revealLabel ? (
+            <button type="button" role="menuitem" className={s.menuItem} onClick={() => void host.reveal(path)}>
+              {host.revealLabel}
+            </button>
+          ) : (
+            <button type="button" role="menuitem" className={s.menuItem} onClick={() => void copy(path)}>
+              {copied ? "Copied the folder's path" : "Copy the output folder's path"}
+            </button>
+          )}
         </ExportPanel>
       )}
     </span>

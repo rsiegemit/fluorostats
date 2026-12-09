@@ -3,6 +3,7 @@ import type { AnalysisId, Manifest } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { useApp, type PendingRun } from "@/app/store";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
+import { recallExperiment, rememberExperiment } from "@/lib/host/session";
 import type { ManifestKind } from "./manifest";
 import { emptyDraft, reducer, type Draft } from "./model";
 
@@ -13,7 +14,8 @@ export interface KindChoice {
   choices: ManifestKind[];
 }
 
-/** What the experiment being set up keeps while another workspace is shown, until the page reloads. */
+/** What the experiment being set up keeps while another workspace is shown, until the page reloads
+    (the desktop app also keeps it across launches: lib/host/session.ts). */
 interface Kept {
   draft: Draft;
   started: boolean;
@@ -49,6 +51,8 @@ function writeKept(next: Kept | null) {
 }
 
 let kept: Kept | null = typeof window === "undefined" ? null : readKept();
+/** Whether the desktop app's kept experiment (from the last launch) has been read. */
+let recalled = false;
 
 /** Start the next Experiment from nothing (tests; closing the window does the same). */
 export const forgetKeptExperiment = () => writeKept(null);
@@ -64,6 +68,10 @@ function exploreTune(stackPath: string | null): PendingRun | null {
 export function useExperimentSetup() {
   const pendingRun = useApp((st) => st.pendingRun);
   const setPendingRun = useApp((st) => st.setPendingRun);
+  if (!recalled) {
+    recalled = true;
+    kept ??= recallExperiment<Kept>();
+  }
 
   const [draft, dispatch] = useReducer(reducer, undefined, () => kept?.draft ?? emptyDraft());
   const [started, setStarted] = useState(kept?.started ?? false);
@@ -76,6 +84,7 @@ export function useExperimentSetup() {
   const [notes, setNotes] = useState<string[]>(kept?.notes ?? []);
   useEffect(() => {
     writeKept({ draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, notes });
+    rememberExperiment({ draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, notes });
   }, [draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, notes]);
   const [loading, setLoading] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);

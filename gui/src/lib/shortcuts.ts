@@ -3,6 +3,7 @@
 // with the views they drive (useViewerKeys, useViewShortcuts, usePaletteShortcuts,
 // usePreviewKey, useExportKey), and each one ignores keys typed into a text field.
 
+import { platformOf } from "./host/browser";
 import { safeLocalStorage } from "./storage";
 
 /** A key as written on a key cap; "mod" is ⌘ on a Mac and Ctrl elsewhere. */
@@ -107,7 +108,7 @@ export const inSingleKeyScope = (target: EventTarget | null) =>
 
 /** Whether this is a Mac, where "mod" is ⌘. */
 export function isMac(platform: string = typeof navigator === "undefined" ? "" : navigator.platform): boolean {
-  return /mac|iphone|ipad/i.test(platform);
+  return platformOf(platform) === "mac";
 }
 
 /** A key as its cap reads on this platform. */

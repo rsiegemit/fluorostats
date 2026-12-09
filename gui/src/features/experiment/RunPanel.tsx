@@ -160,6 +160,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
       <Button
         variant="primary"
         className={s.run}
+        data-command="run"
         disabled={!!ex.blocked || ex.checking}
         loading={ex.submitting}
         onClick={() => void ex.run()}

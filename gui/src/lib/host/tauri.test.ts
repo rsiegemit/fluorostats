@@ -1,0 +1,199 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The Tauri APIs, mocked: each records how the desktop host called it.
+const calls = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  open: vi.fn(),
+  message: vi.fn(),
+  openPath: vi.fn(),
+  openUrl: vi.fn(),
+  reveal: vi.fn(),
+  setTitle: vi.fn(),
+  version: vi.fn(),
+  dragDrop: vi.fn(),
+  unlisten: vi.fn(),
+  menuNew: vi.fn(),
+  submenuNew: vi.fn(),
+  itemNew: vi.fn(),
+  predefinedNew: vi.fn(),
+  setAsAppMenu: vi.fn(),
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: calls.invoke, isTauri: () => false }));
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: calls.version }));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ setTitle: calls.setTitle }) }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: calls.dragDrop }) }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: calls.open, message: calls.message }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openPath: calls.openPath, openUrl: calls.openUrl, revealItemInDir: calls.reveal }));
+vi.mock("@tauri-apps/api/menu", () => ({
+  Menu: { new: calls.menuNew },
+  Submenu: { new: calls.submenuNew },
+  MenuItem: { new: calls.itemNew },
+  PredefinedMenuItem: { new: calls.predefinedNew },
+}));
+
+import { buildMenu, dispositionName, tauriHost } from "./tauri";
+import type { AppMenu } from "./types";
+
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  calls.message.mockResolvedValue(undefined);
+  vi.stubGlobal("fetch", fetchMock);
+  calls.itemNew.mockImplementation(async (o: { text: string }) => ({ kind: "item", text: o.text, o }));
+  calls.predefinedNew.mockImplementation(async (o: { item: unknown }) => ({ kind: "predefined", item: o.item }));
+  calls.submenuNew.mockImplementation(async (o: { text: string; items: unknown[] }) => ({ kind: "submenu", ...o }));
+  calls.menuNew.mockImplementation(async (o: { items: unknown[] }) => ({ ...o, setAsAppMenu: calls.setAsAppMenu }));
+  calls.dragDrop.mockResolvedValue(calls.unlisten);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the desktop host", () => {
+  it("is the desktop, with the platform's word for showing a file", () => {
+    const host = tauriHost();
+    expect(host.desktop).toBe(true);
+    expect(host.revealLabel).toMatch(/^Show in (Finder|Explorer|Files)$/);
+  });
+
+  it("picks folders and files with the system's choosers", async () => {
+    const host = tauriHost();
+    calls.open.mockResolvedValueOnce("/home/me/data");
+    expect(await host.pickFolder({ title: "Open", start: "/home/me" })).toBe("/home/me/data");
+    expect(calls.open).toHaveBeenLastCalledWith({ directory: true, title: "Open", defaultPath: "/home/me" });
+    calls.open.mockResolvedValueOnce(null);
+    expect(await host.pickFolder()).toBeNull();
+
+    calls.open.mockResolvedValueOnce(["/a.oib", "/b.oib"]);
+    const filter = { name: "Stacks", extensions: ["oib"] };
+    expect(await host.pickFiles({ title: "Add", filter, multiple: true })).toEqual(["/a.oib", "/b.oib"]);
+    expect(calls.open).toHaveBeenLastCalledWith({ title: "Add", multiple: true, defaultPath: undefined, filters: [filter] });
+    calls.open.mockResolvedValueOnce("/c.oib");
+    expect(await host.pickFiles({ title: "One", filter, start: "/d" })).toEqual(["/c.oib"]);
+    calls.open.mockResolvedValueOnce(null);
+    expect(await host.pickFiles({ title: "None", filter })).toBeNull();
+  });
+
+  it("saves through the shell's save_file, naming the file in a header", async () => {
+    const host = tauriHost();
+    calls.invoke.mockResolvedValueOnce("/home/me/Fig 1.svg");
+    const svg = { arrayBuffer: async () => new TextEncoder().encode("<svg/>").buffer } as Blob;
+    const saved = await host.saveFile(svg, "Fig 1.svg");
+    expect(saved).toBe("/home/me/Fig 1.svg");
+    const [command, body, options] = calls.invoke.mock.calls[0]!;
+    expect(command).toBe("save_file");
+    expect(new TextDecoder().decode(body as Uint8Array)).toBe("<svg/>");
+    expect(options).toEqual({ headers: { "x-file-name": "Fig%201.svg" } });
+  });
+
+  it("saves a file the engine serves, and says when it cannot be read", async () => {
+    const host = tauriHost();
+    fetchMock.mockResolvedValueOnce(new Response("a,b"));
+    calls.invoke.mockResolvedValueOnce(null);
+    expect(await host.saveUrl("/api/raw?path=t.csv", "t.csv")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith("/api/raw?path=t.csv", { credentials: "same-origin" });
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 404 }));
+    await expect(host.saveUrl("/api/raw?path=gone", "gone.csv")).rejects.toThrow("gone.csv could not be read");
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 404 }));
+    await expect(host.saveUrl("/api/run/zip", "")).rejects.toThrow("The file could not be read");
+  });
+
+  it("names a file the engine names when the interface gives no name", async () => {
+    const host = tauriHost();
+    fetchMock.mockResolvedValueOnce(new Response("zip", { headers: { "content-disposition": 'attachment; filename="Gels run.zip"' } }));
+    calls.invoke.mockResolvedValueOnce("/home/me/Gels run.zip");
+    await host.saveUrl("/api/run/zip?path=r", "");
+    expect(calls.invoke.mock.calls[0]![2]).toEqual({ headers: { "x-file-name": "Gels%20run.zip" } });
+    fetchMock.mockResolvedValueOnce(new Response("zip"));
+    calls.invoke.mockResolvedValueOnce(null);
+    await host.saveUrl("/api/run/zip?path=r", "");
+    expect(calls.invoke.mock.calls[1]![2]).toEqual({ headers: { "x-file-name": "download" } });
+  });
+
+  it("reads file names from Content-Disposition", () => {
+    expect(dispositionName('attachment; filename="a b.zip"')).toBe("a b.zip");
+    expect(dispositionName("attachment; filename=plain.csv")).toBe("plain.csv");
+    expect(dispositionName("attachment; filename*=UTF-8''r%C3%A9sultats.zip; filename=\"x.zip\"")).toBe("résultats.zip");
+    expect(dispositionName("attachment")).toBe("");
+    expect(dispositionName(null)).toBe("");
+  });
+
+  it("opens, reveals and links through the system", async () => {
+    const host = tauriHost();
+    await host.openFile("/r/fig.pdf", "/api/raw?path=/r/fig.pdf");
+    await host.reveal("/r");
+    await host.openExternal("https://example.org");
+    expect(calls.openPath).toHaveBeenCalledWith("/r/fig.pdf");
+    expect(calls.reveal).toHaveBeenCalledWith("/r");
+    expect(calls.openUrl).toHaveBeenCalledWith("https://example.org");
+  });
+
+  it("tells the shell about the window: title, a running analysis, a restart", async () => {
+    const host = tauriHost();
+    host.setTitle("Gels — FluoroStats");
+    host.setBusy(true);
+    host.reconnect();
+    calls.version.mockResolvedValueOnce("0.9.1");
+    expect(await host.version()).toBe("0.9.1");
+    expect(calls.setTitle).toHaveBeenCalledWith("Gels — FluoroStats");
+    expect(calls.invoke).toHaveBeenCalledWith("set_busy", { busy: true });
+    expect(calls.invoke).toHaveBeenCalledWith("restart_engine");
+  });
+
+  it("hands over the paths of files dropped on the window, and stops listening", async () => {
+    const host = tauriHost();
+    const handler = vi.fn();
+    const stop = host.onDrop(handler);
+    const listener = calls.dragDrop.mock.calls[0]![0] as (e: { payload: { type: string; paths?: string[] } }) => void;
+    listener({ payload: { type: "enter", paths: ["/x"] } });
+    listener({ payload: { type: "drop", paths: [] } });
+    listener({ payload: { type: "drop", paths: ["/data/Gels"] } });
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith(["/data/Gels"]);
+    stop();
+    await vi.waitFor(() => expect(calls.unlisten).toHaveBeenCalled());
+  });
+
+  it("keeps remembered state in the engine and alerts natively", async () => {
+    const host = tauriHost();
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ k: "v" })));
+    await host.ready();
+    expect(host.storage()?.getItem("k")).toBe("v");
+    await host.notify("Saved");
+    expect(calls.message).toHaveBeenCalledWith("Saved", { title: "FluoroStats", kind: "info" });
+  });
+});
+
+describe("the menu bar", () => {
+  const run = vi.fn();
+  const menu: AppMenu = {
+    file: [{ id: "openFolder", label: "Open Folder…", accelerator: "CmdOrCtrl+O", run }],
+    view: ["separator"],
+    help: [{ id: "shortcuts", label: "Keyboard Shortcuts", run }],
+  };
+
+  it("puts the app's menus between the platform's App, Edit and Window menus on a Mac", async () => {
+    const m = (await buildMenu(menu, "mac")) as unknown as { items: { text: string; items: { kind: string; text?: string; item?: unknown }[] }[] };
+    expect(m.items.map((i) => i.text)).toEqual(["FluoroStats", "File", "Edit", "View", "Window", "Help"]);
+    const [app, file, edit] = m.items;
+    expect(app!.items.map((i) => i.item)).toContain("Quit");
+    expect(file!.items[0]).toMatchObject({ kind: "item", text: "Open Folder…" });
+    expect(file!.items.map((i) => i.item)).toContain("CloseWindow");
+    expect(edit!.items.map((i) => i.item)).toEqual(["Undo", "Redo", "Separator", "Cut", "Copy", "Paste", "SelectAll"]);
+    const opts = calls.itemNew.mock.calls[0]![0] as { id: string; accelerator: string; action: () => void };
+    expect(opts).toMatchObject({ id: "openFolder", accelerator: "CmdOrCtrl+O" });
+    opts.action();
+    expect(run).toHaveBeenCalled();
+  });
+
+  it("has no App menu elsewhere, and Quit sits in File", async () => {
+    const m = (await buildMenu(menu, "windows")) as unknown as { items: { text: string; items: { item?: unknown }[] }[] };
+    expect(m.items.map((i) => i.text)).toEqual(["File", "Edit", "View", "Window", "Help"]);
+    expect(m.items[0]!.items.map((i) => i.item)).toContain("Quit");
+  });
+
+  it("is set as the app's menu", async () => {
+    await tauriHost().setMenu(menu);
+    expect(calls.setAsAppMenu).toHaveBeenCalled();
+  });
+});

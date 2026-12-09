@@ -44,5 +44,5 @@ export async function savePanePng(root: HTMLElement, pane: Pane, filename: strin
   ctx.textBaseline = "bottom";
   ctx.fillText(bar.label, x + bar.px / 2, y - Math.round(font * 0.3));
 
-  downloadBlob(await toBlob(out), filename);
+  await downloadBlob(await toBlob(out), filename);
 }

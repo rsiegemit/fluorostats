@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { typingIn } from "./shortcuts";
-import { useModKey } from "./useModKey";
+import { modKey, useModKey } from "./useModKey";
 
 const press = (target: EventTarget, init: KeyboardEventInit) => {
   const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
@@ -9,12 +9,24 @@ const press = (target: EventTarget, init: KeyboardEventInit) => {
   return e;
 };
 
+describe("modKey", () => {
+  it("is ⌘ alone on a Mac, where Ctrl+letter edits text, and Ctrl alone elsewhere", () => {
+    expect(modKey({ metaKey: true, ctrlKey: false }, true)).toBe(true);
+    expect(modKey({ metaKey: false, ctrlKey: true }, true)).toBe(false);
+    expect(modKey({ metaKey: true, ctrlKey: true }, true)).toBe(false);
+    expect(modKey({ metaKey: false, ctrlKey: true }, false)).toBe(true);
+    expect(modKey({ metaKey: true, ctrlKey: false }, false)).toBe(false);
+  });
+});
+
 describe("⌘ / Ctrl shortcuts (⌘O library, ⌘E export)", () => {
-  it("run with ⌘ or Ctrl and the letter, and keep the browser's own action from running", () => {
+  it("run with the platform's command key and the letter, and keep the browser's own action from running", () => {
+    // jsdom names no platform: not a Mac, so Ctrl
     const action = vi.fn();
     renderHook(() => useModKey("e", action));
-    expect(press(document.body, { key: "e", metaKey: true }).defaultPrevented).toBe(true);
+    expect(press(document.body, { key: "e", ctrlKey: true }).defaultPrevented).toBe(true);
     press(document.body, { key: "E", ctrlKey: true });
+    press(document.body, { key: "e", metaKey: true });
     expect(action).toHaveBeenCalledTimes(2);
   });
 

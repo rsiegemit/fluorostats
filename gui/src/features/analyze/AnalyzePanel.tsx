@@ -103,7 +103,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
       <div className={s.foot}>
         <RunCost kind={id} />
         <Tooltip content="These settings, on every stack of the experiment: choose its conditions next, then run" placement="top">
-          <Button variant="primary" onClick={runOnExperiment} className={s.run}>
+          <Button variant="primary" onClick={runOnExperiment} className={s.run} data-command="run">
             Set up the experiment
           </Button>
         </Tooltip>

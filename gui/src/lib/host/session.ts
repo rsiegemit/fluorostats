@@ -1,0 +1,91 @@
+// The desktop app reopens where it was left: the screen, the open stack or folder, the
+// analysis tuned in Explore and the experiment being set up. A browser tab starts afresh,
+// as a web page does (each launch of `fluorostats gui` is a new address).
+
+import { useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useApp } from "@/app/store";
+import { useAnalyze } from "@/features/analyze/analyzeStore";
+import { newId, type Draft } from "@/features/experiment/model";
+import { host } from "./index";
+
+export const SESSION_KEY = "fluorostats.session.v1";
+
+export interface Session {
+  route?: string;
+  stackPath?: string | null;
+  folderPath?: string | null;
+  analyze?: Pick<ReturnType<typeof useAnalyze.getState>, "analysis" | "values" | "blanks">;
+  /** The experiment being set up, as useExperimentSetup keeps it. */
+  experiment?: { draft: Draft } & Record<string, unknown>;
+}
+
+export function readSession(storage: Pick<Storage, "getItem"> | undefined): Session {
+  try {
+    const value: unknown = JSON.parse(storage?.getItem(SESSION_KEY) ?? "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Session) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeSession(storage: Pick<Storage, "getItem" | "setItem"> | undefined, patch: Session): void {
+  storage?.setItem(SESSION_KEY, JSON.stringify({ ...readSession(storage), ...patch }));
+}
+
+/** `draft` with fresh condition and stack ids, so ids made from now on cannot repeat a restored one. */
+export function freshIds(draft: Draft): Draft {
+  const ids = new Map(draft.conditions.map((c) => [c.id, newId("c")]));
+  return {
+    ...draft,
+    control: draft.control ? (ids.get(draft.control) ?? null) : null,
+    conditions: draft.conditions.map((c) => ({ ...c, id: ids.get(c.id)!, stacks: c.stacks.map((st) => ({ ...st, id: newId("s") })) })),
+  };
+}
+
+/** The experiment kept from the last launch (desktop app only), with fresh ids. */
+export function recallExperiment<T extends { draft: Draft }>(storage: Pick<Storage, "getItem"> | undefined = host.desktop ? host.storage() : undefined): T | null {
+  const kept = readSession(storage).experiment;
+  return kept?.draft && Array.isArray(kept.draft.conditions) ? ({ ...kept, draft: freshIds(kept.draft) } as unknown as T) : null;
+}
+
+export function rememberExperiment<T extends { draft: Draft }>(kept: T, storage: Pick<Storage, "getItem" | "setItem"> | undefined = host.desktop ? host.storage() : undefined): void {
+  writeSession(storage, { experiment: kept as unknown as Session["experiment"] });
+}
+
+/** Restore the last session once, then keep it up to date (desktop app only). */
+export function useSession(): void {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const restored = useRef(false);
+
+  useEffect(() => {
+    const storage = host.desktop ? host.storage() : undefined;
+    if (!storage || restored.current) return;
+    restored.current = true;
+    const s = readSession(storage);
+    if (s.stackPath) useApp.getState().openStack(s.stackPath);
+    if (s.folderPath) useApp.getState().setFolderPath(s.folderPath);
+    if (s.analyze) useAnalyze.setState(s.analyze);
+    if (s.route && s.route !== "/") navigate(s.route, { replace: true });
+  }, [navigate]);
+
+  useEffect(() => {
+    const storage = host.desktop ? host.storage() : undefined;
+    if (!storage) return;
+    const stopApp = useApp.subscribe((st, was) => {
+      // the store changes with every pointer move; only the open stack and folder are kept
+      if (st.stackPath !== was.stackPath || st.folderPath !== was.folderPath) writeSession(storage, { stackPath: st.stackPath, folderPath: st.folderPath });
+    });
+    const stopAnalyze = useAnalyze.subscribe((st) => writeSession(storage, { analyze: { analysis: st.analysis, values: st.values, blanks: st.blanks } }));
+    return () => {
+      stopApp();
+      stopAnalyze();
+    };
+  }, []);
+
+  useEffect(() => {
+    const storage = host.desktop ? host.storage() : undefined;
+    if (storage && restored.current) writeSession(storage, { route: `${location.pathname}${location.search}` });
+  }, [location.pathname, location.search]);
+}

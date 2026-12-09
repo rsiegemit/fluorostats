@@ -114,9 +114,9 @@ export function composeSvg(parts: { svg: SVGSVGElement; label: string }[]): Char
   return { markup, width, height };
 }
 
-/** Download the chart (or a composed set) as an SVG file. */
-export function saveSvg(src: SVGSVGElement | ChartSource, title: string): void {
-  downloadBlob(new Blob([asSource(src).markup], { type: "image/svg+xml" }), `${chartFileName(title)}.svg`);
+/** Save the chart (or a composed set) as an SVG file. */
+export function saveSvg(src: SVGSVGElement | ChartSource, title: string): Promise<void> {
+  return downloadBlob(new Blob([asSource(src).markup], { type: "image/svg+xml" }), `${chartFileName(title)}.svg`);
 }
 
 /** Download the chart (or a composed set) as a PNG at `scale` times its on-screen size (sharp when printed or zoomed). */
@@ -138,5 +138,5 @@ export async function savePng(src: SVGSVGElement | ChartSource, title: string, s
   ctx.drawImage(image, 0, 0, width, height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("the image could not be made");
-  downloadBlob(blob, `${chartFileName(title)}.png`);
+  await downloadBlob(blob, `${chartFileName(title)}.png`);
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { host } from "./host";
 
 /** How long "Copied" (or "Could not copy") stays before the words return. */
 const COPIED_MS = 1600;
@@ -10,7 +11,7 @@ export function useCopy() {
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const copy = useCallback(async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await host.copyText(text);
       setState("copied");
     } catch {
       setState("failed");

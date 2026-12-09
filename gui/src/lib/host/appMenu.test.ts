@@ -1,0 +1,82 @@
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { useModKey } from "../useModKey";
+import { accelerator, appMenu, pressShortcut, runCommand } from "./appMenu";
+import type { MenuCommand } from "./types";
+
+describe("accelerator", () => {
+  it("carries ⌘/Ctrl shortcuts into the menu, and not sequences or single keys", () => {
+    expect(accelerator("palette")).toBe("CmdOrCtrl+K");
+    expect(accelerator("openFolder")).toBe("CmdOrCtrl+O");
+    expect(accelerator("goExplore")).toBeUndefined();
+    expect(accelerator("viewSlice")).toBeUndefined();
+  });
+});
+
+describe("pressShortcut", () => {
+  it("presses ⌘ on a Mac and Ctrl elsewhere, so the shortcut's own handler runs", () => {
+    const seen: KeyboardEvent[] = [];
+    const target = new EventTarget();
+    target.addEventListener("keydown", (e) => seen.push(e as KeyboardEvent));
+    pressShortcut("palette", true, target);
+    pressShortcut("palette", false, target);
+    pressShortcut("shortcuts", true, target);
+    expect(seen.map((e) => [e.key, e.metaKey, e.ctrlKey])).toEqual([
+      ["k", true, false],
+      ["k", false, true],
+      ["?", false, false],
+    ]);
+  });
+
+  it("reaches the handlers of lib/useModKey", () => {
+    const action = vi.fn();
+    renderHook(() => useModKey("e", action));
+    pressShortcut("exportRun");
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("appMenu", () => {
+  const actions = { go: vi.fn(), pickFolder: vi.fn(), pickStack: vi.fn(), showLibrary: vi.fn(), run: vi.fn(), press: vi.fn() };
+  const menu = appMenu(actions);
+  const all = [...menu.file, ...menu.view, ...menu.help].filter((e): e is MenuCommand => e !== "separator");
+  const byId = (id: string) => all.find((c) => c.id === id)!;
+
+  it("maps each command to its action with ⌘ accelerators", () => {
+    expect(all.map((c) => [c.id, c.accelerator])).toEqual([
+      ["openFolder", "CmdOrCtrl+O"],
+      ["openStack", "CmdOrCtrl+Shift+O"],
+      ["run", "CmdOrCtrl+R"],
+      ["exportRun", "CmdOrCtrl+E"],
+      ["goExplore", "CmdOrCtrl+1"],
+      ["goExperiment", "CmdOrCtrl+2"],
+      ["goResults", "CmdOrCtrl+3"],
+      ["palette", "CmdOrCtrl+K"],
+      ["library", "CmdOrCtrl+L"],
+      ["shortcuts", undefined],
+    ]);
+    all.forEach((c) => c.run());
+    expect(actions.go.mock.calls).toEqual([["/"], ["/experiment"], ["/results"]]);
+    expect(actions.press.mock.calls).toEqual([["exportRun"], ["palette"], ["shortcuts"]]);
+    for (const f of [actions.pickFolder, actions.pickStack, actions.showLibrary, actions.run]) expect(f).toHaveBeenCalledTimes(1);
+    expect(byId("openFolder").label).toBe("Open Folder…");
+  });
+});
+
+describe("runCommand", () => {
+  it("presses the screen's enabled run button, else goes to Experiment", () => {
+    const root = document.createElement("div");
+    const go = vi.fn();
+    runCommand(go, root);
+    expect(go).toHaveBeenCalledWith("/experiment");
+    root.innerHTML = '<button data-command="run" disabled></button>';
+    runCommand(go, root);
+    expect(go).toHaveBeenCalledTimes(2);
+    const click = vi.fn();
+    root.innerHTML = '<button data-command="run"></button>';
+    root.querySelector("button")!.addEventListener("click", click);
+    runCommand(go, root);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(go).toHaveBeenCalledTimes(2);
+  });
+});

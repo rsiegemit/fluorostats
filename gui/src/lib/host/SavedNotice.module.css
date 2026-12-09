@@ -1,0 +1,67 @@
+/* Bottom left, clear of the run toasts on the right and the panels' bottom actions. */
+.region {
+  position: fixed;
+  left: var(--space-4);
+  bottom: calc(var(--space-4) + 56px);
+  z-index: var(--z-toast);
+  pointer-events: none;
+}
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 460px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--raise);
+  box-shadow: var(--e3);
+  pointer-events: auto;
+  animation: enter var(--dur-slow) var(--ease-out);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.icon {
+  flex: none;
+  color: var(--ink-2);
+}
+.line {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.action,
+.close {
+  flex: none;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+  color: var(--ink-2);
+}
+.action:hover,
+.close:hover {
+  background: var(--line);
+}
+.action:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

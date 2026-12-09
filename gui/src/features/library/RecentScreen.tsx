@@ -14,6 +14,7 @@ import { isBlankName } from "./libraryModel";
 import { contentsText, folderStacks } from "./stackModel";
 import { recentCards, type RecentCard } from "./recentModel";
 import { RecentRuns } from "@/features/results/RecentRuns";
+import { host } from "@/lib/host";
 import s from "./RecentScreen.module.css";
 
 const STACKS_SHOWN = 6;
@@ -98,6 +99,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
           Open a folder…
         </Button>
       </Tooltip>
+      {host.desktop && <p className={s.dropHint}>Or drop a dataset folder or a stack anywhere on this window.</p>}
       {cards.length === 0 && stacks.length === 0 && <RootCards onBrowse={onBrowse} />}
       {cards.length > 0 && (
         <ul className={s.cards} aria-label="Folders">
