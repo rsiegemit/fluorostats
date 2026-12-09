@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Download } from "lucide-react";
+import { ChevronDown, Download, TriangleAlert } from "lucide-react";
 import { api } from "@/api/client";
 import { host } from "@/lib/host";
 import { SaveLink } from "@/lib/host/SaveLink";
@@ -17,7 +17,7 @@ import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import { land } from "@/lib/focusRescue";
-import { conditionOrder, stackNotes, stackPaths } from "./board/runFacts";
+import { conditionOrder, stackPaths, stackWarnings } from "./board/runFacts";
 import { fileLabel } from "./columnNames";
 import s from "./RunView.module.css";
 
@@ -68,7 +68,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // one fact per line, so a narrow rail never leaves a separator dangling at a line end
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   const facts = [gist, runSize(run), status, timing].filter((f): f is string => !!f);
-  const notes = job ? stackNotes(job) : [];
+  const notes = job ? stackWarnings(job) : [];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.
@@ -89,9 +89,14 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
         ))}
       </p>
       {notes.map((n) => (
-        <p key={n} className={s.stackNote}>
-          {n}
-        </p>
+        // one line that warns; the stacks it names behind a disclosure
+        <details key={n.summary} className={s.stackNote}>
+          <summary>
+            <TriangleAlert size={12} strokeWidth={1.75} className={s.warnGlyph} aria-hidden="true" />
+            {n.summary}
+          </summary>
+          <p>{n.detail}</p>
+        </details>
       ))}
       {job && isActive(job.status) && (
         <Button variant="secondary" size="sm" loading={cancelling} onClick={() => void cancel()} className={s.cancel}>

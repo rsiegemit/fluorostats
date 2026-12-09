@@ -241,8 +241,23 @@
   }
 }
 /* what the run counted or left out beyond its manifest: said where the run is named */
+/* A one-line warning under the run's facts; the stacks it names open below it. */
 .stackNote {
-  color: var(--ink);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+}
+.stackNote summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: default;
+}
+.stackNote p {
+  margin-top: var(--space-1);
+  padding-left: var(--space-4);
+}
+.warnGlyph {
+  flex: none;
+  color: var(--warn);
 }

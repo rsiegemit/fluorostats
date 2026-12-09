@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { stripGroups } from "../summaryModel";
-import { conditionOrder, controlColor, controlOf, stackNotes, stackPaths } from "./runFacts";
+import { conditionOrder, controlColor, controlOf, stackNotes, stackPaths, stackWarnings } from "./runFacts";
 
 describe("what a run says about the stacks it counted and left out", () => {
   it("names the possible extra fields counted as samples, and the stacks left out", () => {
@@ -10,6 +10,11 @@ describe("what a run says about the stacks it counted and left out", () => {
       "1 stack was left out: ALMA 1.5%/dextran 2_2.",
     ]);
     expect(stackNotes({ flagged: ["A a1"], left_out: ["/x/a.tif", "/x/b.tif"] })).toEqual(["1 sample looked like an extra field but was counted as a sample: A a1.", "2 stacks were left out: x/a, x/b."]);
+    expect(stackWarnings({ flagged: ["A a1", "A a2"], left_out: ["/x/a.tif"] })).toEqual([
+      { summary: "2 possible extra fields counted as samples", detail: "A a1, A a2" },
+      { summary: "1 stack left out", detail: "x/a" },
+    ]);
+    expect(stackWarnings({})).toEqual([]);
     expect(stackNotes({})).toEqual([]);
   });
 });

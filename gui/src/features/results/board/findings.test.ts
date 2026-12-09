@@ -115,7 +115,7 @@ describe("finding sentences", () => {
 describe("the run's caveat", () => {
   it("says once, for the whole run, how far few samples let p fall when no difference is clear", () => {
     const t = (nA: number, nB: number, q: number) => ({ ...test("A", "B", q, 1), nA, nB });
-    expect(runCaveat([t(3, 5, 0.094), t(3, 3, 0.2)])).toBe("No difference in this run is clear (every q ≥ 0.05). With 3–5 samples per condition, no test here can reach p below 0.036 before correction.");
+    expect(runCaveat([t(3, 5, 0.094), t(3, 3, 0.2)])).toBe("No difference in this run is clear (every q ≥ 0.05). The tests compare 3–5 samples per condition, so none can reach p below 0.036 before correction.");
     expect(runCaveat([t(3, 5, 0.01)])).toBeNull(); // a clear result: each panel says so
     expect(runCaveat([t(6, 6, 0.3)])).toBe("No difference in this run is clear (every q ≥ 0.05).");
     expect(runCaveat([])).toBeNull();
