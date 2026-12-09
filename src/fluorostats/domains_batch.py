@@ -101,14 +101,15 @@ _NUMBER_PARAMS = (
 )  # fmt: skip
 _PARAMS = (*_NUMBER_PARAMS, "smooth_sigma_um")
 CONTRAST_METRICS = ("volume_fraction", "density_per_mm3", "median_enrichment")
-_OUTPUTS = (
-    "domains_per_stack.csv",
-    "domains_per_domain.csv",
-    "domains_depth_partition.csv",
-    "domains_group_summary.csv",
-    "contrasts.csv",
-    "run_config.json",
-)
+# Every table a run writes, by what it holds (the GUI reads them by role).
+OUTPUT_FILES = {
+    "per_sample": "domains_per_stack.csv",
+    "per_object": "domains_per_domain.csv",
+    "partition": "domains_depth_partition.csv",
+    "group_summary": "domains_group_summary.csv",
+    "comparisons": "contrasts.csv",
+}
+_OUTPUTS = (*OUTPUT_FILES.values(), report.RUN_RECORD)
 
 
 def load_manifest(path: Path) -> dict:
@@ -289,15 +290,15 @@ def run(
         tables.append((tag, res["table"]))
         parts.append((tag, res["partition"]))
     report.mark_output_dir(out, "domains")
-    _write_rows(out / "domains_per_stack.csv", rows)
-    _write_tagged(out / "domains_per_domain.csv", tables)
-    _write_tagged(out / "domains_depth_partition.csv", parts)
+    _write_rows(out / OUTPUT_FILES["per_sample"], rows)
+    _write_tagged(out / OUTPUT_FILES["per_object"], tables)
+    _write_tagged(out / OUTPUT_FILES["partition"], parts)
     groups = [g["name"] for g in m["groups"]]
     primary = [r for r in rows if r["role"] == "primary"]
     report.write_group_mean_sem_csv(
-        out / "domains_group_summary.csv", primary, groups, ("group", "stack", "role")
+        out / OUTPUT_FILES["group_summary"], primary, groups, ("group", "stack", "role")
     )
-    write_contrasts_csv(out / "contrasts.csv", contrasts(primary, groups))
+    write_contrasts_csv(out / OUTPUT_FILES["comparisons"], contrasts(primary, groups))
     report.write_run_config(
         out,
         {"manifest": Path(manifest_path), "workers": n_workers},

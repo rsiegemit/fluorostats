@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { useCommandCatalog, usePalette, useTable } from "@/api/hooks";
+import { useAnalyses, useCommandCatalog, usePalette, useTable } from "@/api/hooks";
 import type { ChannelInfo, Command, CommandId, Table, Variant } from "@/api/types";
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, settingProblems, valuesToSend, type SettingValues } from "@/components";
+import { pickerLabels } from "@/features/results/columnNames";
+import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
 import { defaultOutput, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rowFilterStart, sharedColumns, tableContext, tableName } from "./commandModel";
 import { FileSetting } from "./FileSetting";
@@ -94,7 +96,8 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const { submit, submitting, error } = useSubmitCommand(onClose);
   const shared = useJoinColumns(cmd, table, values, change);
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
-  const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), ...(shared && { columns: shared }) } : undefined, palette };
+  const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
+  const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, ...(shared && { columns: shared }) } : undefined, palette };
   const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values)];
   const chooseVariant = (id: string) => {
     setVariantId(id);
@@ -104,7 +107,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const run = () =>
     void submit({
       kind: cmd.id,
-      label: jobLabel(cmd, input, variant),
+      label: jobLabel(cmd, input, variant, valuesToSend(params, values), columnLabels),
       input_file: input,
       variant: variantId,
       params: valuesToSend(params, values),

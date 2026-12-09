@@ -121,6 +121,14 @@ __all__ = [
 # Manifest handling
 # ---------------------------------------------------------------------------
 
+# Every table a run writes, by what it holds (the GUI reads them by role).
+OUTPUT_FILES = {
+    "stack_profiles": "depth_profiles_long.csv",
+    "per_sample": "auc_per_stack.csv",
+    "profiles": "group_depth_summary.csv",
+    "comparisons": "contrasts.csv",
+}
+
 # The value of every optional manifest field a manifest leaves out (``output_dir``,
 # "depth_output", apart: it is filled before paths are resolved).
 DEFAULTS: dict[str, Any] = {
@@ -341,11 +349,11 @@ def run(
     aggregates = {g: aggregate_group(ps) for g, ps in per_group_primary.items()}
     report.mark_output_dir(out_dir, "depth")  # only now: a failed run leaves no new folder
 
-    write_profiles_csv(out_dir / "depth_profiles_long.csv", rows)
-    write_auc_csv(out_dir / "auc_per_stack.csv", rows, windows)
-    write_group_summary_csv(out_dir / "group_depth_summary.csv", aggregates)
+    write_profiles_csv(out_dir / OUTPUT_FILES["stack_profiles"], rows)
+    write_auc_csv(out_dir / OUTPUT_FILES["per_sample"], rows, windows)
+    write_group_summary_csv(out_dir / OUTPUT_FILES["profiles"], aggregates)
     tests = contrasts(rows, windows)
-    write_contrasts_csv(out_dir / "contrasts.csv", tests)
+    write_contrasts_csv(out_dir / OUTPUT_FILES["comparisons"], tests)
     _write_figures(rows, aggregates, colors, cfg, m["signal_label"], out_dir)
 
     print_auc_summary(rows, windows, m["parametric"], tests)
@@ -383,7 +391,6 @@ def _files_read(groups: list[dict], out_dir: Path) -> dict:
 def _owned_outputs(out_dir: Path) -> list[Path]:
     """Every file a run writes, which an earlier run may have left: the CSVs, every
     figure name `_write_figures` can write (any window) and ``run_config.json``."""
-    tables = ("depth_profiles_long", "auc_per_stack", "group_depth_summary", "contrasts")
     figs = [
         out_dir / f"{stem}.{ext}"
         for ext in ("png", "pdf")
@@ -392,7 +399,7 @@ def _owned_outputs(out_dir: Path) -> list[Path]:
     for kind in ("normalized", "absolute"):
         figs += out_dir.glob(f"fig_auc_{kind}_*.png")
         figs += out_dir.glob(f"fig_auc_{kind}_*.pdf")
-    return [*(out_dir / f"{t}.csv" for t in tables), *figs, out_dir / "run_config.json"]
+    return [*(out_dir / t for t in OUTPUT_FILES.values()), *figs, out_dir / report.RUN_RECORD]
 
 
 def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):

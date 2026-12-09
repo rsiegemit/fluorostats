@@ -15,7 +15,7 @@ export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format"
   column: string;
 }
 
-export const summarySpec = (tool: AnalysisId): SummarySpec => ANALYSES[tool].summary;
+
 
 const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help, circular: info.circular, missingWhy: info.missingWhy });
 
@@ -60,8 +60,7 @@ export function tickDecimals(ticks: readonly number[], scale = 1): number {
 /** An axis tick in a metric's format at a fixed number of decimals, without its unit (the axis title has it once: `withUnit`). */
 export function formatTick(v: number, format: ValueFormat, decimals: number): string {
   const nf = new Intl.NumberFormat("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-  if (format === "percent") return nf.format(v * 100);
-  return nf.format(v);
+  return nf.format(format === "percent" ? v * 100 : v).replace(/^-/, "−");
 }
 
 /** An axis title with the unit its ticks leave out: "Viability (%)", "Fold change (×)"; unchanged when it already says it. */

@@ -2,7 +2,7 @@ import { Download } from "lucide-react";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import type { AnalysisId, CommandId, CommandOutput, Run, RunFile, Table } from "@/api/types";
-import { useCommandCatalog, useCommandOutputs } from "@/api/hooks";
+import { useAnalyses, useCommandCatalog, useCommandOutputs } from "@/api/hooks";
 import { EmptyState } from "@/components";
 import { PlainTable, WithTable } from "./CommandTables";
 import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
@@ -75,7 +75,7 @@ function StatsSection({ file, title, view, note, tool }: { file: RunFile; title:
 }
 
 function StatsSummary({ run }: { run: Run }) {
-  const tool = tableTool(run.config);
+  const tool = tableTool(run.config, useAnalyses().data);
   const outputs = useCommandCatalog().data?.find((c) => c.id === "stats")?.outputs ?? [];
   const sections = statsSections(outputs, run.files);
   const trendMeans = outputs.filter((o) => o.analysis === "trend")[1];

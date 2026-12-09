@@ -4,7 +4,7 @@
 import { fmtPercent } from "@/lib/format";
 import type { Fact } from "./compare";
 import { minimumP } from "../summaryModel";
-import { SIGNIFICANT, statText } from "./words";
+import { SIGNIFICANT, statText, type TestFamily } from "./words";
 
 export interface CurvePoint {
   n: number;
@@ -41,34 +41,31 @@ export interface PlanCorrection {
   meaning: string;
 }
 
-/** Whether a run's correction column names Benjamini–Hochberg. */
-const correctsBh = (correction: string) => /benjamini|\bBH\b/i.test(correction) && !/^none/i.test(correction);
-
 /**
  * The corrections Plan offers, the run's own first when it corrected: Benjamini–Hochberg
- * across the run's `nTests` tests, which a single simulated pair meets only below
- * α / nTests when no other test differs (its strictest case, stated as such); a single
- * test; or BH across the `nMeasures` measures tested, for this pair only.
+ * across the measure's `family` of tests, which a single simulated pair meets only below
+ * α / n when no other test differs (its strictest case, stated as such); a single test;
+ * or BH across the `nMeasures` measures tested, for this pair only.
  */
-export function planCorrections(nTests: number, correction: string, nMeasures: number): PlanCorrection[] {
+export function planCorrections(family: TestFamily, nMeasures: number): PlanCorrection[] {
   const single: PlanCorrection = { id: "single", label: "None (a single test)", alpha: PLAN_ALPHA, fdr: false, meaning: `p < ${PLAN_ALPHA} in a single test` };
-  const strict = PLAN_ALPHA / nTests;
+  const strict = PLAN_ALPHA / family.n;
+  const among = family.ofRun ? `this run's ${family.n} tests` : `the ${family.n} tests this measure was corrected with`;
   const run: PlanCorrection = {
     id: "run",
-    label: `As in this run (BH, ${nTests} tests)`,
+    label: `As in this run (Benjamini–Hochberg, ${family.n} tests)`,
     alpha: strict,
     fdr: false,
-    meaning: `q < ${PLAN_ALPHA} among this run's ${nTests} tests, taken at its strictest: p < ${statText(strict)}`,
+    meaning: `q < ${PLAN_ALPHA} among ${among}, taken at its strictest: p < ${statText(strict)}`,
   };
   const measures: PlanCorrection = {
     id: "measures",
-    label: `BH across ${nMeasures} measures, this pair`,
+    label: `Benjamini–Hochberg across ${nMeasures} measures, this pair`,
     alpha: PLAN_ALPHA,
     fdr: true,
     meaning: `q < ${PLAN_ALPHA} across the ${nMeasures} measures tested, for this pair alone`,
   };
-  const corrected = nTests > 1 && correctsBh(correction);
-  return [...(corrected ? [run] : []), single, ...(nMeasures > 1 ? [measures] : [])];
+  return [...(family.n > 1 ? [run] : []), single, ...(nMeasures > 1 ? [measures] : [])];
 }
 
 /** The verdict: how many samples per condition give the chosen chance of a clear result. */

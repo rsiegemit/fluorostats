@@ -129,7 +129,7 @@ export const api = {
   /** A stack's small picture: its plane with the most contrast, as Explore draws planes, its longer side at most `maxDim`. */
   thumbUrl: (path: string, channel: number, maxDim: number) => imageUrl("/stack/thumb", { path, channel, max_dim: maxDim }),
   /** One channel's 8-bit volume; `onProgress` hears the bytes as they arrive. */
-  async volume(path: string, channel: number, maxDim = 256, onProgress?: OnBytes): Promise<VolumeData> {
+  async volume(path: string, channel: number, maxDim?: number, onProgress?: OnBytes): Promise<VolumeData> {
     const res = await fetch(`/api/stack/volume?${q({ path, channel, max_dim: maxDim })}`, { credentials: "same-origin" });
     if (!res.ok) return fail(res);
     const shape = res.headers.get("X-Shape")!.split(",").map(Number) as [number, number, number];
@@ -168,7 +168,8 @@ export const api = {
   jobEvents: (id: string) => new EventSource(`/api/jobs/${id}/events`, { withCredentials: true }),
 
   run: (path: string) => get<Run>("/run", { path }),
-  table: (path: string, maxRows = 5000) => get<Table>("/run/table", { path, max_rows: maxRows }),
+  /** A run table, its rows capped at `maxRows` (default: the server's cap). */
+  table: (path: string, maxRows?: number) => get<Table>("/run/table", { path, max_rows: maxRows }),
   rawUrl: (path: string, download = false) => imageUrl("/raw", { path, download }),
   /** Every file of a run folder as one .zip download. */
   runZipUrl: (path: string) => imageUrl("/run/zip", { path }),

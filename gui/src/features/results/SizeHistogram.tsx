@@ -6,9 +6,11 @@ import { ChartActions } from "./ChartFrame";
 import { binCounts, binEdges, histogramCount, type SizeGroup } from "./domainsModel";
 import s from "./charts.module.css";
 import x from "./extras.module.css";
+import { GRID, frame } from "./chartMargins";
 
 const ROW_H = 72;
-const M = { top: 18, right: 16, bottom: 34, left: 150 };
+// room above the bars for the size threshold's label
+const M = frame(150, { top: 5 * GRID });
 
 const median = (vs: readonly number[]) => {
   if (!vs.length) return null;

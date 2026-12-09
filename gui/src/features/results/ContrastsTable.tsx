@@ -1,5 +1,6 @@
 import { SIGNIFICANT, deltaText, statText } from "./board/words";
 import { contrastLabel, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
+import { correctionText } from "./columnNames";
 import s from "./ContrastsTable.module.css";
 
 /** p or q to two significant figures, "< 0.001" below that. */
@@ -126,7 +127,7 @@ function ColumnNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) {
       <div>
         <dt>q</dt>
         <dd>
-          p adjusted because several {pairs ? "measures and pairs" : "measures"} were tested at once{first.correction ? ` (${first.correction})` : ""}.
+          p adjusted because several {pairs ? "measures and pairs" : "measures"} were tested at once{first.correction ? ` (${correctionText(first.correction)})` : ""}.
           Use q, not p, to decide what to call significant.
         </dd>
       </div>

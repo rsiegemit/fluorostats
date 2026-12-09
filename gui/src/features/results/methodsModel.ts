@@ -5,10 +5,17 @@
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
 import { asFinite, fmtNumber } from "@/lib/format";
-import { metricInfo } from "@/lib/metrics";
+import { inProse, metricInfo } from "@/lib/metrics";
+import { deltaText, isClear, qText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
+
+/** A number as `fmtNumber` gives it, with the real minus: "−0.079"; a value that rounds to zero has no sign. */
+export function signed(v: number | null | undefined): string {
+  const t = fmtNumber(v);
+  return /^-0(\.0*)?$/.test(t) ? t.slice(1) : t.replace(/^-/, "−");
+}
 
 const col = (t: Table, name: string) => t.columns.indexOf(name);
 const num = (t: Table, r: Scalar[], name: string) => (col(t, name) < 0 ? null : asFinite(r[col(t, name)]));
@@ -41,6 +48,21 @@ export interface Agreement {
   spearman: number | null;
 }
 
+/**
+ * Agreement's answer in words, for every sample together: the bias, called clear only when its
+ * 95% interval leaves out 0, and the range the limits of agreement give one sample's difference.
+ * `a` and `b` are the two methods' names; every number is agreement.csv's own.
+ */
+export function agreementVerdict(all: Agreement | undefined, a: string, b: string): string {
+  if (!all || all.bias.value === null) return "Too few samples to measure how the two methods agree.";
+  const { value, low, high } = all.bias;
+  const ci = low !== null && high !== null ? `, 95% CI ${signed(low)} to ${signed(high)}` : "";
+  const clear = low !== null && high !== null && (low > 0 || high < 0);
+  const bias = clear ? `${a} reads ${value > 0 ? "higher" : "lower"} than ${b} on average (bias ${signed(value)}${ci}).` : `No clear bias between ${inProse(a)} and ${inProse(b)} (bias ${signed(value)}${ci}).`;
+  const limits = all.lower.value !== null && all.upper.value !== null ? ` One sample's two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)} (95% limits of agreement, n = ${all.n ?? "—"}).` : "";
+  return `${bias}${limits}`;
+}
+
 export function agreementRows(t: Table): Agreement[] {
   return t.rows.map((r) => ({
     subset: str(t, r, "subset"),
@@ -62,8 +84,8 @@ export function biasRows(rows: readonly Agreement[]): DotRow[] {
   return rows.map((r) => {
     const { value } = r.bias;
     const [low, high] = [r.lower.value, r.upper.value];
-    const limits = low !== null && high !== null ? `limits ${fmtNumber(low)} to ${fmtNumber(high)}` : "too few samples for limits";
-    return { key: `bias-${r.subset}`, label: r.subset, value, low, high, note: value === null ? "too few samples" : `bias ${fmtNumber(value)}, ${limits}` };
+    const limits = low !== null && high !== null ? `limits ${signed(low)} to ${signed(high)}` : "too few samples for limits";
+    return { key: `bias-${r.subset}`, label: r.subset, value, low, high, note: value === null ? "too few samples" : `bias ${signed(value)}, ${limits}` };
   });
 }
 
@@ -75,7 +97,7 @@ export function correlationRows(rows: readonly Agreement[]): DotRow[] {
       label: r.subset,
       sub,
       value,
-      note: value === null ? "too few samples" : fmtNumber(value),
+      note: value === null ? "too few samples" : signed(value),
     })),
   );
 }
@@ -83,8 +105,8 @@ export function correlationRows(rows: readonly Agreement[]): DotRow[] {
 /** "0.12 (0.03 to 0.21)": an estimate and its interval in words. */
 export function estimateText(e: Estimate): string {
   if (e.value === null) return "—";
-  const ci = e.low !== null && e.high !== null ? ` (${fmtNumber(e.low)} to ${fmtNumber(e.high)})` : "";
-  return `${fmtNumber(e.value)}${ci}`;
+  const ci = e.low !== null && e.high !== null ? ` (${signed(e.low)} to ${signed(e.high)})` : "";
+  return `${signed(e.value)}${ci}`;
 }
 
 /** agreement_points.csv as one scatter group per subset: x the mean of the two methods, y their difference. */
@@ -129,7 +151,7 @@ export function scoreRows(t: Table): DotRow[] {
   if (!r) return [];
   return SCORES.map((s) => {
     const value = num(t, r, s.column);
-    return { key: s.column, label: s.label, value, note: value === null ? "not measured" : fmtNumber(value) };
+    return { key: s.column, label: s.label, value, note: value === null ? "not measured" : signed(value) };
   });
 }
 
@@ -144,7 +166,7 @@ export function apRows(t: Table): DotRow[] {
   return t.rows.map((r, i) => {
     const iou = num(t, r, "iou_threshold");
     const value = num(t, r, "ap");
-    return { key: `ap-${i}`, label: `IoU ${iou === null ? "—" : iou.toFixed(2)}`, value, note: value === null ? "—" : fmtNumber(value) };
+    return { key: `ap-${i}`, label: `IoU ${iou === null ? "—" : iou.toFixed(2)}`, value, note: value === null ? "—" : signed(value) };
   });
 }
 
@@ -180,9 +202,23 @@ export function trends(t: Table): Trend[] {
 /** "ρ 0.91, p 0.0001; J 120 (z 3.2), p 0.001; n 20" for a trend. */
 export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";
-  const rho = `Spearman ρ ${fmtNumber(tr.rho)}, p ${fmtP(tr.rhoP)}`;
-  const jt = `Jonckheere-Terpstra J ${fmtNumber(tr.j)} (z ${fmtNumber(tr.z)}), p ${fmtP(tr.jtP)}`;
+  const rho = `Spearman ρ ${signed(tr.rho)}, p ${fmtP(tr.rhoP)}`;
+  const jt = `Jonckheere-Terpstra J ${signed(tr.j)} (z ${signed(tr.z)}), p ${fmtP(tr.jtP)}`;
   return `${rho}; ${jt}; n ${tr.n ?? "—"}`;
+}
+
+/**
+ * A trend's answer in one line: whether `label` rises or falls along the order, called clear
+ * only when the ordered-trend test (Jonckheere–Terpstra; Spearman's when it alone ran) has
+ * q < 0.05, its direction that test's sign; the numbers are the table's own.
+ */
+export function trendVerdict(tr: Trend, label: string): string {
+  if (tr.rhoP === null && tr.jtP === null) return `${label}: not tested${tr.reason ? ` (${tr.reason})` : ""}.`;
+  const jt = tr.jtQ !== null;
+  const [q, sign] = jt ? [tr.jtQ, tr.z ?? 0] : [tr.rhoQ, tr.rho ?? 0];
+  const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, Spearman ρ ${deltaText(tr.rho)}, n = ${tr.n ?? "—"}`;
+  if (!isClear(q) || sign === 0) return `No clear trend in ${inProse(label)} along the order (${facts}).`;
+  return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
 /** trend_means.csv: per measure, each group's mean ± SEM in its order. */

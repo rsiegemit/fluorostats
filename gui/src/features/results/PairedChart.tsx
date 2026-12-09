@@ -7,9 +7,10 @@ import { formatTick, tickDecimals, withUnit, type MetricSpec } from "./summaryMo
 import type { PairRow } from "./viabilityModel";
 import s from "./charts.module.css";
 import x from "./extras.module.css";
+import { frame } from "./chartMargins";
 
 const ROW = 22;
-const M = { top: 8, right: 16, bottom: 30, left: 150 };
+const M = frame(150);
 
 /** The marks: a filled circle for the first readout, an open diamond for the second (shape, not colour, tells them apart). */
 const Circle = ({ cx, cy, color }: { cx: number; cy: number; color: string }) => <circle className={s.dot} cx={cx} cy={cy} r={5} style={{ fill: color }} />;

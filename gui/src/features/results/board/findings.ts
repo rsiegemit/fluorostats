@@ -8,7 +8,7 @@
 // clear, with its q.
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { minimumP } from "../summaryModel";
+import { deltaSize, minimumP } from "../summaryModel";
 import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
@@ -101,13 +101,17 @@ export function runCaveat(tests: readonly Contrast[]): string | null {
   const ns = sized.flatMap((t) => [t.nA!, t.nB!]);
   if (ns.length === 0 || Math.min(...ns) >= 5) return head;
   const floor = Math.min(...sized.map((t) => minimumP(t.nA!, t.nB!)));
-  return `${head} With ${rangeText(ns)} samples per condition, no test here can reach p below ${statText(floor)} before correction.`;
+  // the range is the tests' own: a measure with fewer samples was not tested, and says so on its panel
+  return `${head} The tests compare ${rangeText(ns)} samples per condition, so none can reach p below ${statText(floor)} before correction.`;
 }
 
-/** The largest |Cliff's δ| among a measure's tests that ran, for the results list ("|δ| 1.00"); "" when none ran. */
+/** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "largest effect medium"); "" when none ran. */
 export function effectText(tests: readonly Contrast[]): string {
   const deltas = tests.filter((t) => t.q !== null && t.delta !== null).map((t) => Math.abs(t.delta!));
-  return deltas.length ? `|δ| ${Math.max(...deltas).toFixed(2)}` : "";
+  if (!deltas.length) return "";
+  // in words, as the panel explains Cliff's δ: the largest it can be is samples that never overlap
+  const largest = Math.max(...deltas);
+  return largest === 1 ? "samples don't overlap" : `largest effect ${deltaSize(largest)}`;
 }
 
 /** Measures strongest first, by their strongest test (smallest q, then largest |δ|); untested ones after, in their order. */

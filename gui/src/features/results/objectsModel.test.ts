@@ -1,6 +1,7 @@
 import type { Table } from "@/api/types";
 import { objectGroups, objectMeasures, shellColumns, shellSeries } from "./objectsModel";
-import { summarySpec } from "./summaryModel";
+import { summarySpec } from "@/lib/analyses";
+import { TEST_CATALOG } from "@/lib/testCatalog";
 
 describe("objects.csv", () => {
   const objects: Table = {
@@ -54,7 +55,7 @@ describe("rings round a centre", () => {
   });
 
   it("averages each ring's share over a condition's files, ± SEM, one line per condition", () => {
-    const [control, treated] = shellSeries(perFile, summarySpec("quant2d"), ["Control", "Treated"]);
+    const [control, treated] = shellSeries(perFile, summarySpec("quant2d", TEST_CATALOG)!, ["Control", "Treated"]);
     expect(control!.points.map((p) => p.depth)).toEqual([1, 2]);
     expect(control!.points[0]!.mean).toBeCloseTo(0.3);
     expect(control!.points[1]!.sem).toBeCloseTo(0.1);
@@ -64,6 +65,6 @@ describe("rings round a centre", () => {
       { depth: 1, mean: 0.5, sem: null },
       { depth: 2, mean: 0.5, sem: null },
     ]);
-    expect(shellSeries({ ...perFile, columns: ["file", "condition", "a", "b", "n_objects"] }, summarySpec("quant2d"))).toEqual([]);
+    expect(shellSeries({ ...perFile, columns: ["file", "condition", "a", "b", "n_objects"] }, summarySpec("quant2d", TEST_CATALOG)!)).toEqual([]);
   });
 });

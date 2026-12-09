@@ -80,8 +80,8 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, where, overwrite):
         raise click.ClickException(str(e)) from e
     report.mark_output_dir(output_dir, "agreement")
     summary, points = table_agreement.agreement_tables(df, method_a, method_b, by)
-    summary.to_csv(output_dir / "agreement.csv", index=False)
-    points.to_csv(output_dir / "agreement_points.csv", index=False)
+    summary.to_csv(output_dir / AGREEMENT_TABLES[0], index=False)
+    points.to_csv(output_dir / AGREEMENT_TABLES[1], index=False)
     for row in summary.to_dict("records"):
         report.print_stack_line(row["subset"], table_agreement.summary_line(row))
     use_style("house", 1.0)
@@ -211,11 +211,11 @@ def validate_cmd(pred, truth, output_dir, iou, overwrite):
     ap = validate.average_precision(p, t)
     row = {"pred": pred.name, "truth": truth.name, "iou_threshold": iou}
     row |= {"dice": validate.dice(p, t), **f1, "mAP": ap["mAP"]}
-    pd.DataFrame([row]).to_csv(output_dir / "validation.csv", index=False)
+    pd.DataFrame([row]).to_csv(output_dir / VALIDATE_TABLES[0], index=False)
     curve = pd.DataFrame(
         {"iou_threshold": list(ap["per_threshold"]), "ap": [*ap["per_threshold"].values()]}
     )
-    curve.to_csv(output_dir / "validation_ap.csv", index=False)
+    curve.to_csv(output_dir / VALIDATE_TABLES[1], index=False)
     nums = ", ".join(f"{k}={row[k]:.4g}" for k in ("dice", "f1", "precision", "recall", "mAP"))
     report.print_stack_line(pred.name, f"vs {truth.name}: {nums}")
     files_read = {"pred": str(pred.resolve()), "truth": str(truth.resolve())}

@@ -97,6 +97,8 @@ DENSITY_METRICS = {
 }
 # The row key holding a file's per-object equivalent diameters (µm), for objects.csv.
 OBJECT_DIAMETERS = "eq_diameters_um"
+# The record every run writes in its output folder: settings, environment, inputs read.
+RUN_RECORD = "run_config.json"
 
 # The per-file columns of the opt-in quant analyses, by option (`cli_objects`,
 # `cli_field`). Only runs that ask for an analysis write its columns, after the object
@@ -334,7 +336,7 @@ def write_run_config(
         config.update(json.loads(json.dumps(nested, default=str)))
     config["_environment"] = environment()
 
-    config_path = output_dir / "run_config.json"
+    config_path = output_dir / RUN_RECORD
     with open(config_path, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
     return config_path
@@ -363,7 +365,7 @@ def mark_output_dir(out_dir: Path, tool: str) -> None:
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     marker = {"tool": tool, "status": "incomplete"}
-    (out_dir / "run_config.json").write_text(json.dumps(marker, indent=2), encoding="utf-8")
+    (out_dir / RUN_RECORD).write_text(json.dumps(marker, indent=2), encoding="utf-8")
 
 
 def claim_output_dir(
@@ -389,7 +391,7 @@ def claim_output_dir(
             f"output folder {out_dir}: {_names(folders, out_dir)} is a folder, where "
             f"fluorostats {tool} writes a file. Move or rename it, or choose another folder."
         )
-    record = out_dir / "run_config.json"
+    record = out_dir / RUN_RECORD
     present = [p for p in owned if os.path.lexists(p) and p != record]
     found = None
     if record.exists():

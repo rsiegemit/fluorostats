@@ -51,6 +51,15 @@ _channel_option = cli_options.channel_option
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
 # metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
 QUANT3D_TESTED = tuple(m for m in report.METRICS_3D if m != "n_branches")
+# The tables quant3d and quant2d write, by what each holds (the GUI reads them by role).
+QUANT_OUTPUTS = {
+    "per_sample": "per_file.csv",
+    "group_summary": "per_condition.csv",
+    "comparisons": "plots/pvalues.csv",
+    "failures": "failures.csv",
+    "objects": "objects.csv",
+}
+_PVALUES = Path(QUANT_OUTPUTS["comparisons"])
 
 
 @click.group()
@@ -478,13 +487,15 @@ def quant2d(
 
 def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title) -> None:
     """Write per-file + per-condition CSVs, echo the summary, then plots/p-values."""
-    df = report.write_per_file_csv(rows, output_path / "per_file.csv", mode=mode)
-    summary = report.write_per_condition_csv(df, output_path / "per_condition.csv", mode=mode)
+    df = report.write_per_file_csv(rows, output_path / QUANT_OUTPUTS["per_sample"], mode=mode)
+    summary = report.write_per_condition_csv(
+        df, output_path / QUANT_OUTPUTS["group_summary"], mode=mode
+    )
 
     if any(report.OBJECT_DIAMETERS in r for r in rows):  # --count-objects
-        report.write_objects_csv(rows, output_path / "objects.csv")
-    click.echo(f"\nPer-file results: {output_path / 'per_file.csv'}")
-    click.echo(f"Per-condition summary: {output_path / 'per_condition.csv'}")
+        report.write_objects_csv(rows, output_path / QUANT_OUTPUTS["objects"])
+    click.echo(f"\nPer-file results: {output_path / QUANT_OUTPUTS['per_sample']}")
+    click.echo(f"Per-condition summary: {output_path / QUANT_OUTPUTS['group_summary']}")
 
     click.echo("\n--- Per-condition summary ---")
     click.echo(summary.to_string(index=False))
@@ -498,7 +509,7 @@ def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title):
     Draws only when plots are enabled and there is more than one condition.
     """
     if not no_plots and len(df["condition"].unique()) > 1:
-        _draw_plots_and_pvalues(df, metrics, output_path / "plots", summary_title)
+        _draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title)
 
 
 def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
@@ -508,7 +519,7 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
     did not write again; then exit 1 naming the failed files."""
     if failures:
         pd.DataFrame(failures, columns=["file", "condition", "error"]).to_csv(
-            output_path / "failures.csv", index=False
+            output_path / QUANT_OUTPUTS["failures"], index=False
         )
     if len(failures) < n:
         read = {
@@ -552,8 +563,8 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title) -> None:
 
     if pvals is not None:
         if len(pvals) > 0:
-            pvals.to_csv(str(plot_dir / "pvalues.csv"), index=False)
-            click.echo(f"\nStatistical comparisons: {plot_dir / 'pvalues.csv'}")
+            pvals.to_csv(str(plot_dir / _PVALUES.name), index=False)
+            click.echo(f"\nStatistical comparisons: {plot_dir / _PVALUES.name}")
 
     click.echo(f"Plots saved to {plot_dir}")
 
