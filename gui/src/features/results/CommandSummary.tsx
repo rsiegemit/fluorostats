@@ -130,7 +130,12 @@ function PowerSummary({ run }: { run: Run }) {
           </WithTable>
         )}
       </section>
-      {curve && <WithTable file={curve}>{(t) => <PowerChart series={powerSeries(t)} target={target} />}</WithTable>}
+      {curve && (
+        // in a section like the one above, so it starts on the same x
+        <section className={st.section} aria-label="Chance by samples per group">
+          <WithTable file={curve}>{(t) => <PowerChart series={powerSeries(t)} target={target} />}</WithTable>
+        </section>
+      )}
     </div>
   );
 }
