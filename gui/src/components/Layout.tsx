@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { ICON } from "./icon";
 import s from "./Layout.module.css";
@@ -84,8 +84,31 @@ const tabIds = (label: string, value: string) => {
 /** What the panel under `Tabs` spreads on itself: its role, id and the tab that names it. */
 export const tabPanelProps = (label: string, value: string) => ({ role: "tabpanel", id: tabIds(label, value).panel, "aria-labelledby": tabIds(label, value).tab });
 
+/** The element that scrolls `el`: itself or its nearest ancestor that does. */
+function scrollerOf(el: HTMLElement | null): HTMLElement | null {
+  for (let n = el; n; n = n.parentElement) {
+    const { overflowY } = getComputedStyle(n);
+    if ((overflowY === "auto" || overflowY === "scroll") && n.scrollHeight > n.clientHeight) return n;
+  }
+  return null;
+}
+
+/** A newly chosen tab's panel opens at its top, not at the scroll the last tab's panel left. */
+function useTopOnTabChange(label: string, value: string) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const scroller = scrollerOf(document.getElementById(tabIds(label, value).panel));
+    if (scroller) scroller.scrollTop = 0;
+  }, [label, value]);
+}
+
 /** Tabs across the top of a dock or workspace: one tab stop (the chosen tab); ← → Home End move and choose. */
 export function Tabs<T extends string>({ value, onChange, tabs, label }: { value: T; onChange: (v: T) => void; tabs: { value: T; label: ReactNode }[]; label: string }) {
+  useTopOnTabChange(label, value);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const at = tabs.findIndex((t) => t.value === value);
     const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
