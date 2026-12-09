@@ -132,6 +132,11 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
       <div className={s.scope} aria-live="polite">
         {ex.checking ? (
           <span>Checking the experiment…</span>
+        ) : ex.blocked && ex.manifestKind && !ex.counts.conditions ? (
+          // nothing to run yet: the empty sheet says what to do, so the footer stays quiet
+          <span id="run-blocked" className="visually-hidden">
+            {ex.blocked}
+          </span>
         ) : ex.blocked ? (
           <Notice>
             <span id="run-blocked">{ex.blocked}</span>{" "}

@@ -39,7 +39,7 @@ const subtitleOf = (ex: Experiment) =>
   ex.manifestKind
     ? ex.showSheet
       ? sheetSentence(ex.draft)
-      : "Group the stacks by condition, then run one analysis on all of them."
+      : null
     : ex.effectiveInput
       ? `The analysis reads ${basename(ex.effectiveInput)}, one sub-folder per condition.`
       : "One folder, with one sub-folder per condition.";
@@ -58,7 +58,7 @@ function SheetHeader({ ex, libraryToggle, refill, onToggleRefill, saveOpen, onTo
     <header className={s.head}>
       <div className={s.titleBlock}>
         <h1 className={s.title}>{ex.manifestKind ? "Conditions" : "Folder"}</h1>
-        <p className={s.sub}>{subtitleOf(ex)}</p>
+        {subtitleOf(ex) && <p className={s.sub}>{subtitleOf(ex)}</p>}
       </div>
       {ex.showSheet && (
         <div className={s.headActions}>

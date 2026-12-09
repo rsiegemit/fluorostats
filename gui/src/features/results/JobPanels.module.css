@@ -18,7 +18,7 @@
 }
 .big {
   font-size: var(--text-xl);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-readout);
   font-variant-numeric: tabular-nums;
 }
 .pct {

@@ -29,7 +29,7 @@ export function FiguresTab({ files, names }: { files: RunFile[]; names?: Readonl
               {g.title}
               <span className={s.count}>{g.figures.length}</span>
             </h2>
-            <p className={s.lede}>{g.description}</p>
+            {g.description && <p className={s.lede}>{g.description}</p>}
           </div>
           <ul className={s.grid}>
             {g.figures.map((f) => (

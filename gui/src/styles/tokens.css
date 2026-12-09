@@ -104,7 +104,9 @@
   --text-2xl: 28px; /* readout numbers (500, tabular); unit at 13 px secondary */
   --leading-2xl: 32px;
   --weight-regular: 400;
-  --weight-medium: 500;
+  /* 13 px text has only regular and strong (L-8): "medium" reads as regular; 500 is for readout numbers only */
+  --weight-medium: 400;
+  --weight-readout: 500;
   --weight-strong: 600;
   --tracking-title: -0.01em;
 

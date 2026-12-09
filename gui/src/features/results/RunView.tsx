@@ -22,7 +22,6 @@ import { FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
-import { smallSamplesLine } from "./board/findings";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
 import s from "./RunView.module.css";
 
@@ -172,16 +171,10 @@ function Finished(props: FinishedProps) {
 
 function WithBoard({ tables, ...props }: FinishedProps & { tables: BoardTables }) {
   const board = useBoardState(tables);
-  const small = smallSamplesLine(board.minN);
   return (
     <FinishedLayout
       {...props}
-      list={(showSummary) => (
-        <>
-          {small && <p className={s.small}>{small}</p>}
-          <ResultList board={board} onShow={showSummary} />
-        </>
-      )}
+      list={(showSummary) => <ResultList board={board} onShow={showSummary} />}
       summary={() => <SummaryTab board={board} />}
     />
   );

@@ -1,11 +1,14 @@
+/* Starts on the header's x (the sheet's own padding), not indented again. */
 .start {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-2);
   max-width: 620px;
-  padding: var(--space-6) var(--space-8);
+  padding: var(--space-6) 0;
 }
 .h {
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
 }
 .lead {
   max-width: 62ch;
@@ -13,19 +16,9 @@
 }
 .actions {
   display: flex;
+  margin-top: var(--space-2);
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-.facts {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-2) 0 0;
-  padding: 0 0 0 var(--space-4);
-  color: var(--ink-3);
-  font-size: var(--text-sm);
-}
-.facts li::marker {
-  color: var(--ink-off);
 }
 .picker {
   max-width: 560px;
