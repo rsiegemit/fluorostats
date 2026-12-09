@@ -81,7 +81,7 @@
 }
 .crumbBtn {
   min-width: 2.5ch;
-  max-width: 14ch;
+  max-width: 100%; /* whole until the row runs out of room, then cut with an ellipsis */
   padding: 1px 3px;
   border: 0;
   border-radius: 4px;

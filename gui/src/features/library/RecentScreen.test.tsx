@@ -45,7 +45,7 @@ describe("RecentScreen", () => {
   it("on a first launch offers the folders it may read, with what they hold, and the way in", async () => {
     const onBrowse = vi.fn();
     wrap(<RecentScreen onBrowse={onBrowse} />);
-    expect(screen.getByRole("heading", { name: "Recent" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Folders" })).toBeInTheDocument();
     const roots = await screen.findByRole("list", { name: "Folders FluoroStats may read" });
     expect(await within(roots).findByText("2 folders")).toBeInTheDocument();
     fireEvent.click(within(roots).getByRole("button", { name: /data/ }));
@@ -59,6 +59,8 @@ describe("RecentScreen", () => {
     const onBrowse = vi.fn();
     wrap(<RecentScreen onBrowse={onBrowse} />);
     const folders = await screen.findByRole("list", { name: "Folders" });
+    // nothing was opened here: the run's dataset is listed, but not called recent
+    expect(screen.getByRole("heading", { name: "Datasets" })).toBeInTheDocument();
     expect(await within(folders).findByText("3 stacks")).toBeInTheDocument();
     fireEvent.click(within(folders).getByRole("button", { name: /Gels/ }));
     expect(onBrowse).toHaveBeenLastCalledWith("/data/Gels");
