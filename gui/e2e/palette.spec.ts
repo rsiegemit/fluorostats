@@ -39,7 +39,8 @@ test("its actions are named and nothing more, on 32 px rows with a bare glyph", 
   for (const name of ["Run an experiment", "Open a results folder…"]) {
     const option = options.filter({ hasText: name });
     await expect(option).toHaveText(name);
-    expect((await option.boundingBox())?.height).toBe(32);
+    // measured once the panel has risen into place (it opens at 99 % scale)
+    await expect.poll(async () => (await option.boundingBox())?.height).toBe(32);
   }
   // the words of the old description still find it
   await search(page).fill("blanks");
