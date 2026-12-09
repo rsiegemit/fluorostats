@@ -8,6 +8,10 @@ manifest and a finished run) plus a two-condition experiment folder::
 
     experiment/Control/{blank,c1,c2}.tif
     experiment/Treated/{blank,t1,t2}.tif
+
+and a three-condition folder for the folder analyses, one file of it not an image::
+
+    quant/{Control,Treated,Mixed}/{c,t,m}{1,2}.tif, quant/Treated/broken.tif
 """
 
 from __future__ import annotations
@@ -37,11 +41,30 @@ def make_experiment(root: Path) -> dict[str, str]:
     return paths
 
 
+QUANT = {"Control": ("c1", "c2"), "Treated": ("t1", "t2"), "Mixed": ("m1", "m2")}
+
+
+def make_quant(root: Path) -> dict[str, str]:
+    """A three-condition folder for the folder analyses (all-pairs tests), with one
+    file that is not an image, so the run skips it and writes failures.csv."""
+    paths: dict[str, str] = {}
+    for i, (condition, labels) in enumerate(QUANT.items()):
+        folder = root / "quant" / condition
+        folder.mkdir(parents=True)
+        for j, label in enumerate(labels):
+            vol = droplets(seed=20 + 10 * i + j, factor=1.5 + i)
+            paths[f"quant/{condition}/{label}"] = write_stack(folder / f"{label}.tif", vol)
+    broken = root / "quant" / "Treated" / "broken.tif"
+    broken.write_bytes(b"not a TIFF")
+    paths["quant/broken"] = str(broken)
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
-    return {**make_tree(dest), **make_experiment(dest)}
+    return {**make_tree(dest), **make_experiment(dest), **make_quant(dest)}
 
 
 if __name__ == "__main__":
