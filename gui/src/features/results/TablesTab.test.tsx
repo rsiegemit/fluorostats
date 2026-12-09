@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type { RunFile, Table } from "@/api/types";
-import { TEST_CATALOG } from "@/lib/testCatalog";
+import { TEST_CATALOG } from "@/test/catalog";
 import { commandTarget, isGroupable, isResultsTable, resultFigure } from "./tableModel";
 import { TablesTab } from "./TablesTab";
 

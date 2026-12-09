@@ -1,7 +1,7 @@
 import type { Table } from "@/api/types";
 import { objectGroups, objectMeasures, shellColumns, shellSeries } from "./objectsModel";
 import { summarySpec } from "@/lib/analyses";
-import { TEST_CATALOG } from "@/lib/testCatalog";
+import { TEST_CATALOG } from "@/test/catalog";
 
 describe("objects.csv", () => {
   const objects: Table = {
