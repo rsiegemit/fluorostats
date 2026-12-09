@@ -2,7 +2,7 @@
 .workspace {
   position: relative;
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr) var(--dock-right-w);
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--dock-right-w);
   height: 100%;
 }
 .recent {

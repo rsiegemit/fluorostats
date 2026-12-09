@@ -2,6 +2,7 @@
 // is the control, and where each sample's stack lives.
 
 import type { Run } from "@/api/types";
+import { CONTROL_SERIES, seriesHex } from "@/lib/color";
 import { isObj } from "@/lib/record";
 
 type Config = Run["config"];
@@ -27,8 +28,10 @@ export function controlOf(config: Config): string | null {
   return typeof marked?.name === "string" ? marked.name : null;
 }
 
-/** The control's default grey as Experiment writes it when the user keeps it (tokens.css --c-ctrl), now and before 2026-12. */
-const CONTROL_GREYS = ["#c9c4bb", "#a39e95"];
+/** The control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker. */
+const LEGACY_CONTROL_GREY = "#a39e95"; // token-exempt: a value old run files hold
+/** The control's default grey as Experiment writes it when the user keeps it (--c-ctrl), now and before. */
+const controlGreys = () => [seriesHex()[CONTROL_SERIES], LEGACY_CONTROL_GREY];
 
 /**
  * The colour the user chose for the control, when it is not the default grey; null
@@ -37,7 +40,7 @@ const CONTROL_GREYS = ["#c9c4bb", "#a39e95"];
 export function controlColor(config: Config): string | null {
   const control = controlOf(config);
   const color = groupsOf(config).find((g) => g.name === control)?.color;
-  return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) && !CONTROL_GREYS.includes(color.toLowerCase()) ? color : null;
+  return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) && !controlGreys().includes(color.toLowerCase()) ? color : null;
 }
 
 /** Each sample's stack file by its label, for "Open in Explore". */

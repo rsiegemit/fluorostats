@@ -1,5 +1,5 @@
 .dialog {
-  width: min(620px, calc(100vw - 32px));
+  width: min(620px, calc(100vw - var(--space-8)));
   max-width: none;
   max-height: none;
   margin: 12vh auto 0;
@@ -11,7 +11,7 @@
 }
 /* the work behind the palette is dimmed a little, so the list reads first */
 .dialog::backdrop {
-  background: rgb(8 7 6 / 0.4);
+  background: var(--scrim);
 }
 .dialog:focus-visible {
   box-shadow: none;
@@ -135,7 +135,7 @@
 .keys {
   display: inline-flex;
   flex: none;
-  gap: 3px;
+  gap: var(--space-1);
 }
 .none {
   padding: var(--space-6) var(--space-4);

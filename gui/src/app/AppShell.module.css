@@ -42,8 +42,8 @@
 
 .modes {
   display: flex;
-  gap: 2px;
-  padding: 2px;
+  gap: var(--space-half);
+  padding: var(--space-half);
   border-radius: var(--radius-sm);
   background: var(--sunk);
 }

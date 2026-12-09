@@ -21,10 +21,17 @@
   --knob-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
   --on-image: #ffffff; /* scale bars and labels drawn over the image */
   --on-image-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
+  --image-ground: #000000; /* behind an image or a 3D volume: true black, so dark data reads as dark */
+  --image-halo: rgb(0 0 0 / 0.75); /* the dark halo around a label drawn over bright data */
+  --image-scrim: rgb(0 0 0 / 0.6); /* a label's plate laid over an image or a figure */
+  --image-edge: rgb(0 0 0 / 0.4); /* the dark hairline that keeps a swatch or a knob apart from any colour */
+  --tile-scrim: rgb(20 19 17 / 0.6); /* --chrome at alpha: a quiet plate on a thumbnail */
+  --tile-scrim-strong: rgb(20 19 17 / 0.86); /* the same plate, hovered or holding text */
 
   /* Rules */
   --line: #35312c; /* a rule that must be seen: popover border, focused-panel ring */
   --line-soft: #2b2926; /* hairlines between docked regions and between rows */
+  --line-input: #7d776e; /* an input's boundary and a selected segment's edge: 3.8:1 on paper, 4.3 on sunk (WCAG 1.4.11) */
 
   /* Text. Contrast on --paper: ink 14.0, ink-2 6.8, ink-3 3.7 (tertiary: 15 px and up, or non-essential). */
   --ink: #ece9e4;
@@ -44,7 +51,6 @@
   /* Only what an analysis found. Never a control, link or selection. */
   --found: #ff4fc4;
   --found-area: rgb(255 79 196 / 0.22); /* depth-chart area, hovered structure */
-  --found-fill: rgb(255 79 196 / 0.08); /* structure fill */
 
   /* States: a small mark plus a sentence in body colour, never coloured paragraphs */
   --ok: #8fbf9a;
@@ -77,14 +83,14 @@
   --fig-c-4: #d55e00;
   --fig-c-5: #cc79a7;
   --fig-c-6: #f0e442;
-  --fig-c-6-stroke: #8a7f00;
-  --fig-label-ctrl: #5e5a54;
-  --fig-label-1: #1f6f9e;
-  --fig-label-2: #00704f;
-  --fig-label-3: #9a6400;
-  --fig-label-4: #a94a00;
-  --fig-label-5: #9a4a7c;
-  --fig-label-6: #7a7000;
+
+  /* Channel look-up colours: what each channel of a stack is painted in, on the image ground */
+  --lut-green: #3fdc6a;
+  --lut-cyan: #3fd2ff;
+  --lut-yellow: #ffd43f;
+  --lut-red: #ff5a4f;
+  --lut-blue: #4f7dff;
+  --lut-gray: #ffffff;
 
   /* Type: the platform's own UI face (SF Pro on macOS, Segoe UI Variable on Windows).
      Nothing to download: works offline. No serif, no monospace. */
@@ -111,6 +117,7 @@
   --tracking-title: -0.01em;
 
   /* Space: an 8-point grid, 4 for fine adjustment. Never more than 24 inside a dock. */
+  --space-half: 2px; /* optical nudges only: a segmented control's inset, a caption under its label */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -118,6 +125,8 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px; /* between regions only, never inside a dock */
+  --space-12: 48px; /* a full page's top margin (Recent) */
+  --page-gutter-max: 120px; /* a full page's widest side margin */
 
   /* Control metrics */
   --control-sm: 24px; /* compact: toolbars, tables */
@@ -143,13 +152,41 @@
   --dur-fast: 120ms; /* hover backgrounds, a switch knob */
   --dur: 220ms; /* a panel moving, a sheet sliding in */
   --dur-slow: 320ms; /* a readout number cross-fading */
-  --hint-delay: 400ms; /* before a hover tooltip appears */
+  --hint-delay: 400ms; /* before a hover tooltip appears (Tooltip reads it) */
+  /* Loops: what keeps moving while something is under way */
+  --dur-spin: 0.8s; /* one turn of a spinner */
+  --dur-spin-calm: 2.4s; /* the same turn under reduced motion */
+  --dur-pulse: 1.4s; /* a placeholder's shimmer, a thumbnail breathing */
+  --dur-travel: 1.5s; /* an indeterminate progress line's sweep */
 
   /* Layout */
   --topbar-h: 44px;
   --dock-left-w: 320px; /* the library */
   --dock-right-w: 320px; /* the inspector */
+  --rail-w: 88px; /* Explore's stack rail, the Running table's thumbnail column */
+  --index-w: 264px; /* the run index beside a Results board */
+  --panel-head-h: 40px; /* a docked panel's title bar */
+  --tab-h: 36px; /* a tab strip */
+  --tile: 96px; /* a stack's thumbnail tile */
+  --popover-w: 320px; /* the widest a popover, a tooltip or the library sheet gets */
+  --hit-min: 24px; /* the smallest pointer target (WCAG 2.5.8) */
+  /* Breakpoints. A media query cannot read a variable, so these are written in the
+     queries themselves; styles/literals.test.ts allows no other widths:
+       1279px  laptop: the Results board and Experiment rows go to one column
+       999px   narrow, also a 1280 px window at 200 % zoom: docks stack under the stage and scroll */
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
+  --focus-outline: 2px solid transparent; /* invisible normally; forced colours paint it, where shadows vanish */
+
+  /* Stacking: one scale for everything that floats. Inside one component, 1 to 4 only. */
+  --z-raised: 1; /* a sticky table header, a hovered mark above its neighbours */
+  --z-sticky: 5; /* a sticky footer, an overlay docked over its own panel */
+  --z-bar: 10; /* a floating bar over the workspace */
+  --z-sheet: 20; /* a sheet sliding in over the workspace */
+  --z-menu: 40; /* a menu anchored inside a panel */
+  --z-indicator: 50; /* the jobs list hanging from the top bar */
+  --z-toast: 60; /* toasts */
+  --z-popover: 900; /* portalled popovers and menus */
+  --z-tooltip: 1000; /* tooltips, above everything */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -158,5 +195,39 @@
     --dur: 0ms;
     --dur-slow: 0ms;
     --hint-delay: 0ms;
+    --dur-pulse: 0s;
+    --dur-travel: 0s;
+  }
+}
+
+/* More contrast (macOS "Increase contrast", Windows contrast themes' first step): every
+   rule, boundary and quiet surface steps up so states read without fine shading. */
+@media (prefers-contrast: more) {
+  :root {
+    --line: #8a847a;
+    --line-soft: #4a4540;
+    --line-input: #a8a39b;
+    --raise: #3a3631;
+    --press: #4a4540;
+    --sunk: #0b0a09;
+    --ink-2: #c9c4bb;
+    --ink-3: #a8a39b;
+    --ink-off: #8a847a;
+    --accent-subtle: rgb(220 200 156 / 0.22);
+  }
+}
+
+/* Forced colours (Windows High Contrast and its successors): the system paints text and
+   surfaces; these keep the few things drawn with shadows or fills visible in its colours. */
+@media (forced-colors: active) {
+  :root {
+    --focus-ring: none;
+    --focus-outline: 2px solid Highlight;
+    --line: CanvasText;
+    --line-soft: GrayText;
+    --line-input: CanvasText;
+    --e1: none;
+    --e2: none;
+    --e3: none;
   }
 }

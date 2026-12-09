@@ -1,9 +1,8 @@
 import { useEffect, useMemo } from "react";
 import { api } from "@/api/client";
 import type { Axis, StackMeta } from "@/api/types";
-import { CHANNEL_COLORS, useApp, type ChannelDisplay } from "@/app/store";
+import { channelRgb, useApp, type ChannelDisplay } from "@/app/store";
 import type { Layout } from "./layout";
-import { hexToRgb } from "@/lib/color";
 import { axisLength, type ChannelLook } from "./maths";
 import { prefetch, usePlanes, type Plane, type PlanesState } from "./planes";
 
@@ -21,7 +20,7 @@ function planeId(p: Plane | null): number {
 }
 
 export const lookOf = (c: ChannelDisplay): ChannelLook | null =>
-  c.visible ? { min: c.min, max: c.max, gamma: c.gamma, rgb: hexToRgb(CHANNEL_COLORS[c.color]) } : null;
+  c.visible ? { min: c.min, max: c.max, gamma: c.gamma, rgb: channelRgb(c.color) } : null;
 
 function planeUrls(meta: StackMeta, layout: Layout, channels: ChannelDisplay[], index: Record<Axis, number>, mip: boolean) {
   return layout.panes.flatMap((p) =>

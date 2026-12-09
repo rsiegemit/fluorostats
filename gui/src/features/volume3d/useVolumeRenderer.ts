@@ -7,7 +7,7 @@ import { renderCamera } from "./geometry";
 import { VolumeRenderer, type Theme } from "./renderer";
 
 /** The tokens the renderer draws with: the box in the tertiary ink, its µm labels in the secondary. */
-export const THEME_TOKENS = { found: "--found", line: "--ink-3", label: "--ink-2", font: "--font" } as const;
+export const THEME_TOKENS = { found: "--found", line: "--ink-3", label: "--ink-2", font: "--font", ground: "--image-ground", size: "--text-xs", halo: "--image-halo" } as const;
 
 /** The design tokens the renderer draws with; read in an effect, so the stylesheet is loaded. */
 const readTheme = (): Theme => ({
@@ -15,6 +15,9 @@ const readTheme = (): Theme => ({
   line: cssVar(THEME_TOKENS.line),
   label: cssVar(THEME_TOKENS.label),
   font: cssVar(THEME_TOKENS.font),
+  ground: cssVar(THEME_TOKENS.ground),
+  size: cssVar(THEME_TOKENS.size),
+  halo: cssVar(THEME_TOKENS.halo),
 });
 
 /** The renderer's lifetime: one per mount (and per restart after a lost graphics

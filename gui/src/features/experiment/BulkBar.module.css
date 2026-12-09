@@ -3,7 +3,7 @@
    the list it sits under the last row (its negative margins take the sheet's padding). */
 .bar {
   position: sticky;
-  z-index: 10;
+  z-index: var(--z-bar);
   bottom: 0;
   display: flex;
   align-items: center;

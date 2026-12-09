@@ -19,7 +19,7 @@
   width: 36%;
   border-radius: inherit;
   background: var(--accent);
-  animation: travel 1.5s var(--ease-out) infinite;
+  animation: travel var(--dur-travel) var(--ease-out) infinite;
 }
 .still {
   background: var(--ink-off);

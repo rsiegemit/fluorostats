@@ -4,7 +4,7 @@
   align-items: center;
   gap: var(--space-2);
   height: var(--control);
-  padding: 0 var(--space-3) 0 6px;
+  padding: 0 var(--space-3) 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--raise);
@@ -48,7 +48,7 @@
 
 .popover {
   position: fixed;
-  z-index: 50;
+  z-index: var(--z-indicator);
   display: flex;
   flex-direction: column;
   width: 384px;
@@ -83,7 +83,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px var(--space-2);
+  gap: var(--space-half) var(--space-2);
   margin: calc(-1 * var(--space-1)) 0 0;
   padding: 0 var(--space-4) var(--space-2);
   color: var(--ink-2);
@@ -140,13 +140,13 @@
 .item {
   position: relative;
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .item + .item {
-  margin-top: 2px;
+  margin-top: var(--space-half);
 }
 .item:hover,
 .item:focus-within {
@@ -182,7 +182,7 @@
   content: "";
 }
 .label:focus-visible {
-  outline: none;
+  outline: var(--focus-outline);
 }
 .item:has(.label:focus-visible) {
   box-shadow: var(--focus-ring);
@@ -190,7 +190,7 @@
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px var(--space-3);
+  gap: var(--space-half) var(--space-3);
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
@@ -204,7 +204,7 @@
   font-variant-numeric: tabular-nums;
 }
 .itemBar {
-  margin: 4px 0 2px;
+  margin: var(--space-1) 0 var(--space-half);
 }
 .itemError {
   display: -webkit-box;
@@ -216,11 +216,11 @@
 }
 .itemActions {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-raised);
   display: flex;
   justify-content: flex-end;
   gap: var(--space-1);
-  margin-top: 2px;
+  margin-top: var(--space-half);
 }
 .error {
   margin: var(--space-2);

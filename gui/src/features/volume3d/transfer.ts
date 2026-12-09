@@ -4,8 +4,7 @@
 // TypeScript (or evaluating GLSL strings in tests) would cost more than it saves.
 // Only channelWindow feeds the shader; the rest exist to pin its maths in tests.
 
-import { CHANNEL_COLORS, type ChannelDisplay } from "@/app/store";
-import { hexToRgb } from "@/lib/color";
+import { channelRgb as lutRgb, type ChannelDisplay } from "@/app/store";
 
 /** A channel's contrast window on 0–1 texture values, plus its display gamma. */
 export interface Window {
@@ -44,7 +43,7 @@ export function correctAlpha(alpha: number, step: number, refStep: number): numb
 }
 
 /** The RGB of a channel's colour map. */
-export const channelRgb = (ch: Pick<ChannelDisplay, "color">) => hexToRgb(CHANNEL_COLORS[ch.color] ?? "#ffffff");
+export const channelRgb = (ch: Pick<ChannelDisplay, "color">) => lutRgb(ch.color);
 
 /** Indices of the channels the 3D view draws: the visible ones, at most three. */
 export function drawnChannels(channels: Pick<ChannelDisplay, "visible">[], max = 3): number[] {

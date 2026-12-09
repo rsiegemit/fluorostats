@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { cssVar } from "@/lib/color";
 import { SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
 import { Keys } from "./Keys";
 import s from "./Tooltip.module.css";
 
-/** How long the pointer rests before a tooltip shows (focus shows it at once). */
-export const HINT_DELAY_MS = 400;
+/** How long the pointer rests before a tooltip shows (focus shows it at once): the --hint-delay
+    token, which reduced motion sets to 0. */
+export const hintDelayMs = () => parseFloat(cssVar("--hint-delay")) || 0;
+/** The gap between a tooltip and its anchor, and the least room it keeps from the window's edge (--space-2). */
 const GAP = 8;
 const EDGE = 8;
 
 export type Placement = "top" | "bottom" | "right";
-
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Where the tooltip goes: beside `anchor`, kept inside the window, flipped when there is no room. */
 function place(anchor: DOMRect, tip: DOMRect, placement: Placement): { top: number; left: number } {
@@ -51,7 +52,7 @@ export function useTooltip(anchor: RefObject<HTMLElement>, content: ReactNode, p
   }, []);
   const hover = useCallback(() => {
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setOpen(true), reducedMotion() ? 0 : HINT_DELAY_MS);
+    timer.current = window.setTimeout(() => setOpen(true), hintDelayMs());
   }, []);
   const focus = useCallback((el: Element) => {
     if (navigating && el.matches(":focus-visible")) setOpen(true);

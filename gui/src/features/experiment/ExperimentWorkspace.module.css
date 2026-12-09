@@ -96,7 +96,7 @@
   font-size: var(--text-md);
 }
 .savePath:focus {
-  outline: none;
+  outline: var(--focus-outline);
   border-color: var(--accent);
 }
 .saveMsg {
