@@ -197,9 +197,9 @@ describe("Plan sample size", () => {
   it("starts at the run's own correction, across the run's own tests, and says what each choice corrects for", () => {
     const options = planCorrections(18, "Benjamini-Hochberg FDR", 3);
     expect(options.map((o) => [o.id, o.label])).toEqual([
-      ["run", "As in this run: Benjamini\u2013Hochberg across its 18 tests"],
-      ["single", "None: a single test"],
-      ["measures", "Benjamini\u2013Hochberg across the 3 measures tested, this pair only"],
+      ["run", "As in this run (BH, 18 tests)"],
+      ["single", "None (a single test)"],
+      ["measures", "BH across 3 measures, this pair"],
     ]);
     expect(options[0]).toMatchObject({ alpha: 0.05 / 18, fdr: false });
     expect(options[0]!.meaning).toBe("q < 0.05 among this run's 18 tests, taken at its strictest: p < 0.0028");
