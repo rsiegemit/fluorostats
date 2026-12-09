@@ -8,7 +8,7 @@ const collator = new Intl.Collator(undefined, { sensitivity: "base" });
 const TOKEN = /(\d+(?:\.\d+)?)|(\D+)/g;
 const tokens = (s: string) => Array.from(s.matchAll(TOKEN), (m) => (m[1] !== undefined ? Number(m[1]) : m[2]!));
 
-/** Natural order with decimals: "ALMA 0.5%" < "ALMA 1%" < "ALMA 1.5%", "dextran 2" <
+/** Natural order with decimals: "Gel A 0.5%" < "Gel A 1%" < "Gel A 1.5%", "dextran 2" <
     "dextran 10", case ignored; a name that is the start of another comes first. */
 export function naturalCompare(a: string, b: string): number {
   const ta = tokens(a);

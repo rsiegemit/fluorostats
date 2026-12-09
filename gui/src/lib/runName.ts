@@ -1,5 +1,5 @@
 // What a run and its data are called, and when things happened, in one style everywhere:
-// a run is named by its dataset ("Lab Dextran — rounded structures"), dates read
+// a run is named by its dataset ("Dextran study — rounded structures"), dates read
 // "19 Nov 2026", and anything in the last week reads "today 00:14", "yesterday 22:58"
 // or "Mon 14:02". ISO dates belong in file names only.
 
@@ -26,14 +26,14 @@ const capital =(s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** A date at the end of a folder name: "19.11.2026", "2026-11-19", "20261119". */
 const TRAILING_DATE = /[\s_-]+(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-?\d{2}-?\d{2})$/;
 
-/** A folder's name without a trailing date ("Lab Dextran 19.11.2026" → "Lab Dextran"). */
+/** A folder's name without a trailing date ("Dextran study 19.11.2026" → "Dextran study"). */
 export function datasetName(folder: string): string {
   const name = basename(folder);
   const stripped = name.replace(TRAILING_DATE, "");
   return stripped || name;
 }
 
-/** A new run's default name: its dataset and analysis, "Lab Dextran — rounded structures". */
+/** A new run's default name: its dataset and analysis, "Dextran study — rounded structures". */
 export function defaultRunTitle(kind: string, title: string, folder: string | null): string {
   const gist = analysisGist(kind, title);
   return folder ? `${datasetName(folder)} — ${gist}` : capital(gist);
@@ -49,7 +49,7 @@ export function runTitle(job: Pick<Job, "kind" | "label" | "source" | "parent">,
   return job.source && GIST[job.kind] ? defaultRunTitle(job.kind, kindTitle, job.source) : kindTitle;
 }
 
-/** A side run's name and detail: "Plan sample size" and "Structures per mm³, ALMA 0.5% against ALMA 1%". */
+/** A side run's name and detail: "Plan sample size" and "Structures per mm³, Gel A 0.5% against Gel A 1%". */
 export function sideRunParts(label: string, kindTitle: string): { title: string; detail: string } {
   const at = label.indexOf(": ");
   return at > 0 ? { title: label.slice(0, at), detail: label.slice(at + 2) } : { title: label || kindTitle, detail: "" };
