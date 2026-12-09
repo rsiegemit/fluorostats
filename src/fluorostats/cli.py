@@ -235,6 +235,8 @@ def _run_driver(run, manifest: str, *args) -> Path:
     help="Minimum branch length in µm for spur pruning when --prune is set (CAN AFFECT RESULTS)",
 )
 @cli_measure.object_options
+@cli_options.coverage_tiling_options
+@cli_options.densities_option
 @_overwrite_option
 @cli_measure.workers_option
 def quant3d(
@@ -255,6 +257,9 @@ def quant3d(
     min_branch_length,
     count_objects,
     split_min_distance_um,
+    tile_grid,
+    tile_reducer,
+    densities,
     overwrite,
     workers,
 ):
@@ -293,6 +298,9 @@ def quant3d(
         min_branch_length=min_branch_length,
         count_objects=count_objects or split_min_distance_um > 0,
         split_min_distance_um=split_min_distance_um,
+        tile_grid=cli_options.parse_tile_grid(tile_grid),
+        tile_reducer=tile_reducer,
+        densities=densities,
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
@@ -373,6 +381,7 @@ def quant3d(
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
 @cli_measure.object_options
+@cli_options.coverage_tiling_options
 @_overwrite_option
 @cli_measure.workers_option
 def quant2d(
@@ -390,6 +399,8 @@ def quant2d(
     no_plots,
     count_objects,
     split_min_distance_um,
+    tile_grid,
+    tile_reducer,
     overwrite,
     workers,
 ):
@@ -423,6 +434,8 @@ def quant2d(
         auto_crop=auto_crop,
         count_objects=count_objects or split_min_distance_um > 0,
         split_min_distance_um=split_min_distance_um,
+        tile_grid=cli_options.parse_tile_grid(tile_grid),
+        tile_reducer=tile_reducer,
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )

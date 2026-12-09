@@ -661,6 +661,9 @@ plots and lollipops from a results table (All CLI Options).
 | `--min-branch-length` | `5.0` | Spur-pruning length in µm (with `--prune`) |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--tile-grid` | `5,5` | Tiles (`ROWS,COLUMNS`) the field is cut into for coverage uniformity (`coverage_tile_cv`, `coverage_morans_i`); changes those two columns |
+| `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
+| `--densities` | off | Zoom-safe densities over the imaged volume: adds `fov_volume_mm3`, `length_density_um_per_mm3`, `junction_density_per_mm3` and `branch_density_per_mm3` (`metrics_3d.normalise_skeleton_metrics`; NaN with `--no-skeleton`) to `per_file.csv` and `per_condition.csv`, after every other column |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
@@ -684,6 +687,8 @@ plots and lollipops from a results table (All CLI Options).
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--tile-grid` | `5,5` | Tiles (`ROWS,COLUMNS`) the field is cut into for coverage uniformity (`coverage_tile_cv`, `coverage_morans_i`); changes those two columns |
+| `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |

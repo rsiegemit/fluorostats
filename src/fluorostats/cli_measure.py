@@ -107,10 +107,14 @@ def measure_volume(
     input_root,
     count_objects=False,
     split_min_distance_um=0.0,
+    tile_grid=(5, 5),
+    tile_reducer="mean",
+    densities=False,
     **seg,
 ) -> dict:
     """quant3d's per-file metrics (volume fraction, connectivity, skeleton, coverage;
-    with ``count_objects``, `object_metrics`'s too)."""
+    with ``count_objects``, `object_metrics`'s too; ``tile_grid``, ``tile_reducer``
+    and ``densities`` as in `measure_loaded_volume`)."""
     arr, meta = iq_io.load_volume(fpath)
     metrics, vol, mask = measure_loaded_volume(
         arr,
@@ -119,6 +123,9 @@ def measure_volume(
         no_skeleton=no_skeleton,
         prune=prune,
         min_branch_length=min_branch_length,
+        tile_grid=tile_grid,
+        tile_reducer=tile_reducer,
+        densities=densities,
         **seg,
     )
     if overlay_dir is not None:
@@ -129,11 +136,24 @@ def measure_volume(
 
 
 def measure_loaded_volume(
-    arr, meta, *, ch_override, no_skeleton, prune, min_branch_length, **seg
+    arr,
+    meta,
+    *,
+    ch_override,
+    no_skeleton,
+    prune,
+    min_branch_length,
+    tile_grid=(5, 5),
+    tile_reducer="mean",
+    densities=False,
+    **seg,
 ) -> tuple[dict, np.ndarray, np.ndarray]:
     """quant3d's metrics for an already-loaded (C, Z, Y, X) volume, plus the
     preprocessed channel and its mask: the code path both ``quant3d`` and the GUI
-    preview run, so a preview is exactly what the run measures."""
+    preview run, so a preview is exactly what the run measures. Coverage uniformity
+    uses ``tile_grid`` tiles reduced by ``tile_reducer``
+    (`spatial.coverage_heterogeneity`); ``densities`` appends
+    `metrics_3d.normalise_skeleton_metrics`'s densities over the imaged volume."""
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     vol, mask = segment_with_options(arr[ch], **seg)
@@ -154,8 +174,10 @@ def measure_loaded_volume(
         "volume_fraction": metrics_3d.volume_fraction(mask),
         **metrics_3d.connectivity_metrics(mask),
         **skel,
-        **spatial.coverage_heterogeneity(mask),
+        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer),
     }
+    if densities:
+        metrics = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, voxel_size)
     return metrics, vol, mask
 
 
@@ -168,10 +190,13 @@ def measure_image(
     input_root,
     count_objects=False,
     split_min_distance_um=0.0,
+    tile_grid=(5, 5),
+    tile_reducer="mean",
     **seg,
 ) -> dict:
-    """quant2d's per-file metrics (area fraction, clusters, coverage uniformity; with
-    ``count_objects``, `object_metrics`'s too)."""
+    """quant2d's per-file metrics (area fraction, clusters, coverage uniformity over
+    ``tile_grid`` tiles reduced by ``tile_reducer``; with ``count_objects``,
+    `object_metrics`'s too)."""
     arr, meta = iq_io.load_image(fpath)
     crop_box = ""
     if auto_crop:  # crop microscope borders before channel selection
@@ -191,7 +216,7 @@ def measure_image(
         "auto_crop_box": crop_box,
         "channel_used": _channel_label(ch, meta["channel_names"]),
         **metrics_2d.coverage_metrics(mask, voxel_size_um=meta["voxel_size_um"]),
-        **spatial.coverage_heterogeneity(mask),
+        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer),
         **counted,
     }
 

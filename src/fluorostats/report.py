@@ -84,6 +84,17 @@ OBJECT_METRICS = {
     "2d": ["n_objects", "object_density_per_mm2", "median_eq_diameter_um"],
     "3d": ["n_objects", "object_density_per_mm3", "median_eq_diameter_um"],
 }
+# quant3d --densities' columns (`metrics_3d.normalise_skeleton_metrics`): written like
+# the object counts, last and only by runs that ask for them.
+DENSITY_METRICS = {
+    "2d": [],
+    "3d": [
+        "fov_volume_mm3",
+        "length_density_um_per_mm3",
+        "junction_density_per_mm3",
+        "branch_density_per_mm3",
+    ],
+}
 # The row key holding a file's per-object equivalent diameters (µm), for objects.csv.
 OBJECT_DIAMETERS = "eq_diameters_um"
 
@@ -100,10 +111,11 @@ def write_per_file_csv(
     out_path: Path,
     mode: str = "3d",
 ) -> pd.DataFrame:
-    """Write per-file results to CSV (the `OBJECT_METRICS` last, when the rows
-    have them). Returns the DataFrame."""
+    """Write per-file results to CSV (the `OBJECT_METRICS`, then the
+    `DENSITY_METRICS`, last, when the rows have them). Returns the DataFrame."""
     ids, metrics, records = _mode(mode)
-    counted = [c for c in OBJECT_METRICS[mode] if any(c in r for r in rows)]
+    optional = OBJECT_METRICS[mode] + DENSITY_METRICS[mode]
+    counted = [c for c in optional if any(c in r for r in rows)]
     df = pd.DataFrame(rows, columns=ids + metrics + records + counted)
 
     out_path = Path(out_path)
@@ -119,7 +131,8 @@ def write_per_condition_csv(
 ) -> pd.DataFrame:
     """Write per-condition summary statistics to CSV."""
     _, metrics, _ = _mode(mode)
-    available = [c for c in metrics + OBJECT_METRICS[mode] if c in df.columns]
+    optional = OBJECT_METRICS[mode] + DENSITY_METRICS[mode]
+    available = [c for c in metrics + optional if c in df.columns]
 
     summary = df.groupby("condition")[available].agg(["count", "mean", "std", "median"])
 
