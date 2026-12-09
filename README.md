@@ -197,7 +197,19 @@ sensitivity and speck removal of the manifest's `seg` block, `depth_profile` (th
 Results then chart live, dead and viability against depth) and `attenuation_correction`.
 The 3D and 2D analyses can count objects such as nuclei (`--count-objects`,
 `--split-min-distance-um`); the Results then chart their number, density and typical
-diameter, and every object's diameter (and elongation, with `--object-shape`). The
+diameter, and every measure of every object (diameter; with `--object-shape` also
+elongation, solidity, axes and direction, the direction as a rose of 15° slices from 0
+to 180°), one measure per condition or two against each other. The Results chart
+every number a run writes, beside the tables: the per-sample measures (strips, or a
+rose for an angle) and any two of them as a scatter; each condition's mean ± SD or
+SEM, as the run's condition table (`per_condition.csv`, `*_group_summary.csv`) states
+it; Cliff's δ of every test on −1 to +1 with its size zones shaded (from 0.147, 0.33
+and 0.474) and q < 0.05 drawn as a diamond; Stouffer's Z, Scheirer-Ray-Hare H,
+bootstrap intervals and the samples a power plan needs as dot charts; and any table
+through "Chart this table" in the Tables tab (choose what goes across, the values and
+the colouring; the kind of chart follows the data). Every chart saves as SVG or PNG;
+the dot, rose and scatter charts also open their numbers as a table ("Show data"). Charts are computed from the run's
+own tables, never re-analysed. The
 opt-in quant measures (object shape and spacing, positions round a centre, texture,
 densities and the rest) are named and explained in the Results' measure picker, and
 positions round a centre are drawn as one chart of the share of objects per ring.
