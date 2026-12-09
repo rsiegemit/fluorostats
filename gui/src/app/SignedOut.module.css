@@ -11,15 +11,15 @@
   max-width: 460px;
 }
 .icon {
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 .title {
   font-size: var(--text-xl);
 }
 .body {
-  color: var(--text-2);
+  color: var(--ink-2);
   line-height: 1.55;
 }
 .body code {
-  color: var(--text-1);
+  color: var(--ink);
 }

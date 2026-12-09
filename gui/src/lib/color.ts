@@ -17,19 +17,25 @@ export function cssVar(name: string, root: Element | null = documentRoot()): str
   return root ? getComputedStyle(root).getPropertyValue(name).trim() : "";
 }
 
-/** How many --series-n colours tokens.css defines. */
-export const SERIES_COUNT = 8;
+/** The condition colours in tokens.css, in order: Okabe–Ito lifted for dark, then the control's neutral grey. */
+const SERIES_TOKENS = ["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl"] as const;
 
-/** The series colour for index `i` (wrapping), as a CSS variable. */
-export const seriesVar = (i: number) => `var(--series-${(i % SERIES_COUNT) + 1})`;
+/** How many condition colours there are. */
+export const SERIES_COUNT = SERIES_TOKENS.length;
 
-/** The --series-n values, used only when the stylesheet cannot be read (tests). Keep in step with tokens.css. */
-const SERIES_FALLBACK = ["#e69f00", "#56b4e9", "#2fbf8f", "#f0e442", "#4c8fd6", "#e2703a", "#d58bb5", "#a2abb5"];
+/** The index of the control's neutral grey among the condition colours. */
+export const CONTROL_SERIES = SERIES_TOKENS.indexOf("--c-ctrl");
 
-/** The hex value of every series colour, read from the live stylesheet (matplotlib cannot read CSS variables). */
+/** The condition colour for index `i` (wrapping), as a CSS variable. */
+export const seriesVar = (i: number) => `var(${SERIES_TOKENS[i % SERIES_COUNT]})`;
+
+/** The condition colours' values, used only when the stylesheet cannot be read (tests). Keep in step with tokens.css. */
+const SERIES_FALLBACK = ["#62b6e8", "#2fb58a", "#eaa53a", "#3f8fd6", "#e3743c", "#e8dc5a", "#a39e95"];
+
+/** The hex value of every condition colour, read from the live stylesheet (matplotlib cannot read CSS variables). */
 export function seriesHex(root: Element | null = documentRoot()): string[] {
   return SERIES_FALLBACK.map((fallback, i) => {
-    const v = cssVar(`--series-${i + 1}`, root).toLowerCase();
+    const v = cssVar(SERIES_TOKENS[i]!, root).toLowerCase();
     return /^#[0-9a-f]{6}$/.test(v) ? v : fallback;
   });
 }

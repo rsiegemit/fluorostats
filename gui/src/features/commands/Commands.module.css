@@ -11,20 +11,20 @@
   justify-items: center;
   gap: var(--space-1);
   padding: var(--space-2);
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface-sunken);
-  color: var(--text-2);
+  background: var(--sunk);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .variant:hover {
-  border-color: var(--line-strong);
-  color: var(--text-1);
+  border-color: var(--ink-off);
+  color: var(--ink);
 }
 .variantOn {
   border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text-1);
+  background: var(--accent-subtle);
+  color: var(--ink);
 }
 .sketch {
   display: block;

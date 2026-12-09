@@ -1,10 +1,10 @@
 .picker {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  box-shadow: var(--highlight), var(--shadow-pop);
+  background: var(--paper);
+  box-shadow: var(--e2);
   overflow: hidden;
 }
 .head {
@@ -21,9 +21,9 @@
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-3) var(--space-2) var(--space-2);
-  border-bottom: 1px solid var(--line-seam);
+  border-bottom: 1px solid var(--line-soft);
   font-size: var(--text-sm);
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 .crumbs {
   display: flex;
@@ -38,20 +38,20 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .crumb:hover {
-  color: var(--text-1);
-  background: var(--surface-hover);
+  color: var(--ink);
+  background: var(--raise);
 }
 .here {
   padding: 1px 3px;
-  color: var(--text-1);
+  color: var(--ink);
   font-weight: var(--weight-medium);
 }
 .list {
   overflow-y: auto;
-  background: var(--surface-panel);
+  background: var(--paper);
 }
 .pad {
   padding: var(--space-3);
@@ -69,12 +69,12 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--line-seam);
+  border-top: 1px solid var(--line-soft);
 }
 .foot > :last-child {
   margin-left: auto;
 }
 .hint {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
 }

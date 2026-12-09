@@ -13,7 +13,7 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-bottom: 1px solid var(--line-seam);
+  border-bottom: 1px solid var(--line-soft);
 }
 .h {
   font-size: var(--text-md);
@@ -35,29 +35,29 @@
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-2);
+  color: var(--ink-2);
   text-align: left;
   transition:
     background-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
 }
 .analysis:hover {
-  background: var(--surface-hover);
-  color: var(--text-1);
+  background: var(--raise);
+  color: var(--ink);
 }
 .analysis:active {
-  background: var(--surface-active);
+  background: var(--raise);
 }
 .on,
 .on:hover {
-  background: var(--accent-soft);
+  background: var(--accent-subtle);
   border-color: var(--accent-line);
-  color: var(--text-1);
+  color: var(--ink);
 }
 .radio {
   width: 14px;
   height: 14px;
-  border: 1.5px solid var(--line-strong);
+  border: 1.5px solid var(--ink-off);
   border-radius: 50%;
   transition:
     border-color var(--dur-fast) var(--ease-out),
@@ -70,13 +70,13 @@
   font-weight: var(--weight-medium);
 }
 .aInput {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-xs);
 }
 .aSummary {
   grid-column: 2 / -1;
   margin-top: 2px;
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: 1.4;
 }
@@ -88,8 +88,8 @@
   gap: var(--space-2);
   padding: 4px 4px 4px var(--space-3);
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  border: 1px solid var(--line-seam);
+  background: var(--sunk);
+  border: 1px solid var(--line-soft);
 }
 .outPath {
   min-width: 0;
@@ -97,15 +97,15 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: var(--text-sm);
-  color: var(--text-1);
+  color: var(--ink);
 }
 
 .foot {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-top: 1px solid var(--line-seam);
-  background: var(--surface-panel);
+  border-top: 1px solid var(--line-soft);
+  background: var(--paper);
   flex: none;
 }
 .ready {
@@ -116,7 +116,7 @@
 }
 .readyIcon {
   margin-top: 2px;
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 .good {
   color: var(--ok);
@@ -130,7 +130,7 @@
 }
 .readyText {
   display: block;
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -168,7 +168,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--text-1);
+  color: var(--ink);
   font-weight: var(--weight-medium);
 }
 .checkLink:hover .checkName {
@@ -181,7 +181,7 @@
   border-radius: 2px;
 }
 .checkText {
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .runWrap {
   display: grid;

@@ -15,7 +15,7 @@
   min-width: 0;
 }
 .caption {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
 }
 .folder {
@@ -38,19 +38,19 @@
   align-items: center;
   column-gap: var(--space-3);
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--line-seam);
+  border-bottom: 1px solid var(--line-soft);
 }
 .dot {
   width: 10px;
   height: 10px;
   border-radius: 3px;
-  background: var(--line-strong);
+  background: var(--ink-off);
 }
 .nodeName {
   font-weight: var(--weight-medium);
 }
 .count {
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -67,9 +67,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .file svg {
-  color: var(--text-3);
+  color: var(--ink-3);
 }

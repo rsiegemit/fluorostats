@@ -19,7 +19,7 @@ export interface DraftStack {
 export interface Condition {
   id: string;
   name: string;
-  /** Index into the condition series colours (0-based, --series-1 is 0). */
+  /** Index into the condition series colours (0-based, --c-1 is 0). */
   color: number;
   blanks: string[];
   stacks: DraftStack[];

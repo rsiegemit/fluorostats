@@ -2,7 +2,7 @@
   display: grid;
   gap: var(--space-6);
   max-width: 1280px;
-  padding: var(--space-5) var(--space-6) var(--space-10);
+  padding: var(--space-5) var(--space-6) var(--space-6);
 }
 .section {
   display: grid;
@@ -21,13 +21,13 @@
 }
 .lede {
   max-width: 72ch;
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .chartCard {
   padding: var(--space-4);
-  border: 1px solid var(--line-seam);
-  border-radius: var(--radius-lg);
-  background: var(--surface-panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--paper);
 }
 .grid {
   display: grid;
@@ -39,7 +39,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
 }
 .keyDot,
@@ -51,10 +51,10 @@
   border-radius: 50%;
 }
 .keyDot {
-  background: var(--text-2);
+  background: var(--ink-2);
 }
 .keyHollow {
-  border: 1.75px solid var(--text-2);
+  border: 1.75px solid var(--ink-2);
 }
 .keyBar {
   display: inline-block;
@@ -62,5 +62,5 @@
   height: 2px;
   margin-left: var(--space-2);
   border-radius: 1px;
-  background: var(--text-1);
+  background: var(--ink);
 }
