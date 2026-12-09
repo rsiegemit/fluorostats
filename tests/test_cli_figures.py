@@ -125,7 +125,10 @@ def test_group_order_and_colours_reach_the_library(tmp_path, tables, monkeypatch
         "--metric", "volume_fraction", "--colors", "GelMA=#5e5a54, Hybrid=#3584C9,",
     )  # fmt: skip
     assert res.exit_code == 0, res.output
-    assert {k: seen["palette"][k] for k in ("GelMA", "Hybrid")} == {"GelMA": "#5e5a54", "Hybrid": "#3584C9"}
+    assert {k: seen["palette"][k] for k in ("GelMA", "Hybrid")} == {
+        "GelMA": "#5e5a54",
+        "Hybrid": "#3584C9",
+    }
 
 
 def test_options_left_out_take_the_library_defaults(tmp_path, tables, monkeypatch):
