@@ -190,8 +190,13 @@ test.describe("a finished domains run", () => {
     const list = page.getByRole("navigation", { name: "Results" });
     await expect(list).toBeHidden();
     const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
-    const board = (await tabPanel(page).boundingBox())!;
-    await expect.poll(async () => (await share.boundingBox())!.width / board.width).toBeGreaterThan(0.9);
+    // measured only once both are laid out at the new width (a box is null until then)
+    await expect(share).toBeVisible();
+    const ratio = async () => {
+      const [panel, board] = [await share.boundingBox(), await tabPanel(page).boundingBox()];
+      return panel && board ? panel.width / board.width : 0;
+    };
+    await expect.poll(ratio).toBeGreaterThan(0.9);
 
     await index.getByRole("button", { name: "Show the run index" }).click();
     await expect(list).toBeVisible();
