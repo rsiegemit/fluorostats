@@ -80,6 +80,15 @@ export function pairTest(tests: readonly Contrast[], a: string, b: string): Cont
   return { ...t, a, b, nA: t.nB, nB: t.nA, delta: t.delta === null ? null : -t.delta };
 }
 
+/** The test between `a` and `b` as the run wrote it: δ always reads the same way round, whichever way the pair is chosen. */
+export const runTest = (tests: readonly Contrast[], a: string, b: string): Contrast | null => tests.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a)) ?? null;
+
+/** The condition a test's δ says tends higher ("" for none). */
+export const higherOf = (t: Pick<Contrast, "a" | "b" | "delta">): string => (t.delta === null || t.delta === 0 ? "" : t.delta > 0 ? t.a : t.b);
+
+/** "Cliff's δ of A against B": the one way every view names a test's δ. */
+export const deltaOf = (t: Pick<Contrast, "a" | "b">): string => `Cliff's δ of ${t.a} against ${t.b}`;
+
 /** How many tests of the run have a p value: what the correction corrected for. */
 export const testCount = (tests: readonly Contrast[]) => tests.filter((t) => t.p !== null).length;
 

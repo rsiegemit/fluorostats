@@ -45,6 +45,6 @@ export function planFacts(points: readonly CurvePoint[], target: number, nA: num
   if (target < 0.95) facts.push(at(neededN(points, 0.95), 0.95));
   const fewer = Math.min(nA, nB);
   const now = points.find((p) => p.n === fewer);
-  if (now) facts.push({ value: pct(now.power), label: nA === nB ? `chance with the ${nA} each you have` : `chance with the ${nA} and ${nB} you have` });
+  if (now) facts.push({ value: pct(now.power), label: nA === nB ? `chance now, with ${nA} samples each` : `chance now, with ${nA} and ${nB} samples` });
   return facts;
 }

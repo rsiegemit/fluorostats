@@ -5,8 +5,8 @@ import { paddedDomain } from "./chartModel";
 import { formatTick, tickDecimals, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
 
-/** How a row's value is marked: a filled dot, an open dot, or a filled diamond (shape, not colour, carries the meaning). */
-export type Mark = "filled" | "hollow" | "diamond";
+/** How a row's value is marked: a filled dot or an open dot (shape, not colour, carries the meaning). */
+export type Mark = "filled" | "hollow";
 
 /** One line of a dot chart: a value, optionally an interval round it and a median tick. */
 export interface DotRow {
@@ -135,7 +135,6 @@ function DotLine({ row: r, y, x, maxChars, noteX }: { row: DotRow; y: number; x:
 
 /** One mark; also drawn in the keys beside the charts. */
 export function Marker({ mark, cx, cy, color }: { mark: Mark; cx: number; cy: number; color: string }) {
-  if (mark === "diamond") return <path className={s.dot} d={`M${cx} ${cy - 6.5}L${cx + 6.5} ${cy}L${cx} ${cy + 6.5}L${cx - 6.5} ${cy}Z`} style={{ fill: color }} />;
   if (mark === "hollow") return <circle className={s.open} cx={cx} cy={cy} r={4.5} style={{ stroke: color }} />;
   return <circle className={s.dot} cx={cx} cy={cy} r={4.5} style={{ fill: color }} />;
 }

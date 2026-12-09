@@ -11,6 +11,7 @@ import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import { fileNamed, parseContrasts, type Contrast, type MetricSpec } from "./summaryModel";
 import { FigureSheet } from "./board/FigureSheet";
 import { ResultPanel } from "./board/ResultPanel";
+import { runCaveat } from "./board/findings";
 import type { Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 
@@ -18,8 +19,10 @@ import s from "./SummaryTab.module.css";
 export function SummaryTab({ board }: { board: Board }) {
   const { run, tool, spec, table, order, control } = board;
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
+  const caveat = runCaveat(board.tests);
   return (
     <div className={s.page}>
+      {caveat && board.shown.length > 0 && <p className={s.caveat}>{caveat}</p>}
       {board.shown.length === 0 ? (
         <p className={s.empty}>No measure is on the board; add one from the list on the left.</p>
       ) : (

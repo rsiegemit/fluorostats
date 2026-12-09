@@ -2,10 +2,10 @@
   display: grid;
   gap: var(--space-4);
 }
+/* docked on the section's hairline, not boxed as a card */
 .scroll {
   overflow-x: auto;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-md);
+  border-top: 1px solid var(--line-soft);
   background: var(--paper);
 }
 .table {
@@ -19,6 +19,10 @@
   border-bottom: 1px solid var(--line-soft);
   text-align: left;
   white-space: nowrap;
+}
+.table th:first-child,
+.table td:first-child {
+  padding-left: 0;
 }
 .table thead th {
   color: var(--ink-2);

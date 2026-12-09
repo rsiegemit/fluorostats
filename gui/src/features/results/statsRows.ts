@@ -6,7 +6,8 @@ import type { Scalar, Table } from "@/api/types";
 import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
-import { fmtP, notTested } from "./ContrastsTable";
+import { notTested } from "./ContrastsTable";
+import { qText } from "./board/words";
 import type { SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 
@@ -22,7 +23,8 @@ const str = (t: Table, r: Scalar[], name: string) => (col(t, name) < 0 ? "" : te
 /** The Cliff's δ size zones, shaded darker as the difference grows (small, medium, large), on both sides of 0. */
 export const DELTA_ZONES: Zone[] = DELTA_THRESHOLDS.flatMap((from, k) => {
   const to = DELTA_THRESHOLDS[k + 1] ?? 1;
-  const opacity = 0.07 + 0.05 * k;
+  // faint: the zones are context, the dots are the data
+  const opacity = 0.03 + 0.02 * k;
   return [
     { from, to, opacity },
     { from: -to, to: -from, opacity },
@@ -40,8 +42,8 @@ export function effectRows(tests: readonly Contrast[], metrics: readonly MetricS
     label: contrastLabel(t, metrics),
     sub: pairs ? `${t.a} vs ${t.b}` : undefined,
     value: t.p === null ? null : t.delta,
-    mark: significant(t.q) ? "diamond" : "hollow",
-    note: t.p === null ? notTested(t) : `${deltaWords(t.delta, t.a, t.b)}; q ${fmtP(t.q)}`,
+    mark: significant(t.q) ? "filled" : "hollow",
+    note: t.p === null ? notTested(t) : `${deltaWords(t.delta, t.a, t.b)}, ${qText(t.q)}`,
   }));
 }
 
@@ -60,8 +62,8 @@ export function statisticRows(t: Table, kind: "stouffer" | "srh"): DotRow[] {
       label: metricInfo(str(t, r, "metric")).label,
       sub,
       value: at(t, r, kind === "srh" ? "H" : "z"),
-      mark: significant(q) ? "diamond" : "hollow",
-      note: `p ${fmtP(at(t, r, "p"))}, q ${fmtP(q)}`,
+      mark: significant(q) ? "filled" : "hollow",
+      note: `${qText(at(t, r, "p"), "p")}, ${qText(q)}`,
     };
   });
 }

@@ -72,7 +72,7 @@ test.describe("a finished domains run", () => {
     const finding = share.getByText(/^Higher mean in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)\./);
     await expect(finding).toBeVisible();
     await expect(finding).not.toContainText(/significan|differs|;/i);
-    await expect(share.getByText(/^(Control|Treated) against (Control|Treated): Cliff's δ /)).toBeVisible();
+    await expect(share.getByText(/^Cliff.s δ of (Control|Treated) against (Control|Treated) [+−]?\d\.\d\d \(/)).toBeVisible();
     await expect(share.getByRole("group", { name: "What to do with Share of gel volume" }).getByRole("button")).toHaveText([
       "Compare conditions",
       "Plan sample size",
@@ -122,7 +122,7 @@ test.describe("a finished domains run", () => {
     await expect(tool.getByRole("combobox", { name: "First condition" })).toBeVisible();
     await expect(share.getByRole("button", { name: "Compare conditions" })).toHaveAttribute("aria-pressed", "true");
     // Two samples each: the verdict names q as not a clear result, and the note gives the floor on p.
-    await expect(tool.getByText(/the difference isn't clear\.$|Not tested: .*\.$/)).toBeVisible();
+    await expect(tool.getByText(/the difference isn't clear\.$|Not tested(: .*)?\.$/)).toBeVisible();
     await expect(tool.getByText(/^p = .* before correcting for the \d+ tests in this run$/)).toBeVisible();
     await expect(tool.getByText(/^2 samples against 2\. The smallest p this test can reach is 0\.33/)).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Results" }).getByText("Comparing conditions")).toBeVisible();

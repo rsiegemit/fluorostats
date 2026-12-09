@@ -8,7 +8,7 @@ import s from "./charts.module.css";
 
 const signed = deltaText;
 
-/** Cliff's δ of every test as a dot on −1 … +1, the size zones shaded, significance (q < 0.05) as a diamond. */
+/** Cliff's δ of every test as a dot on −1 … +1, the size zones shaded, q < 0.05 as a filled dot. */
 export function EffectChart({ tests, metrics, title = "How far apart the conditions are (Cliff's δ)" }: { tests: Contrast[]; metrics: readonly MetricSpec[]; title?: string }) {
   const rows = effectRows(tests, metrics);
   const pairs = severalPairs(tests);
@@ -38,9 +38,9 @@ export function EffectChart({ tests, metrics, title = "How far apart the conditi
       data={data}
       legend={
         <ul className={s.keys} aria-label="Key">
-          <KeyItem mark="diamond">q &lt; 0.05</KeyItem>
+          <KeyItem mark="filled">q &lt; 0.05</KeyItem>
           <KeyItem mark="hollow">q ≥ 0.05</KeyItem>
-          <li title={`|δ| from ${DELTA_THRESHOLDS.join(", ")}`}>Shading: small, medium, large δ</li>
+          <li title={`|δ| from ${DELTA_THRESHOLDS.join(", ")}`}>Faint bands: small, medium, large δ</li>
         </ul>
       }
     >
