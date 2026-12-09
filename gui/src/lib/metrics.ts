@@ -358,6 +358,14 @@ export function columnMetric(column: string, analysis?: AnalysisId | null): { in
   return base ? { info: METRICS[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
 }
 
+/**
+ * The row filters that keep only the valid values of `metrics` (each one's `validWhen` column
+ * is 1, e.g. lambda_fit_ok=1), for the columns `columns` has: the exclusions the run's own
+ * summaries, tests and board apply, which every side run that sends rows applies too.
+ */
+export const validityFilters = (metrics: readonly string[], columns: readonly string[]): string[] =>
+  [...new Set(metrics.flatMap((m) => columnMetric(m).info.validWhen ?? []))].filter((c) => columns.includes(c)).map((c) => `${c}=1`);
+
 /** A value in its metric's format: the number, and the unit to show beside it ("%" for a share). */
 export function metricValue(info: MetricInfo, v: Scalar | undefined): { value: string; unit?: string } {
   const x = asFinite(v);

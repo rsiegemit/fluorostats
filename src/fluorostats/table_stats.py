@@ -71,15 +71,18 @@ TWO_GROUP_COLUMNS = (
 
 def load_table(path: Path, where: Sequence[str] = ()) -> pd.DataFrame:
     """The CSV at ``path``, keeping only the rows that match every ``where`` filter
-    (``"COLUMN=VALUE"``, compared as text, e.g. ``"role=primary"``). ValueError for a
-    malformed filter, an unknown column or no row left."""
+    (``"COLUMN=VALUE"``, compared as text, e.g. ``"role=primary"``; ``"COLUMN!=VALUE"``
+    keeps the rows that differ). ValueError for a malformed filter, an unknown column or
+    no row left."""
     df = pd.read_csv(path)
     for spec in where:
         col, sep, value = spec.partition("=")
         if not sep:
             raise ValueError(f"--where {spec!r}: write it as COLUMN=VALUE, e.g. role=primary")
+        differs = col.endswith("!")
+        col = col.removesuffix("!")
         _require_columns(df, [col], "--where")
-        df = df[df[col].astype(str) == value]
+        df = df[(df[col].astype(str) == value) != differs]
     if df.empty:
         matching = f" matching --where {', '.join(where)}" if where else ""
         raise ValueError(f"{path}: no rows to analyse{matching}")

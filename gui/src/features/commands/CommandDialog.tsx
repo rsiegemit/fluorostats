@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, setti
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { defaultOutput, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rowFilterStart, sharedColumns, tableContext, tableName } from "./commandModel";
+import { defaultOutput, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName } from "./commandModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
@@ -56,13 +56,13 @@ export function CommandDialog(props: CommandDialogProps) {
 function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, given?: SettingValues, control: string | null = null) {
   const columns = table?.columns ?? [];
   const groupsOf = (v: SettingValues) => (table ? tableContext(table, groupColumnOf(cmd, v, columns)).groups : []);
-  // the control first in a trend; extra fields left out of the tests, as the run's own tests do
-  const starts = { ...orderStart(cmd, groupsOf(given ?? {}), control), ...(table ? rowFilterStart(cmd, table) : {}) };
+  // the control first in a trend; extra fields and rejected values left out of the tests, as the run's own tests do
+  const starts = { ...orderStart(cmd, groupsOf(given ?? {}), control), ...(table ? rowFilterStart(cmd, table, given) : {}) };
   const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>
     setValues((x) => {
-      const next = { ...x, [name]: v };
+      const next = table ? followMeasures(cmd, table, x, { ...x, [name]: v }) : { ...x, [name]: v };
       return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next), control) } : next;
     });
   return { values, change, reset: (vt: Variant | null) => setValues(start(vt)) };
@@ -123,6 +123,11 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
           <FileSetting key={p.name} param={p} value={values[p.name]} onChange={(v) => change(p.name, v)} start={dirname(input)} />
         ))}
       {leavesExtraOut(values) && <p className={s.note}>Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.</p>}
+      {rejectedOut(values).map((line) => (
+        <p key={line} className={s.note}>
+          {line}
+        </p>
+      ))}
       <SettingsForm params={params.filter((p) => p.kind !== "file" && p.kind !== "table")} values={values} onChange={change} channels={channels} context={context} />
       <div className={s.output}>
         <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used." htmlFor="command-output" inline={false}>

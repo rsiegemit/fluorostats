@@ -8,7 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
-import { metricInfo } from "@/lib/metrics";
+import { columnMetric, inProse, metricInfo, validityFilters } from "@/lib/metrics";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -53,12 +53,43 @@ export const orderStart = (cmd: Command, groups: readonly string[], control: str
 /** The role column of a run's per-sample tables: its extra fields, and the samples its tests count. */
 const ROLE = { column: "role", extra: "aux", counted: "primary" } as const;
 
-/** A row filter's start: a table with extra fields keeps only the counted samples, as the run's own tests do. */
-export function rowFilterStart(cmd: Command, table: Table): SettingValues {
+/** The measures a form's values choose: its metrics, and Agreement's two methods. */
+const chosenMeasures = (values: SettingValues): string[] =>
+  [...(Array.isArray(values.metrics) ? values.metrics : []), values.method_a, values.method_b].filter((m): m is string => typeof m === "string" && m !== "");
+
+const filterList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((f): f is string => typeof f === "string") : []);
+
+/**
+ * A row filter's start, as the run's own tests count rows: a table with extra fields keeps
+ * only the counted samples, and a chosen measure with a validity column only its accepted
+ * values (`validityFilters`, e.g. no λ from a rejected fit).
+ */
+export function rowFilterStart(cmd: Command, table: Table, values: SettingValues = {}): SettingValues {
   const filter = cmd.params.find((p) => p.kind === "filters");
+  if (!filter) return {};
   const i = table.columns.indexOf(ROLE.column);
-  if (!filter || i < 0 || !table.rows.some((r) => r[i] === ROLE.extra)) return {};
-  return { [filter.name]: [`${ROLE.column}=${ROLE.counted}`] };
+  const role = i >= 0 && table.rows.some((r) => r[i] === ROLE.extra) ? [`${ROLE.column}=${ROLE.counted}`] : [];
+  const where = [...role, ...validityFilters(chosenMeasures(values), table.columns)];
+  return where.length ? { [filter.name]: where } : {};
+}
+
+/** A form's values after a change (`before` to `after`): the validity filters follow the measures chosen, and every other filter stays. */
+export function followMeasures(cmd: Command, table: Table, before: SettingValues, after: SettingValues): SettingValues {
+  const filter = cmd.params.find((p) => p.kind === "filters");
+  const old = validityFilters(chosenMeasures(before), table.columns);
+  const now = validityFilters(chosenMeasures(after), table.columns);
+  if (!filter || old.join() === now.join()) return after;
+  const kept = filterList(after[filter.name]).filter((f) => !old.includes(f));
+  return { ...after, [filter.name]: [...kept, ...now.filter((f) => !kept.includes(f))] };
+}
+
+/** What a form's validity filters leave out, a sentence per measure, for the dialog to say so. */
+export function rejectedOut(values: SettingValues): string[] {
+  const where = Object.values(values).flatMap(filterList);
+  return chosenMeasures(values).flatMap((m) => {
+    const { info } = columnMetric(m);
+    return info.validWhen && where.includes(`${info.validWhen}=1`) ? [`Rows where ${inProse(info.label)} has ${info.missingWhy ?? "no value"} are left out, as in the run’s own tests.`] : [];
+  });
 }
 
 /** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups, then `starts` (e.g. `rowFilterStart`) and what the caller gives. */

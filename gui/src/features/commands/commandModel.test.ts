@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { defaultOutput, firstPresent, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { defaultOutput, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -103,6 +103,27 @@ describe("command forms", () => {
     expect(rowFilterStart(stats, { ...withRoles, rows: [["A", "primary", 1]] })).toEqual({});
     expect(rowFilterStart(figure, withRoles)).toEqual({});
     expect(rowFilterStart(stats, table)).toEqual({});
+  });
+
+  it("counts only the values the run accepted, as the board does: a side run on λ leaves rejected fits out", () => {
+    const stats: Command = { ...figure, id: "stats", variants: [], params: [param("group", "column"), param("metrics", "metrics", []), param("where", "filters", [])] };
+    const depth: Table = { columns: ["group", "role", "lambda_um", "lambda_fit_ok", "auc"], rows: [["A", "primary", 80, 1, 2], ["A", "aux", null, 0, 3]], truncated: false };
+    expect(rowFilterStart(stats, depth, { metrics: ["lambda_um"] })).toEqual({ where: ["role=primary", "lambda_fit_ok=1"] });
+    expect(rowFilterStart(stats, depth, { metrics: ["auc"] })).toEqual({ where: ["role=primary"] });
+    // Agreement's two methods are its measures; a table without the validity column has nothing to filter by
+    const agreement: Command = { ...stats, id: "agreement", params: [param("method_a", "column"), param("method_b", "column"), param("where", "filters", [])] };
+    const primary = { ...depth, rows: [depth.rows[0]!] };
+    expect(rowFilterStart(agreement, primary, { method_a: "auc", method_b: "lambda_um" })).toEqual({ where: ["lambda_fit_ok=1"] });
+    expect(rowFilterStart(agreement, { ...primary, columns: ["group", "role", "lambda_um", "fit", "auc"] }, { method_a: "lambda_um" })).toEqual({});
+    // choosing another measure moves the filter with it and keeps the user's own
+    const before = { metrics: ["lambda_um"], where: ["role=primary", "lambda_fit_ok=1", "day=1"] };
+    expect(followMeasures(stats, depth, before, { ...before, metrics: ["auc"] }).where).toEqual(["role=primary", "day=1"]);
+    expect(followMeasures(stats, depth, { metrics: ["auc"], where: ["day=1"] }, { metrics: ["auc", "lambda_um"], where: ["day=1"] }).where).toEqual(["day=1", "lambda_fit_ok=1"]);
+    expect(followMeasures(stats, depth, before, { ...before, group: "role" })).toEqual({ ...before, group: "role" });
+    expect(followMeasures(figure, depth, before, { ...before, metrics: ["auc"] })).toEqual({ ...before, metrics: ["auc"] });
+    // the dialog says what the filter leaves out, in the measure's own words
+    expect(rejectedOut(before)).toEqual(["Rows where penetration constant λ has no accepted fit are left out, as in the run’s own tests."]);
+    expect(rejectedOut({ metrics: ["lambda_um"], where: [] })).toEqual([]);
   });
 
   it("writes a side run of a run beside that run, never inside it", () => {
