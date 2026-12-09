@@ -186,15 +186,23 @@ Your browser opens on the interface. In it you can:
   CSV picked in the file list): `fluorostats stats`, `power` and `figure`
 - export projection panels or a 3D render of the open stack from the viewer's toolbar
   ("Export panels…", "3D render…"): `fluorostats project` and `render`; a render
-  starts from the 3D view's camera
+  starts from the 3D view's camera, turned over past the pole (elevation beyond ±90°)
+  so the first slice is on top as in the view
 
 The settings are the command-line options and manifest fields, with the same defaults,
 with one exception: a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
 full depth unless you type other ranges (for example `0-100, 0-384, full`). Live/Dead
 runs also take the counting method and, under "More settings", the threshold
-sensitivity and speck removal of the manifest's `seg` block. The 3D and 2D analyses can
-count objects such as nuclei (`--count-objects`, `--split-min-distance-um`); the Results
-then chart their number, density and typical diameter. In depth and domains runs each
+sensitivity and speck removal of the manifest's `seg` block, `depth_profile` (the
+Results then chart live, dead and viability against depth) and `attenuation_correction`.
+The 3D and 2D analyses can count objects such as nuclei (`--count-objects`,
+`--split-min-distance-um`); the Results then chart their number, density and typical
+diameter, and every object's diameter (and elongation, with `--object-shape`). The
+opt-in quant measures (object shape and spacing, positions round a centre, texture,
+densities and the rest) are named and explained in the Results' measure picker, and
+positions round a centre are drawn as one chart of the share of objects per ring.
+"Compare groups…" and "Plan sample size…" take `--where` row filters ("Only rows where
+role is primary"). In depth and domains runs each
 condition can be given a colour from the colour-blind-safe series, written as the
 group's `color`. Every analysis previews live on the open stack (2D coverage on a 2D
 image). A folder run that skipped files ends as failed but keeps what it measured: its
