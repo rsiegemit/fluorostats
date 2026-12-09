@@ -8,6 +8,8 @@ import { Button, Tooltip, usePopoverDismissal } from "@/components";
 import { durationText, fmtWhen, isActive, statusLabel, upsertJob } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
 import { useKindLabel } from "@/lib/kindLabel";
+import { isAnalysisKind, runGist } from "@/lib/runName";
+import { runLabel } from "@/features/jobs/runLabel";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
@@ -39,35 +41,30 @@ function useCancelRun(job: Job | null) {
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const counted = (n: number, noun: string) => `${NUMBER_WORDS[n] ?? n} ${noun}${n === 1 ? "" : "s"}`;
 
-/** "Find rounded structures on 15 stacks in four conditions." */
-function runSentence(kind: string | null, run: Run | null): string | null {
+/** "15 stacks in four conditions", "four conditions", or null when the record names none. */
+function runSize(run: Run | null): string | null {
   const conditions = conditionOrder(run?.config ?? null).length;
   const stacks = stackPaths(run?.config ?? null).size;
-  if (!kind) return null;
-  if (!conditions) return `${kind}.`;
-  return `${kind} on ${stacks ? `${stacks} stacks in ` : ""}${counted(conditions, "condition")}.`;
+  if (!conditions) return null;
+  return `${stacks ? `${stacks} stacks in ` : ""}${counted(conditions, "condition")}`;
 }
 
-/** The run block: its title, one sentence on what ran, and when; Cancel while it runs. */
+/** The run block: its title and one line of facts (what ran, on what, when, how long); Cancel while it runs. */
 export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
   const now = useNow(1000);
   const kindLabel = useKindLabel();
   const { cancel, cancelling, cancelError } = useCancelRun(job);
   const resolvedTitle = (run?.config?.resolved as { title?: unknown } | undefined)?.title;
-  const title = job?.label || (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
+  const title = job ? runLabel(job, kindLabel(job.kind)).title : (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
+  const gist = tool && isAnalysisKind(tool) ? runGist(title, tool, kindLabel(tool)) : tool ? kindLabel(tool) : null;
   const when = job ? fmtWhen(job.finished ?? job.started ?? job.created) : null;
   const took = job && job.started !== null ? durationText(job, now) : null;
+  const status = job && job.status !== "succeeded" ? statusLabel(job.status) : null;
+  const facts = [gist, runSize(run), status, when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)];
   return (
     <header className={s.header}>
       <h1 className={s.title}>{title}</h1>
-      {runSentence(tool ? kindLabel(tool) : null, run) && <p className={s.sentence}>{runSentence(tool ? kindLabel(tool) : null, run)}</p>}
-      {job && (
-        <p className={s.status}>
-          <span>{statusLabel(job.status)}</span>
-          {when && ` ${when.replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}`}
-          {took && `, ${isActive(job.status) ? "running for" : "in"} ${took}`}
-        </p>
-      )}
+      <p className={s.status}>{facts.filter(Boolean).join(" · ")}</p>
       {job && isActive(job.status) && (
         <Button variant="secondary" size="sm" loading={cancelling} onClick={() => void cancel()} className={s.cancel}>
           Cancel run

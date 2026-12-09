@@ -4,6 +4,7 @@ import { useFiles } from "@/api/hooks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { basename, dirname } from "@/lib/format";
+import { datasetName, fmtDate } from "@/lib/runName";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
@@ -22,14 +23,18 @@ export function projectOf(stackPath: string): string {
   return names.join(" / ");
 }
 
-/** The document's name: the experiment folder (the open stack's grandparent), else the folder the library shows. */
+/** The document's name: the experiment folder (the open stack's grandparent), else the folder the library
+    shows; without a date the folder name ends in (the date shows once, beside it). */
 export function documentName(stackPath: string | null, folderPath: string | null): string {
-  if (stackPath) return projectOf(stackPath).split(" / ")[0] ?? "";
-  return folderPath ? basename(folderPath).replace(/^\/$/, "") : "";
+  if (stackPath) {
+    const experiment = dirname(dirname(stackPath));
+    return projectOf(stackPath).includes(" / ") ? datasetName(experiment) : basename(dirname(stackPath));
+  }
+  return folderPath && folderPath !== "/" ? datasetName(folderPath) : "";
 }
 
 /** "19 Nov 2026" for a file time in seconds. */
-export const fileDate = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+export const fileDate = (seconds: number) => fmtDate(new Date(seconds * 1000));
 
 /** The date of the open stack's file, from its folder's listing. */
 function useStackDate(stackPath: string | null): string | null {

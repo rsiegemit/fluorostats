@@ -4,7 +4,8 @@ import type { SettingValues } from "@/components";
 import { seriesHex } from "@/lib/color";
 import { buildManifest, type ManifestKind } from "./manifest";
 import type { Draft } from "./model";
-import { defaultTitle, shortSuffix } from "./naming";
+import { dataFolder, shortSuffix } from "./naming";
+import { defaultRunTitle } from "@/lib/runName";
 import { localProblems, mapProblems } from "./problems";
 import { useValidation } from "./useValidation";
 
@@ -22,7 +23,7 @@ export function useExperimentManifest({ manifestKind, analysis, settings, draft,
   const today = useMemo(() => new Date(), []);
   // The preview of the output folder keeps one suffix; each run gets a fresh name.
   const previewSuffix = useMemo(() => shortSuffix(), []);
-  const title = titleEdit ?? (analysis ? defaultTitle(analysis.title, today) : "");
+  const title = titleEdit ?? (analysis ? defaultRunTitle(analysis.id, analysis.title, dataFolder(draft)) : "");
   const colors = useMemo(() => seriesHex(), []);
 
   const manifest = useMemo(

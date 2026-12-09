@@ -1,7 +1,7 @@
 import { Badge, Button, ProgressLine } from "@/components";
 import type { Job } from "@/api/types";
 import { durationText, fmtWhen, isActive, progress, progressText, remainingText, statusLabel, statusTone } from "./jobModel";
-import { useKindLabel } from "@/lib/kindLabel";
+import { useRunLabel } from "./runLabel";
 import s from "./JobsIndicator.module.css";
 
 /** One job in the popover: what it is, its state and what can be done with it. */
@@ -18,7 +18,7 @@ export function JobRow({
   onCancel: () => void;
   onOpen: () => void;
 }) {
-  const kindLabel = useKindLabel();
+  const label = useRunLabel()(job);
   const active = isActive(job.status);
   const p = progress(job);
   const duration = durationText(job, now);
@@ -28,12 +28,12 @@ export function JobRow({
     <li className={s.item}>
       <div className={s.itemTop}>
         <span className={s.label} title={job.label}>
-          {job.label || kindLabel(job.kind)}
+          {label.title}
         </span>
         <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>
       </div>
       <div className={s.meta}>
-        <span>{kindLabel(job.kind)}</span>
+        {label.detail && <span className={s.metaDetail}>{label.detail}</span>}
         {detail && <span>{detail}</span>}
         {duration && <span className={s.num}>{duration}</span>}
         {eta && <span>{eta}</span>}
