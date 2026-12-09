@@ -52,7 +52,7 @@ export function ObjectsView({ table, tool, group, order, control, threshold, wor
   const label = (m: MetricSpec) => (m.unit && m.format === "number" ? `${m.label} (${m.unit})` : m.label);
   const menu = (value: string, onChange: (v: string) => void, name: string) => (
     <Field label={name}>
-      <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={name}>
+      <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={name} title={find(value).help}>
         {measures.map((m) => (
           <option key={m.column} value={m.column}>
             {label(m)}
@@ -108,9 +108,6 @@ function OneMeasure({ table, group, order, control, threshold, words, measure: m
   }
   return (
     <div className={s.section}>
-      <p className={s.lede}>
-        {m.help} Each bar counts the {words.things} in one range, every {words.things.replace(/s$/, "")} of every sample of the condition.
-      </p>
       <div className={s.chartCard}>
         <SizeHistogram
           groups={groups}

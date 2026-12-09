@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingSentence, gist, smallSamplesLine } from "./findings";
+import { captionLine, findingSentence, gist } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planFacts, planVerdict } from "./plan";
 import { deltaText, qText, statText, testsOf, valueText } from "./words";
@@ -92,12 +92,6 @@ describe("finding sentences", () => {
     expect(gist([gel, high], tests)).toBe("No clear difference");
     expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest in ALMA 1.5%");
     expect(gist([gel, high], [])).toBe("Not tested");
-  });
-
-  it("warns about small samples in one short line", () => {
-    expect(smallSamplesLine(2)).toBe("As few as 2 samples per condition. Read every dot, not only the means.");
-    expect(smallSamplesLine(5)).toBeNull();
-    expect(smallSamplesLine(Infinity)).toBeNull();
   });
 });
 

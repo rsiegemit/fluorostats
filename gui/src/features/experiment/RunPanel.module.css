@@ -80,7 +80,7 @@
   font-family: var(--font-display);
   font-size: var(--text-2xl);
   line-height: var(--leading-2xl);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-readout);
   font-variant-numeric: tabular-nums;
 }
 .unit {

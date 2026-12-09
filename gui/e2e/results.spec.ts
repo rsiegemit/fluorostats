@@ -80,8 +80,6 @@ test.describe("a finished domains run", () => {
       "Show samples",
       "",
     ]);
-    // Two samples per condition is few, and the index says so in one line.
-    await expect(page.getByRole("complementary", { name: "Run index" }).getByText("As few as 2 samples per condition. Read every dot, not only the means.")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Results" }).getByRole("button", { name: /^Share of gel volume/ })).toBeVisible();
     // The analysis's own views: every structure's size, and inside vs surrounding gel by depth; then every test.
     await expect(panel.getByRole("heading", { name: "Structures", exact: true })).toBeVisible();

@@ -72,8 +72,4 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[]):
   return top ? `Highest in ${top.name}` : "A clear difference";
 }
 
-/** One short line when some condition has fewer than five samples; null otherwise. */
-export function smallSamplesLine(minN: number): string | null {
-  if (!(Number.isFinite(minN) && minN > 0 && minN < 5)) return null;
-  return `As few as ${samplesText(minN)} per condition. Read every dot, not only the means.`;
-}
+

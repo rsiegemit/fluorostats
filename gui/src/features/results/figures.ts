@@ -24,25 +24,25 @@ const GROUPS: { id: string; title: string; description: string; test: (stem: str
   {
     id: "qc",
     title: "Quality-control overlays",
-    description: "What the analysis found, drawn over slices of each stack. Check these before trusting the numbers.",
+    description: "Check these before trusting the numbers.",
     test: (s) => /(^|[_/-])qc$/i.test(s) || /(^|\/)qc\//i.test(s),
   },
   {
     id: "3d",
     title: "3D renders",
-    description: "Each stack's detected structures in three dimensions.",
+    description: "",
     test: (s) => /(^|[_/-])3d$/i.test(s) || /(^|\/)render3d\//i.test(s),
   },
   {
     id: "overlay",
     title: "Segmentation overlays",
-    description: "The segmented structure over each image.",
+    description: "",
     test: (s) => /overlay/i.test(s),
   },
   {
     id: "figures",
     title: "Summary figures",
-    description: "Publication figures comparing the conditions (PDF versions download as vector graphics).",
+    description: "",
     test: () => true,
   },
 ];

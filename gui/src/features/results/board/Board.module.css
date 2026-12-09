@@ -190,7 +190,7 @@
   color: var(--ink);
   font-family: var(--font-display);
   font-size: var(--text-xl);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-readout);
   line-height: 28px;
   letter-spacing: var(--tracking-title);
 }
@@ -204,7 +204,7 @@
   color: var(--ink);
   font-family: var(--font-display);
   font-size: var(--text-xl);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-readout);
   line-height: var(--leading-xl);
   font-variant-numeric: tabular-nums;
 }

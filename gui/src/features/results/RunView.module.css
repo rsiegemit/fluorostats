@@ -107,12 +107,6 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
-.small {
-  padding: 0 var(--space-4) var(--space-2);
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
 
 .exportWrap {
   position: relative;

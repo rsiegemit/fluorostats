@@ -123,7 +123,7 @@
   color: var(--ink);
   font-family: var(--font-display);
   font-size: var(--text-2xl);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-readout);
   line-height: var(--leading-2xl);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -194,17 +194,11 @@
   margin-top: auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   background: var(--paper);
   border-top: 1px solid var(--line-soft);
-}
-.footNote {
-  max-width: 150px;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
 }
 .run {
   flex: none;

@@ -31,10 +31,12 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
             {active && (
               <div>
                 <span className={s.number}>
-                  {time ? time.value : "–"}
+                  {time ? time.value : "—"}
                   {time && <span className={s.unit}>{time.unit}</span>}
                 </span>
-                <span className={s.label}>{time ? "left, estimated" : "left, judged after the first stack"}</span>
+                <span className={s.label} title={time ? "Estimated from the stacks measured so far" : "Estimated once the first stack is measured"}>
+                  left
+                </span>
               </div>
             )}
           </div>
@@ -52,10 +54,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
       {active && job && (
         <footer className={s.foot}>
           <div className={s.scope}>
-            <span>
-              Stop ends the run. Tables are written only once every stack is measured.
-              {plan?.figures ? " Figures already drawn are kept." : ""}
-            </span>
+            <span>{plan?.figures ? "Stopping writes no tables; figures drawn so far stay." : "Stopping writes no tables."}</span>
             {cancelError && <span role="alert">{cancelError}</span>}
           </div>
           <Button loading={!!cancelling[job.id]} onClick={() => void cancel(job)}>

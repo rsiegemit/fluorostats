@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
-import { Button, Notice, Section, Skeleton, defaultValues } from "@/components";
+import { Button, Notice, Section, Skeleton, Tooltip, defaultValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
@@ -96,10 +96,11 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
         <MethodsNote text={methods} />
       </Section>
       <div className={s.foot}>
-        <p className={s.footNote}>These settings, on every stack of the experiment.</p>
-        <Button variant="primary" onClick={runOnExperiment} className={s.run}>
-          Run the experiment
-        </Button>
+        <Tooltip content="These settings, on every stack of the experiment" placement="top">
+          <Button variant="primary" onClick={runOnExperiment} className={s.run}>
+            Run the experiment
+          </Button>
+        </Tooltip>
       </div>
     </div>
   );
