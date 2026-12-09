@@ -17,7 +17,7 @@ function ActionButtons({ size, onChoose }: { size: "sm" | "md"; onChoose: (id: C
   return (
     <div className={s.actions}>
       {ACTIONS.map((a) => (
-        <Button key={a.id} variant="secondary" size={size} icon={a.icon} onClick={() => onChoose(a.id)}>
+        <Button key={a.id} variant={size === "sm" ? "quiet" : "secondary"} size={size} icon={a.icon} onClick={() => onChoose(a.id)}>
           {a.text}
         </Button>
       ))}

@@ -13,7 +13,7 @@
   letter-spacing: 0;
 }
 .note {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: 1.45;
 }
@@ -88,7 +88,7 @@
   color: var(--ink);
 }
 .thUnit {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-weight: var(--weight-regular);
 }
 .row {
@@ -111,7 +111,7 @@
 .partial {
   margin-right: 4px;
   vertical-align: -2px;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .tableFoot {
   display: flex;
@@ -124,7 +124,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-xs);
 }
 .linkBtn {
@@ -182,7 +182,7 @@
 .tickX,
 .tickY,
 .axisTitle {
-  fill: var(--ink-3);
+  fill: var(--ink-2);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -199,7 +199,7 @@
 }
 .yUnit {
   margin-left: auto;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .measuredLine {
   fill: none;
@@ -249,7 +249,7 @@
   font-variant-numeric: tabular-nums;
 }
 .tipHead {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .tipRow {
   display: flex;

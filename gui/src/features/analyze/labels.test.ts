@@ -39,7 +39,7 @@ describe("domainStats", () => {
     expect(byKey.volume_fraction).toMatchObject({ value: "3.1", unit: "%" });
     expect(byKey.median_eq_diameter_um).toMatchObject({ value: "58", unit: "µm" });
     expect(byKey.median_sphericity!.value).toBe("0.93");
-    expect(byKey.median_enrichment!.value).toBe("2.46×");
+    expect(byKey.median_enrichment).toMatchObject({ value: "2.46", unit: "×" });
   });
 
   it("shows missing values as an em dash", () => {
@@ -200,7 +200,7 @@ describe("liveReadout", () => {
       ["Structures found", "3", undefined],
       ["Share of gel volume", "3.1", "%"],
       ["Typical diameter", "58", "µm"],
-      ["Brightness inside vs outside", "2.46×", undefined],
+      ["Brighter inside", "2.46", "×"],
     ]);
   });
 

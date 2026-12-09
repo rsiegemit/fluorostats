@@ -5,7 +5,7 @@
 import type { AnalysisId, DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { ANALYSES } from "@/lib/analyses";
 import { asFinite, fmtNumber, fmtPercent } from "@/lib/format";
-import { humanise, metricInfo, metricValue } from "@/lib/metrics";
+import { humanise, metricInfo, metricValue, type MetricInfo } from "@/lib/metrics";
 
 export interface StatRow {
   key: string;
@@ -15,10 +15,16 @@ export interface StatRow {
   hint?: string;
 }
 
+/** A value and its unit as a row or tile shows them: a fold's "×" set as a unit, like "%" and "µm". */
+export function rowValue(info: MetricInfo, value: Scalar | undefined): { value: string; unit?: string } {
+  const v = metricValue(info, value);
+  return info.format === "fold" && v.value.endsWith("×") ? { value: v.value.slice(0, -1), unit: "×" } : v;
+}
+
 /** A summary column as a result row, in the metric dictionary's words. */
 export function statRow(column: string, value: Scalar | undefined, analysis: AnalysisId): StatRow {
   const info = metricInfo(column, analysis);
-  return { key: column, label: info.label, ...metricValue(info, value), hint: info.help };
+  return { key: column, label: info.label, ...rowValue(info, value), hint: info.help };
 }
 
 // ---------------------------------------------------------------- domains
@@ -231,6 +237,9 @@ function depthColumns(out: DepthOut): Record<string, Scalar> {
   return columns;
 }
 
+/** Readout tiles are narrow: a few labels there say the same in fewer words (the full name stays the tile's hint). */
+const TILE_LABEL: Record<string, string> = { median_enrichment: "Brighter inside" };
+
 /**
  * The few numbers pinned beside the image (the registry's `readout`), so a moving
  * setting shows its effect at once. A per-window metric shows the first window the
@@ -242,9 +251,12 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
   const first = depth?.windows[0];
   return ANALYSES[kind].readout.map((column) => {
     const info = metricInfo(column, kind);
-    if (!info.perWindow) return statRow(column, values[column], kind);
+    if (!info.perWindow) {
+      const row = statRow(column, values[column], kind);
+      return TILE_LABEL[column] ? { ...row, label: TILE_LABEL[column], hint: `${info.label}: ${info.help}` } : row;
+    }
     const value = first ? values[`${column}_${first.label}`] : null;
-    return { key: column, label: first ? `${info.label}, ${first.title}` : info.label, ...metricValue(info, value), hint: info.help };
+    return { key: column, label: first ? `${info.label}, ${first.title}` : info.label, ...rowValue(info, value), hint: info.help };
   });
 }
 

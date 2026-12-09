@@ -10,13 +10,13 @@ const NONE = "__none__";
 export function BlankPicker({ stackPath, value, onChange }: { stackPath: string; value: string | null; onChange: (path: string | null) => void }) {
   const files = useFiles(dirname(stackPath));
   const candidates = files.data ? blankCandidates(files.data.entries, stackPath) : [];
-  const help = value ? "Its mean intensity is subtracted as background before measuring." : "Without a blank, background light and detector offset count as dye.";
+  const help = value ? "The no-dye stack: its mean intensity is subtracted as background before measuring." : "The no-dye stack. Without one, background light and detector offset count as dye.";
   return (
-    <Field label="Blank (no-dye) stack" help={files.isError ? "This folder could not be listed, so no blank can be chosen. Check that it is still there." : help} htmlFor="analyze-blank">
+    <Field label="Blank" help={files.isError ? "This folder could not be listed, so no blank can be chosen. Check that it is still there." : help} htmlFor="analyze-blank">
       {files.isPending ? (
         <Skeleton width={150} height={28} />
       ) : (
-        <Select id="analyze-blank" className={s.blankSelect} value={value ?? NONE} onChange={(e) => onChange(e.target.value === NONE ? null : e.target.value)} disabled={files.isError}>
+        <Select quiet id="analyze-blank" className={s.blankSelect} value={value ?? NONE} onChange={(e) => onChange(e.target.value === NONE ? null : e.target.value)} disabled={files.isError}>
           <option value={NONE}>None</option>
           {candidates.map((c) => (
             <option key={c.path} value={c.path}>

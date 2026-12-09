@@ -83,7 +83,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .pairKey svg:not(:first-child) {
