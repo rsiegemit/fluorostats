@@ -1,10 +1,10 @@
 import { useTable } from "@/api/hooks";
-import type { Run } from "@/api/types";
+import type { AnalysisId, Run } from "@/api/types";
 import { Skeleton } from "@/components";
 import { inProse, metricInfo } from "@/lib/metrics";
 import { largeThreshold, partitionCompartments, partitionSeries, sizeGroups, type PartitionColumn, type SizeGroup } from "./domainsModel";
+import { ObjectsView } from "./ObjectsView";
 import { ProfileChart } from "./ProfileChart";
-import { SizeHistogram } from "./SizeHistogram";
 import { fileNamed, groupOrder, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import x from "./extras.module.css";
@@ -14,31 +14,33 @@ const excludedNote = (groups: readonly SizeGroup[]) => {
   return n ? ` ${n} structure${n === 1 ? "" : "s"} cut by the edge of a stack, or in an extra field, are left out, as in the medians.` : "";
 };
 
-/** The diameter of every structure, per condition, with the run's large-structure size marked. */
-export function SizesSection({ run, spec, order }: { run: Run; spec: SummarySpec; order: string[] }) {
+/** Every structure's measures (diameter first, with the run's large-structure size marked), per condition. */
+export function SizesSection({ run, tool, spec, order }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[] }) {
   const file = spec.perObject ? fileNamed(run.files, spec.perObject) : null;
   const table = useTable(file?.path ?? null);
   if (!file) return null;
-  const info = metricInfo("eq_diameter_um");
   const groups = table.data ? sizeGroups(table.data, order) : [];
   return (
     <section className={s.section} aria-labelledby="sizes-title">
       <h2 id="sizes-title" className={s.h2}>
-        Structure sizes
+        Structures
       </h2>
-      <p className={s.lede}>
-        {info.help} Each bar counts the structures in one size range.{excludedNote(groups)}
-      </p>
-      <div className={s.chartCard}>
-        {table.isPending ? (
-          <Skeleton height={200} />
-        ) : table.isError ? (
-          <p>{table.error.message}</p>
-        ) : (
-          <SizeHistogram groups={groups} threshold={largeThreshold(run.config)} unit={info.unit ?? "µm"} />
-        )}
-        {table.data?.truncated && <p className={x.note}>Only the first {table.data.rows.length} structures are counted.</p>}
-      </div>
+      {excludedNote(groups) && <p className={s.lede}>{excludedNote(groups).trim()}</p>}
+      {table.isPending ? (
+        <Skeleton height={200} />
+      ) : table.isError ? (
+        <p>{table.error.message}</p>
+      ) : (
+        <ObjectsView
+          table={table.data}
+          tool={tool}
+          group="group"
+          order={order}
+          threshold={largeThreshold(run.config)}
+          words={{ things: "structures", thing: "Structure", diameterTitle: "Structure diameters" }}
+        />
+      )}
+      {table.data?.truncated && <p className={x.note}>Only the first {table.data.rows.length} structures are counted.</p>}
     </section>
   );
 }

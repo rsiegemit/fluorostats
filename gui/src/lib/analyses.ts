@@ -24,6 +24,8 @@ export interface SummarySpec {
   stackProfiles?: string;
   /** The tests between conditions (contrasts.csv columns, or the quant commands' pvalues.csv). */
   comparisons: string;
+  /** Each condition's mean and spread per measure, as the run summarised them. */
+  groupSummary?: string;
   /** The files the run could not measure (file, condition, error). */
   failures?: string;
   /** Domains: one row per structure. */
@@ -129,6 +131,7 @@ const folderSummary = (metrics: readonly string[]): SummarySpec => ({
   labelColumn: "file",
   metrics,
   comparisons: "plots/pvalues.csv",
+  groupSummary: "per_condition.csv",
   failures: "failures.csv",
   objects: "objects.csv",
 });
@@ -141,6 +144,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
       labelColumn: "stack",
       metrics: ["density_per_mm3", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
       comparisons: "contrasts.csv",
+      groupSummary: "domains_group_summary.csv",
       perObject: "domains_per_domain.csv",
       partition: "domains_depth_partition.csv",
     },
@@ -178,6 +182,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
       labelColumn: "stack",
       metrics: ["viability_area", "live_cov_frac", "live_density_permm2"],
       comparisons: "contrasts.csv",
+      groupSummary: "viability_group_summary.csv",
       depthProfiles: "viability_depth_group.csv",
       stackDepthProfiles: "viability_depth_per_stack.csv",
     },

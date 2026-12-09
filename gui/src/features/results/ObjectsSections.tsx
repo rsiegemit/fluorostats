@@ -1,57 +1,31 @@
-import { useState } from "react";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run, Table } from "@/api/types";
-import { Segmented, Skeleton } from "@/components";
-import { metricInfo } from "@/lib/metrics";
-import { objectGroups, objectMeasures, shellSeries, shellColumns, type ObjectMeasure } from "./objectsModel";
+import { Skeleton } from "@/components";
+import { shellSeries, shellColumns } from "./objectsModel";
+import { ObjectsView } from "./ObjectsView";
 import { ProfileChart, type XAxis } from "./ProfileChart";
-import { SizeHistogram } from "./SizeHistogram";
 import { fileNamed, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import x from "./extras.module.css";
 
-/** Every counted object's diameter (and elongation, when the run measured shape), per condition. */
+/** Every counted object's measures (diameter; shape and direction when the run measured them), per condition. */
 export function ObjectsSection({ run, tool, spec, order }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[] }) {
-  const [chosen, setChosen] = useState<ObjectMeasure>("eq_diameter_um");
   const file = spec.objects ? fileNamed(run.files, spec.objects) : null;
   const table = useTable(file?.path ?? null);
   if (!file) return null;
-  const measures = table.data ? objectMeasures(table.data) : [];
-  const measure = measures.includes(chosen) ? chosen : "eq_diameter_um";
-  const info = metricInfo(measure, tool);
   return (
     <section className={s.section} aria-labelledby="objects-title">
-      <div className={s.sectionHead}>
-        <h2 id="objects-title" className={s.h2}>
-          Objects
-        </h2>
-        {measures.length > 1 && (
-          <Segmented
-            label="Object measure"
-            size="sm"
-            value={measure}
-            onChange={setChosen}
-            options={measures.map((m) => ({ value: m, label: metricInfo(m, tool).label }))}
-          />
-        )}
-      </div>
-      <p className={s.lede}>{info.help} Each bar counts the objects in one range, every object of every file of the condition.</p>
-      <div className={s.chartCard}>
-        {table.isPending ? (
-          <Skeleton height={200} />
-        ) : table.isError ? (
-          <p>{table.error.message}</p>
-        ) : (
-          <SizeHistogram
-            groups={objectGroups(table.data, measure, order)}
-            threshold={null}
-            unit={info.unit ?? ""}
-            start={measure === "elongation" ? 1 : 0}
-            words={{ title: `Object ${info.label.toLowerCase()}`, things: "objects", measure: info.label, empty: "No object was counted, so there is nothing to show." }}
-          />
-        )}
-        {table.data?.truncated && <p className={x.note}>Only the first {table.data.rows.length} objects are counted.</p>}
-      </div>
+      <h2 id="objects-title" className={s.h2}>
+        Objects
+      </h2>
+      {table.isPending ? (
+        <Skeleton height={200} />
+      ) : table.isError ? (
+        <p>{table.error.message}</p>
+      ) : (
+        <ObjectsView table={table.data} tool={tool} group="condition" order={order} threshold={null} words={{ things: "objects", thing: "Object" }} />
+      )}
+      {table.data?.truncated && <p className={x.note}>Only the first {table.data.rows.length} objects are counted.</p>}
     </section>
   );
 }

@@ -185,3 +185,103 @@
 .legendNote {
   color: var(--text-3);
 }
+
+/* chart frame: title row with save and data buttons */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+.head > figcaption,
+.head > ul {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+.actionError {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.data {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 360px;
+  overflow: auto;
+}
+
+/* dot, interval and effect-size marks */
+.zone {
+  fill: var(--text-2);
+  shape-rendering: crispEdges;
+}
+.reference {
+  stroke: var(--text-2);
+  stroke-width: 1.25;
+}
+.whisker {
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.open {
+  fill: var(--surface-panel);
+  stroke-width: 1.75;
+}
+.median {
+  stroke: var(--text-1);
+  stroke-width: 2;
+}
+.rowLabel {
+  fill: var(--text-1);
+  font-size: var(--text-sm);
+}
+.rowSub {
+  fill: var(--text-3);
+  font-size: var(--text-xs);
+}
+.rowNote {
+  fill: var(--text-2);
+  font-size: var(--text-xs);
+}
+
+/* rose and scatter marks */
+.wedge {
+  fill-opacity: 0.8;
+  stroke: var(--surface-panel);
+  stroke-width: 1;
+}
+.ring {
+  fill: none;
+  stroke: var(--line-seam);
+  stroke-width: 1;
+}
+.symbol {
+  fill-opacity: 0.8;
+  stroke: var(--surface-panel);
+  stroke-width: 0.75;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.keys li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

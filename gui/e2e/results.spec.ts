@@ -73,7 +73,7 @@ test.describe("a finished domains run", () => {
     await expect(panel.getByText("Small samples: as few as 2 samples per condition")).toBeVisible();
     await expect(panel.getByRole("heading", { name: "Comparison between conditions" })).toBeVisible();
     // The analysis's own views: every structure's size, and inside vs surrounding gel by depth.
-    await expect(panel.getByRole("heading", { name: "Structure sizes" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Structures", exact: true })).toBeVisible();
     await expect(panel.getByRole("img", { name: /^Structure diameters\. Control: 0 structures.*; Treated: \d+ structures/ })).toBeVisible();
     await expect(panel.getByText(/^Large: ≥ 50 µm$/)).toBeVisible();
     await expect(panel.getByRole("heading", { name: "Inside structures and surrounding gel, by depth" })).toBeVisible();

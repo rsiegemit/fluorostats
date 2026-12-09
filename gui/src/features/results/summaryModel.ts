@@ -10,13 +10,13 @@ import { windowTitle } from "@/lib/windows";
 export type { SummarySpec, ValueFormat };
 
 /** One charted column, in the metric dictionary's words. */
-export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format" | "help"> {
+export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format" | "help" | "circular"> {
   column: string;
 }
 
 export const summarySpec = (tool: AnalysisId): SummarySpec => ANALYSES[tool].summary;
 
-const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help });
+const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help, circular: info.circular });
 
 /** The Summary's metrics present in a run's per-sample table; a per-window metric once per window found. */
 export function metricsFor(tool: AnalysisId, columns: readonly string[]): MetricSpec[] {
@@ -294,13 +294,22 @@ export function parseFailures(table: Table): Failure[] {
   return table.rows.map((r) => ({ file: at(r, fi!), condition: at(r, ci!), error: at(r, ei!) }));
 }
 
+/** Where |δ| turns small, medium and large (Romano et al. 2006). */
+export const DELTA_THRESHOLDS = [0.147, 0.33, 0.474] as const;
+export type DeltaSize = "negligible" | "small" | "medium" | "large";
+
+/** The size of a Cliff's δ in words, by its absolute value. */
+export function deltaSize(delta: number): DeltaSize {
+  const m = Math.abs(delta);
+  const [small, medium, large] = DELTA_THRESHOLDS;
+  return m < small ? "negligible" : m < medium ? "small" : m < large ? "medium" : "large";
+}
+
 /** Cliff's δ in words (Romano et al. thresholds), naming the condition that tends higher. */
 export function deltaWords(delta: number | null, a: string, b: string): string {
   if (delta === null) return "not computed";
-  const m = Math.abs(delta);
-  if (m < 0.147) return "no clear tendency";
-  const size = m < 0.33 ? "small" : m < 0.474 ? "medium" : "large";
-  return `${delta > 0 ? a : b} tends higher (${size})`;
+  const size = deltaSize(delta);
+  return size === "negligible" ? "no clear tendency" : `${delta > 0 ? a : b} tends higher (${size})`;
 }
 
 const choose = (n: number, k: number) => {

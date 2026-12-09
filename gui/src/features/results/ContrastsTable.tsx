@@ -2,14 +2,14 @@ import { formatNumber } from "./tableModel";
 import { contrastLabel, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
 import s from "./ContrastsTable.module.css";
 
-const fmtP = (p: number | null) => (p === null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p));
+export const fmtP = (p: number | null) => (p === null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p));
 
 const REASONS: Record<string, string> = {
   "n<2": "not tested: a condition has fewer than two samples with a value",
   "all values tied": "not tested: every sample has the same value",
 };
 
-const notTested = (t: Contrast) => REASONS[t.reason] ?? (t.reason ? `not tested: ${t.reason}` : "not tested");
+export const notTested = (t: Contrast) => REASONS[t.reason] ?? (t.reason ? `not tested: ${t.reason}` : "not tested");
 
 /** The tests between conditions with what p, q and Cliff's δ mean, in plain words; a pair column when several pairs were tested. */
 export function ContrastsTable({ tests, metrics }: { tests: Contrast[]; metrics: readonly MetricSpec[] }) {

@@ -13,8 +13,14 @@ describe("objects.csv", () => {
     truncated: false,
   };
 
-  it("offers diameter, and elongation when the run measured shape", () => {
+  it("offers every measured column, not the columns that name or number an object", () => {
     expect(objectMeasures(objects)).toEqual(["eq_diameter_um", "elongation"]);
+    const domains: Table = {
+      columns: ["group", "stack", "role", "label", "volume_um3", "eq_diameter_um", "truncated", "enrichment", "empty"],
+      rows: [["A", "a1", "primary", 1, 900, 12, "False", 2.5, null]],
+      truncated: false,
+    };
+    expect(objectMeasures(domains)).toEqual(["volume_um3", "eq_diameter_um", "enrichment"]);
     const noShape = { ...objects, columns: objects.columns.slice(0, 5), rows: objects.rows.map((r) => r.slice(0, 5)) };
     expect(objectMeasures(noShape)).toEqual(["eq_diameter_um"]);
   });
