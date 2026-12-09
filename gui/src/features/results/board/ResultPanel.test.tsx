@@ -13,7 +13,7 @@ const group = (name: string, series: number, values: number[]): StripGroup =>
 const GROUPS = [group("Control", 6, [2, 178, 5]), group("Treated", 0, [88, 92, 95])];
 
 function board(): Board {
-  return { open: null, figure: null, control: "Control", stacks: new Map(), groupsOf: () => GROUPS, testsOf: () => [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
+  return { open: null, figure: null, control: "Control", stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
 }
 
 const metric = (over: Partial<MetricSpec>): MetricSpec => ({ column: "m", label: "Measure", unit: "", format: "number", help: "", ...over }) as MetricSpec;
@@ -39,5 +39,13 @@ describe("a board panel", () => {
     render(<ResultPanel board={board()} metric={metric({ column: "volume_fraction", label: "Share of gel volume" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("img", { name: "Dots per condition" })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /most between/ })).toBeNull();
+  });
+
+  it("offers the agreement with another measure only when the run has one", () => {
+    const { unmount } = render(<ResultPanel board={board()} metric={metric({})} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("button", { name: "Agreement with another measure" })).toBeInTheDocument();
+    unmount();
+    render(<ResultPanel board={{ ...board(), all: [metric({})] } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
+    expect(screen.queryByRole("button", { name: "Agreement with another measure" })).toBeNull();
   });
 });
