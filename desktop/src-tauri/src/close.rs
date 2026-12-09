@@ -20,7 +20,7 @@ pub fn set_busy(engine: State<'_, Engine>, busy: bool) {
 }
 
 pub fn show_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -30,7 +30,7 @@ pub fn show_window(app: &AppHandle) {
 /// Out of the way, still running: hidden on macOS (the Dock icon brings it back),
 /// minimised elsewhere (where a hidden window could not be found again).
 fn to_background(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
         let _ = if cfg!(target_os = "macos") { window.hide() } else { window.minimize() };
     }
 }
@@ -43,7 +43,7 @@ fn ask(app: &AppHandle) {
         .title("An analysis is running")
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::YesNoCancelCustom(KEEP.into(), STOP.into(), CANCEL.into()));
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
         dialog = dialog.parent(&window);
     }
     dialog.show_with_result(move |choice| match choice {

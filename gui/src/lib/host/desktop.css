@@ -8,5 +8,5 @@
 /* macOS: the window's buttons sit in the top bar (an overlay title bar), which is also
    where the window is dragged from (data-tauri-drag-region). */
 :root[data-host="desktop"][data-platform="mac"] header[data-tauri-drag-region] {
-  padding-left: calc(var(--space-12) + var(--space-8) + var(--space-1)); /* 84 px: past the three buttons */
+  padding-left: var(--traffic-lights-w);
 }

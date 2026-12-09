@@ -13,19 +13,30 @@ mod snapshot;
 use tauri::{RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
+/// The one window's label (capabilities/main.json grants it its permissions by this name).
+pub const MAIN_WINDOW: &str = "main";
+/// The window's first size, in logical pixels.
+const DEFAULT_WINDOW: (f64, f64) = (1440.0, 900.0);
+/// The smallest window the interface is laid out for (the quality bar's 1280 × 800).
+const MIN_WINDOW: (f64, f64) = (1280.0, 800.0);
+/// Where macOS draws the window's three buttons in the top bar; the interface pads its
+/// header past them (--traffic-lights-w in gui/src/styles/tokens.css).
+#[cfg(target_os = "macos")]
+const TRAFFIC_LIGHTS: (f64, f64) = (16.0, 20.0);
+
 /// The one window, at its default size; the window-state plugin then restores the last one.
 fn build_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     let nav = app.clone();
-    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App("index.html".into()))
         .title("FluoroStats")
-        .inner_size(1440.0, 900.0)
-        .min_inner_size(1280.0, 800.0)
+        .inner_size(DEFAULT_WINDOW.0, DEFAULT_WINDOW.1)
+        .min_inner_size(MIN_WINDOW.0, MIN_WINDOW.1)
         .on_navigation(move |url| engine::allow_navigation(&nav, url));
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0));
+        .traffic_light_position(tauri::LogicalPosition::new(TRAFFIC_LIGHTS.0, TRAFFIC_LIGHTS.1));
     let window = builder.build()?;
     #[cfg(target_os = "macos")]
     window.with_webview(|webview| {
@@ -73,7 +84,7 @@ fn main() {
 
     app.run(|handle, event| match event {
         RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { api, .. }, .. }
-            if label == "main" =>
+            if label == MAIN_WINDOW =>
         {
             close::on_close_requested(handle, &api)
         }
