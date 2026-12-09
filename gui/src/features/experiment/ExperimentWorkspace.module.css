@@ -181,3 +181,14 @@
     border-top: 1px solid var(--line-soft);
   }
 }
+
+/* the experiment is from another dataset than the one open: said once above the conditions */
+.switch {
+  margin-bottom: var(--space-4);
+}
+.switchActions {
+  display: inline-flex;
+  gap: var(--space-2);
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}

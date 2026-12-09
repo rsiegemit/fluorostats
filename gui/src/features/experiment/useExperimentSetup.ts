@@ -4,6 +4,7 @@ import type { SettingValues } from "@/components";
 import { useApp, type PendingRun } from "@/app/store";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { recallExperiment, rememberExperiment } from "@/lib/host/session";
+import { safeLocalStorage } from "@/lib/storage";
 import type { ManifestKind } from "./manifest";
 import { emptyDraft, reducer, type Draft } from "./model";
 
@@ -57,6 +58,42 @@ function writeKept(next: Kept | null) {
 let kept: Kept | null = typeof window === "undefined" ? null : readKept();
 /** Whether the desktop app's kept experiment (from the last launch) has been read. */
 let recalled = false;
+
+/** Experiments set aside when another dataset was opened, by their data folder, so going back to that dataset brings its own back. */
+const PARKED_KEY = "fluorostats.parkedExperiments";
+
+function readParked(): Record<string, Kept> {
+  try {
+    const value: unknown = JSON.parse(safeLocalStorage()?.getItem(PARKED_KEY) ?? "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, Kept>) : {};
+  } catch {
+    return {}; // corrupt: none set aside
+  }
+}
+
+function writeParked(parked: Record<string, Kept>) {
+  try {
+    safeLocalStorage()?.setItem(PARKED_KEY, JSON.stringify(parked));
+  } catch {
+    /* storage full or blocked: the set-aside experiment is not kept */
+  }
+}
+
+/** Park `current` under `folder` and take back what was parked under `next` (null when nothing was). */
+function swapParked(folder: string | null, next: string, current: Kept): Kept | null {
+  const parked = readParked();
+  const rest = Object.fromEntries(Object.entries(parked).filter(([k]) => k !== next));
+  writeParked(folder ? { ...rest, [folder]: current } : rest);
+  return parked[next] ?? null;
+}
+
+/** A setter for each kept field but the draft (which the reducer loads). */
+type Setters = { [K in Exclude<keyof Kept, "draft">]?: (value: Kept[K]) => void };
+
+/** Put every kept field back with its setter. */
+function applyKept(back: Kept, set: Setters) {
+  for (const key of Object.keys(set) as (keyof Setters)[]) (set[key] as ((v: unknown) => void) | undefined)?.(back[key]);
+}
 
 /** Start the next Experiment from nothing (tests; closing the window does the same). */
 export const forgetKeptExperiment = () => writeKept(null);
@@ -126,7 +163,19 @@ export function useExperimentSetup() {
     setPendingRun(null);
   }, [pendingRun, setPendingRun]);
 
+  /** Set the experiment aside under `folder` (its data folder), and bring back the one set aside under `next`: whether there was one. */
+  const swap = (folder: string | null, next: string): boolean => {
+    const back = swapParked(folder, next, { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes });
+    if (back) {
+      dispatch({ type: "load", draft: back.draft });
+      const set: Setters = { started: setStarted, analysisId: setAnalysisId, overrides: setOverrides, titleEdit: setTitleEdit, extras: setExtras };
+      applyKept(back, { ...set, inputDir: setInputDir, tunedOn: setTunedOn, tuneSeen: setTuneSeen, tuned: setTuned, notes: setNotes });
+    }
+    return !!back;
+  };
+
   return {
+    swap,
     draft, dispatch, started, setStarted, analysisId, setAnalysisId, overrides, setOverrides, titleEdit, setTitleEdit,
     extras, setExtras, inputDir, setInputDir, tunedOn, setTunedOn, setTuneSeen, tuned, setTuned, notes, setNotes, loading, setLoading, startError, setStartError, kindChoice, setKindChoice,
   };
