@@ -12,8 +12,8 @@ function show() {
 
 document.getElementById("restart").addEventListener("click", () => {
   location.hash = `#${SPLASH.starting}`;
-  // the shell's command (engine.rs restart_engine)
-  window.__TAURI_INTERNALS__.invoke("restart_engine");
+  // the shell's command (shell.env CMD_RESTART)
+  window.__TAURI_INTERNALS__.invoke(SPLASH.restart);
 });
 
 window.addEventListener("hashchange", show);

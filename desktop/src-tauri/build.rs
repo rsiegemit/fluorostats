@@ -34,14 +34,16 @@ fn main() {
     // the brand's lockup, the one Home shows
     fs::copy("../../gui/public/brand/logo-on-dark.svg", "../splash/logo-on-dark.svg").expect("could not copy the brand's logo to the splash page");
     let states = format!(
-        "// Written by src-tauri/build.rs from desktop/shell.env; do not edit.\nconst SPLASH = {{ starting: \"{}\", stopped: \"{}\" }};\n",
+        "// Written by src-tauri/build.rs from desktop/shell.env; do not edit.\nconst SPLASH = {{ starting: \"{}\", stopped: \"{}\", restart: \"{}\" }};\n",
         name("SPLASH_STARTING"),
-        name("SPLASH_STOPPED")
+        name("SPLASH_STOPPED"),
+        name("CMD_RESTART")
     );
     fs::write("../splash/shell.js", states).expect("could not write splash/shell.js");
 
-    // The app's own commands need a permission like any plugin's (capabilities/main.json).
-    let manifest = tauri_build::AppManifest::new().commands(&["save_file", "set_busy", "restart_engine", "take_opened"]);
+    // The app's own commands (shell.env CMD_*) need a permission like any plugin's (capabilities/main.json).
+    let commands: Vec<&'static str> = names.iter().filter(|(k, _)| k.starts_with("CMD_")).map(|(_, v)| &*v.clone().leak()).collect();
+    let manifest = tauri_build::AppManifest::new().commands(commands.leak());
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("the Tauri build script failed");
 }
