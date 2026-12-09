@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, login, openStack, test } from "./fixtures";
+import { dataRoot, expect, fileRow, login, openStack, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const jobsButton = (page: Page) => page.getByRole("banner").getByRole("button", { name: /^Jobs/ });
@@ -30,6 +30,12 @@ test("Run the experiment from Explore fills two conditions from a folder, runs t
   // Fill from the experiment folder: one condition per sub-folder, the one named Control first as the control.
   await page.getByRole("button", { name: "Fill from a folder" }).click();
   const picker = page.getByRole("group", { name: "Folder with one sub-folder per condition" });
+  const folders = picker.getByRole("listbox", { name: "Folders in experiment" });
+  await expect(folders).toBeVisible();
+  // what the fill will make is counted before it is confirmed
+  await expect(picker.getByText("2 conditions, 4 stacks", { exact: true })).toBeVisible();
+  // a click on a sub-folder only highlights it: the button still fills from the folder in view
+  await fileRow(folders, "Control").click();
   await expect(picker.getByRole("listbox", { name: "Folders in experiment" })).toBeVisible();
   await picker.getByRole("button", { name: "Fill from “experiment”" }).click();
 

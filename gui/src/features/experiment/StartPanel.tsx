@@ -3,6 +3,7 @@ import { FolderInput, Plus } from "lucide-react";
 import { Button, Tooltip } from "@/components";
 import { basename, dirname } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
+import { FillCount } from "./FillCount";
 import s from "./StartPanel.module.css";
 
 interface StartPanelProps {
@@ -50,6 +51,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty }: StartPanel
             mode={{
               kind: "folder",
               action: "Fill from",
+              summary: (f) => <FillCount folder={f} />,
               onPick: (p) => {
                 setPicking(false);
                 onFill(p);
