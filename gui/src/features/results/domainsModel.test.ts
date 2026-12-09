@@ -88,6 +88,14 @@ describe("partitionSeries", () => {
     ]);
   });
 
+  it("leaves out the compartments not kept, each kept one keeping its line pattern", () => {
+    const series = partitionSeries(part, words, ["Control", "Treated"], null, (c) => c !== "mean_domain");
+    expect(series.map((sr) => [sr.name, sr.dash])).toEqual([
+      ["Control, gel", DASHES[1]],
+      ["Treated, gel", DASHES[1]],
+    ]);
+  });
+
   it("averages a condition's primary stacks at each depth, with the standard error", () => {
     const series = partitionSeries(part, words, ["Control", "Treated"]);
     expect(series.map((sr) => [sr.name, sr.series, sr.n, sr.dash])).toEqual([

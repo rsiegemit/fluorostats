@@ -94,6 +94,9 @@ export function figureCaption(stem: string, groupId: string, names: ReadonlyMap<
   return suffix ? `${name}, ${suffix.what}` : name;
 }
 
+/** A caption on the contact sheet, under its group's title: without the ", quality check" the title already says. */
+export const sheetCaption = (title: string) => title.replace(/, (quality check|3D)$/, "");
+
 /** PNGs and PDFs paired by name, sorted naturally, grouped; empty groups dropped.
  * `names` (from `sampleNames`) captions per-stack figures with the sample's name. */
 export function groupFigures(files: readonly RunFile[], names: ReadonlyMap<string, string> = new Map()): FigureGroup[] {

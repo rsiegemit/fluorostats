@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Download, FileText, ImageOff, X } from "lucide-react";
 import { api } from "@/api/client";
 import type { RunFile } from "@/api/types";
 import { EmptyState, IconButton } from "@/components";
-import { groupFigures, neighbour, type Figure } from "./figures";
+import { groupFigures, neighbour, sheetCaption, type Figure } from "./figures";
 import s from "./FiguresTab.module.css";
 
 /** The run's figures, grouped (QC overlays, 3D renders, summary figures), with a lightbox. */
@@ -50,22 +49,20 @@ export function FiguresTab({ files, names }: { files: RunFile[]; names?: Readonl
   );
 }
 
-/** Plates at least this wide for their height (QC strips) take a whole row. */
-const WIDE = 2;
-
 /** One figure, its tile shaped like the image (read from the PNG once it loads). */
 function FigureCard({ figure, guess, onOpen }: { figure: Figure; guess: number; onOpen: () => void }) {
   const [broken, setBroken] = useState(false);
   const [aspect, setAspect] = useState(figure.image ? guess : 4 / 3);
   const shape = broken ? 4 / 3 : aspect;
   return (
-    <li className={clsx(s.card, shape >= WIDE && s.wide)}>
+    <li className={s.card}>
       {figure.image ? (
         <button
           type="button"
           className={s.thumb}
           style={{ aspectRatio: String(shape) }}
           onClick={onOpen}
+          title={figure.title}
           aria-label={`Enlarge ${figure.title}`}
         >
           {broken ? (
@@ -97,7 +94,7 @@ function FigureCard({ figure, guess, onOpen }: { figure: Figure; guess: number; 
       )}
       <div className={s.meta}>
         <span className={s.title} title={figure.stem}>
-          {figure.title}
+          {sheetCaption(figure.title)}
         </span>
         <span className={s.links}>
           {figure.image && <DownloadLink file={figure.image} label="PNG" />}

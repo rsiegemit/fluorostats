@@ -1,5 +1,5 @@
 import type { RunFile } from "@/api/types";
-import { figureCaption, figureTitle, groupFigures, neighbour, sampleNames } from "./figures";
+import { figureCaption, figureTitle, groupFigures, neighbour, sampleNames, sheetCaption } from "./figures";
 
 const f = (name: string, kind: RunFile["kind"] = name.endsWith(".pdf") ? "pdf" : "image"): RunFile => ({
   name,
@@ -67,6 +67,9 @@ describe("captions from sample names", () => {
   it("captions per-stack figures with the sample and what they show", () => {
     expect(figureCaption("figures/ALMA_1_5_dextran_2_qc", "qc", names)).toBe("ALMA 1.5 % dextran 2, quality check");
     expect(figureCaption("figures/S1_3d", "3d", names)).toBe("GelMA S1, 3D");
+    // on the contact sheet, under its group's title, the caption is the sample alone
+    expect(sheetCaption("GelMA S1, 3D")).toBe("GelMA S1");
+    expect(sheetCaption("ALMA 1.5 % dextran 2, quality check")).toBe("ALMA 1.5 % dextran 2");
     expect(figureCaption("figures/S9_qc", "qc", names)).toBe("S9 qc");
     const groups = groupFigures([f("figures/S1_qc.png"), f("figures/S1_3d.png"), f("fig_depth.png")], names);
     expect(groups.map((g) => g.figures.map((x) => x.title))).toEqual([["GelMA S1, quality check"], ["GelMA S1, 3D"], ["Depth"]]);

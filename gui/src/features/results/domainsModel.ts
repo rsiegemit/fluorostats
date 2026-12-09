@@ -127,14 +127,20 @@ export function partitionCompartments(table: Table): { column: PartitionColumn; 
  * structures, surrounding gel, darker than around it): colour from the condition,
  * line pattern from the compartment. Compartments with no value anywhere are left out.
  */
-export function partitionSeries(table: Table, label: (c: PartitionColumn) => string, order: readonly string[] = [], control: string | null = null): ProfileSeries[] {
+export function partitionSeries(
+  table: Table,
+  label: (c: PartitionColumn) => string,
+  order: readonly string[] = [],
+  control: string | null = null,
+  keep: (c: PartitionColumn) => boolean = () => true,
+): ProfileSeries[] {
   const gi = col(table, "group");
   if (gi < 0 || col(table, "depth_um") < 0) return [];
   const names = groupOrder(
     table.rows.map((r) => text(r[gi])),
     order,
   );
-  const compartments = partitionCompartments(table);
+  const compartments = partitionCompartments(table).filter((c) => keep(c.column));
   const colours = conditionSeries(names, control);
   return names.flatMap((name, i) => {
     const series = colours[i]!;

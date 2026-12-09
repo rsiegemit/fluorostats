@@ -50,10 +50,25 @@ interface ProfileGeometry {
   format: ValueFormat;
 }
 
+/** The value and depth ranges of `series` (the value range from 0, each value ± its SEM). */
+export function profileDomains(series: readonly ProfileSeries[]): Domains {
+  const pts = series.flatMap((sr) => sr.points);
+  return {
+    y: [Math.min(0, ...pts.map((p) => p.mean - (p.sem ?? 0))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))],
+    x: [0, Math.max(...pts.map((p) => p.depth))],
+  };
+}
+
+/** Value (y) and depth (x) ranges: shared by small multiples so their panels compare. */
+export interface Domains {
+  y: [number, number];
+  x: [number, number];
+}
+
 /** The scales, ticks and path generators for a plot `w` px wide. */
-function profileGeometry(series: ProfileSeries[], pts: Pt[], w: number, format: ValueFormat): ProfileGeometry {
+function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat, domains: Domains): ProfileGeometry {
   const y = scaleLinear()
-    .domain([Math.min(0, ...pts.map((p) => p.mean - (p.sem ?? 0))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))])
+    .domain(domains.y)
     .range([H - M.bottom, M.top])
     .nice();
   const yTicks = y.ticks(5);
@@ -68,7 +83,7 @@ function profileGeometry(series: ProfileSeries[], pts: Pt[], w: number, format: 
   const right = labelsFit ? LABEL_W : M.right;
 
   const x = scaleLinear()
-    .domain([0, Math.max(...pts.map((p) => p.depth))])
+    .domain(domains.x)
     .range([M.left, w - right])
     .nice();
   const path = line<Pt>()
@@ -91,6 +106,8 @@ interface ProfileChartProps {
   x?: XAxis;
   /** How the values read ("percent" for shares). */
   format?: ValueFormat;
+  /** Fixed value and depth ranges (small multiples share them); default: the series' own. */
+  domains?: Domains;
 }
 
 /** A value on the vertical axis in words, in the chart's format. */
@@ -100,14 +117,14 @@ const readValue = (v: number, format: ValueFormat) => (format === "percent" ? fm
  * Lines against depth, or another ordered axis (a condition's mean ± SEM, or one stack
  * each), with a crosshair read-out.
  */
-export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, format = "number" }: ProfileChartProps) {
+export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, format = "number", domains }: ProfileChartProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [depth, setDepth] = useState<number | null>(null);
   const w = Math.max(width, 320);
   const pts = series.flatMap((sr) => sr.points);
   if (pts.length === 0) return <p className={s.noData}>The profiles have no values to draw.</p>;
 
-  const geo = profileGeometry(series, pts, w, format);
+  const geo = profileGeometry(series, w, format, domains ?? profileDomains(series));
   const { x, right } = geo;
   const onMove = (e: PointerEvent<SVGRectElement>) => {
     const box = e.currentTarget.getBoundingClientRect();

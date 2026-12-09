@@ -8,8 +8,21 @@
 }
 .note {
   max-width: 72ch;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
+}
+/* a section title with its one switch on the same line */
+.headRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+/* small multiples: one panel per condition, two across, on one shared scale */
+.multiples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: var(--space-4) var(--space-6);
 }
 .h3 {
   font-size: var(--text-md);
