@@ -1,9 +1,10 @@
 import { useEffect, useRef, type MutableRefObject, type RefObject } from "react";
 import type { Axis } from "@/api/types";
 import { useApp, type ViewMode } from "@/app/store";
+import { typingIn } from "@/lib/shortcuts";
 import { stepFor } from "./keys";
 
-/** Q / W / E choose the view; O shows or hides the outlines of what was found. */
+/** Q / W / E choose the view; O shows or hides the outlines of what was found; 1–9 a channel; A auto-contrasts. */
 const MODE_KEYS: Record<string, ViewMode> = { q: "slice", w: "ortho", e: "3d" };
 /** After G, a letter belongs to the go-to-workspace sequence (usePaletteShortcuts), not to the view. */
 const SEQUENCE_MS = 1200;
@@ -21,6 +22,10 @@ interface Options {
   onMode?: (mode: ViewMode) => void;
   /** O. */
   onOutlines?: () => void;
+  /** 1–9: show or hide that channel (0-based here). */
+  onChannel?: (index: number) => void;
+  /** A. */
+  onAutoContrast?: () => void;
 }
 
 /** The view keys, which work in every view (3D included): true when `key` was one. */
@@ -28,11 +33,12 @@ function viewKey(key: string, o: Options): boolean {
   const mode = MODE_KEYS[key];
   if (mode && o.onMode) o.onMode(mode);
   else if (key === "o" && o.onOutlines) o.onOutlines();
+  else if (/^[1-9]$/.test(key) && o.onChannel) o.onChannel(Number(key) - 1);
+  else if (key === "a" && o.onAutoContrast) o.onAutoContrast();
   else return false;
   return true;
 }
 
-const typing = (t: HTMLElement) => !!t.closest("input, textarea, select, [contenteditable='true']");
 /** Widgets elsewhere that use the arrow keys themselves. */
 const ownsArrows = (t: HTMLElement) =>
   !!t.closest("[role='listbox'], [role='tree'], [role='grid'], [role='menu'], [role='slider']");
@@ -58,7 +64,8 @@ function planeKey(e: KeyboardEvent, o: Options): boolean {
 }
 
 /** Viewer shortcuts, active while focus is in the viewer, nowhere in particular,
-    or the pointer is over the viewer: Q / W / E views and O outlines in every view;
+    or the pointer is over the viewer: Q / W / E views, O outlines, 1–9 channels and
+    A auto-contrast in every view;
     outside 3D (`enabled`) ↑ ↓ , . step a plane (Shift × 10), Home / End, + − zoom,
     F fit, space + drag pans. */
 export function useViewerKeys(o: Options) {
@@ -76,7 +83,7 @@ export function useViewerKeys(o: Options) {
     const inScope = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       const { root } = latest.current;
-      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(t)) return false;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typingIn(t)) return false;
       if (t === document.body || root.current?.contains(t)) return true;
       return hovered && !ownsArrows(t);
     };

@@ -20,7 +20,7 @@ function planeId(p: Plane | null): number {
   return id;
 }
 
-const lookOf =(c: ChannelDisplay): ChannelLook | null =>
+export const lookOf = (c: ChannelDisplay): ChannelLook | null =>
   c.visible ? { min: c.min, max: c.max, gamma: c.gamma, rgb: hexToRgb(CHANNEL_COLORS[c.color]) } : null;
 
 function planeUrls(meta: StackMeta, layout: Layout, channels: ChannelDisplay[], index: Record<Axis, number>, mip: boolean) {

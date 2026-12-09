@@ -1,6 +1,7 @@
 // Every keyboard shortcut the app answers to, named once. The shortcuts sheet ("?")
 // lists them and tooltips show their keys from here; the key handlers themselves live
-// with the views they drive (useViewerKeys, useViewShortcuts, usePaletteShortcuts).
+// with the views they drive (useViewerKeys, useViewShortcuts, usePaletteShortcuts,
+// usePreviewKey, useExportKey), and each one ignores keys typed into a text field.
 
 /** A key as written on a key cap; "mod" is ⌘ on a Mac and Ctrl elsewhere. */
 export type Key = string;
@@ -32,6 +33,8 @@ export const SHORTCUTS = {
   viewSides: { label: "Side views", keys: ["W"] },
   view3d: { label: "3D", keys: ["E"] },
   outlines: { label: "Outlines of what was found", keys: ["O"] },
+  channel: { label: "Show or hide channel 1 to 9", keys: ["1–9"] },
+  autoContrast: { label: "Auto-contrast the shown channels", keys: ["A"] },
   prevStack: { label: "Previous stack", keys: ["J"] },
   nextStack: { label: "Next stack", keys: ["K"] },
   deeper: { label: "One plane deeper", keys: ["↓"], alt: ["."] },
@@ -42,10 +45,14 @@ export const SHORTCUTS = {
   zoomOut: { label: "Zoom out", keys: ["−"] },
   fit: { label: "Fit to window", keys: ["F"] },
   pan: { label: "Pan: hold and drag", keys: ["Space"] },
+  compareAdd: { label: "Compare with another stack: click it in the rail", keys: ["mod", "Click"] },
+  compareEnd: { label: "Stop comparing", keys: ["Esc"] },
   view3dReset: { label: "Reset the 3D view", keys: ["R"] },
-  view3dTop: { label: "Look from the top", keys: ["1"] },
-  view3dSide: { label: "Look from the side", keys: ["2"] },
-  view3dOblique: { label: "Look at an angle", keys: ["3"] },
+  view3dTop: { label: "Look from the top", keys: ["Shift", "1"] },
+  view3dSide: { label: "Look from the side", keys: ["Shift", "2"] },
+  view3dOblique: { label: "Look at an angle", keys: ["Shift", "3"] },
+  refreshPreview: { label: "Update the preview", keys: ["Enter"] },
+  exportRun: { label: "Export the run's tables", keys: ["mod", "E"] },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
@@ -53,9 +60,15 @@ export type ShortcutId = keyof typeof SHORTCUTS;
 /** The sheet's groups, in the order it shows them. */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   { title: "Anywhere", items: ["palette", "shortcuts", "openFolder", "goExplore", "goExperiment", "goResults"] },
-  { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
+  { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "channel", "autoContrast", "prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
+  { title: "Comparing stacks", items: ["compareAdd", "compareEnd"] },
   { title: "3D view", items: ["view3dReset", "view3dTop", "view3dSide", "view3dOblique"] },
+  { title: "Analysis and results", items: ["refreshPreview", "exportRun"] },
 ];
+
+/** Whether a key pressed with focus on `target` was typed into a text field, where no shortcut applies. */
+export const typingIn = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || !!target.closest("input, textarea, select, [contenteditable='true']"));
 
 /** Whether this is a Mac, where "mod" is ⌘. */
 export function isMac(platform: string = typeof navigator === "undefined" ? "" : navigator.platform): boolean {
@@ -68,6 +81,6 @@ export const capOf = (key: Key, mac: boolean = isMac()) => (key === "mod" ? (mac
 /** The shortcut as words for aria-keyshortcuts ("Meta+K", "G E"). */
 export function ariaKeys(id: ShortcutId, mac: boolean = isMac()): string {
   const s: Shortcut = SHORTCUTS[id];
-  const name = (k: Key) => (k === "mod" ? (mac ? "Meta" : "Control") : k === "↑" ? "ArrowUp" : k === "↓" ? "ArrowDown" : k === "−" ? "-" : k);
+  const name = (k: Key) => (k === "mod" ? (mac ? "Meta" : "Control") : k === "↑" ? "ArrowUp" : k === "↓" ? "ArrowDown" : k === "−" ? "-" : k === "Esc" ? "Escape" : k);
   return s.sequence ? s.keys.map(name).join(" ") : s.keys.map(name).join("+");
 }

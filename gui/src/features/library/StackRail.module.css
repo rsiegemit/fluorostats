@@ -119,6 +119,15 @@
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+/* Beside the open stack in the comparison: a thinner ring of the same accent */
+.compared:not(.current) {
+  color: var(--ink);
+}
+.compared:not(.current) .thumb {
+  opacity: 1;
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
 .others {
   gap: 0;
   margin-top: var(--space-4);

@@ -5,7 +5,7 @@ import { CommandDialog } from "@/features/commands/CommandDialog";
 import type { Axis, StackMeta } from "@/api/types";
 import { ActionMenu, IconButton, Popover, Segmented, Switch, Tooltip, type ActionItem } from "@/components";
 import { useApp, type ViewMode } from "@/app/store";
-import { folderStacks, positionText } from "@/features/library/stackModel";
+import { folderStacks, positionText, stepStack } from "@/features/library/stackModel";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { DisplayPanel } from "./DisplayPanel";
@@ -31,13 +31,15 @@ export interface StageBarProps {
 
 type Export = "project" | "render";
 
-/** "ALMA 1.5%, second of five stacks": the folder and where the stack sits in it. */
-function usePlace(path: string): string {
+/** "ALMA 1.5%, second of five stacks": the folder and where the stack sits in it; and the stack after it (else before), to compare with. */
+function usePlace(path: string): { place: string; neighbour: string | null } {
   const folder = dirname(path);
   const { data } = useFiles(folder);
   const stacks = data ? folderStacks(data.entries) : [];
   const at = stacks.findIndex((e) => e.path === path);
-  return at < 0 ? basename(folder) : `${basename(folder)}, ${positionText(at, stacks.length)}`;
+  const paths = stacks.map((e) => e.path);
+  const neighbour = at < 0 ? null : (stepStack(paths, path, 1) ?? stepStack(paths, path, -1));
+  return { place: at < 0 ? basename(folder) : `${basename(folder)}, ${positionText(at, stacks.length)}`, neighbour };
 }
 
 /** The channels as the display button names them: the one channel's name, or how many. */
@@ -47,7 +49,7 @@ function channelsText(meta: StackMeta): string {
 }
 
 /** The display settings (channels, colours, contrast) in a popover under their button. */
-function DisplayButton({ meta }: { meta: StackMeta }) {
+export function DisplayButton({ meta }: { meta: StackMeta }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   return (
@@ -67,8 +69,8 @@ function DisplayButton({ meta }: { meta: StackMeta }) {
   );
 }
 
-/** The less frequent view actions: the plane, the projection, zoom, saving and exports. */
-function moreItems(p: StageBarProps, onExport: (command: Export) => void): ActionItem[] {
+/** The less frequent view actions: the plane, the projection, zoom, comparing, saving and exports. */
+function moreItems(p: StageBarProps, onExport: (command: Export) => void, compare: ActionItem | null): ActionItem[] {
   const twoD = p.mode !== "3d";
   const planes: { axis: Axis; label: string }[] = [
     { axis: "z", label: "Look down (XY)" },
@@ -85,16 +87,18 @@ function moreItems(p: StageBarProps, onExport: (command: Export) => void): Actio
       ]
     : [];
   const exports: ActionItem[] = [
-    { key: "project", label: "Export panels…", onSelect: () => onExport("project"), group: twoD },
+    { key: "project", label: "Export panels…", onSelect: () => onExport("project"), group: twoD || !!compare },
     ...(p.flat ? [] : [{ key: "render", label: "3D render…", onSelect: () => onExport("render") }]),
   ];
-  return [...plane, ...view, ...exports];
+  return [...plane, ...view, ...(compare ? [compare] : []), ...exports];
 }
 
 /** Over the image: the stack's name and place on the left, the view's tools on the right. */
 export function StageBar(p: StageBarProps) {
   const overlay = useApp((st) => st.overlay);
-  const place = usePlace(p.meta.path);
+  const { place, neighbour } = usePlace(p.meta.path);
+  const setCompare = useApp((st) => st.setCompare);
+  const compare = neighbour ? { key: "compare", label: `Compare with ${fileStem(basename(neighbour))}`, onSelect: () => setCompare([p.meta.path, neighbour]), group: true } : null;
   const [exporting, setExporting] = useState<Export | null>(null);
   // a render starts from the 3D view's camera when it has moved
   const camera = exporting === "render" ? useApp.getState().camera3d : null;
@@ -128,7 +132,7 @@ export function StageBar(p: StageBarProps) {
         )}
         <DisplayButton meta={p.meta} />
         {p.mode !== "3d" && <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" icon={<Maximize {...ICON} />} onClick={p.onFit} />}
-        <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON} />} items={moreItems(p, setExporting)} />
+        <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON} />} items={moreItems(p, setExporting, compare)} />
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ import { useFittedView } from "./useFittedView";
 import { usePanePngSave } from "./usePanePngSave";
 import { useStackThumbnail } from "./useStackThumbnail";
 import { useOpenDefaults, useViewMode } from "./useStackState";
+import { useChannelShortcuts } from "./useChannelShortcuts";
 import { useViewerKeys } from "./useViewerKeys";
 import s from "./Viewer.module.css";
 import { StackLoading, useListedSize, useReadSpeed } from "./StackLoading";
@@ -69,7 +70,9 @@ function StackView({ meta }: { meta: StackMeta }) {
   const column = useRef<HTMLDivElement>(null);
   const space = useRef(false);
   const toggleOutlines = () => overlay && setOverlay({ ...overlay, visible: !overlay.visible });
-  useViewerKeys({ root: column, enabled: mode !== "3d", stepAxis: step.axis, stepLen: step.length, onFit: fit, onZoom: zoomBy, space, onMode: flat ? undefined : setMode, onOutlines: toggleOutlines });
+  const channelKeys = useChannelShortcuts(meta.path);
+  const keys = { onMode: flat ? undefined : setMode, onOutlines: toggleOutlines, onChannel: channelKeys.toggle, onAutoContrast: channelKeys.auto };
+  useViewerKeys({ root: column, enabled: mode !== "3d", stepAxis: step.axis, stepLen: step.length, onFit: fit, onZoom: zoomBy, space, ...keys });
 
   const [status, setStatus] = useState<Pick<PlanesState, "loading" | "error">>({ loading: true, error: null });
   const { save, saving, saveError } = usePanePngSave(root, meta, layout, mip);
