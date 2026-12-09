@@ -12,6 +12,10 @@ manifest and a finished run) plus a two-condition experiment folder::
 and a three-condition folder for the folder analyses, one file of it not an image::
 
     quant/{Control,Treated,Mixed}/{c,t,m}{1,2}.tif, quant/Treated/broken.tif
+
+and a per-sample results table for the table commands (statistics, figures)::
+
+    tables/samples.csv: group (Control, Treated), sample, area_fraction, n_components
 """
 
 from __future__ import annotations
@@ -60,11 +64,25 @@ def make_quant(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_table(root: Path) -> dict[str, str]:
+    """Four samples per group; Treated covers more area and has more pieces."""
+    folder = root / "tables"
+    folder.mkdir()
+    rows = ["group,sample,area_fraction,n_components"]
+    for g, (group, base) in enumerate((("Control", 0.20), ("Treated", 0.45))):
+        rows += [
+            f"{group},{group[0]}{i + 1},{base + 0.02 * i:.2f},{10 + 5 * g + i}" for i in range(4)
+        ]
+    table = folder / "samples.csv"
+    table.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return {"tables/samples": str(table)}
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
-    return {**make_tree(dest), **make_experiment(dest), **make_quant(dest)}
+    return {**make_tree(dest), **make_experiment(dest), **make_quant(dest), **make_table(dest)}
 
 
 if __name__ == "__main__":
