@@ -7,7 +7,7 @@ import type { Entry } from "@/api/types";
 import { Tooltip } from "@/components";
 import { toggleCompared, useApp } from "@/app/store";
 import { basename, dirname, fileStem } from "@/lib/format";
-import { requestThumb, useThumbPending, useThumbs } from "@/lib/thumbs";
+import { THUMB_SIZE, requestThumb, useThumbPending, useThumbs } from "@/lib/thumbs";
 import { isBlankName, rootOf } from "./libraryModel";
 import { folderStacks, shortNames, siblingFolders, stepStack } from "./stackModel";
 import s from "./StackRail.module.css";
@@ -52,7 +52,7 @@ function useThumbWhenSeen(entry: Entry, has: boolean) {
   const tile = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (has || entry.reader_missing) return;
-    const ask = () => requestThumb(entry.path, api.mipUrl(entry.path, 0, "z"));
+    const ask = () => requestThumb(entry.path, api.thumbUrl(entry.path, 0, 2 * THUMB_SIZE));
     if (typeof IntersectionObserver === "undefined" || !tile.current) return ask();
     const io = new IntersectionObserver(([e]) => e?.isIntersecting && (ask(), io.disconnect()));
     io.observe(tile.current);

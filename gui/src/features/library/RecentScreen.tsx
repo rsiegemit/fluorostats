@@ -8,7 +8,7 @@ import { readRecent } from "@/features/jobs/paletteModel";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
-import { requestThumb, useThumbs } from "@/lib/thumbs";
+import { THUMB_SIZE, requestThumb, useThumbs } from "@/lib/thumbs";
 import { datasetName } from "@/lib/runName";
 import { isBlankName } from "./libraryModel";
 import { contentsText, folderStacks } from "./stackModel";
@@ -20,7 +20,7 @@ const STACKS_SHOWN = 6;
 /** Ask for the pictures of `paths` not drawn yet (one stack read each, at most once). */
 function useThumbsOf(paths: readonly string[]) {
   const wanted = paths.join("\n");
-  useEffect(() => wanted.split("\n").filter(Boolean).forEach((p) => requestThumb(p, api.mipUrl(p, 0, "z"))), [wanted]);
+  useEffect(() => wanted.split("\n").filter(Boolean).forEach((p) => requestThumb(p, api.thumbUrl(p, 0, 2 * THUMB_SIZE))), [wanted]);
 }
 
 /** Four pictures of a folder's stacks, or the newest alone when fewer; a plain tile before any is drawn. */

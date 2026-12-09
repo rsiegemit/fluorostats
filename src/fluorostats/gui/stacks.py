@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from PIL import Image
 from pydantic import BaseModel
 
@@ -234,6 +234,22 @@ def get_mip(
         step = max(1, -(-max(mip.shape) // max(8, max_dim)))
         mip = mip[::step, ::step]
     return png(mip)
+
+
+@router.get("/thumb")
+def get_thumb(
+    request: Request, path: str, channel: int = 0, max_dim: int = Query(192, ge=8, le=1024)
+):
+    """A stack's small picture (lists, rails, experiment tiles): its z-plane with the
+    most contrast, at the display range Explore draws planes with, strided so neither
+    side exceeds ``max_dim``. A maximum projection of a deep stack is near white
+    wherever any slice is bright, so it makes a poor picture."""
+    st = request_stack(request, path)
+    vol = st.channel8(_channel(st, channel))
+    z = int(np.argmax([float(plane.std()) for plane in vol]))  # one slice at a time
+    plane = vol[z]
+    step = max(1, -(-max(plane.shape) // max_dim))
+    return png(plane[::step, ::step])
 
 
 @router.get("/volume")

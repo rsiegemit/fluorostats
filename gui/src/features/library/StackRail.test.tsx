@@ -6,7 +6,7 @@ import { useApp } from "@/app/store";
 import { LibrarySheet } from "./LibrarySheet";
 import { StackRail } from "./StackRail";
 
-const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), formats: vi.fn(), mipUrl: (p: string) => `mip:${p}` } }));
+const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), formats: vi.fn(), thumbUrl: (p: string) => `mip:${p}` } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 const entry = (dir: string, name: string, kind: EntryKind = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });

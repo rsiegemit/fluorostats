@@ -1,4 +1,4 @@
-// Stack thumbnails: small maximum projections the server draws. Each one makes the
+// Stack thumbnails: each stack's plane with the most contrast, drawn by the server. Each makes the
 // server read the whole stack, so only a few are asked for at once (a lab PC's
 // memory), and each is fetched once per page and kept as an object URL.
 
@@ -56,7 +56,7 @@ export function useThumb(path: string | null, channel: number): string | null | 
     if (!path) return setSrc(null);
     let live = true;
     setSrc(undefined);
-    void loadThumb(api.mipUrl(path, channel, "z", THUMB_PX)).then((s) => live && setSrc(s));
+    void loadThumb(api.thumbUrl(path, channel, THUMB_PX)).then((s) => live && setSrc(s));
     return () => {
       live = false;
     };

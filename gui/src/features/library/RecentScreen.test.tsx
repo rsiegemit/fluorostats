@@ -5,7 +5,7 @@ import { useApp } from "@/app/store";
 import { RECENT_KEY } from "@/features/jobs/paletteModel";
 import { RecentScreen } from "./RecentScreen";
 
-const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), jobs: vi.fn(), mipUrl: vi.fn(() => "/mip") } }));
+const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), jobs: vi.fn(), thumbUrl: vi.fn(() => "/thumb") } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 const entry = (dir: string, name: string, kind: EntryKind = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });
