@@ -241,9 +241,12 @@ describe("methodsParagraph", () => {
     expect(text).toContain("Library source revision 42ebbe5.");
   });
 
-  it("leaves out the tests when there are not exactly two conditions", () => {
+  it("tests every pair when there are more than two conditions, and none with one", () => {
     const three = { ...depth, resolved: { ...depth.resolved, groups: [...depth.resolved.groups, { name: "C", stacks: [] }] } };
-    expect(methodsParagraph(three)).not.toContain("Mann–Whitney");
+    expect(methodsParagraph(three)).toContain("Every pair of conditions was compared with two-sided Mann–Whitney U tests");
+    expect(methodsParagraph(three)).toContain("correction across windows and pairs");
+    const one = { ...depth, resolved: { ...depth.resolved, groups: depth.resolved.groups.slice(0, 1) } };
+    expect(methodsParagraph(one)).not.toContain("Mann–Whitney");
   });
 
   it("states only the domain settings that were changed", () => {

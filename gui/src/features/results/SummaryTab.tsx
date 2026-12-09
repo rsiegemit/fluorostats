@@ -147,11 +147,10 @@ function PerSampleSection({ strips, picker, actions }: { strips: { metric: Metri
   );
 }
 
-/** Why there are no test rows: the source's own rule for when it tests. */
-function noTestsText(spec: SummarySpec, nGroups: number): string {
+/** Why there are no test rows (every pair of conditions is tested when it can be). */
+function noTestsText(nGroups: number): string {
   if (nGroups < 2) return "There is only one condition, so there is nothing to compare.";
-  if (spec.comparisons !== "contrasts.csv" || nGroups === 2) return "No test could be run (each condition needs at least two samples with a value).";
-  return `Tests are run when an experiment has exactly two conditions; this one has ${nGroups}. Compare the conditions from the per-sample values above.`;
+  return "No test could be run (each condition needs at least two samples with a value).";
 }
 
 function ComparisonSection({ run, spec, metrics, nGroups }: { run: Run; spec: SummarySpec; metrics: MetricSpec[]; nGroups: number }) {
@@ -171,7 +170,7 @@ function ComparisonSection({ run, spec, metrics, nGroups }: { run: Run; spec: Su
           The tests ({spec.comparisons}) could not be read: {contrasts.error.message}.
         </p>
       ) : tests.length === 0 ? (
-        <p className={s.lede}>{noTestsText(spec, nGroups)}</p>
+        <p className={s.lede}>{noTestsText(nGroups)}</p>
       ) : (
         <ContrastsTable tests={tests} metrics={metrics} />
       )}
