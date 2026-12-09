@@ -35,7 +35,7 @@ describe("the analysis registry", () => {
   });
 
   it("loads each manifest analysis's settings back as the form names them", () => {
-    expect(ANALYSES.domains.loadSettings!({ channel: 1, surface: "detect", params: { enrich: 1.5, smooth_sigma_um: 5 } })).toEqual({ channel: 1, surface: "detect", enrich: 1.5 });
+    expect(ANALYSES.domains.loadSettings!({ channel: 1, surface: "detect", params: { enrich: 1.5, smooth_sigma_um: 5 }, figures: false, output_dir: "x" })).toEqual({ channel: 1, surface: "detect", figures: false, enrich: 1.5, smooth_sigma_um: 5 });
     expect(ANALYSES.depth.loadSettings!({ channel: 0, reducer: "median", auc_windows_um: [[0, 384]], title: "x" })).toEqual({ channel: 0, reducer: "median", auc_windows_um: [[0, 384]] });
     expect(ANALYSES.viability.loadSettings!({ dead_channel: 1, count_method: "cc", seg: { method: "li", opening: "disk", sigma: 2 } })).toEqual({
       dead_channel: 1,

@@ -6,7 +6,7 @@ import { basename, dirname } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { type Action, type Condition, conditionSummary, type Role, stackLabel } from "./model";
 import type { MappedProblem } from "./problems";
-import { seriesVar } from "@/lib/color";
+import { SERIES_COUNT, seriesVar } from "@/lib/color";
 import { type ConditionDrop, useConditionDrop } from "./useConditionDrop";
 import s from "./ConditionBlock.module.css";
 
@@ -18,12 +18,14 @@ interface ConditionBlockProps {
   problems: MappedProblem[];
   usesBlanks: boolean;
   usesExtras: boolean;
+  /** The analysis draws each condition in its colour (the manifest group's `color`), so it can be chosen. */
+  colorable: boolean;
   /** Where pickers start when the condition has no stacks yet. */
   startFolder: string | null;
 }
 
 /** One condition of the experiment: its colour, name, blank and stacks. */
-export function ConditionBlock({ condition: c, index, count, dispatch, problems, usesBlanks, usesExtras, startFolder }: ConditionBlockProps) {
+export function ConditionBlock({ condition: c, index, count, dispatch, problems, usesBlanks, usesExtras, colorable, startFolder }: ConditionBlockProps) {
   const [picker, setPicker] = useState<"stacks" | "blank" | null>(null);
   const zones = useConditionDrop(c, usesBlanks, dispatch);
   const here = c.stacks[0]?.path ?? c.blanks[0];
@@ -34,7 +36,7 @@ export function ConditionBlock({ condition: c, index, count, dispatch, problems,
 
   return (
     <section className={clsx(s.block, zones.over === "block" && s.over)} aria-label={`Condition ${c.name || index + 1}`} {...zones.block}>
-      <ConditionHead condition={c} index={index} count={count} dispatch={dispatch} usesBlanks={usesBlanks} usesExtras={usesExtras} />
+      <ConditionHead condition={c} index={index} count={count} dispatch={dispatch} usesBlanks={usesBlanks} usesExtras={usesExtras} colorable={colorable} />
 
       {general.map((p) => (
         <ProblemLine key={p.text} text={p.text} />
@@ -66,11 +68,48 @@ export function ConditionBlock({ condition: c, index, count, dispatch, problems,
 
 type ConditionPart = Pick<ConditionBlockProps, "condition" | "dispatch">;
 
+/** The condition's colour: a swatch, or (when the analysis draws conditions in their colours) a choice of the colour-blind-safe series. */
+function ColorSwatch({ condition: c, dispatch, colorable }: ConditionPart & Pick<ConditionBlockProps, "colorable">) {
+  const [open, setOpen] = useState(false);
+  if (!colorable) return <span className={s.swatch} style={{ background: seriesVar(c.color) }} aria-hidden="true" />;
+  return (
+    <span className={s.colorPick}>
+      <button
+        type="button"
+        className={clsx(s.swatch, s.swatchButton)}
+        style={{ background: seriesVar(c.color) }}
+        aria-label={`Colour of ${c.name || "this condition"}`}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      />
+      {open && (
+        <span className={s.colors} role="radiogroup" aria-label={`Colour of ${c.name || "this condition"}`} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+          {Array.from({ length: SERIES_COUNT }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              role="radio"
+              aria-checked={c.color === i}
+              aria-label={`Colour ${i + 1}`}
+              className={clsx(s.swatch, s.swatchButton, c.color === i && s.swatchOn)}
+              style={{ background: seriesVar(i) }}
+              onClick={() => {
+                dispatch({ type: "setColor", id: c.id, color: i });
+                setOpen(false);
+              }}
+            />
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** The condition's colour, name and summary, with move and remove. */
-function ConditionHead({ condition: c, index, count, dispatch, usesBlanks, usesExtras }: ConditionPart & Pick<ConditionBlockProps, "index" | "count" | "usesBlanks" | "usesExtras">) {
+function ConditionHead({ condition: c, index, count, dispatch, usesBlanks, usesExtras, colorable }: ConditionPart & Pick<ConditionBlockProps, "index" | "count" | "usesBlanks" | "usesExtras" | "colorable">) {
   return (
     <header className={s.head}>
-      <span className={s.swatch} style={{ background: seriesVar(c.color) }} aria-hidden="true" />
+      <ColorSwatch condition={c} dispatch={dispatch} colorable={colorable} />
       <input
         className={clsx(s.name, !c.name.trim() && s.invalid)}
         value={c.name}
