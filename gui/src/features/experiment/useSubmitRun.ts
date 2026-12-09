@@ -6,7 +6,7 @@ import { keys } from "@/api/hooks";
 import type { Analysis, AnalysisId, ChannelInfo, Manifest } from "@/api/types";
 import type { SettingValues } from "@/components";
 import type { ManifestKind } from "./manifest";
-import type { Draft } from "./model";
+import { runNotes, type Draft } from "./model";
 import { joinPath, outputFolderName } from "./naming";
 import { mapProblems } from "./problems";
 import { makePlan, useRunPlans } from "./runPlan";
@@ -53,7 +53,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     const output_dir = outputBase ? joinPath(outputBase, outputFolderName(kind, new Date())) : null;
     try {
       const job = manifestKind
-        ? await api.submitJob({ kind, label: title, manifest, output_dir, params: jobOptions(settings) })
+        ? await api.submitJob({ kind, label: title, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft) })
         : await api.submitJob({ kind, label: title, input_dir: input, params: settings, output_dir });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title, draft, settings, channels }));

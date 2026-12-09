@@ -20,6 +20,24 @@ const counted = (table: Table, r: Scalar[]) => {
   return !isAux(table, r) && !(ti >= 0 && text(r[ti]).toLowerCase() === "true");
 };
 
+const plural = (n: number, things: string) => `${n.toLocaleString("en-US")} ${n === 1 ? things.replace(/s$/, "") : things}`;
+
+/** What a histogram row counts, by name: "30 structures (14 large)", "1 object". */
+export const histogramCount = (n: number, nLarge: number | null, things: string): string => `${plural(n, things)}${nLarge === null ? "" : ` (${nLarge} large)`}`;
+
+/**
+ * The structures (or objects) the charts leave out, as how many of how many and why;
+ * `most` when they are more than half, which the section shows as a warning. Null when
+ * none is left out.
+ */
+export function leftOut(groups: readonly SizeGroup[], things: string): { text: string; most: boolean } | null {
+  const left = groups.reduce((a, g) => a + g.excluded, 0);
+  const total = groups.reduce((a, g) => a + g.excluded + g.values.length, 0);
+  if (left === 0) return null;
+  const text = `${left.toLocaleString("en-US")} of ${plural(total, things)} ${left === 1 ? "is" : "are"} left out, as in the per-stack medians: cut by the edge of a stack, in an extra field, or without a value.`;
+  return { text, most: left > total / 2 };
+}
+
 /** A per-object table with only the rows the medians count (see `counted`). */
 export const countedRows = (table: Table): Table => ({ ...table, rows: table.rows.filter((r) => counted(table, r)) });
 

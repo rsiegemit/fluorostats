@@ -22,6 +22,7 @@ import { FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
+import { controlOf } from "./board/runFacts";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
 import s from "./RunView.module.css";
 
@@ -226,7 +227,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list }: Layout
         ) : (
           <>
             {tab === "summary" && summary()}
-            {tab === "tables" && <TablesTab files={tables} tool={tool} />}
+            {tab === "tables" && <TablesTab files={tables} tool={tool} run={{ path: run.path, control: controlOf(run.config) }} />}
             {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
             {tab === "record" && <RecordTab run={run} />}
           </>

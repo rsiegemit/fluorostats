@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Job } from "@/api/types";
-import { defaultRun, groupRuns, runLabel, topRuns } from "./runLabel";
+import { defaultRun, groupRuns, runLabel, runStart, todayText, topRuns } from "./runLabel";
 
 const job = (over: Partial<Job>): Job => ({
   id: "x",
@@ -16,6 +16,25 @@ const job = (over: Partial<Job>): Job => ({
   done: 15,
   error: null,
   ...over,
+});
+
+describe("the day's count", () => {
+  const now = new Date(2026, 11, 9, 12, 0);
+  const at = (h: number, day = 9) => new Date(2026, 11, day, h, 0).getTime() / 1000;
+  const run = job({ id: "run", created: at(11), started: at(11) });
+  const side = (id: string) => job({ id, kind: "power", parent: "run", created: at(11), started: at(11) });
+
+  it("counts the runs the list shows, and names the side analyses under them apart", () => {
+    expect(todayText([run, side("p1"), side("p2")], now)).toBe("1 run and 2 side analyses today");
+    expect(todayText([run, job({ id: "b", created: at(9), started: at(9) })], now)).toBe("2 runs today");
+    expect(todayText([job({ id: "old", created: at(9, 8), started: at(9, 8) })], now)).toBe("");
+    expect(todayText([run, side("p1")], now)).toBe("1 run and 1 side analysis today");
+  });
+
+  it("dates a run by when it started, the time every screen shows", () => {
+    expect(runStart(job({ created: 5, started: 9 }))).toBe(9);
+    expect(runStart(job({ created: 5, started: null }))).toBe(5);
+  });
 });
 
 describe("runs and their side runs", () => {

@@ -108,6 +108,19 @@ export function groupOrder(names: readonly string[], preferred: readonly string[
   return out;
 }
 
+/**
+ * A row's value of `metric`, or null when it has none or its validity column (the
+ * dictionary's `validWhen`, e.g. lambda_fit_ok) is not 1: the run's own summaries and
+ * tests leave such a value out, and so does every chart.
+ */
+export function validValue(table: Table, metric: string, mi = col(table, metric)): (r: Scalar[]) => number | null {
+  const vi = (() => {
+    const valid = columnMetric(metric).info.validWhen;
+    return valid ? col(table, valid) : -1;
+  })();
+  return (r) => (vi >= 0 && asFinite(r[vi]) !== 1 ? null : asFinite(r[mi]));
+}
+
 /** One metric of a per-sample table as strips per condition; the control, when named, in its grey. */
 export function stripGroups(
   table: Table,
@@ -121,6 +134,7 @@ export function stripGroups(
   const mi = col(table, metric);
   const ri = col(table, "role");
   if (gi < 0 || mi < 0) return [];
+  const valueOf = validValue(table, metric, mi);
   const names = groupOrder(
     table.rows.map((r) => String(r[gi] ?? "")),
     order,
@@ -132,7 +146,7 @@ export function stripGroups(
     const points: StripPoint[] = [];
     let missing = 0;
     for (const r of rows) {
-      const value = asFinite(r[mi]);
+      const value = valueOf(r);
       if (value === null) missing += 1;
       else points.push({ label: String(li >= 0 ? (r[li] ?? "") : ""), value, aux: ri >= 0 && r[ri] === "aux" });
     }

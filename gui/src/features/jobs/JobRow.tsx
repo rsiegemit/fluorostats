@@ -1,6 +1,6 @@
 import { Badge, Button, ProgressLine } from "@/components";
 import type { Job } from "@/api/types";
-import { durationText, fmtWhen, isActive, progress, progressText, remainingText, statusLabel, statusTone } from "./jobModel";
+import { durationText, fmtWhen, isActive, progress, progressText, remainingText, runStart, statusLabel, statusTone } from "./jobModel";
 import { useRunLabel } from "./runLabel";
 import s from "./JobsIndicator.module.css";
 
@@ -25,7 +25,7 @@ export function JobRow({
   const active = isActive(job.status);
   const p = progress(job);
   const duration = durationText(job, now);
-  const detail = active ? progressText(job) : fmtWhen(job.finished ?? job.created);
+  const detail = active ? progressText(job) : fmtWhen(runStart(job));
   const eta = remainingText(job, now);
   return (
     <li className={s.item}>

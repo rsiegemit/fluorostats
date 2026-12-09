@@ -3,6 +3,8 @@
 
 import { fmtPercent } from "@/lib/format";
 import type { Fact } from "./compare";
+import { minimumP } from "../summaryModel";
+import { SIGNIFICANT, statText } from "./words";
 
 export interface CurvePoint {
   n: number;
@@ -23,8 +25,51 @@ const chance = (v: number) => `${/^(8|11|18)/.test(pct(v)) ? "an" : "a"} ${pct(v
 const WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const count = (n: number) => WORDS[n] ?? String(n);
 
-/** What a clear result means under the chosen correction. */
-export const clearMeaning = (fdr: boolean) => (fdr ? "q < 0.05 across every measure of this run" : "p < 0.05 in a single test");
+/** The settings the power command is sent: the level a simulated test must reach, the experiments per size, the chance the answer is for. */
+export const PLAN_ALPHA = SIGNIFICANT;
+export const PLAN_N_BOOT = 1000;
+export const PLAN_TARGET = 0.8;
+
+/** One choice of what a simulated test is corrected for: the level and switch sent, and what "clear" then means. */
+export interface PlanCorrection {
+  id: "run" | "single" | "measures";
+  label: string;
+  /** The level each simulated test must reach. */
+  alpha: number;
+  /** BH across the measures sent, in every simulated experiment (the command's --fdr). */
+  fdr: boolean;
+  meaning: string;
+}
+
+/** Whether a run's correction column names Benjamini–Hochberg. */
+const correctsBh = (correction: string) => /benjamini|\bBH\b/i.test(correction) && !/^none/i.test(correction);
+
+/**
+ * The corrections Plan offers, the run's own first when it corrected: Benjamini–Hochberg
+ * across the run's `nTests` tests, which a single simulated pair meets only below
+ * α / nTests when no other test differs (its strictest case, stated as such); a single
+ * test; or BH across the `nMeasures` measures tested, for this pair only.
+ */
+export function planCorrections(nTests: number, correction: string, nMeasures: number): PlanCorrection[] {
+  const single: PlanCorrection = { id: "single", label: "None: a single test", alpha: PLAN_ALPHA, fdr: false, meaning: `p < ${PLAN_ALPHA} in a single test` };
+  const strict = PLAN_ALPHA / nTests;
+  const run: PlanCorrection = {
+    id: "run",
+    label: `As in this run: Benjamini–Hochberg across its ${nTests} tests`,
+    alpha: strict,
+    fdr: false,
+    meaning: `q < ${PLAN_ALPHA} among this run's ${nTests} tests, taken at its strictest: p < ${statText(strict)}`,
+  };
+  const measures: PlanCorrection = {
+    id: "measures",
+    label: `Benjamini–Hochberg across the ${nMeasures} measures tested, this pair only`,
+    alpha: PLAN_ALPHA,
+    fdr: true,
+    meaning: `q < ${PLAN_ALPHA} across the ${nMeasures} measures tested, for this pair alone`,
+  };
+  const corrected = nTests > 1 && correctsBh(correction);
+  return [...(corrected ? [run] : []), single, ...(nMeasures > 1 ? [measures] : [])];
+}
 
 /** The verdict: how many samples per condition give the chosen chance of a clear result. */
 export function planVerdict(points: readonly CurvePoint[], target: number): string {
@@ -36,15 +81,23 @@ export function planVerdict(points: readonly CurvePoint[], target: number): stri
 }
 
 /** The facts: n for the chosen chance, n for 95 %, and the chance with the samples there are now. */
-export function planFacts(points: readonly CurvePoint[], target: number, nA: number, nB: number): Fact[] {
+export function planFacts(points: readonly CurvePoint[], target: number, nA: number, nB: number, alpha = PLAN_ALPHA): Fact[] {
   const at = (n: number | null, chance: number): Fact => ({
     value: n === null ? `over ${points[points.length - 1]?.n ?? "—"}` : String(n),
     label: `samples per condition for ${pct(chance)}`,
   });
   const facts = [at(neededN(points, target), target)];
   if (target < 0.95) facts.push(at(neededN(points, 0.95), 0.95));
-  const fewer = Math.min(nA, nB);
-  const now = points.find((p) => p.n === fewer);
-  if (now) facts.push({ value: pct(now.power), label: nA === nB ? `chance now, with ${nA} samples each` : `chance now, with ${nA} and ${nB} samples` });
-  return facts;
+  return [...facts, ...chanceNow(points, nA, nB, alpha)];
+}
+
+/**
+ * The chance with the samples there are: none at all when the exact test cannot reach
+ * `alpha` with these sizes (as Compare says), the curve's point when both conditions
+ * have the same number; nothing when they differ, since the curve is of equal sizes.
+ */
+function chanceNow(points: readonly CurvePoint[], nA: number, nB: number, alpha: number): Fact[] {
+  if (minimumP(nA, nB) >= alpha) return [{ value: pct(0), label: `chance now: with ${nA} and ${nB} samples no test can reach p < ${statText(alpha)}` }];
+  const now = nA === nB ? points.find((p) => p.n === nA) : undefined;
+  return now ? [{ value: pct(now.power), label: `chance now, with ${nA} samples each` }] : [];
 }

@@ -153,3 +153,8 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+/* what the run counted or left out beyond its manifest */
+.note {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}

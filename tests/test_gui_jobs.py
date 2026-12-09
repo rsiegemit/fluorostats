@@ -7,6 +7,7 @@ import json
 import os
 import stat
 import sys
+import time
 import zipfile
 
 import pandas as pd
@@ -17,7 +18,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from fluorostats.gui import create_app  # noqa: E402
-from fluorostats.gui.jobs import JobManager, count_stacks, option_args  # noqa: E402
+from fluorostats.gui.jobs import Job, JobManager, count_stacks, option_args  # noqa: E402
 from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
 from fluorostats.gui.settings import GuiSettings  # noqa: E402
 from gui_data import domains_manifest, make_tree  # noqa: E402
@@ -285,6 +286,67 @@ def test_a_run_downloads_whole_as_one_zip(env):
     # only run folders, and only inside the roots
     assert c.get("/api/run/zip", params={"path": str(env["root"])}).status_code == 404
     assert c.get("/api/run/zip", params={"path": "/"}).status_code in (400, 403)
+
+
+def test_a_run_records_its_flagged_and_left_out_stacks(env):
+    """Possible extra fields counted as samples, and stacks left out, are part of the run's record."""
+    c, p = env["client"], env["paths"]
+    notes = {"flagged": ["B b1"], "left_out": [p["b1"] + ".gone"]}
+    r = c.post("/api/jobs", json={"kind": "domains", "manifest": domains_manifest(p), **notes})
+    assert r.status_code == 201, r.text
+    assert {k: r.json()[k] for k in notes} == notes
+    c.app.state.jobs.wait(r.json()["id"], timeout=300)
+    again = JobManager(env["settings"].workdir).get(r.json()["id"])  # read back from job.json
+    assert again is not None and (again.flagged, again.left_out) == (
+        notes["flagged"],
+        notes["left_out"],
+    )
+    plain = c.post("/api/jobs", json={"kind": "quant3d", "input_dir": str(env["root"])}).json()
+    assert plain["flagged"] == [] and plain["left_out"] == []
+
+
+def test_a_side_run_inside_a_run_folder_is_not_one_of_its_files(env):
+    """A side run written inside a run (an older Compare groups) never changes its listing or .zip."""
+    c, run = env["client"], env["paths"]["run"]
+    side = os.path.join(run, "table statistics")
+    os.makedirs(side)
+    for name, text in (("run_config.json", "{}"), ("contrasts.csv", "a\n1\n")):
+        with open(os.path.join(side, name), "w") as f:
+            f.write(text)
+    names = sorted(f["name"] for f in c.get("/api/run", params={"path": run}).json()["files"])
+    assert names == ["fig.png", "run_config.json", "table.csv"]
+    with zipfile.ZipFile(io.BytesIO(c.get("/api/run/zip", params={"path": run}).content)) as z:
+        assert not any("statistics" in n for n in z.namelist())
+    side_files = c.get("/api/run", params={"path": side}).json()["files"]
+    assert [f["name"] for f in side_files] == ["contrasts.csv", "run_config.json"]
+
+
+def _record_job(c, output_dir: str, label: str, created: float) -> None:
+    """A finished job that wrote ``output_dir``, as the job list keeps it."""
+    jobs = c.app.state.jobs
+    jobs.dir("j1").mkdir(parents=True)
+    jobs._save(Job(id="j1", kind="stats", label=label, created=created, output_dir=output_dir))
+
+
+def test_a_jobs_zip_is_named_after_the_run_and_its_day(env):
+    c, run = env["client"], env["paths"]["run"]
+    created = time.mktime((2026, 12, 9, 11, 29, 0, 0, 0, -1))
+    _record_job(c, run, "Compare groups: Per stack / ALMA", created)
+    r = c.get("/api/run/zip", params={"path": run})
+    assert r.headers["content-disposition"] == (
+        'attachment; filename="Compare groups - Per stack - ALMA 2026-12-09.zip"'
+    )
+
+
+def test_a_zip_name_outside_ascii_is_sent_both_ways(env):
+    c, run = env["client"], env["paths"]["run"]
+    _record_job(c, run, "Structures per mm³ – trend", time.time())
+    header = c.get("/api/run/zip", params={"path": run}).headers["content-disposition"]
+    day = time.strftime("%Y-%m-%d")
+    assert header == (
+        f'attachment; filename="Structures per mm3 - trend {day}.zip"; '
+        f"filename*=UTF-8''Structures%20per%20mm%C2%B3%20%E2%80%93%20trend%20{day}.zip"
+    )
 
 
 def test_progress_never_counts_past_the_total(env):

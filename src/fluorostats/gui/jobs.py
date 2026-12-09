@@ -66,6 +66,10 @@ class Job(BaseModel):
     # what it ran (kind, input, settings, output asked for): a job sent with ``reuse``
     # and the same key is this one (`JobManager.submit`)
     key: str | None = None
+    # what an experiment records beyond its manifest: possible extra fields it still
+    # counted as samples (by label), and the stacks the user left out (by path)
+    flagged: list[str] = []
+    left_out: list[str] = []
 
 
 def job_key(kind: str, spec: dict[str, Any], output_dir: Path | None) -> str:
@@ -233,11 +237,13 @@ class JobManager:
         output_dir: Path | None,
         label: str,
         reuse: bool = False,
+        notes: dict[str, list[str]] | None = None,
     ) -> Job:
         """Queue a job writing to ``output_dir`` (or a free sibling of it; default
         ``<job dir>/output``). With ``reuse``, an earlier job with the same kind, spec
         and output folder that is queued, running or finished with its output still on
-        disk is given back instead."""
+        disk is given back instead. ``notes``: the ``flagged`` and ``left_out`` stacks an
+        experiment records."""
         key = job_key(kind, spec, output_dir)
         if reuse:
             with self._lock:
@@ -264,6 +270,8 @@ class JobManager:
                 source=source,
                 parent=self._parent_of(source) if kind in COMMAND_KINDS else None,
                 key=key,
+                flagged=(notes or {}).get("flagged", []),
+                left_out=(notes or {}).get("left_out", []),
             )
             self._args[job_id] = cli_args(kind, job_dir, out, spec)
             self._save(job)

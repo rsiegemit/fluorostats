@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { Check, Copy, Download } from "lucide-react";
 import { api } from "@/api/client";
-import { useAnalyses } from "@/api/hooks";
+import { useAnalyses, useJobs } from "@/api/hooks";
 import type { Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState } from "@/components";
 import { basename } from "@/lib/format";
@@ -9,6 +9,7 @@ import { useCopy } from "@/lib/useCopy";
 import { methodsParagraph } from "@/lib/analyses";
 import { readRecord, type RecordView } from "@/lib/record";
 import { fileNamed } from "./summaryModel";
+import { stackNotes } from "./board/runFacts";
 import s from "./RecordTab.module.css";
 
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
@@ -16,6 +17,8 @@ export function RecordTab({ run }: { run: Run }) {
   const { data: catalog } = useAnalyses();
   const record = readRecord(run.config, catalog);
   const methods = methodsParagraph(run.config, catalog);
+  const job = useJobs().data?.find((j) => j.output_dir === run.path);
+  const notes = job ? stackNotes(job) : [];
   const { copy, copied, failed } = useCopy();
 
   const warning = (run as Run & { warning?: unknown }).warning;
@@ -37,6 +40,15 @@ export function RecordTab({ run }: { run: Run }) {
 
   return (
     <div className={s.page}>
+      {notes.length > 0 && (
+        <section aria-label="Stacks counted and left out">
+          {notes.map((n) => (
+            <p key={n} className={s.note}>
+              {n}
+            </p>
+          ))}
+        </section>
+      )}
       <MethodsSection methods={methods} copied={copied} failed={failed} onCopy={() => void copy(methods)} />
 
       <div className={s.columns}>

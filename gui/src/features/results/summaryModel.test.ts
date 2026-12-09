@@ -104,6 +104,29 @@ describe("stripGroups", () => {
     expect(smallestN([gelma!, alma!])).toBe(1);
   });
 
+  it("counts a λ only where the run accepted its fit, as group_depth_summary.csv does", () => {
+    // a depth run's auc_per_stack.csv: lambda_um stays filled for rejected fits (lambda_fit_ok = 0)
+    const auc: Table = {
+      columns: ["group", "stack", "role", "lambda_um", "lambda_fit_ok"],
+      rows: [
+        ["ALMA 0.5%", "d1", "primary", 124, 1],
+        ["ALMA 0.5%", "d2", "primary", 190, 0],
+        ["ALMA 0.5%", "d3", "primary", null, 0],
+        ["GelMA", "g1", "primary", 130, 1],
+        ["GelMA", "g2", "primary", 144, 1],
+      ],
+      truncated: false,
+    };
+    const [alma, gel] = stripGroups(auc, summarySpec("depth"), "lambda_um");
+    // n_lambda_ok and lambda_mean_um of the run's group summary: 1 and 124; 2 and 137
+    expect(alma).toMatchObject({ n: 1, mean: 124, missing: 2, nPrimary: 3 });
+    expect(alma!.points.map((p) => p.value)).toEqual([124]);
+    expect(gel).toMatchObject({ n: 2, mean: 137, missing: 0 });
+    // without the validity column (an older run), every value counts
+    const old = { ...auc, columns: auc.columns.slice(0, 4), rows: auc.rows.map((r) => r.slice(0, 4)) };
+    expect(stripGroups(old, summarySpec("depth"), "lambda_um")[0]).toMatchObject({ n: 2 });
+  });
+
   it("returns nothing for a missing column", () => {
     expect(stripGroups(perStack, spec, "nope")).toEqual([]);
   });

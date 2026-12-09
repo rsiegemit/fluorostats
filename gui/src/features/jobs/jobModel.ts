@@ -79,9 +79,12 @@ export function lastEnded(jobs: readonly Job[]): Job | null {
   }, null);
 }
 
+/** When a run started (or was queued, before it starts): the one time every screen dates a run by. */
+export const runStart = (job: Pick<Job, "started" | "created">): number => job.started ?? job.created;
+
 /** Runs started on `now`'s calendar day. */
 export const runsToday = (jobs: readonly Job[], now: Date = new Date()) =>
-  jobs.filter((j) => sameDay(new Date(j.created * 1000), now)).length;
+  jobs.filter((j) => sameDay(new Date(runStart(j) * 1000), now)).length;
 
 const ENDED: Record<JobStatus, string> = {
   queued: "is waiting",

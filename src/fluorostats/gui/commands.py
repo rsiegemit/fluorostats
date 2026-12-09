@@ -108,8 +108,8 @@ STATS_TEXT = {
     ),
     "order": Text(
         "Groups, in order",
-        "The order a trend runs in, e.g. a time course from earliest to latest, separated "
-        "by commas; groups left out are not used by the trend.",
+        "The order the trend runs in, top to bottom, e.g. from no additive to the most. "
+        "Check it: move a group with its arrows, untick it to leave it out of the trend.",
         kind="order",
         needs="analyses=trend",
     ),

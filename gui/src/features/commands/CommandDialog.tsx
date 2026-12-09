@@ -3,11 +3,17 @@ import { useCommandCatalog, usePalette, useTable } from "@/api/hooks";
 import type { ChannelInfo, Command, CommandId, Table, Variant } from "@/api/types";
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, settingProblems, valuesToSend, type SettingValues } from "@/components";
 import { basename, dirname } from "@/lib/format";
-import { defaultOutput, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, missingColumns, orderStart, sharedColumns, tableContext } from "./commandModel";
+import { defaultOutput, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rowFilterStart, sharedColumns, tableContext, tableName } from "./commandModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
 import s from "./Commands.module.css";
+
+/** The run a table belongs to: its folder and its control condition. */
+export interface ParentRun {
+  path: string;
+  control: string | null;
+}
 
 export interface CommandDialogProps {
   command: CommandId;
@@ -20,6 +26,8 @@ export interface CommandDialogProps {
   variant?: string;
   /** The open stack's channels, for a stack command's channel settings. */
   channels?: ChannelInfo[];
+  /** The run whose table this is: its folder (the side run is written beside it) and its control (a trend starts there). */
+  run?: ParentRun;
 }
 
 /** Set up one table or stack command and run it as a job; its results open in Results. */
@@ -43,15 +51,17 @@ export function CommandDialog(props: CommandDialogProps) {
 }
 
 /** A form's values: they start at the catalog's defaults, and an order follows the groups of the group column chosen. */
-function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, given?: SettingValues) {
+function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, given?: SettingValues, control: string | null = null) {
   const columns = table?.columns ?? [];
   const groupsOf = (v: SettingValues) => (table ? tableContext(table, groupColumnOf(cmd, v, columns)).groups : []);
-  const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, groupsOf(given ?? {}));
+  // the control first in a trend; extra fields left out of the tests, as the run's own tests do
+  const starts = { ...orderStart(cmd, groupsOf(given ?? {}), control), ...(table ? rowFilterStart(cmd, table) : {}) };
+  const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>
     setValues((x) => {
       const next = { ...x, [name]: v };
-      return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next)) } : next;
+      return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next), control) } : next;
     });
   return { values, change, reset: (vt: Variant | null) => setValues(start(vt)) };
 }
@@ -73,12 +83,13 @@ function useJoinColumns(cmd: Command, table: Table | null, values: SettingValues
   return cmd.id === "join" ? shared : undefined;
 }
 
-function CommandForm({ cmd, table, input, onClose, given, channels, variant: startVariant }: CommandDialogProps & { cmd: Command; table: Table | null }) {
+function CommandForm({ cmd, table, input, onClose, given, channels, run: parent, variant: startVariant }: CommandDialogProps & { cmd: Command; table: Table | null }) {
   const columns = table?.columns ?? [];
   const [variantId, setVariantId] = useState<string | null>(cmd.variants.find((v) => v.id === startVariant)?.id ?? cmd.variants[0]?.id ?? null);
   const variant = cmd.variants.find((v) => v.id === variantId) ?? null;
-  const { values, change, reset } = useCommandValues(cmd, table, variant, given);
-  const [output, setOutput] = useState(() => defaultOutput(cmd.id, input, variantId));
+  const { values, change, reset } = useCommandValues(cmd, table, variant, given, parent?.control ?? null);
+  const parentPath = parent?.path ?? null;
+  const [output, setOutput] = useState(() => defaultOutput(cmd.id, input, variantId, parentPath));
   const palette = usePalette().data ?? [];
   const { submit, submitting, error } = useSubmitCommand(onClose);
   const shared = useJoinColumns(cmd, table, values, change);
@@ -88,7 +99,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, variant: sta
   const chooseVariant = (id: string) => {
     setVariantId(id);
     reset(cmd.variants.find((v) => v.id === id) ?? null);
-    setOutput(defaultOutput(cmd.id, input, id));
+    setOutput(defaultOutput(cmd.id, input, id, parentPath));
   };
   const run = () =>
     void submit({
@@ -101,13 +112,14 @@ function CommandForm({ cmd, table, input, onClose, given, channels, variant: sta
     });
   const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} />;
   return (
-    <Dialog wide title={cmd.title} subtitle={`${cmd.summary} On ${basename(input)}.`} onClose={onClose} footer={footer}>
+    <Dialog wide title={cmd.title} subtitle={`${cmd.summary} On ${tableName(input)}.`} onClose={onClose} footer={footer}>
       {variant && <VariantPicker variants={cmd.variants} value={variant.id} onChange={chooseVariant} />}
       {params
         .filter((p) => p.kind === "file" || p.kind === "table")
         .map((p) => (
           <FileSetting key={p.name} param={p} value={values[p.name]} onChange={(v) => change(p.name, v)} start={dirname(input)} />
         ))}
+      {leavesExtraOut(values) && <p className={s.note}>Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.</p>}
       <SettingsForm params={params.filter((p) => p.kind !== "file" && p.kind !== "table")} values={values} onChange={change} channels={channels} context={context} />
       <div className={s.output}>
         <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used." htmlFor="command-output" inline={false}>

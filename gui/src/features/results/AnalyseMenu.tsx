@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CommandId, Table } from "@/api/types";
 import { ActionMenu, type ActionItem, type SettingValues } from "@/components";
-import { CommandDialog } from "@/features/commands/CommandDialog";
+import { CommandDialog, type ParentRun } from "@/features/commands/CommandDialog";
 import { TABLE_COMMANDS } from "@/features/commands/TableActions";
 import { isResultsTable, resultFigure } from "./tableModel";
 
@@ -17,6 +17,8 @@ interface AnalyseMenuProps {
   table: Table;
   /** The table the commands run on (the open one, or the run's per-sample table); null when none can be compared. */
   target: string | null;
+  /** The run the table is of. */
+  run?: ParentRun;
   charting: boolean;
   onChart: (on: boolean) => void;
 }
@@ -38,7 +40,7 @@ export function AnalyseMenu(props: AnalyseMenuProps) {
   return (
     <>
       <ActionMenu label="Analyse" text="Analyse" items={analyseItems(props, setChosen)} />
-      {chosen && <CommandDialog {...chosen} onClose={() => setChosen(null)} />}
+      {chosen && <CommandDialog {...chosen} run={props.run} onClose={() => setChosen(null)} />}
     </>
   );
 }

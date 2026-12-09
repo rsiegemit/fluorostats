@@ -1,4 +1,4 @@
-import { deltaText, statText } from "./board/words";
+import { SIGNIFICANT, deltaText, statText } from "./board/words";
 import { contrastLabel, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
 import s from "./ContrastsTable.module.css";
 
@@ -90,7 +90,7 @@ function ContrastNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) 
   const floor = sizes.length ? Math.min(...sizes.map((t) => minimumP(t.nA!, t.nB!))) : null;
   return (
     <>
-      {floor !== null && floor > 0.05 && (
+      {floor !== null && floor > SIGNIFICANT && (
         <dl className={s.notes}>
           <FloorNote floor={floor} />
         </dl>

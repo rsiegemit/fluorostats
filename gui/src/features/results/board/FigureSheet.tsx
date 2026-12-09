@@ -57,7 +57,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
       </Tooltip>
     </>
   );
-  if (pdf) return <CommandDialog command="figure" input={board.perSamplePath} given={{ group: board.spec.groupColumn, metric: [metric.column] }} onClose={onClose} />;
+  if (pdf) return <CommandDialog command="figure" input={board.perSamplePath} run={{ path: board.run.path, control: board.control }} given={{ group: board.spec.groupColumn, metric: [metric.column] }} onClose={onClose} />;
   return (
     <Dialog sheet title="Make a figure" subtitle={`from ${metric.label}`} onClose={onClose} footer={footer}>
       <Segmented label="Kind of figure" value={o.kind} onChange={(v) => set("kind", v)} options={[{ value: "dots", label: "Dots and means" }, { value: "box", label: "Box and dots" }]} />

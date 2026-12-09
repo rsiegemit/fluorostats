@@ -1,4 +1,4 @@
-import { deltaText } from "./board/words";
+import { SIGNIFICANT, deltaText } from "./board/words";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart, KeyItem } from "./DotChart";
 import { fmtP, notTested } from "./ContrastsTable";
@@ -38,8 +38,8 @@ export function EffectChart({ tests, metrics, title = "How far apart the conditi
       data={data}
       legend={
         <ul className={s.keys} aria-label="Key">
-          <KeyItem mark="filled">q &lt; 0.05</KeyItem>
-          <KeyItem mark="hollow">q ≥ 0.05</KeyItem>
+          <KeyItem mark="filled">{`q < ${SIGNIFICANT}`}</KeyItem>
+          <KeyItem mark="hollow">{`q ≥ ${SIGNIFICANT}`}</KeyItem>
           <li title={`|δ| from ${DELTA_THRESHOLDS.join(", ")}`}>Faint bands: small, medium, large δ</li>
         </ul>
       }
