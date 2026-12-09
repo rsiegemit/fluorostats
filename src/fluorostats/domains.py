@@ -40,6 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 from .objects import watershed_split
+from .parallel import map_slices
 
 # Effective number of samples averaged by a Gaussian kernel of per-axis sigma s
 # is prod(2*sqrt(pi)*s): the noise of a smoothed white-noise field is
@@ -115,12 +116,13 @@ def local_matrix_level(
     s, m, sig = smoothed[:, ::f, ::f], in_sample[:, ::f, ::f], sigma_px / f
     win = max(3, int(round(4 * sig)) | 1)
     big = np.float32(np.finfo(np.float32).max)
-    bg = np.stack(
-        [
-            ndi.percentile_filter(np.where(mz, sz, big), init_percentile, size=win, mode="reflect")
-            for sz, mz in zip(s, m)
-        ]
-    )
+
+    def percentile(sz, mz):
+        return ndi.percentile_filter(
+            np.where(mz, sz, big), init_percentile, size=win, mode="reflect"
+        )
+
+    bg = np.stack(map_slices(percentile, list(zip(s, m))))
     bg = np.where(bg >= big, np.nan, bg)
     for _ in range(n_iter):
         with np.errstate(invalid="ignore", divide="ignore"):
@@ -265,7 +267,7 @@ def _half_level_boundary(
     dist, idx = ndi.distance_transform_edt(~detected, sampling=vs, return_indices=True)
     owner = comps[tuple(idx)]
     grown = allowed & (dist <= reach_um) & (ratio > level[owner, zz])
-    grown = np.stack([ndi.binary_fill_holes(g) for g in grown])
+    grown = np.stack(map_slices(ndi.binary_fill_holes, [(g,) for g in grown]))
     return ndi.binary_fill_holes(grown) & allowed
 
 
