@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from skimage.measure import label as connected_objects
 
-from . import cli_options, pubfig, report, table_agreement, table_stats, validate
+from . import cli_options, pubfig, report, table_agreement, table_join, table_stats, validate
 from . import io as iq_io
 from .cli_figures import figure_paths, finish_run, use_style, write_figure
 from .cli_stats import output_option, table_argument, where_option
@@ -95,6 +95,59 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, where, overwrite):
     files_read = {"table": str(table.resolve()), "output_dir": str(output_dir.resolve())}
     nested = {"where": list(where), "rows_used": len(df), "files_read": files_read}
     finish_run(output_dir, "agreement", params, nested, previous)
+
+
+JOINED_TABLE = "joined.csv"
+
+
+@click.command("join")
+@table_argument
+@click.argument("other", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@output_option
+@click.option(
+    "--on",
+    "keys",
+    multiple=True,
+    required=True,
+    metavar="COLUMN",
+    help="Column both tables have that names the sample, repeatable (e.g. --on group "
+    "--on stack when stack names repeat across conditions); matched as text",
+)
+@cli_options.overwrite_option
+def join_cmd(table, other, output_dir, keys, overwrite):
+    """Add the columns of OTHER to TABLE, row by matching row: e.g. manual counts onto
+    a run's per-sample table, so that `fluorostats agreement` can compare the two.
+
+    Writes joined.csv (the rows of TABLE that match a row of OTHER, OTHER's columns
+    added; one OTHER also has is suffixed with OTHER's file name) and run_config.json.
+    A row of TABLE with no match is left out and counted.
+    """
+    owned = [output_dir / JOINED_TABLE, output_dir / "run_config.json"]
+    try:
+        joined = table_join.join_tables(
+            pd.read_csv(table), pd.read_csv(other), list(keys), other.stem
+        )
+        previous = _claim(output_dir, "join", owned, [table, other], overwrite)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    report.mark_output_dir(output_dir, "join")
+    joined.table.to_csv(output_dir / JOINED_TABLE, index=False)
+    click.echo(f"Matched {len(joined.table)} rows; {joined.unmatched} without a match left out")
+    for old, new in joined.renamed.items():
+        click.echo(f"{other.name}'s column {old} is {new}")
+    params = {"table": table, "other": other, "on": list(keys)}
+    files_read = {
+        "table": str(table.resolve()),
+        "other": str(other.resolve()),
+        "output_dir": str(output_dir.resolve()),
+    }
+    nested = {
+        "rows_matched": len(joined.table),
+        "rows_unmatched": joined.unmatched,
+        "renamed": joined.renamed,
+        "files_read": files_read,
+    }
+    finish_run(output_dir, "join", params, nested, previous)
 
 
 def load_labels(path: Path) -> np.ndarray:

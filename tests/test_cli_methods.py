@@ -223,3 +223,45 @@ def test_validate_refusals(tmp_path):
     res = _run("validate", pred, truth, "--output", tmp_path / "o", "--iou", 0)
     assert res.exit_code != 0
     assert not (tmp_path / "o").exists()
+
+
+def test_join_puts_manual_counts_beside_a_runs_table_so_agreement_can_run(tmp_path):
+    ours = tmp_path / "per_sample.csv"
+    pd.DataFrame(
+        {
+            "group": ["A", "A", "B", "B"],
+            "stack": ["s1", "s2", "s1", "s2"],
+            "count": [10, 12, 20, 22],
+        }
+    ).to_csv(ours, index=False)
+    manual = tmp_path / "manual.csv"
+    pd.DataFrame(
+        {"group": ["A", "B", "B"], "stack": ["s1", "s1", "s2"], "count": [11, 19, 21]}
+    ).to_csv(manual, index=False)
+    out = tmp_path / "joined"
+    res = _run("join", ours, manual, "--on", "group", "--on", "stack", "--output", out)
+    assert res.exit_code == 0, res.output
+    assert "Matched 3 rows; 1 without a match left out" in res.output
+    assert "manual.csv's column count is count_manual" in res.output
+    joined = pd.read_csv(out / cli_methods.JOINED_TABLE)
+    assert joined.to_dict("list") == {
+        "group": ["A", "B", "B"],
+        "stack": ["s1", "s1", "s2"],
+        "count": [10, 20, 22],
+        "count_manual": [11, 19, 21],
+    }
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["tool"] == "join" and record["rows_unmatched"] == 1
+    agree = tmp_path / "agree"
+    res = _run("agreement", out / "joined.csv", "--a", "count", "--b", "count_manual",
+               "--output", agree)  # fmt: skip
+    assert res.exit_code == 0, res.output
+    # the bias is the mean of count - count_manual over the matched rows: (-1 + 1 + 1) / 3
+    assert pd.read_csv(agree / "agreement.csv")["bias"].iloc[0] == pytest.approx(1 / 3)
+
+
+def test_join_refuses_an_impossible_match(tmp_path):
+    a = tmp_path / "a.csv"
+    pd.DataFrame({"stack": ["s1"], "n": [1]}).to_csv(a, index=False)
+    res = _run("join", a, a, "--on", "label", "--output", tmp_path / "o")
+    assert res.exit_code != 0 and "no column label" in res.output

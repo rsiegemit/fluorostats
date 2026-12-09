@@ -30,7 +30,8 @@ ParamKind = Literal[
     "color",  # a colour, as #rrggbb
     "filters",  # rows to keep, each "COLUMN=VALUE" of the input table
     "order",  # groups of the group column in an order, comma-separated
-    "file",  # a second input file, chosen in the library
+    "file",  # a second input file (an image or stack), chosen in the library
+    "table",  # a second input table (a CSV), chosen in the library
 ]
 
 

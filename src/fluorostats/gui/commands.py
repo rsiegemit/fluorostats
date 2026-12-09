@@ -20,7 +20,9 @@ from .. import cli_figures, table_stats
 from ..cli import cli as _cli
 from .forms import SEGMENTATION_TEXT, Param, Text, click_params
 
-CommandId = Literal["stats", "power", "figure", "project", "render", "agreement", "validate"]
+CommandId = Literal[
+    "stats", "power", "figure", "project", "render", "agreement", "validate", "join"
+]
 COMMAND_KINDS: tuple[str, ...] = (
     "stats",
     "power",
@@ -29,10 +31,11 @@ COMMAND_KINDS: tuple[str, ...] = (
     "render",
     "agreement",
     "validate",
+    "join",
 )
 # The settings that are a command's second input file, by command: a path the job
 # passes after the first input, confined to the library's roots like the first.
-SECOND_INPUTS: dict[str, tuple[str, ...]] = {"validate": ("truth",)}
+SECOND_INPUTS: dict[str, tuple[str, ...]] = {"validate": ("truth",), "join": ("other",)}
 
 
 class Variant(BaseModel):
@@ -167,6 +170,21 @@ AGREEMENT_TEXT = {
         labels={"": "Every row together only"},
     ),
     "where": _WHERE,
+}
+
+JOIN_TEXT = {
+    "other": Text(
+        "Other table",
+        "A CSV with a row per sample, e.g. manual counts; its columns are added to this "
+        "table's matching rows.",
+        kind="table",
+    ),
+    "keys": Text(
+        "Match rows on",
+        "The columns both tables have that name a sample, e.g. condition and stack when "
+        "stack names repeat across conditions. Matched as text.",
+        kind="columns",
+    ),
 }
 
 VALIDATE_TEXT = {
@@ -362,6 +380,14 @@ def commands() -> list[Command]:
             "and limits of agreement, concordance (Lin's CCC) and ICC, with 95% intervals.",
             input="table",
             params=_params("agreement", AGREEMENT_TEXT),
+        ),
+        Command(
+            id="join",
+            title="Add another table's columns",
+            summary="Puts a second table's values beside this one's, row by matching row "
+            "(e.g. manual counts beside a run's), so that two methods can be compared.",
+            input="table",
+            params=_params("join", JOIN_TEXT),
         ),
         Command(
             id="validate",

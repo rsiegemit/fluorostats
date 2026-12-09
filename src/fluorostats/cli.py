@@ -583,7 +583,8 @@ cli.add_command(figure)
 cli.add_command(project)
 cli.add_command(render)
 
-from .cli_methods import agreement_cmd, validate_cmd  # noqa: E402
+from .cli_methods import agreement_cmd, join_cmd, validate_cmd  # noqa: E402
 
 cli.add_command(agreement_cmd)
 cli.add_command(validate_cmd)
+cli.add_command(join_cmd)

@@ -96,11 +96,11 @@ function CommandForm({ cmd, table, input, onClose, given, channels, variant: sta
     <Dialog wide title={cmd.title} subtitle={`${cmd.summary} On ${basename(input)}.`} onClose={onClose} footer={footer}>
       {variant && <VariantPicker variants={cmd.variants} value={variant.id} onChange={chooseVariant} />}
       {params
-        .filter((p) => p.kind === "file")
+        .filter((p) => p.kind === "file" || p.kind === "table")
         .map((p) => (
           <FileSetting key={p.name} param={p} value={values[p.name]} onChange={(v) => change(p.name, v)} start={dirname(input)} />
         ))}
-      <SettingsForm params={params.filter((p) => p.kind !== "file")} values={values} onChange={change} channels={channels} context={context} />
+      <SettingsForm params={params.filter((p) => p.kind !== "file" && p.kind !== "table")} values={values} onChange={change} channels={channels} context={context} />
       <div className={s.output}>
         <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used." htmlFor="command-output" inline={false}>
           <TextInput id="command-output" value={output} onChange={setOutput} />
