@@ -13,6 +13,7 @@ import { datasetName } from "@/lib/runName";
 import { isBlankName } from "./libraryModel";
 import { contentsText, folderStacks } from "./stackModel";
 import { recentCards, type RecentCard } from "./recentModel";
+import { RecentRuns } from "@/features/results/RecentRuns";
 import s from "./RecentScreen.module.css";
 
 const STACKS_SHOWN = 6;
@@ -105,6 +106,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
           ))}
         </ul>
       )}
+      <RecentRuns jobs={jobs ?? []} />
       {stacks.length > 0 && (
         <>
           <h2 className={s.subtitle}>Stacks</h2>
