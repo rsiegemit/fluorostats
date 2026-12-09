@@ -1,0 +1,181 @@
+"""Tests for fluorostats.parallel: worker count, ordered process map, thread map."""
+
+from __future__ import annotations
+
+import os
+import warnings
+
+import numpy as np
+import pytest
+
+from fluorostats import parallel
+
+
+# Work items for the process pool: module level, so spawned workers can import them.
+def _square_after(x, delay):
+    import time
+
+    time.sleep(delay)
+    return x * x
+
+
+def _warn_and_return(x):
+    warnings.warn(f"item {x}", RuntimeWarning)
+    return x
+
+
+def _fail_on_odd(x):
+    if x % 2:
+        raise ValueError(f"item {x} failed")
+    return x
+
+
+def _thread_budget():
+    return parallel._thread_budget
+
+
+def test_explicit_worker_count_is_taken_as_given(tmp_path):
+    assert parallel.resolve_workers(3, []) == 3
+    assert parallel.resolve_workers(1, [tmp_path / "a.tif"] * 8) == 1
+
+
+def test_auto_is_capped_by_cores_stacks_and_memory(tmp_path, monkeypatch):
+    f = tmp_path / "a.tif"
+    f.write_bytes(b"x" * 1000)
+    peak = parallel.PEAK_BYTES_PER_FILE_BYTE * 1000
+    monkeypatch.setattr(os, "cpu_count", lambda: 8)
+    monkeypatch.setattr(parallel, "physical_memory_bytes", lambda: 100 * peak)
+    assert parallel.resolve_workers("auto", [f] * 3) == 3  # stacks
+    assert parallel.resolve_workers("auto", [f] * 20) == 8  # cores
+    monkeypatch.setattr(parallel, "physical_memory_bytes", lambda: int(5 * peak / 0.5))
+    assert parallel.resolve_workers("auto", [f] * 20) == 5  # memory: half of RAM / peak
+    monkeypatch.setattr(parallel, "physical_memory_bytes", lambda: peak)
+    assert parallel.resolve_workers("auto", [f] * 20) == 1  # never below one
+    monkeypatch.setattr(parallel, "physical_memory_bytes", lambda: None)
+    assert parallel.resolve_workers("auto", [f] * 20) == 1  # memory unknown: one
+    assert parallel.resolve_workers("auto", []) == 1
+
+
+def test_input_bytes_counts_files_companion_planes_and_folders(tmp_path):
+    (tmp_path / "a.tif").write_bytes(b"x" * 10)
+    (tmp_path / "s.oif").write_bytes(b"x" * 3)
+    planes = tmp_path / "s.oif.files"
+    planes.mkdir()
+    (planes / "p1.tif").write_bytes(b"x" * 100)
+    folder = tmp_path / "keyence"
+    (folder / "sub").mkdir(parents=True)
+    (folder / "sub" / "z1.tif").write_bytes(b"x" * 7)
+    assert parallel.input_bytes(tmp_path / "a.tif") == 10
+    assert parallel.input_bytes(tmp_path / "s.oif") == 103
+    assert parallel.input_bytes(folder) == 7
+    assert parallel.input_bytes(tmp_path / "missing.tif") == 0
+
+
+def test_physical_memory_is_reported_or_none(monkeypatch):
+    assert parallel.physical_memory_bytes() > 0  # Linux and macOS report it
+
+    def unsupported(name):
+        raise ValueError(name)
+
+    monkeypatch.setattr(os, "sysconf", unsupported)
+    assert parallel.physical_memory_bytes() is None
+
+
+def test_one_worker_is_a_plain_loop_announcing_each_item_as_it_starts():
+    seen = []
+
+    def fn(x):
+        seen.append(("run", x))
+        return -x
+
+    out = parallel.map_stacks(fn, [(1,), (2,)], 1, lambda i: seen.append(("start", i)))
+    assert out == [-1, -2]
+    assert seen == [("start", 0), ("run", 1), ("start", 1), ("run", 2)]
+
+
+def test_workers_return_results_in_input_order_and_announce_each():
+    announced = []
+    # the first item finishes last, so completion order differs from input order
+    args = [(i, 0.6 if i == 0 else 0.0) for i in range(4)]
+    out = parallel.map_stacks(_square_after, args, 2, announced.append)
+    assert out == [0, 1, 4, 9]
+    assert sorted(announced) == [0, 1, 2, 3]
+
+
+def test_worker_warnings_are_reissued_in_input_order():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        out = parallel.map_stacks(_warn_and_return, [(0,), (1,), (2,)], 2, lambda i: None)
+    assert out == [0, 1, 2]
+    # only the items' warnings: the garbage collector may add others (ResourceWarning)
+    ours = [w for w in caught if str(w.message).startswith("item ")]
+    assert [str(w.message) for w in ours] == ["item 0", "item 1", "item 2"]
+    assert all(w.category is RuntimeWarning for w in ours)
+
+
+def _warn_same(x):
+    warnings.warn("the same for every item", RuntimeWarning)
+    return x
+
+
+def test_a_repeated_worker_warning_is_shown_once_as_in_one_process():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("default")
+        parallel.map_stacks(_warn_same, [(0,), (1,), (2,)], 2, lambda i: None)
+    assert [str(w.message) for w in caught].count("the same for every item") == 1
+
+
+def _fail_on_one(x, delay):
+    import time
+
+    if x == 1:
+        raise ValueError("item 1 failed")
+    time.sleep(delay)
+    return x
+
+
+def test_the_first_failing_item_in_input_order_raises_and_later_items_are_cancelled():
+    announced = []
+    # item 0 is still running when item 1 fails; the queued items are then cancelled
+    args = [(i, 1.0 if i == 0 else 0.3) for i in range(12)]
+    with pytest.raises(ValueError, match="item 1 failed"):
+        parallel.map_stacks(_fail_on_one, args, 2, announced.append)
+    assert 0 in announced and 1 not in announced  # failures are not announced
+    assert 11 not in announced  # not started when item 1 failed: cancelled
+    with pytest.raises(ValueError, match="item 1 failed"):
+        parallel.map_stacks(_fail_on_odd, [(i,) for i in range(4)], 2, lambda i: None)
+
+
+def test_workers_share_the_cores_out_as_thread_budgets():
+    out = parallel.map_stacks(_thread_budget, [(), ()], 2, lambda i: None)
+    assert out == [max(1, (os.cpu_count() or 1) // 2)] * 2
+    assert parallel._thread_budget is None  # this process keeps every core
+
+
+def test_run_recording_warnings_returns_the_value_or_the_error_with_warnings():
+    ok, value, caught = parallel.run_recording_warnings(_warn_and_return, (5,))
+    assert ok and value == 5 and "item 5" in [str(w.message) for w in caught]
+    ok, error, caught = parallel.run_recording_warnings(_fail_on_odd, (3,))
+    assert not ok and isinstance(error, ValueError)
+    assert not [w for w in caught if str(w.message).startswith("item ")]
+
+
+def test_map_slices_matches_the_plain_loop_with_and_without_threads():
+    planes = np.random.default_rng(0).random((6, 32, 32))
+
+    def blur(p, s):
+        from scipy import ndimage as ndi
+
+        return ndi.gaussian_filter(p, s)
+
+    args = [(p, 2.0) for p in planes]
+    expected = [blur(*a) for a in args]
+    try:
+        parallel.set_thread_budget(4)
+        threaded = parallel.map_slices(blur, args)
+        parallel.set_thread_budget(1)
+        single = parallel.map_slices(blur, args)
+    finally:
+        parallel.set_thread_budget(None)
+    assert all(np.array_equal(a, b) for a, b in zip(threaded, expected))
+    assert all(np.array_equal(a, b) for a, b in zip(single, expected))
