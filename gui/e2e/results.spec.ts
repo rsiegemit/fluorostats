@@ -69,10 +69,13 @@ test.describe("a finished domains run", () => {
         for (let n: HTMLElement | null = el as HTMLElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n.scrollTop;
         return 0;
       });
-    await tabPanel(page).evaluate((el) => {
-      for (let n: HTMLElement | null = el as HTMLElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) return void (n.scrollTop = 400);
-    });
-    expect(await scrollTopOf()).toBeGreaterThan(0);
+    // the board and the views below it drawn first, so the page is long enough to scroll
+    await expect(tabPanel(page).getByRole("heading", { name: "Every test in this run" })).toBeVisible();
+    const scrollDown = () =>
+      tabPanel(page).evaluate((el) => {
+        for (let n: HTMLElement | null = el as HTMLElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) return void (n.scrollTop = 400);
+      });
+    await expect.poll(async () => (await scrollDown(), scrollTopOf())).toBeGreaterThan(0);
     await tab(page, /^Figures/).click();
     await expect(tab(page, /^Figures/)).toHaveAttribute("aria-selected", "true");
     await expect.poll(scrollTopOf).toBe(0);
