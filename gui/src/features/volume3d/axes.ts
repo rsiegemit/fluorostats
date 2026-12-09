@@ -21,6 +21,8 @@ export interface AxesFrame {
 }
 
 const MAX_TICKS = 5;
+/** The dark halo round each label, in CSS px, that keeps it legible over bright data. */
+const HALO_PX = 3;
 
 /** Box edges and ticks for a box from ``origin`` of size ``extent`` (both µm). */
 export function buildAxes(origin: Vec3, extent: Vec3, color: string): AxesFrame {
@@ -87,7 +89,7 @@ export function drawAxisLabels(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = HALO_PX;
   ctx.strokeStyle = style.halo; // a dark halo keeps values legible over bright data
   const text = (t: string, x: number, y: number) => {
     ctx.strokeText(t, x, y);
