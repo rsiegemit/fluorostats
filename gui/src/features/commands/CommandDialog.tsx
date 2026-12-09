@@ -107,7 +107,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const run = () =>
     void submit({
       kind: cmd.id,
-      label: jobLabel(cmd, input, variant),
+      label: jobLabel(cmd, input, variant, valuesToSend(params, values), columnLabels),
       input_file: input,
       variant: variantId,
       params: valuesToSend(params, values),
