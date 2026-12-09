@@ -14,7 +14,7 @@ const tile = (page: Page, cond: string, name: string) => condition(page, cond).g
 const side = (page: Page) => page.getByRole("complementary", { name: "Analysis and run" });
 const experimentFolder = () => `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`;
 
-test("Run on experiment from Analyze fills two conditions from a folder, runs them and opens the results", async ({ page }) => {
+test("Run the experiment from Explore fills two conditions from a folder, runs them and opens the results", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   // No "experiment" in the label: palette.spec searches for that word among recent runs.
   const label = `E2E run ${Date.now()}`;
