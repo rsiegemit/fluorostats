@@ -15,6 +15,7 @@ files (or is another pending job's) is replaced by a free sibling (``<name> 2``,
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import signal
@@ -62,6 +63,15 @@ class Job(BaseModel):
     source: str | None = None
     # the run whose outputs a table or stack command read (a side run of that run)
     parent: str | None = None
+    # what it ran (kind, input, settings, output asked for): a job sent with ``reuse``
+    # and the same key is this one (`JobManager.submit`)
+    key: str | None = None
+
+
+def job_key(kind: str, spec: dict[str, Any], output_dir: Path | None) -> str:
+    """A job's identity: its kind, spec and requested output folder, settings in any order."""
+    text = json.dumps([kind, spec, str(output_dir) if output_dir else None], sort_keys=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
 
 
 def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) -> list[str]:
@@ -174,6 +184,14 @@ def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
     return None
 
 
+def _reusable(job: Job) -> bool:
+    """Whether a job can stand in for a new one: queued, running, or succeeded with its
+    output still on disk."""
+    if job.status == "succeeded":
+        return Path(job.output_dir).is_dir()
+    return job.status in ("queued", "running")
+
+
 class JobManager:
     """Queue and run jobs; every state change is saved to the job's ``job.json``."""
 
@@ -205,9 +223,24 @@ class JobManager:
     def dir(self, job_id: str) -> Path:
         return self.root / job_id
 
-    def submit(self, kind: Kind, spec: dict[str, Any], output_dir: Path | None, label: str) -> Job:
+    def submit(
+        self,
+        kind: Kind,
+        spec: dict[str, Any],
+        output_dir: Path | None,
+        label: str,
+        reuse: bool = False,
+    ) -> Job:
         """Queue a job writing to ``output_dir`` (or a free sibling of it; default
-        ``<job dir>/output``)."""
+        ``<job dir>/output``). With ``reuse``, an earlier job with the same kind, spec
+        and output folder that is queued, running or finished with its output still on
+        disk is given back instead."""
+        key = job_key(kind, spec, output_dir)
+        if reuse:
+            with self._lock:
+                same = [j for j in self._jobs.values() if j.key == key and _reusable(j)]
+            if same:
+                return max(same, key=lambda j: j.created)
         job_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         job_dir = self.dir(job_id)
         job_dir.mkdir(parents=True)
@@ -227,6 +260,7 @@ class JobManager:
                 total=count_stacks(kind, spec),
                 source=source,
                 parent=self._parent_of(source) if kind in COMMAND_KINDS else None,
+                key=key,
             )
             self._args[job_id] = cli_args(kind, job_dir, out, spec)
             self._save(job)

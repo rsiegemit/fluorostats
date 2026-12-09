@@ -4,7 +4,10 @@ import { durationText, fmtWhen, isActive, progress, progressText, remainingText,
 import { useRunLabel } from "./runLabel";
 import s from "./JobsIndicator.module.css";
 
-/** One job in the popover: what it is, its state and what can be done with it. */
+/** What opening a job's row does, in words. */
+const openWords = (job: Job) => (isActive(job.status) ? "Watch progress" : job.status === "succeeded" ? "Open results" : "See what happened");
+
+/** One job in the popover: the whole row opens it; a running one can also be cancelled. */
 export function JobRow({
   job,
   now,
@@ -27,9 +30,9 @@ export function JobRow({
   return (
     <li className={s.item}>
       <div className={s.itemTop}>
-        <span className={s.label} title={job.label}>
+        <button type="button" className={s.label} title={job.label} aria-label={`${openWords(job)}: ${label.title}`} onClick={onOpen}>
           {label.title}
-        </span>
+        </button>
         <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>
       </div>
       <div className={s.meta}>
@@ -46,16 +49,13 @@ export function JobRow({
           {job.error}
         </p>
       )}
-      <div className={s.itemActions}>
-        {active && (
+      {active && (
+        <div className={s.itemActions}>
           <Button variant="secondary" size="sm" loading={cancelling} onClick={onCancel}>
             Cancel
           </Button>
-        )}
-        <Button variant="quiet" size="sm" onClick={onOpen}>
-          {active ? "Watch progress" : job.status === "succeeded" ? "Open results" : "See what happened"}
-        </Button>
-      </div>
+        </div>
+      )}
     </li>
   );
 }

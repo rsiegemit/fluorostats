@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Job } from "@/api/types";
-import { defaultRun, groupRuns, runLabel } from "./runLabel";
+import { defaultRun, groupRuns, runLabel, topRuns } from "./runLabel";
 
 const job = (over: Partial<Job>): Job => ({
   id: "x",
@@ -23,6 +23,10 @@ describe("runs and their side runs", () => {
   const run = job({ id: "run", label: "Find rounded structures, 2026-12-08", source: "/d/Lab Dextran 19.11.2026" });
   const old = job({ id: "old", kind: "depth", label: "Gels" });
   const orphan = job({ id: "orphan", kind: "stats", parent: "gone" });
+
+  it("lists only the runs themselves where side runs would crowd them (the palette, the jobs list)", () => {
+    expect(topRuns([plan, run, plan, old, orphan])).toEqual([run, old, orphan]);
+  });
 
   it("lists a plan under the run it planned from, and an orphan on its own", () => {
     expect(groupRuns([plan, run, old, orphan])).toEqual([

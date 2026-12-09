@@ -86,7 +86,7 @@ test("the jobs pill shows progress while a run is going, and lists it as finishe
 
   // When it ends, the row says Finished and offers the results.
   await expect(row.getByText("Finished", { exact: true })).toBeVisible({ timeout: JOB_TIMEOUT });
-  await expect(row.getByRole("button", { name: "Open results" })).toBeVisible();
+  await expect(row.getByRole("button", { name: /^Open results: / })).toBeVisible();
   await expect(row).toContainText("Rounded structures");
   await page.keyboard.press("Escape");
   await expect(popover).toHaveCount(0);

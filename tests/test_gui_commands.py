@@ -157,6 +157,40 @@ def test_stats_and_power_jobs_write_their_tables(env):
     assert set(summary["metric"]) == {"area", "count", "day"}
 
 
+def test_a_reusable_job_is_run_once_per_input_and_settings(env, tmp_path):
+    """Plan sample size asks for the same simulation each time it opens: a job sent
+    with ``reuse`` gives back the earlier one with the same input and settings (running
+    or finished), never a duplicate; other settings, or a failed earlier one, run anew."""
+    c, table = env["client"], env["table"]
+    body = {"kind": "power", "input_file": str(table), "reuse": True,
+            "params": {"ns": "4,6", "n_boot": 20, "metrics": ["area"]}}  # fmt: skip
+    first = _run(c, body)
+    assert first["status"] == "succeeded"
+    again = c.post("/api/jobs", json=body).json()
+    assert again["id"] == first["id"]
+    # the same settings in another order are the same job
+    swapped = {**body, "params": dict(reversed(list(body["params"].items())))}
+    assert c.post("/api/jobs", json=swapped).json()["id"] == first["id"]
+    other = c.post("/api/jobs", json={**body, "params": {**body["params"], "ns": "4,8"}}).json()
+    assert other["id"] != first["id"]
+    fresh = c.post("/api/jobs", json={**body, "reuse": False}).json()
+    assert fresh["id"] not in (first["id"], other["id"])
+    n = len(c.get("/api/jobs").json())
+    # a reused job survives a restart of the server (its key is saved with it)
+    settings = GuiSettings.create([env["root"]], tmp_path / "work")
+    later = TestClient(create_app(settings), base_url="http://localhost")
+    later.headers[TOKEN_HEADER] = settings.token
+    assert later.post("/api/jobs", json=body).json()["id"] == first["id"]
+    assert len(later.get("/api/jobs").json()) == n
+    for job in later.get("/api/jobs").json():  # let the queue finish before tmp_path goes
+        later.get(f"/api/jobs/{job['id']}/events", params={"interval": 0.1})
+    # a failed one is not reused
+    broken = {**body, "params": {**body["params"], "metrics": ["no_such_column"]}}
+    failed = _run(c, broken)
+    assert failed["status"] == "failed"
+    assert c.post("/api/jobs", json=broken).json()["id"] != failed["id"]
+
+
 def test_figure_project_and_render_jobs(env):
     c, table, paths = env["client"], env["table"], env["paths"]
     figure = {"kind": "figure", "variant": "box", "input_file": str(table),

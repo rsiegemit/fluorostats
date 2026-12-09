@@ -243,6 +243,8 @@ export interface JobIn {
   input_file?: string | null;
   /** The figure kind of `figure`. */
   variant?: string | null;
+  /** Give back an earlier job with the same kind, input, settings and output (running or finished) rather than run it again. */
+  reuse?: boolean;
   params?: Record<string, unknown>;
 }
 
