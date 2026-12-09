@@ -1,0 +1,167 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import clsx from "clsx";
+import { useNavigate } from "react-router-dom";
+import { Download } from "lucide-react";
+import { IconButton } from "@/components";
+import { useApp } from "@/app/store";
+import { downloadBlob } from "@/lib/download";
+import { chartFileName } from "@/lib/chartExport";
+import type { MetricSpec, StripGroup } from "../summaryModel";
+import type { Board, PanelTool } from "./useBoard";
+import { captionLine, findingSentence } from "./findings";
+import { JournalDots } from "./JournalDots";
+import { ComparePanel } from "./ComparePanel";
+import { PlanPanel } from "./PlanPanel";
+import { SamplesTable, samplesCsv } from "./SamplesTable";
+import s from "./Board.module.css";
+
+/** Open a sample's stack in Explore. */
+export function useOpenInExplore() {
+  const navigate = useNavigate();
+  const openStack = useApp((st) => st.openStack);
+  return (path: string) => {
+    openStack(path);
+    navigate("/");
+  };
+}
+
+/** The panel's head on one baseline: its number, the measure, and its unit. */
+export function PanelHead({ id, number, metric, onTitle }: { id: string; number: number; metric: MetricSpec; onTitle?: () => void }) {
+  const title = <span className={s.title}>{metric.label}</span>;
+  return (
+    <h2 id={id} className={s.head}>
+      <span className={s.number}>{number}</span>
+      {onTitle ? (
+        <button type="button" className={s.titleButton} onClick={onTitle}>
+          {title}
+        </button>
+      ) : (
+        title
+      )}
+      {metric.unit && metric.format === "number" && !metric.label.includes(metric.unit) && <span className={s.unit}>{metric.unit}</span>}
+      {metric.format === "percent" && <span className={s.unit}>%</span>}
+    </h2>
+  );
+}
+
+interface ActionsProps {
+  metric: MetricSpec;
+  groups: StripGroup[];
+  open: PanelTool | null;
+  /** Compare and Plan are offered only for a measure the run tested. */
+  tested: boolean;
+  samples: boolean;
+  onTool: (t: PanelTool) => void;
+  onFigure: () => void;
+  onSamples: () => void;
+}
+
+/** The quiet action row: what can be done with this result. */
+export function PanelActions({ metric, groups, open, tested, samples, onTool, onFigure, onSamples }: ActionsProps) {
+  const act = (on: boolean, text: string, onClick: () => void) => (
+    <button type="button" className={clsx(s.action, on && s.actionOn)} aria-pressed={on} onClick={onClick}>
+      {text}
+    </button>
+  );
+  return (
+    <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
+      {tested && act(open === "compare", "Compare conditions", () => onTool("compare"))}
+      {tested && act(open === "plan", "Plan sample size", () => onTool("plan"))}
+      {act(false, "Make a figure", onFigure)}
+      {act(samples, samples ? "Hide samples" : "Show samples", onSamples)}
+      <span className={s.download}>
+        <IconButton
+        size="sm"
+        label={`Download the values of ${metric.label} as CSV`}
+        icon={<Download size={15} strokeWidth={1.75} />}
+        onClick={() => downloadBlob(new Blob([samplesCsv(metric, groups)], { type: "text/csv" }), `${chartFileName(metric.label)}.csv`)}
+        />
+      </span>
+    </div>
+  );
+}
+
+/** The state a panel shares with its tools: its measure, its samples and tests, and its actions. */
+export interface PanelContext {
+  board: Board;
+  metric: MetricSpec;
+  number: number;
+  headId: string;
+  groups: StripGroup[];
+  actions: ReactNode;
+  samples: ReactNode;
+  onClose: () => void;
+}
+
+/** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
+export function ResultPanel({ board, metric, number }: { board: Board; metric: MetricSpec; number: number }) {
+  const headId = useId();
+  const [samples, setSamples] = useState(false);
+  const onOpen = useOpenInExplore();
+  const open = board.open?.column === metric.column ? board.open.tool : null;
+  const groups = board.groupsOf(metric.column);
+  const tests = board.testsOf(metric.column);
+  const tested = tests.some((t) => t.q !== null);
+  const setTool = (t: PanelTool) => board.setOpen(t === open ? null : { column: metric.column, tool: t });
+  const actions = (
+    <PanelActions metric={metric} groups={groups} open={open} tested={tested} samples={samples} onTool={setTool} onFigure={() => board.setFigure(metric.column)} onSamples={() => setSamples(!samples)} />
+  );
+  const shownSamples = samples && <SamplesTable metric={metric} groups={groups} />;
+  const ctx: PanelContext = { board, metric, number, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null) };
+  if (open === "compare") return <ComparePanel ctx={ctx} />;
+  if (open === "plan") return <PlanPanel ctx={ctx} />;
+  const caption = captionLine(tests, groups);
+  return (
+    <section id={panelId(metric.column)} className={s.panel} aria-labelledby={headId}>
+      <PanelHead id={headId} number={number} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
+      <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
+      <JournalDots metric={metric} groups={groups} control={board.control} height={220} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
+      <p className={s.caption} title={caption}>
+        {caption}
+      </p>
+      {shownSamples}
+      {actions}
+    </section>
+  );
+}
+
+/** The element id of a measure's panel, which the results list scrolls to. */
+export const panelId = (column: string) => `result-${column}`;
+
+/** A panel opened in place: the result on the left, the tool on the right. */
+export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ctx: PanelContext; tool: string; left: ReactNode; onCopy: () => void; copyState: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  // It moves to the top of the board when it opens: bring it into view there.
+  useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), []);
+  const { onClose } = ctx;
+  return (
+    <section
+      ref={ref}
+      id={panelId(ctx.metric.column)}
+      className={clsx(s.panel, s.wide)}
+      aria-labelledby={ctx.headId}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && e.target instanceof HTMLElement && e.target.tagName !== "SELECT") onClose();
+      }}
+    >
+      <div className={s.left}>
+        <PanelHead id={ctx.headId} number={ctx.number} metric={ctx.metric} />
+        {left}
+        {ctx.samples}
+        {ctx.actions}
+      </div>
+      <div className={s.right} role="region" aria-label={tool}>
+        <div className={s.toolHead}>
+          <span className={s.toolName}>{tool}</span>
+          <button type="button" className={s.quiet} onClick={onCopy}>
+            {copyState}
+          </button>
+          <button type="button" className={s.quiet} onClick={ctx.onClose}>
+            Close
+          </button>
+        </div>
+        {children}
+      </div>
+    </section>
+  );
+}

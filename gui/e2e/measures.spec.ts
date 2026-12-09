@@ -25,15 +25,15 @@ test.describe("a 3D network run with the per-object and texture measures", () =>
     await expect(page.getByRole("region", { name: "Run" }).locator("header")).toContainText("3D network and coverage");
   });
 
-  test("offers spacing, texture and densities in the measure picker, in words", async ({ page }) => {
+  test("offers spacing, texture and densities in the results list, in words", async ({ page }) => {
     const panel = summary(page);
-    await panel.getByText(/^Choose measures/).click();
-    const picker = panel.getByRole("group", { name: "Measures to chart" });
-    const names = ["Nearest-neighbour distance (µm)", "Spacing pattern (Clark–Evans R)", "Mesh size (µm)", "Signal alignment", "Network length per mm³ (µm/mm³)", "Junctions per mm³"];
-    for (const name of names) await expect(picker.getByRole("checkbox", { name, exact: true })).toBeVisible();
+    const list = page.getByRole("navigation", { name: "Results" });
+    await list.getByRole("button", { name: /^\d+ more measures$/ }).click();
+    const names = ["Nearest-neighbour distance", "Spacing pattern (Clark–Evans R)", "Mesh size", "Signal alignment", "Network length per mm³", "Junctions per mm³"];
+    for (const name of names) await expect(list.getByRole("button", { name, exact: true })).toBeVisible();
     // a record of the run is not a measure
-    await expect(picker.getByRole("checkbox", { name: /^Imaged volume/ })).toHaveCount(0);
-    await picker.getByRole("checkbox", { name: "Spacing pattern (Clark–Evans R)" }).check();
+    await expect(list.getByRole("button", { name: /^Imaged volume/ })).toHaveCount(0);
+    await list.getByRole("button", { name: "Spacing pattern (Clark–Evans R)" }).click();
     await expect(panel.getByRole("img", { name: /^Spacing pattern \(Clark–Evans R\)\. Day1: mean .*; Day5: mean/ })).toBeVisible();
   });
 

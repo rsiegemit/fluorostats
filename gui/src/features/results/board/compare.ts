@@ -1,0 +1,86 @@
+// Compare conditions, in words: the verdict on one pair, its three facts, the honest
+// note on small samples, and the other pairs strongest first. Reads the run's own
+// tests (contrasts.csv) and per-sample values; runs no test.
+
+import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
+import { eachText, whyUntested } from "./findings";
+import { above, deltaText, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
+
+type Metric = Pick<MetricSpec, "format" | "unit">;
+
+export interface Fact {
+  value: string;
+  label: string;
+}
+
+export interface Pair {
+  a: string;
+  b: string;
+}
+
+/** The pair Compare opens on: the strongest test involving the control, else the strongest test, else the first two conditions. */
+export function defaultPair(tests: readonly Contrast[], names: readonly string[], control: string | null): Pair | null {
+  const ran = strongestFirst(tests);
+  const best = (control ? ran.find((t) => t.a === control || t.b === control) : undefined) ?? ran[0];
+  if (best) return best.b === control ? { a: best.a, b: best.b } : best.a === control ? { a: best.b, b: best.a } : { a: best.a, b: best.b };
+  return names.length >= 2 ? { a: names[0]!, b: names[1]! } : null;
+}
+
+/** The serif verdict: which condition is higher, and whether that is a clear result. */
+export function verdict(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[]): string {
+  if (a.mean === null || b.mean === null) return `${a.mean === null ? a.name : b.name} has no sample with a value.`;
+  const t = pairTest(tests, a.name, b.name);
+  const [hi, lo] = a.mean >= b.mean ? [a, b] : [b, a];
+  const every = above(hi, lo);
+  const means = `(${valueText(hi.mean, metric)} against ${valueText(lo.mean, metric)})`;
+  if (t && isClear(t.q)) return every ? `Every ${hi.name} sample is above every ${lo.name} sample.` : `${hi.name} is higher than ${lo.name} ${means}.`;
+  if (!t || t.q === null) return `${hi.name} has the higher mean ${means}. Not tested: ${whyUntested([a, b], t)}.`;
+  if (every) return `Every ${hi.name} sample is above every ${lo.name} sample, but with ${eachText(hi, lo)} the difference isn't clear.`;
+  return `${hi.name} has the higher mean ${means}, but the samples overlap and the difference isn't clear.`;
+}
+
+/** Cliff's δ explained once, in place. */
+function deltaLabel(t: Contrast): string {
+  if (t.delta === null) return "Cliff's δ, not computed";
+  if (Math.abs(t.delta) === 1) return "Cliff's δ, the largest it can be: no sample overlaps";
+  return `Cliff's δ: ${deltaWords(t.delta, t.a, t.b)}`;
+}
+
+/** The three facts: the means, Cliff's δ and q (with p before correction). */
+export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[], nTests: number): Fact[] {
+  const t = pairTest(tests, a.name, b.name);
+  const facts: Fact[] = [{ value: valueText(a.mean, metric), label: `mean in ${a.name}, against ${valueText(b.mean, metric)} in ${b.name}` }];
+  if (!t) return facts;
+  facts.push({ value: deltaText(t.delta), label: deltaLabel(t) });
+  const before = nTests > 1 ? `before correcting for the ${nTests} tests in this run` : "from a single test";
+  facts.push({ value: qText(t.q), label: t.p === null ? `not tested${t.reason ? `: ${t.reason}` : ""}` : `${qText(t.p, "p")} ${before}` });
+  return facts;
+}
+
+/** The honest note on small samples (null with five or more each): the smallest p the test can reach. */
+export function smallSampleNote(a: StripGroup, b: StripGroup): string | null {
+  if (Math.min(a.n, b.n) >= 5) return null;
+  const floor = statText(minimumP(a.n, b.n));
+  return `${samplesText(a.n)} against ${b.n}. The smallest p this test can reach is ${floor} before correction, so few samples limit what q can show.`;
+}
+
+export interface PairRow extends Pair {
+  phrase: string;
+  q: number | null;
+}
+
+/** Every other tested pair of the measure, strongest first, with its direction in words. */
+export function otherPairs(groups: readonly StripGroup[], tests: readonly Contrast[], current: Pair): PairRow[] {
+  const byName = new Map(groups.map((g) => [g.name, g]));
+  const same = (t: Contrast) => (t.a === current.a && t.b === current.b) || (t.a === current.b && t.b === current.a);
+  return strongestFirst(tests)
+    .filter((t) => !same(t))
+    .map((t) => {
+      const [ga, gb] = [byName.get(t.a), byName.get(t.b)];
+      const hiFirst = (t.delta ?? 0) >= 0;
+      const [hi, lo] = hiFirst ? [ga, gb] : [gb, ga];
+      const name = hiFirst ? t.a : t.b;
+      const phrase = t.delta !== null && deltaSize(t.delta) === "negligible" ? "Little difference" : hi && lo && above(hi, lo) ? `${name} higher in every sample` : `${name} higher on average`;
+      return { a: t.a, b: t.b, phrase, q: t.q };
+    });
+}
