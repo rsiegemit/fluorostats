@@ -9,7 +9,7 @@ import s from "./SummaryTab.module.css";
 import x from "./extras.module.css";
 
 /** Every counted object's measures (diameter; shape and direction when the run measured them), per condition. */
-export function ObjectsSection({ run, tool, spec, order }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[] }) {
+export function ObjectsSection({ run, tool, spec, order, control }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[]; control: string | null }) {
   const file = spec.objects ? fileNamed(run.files, spec.objects) : null;
   const table = useTable(file?.path ?? null);
   if (!file) return null;
@@ -23,7 +23,7 @@ export function ObjectsSection({ run, tool, spec, order }: { run: Run; tool: Ana
       ) : table.isError ? (
         <p>{table.error.message}</p>
       ) : (
-        <ObjectsView table={table.data} tool={tool} group="condition" order={order} threshold={null} words={{ things: "objects", thing: "Object" }} />
+        <ObjectsView table={table.data} tool={tool} group="condition" order={order} control={control} threshold={null} words={{ things: "objects", thing: "Object" }} />
       )}
       {table.data?.truncated && <p className={x.note}>Only the first {table.data.rows.length} objects are counted.</p>}
     </section>
@@ -38,9 +38,9 @@ const RING_AXIS = (rings: number[]): XAxis => ({
 });
 
 /** The share of objects in each ring round the centre, per condition: one chart instead of a strip per ring. */
-export function RingsSection({ table, spec, order }: { table: Table; spec: SummarySpec; order: string[] }) {
+export function RingsSection({ table, spec, order, control }: { table: Table; spec: SummarySpec; order: string[]; control: string | null }) {
   const rings = shellColumns(table.columns).map((c) => c.ring);
-  const series = rings.length ? shellSeries(table, spec, order) : [];
+  const series = rings.length ? shellSeries(table, spec, order, control) : [];
   if (!series.some((sr) => sr.points.length > 0)) return null;
   return (
     <section className={s.section} aria-labelledby="rings-title">

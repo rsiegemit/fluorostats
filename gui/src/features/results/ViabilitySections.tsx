@@ -14,8 +14,8 @@ import t from "./ContrastsTable.module.css";
 import x from "./extras.module.css";
 
 /** A pair of readouts of the same stacks, as a paired chart with the mean difference in words. */
-function Pair({ table, tool, columns, title, order }: { table: Table; tool: AnalysisId; columns: [string, string]; title: string; order: string[] }) {
-  const rows = pairedRows(table, columns, order);
+function Pair({ table, tool, columns, title, order, control }: { table: Table; tool: AnalysisId; columns: [string, string]; title: string; order: string[]; control: string | null }) {
+  const rows = pairedRows(table, columns, order, control);
   if (!rows.some((r) => r.a !== null || r.b !== null)) return null;
   const [a, b] = columns.map((c) => columnSpec(tool, c)) as [ReturnType<typeof columnSpec>, ReturnType<typeof columnSpec>];
   const diff = meanDifference(rows);
@@ -33,7 +33,7 @@ function Pair({ table, tool, columns, title, order }: { table: Table; tool: Anal
 }
 
 /** Count-based against area-based viability, the flat projection against 3D, and the counting regime per stack. */
-export function ViabilitySection({ table, tool, order }: { table: Table; tool: AnalysisId; order: string[] }) {
+export function ViabilitySection({ table, tool, order, control }: { table: Table; tool: AnalysisId; order: string[]; control: string | null }) {
   const regimes = regimeRows(table, order);
   const has = (c: string) => table.columns.includes(c);
   if (!(has("viability_count_consensus") || has("live_frac_3d") || regimes.length)) return null;
@@ -47,8 +47,8 @@ export function ViabilitySection({ table, tool, order }: { table: Table; tool: A
         report the one that suits them, and say which.
       </p>
       <div className={s.grid}>
-        <Pair table={table} tool={tool} columns={["viability_area", "viability_count_consensus"]} title="Viability: by area and by count" order={order} />
-        <Pair table={table} tool={tool} columns={["live_frac_3d", "live_frac_mip"]} title="Live signal: in 3D and flattened" order={order} />
+        <Pair table={table} tool={tool} columns={["viability_area", "viability_count_consensus"]} title="Viability: by area and by count" order={order} control={control} />
+        <Pair table={table} tool={tool} columns={["live_frac_3d", "live_frac_mip"]} title="Live signal: in 3D and flattened" order={order} control={control} />
       </div>
       {regimes.length > 0 && <RegimeTable rows={regimes} />}
     </section>
@@ -61,7 +61,7 @@ type DepthMeasure = (typeof DEPTH_MEASURES)[number];
 const FROM_FIRST_SLICE: XAxis = { title: "Depth from the first slice (µm)", noun: "depth", read: (d) => `${fmtNumber(d)} µm deep` };
 
 /** Live, dead and viability in every slice against depth: the condition means ± SEM, or every stack's own line. */
-export function ViabilityDepthSection({ run, spec, order }: { run: Run; spec: SummarySpec; order: string[] }) {
+export function ViabilityDepthSection({ run, spec, order, control }: { run: Run; spec: SummarySpec; order: string[]; control: string | null }) {
   const [measure, setMeasure] = useState<DepthMeasure>("viability_by_z");
   const [view, setView] = useState<"mean" | "stacks">("mean");
   const meansFile = spec.depthProfiles ? fileNamed(run.files, spec.depthProfiles) : null;
@@ -104,9 +104,9 @@ export function ViabilityDepthSection({ run, spec, order }: { run: Run; spec: Su
         ) : source.isError ? (
           <p>{source.error.message}</p>
         ) : view === "mean" ? (
-          <ProfileChart series={profileSeries(source.data, measure, order)} axis={axis} x={FROM_FIRST_SLICE} format="percent" />
+          <ProfileChart series={profileSeries(source.data, measure, order, control)} axis={axis} x={FROM_FIRST_SLICE} format="percent" />
         ) : (
-          <StackProfiles table={source.data} measure={measure} order={order} axis={axis} x={FROM_FIRST_SLICE} format="percent" />
+          <StackProfiles table={source.data} measure={measure} order={order} control={control} axis={axis} x={FROM_FIRST_SLICE} format="percent" />
         )}
       </div>
     </section>

@@ -5,6 +5,7 @@
 
 import { scaleLinear } from "d3-scale";
 import type { Scalar, Table } from "@/api/types";
+import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
 import { groupOrder } from "./summaryModel";
 
@@ -62,14 +63,15 @@ export interface ScatterColumns {
 }
 
 /** Every row with a number in both columns, as one group of points per value of the group column (the manifest's order first). */
-export function scatterGroups(table: Table, columns: ScatterColumns, order: readonly string[] = [], allName = "All rows"): ScatterGroup[] {
+export function scatterGroups(table: Table, columns: ScatterColumns, order: readonly string[] = [], allName = "All rows", control: string | null = null): ScatterGroup[] {
   const [xi, yi, gi, li] = [columns.x, columns.y, columns.group, columns.label].map((c) => col(table, c)) as [number, number, number, number];
   if (xi < 0 || yi < 0) return [];
   const groupOf = (r: Scalar[]) => (gi < 0 ? allName : text(r[gi]));
   const names = groupOrder(table.rows.map(groupOf), order);
-  return names.map((name, series) => ({
+  const colours = conditionSeries(names, control);
+  return names.map((name, i) => ({
     name,
-    series,
+    series: colours[i]!,
     points: table.rows.flatMap((r, i) => {
       if (groupOf(r) !== name) return [];
       const x = asFinite(r[xi]);

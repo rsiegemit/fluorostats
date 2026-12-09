@@ -4,6 +4,7 @@
 import type { Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
+import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "./summaryModel";
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
@@ -18,19 +19,21 @@ export interface PairRow {
 }
 
 /** Two columns of each stack side by side, conditions in manifest order (empty when either column is missing). */
-export function pairedRows(table: Table, columns: readonly [string, string], order: readonly string[] = []): PairRow[] {
+export function pairedRows(table: Table, columns: readonly [string, string], order: readonly string[] = [], control: string | null = null): PairRow[] {
   const [gi, si, ai, bi] = ["group", "stack", ...columns].map((n) => col(table, n));
   if (gi! < 0 || ai! < 0 || bi! < 0) return [];
   const groups = groupOrder(
     table.rows.map((r) => text(r[gi!])),
     order,
   );
+  const colours = conditionSeries(groups, control);
+  const at = (group: string) => groups.indexOf(group);
   return table.rows
     .map((r) => {
       const group = text(r[gi!]);
-      return { group, series: groups.indexOf(group), stack: si! >= 0 ? text(r[si!]) : "", a: asFinite(r[ai!]), b: asFinite(r[bi!]) };
+      return { group, series: colours[at(group)]!, stack: si! >= 0 ? text(r[si!]) : "", a: asFinite(r[ai!]), b: asFinite(r[bi!]) };
     })
-    .sort((x, y) => x.series - y.series);
+    .sort((x, y) => at(x.group) - at(y.group));
 }
 
 /** The mean difference b − a over the stacks that have both values (null when none has). */

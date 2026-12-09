@@ -1,6 +1,7 @@
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
 import { Skeleton } from "@/components";
+import { conditionSeries } from "@/lib/color";
 import { inProse, metricInfo } from "@/lib/metrics";
 import { largeThreshold, partitionCompartments, partitionSeries, sizeGroups, type PartitionColumn, type SizeGroup } from "./domainsModel";
 import { ObjectsView } from "./ObjectsView";
@@ -15,7 +16,7 @@ const excludedNote = (groups: readonly SizeGroup[]) => {
 };
 
 /** Every structure's measures (diameter first, with the run's large-structure size marked), per condition. */
-export function SizesSection({ run, tool, spec, order }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[] }) {
+export function SizesSection({ run, tool, spec, order, control }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[]; control: string | null }) {
   const file = spec.perObject ? fileNamed(run.files, spec.perObject) : null;
   const table = useTable(file?.path ?? null);
   if (!file) return null;
@@ -36,6 +37,7 @@ export function SizesSection({ run, tool, spec, order }: { run: Run; tool: Analy
           tool={tool}
           group="group"
           order={order}
+          control={control}
           threshold={largeThreshold(run.config)}
           words={{ things: "structures", thing: "Structure", diameterTitle: "Structure diameters" }}
         />
@@ -46,12 +48,12 @@ export function SizesSection({ run, tool, spec, order }: { run: Run; tool: Analy
 }
 
 /** Mean intensity inside structures and in the surrounding gel against depth, per condition. */
-export function PartitionSection({ run, spec, order }: { run: Run; spec: SummarySpec; order: string[] }) {
+export function PartitionSection({ run, spec, order, control }: { run: Run; spec: SummarySpec; order: string[]; control: string | null }) {
   const file = spec.partition ? fileNamed(run.files, spec.partition) : null;
   const table = useTable(file?.path ?? null);
   if (!file) return null;
   const label = (c: PartitionColumn) => metricInfo(c).label;
-  const series = table.data ? partitionSeries(table.data, (c) => inProse(label(c)), order) : [];
+  const series = table.data ? partitionSeries(table.data, (c) => inProse(label(c)), order, control) : [];
   const groupCol = table.data?.columns.indexOf("group") ?? -1;
   const groups = groupOrder(
     (table.data?.rows ?? []).map((r) => String(r[groupCol] ?? "")),
@@ -59,7 +61,7 @@ export function PartitionSection({ run, spec, order }: { run: Run; spec: Summary
   );
   // Colour names the condition, the line pattern the compartment (a neutral key).
   const legend = [
-    ...groups.map((name, i) => ({ name, series: i })),
+    ...groups.map((name, i) => ({ name, series: conditionSeries(groups, control)[i]! })),
     ...(table.data ? partitionCompartments(table.data) : []).map(({ column, dash }) => ({ name: label(column), series: -1, dash })),
   ];
   return (

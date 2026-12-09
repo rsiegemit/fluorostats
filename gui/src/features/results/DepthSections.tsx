@@ -2,6 +2,7 @@ import { useState, type ComponentProps } from "react";
 import { useTable } from "@/api/hooks";
 import type { Run, Table } from "@/api/types";
 import { Notice, Segmented, Skeleton } from "@/components";
+import { conditionSeries } from "@/lib/color";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { metricInfo, metricValue } from "@/lib/metrics";
 import { fitRows, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
@@ -14,7 +15,7 @@ import x from "./extras.module.css";
 type View = "mean" | "stacks";
 
 /** Group mean ± SEM against depth, or every stack's own curve, in either measure. */
-export function ProfilesSection({ run, spec, order }: { run: Run; spec: SummarySpec; order: string[] }) {
+export function ProfilesSection({ run, spec, order, control }: { run: Run; spec: SummarySpec; order: string[]; control: string | null }) {
   const [measure, setMeasure] = useState<ProfileMeasure>("normalized");
   const [view, setView] = useState<View>("mean");
   const means = useTable(fileNamed(run.files, spec.profiles ?? "")?.path ?? null);
@@ -63,28 +64,31 @@ export function ProfilesSection({ run, spec, order }: { run: Run; spec: SummaryS
         ) : source.isError ? (
           <p>{source.error.message}</p>
         ) : (
-          <Profiles table={source.data} view={view} measure={measure} order={order} />
+          <Profiles table={source.data} view={view} measure={measure} order={order} control={control} />
         )}
       </div>
     </section>
   );
 }
 
-function Profiles({ table, view, measure, order }: { table: Table; view: View; measure: ProfileMeasure; order: string[] }) {
+function Profiles({ table, view, measure, order, control }: { table: Table; view: View; measure: ProfileMeasure; order: string[]; control: string | null }) {
   const axis = PROFILE_AXES[measure];
-  if (view === "mean") return <ProfileChart series={profileSeries(table, measure, order)} axis={axis} />;
-  return <StackProfiles table={table} measure={measure} order={order} axis={axis} />;
+  if (view === "mean") return <ProfileChart series={profileSeries(table, measure, order, control)} axis={axis} />;
+  return <StackProfiles table={table} measure={measure} order={order} control={control} axis={axis} />;
 }
 
 /** One line per stack of a per-stack, per-depth table, coloured and patterned by condition, with one legend entry per condition. */
-export function StackProfiles({ table, measure, order, ...chart }: { table: Table; measure: string; order: string[] } & Omit<ComponentProps<typeof ProfileChart>, "series" | "legend">) {
-  const curves = stackCurves(table, measure, order);
+type StackProfilesProps = { table: Table; measure: string; order: string[]; control: string | null } & Omit<ComponentProps<typeof ProfileChart>, "series" | "legend">;
+
+export function StackProfiles({ table, measure, order, control, ...chart }: StackProfilesProps) {
+  const curves = stackCurves(table, measure, order, control);
   const groupCol = table.columns.indexOf("group");
   const groups = groupOrder(
     table.rows.map((r) => String(r[groupCol] ?? "")),
     order,
   );
-  const legend = groups.map((name, i) => ({ name, series: i, dash: dashFor(i), n: curves.filter((c) => c.series === i).length }));
+  const colours = conditionSeries(groups, control);
+  const legend = groups.map((name, i) => ({ name, series: colours[i]!, dash: dashFor(i), n: curves.filter((c) => c.series === colours[i]).length }));
   return (
     <>
       <ProfileChart series={curves} legend={legend} {...chart} />

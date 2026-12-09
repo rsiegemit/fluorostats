@@ -16,8 +16,8 @@ export function objectMeasures(table: Table): string[] {
 }
 
 /** One measure of every object per condition (objects.csv names the condition "condition"; domains_per_domain.csv "group"). */
-export const objectGroups = (table: Table, measure: string, order: readonly string[] = [], group = "condition"): SizeGroup[] =>
-  sizeGroups(table, order, { group, value: measure });
+export const objectGroups = (table: Table, measure: string, order: readonly string[] = [], group = "condition", control: string | null = null): SizeGroup[] =>
+  sizeGroups(table, order, { group, value: measure }, false, control);
 
 /** The share-per-ring columns of a per-file table, innermost first. */
 export function shellColumns(columns: readonly string[]): { column: string; ring: number }[] {
@@ -32,10 +32,10 @@ export function shellColumns(columns: readonly string[]): { column: string; ring
  * ± SEM over the condition's files with a value, against the ring number (1 = innermost).
  * Empty when the run did not measure positions round a centre.
  */
-export function shellSeries(table: Table, spec: Pick<SummarySpec, "groupColumn" | "labelColumn">, order: readonly string[] = []): ProfileSeries[] {
+export function shellSeries(table: Table, spec: Pick<SummarySpec, "groupColumn" | "labelColumn">, order: readonly string[] = [], control: string | null = null): ProfileSeries[] {
   const shells = shellColumns(table.columns);
   if (shells.length === 0) return [];
-  const perShell = shells.map(({ column }) => stripGroups(table, spec, column, order));
+  const perShell = shells.map(({ column }) => stripGroups(table, spec, column, order, control));
   return perShell[0]!.map((g, i) => {
     const points = shells.flatMap(({ ring }, k) => {
       const values = perShell[k]![i]!.points.filter((p) => !p.aux).map((p) => p.value);

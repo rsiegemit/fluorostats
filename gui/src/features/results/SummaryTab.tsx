@@ -15,7 +15,7 @@ import s from "./SummaryTab.module.css";
 
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
 export function SummaryTab({ board }: { board: Board }) {
-  const { run, tool, spec, table, order } = board;
+  const { run, tool, spec, table, order, control } = board;
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
   return (
     <div className={s.page}>
@@ -28,18 +28,18 @@ export function SummaryTab({ board }: { board: Board }) {
           ))}
         </div>
       )}
-      {spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} />}
+      {spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} control={control} />}
       <GroupSummarySection run={run} tool={tool} spec={spec} order={order} />
       <FitSection table={table} order={order} config={run.config} />
-      <SizesSection run={run} tool={tool} spec={spec} order={order} />
-      <PartitionSection run={run} spec={spec} order={order} />
-      <ViabilitySection table={table} tool={tool} order={order} />
-      <ViabilityDepthSection run={run} spec={spec} order={order} />
-      <ObjectsSection run={run} tool={tool} spec={spec} order={order} />
-      <RingsSection table={table} spec={spec} order={order} />
+      <SizesSection run={run} tool={tool} spec={spec} order={order} control={control} />
+      <PartitionSection run={run} spec={spec} order={order} control={control} />
+      <ViabilitySection table={table} tool={tool} order={order} control={control} />
+      <ViabilityDepthSection run={run} spec={spec} order={order} control={control} />
+      <ObjectsSection run={run} tool={tool} spec={spec} order={order} control={control} />
+      <RingsSection table={table} spec={spec} order={order} control={control} />
       {board.all.length >= 2 && (
         <section className={s.section} aria-label="Two measures per sample">
-          <SampleScatter table={table} spec={spec} metrics={[...board.shown, ...board.all.filter((m) => !board.shown.includes(m))]} order={order} />
+          <SampleScatter table={table} spec={spec} metrics={[...board.shown, ...board.all.filter((m) => !board.shown.includes(m))]} order={order} control={control} />
         </section>
       )}
       <EveryTest board={board} />

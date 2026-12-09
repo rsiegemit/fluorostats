@@ -3,6 +3,7 @@
 
 import type { Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
+import { conditionSeries } from "@/lib/color";
 import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
@@ -11,15 +12,16 @@ const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : St
 /**
  * A per-stack, per-depth table (depth_profiles_long.csv, viability_depth_per_stack.csv)
  * as one line per stack of its `measure` column: colour and line pattern from its
- * condition (manifest order), named "<stack> (<condition>)"; extra fields say so.
+ * condition (manifest order; the control in grey), named "<stack> (<condition>)"; extra fields say so.
  */
-export function stackCurves(table: Table, measure: string, order: readonly string[] = []): ProfileSeries[] {
+export function stackCurves(table: Table, measure: string, order: readonly string[] = [], control: string | null = null): ProfileSeries[] {
   const [gi, si, ri, di, mi] = ["group", "stack", "role", "depth_um", measure].map((n) => col(table, n));
   if (gi! < 0 || si! < 0 || di! < 0 || mi! < 0) return [];
   const groups = groupOrder(
     table.rows.map((r) => text(r[gi!])),
     order,
   );
+  const colours = conditionSeries(groups, control);
   const curves = new Map<string, ProfileSeries>();
   for (const r of table.rows) {
     const group = text(r[gi!]);
@@ -27,8 +29,8 @@ export function stackCurves(table: Table, measure: string, order: readonly strin
     const name = `${text(r[si!])} (${group}${aux ? ", extra field" : ""})`;
     const depth = asFinite(r[di!]);
     const value = asFinite(r[mi!]);
-    const series = groups.indexOf(group);
-    const curve = curves.get(name) ?? { name, series, n: 1, points: [], dash: dashFor(series) };
+    const at = groups.indexOf(group);
+    const curve = curves.get(name) ?? { name, series: colours[at]!, n: 1, points: [], dash: dashFor(at) };
     curves.set(name, curve);
     if (depth !== null && value !== null) curve.points.push({ depth, mean: value, sem: null });
   }
