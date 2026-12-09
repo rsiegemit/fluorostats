@@ -8,6 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
+import { metricInfo } from "@/lib/metrics";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -155,7 +156,8 @@ const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && v
 
 /** What a run asks, in a few words: Agreement's two methods; one measure, with a trend's order from end to end. Null when it names no single question. */
 function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Record<string, string>): string | null {
-  const name = (c: unknown) => (typeof c === "string" ? (labels[c] ?? c) : "");
+  // as the form names a column: its label, else the metric dictionary's words, as the Measures list shows it
+  const name = (c: unknown) => (typeof c === "string" ? (labels[c] ?? metricInfo(c).label) : "");
   if (cmd.id === "agreement") return values.method_a && values.method_b ? `${name(values.method_a)} and ${name(values.method_b)}` : null;
   const metrics = Array.isArray(values.metrics) ? values.metrics : [];
   if (metrics.length !== 1) return null;
