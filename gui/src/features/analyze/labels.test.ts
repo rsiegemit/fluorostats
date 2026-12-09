@@ -1,6 +1,6 @@
 import type { DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { depthChartModel, depthPoints, nearestIndex, surfaceReference } from "./depthGeometry";
-import { aucRows, domainStats, lambdaText, liveReadout, quant3dView, sliceOf, sortStructures, surfaceRows, toStructures, uniqueWarnings } from "./labels";
+import { aucRows, domainStats, lambdaText, liveReadout, measuredRows, quant3dView, sliceOf, sortStructures, surfaceRows, toStructures, uniqueWarnings } from "./labels";
 
 const found = (summary: Record<string, Scalar>) => ({ summary }) as PreviewOut;
 
@@ -74,6 +74,16 @@ describe("structures", () => {
     expect(sliceOf(1000, 4.8, 24)).toBe(23);
     expect(sliceOf(null, 4.8, 24)).toBeNull();
     expect(sliceOf(10, 0, 24)).toBeNull();
+  });
+});
+
+describe("measuredRows", () => {
+  it("lists the numbers the dictionary names, in the run's order, leaving out text and unknown columns", () => {
+    const rows = measuredRows({ live_cov_frac: 0.4, live_channel_name: "Calcein", made_up_column: 3, viability_area: 0.9 }, "viability");
+    expect(rows.map((r) => [r.key, r.label, r.value, r.unit])).toEqual([
+      ["live_cov_frac", "Live coverage", "40", "%"],
+      ["viability_area", "Viability (by area)", "90", "%"],
+    ]);
   });
 });
 

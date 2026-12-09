@@ -115,9 +115,9 @@ describe("buildManifest", () => {
       settings: DOMAIN_SETTINGS,
       title: "T",
       colors: COLORS,
-      extras: { downsample_xy: 4, params: { smooth_sigma_um: [5, 7.5, 7.5], enrich: 9 }, channel: 3 },
+      extras: { output_dir: "out", params: { smooth_sigma_um: [5, 7.5, 7.5], enrich: 9 }, channel: 3 },
     });
-    expect(m.downsample_xy).toBe(4);
+    expect(m.output_dir).toBe("out");
     expect(m.channel).toBe(1);
     expect((m.params as Record<string, unknown>).smooth_sigma_um).toEqual([5, 7.5, 7.5]);
     expect((m.params as Record<string, unknown>).enrich).toBe(1.5);
