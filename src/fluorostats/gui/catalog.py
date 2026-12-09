@@ -22,7 +22,15 @@ from ..cli import QUANT3D_TESTED
 from ..cli import cli as _cli
 from ..manifest import DEPTH_FIELDS, DEPTH_GROUP_FIELDS, SURFACE_MODES
 from ..report import METRICS_2D
-from .forms import OPENING_LABELS, SEGMENTATION_TEXT, THRESHOLD_LABELS, Param, Text, click_params
+from .forms import (
+    OPENING_LABELS,
+    SEGMENTATION_TEXT,
+    THRESHOLD_LABELS,
+    WORKERS_TEXT,
+    Param,
+    Text,
+    click_params,
+)
 
 
 class Analysis(BaseModel):
@@ -94,6 +102,12 @@ QUANT_TEXT: dict[str, Text] = {
         "Distance from each object to its nearest neighbour, and whether objects are "
         "clustered, random or evenly spread. Counts objects.",
     ),
+    "object_homogeneity": Text(
+        "Measure object spread",
+        "How evenly the objects' centres spread over the field, as the Gini and CV of "
+        "their counts in a grid of tiles. Counts objects.",
+        True,
+    ),
     "radial_centre": Text(
         "Position around a centre",
         "Whether objects sit near the middle or the edge, and evenly all around. Counts objects.",
@@ -141,7 +155,13 @@ QUANT_TEXT: dict[str, Text] = {
         "Network length, junctions and branches per cubic millimetre, comparable across "
         "zoom levels.",
     ),
+    "workers": WORKERS_TEXT,
 }
+
+
+def _workers(command: str) -> list[Param]:
+    """A manifest analysis's ``--workers`` setting: a job option, not a manifest key."""
+    return click_params(_cli.commands[command], {"workers": WORKERS_TEXT})
 
 
 def click_defaults(command: str) -> dict[str, Any]:
@@ -223,6 +243,7 @@ def _domain_params() -> list[Param]:
             default=sig[n].default,
             unit=u,
             min=lo,
+            lowest=0.0,  # the manifest takes any positive number
             max=hi,
             step=st,
             advanced=adv,
@@ -253,6 +274,7 @@ def _domains_run_params() -> list[Param]:
             default=_DOM["large_diameter_um"],
             unit="µm",
             min=5.0,
+            lowest=0.0,
             max=500.0,
             step=5.0,
             advanced=True,
@@ -265,6 +287,7 @@ def _domains_run_params() -> list[Param]:
             kind="integer",
             default=_DOM["downsample_xy"],
             min=1,
+            lowest=1,
             max=8,
             advanced=True,
         ),
@@ -278,6 +301,7 @@ def _domains_run_params() -> list[Param]:
             default=list(smooth),
             unit="µm",
             min=0.1,
+            lowest=0.0,
             advanced=True,
         ),
         Param(
@@ -317,6 +341,7 @@ def _domains_analysis() -> Analysis:
             ),
             *_domain_params(),
             *_domains_run_params(),
+            *_workers("domains"),
         ],
         uses_blank=True,
         previewable=True,
@@ -362,6 +387,8 @@ def _depth_run_params() -> list[Param]:
             kind="number",
             default=_DEPTH["fit_r2_threshold"],
             min=0.0,
+            lowest=0.0,
+            highest=1.0,
             max=1.0,
             step=0.01,
             advanced=True,
@@ -418,6 +445,7 @@ def _depth_analysis() -> Analysis:
                 kind="integer",
                 default=_DEPTH["n_surface"],
                 min=1,
+                lowest=1,
                 max=20,
                 advanced=True,
             ),
@@ -431,6 +459,7 @@ def _depth_analysis() -> Analysis:
                 advanced=True,
             ),
             *_depth_run_params(),
+            *_workers("depth"),
         ],
         uses_blank=True,
         previewable=True,
@@ -532,6 +561,7 @@ def _viability_analysis() -> Analysis:
                 kind="integer",
                 default=viab.AREA_MIN_SIZE,
                 min=0,
+                lowest=0,
                 unit="px",
                 advanced=True,
             ),
@@ -542,6 +572,7 @@ def _viability_analysis() -> Analysis:
                 kind="number",
                 default=_BINARIZE["threshold_scale"].default,
                 min=0.1,
+                lowest=0.0,
                 max=3.0,
                 step=0.05,
                 advanced=True,
@@ -558,6 +589,7 @@ def _viability_analysis() -> Analysis:
                 advanced=True,
             ),
             *_viability_depth_params(),
+            *_workers("viability"),
         ],
         previewable=True,
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
