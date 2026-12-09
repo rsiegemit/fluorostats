@@ -9,12 +9,12 @@ import { figureCaption, FIGURE_WIDTHS, figureSize, type FigureOptions } from "./
 import { JournalDots } from "./JournalDots";
 import type { Board } from "./useBoard";
 import { qText, runTest, strongestFirst } from "./words";
+import { TOOLS } from "./tools";
 import s from "./FigureSheet.module.css";
 
-/** The pause before the caption's download, after the figure's. */
-const CAPTION_AFTER_MS = 400;
-
 const pairKey = (p: Pair | null) => (p ? `${p.a}\u0000${p.b}` : "");
+/** How long the caption waits after the figure: a browser may refuse a second download that follows at once. */
+const CAPTION_AFTER_MS = 400;
 
 /** Save the figure as drawn, then its caption beside it a moment later (Safari drops a second download started in the same instant). */
 async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOptions["format"], pngScale: number, caption: string): Promise<void> {
@@ -42,7 +42,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
     const svg = art.current?.querySelector<SVGSVGElement>("svg[role='img']");
     if (!svg) return setError("Nothing to export yet.");
     setError(null);
-    exportFigure(svg, metric.label, o.format, size.pngScale, figureCaption(metric, groups, marked, board.nTests)).catch((e: unknown) =>
+    exportFigure(svg, metric.label, o.format, size.pngScale, figureCaption(metric, groups, marked, board.familyOf(metric.column))).catch((e: unknown) =>
       setError(`Could not export: ${e instanceof Error ? e.message : String(e)}.`),
     );
   };
@@ -64,7 +64,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
   );
   if (pdf) return <CommandDialog command="figure" input={board.perSamplePath} run={{ path: board.run.path, control: board.control }} given={{ group: board.spec.groupColumn, metric: [metric.column] }} onClose={onClose} />;
   return (
-    <Dialog sheet title="Make a figure" subtitle={`from ${metric.label}`} onClose={onClose} footer={footer}>
+    <Dialog sheet title={TOOLS.figure.name} subtitle={`from ${metric.label}`} onClose={onClose} footer={footer}>
       <Segmented label="Kind of figure" value={o.kind} onChange={(v) => set("kind", v)} options={[{ value: "dots", label: "Dots and means" }, { value: "box", label: "Box and dots" }]} />
       <div className={s.artboard}>
         <div ref={art} className={s.paper} aria-label={title}>
@@ -112,7 +112,7 @@ function FigureOptionsForm({ o, set, tests }: FormProps) {
           <Select quiet value={o.pt} onChange={(e) => set("pt", Number(e.target.value))} aria-label="Text">
             {[6, 7, 8, 9].map((pt) => (
               <option key={pt} value={pt}>
-                Helvetica, {pt} pt
+                {pt} pt
               </option>
             ))}
           </Select>

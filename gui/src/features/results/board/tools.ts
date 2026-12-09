@@ -1,0 +1,13 @@
+// What a result panel's tools are called: the one word on its button, and the full name
+// its tool's head, its tooltip and a reader say. One place, so that every view agrees.
+
+export const TOOLS = {
+  compare: { word: "Compare", name: "Compare conditions" },
+  plan: { word: "Plan", name: "Plan sample size" },
+  trend: { word: "Trend", name: "Trend across conditions" },
+  agreement: { word: "Agree", name: "Agree with another measure" },
+  figure: { word: "Figure", name: "Make a figure" },
+} as const;
+
+/** The copy button of a tool opened in place. */
+export const COPY_SENTENCE = "Copy as a sentence";

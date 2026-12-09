@@ -15,8 +15,10 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from fluorostats import cli_figures, cli_project, cli_stats, table_stats  # noqa: E402
-from fluorostats.cli import cli  # noqa: E402
+from fluorostats import cli_figures, cli_methods, cli_project, cli_stats, table_stats  # noqa: E402
+from fluorostats import depth_batch, domains_batch, viability_batch  # noqa: E402
+from fluorostats.cli import QUANT_OUTPUTS, cli  # noqa: E402
+from fluorostats.gui.catalog import catalog  # noqa: E402
 from fluorostats.gui import create_app  # noqa: E402
 from fluorostats.gui.commands import (  # noqa: E402
     ANALYSIS_LABELS,
@@ -84,6 +86,19 @@ def test_the_catalog_names_each_commands_output_files_from_the_command_itself():
         f for f in cli_stats.POWER_OUTPUTS if f.endswith(".csv")
     ]
     assert by_id["figure"].outputs == []
+    assert [o.file for o in by_id["agreement"].outputs] == list(cli_methods.AGREEMENT_TABLES)
+    assert [o.file for o in by_id["validate"].outputs] == list(cli_methods.VALIDATE_TABLES)
+
+
+def test_the_catalog_names_each_analysis_output_files_from_its_driver():
+    """Every analysis serves its tables by role, from the constants its driver writes them by."""
+    by_id = {a.id: a for a in catalog()}
+    assert by_id["domains"].outputs == domains_batch.OUTPUT_FILES
+    assert by_id["depth"].outputs == depth_batch.OUTPUT_FILES
+    assert by_id["viability"].outputs == viability_batch.OUTPUT_FILES
+    assert by_id["quant3d"].outputs == by_id["quant2d"].outputs == QUANT_OUTPUTS
+    for a in by_id.values():
+        assert {"per_sample", "comparisons"} <= set(a.outputs), a.id
 
 
 def test_command_settings_come_from_the_click_options():

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { agreementRows, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, scoreRows, trendMeans, trendText, trends } from "./methodsModel";
+import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, scoreRows, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -21,9 +21,19 @@ describe("agreement", () => {
     expect(a!.ccc).toEqual({ value: null, low: null, high: null });
   });
 
+  it("answers in words: a bias is clear only when its interval leaves out 0", () => {
+    const [all] = agreementRows(AGREEMENT);
+    expect(agreementVerdict(all, "Auto count", "Manual count")).toBe(
+      "No clear bias between auto count and manual count (bias −0.25, 95% CI −0.5 to 0.004). One sample's two values differ by −1.58 to 1.08 (95% limits of agreement, n = 30).",
+    );
+    const shifted = { ...all!, bias: { value: -0.25, low: -0.5, high: -0.01 } };
+    expect(agreementVerdict(shifted, "Auto count", "Manual count")).toMatch(/^Auto count reads lower than Manual count on average \(bias −0\.25, 95% CI −0\.5 to −0\.01\)\./);
+    expect(agreementVerdict(undefined, "a", "b")).toBe("Too few samples to measure how the two methods agree.");
+  });
+
   it("charts each subset's bias with its limits of agreement as the whisker, and both correlations", () => {
     const bias = biasRows(agreementRows(AGREEMENT));
-    expect(bias[0]).toMatchObject({ label: "all rows", value: -0.25, low: -1.58, high: 1.08, note: "bias -0.25, limits -1.58 to 1.08" });
+    expect(bias[0]).toMatchObject({ label: "all rows", value: -0.25, low: -1.58, high: 1.08, note: "bias −0.25, limits −1.58 to 1.08" });
     expect(bias[1]).toMatchObject({ value: 0.2, low: null, high: null, note: "bias 0.2, too few samples for limits" });
     const r = correlationRows(agreementRows(AGREEMENT));
     expect(r.map((x) => [x.label, x.sub, x.value])).toEqual([
@@ -39,6 +49,7 @@ describe("agreement", () => {
     expect(estimateText({ value: 0.91, low: 0.82, high: 0.95 })).toBe("0.91 (0.82 to 0.95)");
     expect(estimateText({ value: 0.2, low: null, high: null })).toBe("0.2");
     expect(estimateText({ value: null, low: null, high: null })).toBe("—");
+    expect(estimateText({ value: 0, low: -0.0001, high: 0.0001 })).toBe("0 (0 to 0)");
   });
 
   it("charts CCC per subset with its interval, and says when a subset has too few samples", () => {
@@ -94,6 +105,15 @@ describe("trend", () => {
     expect(trendText(auc!)).toBe("Spearman ρ 0.91, p < 0.001; Jonckheere-Terpstra J 120 (z 3.2), p 0.0012; n 20");
     expect(trendText(flat!)).toBe("Not tested: every value is the same");
     expect(trendText({ ...flat!, reason: "" })).toBe("Not tested");
+  });
+
+  it("answers in one line, calling a trend clear only when the ordered-trend test's q is below 0.05", () => {
+    const base = { metric: "density", order: "", n: 12, rho: 0.79, rhoP: 0.002, rhoQ: 0.004, j: 54, z: 2.85, jtP: 0.004, jtQ: 0.009, reason: "" };
+    expect(trendVerdict(base, "Structures per mm³")).toBe("Structures per mm³ rises along the order: a clear trend (Jonckheere–Terpstra q = 0.009, Spearman ρ +0.79, n = 12).");
+    expect(trendVerdict({ ...base, rho: -0.79, z: -2.85 }, "Structures per mm³")).toMatch(/^Structures per mm³ falls along the order: a clear trend/);
+    expect(trendVerdict({ ...base, jtQ: 0.2 }, "Structures per mm³")).toBe("No clear trend in structures per mm³ along the order (Jonckheere–Terpstra q = 0.2, Spearman ρ +0.79, n = 12).");
+    expect(trendVerdict({ ...base, jtQ: null, jtP: null }, "AUC")).toMatch(/^AUC rises along the order: a clear trend \(Spearman q = 0\.004/);
+    expect(trendVerdict({ ...base, rhoP: null, jtP: null, reason: "n<2" }, "AUC")).toBe("AUC: not tested (n<2).");
   });
 
   it("charts each measure's means in their order, ± SEM", () => {

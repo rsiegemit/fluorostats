@@ -37,7 +37,7 @@ describe("formatCell", () => {
   it("keeps integers whole and small values readable", () => {
     expect(formatCell(1234, n!)).toBe("1,234");
     expect(formatCell(0.0306, frac!)).toBe("0.0306");
-    expect(formatCell(0.0000669, frac!)).toBe("6.69e-5");
+    expect(formatCell(0.0000669, frac!)).toBe("6.69e−5");
   });
 
   it("writes booleans as Yes / No", () => {
@@ -48,14 +48,17 @@ describe("formatCell", () => {
 });
 
 describe("formatNumber", () => {
-  it("rounds to about four significant figures", () => {
+  it("gives three significant figures, keeping trailing zeros so a column's values line up, with the real minus", () => {
     expect(formatNumber(0)).toBe("0");
-    expect(formatNumber(123.456)).toBe("123.46");
-    expect(formatNumber(12345.67)).toBe("12,345.7");
-    expect(formatNumber(1.23456)).toBe("1.235");
-    expect(formatNumber(0.012345)).toBe("0.01235");
-    expect(formatNumber(-0.55556)).toBe("-0.5556");
+    expect(formatNumber(39.0004)).toBe("39.0");
+    expect(formatNumber(48.1)).toBe("48.1");
+    expect(formatNumber(123.456)).toBe("123");
+    expect(formatNumber(12345.67)).toBe("12,346");
+    expect(formatNumber(1.23456)).toBe("1.23");
+    expect(formatNumber(0.012345)).toBe("0.0123");
+    expect(formatNumber(-0.55556)).toBe("−0.556");
     expect(formatNumber(2.5e8)).toBe("2.50e8");
+    expect(formatNumber(-6.69e-5)).toBe("−6.69e−5");
   });
 });
 

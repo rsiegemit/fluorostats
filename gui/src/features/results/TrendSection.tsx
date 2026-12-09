@@ -3,7 +3,7 @@ import { metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
-import { metricAxis, trendMeans, trendText, trends, type Trend } from "./methodsModel";
+import { metricAxis, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import st from "./SummaryTab.module.css";
 import s from "./charts.module.css";
 
@@ -30,15 +30,20 @@ export function TrendSection({ title, tests, means, tool = null }: { title: stri
   return (
     <section className={st.section} aria-label={title}>
       <h2 className={st.h2}>{title}</h2>
-      <p className={st.lede}>
-        Whether each measure rises or falls with the groups' order: Spearman's ρ between each value and its group's place in the order, and the Jonckheere-Terpstra test of an ordered
-        trend. Both are two-sided; q corrects each test across the measures.
-      </p>
       <WithTable file={tests}>
         {(t) => {
           const found = trends(t);
           return (
             <>
+              {found.map((tr) => (
+                <p key={tr.metric} className={st.verdict}>
+                  {trendVerdict(tr, metricInfo(tr.metric, tool).label)}
+                </p>
+              ))}
+              <p className={st.lede}>
+                Whether each measure rises or falls with the groups' order: Spearman's ρ between each value and its group's place in the order, and the Jonckheere–Terpstra test of an
+                ordered trend. Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).
+              </p>
               {means && <WithTable file={means}>{(m) => found.map((tr) => <TrendChart key={tr.metric} means={m} metric={tr.metric} trend={tr} tool={tool} />)}</WithTable>}
               <PlainTable table={t} tool={tool} />
             </>

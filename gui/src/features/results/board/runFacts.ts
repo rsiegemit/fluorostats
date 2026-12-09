@@ -67,6 +67,17 @@ export function stackNotes(job: { flagged?: readonly string[]; left_out?: readon
   ];
 }
 
+/** The same notes as one-line warnings for the run's header, each with the stacks it names to disclose. */
+export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[] }): { summary: string; detail: string }[] {
+  const flagged = job.flagged ?? [];
+  const gone = job.left_out ?? [];
+  const s = (n: number) => (n === 1 ? "" : "s");
+  return [
+    ...(flagged.length ? [{ summary: `${flagged.length} possible extra field${s(flagged.length)} counted as sample${s(flagged.length)}`, detail: flagged.join(", ") }] : []),
+    ...(gone.length ? [{ summary: `${gone.length} stack${s(gone.length)} left out`, detail: gone.map(shortStack).join(", ") }] : []),
+  ];
+}
+
 /** Each sample's stack file by its label, for "Open in Explore". */
 export function stackPaths(config: Config): Map<string, string> {
   const stacks = groupsOf(config).flatMap((g) => (Array.isArray(g.stacks) ? g.stacks.filter(isObj) : []));

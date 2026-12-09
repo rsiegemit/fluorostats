@@ -17,6 +17,9 @@ export function sigText(v: number): string {
   return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 10000 }).format(v));
 }
 
+/** `sigText`, or "—" for a missing value. */
+export const numText = (v: number | null | undefined): string => (isFiniteNumber(v) ? sigText(v) : "—");
+
 /** A measured value in its measure's format: "309", "15.0 %", "1.68 ×", "36.5 µm". */
 export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">): string {
   if (!isFiniteNumber(v)) return "—";
@@ -92,8 +95,26 @@ export const higherOf = (t: Pick<Contrast, "a" | "b" | "delta">): string => (t.d
 /** "Cliff's δ of A against B": the one way every view names a test's δ. */
 export const deltaOf = (t: Pick<Contrast, "a" | "b">): string => `Cliff's δ of ${t.a} against ${t.b}`;
 
-/** How many tests of the run have a p value: what the correction corrected for. */
-export const testCount = (tests: readonly Contrast[]) => tests.filter((t) => t.p !== null).length;
+/** A measure's correction family: how many tests its q values were corrected across, and whether that is every test of the run. */
+export interface TestFamily {
+  n: number;
+  ofRun: boolean;
+}
+
+/**
+ * The family a measure's tests were corrected in. The run names each family in its test and
+ * correction columns (a depth run corrects its AUC windows apart from λ), so the family is
+ * the tests with a p value that share both; none when the measure has no test.
+ */
+export function familyOf(tests: readonly Contrast[], column: string): TestFamily {
+  const first = testsOf(tests, column)[0];
+  const ran = tests.filter((t) => t.p !== null);
+  const n = first ? ran.filter((t) => t.test === first.test && t.correction === first.correction).length : 0;
+  return { n, ofRun: n > 0 && n === ran.length };
+}
+
+/** A family's correction in words: Benjamini–Hochberg across its tests, or none for a single test. */
+export const correctionPhrase = (f: TestFamily): string => (f.n > 1 ? `Benjamini–Hochberg FDR across ${f.n} tests` : "a single test, not corrected");
 
 /** The tests that ran, strongest first: smallest q, then largest |δ|. */
 export function strongestFirst(tests: readonly Contrast[]): Contrast[] {

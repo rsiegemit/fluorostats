@@ -68,7 +68,7 @@ describe("command forms", () => {
     expect(defaultOutput("figure", "/d/run/per_file.csv", "box")).toBe("/d/run/per_file box");
     expect(defaultOutput("render", "/d/A/s1.tif", null)).toBe("/d/A/s1 3D");
     expect(jobLabel(figure, "/d/t.csv", figure.variants[0]!)).toBe("Make a figure (Box plot): t.csv");
-    expect(jobLabel({ title: "Compare groups" }, "/d/t.csv")).toBe("Compare groups: t.csv");
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv")).toBe("Compare groups: t.csv");
     expect(isCommandId("power") && !isCommandId("quant3d")).toBe(true);
     expect(isCommandId("agreement") && isCommandId("validate")).toBe(true);
     expect(defaultOutput("agreement", "/d/counts.csv", null)).toBe("/d/counts agreement");
@@ -111,7 +111,16 @@ describe("command forms", () => {
   });
 
   it("names a side run by the table in words", () => {
-    expect(jobLabel({ title: "Compare groups" }, "/d/run/domains_per_stack.csv")).toBe("Compare groups: Per stack");
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv")).toBe("Compare groups: Per stack");
+  });
+
+  it("names a side run after the question it asks", () => {
+    const labels = { density_per_mm3: "Structures per mm³", a: "Auto count", b: "Manual count" };
+    const trend = { analyses: ["trend"], metrics: ["density_per_mm3"], order: "GelMA, ALMA 0.5%, ALMA 1.5%" };
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, trend, labels)).toBe("Trend: Structures per mm³ across GelMA → ALMA 1.5%");
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv", null, { analyses: ["pairs"], metrics: ["density_per_mm3"] }, labels)).toBe("Compare groups: Structures per mm³");
+    expect(jobLabel({ id: "agreement", title: "Agreement of two methods" }, "/d/t.csv", null, { method_a: "a", method_b: "b" }, labels)).toBe("Agreement of two methods: Auto count and Manual count");
+    expect(jobLabel({ id: "agreement", title: "Agreement of two methods" }, "/d/t.csv", null, {}, labels)).toBe("Agreement of two methods: t.csv");
     expect(tableName("/d/run/domains_per_stack.csv")).toBe("the per stack table");
     expect(tableName("/d/counts.csv")).toBe("counts.csv");
     expect(leavesExtraOut({ where: ["role=primary"] }) && !leavesExtraOut({ where: [] })).toBe(true);

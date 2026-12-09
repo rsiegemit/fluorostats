@@ -8,6 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
+import { metricInfo } from "@/lib/metrics";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -150,6 +151,26 @@ export function tableName(path: string): string {
 /** Whether a form's row filters leave a run's extra fields out (`rowFilterStart`), for the dialog to say so. */
 export const leavesExtraOut = (values: SettingValues): boolean => Object.values(values).some((v) => Array.isArray(v) && v.includes(`${ROLE.column}=${ROLE.counted}`));
 
-/** A run's name in Jobs and Results: what it did, to what (a run's table by its name in words: "Per stack"). */
-export const jobLabel = (cmd: Pick<Command, "title">, input: string, variant: Pick<Variant, "label"> | null = null) =>
-  `${variant ? `${cmd.title} (${variant.label})` : cmd.title}: ${fileLabel(basename(input))}`;
+/** Whether a stats form runs the trend alone. */
+const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";
+
+/** What a run asks, in a few words: Agreement's two methods; one measure, with a trend's order from end to end. Null when it names no single question. */
+function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Record<string, string>): string | null {
+  // as the form names a column: its label, else the metric dictionary's words, as the Measures list shows it
+  const name = (c: unknown) => (typeof c === "string" ? (labels[c] ?? metricInfo(c).label) : "");
+  if (cmd.id === "agreement") return values.method_a && values.method_b ? `${name(values.method_a)} and ${name(values.method_b)}` : null;
+  const metrics = Array.isArray(values.metrics) ? values.metrics : [];
+  if (metrics.length !== 1) return null;
+  const order = typeof values.order === "string" ? values.order.split(",").map((g) => g.trim()).filter(Boolean) : [];
+  return trendOnly(values) && order.length >= 2 ? `${name(metrics[0])} across ${order[0]} → ${order[order.length - 1]}` : name(metrics[0]);
+}
+
+/**
+ * A run's name in Jobs and Results: what it did, and what it asked ("Trend: Structures per mm³
+ * across GelMA → ALMA 1.5%", "Agreement of two methods: A and B"), else to what table (a run's
+ * by its name in words: "Per stack"). `labels` names the columns as the form does.
+ */
+export function jobLabel(cmd: Pick<Command, "id" | "title">, input: string, variant: Pick<Variant, "label"> | null = null, values: SettingValues = {}, labels: Record<string, string> = {}): string {
+  const head = cmd.id === "stats" && trendOnly(values) ? "Trend" : variant ? `${cmd.title} (${variant.label})` : cmd.title;
+  return `${head}: ${question(cmd, values, labels) ?? fileLabel(basename(input))}`;
+}

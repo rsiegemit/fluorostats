@@ -13,7 +13,8 @@ export function samplesCsv(metric: MetricSpec, groups: readonly StripGroup[]): s
 /** Every sample of a measure, by condition: the numbers behind the dots. */
 export function SamplesTable({ metric, groups }: { metric: MetricSpec; groups: StripGroup[] }) {
   return (
-    <div className={s.samples}>
+    // it scrolls on its own: a stop for the keyboard, named for readers
+    <div className={s.samples} tabIndex={0} role="region" aria-label={`${metric.label}, every sample`}>
       <table className={s.table}>
         <caption className="visually-hidden">{metric.label}, every sample</caption>
         <thead>

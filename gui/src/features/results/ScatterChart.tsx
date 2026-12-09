@@ -8,9 +8,10 @@ import { formatValue } from "./StripPlot";
 import { paddedDomain, type ScatterGroup } from "./chartModel";
 import { formatTick, tickDecimals, withUnit, type MetricSpec } from "./summaryModel";
 import s from "./charts.module.css";
+import { frame } from "./chartMargins";
 
 const H = 300;
-const M = { top: 12, right: 16, bottom: 44, left: 64 };
+const M = frame(64);
 /** Rows listed in the data table at most (the chart draws every one). */
 const TABLE_ROWS = 1000;
 
