@@ -33,8 +33,9 @@ export function ResultsWorkspace() {
   // Nothing chosen: show the newest analysis run (never a side run such as a plan).
   const fallback = !jobId && !path ? defaultRun(sorted) : undefined;
   useEffect(() => {
-    if (fallback) setParams({ job: fallback.id }, { replace: true });
-  }, [fallback, setParams]);
+    // a request to set up a trend (the palette's) carries on to the run opened
+    if (fallback) setParams({ job: fallback.id, ...(params.get("trend") && { trend: "1" }) }, { replace: true });
+  }, [fallback, setParams, params]);
 
   const { folders, forgetFolder } = useRecentFolders(path, jobId);
 
