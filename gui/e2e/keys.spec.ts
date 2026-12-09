@@ -53,6 +53,23 @@ test("1 and 2 show or hide those channels and A auto-contrasts them, but not whi
   await inDisplay(page, async (d) => expect(low(d)).toHaveAttribute("aria-valuenow", auto));
 });
 
+test("Z, Y and X pick the plane, M the maximum projection, and the zoom is shown on the image", async ({ page }) => {
+  await openStack(page, ["B"], "b1.tif");
+  const zoom = viewer(page).getByLabel(/^Zoom \d+ %$/);
+  const before = await zoom.getAttribute("aria-label");
+  await page.locator("body").press("+");
+  await expect(zoom).not.toHaveAttribute("aria-label", before!);
+  await page.locator("body").press("y");
+  await viewer(page).getByRole("button", { name: "More view actions" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Side view along X (XZ)" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await page.locator("body").press("z");
+  await page.locator("body").press("m");
+  await expect(viewer(page).getByText("Maximum projection of 24 slices")).toBeVisible();
+  await page.locator("body").press("m");
+  await expect(viewer(page).getByText("Maximum projection of 24 slices")).toHaveCount(0);
+});
+
 test("Enter updates the preview, and ⌘O opens the library", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
   await expect(inspector(page).getByText(/^Preview took /)).toBeVisible({ timeout: 30_000 });

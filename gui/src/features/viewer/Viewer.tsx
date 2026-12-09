@@ -71,7 +71,9 @@ function StackView({ meta }: { meta: StackMeta }) {
   const space = useRef(false);
   const toggleOutlines = () => overlay && setOverlay({ ...overlay, visible: !overlay.visible });
   const channelKeys = useChannelShortcuts(meta.path);
-  const keys = { onMode: flat ? undefined : setMode, onOutlines: toggleOutlines, onChannel: channelKeys.toggle, onAutoContrast: channelKeys.auto };
+  const plane = (a: Axis) => (setMode("slice"), setAxis(a));
+  const solid = flat ? {} : { onMode: setMode, onPlane: plane, onMip: () => setMip((m) => !m) };
+  const keys = { ...solid, onOutlines: toggleOutlines, onChannel: channelKeys.toggle, onAutoContrast: channelKeys.auto };
   useViewerKeys({ root: column, enabled: mode !== "3d", stepAxis: step.axis, stepLen: step.length, onFit: fit, onZoom: zoomBy, space, ...keys });
 
   const [status, setStatus] = useState<Pick<PlanesState, "loading" | "error">>({ loading: true, error: null });
@@ -88,7 +90,7 @@ function StackView({ meta }: { meta: StackMeta }) {
           ) : (
             ready && view && <Stage meta={meta} layout={layout} view={view} onView={changeView} onFit={fit} mip={mip} ortho={ortho} space={space} onStatus={setStatus} />
           )}
-          {mode !== "3d" && <StackFoot view={view} loading={status.loading && !status.error} />}
+          {mode !== "3d" && <StackFoot view={view} loading={status.loading && !status.error} zoom={view && Math.round(view.zoom * layout.panes[0]!.geo.umPerCol * 100)} />}
           {mode !== "3d" && <StackAlert channelCount={meta.shape[0]} stageError={status.error} saveError={saveError} />}
         </div>
         {depth && box && <DepthColumn step={step} height={box.height} />}

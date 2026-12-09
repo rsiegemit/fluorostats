@@ -33,6 +33,10 @@ export const SHORTCUTS = {
   viewSides: { label: "Side views", keys: ["W"] },
   view3d: { label: "3D", keys: ["E"] },
   outlines: { label: "Outlines of what was found", keys: ["O"] },
+  planeXY: { label: "Look down (XY)", keys: ["Z"] },
+  planeXZ: { label: "Side view along X (XZ)", keys: ["Y"] },
+  planeYZ: { label: "Side view along Y (YZ)", keys: ["X"] },
+  projection: { label: "Maximum projection", keys: ["M"] },
   channel: { label: "Show or hide channel 1 to 9", keys: ["1–9"] },
   autoContrast: { label: "Auto-contrast the shown channels", keys: ["A"] },
   prevStack: { label: "Previous stack", keys: ["J"] },
@@ -60,7 +64,7 @@ export type ShortcutId = keyof typeof SHORTCUTS;
 /** The sheet's groups, in the order it shows them. */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   { title: "Anywhere", items: ["palette", "shortcuts", "openFolder", "goExplore", "goExperiment", "goResults"] },
-  { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "channel", "autoContrast", "prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
+  { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "planeXY", "planeXZ", "planeYZ", "projection", "channel", "autoContrast", "prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
   { title: "Comparing stacks", items: ["compareAdd", "compareEnd"] },
   { title: "3D view", items: ["view3dReset", "view3dTop", "view3dSide", "view3dOblique"] },
   { title: "Analysis and results", items: ["refreshPreview", "exportRun"] },

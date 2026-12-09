@@ -15,11 +15,13 @@ function setup() {
   const onAutoContrast = vi.fn();
   const onMode = vi.fn();
   const onOutlines = vi.fn();
+  const onPlane = vi.fn();
+  const onMip = vi.fn();
   const root = createRef<HTMLElement>();
   renderHook(() =>
-    useViewerKeys({ root, enabled: true, stepAxis: "z", stepLen: 10, onFit: vi.fn(), onZoom: vi.fn(), space: { current: false }, onMode, onOutlines, onChannel, onAutoContrast }),
+    useViewerKeys({ root, enabled: true, stepAxis: "z", stepLen: 10, onFit: vi.fn(), onZoom: vi.fn(), space: { current: false }, onMode, onOutlines, onChannel, onAutoContrast, onPlane, onMip }),
   );
-  return { onChannel, onAutoContrast, onMode, onOutlines };
+  return { onChannel, onAutoContrast, onMode, onOutlines, onPlane, onMip };
 }
 
 describe("the viewer's keys", () => {
@@ -37,6 +39,13 @@ describe("the viewer's keys", () => {
     expect(k.onOutlines).toHaveBeenCalledTimes(1);
   });
 
+  it("Z, Y and X pick the plane and M the maximum projection", () => {
+    const k = setup();
+    for (const key of ["z", "y", "x", "m"]) expect(press(key).defaultPrevented).toBe(true);
+    expect(k.onPlane.mock.calls).toEqual([["z"], ["y"], ["x"]]);
+    expect(k.onMip).toHaveBeenCalledTimes(1);
+  });
+
   it("0, Shift with a digit and ⌘ with a letter are not theirs", () => {
     const k = setup();
     press("0");
@@ -52,12 +61,14 @@ describe("the viewer's keys", () => {
     const area = document.createElement("textarea");
     document.body.append(input, area);
     for (const field of [input, area]) {
-      for (const key of ["1", "a", "q", "o"]) expect(press(key, field).defaultPrevented).toBe(false);
+      for (const key of ["1", "a", "q", "o", "z", "m"]) expect(press(key, field).defaultPrevented).toBe(false);
     }
     expect(k.onChannel).not.toHaveBeenCalled();
     expect(k.onAutoContrast).not.toHaveBeenCalled();
     expect(k.onMode).not.toHaveBeenCalled();
     expect(k.onOutlines).not.toHaveBeenCalled();
+    expect(k.onPlane).not.toHaveBeenCalled();
+    expect(k.onMip).not.toHaveBeenCalled();
     input.remove();
     area.remove();
   });
