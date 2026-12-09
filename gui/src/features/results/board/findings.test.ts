@@ -149,7 +149,7 @@ describe("Plan sample size", () => {
     expect(planFacts(curve, 0.8, 5, 3)).toEqual([
       { value: "6", label: "samples per condition for 80\u202f%" },
       { value: "8", label: "samples per condition for 95\u202f%" },
-      { value: "5\u202f%", label: "at 3 each, the fewer you have (5 and 3)" },
+      { value: "5\u202f%", label: "chance with the 5 and 3 you have" },
     ]);
     expect(planFacts(curve, 0.99, 4, 4)[0]!.value).toBe("over 8");
   });

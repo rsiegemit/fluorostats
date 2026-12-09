@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button, Dialog, Field, Notice, Segmented, Select, Switch } from "@/components";
+import { Button, Dialog, Field, Notice, Segmented, Select, Switch, Tooltip } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { chartFileName, savePng, saveSvg } from "@/lib/chartExport";
 import { downloadBlob } from "@/lib/download";
@@ -44,14 +44,17 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
 
   const footer = (
     <>
-      <span className={s.footNote}>A caption with the statistics is saved beside it.</span>
-      <Button variant="quiet" onClick={() => setPdf(true)}>
-        PDF with the figure command…
-      </Button>
+      <Tooltip content="A vector PDF, drawn by the figure command">
+        <Button variant="quiet" onClick={() => setPdf(true)}>
+          PDF…
+        </Button>
+      </Tooltip>
       <Segmented label="Format" value={o.format} onChange={(v) => set("format", v)} options={[{ value: "png", label: "PNG" }, { value: "svg", label: "SVG" }]} />
-      <Button variant="primary" onClick={save}>
-        Export figure
-      </Button>
+      <Tooltip content="A caption with the statistics is saved beside it">
+        <Button variant="primary" onClick={save}>
+          Export figure
+        </Button>
+      </Tooltip>
     </>
   );
   if (pdf) return <CommandDialog command="figure" input={board.perSamplePath} given={{ group: board.spec.groupColumn, metric: [metric.column] }} onClose={onClose} />;
