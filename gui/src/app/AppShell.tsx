@@ -3,6 +3,10 @@ import clsx from "clsx";
 import { useFiles } from "@/api/hooks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
+import { openPalette } from "@/features/jobs/usePaletteShortcuts";
+import { Tooltip } from "@/components";
+import { ariaKeys, SHORTCUTS } from "@/lib/shortcuts";
+import { Search } from "lucide-react";
 import { basename, dirname } from "@/lib/format";
 import { datasetName, fmtDate } from "@/lib/runName";
 import { ShortcutsButton } from "./ShortcutsSheet";
@@ -82,6 +86,11 @@ export function AppShell() {
         </nav>
         <div className={s.right}>
           <JobsIndicator />
+          <Tooltip content={SHORTCUTS.palette.label} shortcut="palette">
+            <button type="button" className={s.search} aria-label="Search" aria-keyshortcuts={ariaKeys("palette")} onClick={openPalette}>
+              <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </Tooltip>
           <ShortcutsButton />
         </div>
       </header>

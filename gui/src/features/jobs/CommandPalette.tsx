@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useCommands, type Command } from "./paletteCommands";
 import { step } from "./paletteModel";
-import { PaletteFooter } from "./PaletteFooter";
 import { optionId, PaletteResults } from "./PaletteResults";
 import { PaletteSearch } from "./PaletteSearch";
 import { usePaletteShortcuts } from "./usePaletteShortcuts";
@@ -71,7 +70,6 @@ export function CommandPalette() {
         <div className={s.panel} onKeyDown={onKeyDown}>
           <PaletteSearch query={query} onQueryChange={setQuery} listId={listId} activeId={current ? optionId(listId, activeIndex) : undefined} />
           <PaletteResults groups={groups} query={query} listId={listId} activeIndex={activeIndex} onHover={setActive} onChoose={choose} />
-          <PaletteFooter />
         </div>
       )}
     </dialog>

@@ -11,6 +11,7 @@ import { readRecent, withRecent, writeRecent, type PaletteItem } from "./palette
 import { safeLocalStorage } from "@/lib/storage";
 import { datasetName } from "@/lib/runName";
 import { useRunLabel, type RunLabel } from "./runLabel";
+import { useTreeStacks } from "./useTreeStacks";
 
 export interface Command extends PaletteItem {
   icon: ReactNode;
@@ -60,10 +61,10 @@ const actionCommands = (go: Go): Command[] => [
   })),
 ];
 
-const stackCommands = (recent: string[], openStack: (path: string) => void, navigate: (to: string) => void): Command[] =>
-  recent.map((path) => ({
+const stackCommands = (paths: string[], group: string, openStack: (path: string) => void, navigate: (to: string) => void): Command[] =>
+  paths.map((path) => ({
     id: `stack:${path}`,
-    group: "Recent stacks",
+    group,
     title: basename(path),
     detail: `${datasetName(dirname(dirname(path)))} › ${basename(dirname(path))}`,
     icon: <FileStack {...ICON} />,
@@ -94,11 +95,18 @@ export function useCommands(): Command[] {
   const openStack = useApp((st) => st.openStack);
   const { data: jobs } = useJobs();
   const label = useRunLabel();
+  const tree = useTreeStacks();
 
   return useMemo<Command[]>(() => {
     const go: Go = (to) => () => navigate(to);
-    return [...actionCommands(go), ...stackCommands(recent, openStack, navigate), ...runCommands(jobs ?? [], go, label)];
-  }, [recent, jobs, navigate, openStack, label]);
+    const inTree = tree.paths.filter((p) => !recent.includes(p));
+    return [
+      ...actionCommands(go),
+      ...stackCommands(recent, "Recent stacks", openStack, navigate),
+      ...(tree.root ? stackCommands(inTree, `Stacks in ${datasetName(tree.root)}`, openStack, navigate) : []),
+      ...runCommands(jobs ?? [], go, label),
+    ];
+  }, [recent, tree, jobs, navigate, openStack, label]);
 }
 
 /** Recent stacks, kept in localStorage and updated whenever a stack is opened. */
