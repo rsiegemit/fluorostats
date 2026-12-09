@@ -3,8 +3,8 @@
 // tests (contrasts.csv) and per-sample values; runs no test.
 
 import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
-import { eachText, whyUntested } from "./findings";
-import { above, deltaText, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
+import { eachText, notTestedText, whyUntested } from "./findings";
+import { above, deltaOf, deltaText, higherOf, isClear, pairTest, qText, runTest, samplesText, statText, strongestFirst, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
 
@@ -34,21 +34,21 @@ export function verdict(metric: Metric, a: StripGroup, b: StripGroup, tests: rea
   const every = above(hi, lo);
   const means = `(${valueText(hi.mean, metric)} against ${valueText(lo.mean, metric)})`;
   if (t && isClear(t.q)) return every ? `Every ${hi.name} sample is above every ${lo.name} sample.` : `${hi.name} is higher than ${lo.name} ${means}.`;
-  if (!t || t.q === null) return `${hi.name} has the higher mean ${means}. Not tested: ${whyUntested([a, b], t)}.`;
+  if (!t || t.q === null) return `${hi.name} has the higher mean ${means}. ${notTestedText(whyUntested([a, b], t))}`;
   if (every) return `Every ${hi.name} sample is above every ${lo.name} sample, but with ${eachText(hi, lo)} the difference isn't clear.`;
   return `${hi.name} has the higher mean ${means}, but the samples overlap and the difference isn't clear.`;
 }
 
-/** Cliff's δ explained once, in place. */
+/** Cliff's δ explained once, in place, named the way round the run wrote it (as the board and the effect chart do). */
 function deltaLabel(t: Contrast): string {
-  if (t.delta === null) return "Cliff's δ, not computed";
-  if (Math.abs(t.delta) === 1) return "Cliff's δ, the largest it can be: no sample overlaps";
-  return `Cliff's δ: ${deltaWords(t.delta, t.a, t.b)}`;
+  if (t.delta === null) return `${deltaOf(t)}, not computed`;
+  if (Math.abs(t.delta) === 1) return `${deltaOf(t)}, the largest it can be: ${higherOf(t)} higher, no sample overlaps`;
+  return `${deltaOf(t)}: ${deltaWords(t.delta, t.a, t.b)}`;
 }
 
 /** The three facts: the means, Cliff's δ and q (with p before correction). */
 export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[], nTests: number): Fact[] {
-  const t = pairTest(tests, a.name, b.name);
+  const t = runTest(tests, a.name, b.name);
   const facts: Fact[] = [{ value: valueText(a.mean, metric), label: `mean in ${a.name}, against ${valueText(b.mean, metric)} in ${b.name}` }];
   if (!t) return facts;
   facts.push({ value: deltaText(t.delta), label: deltaLabel(t) });

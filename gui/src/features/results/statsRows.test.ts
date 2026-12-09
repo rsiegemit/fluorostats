@@ -38,14 +38,14 @@ const contrasts: Table = {
 };
 
 describe("effect-size rows", () => {
-  it("marks q < 0.05 with a diamond (shape, not colour) and the rest with an open dot, in words", () => {
+  it("marks q < 0.05 with a filled dot (shape, not colour) and the rest with an open dot, in words", () => {
     const rows = effectRows(parseContrasts(contrasts), []);
     expect(rows.map((r) => [r.label, r.value, r.mark])).toEqual([
-      ["Volume fraction", -1, "diamond"],
+      ["Volume fraction", -1, "filled"],
       ["Structures per mm³", 0.25, "hollow"],
       ["Structures found", null, "hollow"],
     ]);
-    expect(rows[0]!.note).toBe("Treated tends higher (large); q 0.04");
+    expect(rows[0]!.note).toBe("Treated tends higher (large), q = 0.04");
     expect(rows[2]!.note).toMatch(/^not tested: a condition has fewer than two samples/);
     expect(rows[0]!.sub).toBeUndefined(); // one pair: the chart's help names it
     expect(significant(0.05)).toBe(false);
@@ -69,15 +69,15 @@ describe("statistics tables as rows", () => {
     };
     const rows = statisticRows(t, "srh");
     expect(rows.map((r) => [r.label, r.sub, r.value, r.mark])).toEqual([
-      ["Area fraction", "by group", 11.3, "diamond"],
+      ["Area fraction", "by group", 11.3, "filled"],
       ["Area fraction", "group and day together (interaction)", 0.003, "hollow"],
     ]);
-    expect(rows[0]!.note).toBe("p < 0.001, q 0.004");
+    expect(rows[0]!.note).toBe("p < 0.001, q = 0.004");
   });
 
   it("reads Stouffer's Z per measure and pair", () => {
     const t: Table = { columns: ["metric", "group_a", "group_b", "n_strata", "z", "p", "q"], rows: [["n_components", "C", "T", 2, 3.1, 0.002, 0.003]], truncated: false };
-    expect(statisticRows(t, "stouffer")[0]).toMatchObject({ label: "Separate pieces", sub: "C vs T", value: 3.1, mark: "diamond" });
+    expect(statisticRows(t, "stouffer")[0]).toMatchObject({ label: "Separate pieces", sub: "C vs T", value: 3.1, mark: "filled" });
   });
 
   it("reads the bootstrap fold change with its interval, the pair as second ÷ first", () => {

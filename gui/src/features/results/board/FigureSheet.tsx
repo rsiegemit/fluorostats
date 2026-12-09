@@ -8,7 +8,7 @@ import type { Pair } from "./compare";
 import { figureCaption, FIGURE_WIDTHS, figureSize, type FigureOptions } from "./figure";
 import { JournalDots } from "./JournalDots";
 import type { Board } from "./useBoard";
-import { pairTest, qText, strongestFirst } from "./words";
+import { qText, runTest, strongestFirst } from "./words";
 import s from "./FigureSheet.module.css";
 
 const pairKey = (p: Pair | null) => (p ? `${p.a}\u0000${p.b}` : "");
@@ -30,7 +30,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
   const art = useRef<HTMLDivElement>(null);
   const set = <K extends keyof FigureOptions>(k: K, v: FigureOptions[K]) => setO((x) => ({ ...x, [k]: v }));
   const size = figureSize(o);
-  const marked = o.pair ? pairTest(tests, o.pair.a, o.pair.b) : null;
+  const marked = o.pair ? runTest(tests, o.pair.a, o.pair.b) : null;
   const title = `${metric.label} figure`;
 
   const save = () => {

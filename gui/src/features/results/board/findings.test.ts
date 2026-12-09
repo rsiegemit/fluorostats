@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingSentence, gist } from "./findings";
+import { captionLine, findingSentence, gist, runCaveat } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planFacts, planVerdict } from "./plan";
 import { deltaText, qText, statText, testsOf, valueText } from "./words";
@@ -58,15 +58,16 @@ describe("finding sentences", () => {
       const s = findingSentence(metric, groups, tests);
       expect(s).not.toMatch(CLAIM);
       expect(s).not.toMatch(STYLE);
-      expect(s).toMatch(/the difference isn't clear \(q = [\d.]+\)\.$|^Highest in [^.]*\)\.$/);
+      expect(s).toMatch(/Their samples (don't )?overlap\.$|^Highest in [^.]*\)\.$/);
+      expect(s).not.toMatch(/q =|samples each/); // the caveat is said once, for the run
     }
     expect(findingSentence(metric, [gel, low, high], tests)).toBe(
-      "Highest in ALMA 1.5% (309), lowest in GelMA (18.0). The groups don't overlap, but with 3 samples each the difference isn't clear (q = 0.094).",
+      "Highest in ALMA 1.5% (309), lowest in GelMA (18.0). Their samples don't overlap.",
     );
-    expect(findingSentence(metric, [gel, overlap], tests)).toBe("Higher mean in ALMA 1% (200) than in GelMA (18.0). The groups overlap, and the difference isn't clear (q = 0.45).");
-    // q = 0.05 exactly is not below 0.05; unequal sizes read as a range
+    expect(findingSentence(metric, [gel, overlap], tests)).toBe("Higher mean in ALMA 1% (200) than in GelMA (18.0). Their samples overlap.");
+    // q = 0.05 exactly is not below 0.05
     const five = group("ALMA 1.5%", 2, [250, 300, 309, 330, 368]);
-    expect(findingSentence(metric, [low, five], tests)).toMatch(/with 3–5 samples each the difference isn't clear \(q = 0\.05\)\.$/);
+    expect(findingSentence(metric, [low, five], tests)).toMatch(/Their samples don't overlap\.$/);
   });
 
   it("leaves why a measure was not tested to the caption, saying it once", () => {
@@ -83,15 +84,27 @@ describe("finding sentences", () => {
     expect(findingSentence(metric, [gel, withLowExtra], [test("ALMA 1.5%", "GelMA", 0.01, 1)])).toMatch(/Every ALMA 1.5% sample is above/);
   });
 
-  it("captions the strongest test, the higher condition first, and gives a gist for the list", () => {
+  it("captions the strongest test as the run wrote it, the higher condition in words, and gives a gist for the list", () => {
     const tests = [test("GelMA", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1%", 0.45, -0.4)];
-    expect(captionLine(tests)).toBe("ALMA 1.5% against GelMA: Cliff's δ +1.00, q = 0.094.");
-    expect(captionLine([], [gel, high])).toBe("Not tested: this analysis does not test this measure.");
+    expect(captionLine(tests)).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094.");
+    expect(captionLine([test("A", "B", 0.5, 0)])).toBe("Cliff's δ of A against B 0.00 (no tendency), q = 0.5.");
+    expect(captionLine([], [gel, high])).toBe(""); // the results list already says "Not tested"
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: too few samples in GelMA.");
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
     expect(gist([gel, high], tests)).toBe("No clear difference");
     expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest in ALMA 1.5%");
     expect(gist([gel, high], [])).toBe("Not tested");
+  });
+});
+
+describe("the run's caveat", () => {
+  it("says once, for the whole run, how far few samples let p fall when no difference is clear", () => {
+    const t = (nA: number, nB: number, q: number) => ({ ...test("A", "B", q, 1), nA, nB });
+    expect(runCaveat([t(3, 5, 0.094), t(3, 3, 0.2)])).toBe("No difference in this run is clear (every q ≥ 0.05). With 3–5 samples per condition, no test here can reach p below 0.036 before correction.");
+    expect(runCaveat([t(3, 5, 0.01)])).toBeNull(); // a clear result: each panel says so
+    expect(runCaveat([t(6, 6, 0.3)])).toBe("No difference in this run is clear (every q ≥ 0.05).");
+    expect(runCaveat([])).toBeNull();
+    expect(runCaveat([test("A", "B", null, null)])).toBeNull();
   });
 });
 
@@ -110,21 +123,24 @@ describe("Compare conditions", () => {
     expect(verdict(metric, overlap, gel, [test("ALMA 1%", "GelMA", 0.45, 0.4)])).toBe("ALMA 1% has the higher mean (200 against 18.0), but the samples overlap and the difference isn't clear.");
     expect(verdict(metric, overlap, gel, [test("ALMA 1%", "GelMA", 0.01, 0.6)])).toBe("ALMA 1% is higher than GelMA (200 against 18.0).");
     expect(verdict(metric, gel, high, [test("ALMA 1.5%", "GelMA", 0.01, 1)])).toBe("Every ALMA 1.5% sample is above every GelMA sample.");
-    expect(verdict(metric, gel, low, [])).toBe("ALMA 0.5% has the higher mean (112 against 18.0). Not tested: this analysis does not test this measure.");
+    expect(verdict(metric, gel, low, [])).toBe("ALMA 0.5% has the higher mean (112 against 18.0). Not tested.");
     for (const v of [verdict(metric, high, gel, tests), verdict(metric, gel, low, [])]) {
       expect(v).not.toMatch(CLAIM);
       expect(v).not.toMatch(STYLE);
     }
   });
 
-  it("states the three facts, δ turned to read A against B, p before correction", () => {
+  it("states the three facts, δ as the run wrote it whichever way the pair is chosen, p before correction", () => {
     const facts = compareFacts(metric, gel, high, tests, 18);
     expect(facts).toEqual([
       { value: "18.0", label: "mean in GelMA, against 309 in ALMA 1.5%" },
-      { value: "−1.00", label: "Cliff's δ, the largest it can be: no sample overlaps" },
+      { value: "+1.00", label: "Cliff's δ of ALMA 1.5% against GelMA, the largest it can be: ALMA 1.5% higher, no sample overlaps" },
       { value: "q = 0.094", label: "p = 0.036 before correcting for the 18 tests in this run" },
     ]);
-    expect(compareFacts(metric, overlap, gel, tests, 1)[1]!.label).toBe("Cliff's δ: no clear tendency");
+    // the same pair chosen the other way round quotes the same δ, as the board does
+    expect(compareFacts(metric, high, gel, tests, 18)[1]).toEqual(facts[1]);
+    expect(captionLine(tests.slice(0, 1))).toBe("Cliff's δ of ALMA 1.5% against GelMA +1.00 (ALMA 1.5% higher), q = 0.094.");
+    expect(compareFacts(metric, overlap, gel, tests, 1)[1]!.label).toBe("Cliff's δ of ALMA 1% against GelMA: no clear tendency");
     expect(compareFacts(metric, overlap, gel, tests, 1)[2]!.label).toBe("p = 0.6 from a single test");
   });
 
@@ -149,7 +165,7 @@ describe("Plan sample size", () => {
     expect(planFacts(curve, 0.8, 5, 3)).toEqual([
       { value: "6", label: "samples per condition for 80\u202f%" },
       { value: "8", label: "samples per condition for 95\u202f%" },
-      { value: "5\u202f%", label: "chance with the 5 and 3 you have" },
+      { value: "5\u202f%", label: "chance now, with 5 and 3 samples" },
     ]);
     expect(planFacts(curve, 0.99, 4, 4)[0]!.value).toBe("over 8");
   });
