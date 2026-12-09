@@ -359,7 +359,7 @@ A parallel manifest-driven driver quantifies **Live/Dead viability** across many
 fluorostats viability manifest.json   # or: from fluorostats.viability_batch import run
 ```
 
-See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
+With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
 
 ### Per-object measurements
 
