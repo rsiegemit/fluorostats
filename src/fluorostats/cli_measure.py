@@ -3,8 +3,9 @@
 `measure_volume` (quant3d) and `measure_image` (quant2d) load a file, segment the
 measured channel with the command's options and return its row; `quantify_files`
 runs one of them over the input files, tagging each row with its condition and
-replicate. `object_metrics` is the optional object count (--count-objects, whose
-two options `object_options` defines beside it); `workers_option` is the
+replicate. `counted_objects` is the optional object count (--count-objects, whose
+two options `object_options` defines beside it) with the per-object analyses of
+`cli_objects`; the whole-field ones are `cli_field`'s. `workers_option` is the
 ``--workers`` every analysis command shares. The commands themselves (options,
 output folder, reports) are in `cli`.
 """
@@ -14,7 +15,7 @@ from __future__ import annotations
 import click
 import numpy as np
 
-from . import cli_paths, parallel
+from . import cli_field, cli_objects, cli_paths, parallel
 from . import io as iq_io
 from . import metrics_2d, metrics_3d, objects, preprocess, qc, report, segment, skeleton, spatial
 
@@ -107,10 +108,13 @@ def measure_volume(
     input_root,
     count_objects=False,
     split_min_distance_um=0.0,
+    analyses=None,
     **seg,
 ) -> dict:
     """quant3d's per-file metrics (volume fraction, connectivity, skeleton, coverage;
-    with ``count_objects``, `object_metrics`'s too)."""
+    with ``count_objects``, `counted_objects`'s too; ``analyses``: the opt-in
+    `cli_objects` and `cli_field` options)."""
+    analyses = analyses or {}
     arr, meta = iq_io.load_volume(fpath)
     metrics, vol, mask = measure_loaded_volume(
         arr,
@@ -123,9 +127,12 @@ def measure_volume(
     )
     if overlay_dir is not None:
         qc.overlay_3d(vol, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
-    if count_objects:
-        return {**metrics, **object_metrics(mask, meta, split_min_distance_um, seg["min_size"])}
-    return metrics
+    counted = (
+        counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses)
+        if count_objects
+        else {}
+    )
+    return {**metrics, **counted, **cli_field.field_metrics(vol, mask, meta, analyses)}
 
 
 def measure_loaded_volume(
@@ -168,10 +175,13 @@ def measure_image(
     input_root,
     count_objects=False,
     split_min_distance_um=0.0,
+    analyses=None,
     **seg,
 ) -> dict:
     """quant2d's per-file metrics (area fraction, clusters, coverage uniformity; with
-    ``count_objects``, `object_metrics`'s too)."""
+    ``count_objects``, `counted_objects`'s too; ``analyses``: the opt-in `cli_objects`
+    and `cli_field` options)."""
+    analyses = analyses or {}
     arr, meta = iq_io.load_image(fpath)
     crop_box = ""
     if auto_crop:  # crop microscope borders before channel selection
@@ -182,7 +192,9 @@ def measure_image(
     if overlay_dir is not None:
         qc.overlay_2d(img, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
     counted = (
-        object_metrics(mask, meta, split_min_distance_um, seg["min_size"]) if count_objects else {}
+        counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses)
+        if count_objects
+        else {}
     )
     return {
         "shape": str(arr.shape),
@@ -193,6 +205,7 @@ def measure_image(
         **metrics_2d.coverage_metrics(mask, voxel_size_um=meta["voxel_size_um"]),
         **spatial.coverage_heterogeneity(mask),
         **counted,
+        **cli_field.field_metrics(img, mask, meta, analyses),
     }
 
 
@@ -216,14 +229,36 @@ def object_options(f):
     )(f)
 
 
-def object_metrics(mask, meta, split_min_distance_um, min_size) -> dict:
-    """The quant commands' object count (--count-objects): the mask's objects
-    (connected components, `objects.label_3d`), touching ones split first by
-    `objects.watershed_split` when ``split_min_distance_um`` > 0 (in µm: the voxel
-    size is its sampling; fragments below ``min_size`` dropped), their number, density
-    over the field (per mm² for a 2D mask, mm³ for 3D) and median equivalent diameter
-    (`objects.equivalent_diameters_um`), plus every object's diameter under
-    `report.OBJECT_DIAMETERS` for objects.csv."""
+def counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses) -> dict:
+    """The object count (`object_metrics`) of ``mask``'s objects (`object_labels`),
+    with the per-object analyses ``analyses`` asks for (`cli_objects`): for
+    --associate-channel, that channel of ``arr`` segmented with ``seg`` as the
+    measured one."""
+    labels, n = object_labels(
+        mask,
+        meta,
+        split_min_distance_um,
+        seg["min_size"],
+        analyses.get("exclude_border_objects", False),
+    )
+    assoc = analyses.get("associate_channel")
+    if assoc is not None:
+        c = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], assoc)
+        assoc = segment_with_options(arr[c], **seg)[1]
+    return {
+        **object_metrics(mask, meta, labels, n),
+        **cli_objects.object_analyses(labels, meta, assoc, analyses),
+    }
+
+
+def object_labels(
+    mask, meta, split_min_distance_um, min_size, exclude_border=False
+) -> tuple[np.ndarray, int]:
+    """The quant commands' objects: the mask's connected components
+    (`objects.label_3d`), touching ones split first by `objects.watershed_split` when
+    ``split_min_distance_um`` > 0 (in µm: the voxel size is its sampling; fragments
+    below ``min_size`` dropped), and with ``exclude_border`` those touching a border
+    left out (`objects.clear_border_labels`). Returns ``(labels, n)``."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     if split_min_distance_um > 0:
         labels, n = objects.watershed_split(
@@ -231,6 +266,18 @@ def object_metrics(mask, meta, split_min_distance_um, min_size) -> dict:
         )
     else:
         labels, n = objects.label_3d(mask)
+    if exclude_border:
+        labels, n = objects.clear_border_labels(labels)
+    return labels, n
+
+
+def object_metrics(mask, meta, labels, n) -> dict:
+    """The quant commands' object count (--count-objects) of ``mask``'s ``n``
+    objects ``labels`` (`object_labels`): their number, density over the field (per
+    mm² for a 2D mask, mm³ for 3D) and median equivalent diameter
+    (`objects.equivalent_diameters_um`), plus every object's diameter under
+    `report.OBJECT_DIAMETERS` for objects.csv."""
+    vs = tuple(float(v) for v in meta["voxel_size_um"])
     diameters = objects.equivalent_diameters_um(labels, vs)
     if mask.ndim == 3:
         zyx = (vs[0], vs[1], vs[2])
