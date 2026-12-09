@@ -83,14 +83,13 @@
   font-weight: var(--weight-medium);
   white-space: nowrap;
 }
-/* a pressable tag is drawn 20 px tall and pressed in 24 (WCAG 2.5.8) */
+/* a pressable tag is drawn 20 px tall and pressed in 24 (WCAG 2.5.8): its plate stops at
+   transparent top and bottom borders */
 button.tag {
-  position: relative;
-}
-button.tag::before {
-  content: "";
-  position: absolute;
-  inset: calc((20px - var(--hit-min)) / 2) 0;
+  height: var(--hit-min);
+  border-top: var(--space-half) solid transparent;
+  border-bottom: var(--space-half) solid transparent;
+  background-clip: padding-box;
 }
 .ghost {
   background: transparent;

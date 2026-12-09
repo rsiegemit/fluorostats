@@ -22,7 +22,7 @@ describe("the jobs pill", () => {
       </QueryClientProvider>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Runs" }));
-    const pill = screen.getByRole("button", { name: "Runs: finished" });
+    const pill = screen.getByRole("button", { name: "Runs: Finished" });
     expect(pill).toHaveTextContent("Finished");
     expect(pill.querySelector("svg.lucide-check")).not.toBeNull();
     expect(pill.querySelector("circle")).toBeNull();

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ActionMenu, Menu } from "./Popover";
@@ -25,7 +25,7 @@ describe("Menu", () => {
   it("focuses the checked item on open, moves with the arrows, Home, End and letters", async () => {
     render(<Picker />);
     await userEvent.click(screen.getByRole("button", { name: "Analysis: Bananas" }));
-    expect(screen.getByRole("menuitemradio", { name: "Bananas" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("menuitemradio", { name: "Bananas" })).toHaveFocus());
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitemradio", { name: "Cherries" })).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
@@ -42,10 +42,12 @@ describe("Menu", () => {
     render(<Picker />);
     const trigger = screen.getByRole("button", { name: "Analysis: Bananas" });
     await userEvent.click(trigger);
+    await waitFor(() => expect(screen.getByRole("menuitemradio", { name: "Bananas" })).toHaveFocus());
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();
     expect(trigger).toHaveFocus();
     await userEvent.click(trigger);
+    await waitFor(() => expect(screen.getByRole("menuitemradio", { name: "Bananas" })).toHaveFocus());
     await userEvent.keyboard("{Tab}");
     expect(screen.queryByRole("menu")).toBeNull();
     expect(trigger).toHaveFocus();
@@ -79,7 +81,7 @@ describe("ActionMenu", () => {
     render(<WithDialog />);
     const trigger = screen.getByRole("button", { name: "More" });
     await userEvent.click(trigger);
-    expect(screen.getByRole("menuitem", { name: "Export…" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Export…" })).toHaveFocus());
     await userEvent.keyboard("{Enter}");
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     act(() => void vi.runAllTimers());

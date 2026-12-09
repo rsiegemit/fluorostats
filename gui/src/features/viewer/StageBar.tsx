@@ -56,7 +56,7 @@ export function DisplayButton({ meta }: { meta: StackMeta }) {
   return (
     <span ref={anchor}>
       <Tooltip content="Channels, colours and contrast">
-        <button type="button" className={s.display} aria-label="Display" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className={s.display} aria-label={`${channelsText(meta)}: Display`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className={s.displayText}>{channelsText(meta)}</span>
           <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>

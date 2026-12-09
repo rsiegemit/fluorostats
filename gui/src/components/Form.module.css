@@ -92,8 +92,10 @@
 }
 
 /* A bare number: the slider's value, plain text until hovered or focused */
+/* its field is 24 px inside its 1 px edges (WCAG 2.5.8); the extra 2 px overhang the row */
 .bare {
-  height: var(--control-sm);
+  height: calc(var(--hit-min) + 2px);
+  margin-block: -1px;
   border-color: transparent;
   background: transparent;
   margin-right: calc(-1 * var(--space-1));
@@ -201,7 +203,7 @@
   --pct: 50%;
   appearance: none;
   width: 100%;
-  height: 18px;
+  height: var(--hit-min);
   margin: 0;
   background: transparent;
 }

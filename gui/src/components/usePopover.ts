@@ -69,7 +69,8 @@ export function usePopoverDismissal(panel: RefObject<HTMLElement>, anchor: RefOb
   });
   useEffect(() => {
     const onClose = () => latest.current();
-    if (panel.current) initialFocus(panel.current).focus();
+    // once placed: a popover is hidden until its position is known, and a hidden control takes no focus
+    const placed = window.requestAnimationFrame(() => panel.current && initialFocus(panel.current).focus());
     let typed = "";
     let typedAt = 0;
     const back = () => {
@@ -101,6 +102,7 @@ export function usePopoverDismissal(panel: RefObject<HTMLElement>, anchor: RefOb
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
     return () => {
+      window.cancelAnimationFrame(placed);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
