@@ -30,6 +30,7 @@ from typing import Any, Literal
 import click
 from pydantic import BaseModel
 
+from .. import parallel
 from ..report import STACK_LINE
 from .commands import COMMAND_KINDS, SECOND_INPUTS
 
@@ -56,6 +57,9 @@ class Job(BaseModel):
     output_dir: str  # the folder the run writes (may differ from the one requested)
     total: int | None = None  # stacks to analyse, when known
     done: int = 0
+    # processes the stacks are analysed in side by side, when known (as the run will
+    # choose them, `parallel.resolve_workers`): how long is left depends on it
+    workers: int | None = None
     error: str | None = None
     # the run recorded itself (run_config.json): a failed one may still have results
     record: bool = False
@@ -191,6 +195,20 @@ def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
     return None
 
 
+def count_workers(kind: Kind, spec: dict[str, Any]) -> int | None:
+    """The processes a manifest run analyses its stacks in, chosen as the run will
+    (its ``workers`` setting, ``auto`` by default); None for other jobs."""
+    if kind not in MANIFEST_KINDS:
+        return None
+    groups = spec["manifest"].get("groups", [])
+    paths = [Path(st["path"]) for g in groups for st in g.get("stacks", []) if "path" in st]
+    requested = spec.get("params", {}).get("workers", parallel.AUTO)
+    try:
+        return parallel.resolve_workers(requested, paths)
+    except (OSError, ValueError):  # an unreadable stack or setting: the run itself says so
+        return None
+
+
 def _reusable(job: Job) -> bool:
     """Whether a job can stand in for a new one: queued, running, or succeeded with its
     output still on disk."""
@@ -267,6 +285,7 @@ class JobManager:
                 created=time.time(),
                 output_dir=str(out),
                 total=count_stacks(kind, spec),
+                workers=count_workers(kind, spec),
                 source=source,
                 parent=self._parent_of(source) if kind in COMMAND_KINDS else None,
                 key=key,
@@ -478,6 +497,7 @@ __all__ = [
     "JobManager",
     "Kind",
     "cli_args",
+    "count_workers",
     "option_args",
     "unique_output_dir",
 ]

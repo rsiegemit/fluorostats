@@ -1,10 +1,18 @@
 """Folder browsing: list a folder's entries, each classified for the UI, and the
-readable file formats."""
+readable file formats.
+
+A listing never reads inside a network volume mounted in the folder (an NFS or SMB
+share in the home folder, say): it is listed by name only, so browsing the home folder
+neither waits on the network nor makes macOS ask for network-volume access. Its
+contents are listed only once the user opens it.
+"""
 
 from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -18,6 +26,16 @@ from .security import confine
 
 Kind = Literal["folder", "volume", "image", "manifest", "run", "other"]
 router = APIRouter(prefix="/api", tags=["files"])
+
+RUN_RECORD = "run_config.json"  # what makes a folder a run
+RUN_DEPTH = 3  # folder levels below a run whose tables still belong to it
+# File systems served over the network (the mount table's names on Linux and macOS)
+NETWORK_FS = frozenset(
+    {"nfs", "nfs4", "smbfs", "smb3", "cifs", "afpfs", "webdav", "davfs", "fuse.sshfs", "9p"}
+)
+PROC_MOUNTS = Path("/proc/self/mounts")
+BSD_MOUNT = "/sbin/mount"  # macOS: prints the mount table without touching any volume
+MOUNT_TIMEOUT = 2.0  # seconds
 
 
 class Entry(BaseModel):
@@ -34,11 +52,13 @@ class Listing(BaseModel):
     path: str
     parent: str | None
     entries: list[Entry]
+    in_run: bool = False  # the folder is a run's, or inside one: its tables are the run's
 
 
 class Roots(BaseModel):
     roots: list[str]
     workdir: str
+    start: str  # where browsing starts when nothing was opened before
 
 
 class FileFormat(BaseModel):
@@ -53,7 +73,7 @@ class FileFormat(BaseModel):
 def classify(p: Path) -> tuple[Kind, str | None, str | None]:
     """``(kind, format description, missing reader package)`` of one path."""
     if p.is_dir():
-        if (p / "run_config.json").is_file():
+        if (p / RUN_RECORD).is_file():
             return "run", None, None
         for fmt in fio.DIRECTORY_FORMATS:
             if fmt.probe(p):
@@ -85,12 +105,83 @@ def _is_manifest(p: Path) -> bool:
     return isinstance(data, dict) and isinstance(data.get("groups"), list)
 
 
+def parse_proc_mounts(text: str) -> list[tuple[str, str]]:
+    """``(mount point, file system)`` of each line of Linux's /proc/self/mounts."""
+    rows = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 3:
+            # spaces and tabs in a mount point are written as octal escapes
+            rows.append((parts[1].encode().decode("unicode_escape"), parts[2]))
+    return rows
+
+
+def parse_bsd_mount(text: str) -> list[tuple[str, str]]:
+    """``(mount point, file system)`` of each line of macOS's ``mount``:
+    ``server:/share on /Users/me/share (nfs, nodev, …)``."""
+    rows = []
+    for line in text.splitlines():
+        head, sep, tail = line.rpartition(" (")
+        _, on, point = head.partition(" on ")
+        if sep and on:
+            rows.append((point, tail.split(",")[0].strip(" )")))
+    return rows
+
+
+def mount_table(platform: str = sys.platform) -> list[tuple[str, str]]:
+    """The system's mounts, read from the kernel's table (no volume is touched);
+    none where it cannot be read."""
+    if PROC_MOUNTS.is_file():
+        return parse_proc_mounts(PROC_MOUNTS.read_text(encoding="utf-8", errors="replace"))
+    if platform == "darwin":
+        try:
+            out = subprocess.run(
+                [BSD_MOUNT], capture_output=True, text=True, timeout=MOUNT_TIMEOUT, check=True
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            return []
+        return parse_bsd_mount(out)
+    return []
+
+
+def network_mounts() -> frozenset[str]:
+    """The mount points of network volumes."""
+    return frozenset(point for point, fs in mount_table() if fs in NETWORK_FS)
+
+
+def in_run(folder: Path, roots: tuple[Path, ...]) -> bool:
+    """Whether ``folder`` is a run's folder or lies within one (up to `RUN_DEPTH` levels),
+    looking no higher than the allowed folder it is in."""
+    for p in [folder, *folder.parents][: RUN_DEPTH + 1]:
+        if (p / RUN_RECORD).is_file():
+            return True
+        if p in roots:
+            break
+    return False
+
+
+def start_folder(roots: tuple[Path, ...], home: Path | None = None) -> Path:
+    """Where browsing starts: the Documents folder when the one allowed folder is the
+    home folder (not the whole home, with its downloads and settings), else the first
+    allowed folder."""
+    home = (home if home is not None else Path.home()).resolve()
+    documents = home / "Documents"
+    return documents if roots == (home,) and documents.is_dir() else roots[0]
+
+
 def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
     """The visible entries of ``folder`` (no dotfiles, no OIF companion folders),
-    folders first then by name; ``parent`` is None at a root."""
+    folders first then by name; ``parent`` is None at a root. A network volume is
+    listed by name, without reading it."""
     entries = []
+    remote = network_mounts()
     for p in folder.iterdir():
-        if p.name.startswith(".") or (p.is_dir() and is_companion_folder(p)):
+        if p.name.startswith("."):
+            continue
+        if str(p) in remote:
+            entries.append(Entry(name=p.name, path=str(p), kind="folder", modified=0.0))
+            continue
+        if p.is_dir() and is_companion_folder(p):
             continue
         try:
             st = p.stat()
@@ -110,13 +201,15 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
         )
     entries.sort(key=lambda e: (e.kind not in ("folder", "run"), e.name.lower()))
     parent = None if folder in roots else str(folder.parent)
-    return Listing(path=str(folder), parent=parent, entries=entries)
+    return Listing(path=str(folder), parent=parent, entries=entries, in_run=in_run(folder, roots))
 
 
 @router.get("/roots", response_model=Roots)
 def get_roots(request: Request) -> Roots:
     s = request.app.state.settings
-    return Roots(roots=[str(r) for r in s.roots], workdir=str(s.workdir))
+    return Roots(
+        roots=[str(r) for r in s.roots], workdir=str(s.workdir), start=str(start_folder(s.roots))
+    )
 
 
 @router.get("/formats", response_model=list[FileFormat])
@@ -147,4 +240,18 @@ def get_files(request: Request, path: str) -> Listing:
     return list_folder(folder, s.readable)
 
 
-__all__ = ["Entry", "FileFormat", "Listing", "Roots", "classify", "list_folder", "router"]
+__all__ = [
+    "Entry",
+    "FileFormat",
+    "Listing",
+    "Roots",
+    "classify",
+    "in_run",
+    "list_folder",
+    "mount_table",
+    "network_mounts",
+    "parse_bsd_mount",
+    "parse_proc_mounts",
+    "router",
+    "start_folder",
+]
