@@ -69,6 +69,10 @@ const testText = (t: Contrast) => {
   return `${deltaOf(t)} ${deltaText(t.delta)} (${hi ? `${hi} higher` : "no tendency"}), ${qText(t.q)}`;
 };
 
+/** Why a measure outside the run's tested ones has no test: it is not one of the main measures the run compares conditions on. */
+const notInFamily = (tested: readonly string[]) =>
+  `${tested.length === 1 ? "not the main measure" : `not one of the ${tested.length} main measures`} this run compares conditions on (${listText(tested)})`;
+
 /**
  * The caption: the test of the pair the finding names (highest against lowest, read
  * that way round), else the strongest test, named so; or why there is none: a reason
@@ -81,7 +85,7 @@ export function captionLine(tests: readonly Contrast[], groups: readonly StripGr
   if (headline && headline.q !== null) return `${testText(headline)}.`;
   const best = strongestFirst(tests)[0];
   if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}.`;
-  const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? `this run tests only ${listText(tested)}` : null);
+  const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? notInFamily(tested) : null);
   return why ? notTestedText(why) : "";
 }
 

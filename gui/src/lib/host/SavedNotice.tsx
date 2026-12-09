@@ -1,12 +1,24 @@
 import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
-import { basename, dirname } from "../format";
+import { basename, fileStem } from "../format";
 import { SAVED_EVENT } from "../download";
 import { host } from "./index";
 import s from "./SavedNotice.module.css";
 
 const SHOWN_MS = 6000;
+/** The most characters of a saved file's name the notice shows; a longer one loses its middle. */
+const NAME_CHARS = 36;
+
+/** "a long na…me end": `text` within `max` characters, its middle left out. */
+export function middleTruncate(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = Math.ceil((max - 1) / 2);
+  return `${text.slice(0, head)}…${text.slice(text.length - (max - 1 - head))}`;
+}
+
+/** A saved file in words: its name without the extension, underscores as spaces ("ALMA 0.5 dextran 1 qc"). */
+export const savedName = (path: string) => middleTruncate(fileStem(basename(path)).replace(/_+/g, " ").trim() || basename(path), NAME_CHARS);
 
 /** "Saved <file> in <folder>", with Show in Finder, for a moment after each save in the desktop app. */
 export function SavedNotice() {
@@ -28,8 +40,8 @@ export function SavedNotice() {
       {path && (
         <div className={s.notice}>
           <Check {...ICON_LG} className={s.icon} aria-hidden="true" />
-          <p className={s.line}>
-            Saved <strong>{basename(path)}</strong> in {basename(dirname(path))}
+          <p className={s.line} title={path}>
+            Saved <strong>{savedName(path)}</strong>
           </p>
           {host.revealLabel && (
             <button type="button" className={s.action} onClick={() => void host.reveal(path)}>

@@ -104,11 +104,11 @@ describe("finding sentences", () => {
     expect(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high])).toBe("Strongest pair: Cliff's δ of ALMA 0.5% against ALMA 1.5% −0.50 (ALMA 1.5% higher), q = 0.2.");
   });
 
-  it("says why a measure has no test: the run tests only some measures", () => {
+  it("says why a measure has no test: it is not one of the main measures the run compares", () => {
     expect(captionLine([], [gel, high], ["Share of gel volume", "Structures per mm³", "Brightness inside vs outside"])).toBe(
-      "Not tested: this run tests only Share of gel volume, Structures per mm³ and Brightness inside vs outside.",
+      "Not tested: not one of the 3 main measures this run compares conditions on (Share of gel volume, Structures per mm³ and Brightness inside vs outside).",
     );
-    expect(captionLine([], [gel, high], ["Share of gel volume"])).toBe("Not tested: this run tests only Share of gel volume.");
+    expect(captionLine([], [gel, high], ["Share of gel volume"])).toBe("Not tested: not the main measure this run compares conditions on (Share of gel volume).");
   });
 });
 

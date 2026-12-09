@@ -388,6 +388,7 @@
   background: transparent;
   color: var(--ink-2);
   font-size: var(--text-md);
+  line-height: var(--leading-lg);
   text-overflow: ellipsis;
 }
 .tileName:focus {
@@ -411,11 +412,11 @@
   background: var(--raise);
   color: var(--ink);
 }
-/* boxed like a tile's name field (a one-line box its text is centred in), so both sit on one baseline */
+/* one line box of the same height and line-height as a tile's name field, so both sit on one baseline */
 .addText {
-  display: flex;
-  align-items: center;
+  display: block;
   height: var(--leading-lg);
+  line-height: var(--leading-lg);
   color: var(--ink-2);
   font-size: var(--text-md);
 }

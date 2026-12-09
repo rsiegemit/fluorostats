@@ -22,7 +22,7 @@ vi.mock("@/api/hooks", () => ({
 
 import { downloadBlob, SAVED_EVENT } from "../download";
 import { NativePicker } from "./NativePicker";
-import { SavedNotice } from "./SavedNotice";
+import { middleTruncate, SavedNotice, savedName } from "./SavedNotice";
 import { SaveLink } from "./SaveLink";
 
 beforeEach(() => vi.clearAllMocks());
@@ -101,7 +101,8 @@ describe("saving in the desktop app", () => {
     render(<SavedNotice />);
     fake.saveFile.mockResolvedValueOnce("/home/me/figs/Fig 1.svg").mockResolvedValueOnce(null);
     await act(() => downloadBlob(new Blob(["x"]), "Fig 1.svg"));
-    expect(screen.getByRole("status").textContent).toContain("Saved Fig 1.svg in figs");
+    expect(screen.getByRole("status").textContent).toContain("Saved Fig 1");
+    expect(screen.getByTitle("/home/me/figs/Fig 1.svg")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Show in Finder"));
     expect(fake.reveal).toHaveBeenCalledWith("/home/me/figs/Fig 1.svg");
     act(() => void vi.advanceTimersByTime(6000));
@@ -111,5 +112,14 @@ describe("saving in the desktop app", () => {
     act(() => void window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: "/a/b.csv" })));
     fireEvent.click(screen.getByLabelText("Dismiss"));
     expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("names a saved file in words, its middle left out when long", () => {
+    expect(savedName("/r/ALMA_0.5_dextran_1_qc.png")).toBe("ALMA 0.5 dextran 1 qc");
+    expect(savedName("/r/.png")).toBe(".png");
+    const long = savedName("/r/Marta_i_Ula_Dextran_rounded_structures_2026-12-09_all_tables.zip");
+    expect(long).toHaveLength(36);
+    expect(long).toBe("Marta i Ula Dextra…-12-09 all tables");
+    expect(middleTruncate("short", 10)).toBe("short");
   });
 });

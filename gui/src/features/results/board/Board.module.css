@@ -142,6 +142,21 @@
 .download {
   margin-left: var(--space-1);
 }
+/* between the usual actions (Compare, Plan, Figure) and the further ones */
+.actionRule {
+  align-self: center;
+  width: 1px;
+  height: var(--space-4);
+  margin: 0 var(--space-2);
+  background: var(--line);
+}
+.more {
+  display: contents;
+  --action-ink: var(--ink-2);
+}
+.more .action:hover {
+  color: var(--ink);
+}
 
 .toolHead {
   display: flex;

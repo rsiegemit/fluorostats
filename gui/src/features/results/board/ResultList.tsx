@@ -74,12 +74,17 @@ function ShownItem({ board, metric: m, onGo }: { board: Board; metric: MetricSpe
   const open = !board.figure && board.open?.column === m.column ? board.open.tool : null;
   const tests = board.testsOf(m.column);
   const effect = effectText(tests);
-  const words = open ? OPEN_GIST[open] : making ? "Making a figure" : `${gist(board.groupsOf(m.column), tests)}${effect ? ` · ${effect}` : ""}`;
+  const words = open ? OPEN_GIST[open] : making ? "Making a figure" : gist(board.groupsOf(m.column), tests);
+  // one line each: the effect in words is the row's tooltip (and read out), not a second line
+  const more = !open && !making && effect ? ` · ${effect}` : "";
   return (
     <li className={s.item}>
       <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} onClick={onGo}>
         <span className={s.name}>{m.label}</span>
-        <span className={s.gist}>{words}</span>
+        <span className={s.gist} title={more ? `${words}${more}` : undefined}>
+          {words}
+          {more && <span className="visually-hidden">{more}</span>}
+        </span>
       </button>
       <span className={s.remove}>
         <IconButton size="sm" label={`Take ${m.label} off the board`} icon={<X {...ICON} />} onClick={() => board.toggle(m.column, false)} />
