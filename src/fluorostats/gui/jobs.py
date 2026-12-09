@@ -135,7 +135,18 @@ def _option(p: click.Option, v: Any, inverted: bool) -> list[str]:
         raise ValueError(f"setting {p.name} must be {shape}, got {v!r}")
     if not _single(v):
         raise ValueError(f"setting {p.name} must be a single value")
+    _check_range(p, v)
     return [p.opts[0], str(v)]
+
+
+def _check_range(p: click.Option, v: Any) -> None:
+    """Refuse a number outside the option's range (open ends included) before a job
+    starts, with click's own words; any other value is left to the command."""
+    if isinstance(p.type, (click.IntRange, click.FloatRange)):
+        try:
+            p.type.convert(v, p, None)
+        except click.BadParameter as e:
+            raise ValueError(f"setting {p.name}: {e.message}") from None
 
 
 def _single(v: Any) -> bool:

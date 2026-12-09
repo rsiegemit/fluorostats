@@ -108,6 +108,9 @@ export interface Param {
   /** The lowest and highest values the command accepts (null: no bound). */
   lowest?: number | null;
   highest?: number | null;
+  /** The value must be strictly above `lowest` / below `highest`. */
+  lowest_open?: boolean;
+  highest_open?: boolean;
   step: number | null;
   unit: string | null;
   choices: string[] | null;

@@ -47,6 +47,10 @@ class Param(BaseModel):
     # value may be anything between them, whatever the slider's range
     lowest: float | None = None
     highest: float | None = None
+    # the value must be strictly above ``lowest`` / below ``highest`` (click's
+    # ``min_open`` / ``max_open``, or a manifest's "positive number")
+    lowest_open: bool = False
+    highest_open: bool = False
     step: float | None = None
     unit: str | None = None
     choices: list[str] | None = None
@@ -151,6 +155,8 @@ def _number(p: click.Parameter, t: Text, common: dict[str, Any]) -> Param:
         max=hi,
         lowest=lowest,
         highest=highest,
+        lowest_open=getattr(p.type, "min_open", False),
+        highest_open=getattr(p.type, "max_open", False),
         step=step,
         count=count,
         **common,

@@ -10,7 +10,7 @@ import { Button, IconButton } from "./Button";
 import { Field } from "./Field";
 import { Select, Switch } from "./Form";
 import { NumberInput, Slider } from "./Slider";
-import { limitsOf, splitFilter, type TableContext } from "./settingsModel";
+import { limitsOf, openOf, splitFilter, type TableContext } from "./settingsModel";
 import { HintedSet } from "./HintedSet";
 import { OrderField } from "./OrderField";
 import s from "./SettingsForm.module.css";
@@ -120,12 +120,12 @@ function OptionalNumbers({ param: p, value, onChange }: Omit<FieldProps, "contex
         {!auto && list && (
           <span className={s.numbers}>
             {list.map((v, i) => (
-              <NumberInput key={i} value={v} min={limitsOf(p)[0]} max={limitsOf(p)[1]} step={p.step} unit={p.unit} integer={integer} aria-label={`${p.label} ${i + 1}`} onChange={(x) => onChange(list.map((y, j) => (j === i ? x : y)))} />
+              <NumberInput key={i} value={v} min={limitsOf(p)[0]} max={limitsOf(p)[1]} open={openOf(p)} step={p.step} unit={p.unit} integer={integer} aria-label={`${p.label} ${i + 1}`} onChange={(x) => onChange(list.map((y, j) => (j === i ? x : y)))} />
             ))}
           </span>
         )}
         {!auto && !list && (
-          <Slider label={p.label} value={Number(value)} onChange={onChange} min={p.min ?? 0} max={p.max ?? Math.max(1, Number(value) * 4)} limits={limitsOf(p)} step={p.step} unit={p.unit} integer={integer} />
+          <Slider label={p.label} value={Number(value)} onChange={onChange} min={p.min ?? 0} max={p.max ?? Math.max(1, Number(value) * 4)} limits={limitsOf(p)} open={openOf(p)} step={p.step} unit={p.unit} integer={integer} />
         )}
       </div>
     </Field>
@@ -139,7 +139,7 @@ function Numbers({ param: p, value, onChange }: Omit<FieldProps, "context">) {
     <Field label={p.label} help={p.help} inline={false}>
       <span className={s.numbers}>
         {list.map((v, i) => (
-          <NumberInput key={i} value={v} min={limitsOf(p)[0]} max={limitsOf(p)[1]} step={p.step} unit={p.unit} aria-label={`${p.label} ${i + 1}`} onChange={(x) => onChange(list.map((y, j) => (j === i ? x : y)))} />
+          <NumberInput key={i} value={v} min={limitsOf(p)[0]} max={limitsOf(p)[1]} open={openOf(p)} step={p.step} unit={p.unit} aria-label={`${p.label} ${i + 1}`} onChange={(x) => onChange(list.map((y, j) => (j === i ? x : y)))} />
         ))}
       </span>
     </Field>

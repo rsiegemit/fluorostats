@@ -13,6 +13,8 @@ interface NumberInputProps {
   onChange: (v: number) => void;
   min?: number | null;
   max?: number | null;
+  /** Whether `min` / `max` themselves are refused (the value must lie strictly inside). */
+  open?: [boolean, boolean];
   step?: number | null;
   unit?: string | null;
   integer?: boolean;
@@ -25,7 +27,7 @@ interface NumberInputProps {
 
 /** A number box that commits on Enter or blur and steps with arrow keys
     (Shift × 10). Invalid text reverts. */
-export function NumberInput({ value, onChange, min, max, step, unit, integer, id, width = 72, bare, ...aria }: NumberInputProps) {
+export function NumberInput({ value, onChange, min, max, open = [false, false], step, unit, integer, id, width = 72, bare, ...aria }: NumberInputProps) {
   const [text, setText] = useState(String(value));
   const describedBy = useFieldDescription();
   useEffect(() => setText(String(value)), [value]);
@@ -36,10 +38,11 @@ export function NumberInput({ value, onChange, min, max, step, unit, integer, id
     if (max != null) out = Math.min(max, out);
     return integer ? Math.round(out) : round(out, st);
   };
+  const inside = (v: number) => !(open[0] && min != null && v <= min) && !(open[1] && max != null && v >= max);
   const commit = () => {
     const v = Number(text);
-    if (text.trim() === "" || !Number.isFinite(v)) return setText(String(value));
     const c = clamp(v);
+    if (text.trim() === "" || !Number.isFinite(v) || !inside(c)) return setText(String(value));
     setText(String(c));
     if (c !== value) onChange(c);
   };
@@ -59,7 +62,8 @@ export function NumberInput({ value, onChange, min, max, step, unit, integer, id
           if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             e.preventDefault();
             const d = (e.key === "ArrowUp" ? 1 : -1) * st * (e.shiftKey ? 10 : 1);
-            onChange(clamp(value + d));
+            const next = clamp(value + d);
+            if (inside(next)) onChange(next);
           }
         }}
       />
@@ -81,6 +85,8 @@ interface SliderProps extends Omit<NumberInputProps, "width" | "bare"> {
   ends?: [string, string];
   /** The lowest and highest values a typed value may take (null: no bound); default the track's ends. */
   limits?: [number | null, number | null];
+  /** Whether the limits themselves are refused. */
+  open?: [boolean, boolean];
 }
 
 /** The hint: the help, then what the ends mean. */
@@ -95,12 +101,14 @@ const hintOf = (help: ReactNode, ends?: [string, string]): ReactNode =>
 
 /** A settings slider: the heading on the left and the exact value on the right (type to set
     it), the track under them. Arrow keys step; Shift steps ten. */
-export function Slider({ label, heading, help, value, onChange, min, max, step, unit, integer, ends, id, limits = [min, max] }: SliderProps) {
+export function Slider({ label, heading, help, value, onChange, min, max, step, unit, integer, ends, id, limits = [min, max], open }: SliderProps) {
   const auto = useId();
   const head = useRef<HTMLDivElement>(null);
   const st = step ?? (integer ? 1 : (max - min) / 100);
+  // the track may start on an open limit (e.g. 0 for a sensitivity): it never sends it
+  const inside = (v: number) => !(open?.[0] && limits[0] != null && v <= limits[0]) && !(open?.[1] && limits[1] != null && v >= limits[1]);
   const pct = ((Math.min(Math.max(value, min), max) - min) / (max - min || 1)) * 100;
-  const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={limits[0]} max={limits[1]} step={st} unit={unit} integer={integer} aria-label={`${label} value`} />;
+  const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={limits[0]} max={limits[1]} open={open} step={st} unit={unit} integer={integer} aria-label={`${label} value`} />;
   return (
     <Hint help={help || ends ? hintOf(help, ends) : undefined} anchor={head}>
       {(hover) => (
@@ -113,7 +121,7 @@ export function Slider({ label, heading, help, value, onChange, min, max, step, 
             )}
             {valueBox}
           </div>
-          <SliderTrack label={label} value={value} onChange={onChange} min={min} max={max} step={st} pct={pct} />
+          <SliderTrack label={label} value={value} onChange={(v) => inside(v) && onChange(v)} min={min} max={max} step={st} pct={pct} />
         </div>
       )}
     </Hint>

@@ -25,6 +25,9 @@ export const limitsOf = (p: Pick<Param, "min" | "max" | "lowest" | "highest">): 
   p.highest === undefined ? p.max : p.highest,
 ];
 
+/** Whether a number setting must stay strictly above its lowest / below its highest value. */
+export const openOf = (p: Pick<Param, "lowest_open" | "highest_open">): [boolean, boolean] => [Boolean(p.lowest_open), Boolean(p.highest_open)];
+
 /** The settings a form shows for these values. */
 export const shownParams = (params: readonly Param[], values: SettingValues): Param[] => params.filter((p) => needsMet(p, values));
 
