@@ -17,12 +17,16 @@ const calls = vi.hoisted(() => ({
   itemNew: vi.fn(),
   predefinedNew: vi.fn(),
   setAsAppMenu: vi.fn(),
+  windowFocus: vi.fn(),
+  webviewFocus: vi.fn(),
+  listen: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: calls.invoke, isTauri: () => false }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: calls.version }));
-vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ setTitle: calls.setTitle }) }));
-vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: calls.dragDrop }) }));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ setTitle: calls.setTitle, setFocus: calls.windowFocus }) }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: calls.dragDrop, setFocus: calls.webviewFocus }) }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: calls.listen }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: calls.open, message: calls.message }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openPath: calls.openPath, openUrl: calls.openUrl, revealItemInDir: calls.reveal }));
 vi.mock("@tauri-apps/api/menu", () => ({
@@ -46,6 +50,9 @@ beforeEach(() => {
   calls.submenuNew.mockImplementation(async (o: { text: string; items: unknown[] }) => ({ kind: "submenu", ...o }));
   calls.menuNew.mockImplementation(async (o: { items: unknown[] }) => ({ ...o, setAsAppMenu: calls.setAsAppMenu }));
   calls.dragDrop.mockResolvedValue(calls.unlisten);
+  calls.listen.mockResolvedValue(calls.unlisten);
+  calls.windowFocus.mockResolvedValue(undefined);
+  calls.webviewFocus.mockResolvedValue(undefined);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -72,6 +79,40 @@ describe("the desktop host", () => {
     expect(await host.pickFiles({ title: "One", filter, start: "/d" })).toEqual(["/c.oib"]);
     calls.open.mockResolvedValueOnce(null);
     expect(await host.pickFiles({ title: "None", filter })).toBeNull();
+  });
+
+  it("gives the page the keyboard back once a system sheet closes, chosen, cancelled or failed", async () => {
+    const host = tauriHost();
+    calls.open.mockResolvedValueOnce("/home/me/data");
+    await host.pickFolder();
+    expect(calls.windowFocus).toHaveBeenCalledTimes(1);
+    expect(calls.webviewFocus).toHaveBeenCalledTimes(1);
+    calls.open.mockResolvedValueOnce(null);
+    await host.pickFiles({ title: "t", filter: { name: "n", extensions: [] } });
+    calls.invoke.mockResolvedValueOnce(null);
+    await host.saveFile({ arrayBuffer: async () => new ArrayBuffer(0) } as Blob, "a.csv");
+    expect(calls.webviewFocus).toHaveBeenCalledTimes(3);
+    calls.open.mockRejectedValueOnce(new Error("no dialog"));
+    calls.webviewFocus.mockRejectedValueOnce(new Error("gone"));
+    await expect(host.pickFolder()).rejects.toThrow("no dialog");
+    expect(calls.webviewFocus).toHaveBeenCalledTimes(4);
+  });
+
+  it("opens what the system hands over: the paths waiting first, then each time the shell says more came", async () => {
+    const host = tauriHost();
+    const handler = vi.fn();
+    calls.invoke.mockResolvedValueOnce(["/data/Gels"]).mockResolvedValueOnce([]).mockResolvedValueOnce(["/data/a.oib"]);
+    const stop = host.onOpened(handler);
+    await vi.waitFor(() => expect(handler).toHaveBeenCalledWith(["/data/Gels"]));
+    expect(calls.invoke).toHaveBeenCalledWith("take_opened");
+    expect(calls.listen).toHaveBeenCalledWith("open-paths", expect.any(Function));
+    const more = calls.listen.mock.calls[0]![1] as () => void;
+    more();
+    more();
+    await vi.waitFor(() => expect(handler).toHaveBeenCalledWith(["/data/a.oib"]));
+    expect(handler).toHaveBeenCalledTimes(2);
+    stop();
+    await vi.waitFor(() => expect(calls.unlisten).toHaveBeenCalled());
   });
 
   it("saves through the shell's save_file, naming the file in a header", async () => {
@@ -167,11 +208,17 @@ describe("the desktop host", () => {
 describe("the menu bar", () => {
   const run = vi.fn();
   const menu: AppMenu = {
+    app: [{ id: "settings", label: "Settings…", accelerator: "CmdOrCtrl+,", run }],
     file: [
       { id: "openFolder", label: "Open Folder…", accelerator: "CmdOrCtrl+O", run },
       { id: "openStack", label: "Open Stack…", run },
+      { id: "run", label: "Run the Experiment", enabled: false, run },
     ],
-    recent: [{ id: "recent-0", label: "a — A", run }],
+    recent: [
+      { title: "Datasets", items: [{ id: "recent-dataset-0", label: "Gels", run }] },
+      { title: "Runs", items: [] },
+      { title: "Stacks", items: [{ id: "recent-stack-0", label: "a — A", run }] },
+    ],
     view: ["separator"],
     help: [{ id: "shortcuts", label: "Keyboard Shortcuts", run }],
   };
@@ -181,10 +228,15 @@ describe("the menu bar", () => {
     expect(m.items.map((i) => i.text)).toEqual(["FluoroStats", "File", "Edit", "View", "Window", "Help"]);
     const [app, file, edit] = m.items;
     expect(app!.items.map((i) => i.item)).toContain("Quit");
+    // About, then Settings…, then the system's items
+    expect(app!.items[0]).toMatchObject({ item: { About: null } });
+    expect(app!.items[2]).toMatchObject({ kind: "item", text: "Settings…" });
+    expect(calls.itemNew).toHaveBeenCalledWith(expect.objectContaining({ id: "run", enabled: false }));
+    expect(calls.itemNew).toHaveBeenCalledWith(expect.objectContaining({ id: "openFolder", enabled: true }));
     expect(file!.items[0]).toMatchObject({ kind: "item", text: "Open Folder…" });
     expect(file!.items.map((i) => i.item)).toContain("CloseWindow");
     expect(edit!.items.map((i) => i.item)).toEqual(["Undo", "Redo", "Separator", "Cut", "Copy", "Paste", "SelectAll"]);
-    const opts = calls.itemNew.mock.calls[0]![0] as { id: string; accelerator: string; action: () => void };
+    const opts = calls.itemNew.mock.calls.map((c) => c[0] as { id: string; accelerator: string; action: () => void }).find((o) => o.id === "openFolder")!;
     expect(opts).toMatchObject({ id: "openFolder", accelerator: "CmdOrCtrl+O" });
     opts.action();
     expect(run).toHaveBeenCalled();
@@ -194,15 +246,20 @@ describe("the menu bar", () => {
     const m = (await buildMenu(menu, "mac")) as unknown as { items: { text: string; items: { kind: string; text?: string; items?: { text?: string }[] }[] }[] };
     const file = m.items[1]!;
     expect(file.items.slice(0, 3).map((i) => i.text)).toEqual(["Open Folder…", "Open Stack…", "Open Recent"]);
-    expect(file.items[2]!.items!.map((i) => i.text)).toEqual(["a — A"]);
+    // each kind under its dimmed title, empty kinds left out
+    expect(file.items[2]!.items!.map((i) => i.text)).toEqual(["Datasets", "Gels", undefined, "Stacks", "a — A"]);
+    expect(calls.itemNew).toHaveBeenCalledWith(expect.objectContaining({ text: "Datasets", enabled: false }));
     const none = (await buildMenu({ ...menu, recent: [] }, "mac")) as unknown as typeof m;
-    expect(none.items[1]!.items[2]!.items).toEqual([expect.objectContaining({ text: "No Recent Stacks", o: expect.objectContaining({ enabled: false }) })]);
+    expect(none.items[1]!.items[2]!.items).toEqual([expect.objectContaining({ text: "No Recent Items", o: expect.objectContaining({ enabled: false }) })]);
   });
 
-  it("has no App menu elsewhere, and Quit sits in File", async () => {
-    const m = (await buildMenu(menu, "windows")) as unknown as { items: { text: string; items: { item?: unknown }[] }[] };
+  it("has no App menu elsewhere: Settings… and Quit sit in File", async () => {
+    const m = (await buildMenu(menu, "windows")) as unknown as { items: { text: string; items: { text?: string; item?: unknown }[] }[] };
     expect(m.items.map((i) => i.text)).toEqual(["File", "Edit", "View", "Window", "Help"]);
     expect(m.items[0]!.items.map((i) => i.item)).toContain("Quit");
+    expect(m.items[0]!.items.map((i) => i.text)).toContain("Settings…");
+    const bare = (await buildMenu({ ...menu, app: [] }, "mac")) as unknown as typeof m;
+    expect(bare.items[0]!.items.map((i) => i.text)).not.toContain("Settings…");
   });
 
   it("is set as the app's menu", async () => {

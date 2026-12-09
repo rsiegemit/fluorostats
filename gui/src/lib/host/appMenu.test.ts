@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useModKey } from "../useModKey";
-import { accelerator, appMenu, pressShortcut, runCommand } from "./appMenu";
+import { accelerator, appMenu, pressShortcut, RECENT_SHOWN, runCommand } from "./appMenu";
 import type { MenuCommand } from "./types";
 
 describe("accelerator", () => {
@@ -37,15 +37,31 @@ describe("pressShortcut", () => {
 });
 
 describe("appMenu", () => {
-  const actions = { go: vi.fn(), pickFolder: vi.fn(), pickStack: vi.fn(), showLibrary: vi.fn(), run: vi.fn(), press: vi.fn(), recent: ["/d/ALMA 1%/dextran 1.oib"], open: vi.fn() };
+  const actions = {
+    go: vi.fn(),
+    pickFolder: vi.fn(),
+    pickStack: vi.fn(),
+    showLibrary: vi.fn(),
+    run: vi.fn(),
+    runBlocked: false,
+    canSave: true,
+    press: vi.fn(),
+    settings: vi.fn(),
+    help: vi.fn(),
+    recent: { datasets: [{ path: "/d", label: "Dextran" }], runs: [{ id: "j1", title: "Dextran — rounded structures" }], stacks: ["/d/ALMA 1%/dextran 1.oib"] },
+    open: vi.fn(),
+    openRun: vi.fn(),
+  };
   const menu = appMenu(actions);
-  const all = [...menu.file, ...menu.view, ...menu.help].filter((e): e is MenuCommand => e !== "separator");
+  const all = [...menu.app, ...menu.file, ...menu.view, ...menu.help].filter((e): e is MenuCommand => e !== "separator");
   const byId = (id: string) => all.find((c) => c.id === id)!;
 
   it("maps each command to its action with ⌘ accelerators", () => {
     expect(all.map((c) => [c.id, c.accelerator])).toEqual([
+      ["settings", "CmdOrCtrl+,"],
       ["openFolder", "CmdOrCtrl+O"],
       ["openStack", "CmdOrCtrl+Shift+O"],
+      ["saveExperiment", "CmdOrCtrl+S"],
       ["run", "CmdOrCtrl+R"],
       ["exportRun", "CmdOrCtrl+E"],
       ["goExplore", "CmdOrCtrl+1"],
@@ -53,19 +69,42 @@ describe("appMenu", () => {
       ["goResults", "CmdOrCtrl+3"],
       ["palette", "CmdOrCtrl+K"],
       ["library", "CmdOrCtrl+L"],
+      ["help", undefined],
       ["shortcuts", undefined],
     ]);
     all.forEach((c) => c.run());
     expect(actions.go.mock.calls).toEqual([["/"], ["/experiment"], ["/results"]]);
-    expect(actions.press.mock.calls).toEqual([["exportRun"], ["palette"], ["shortcuts"]]);
-    for (const f of [actions.pickFolder, actions.pickStack, actions.showLibrary, actions.run]) expect(f).toHaveBeenCalledTimes(1);
+    expect(actions.press.mock.calls).toEqual([["saveExperiment"], ["exportRun"], ["palette"], ["shortcuts"]]);
+    for (const f of [actions.pickFolder, actions.pickStack, actions.showLibrary, actions.run, actions.settings, actions.help]) expect(f).toHaveBeenCalledTimes(1);
     expect(byId("openFolder").label).toBe("Open Folder…");
+    expect(byId("settings").label).toBe("Settings…");
+    expect(byId("help").label).toBe("FluoroStats Help");
   });
 
-  it("lists the recent stacks under Open Recent by name and condition, each opening its stack", () => {
-    expect(menu.recent.map((c) => c.label)).toEqual(["dextran 1 — ALMA 1%"]);
-    menu.recent[0]!.run();
-    expect(actions.open).toHaveBeenCalledWith("/d/ALMA 1%/dextran 1.oib");
+  it("dims Run and Save Experiment exactly when the window's own buttons are disabled", () => {
+    expect(byId("run").enabled).toBe(true);
+    expect(byId("saveExperiment").enabled).toBe(true);
+    const blocked = appMenu({ ...actions, runBlocked: true, canSave: false });
+    const file = blocked.file.filter((e): e is MenuCommand => e !== "separator");
+    expect(file.find((c) => c.id === "run")!.enabled).toBe(false);
+    expect(file.find((c) => c.id === "saveExperiment")!.enabled).toBe(false);
+  });
+
+  it("lists recent datasets, runs and stacks under Open Recent, each opening what it names", () => {
+    expect(menu.recent.map((g) => [g.title, g.items.map((c) => c.label)])).toEqual([
+      ["Datasets", ["Dextran"]],
+      ["Runs", ["Dextran — rounded structures"]],
+      ["Stacks", ["dextran 1 — ALMA 1%"]],
+    ]);
+    menu.recent.forEach((g) => g.items[0]!.run());
+    expect(actions.open.mock.calls).toEqual([["/d"], ["/d/ALMA 1%/dextran 1.oib"]]);
+    expect(actions.openRun).toHaveBeenCalledWith("j1");
+  });
+
+  it("lists at most a few of each", () => {
+    const stacks = Array.from({ length: RECENT_SHOWN + 3 }, (_, i) => `/d/c/s${i}.tif`);
+    const many = appMenu({ ...actions, recent: { ...actions.recent, stacks } });
+    expect(many.recent[2]!.items).toHaveLength(RECENT_SHOWN);
   });
 });
 

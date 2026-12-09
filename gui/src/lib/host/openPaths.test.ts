@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Entry, FileFormat, Listing } from "@/api/types";
-import { chooseTarget, refusal, stackExtensions, targetOf } from "./openPaths";
+import { chooseTarget, firstStackOf, refusal, stackExtensions, targetOf } from "./openPaths";
 import { chooserFor } from "./NativePicker";
 
 const entry = (path: string, kind: Entry["kind"]): Entry => ({ name: path.split("/").pop()!, path, kind, size: null, modified: 0, format: null, reader_missing: null });
@@ -46,9 +46,30 @@ describe("chooseTarget", () => {
 
 describe("refusal", () => {
   it("says why a path cannot be opened, in the app's words", () => {
-    expect(refusal({ kind: "outside", path: "/Volumes/usb/a.oib" }, ["/Users/me"])).toBe("FluoroStats can open files in me; a.oib is elsewhere.");
+    expect(refusal({ kind: "outside", path: "/Volumes/usb/saved" }, ["/Users/me"])).toBe("‘saved’ is outside me; FluoroStats can open files and folders only inside it.");
+    expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/Users/me", "/data"])).toBe("‘a.oib’ is outside me, data; FluoroStats can open files and folders only inside those.");
     expect(refusal({ kind: "unreadable", path: "/Users/me/n.pdf" }, ["/Users/me"])).toBe("n.pdf is not a stack or a folder FluoroStats can open.");
     expect(refusal({ kind: "stack", path: "/Users/me/a.oib" }, ["/Users/me"])).toBeNull();
+  });
+});
+
+describe("firstStackOf", () => {
+  const lists: Record<string, Entry[]> = {
+    "/d": [entry("/d/ALMA 1%", "folder"), entry("/d/GelMA", "folder"), entry("/d/notes.pdf", "other")],
+    "/d/ALMA 1%": [entry("/d/ALMA 1%/blank.tif", "volume"), entry("/d/ALMA 1%/s10.tif", "volume"), entry("/d/ALMA 1%/s2.tif", "volume")],
+    "/c": [entry("/c/blank.tif", "volume")],
+    "/e": [entry("/e/notes.pdf", "other")],
+  };
+  const list = async (folder: string) => listing(lists[folder] ?? []);
+
+  it("opens a dataset at its first condition's first stack, passing over the blank", async () => {
+    expect(await firstStackOf("/d", list)).toBe("/d/ALMA 1%/s2.tif");
+    expect(await firstStackOf("/d/ALMA 1%", list)).toBe("/d/ALMA 1%/s2.tif");
+  });
+
+  it("takes a blank when it is all there is, and nothing from a folder without stacks", async () => {
+    expect(await firstStackOf("/c", list)).toBe("/c/blank.tif");
+    expect(await firstStackOf("/e", list)).toBeNull();
   });
 });
 

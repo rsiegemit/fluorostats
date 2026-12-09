@@ -114,7 +114,7 @@ export async function readBytes(res: Response, onProgress?: OnBytes): Promise<Ui
 }
 
 export const api = {
-  health: () => get<{ status: string; version: string }>("/health"),
+  health: () => get<{ status: string; version: string; help: string }>("/health"),
   roots: () => get<Roots>("/roots"),
   files: (path: string) => get<Listing>("/files", { path }),
   formats: () => get<FileFormat[]>("/formats"),

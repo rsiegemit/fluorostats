@@ -5,6 +5,7 @@
 
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { Menu, MenuItem, PredefinedMenuItem, Submenu, type PredefinedMenuItemOptions } from "@tauri-apps/api/menu";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -21,7 +22,9 @@ type Predefined = PredefinedMenuItemOptions["item"];
 const predefined = (item: Predefined) => PredefinedMenuItem.new({ item });
 
 const entryItem = (e: MenuEntry) =>
-  e === "separator" ? predefined("Separator") : MenuItem.new({ id: e.id, text: e.label, accelerator: e.accelerator, action: () => e.run() });
+  e === "separator" ? predefined("Separator") : MenuItem.new({ id: e.id, text: e.label, accelerator: e.accelerator, enabled: e.enabled ?? true, action: () => e.run() });
+
+const dimmed = (id: string, text: string) => MenuItem.new({ id, text, enabled: false });
 
 async function submenu(text: string, entries: MenuEntry[], standard: Predefined[] = []) {
   const own = await Promise.all(entries.map(entryItem));
@@ -29,24 +32,38 @@ async function submenu(text: string, entries: MenuEntry[], standard: Predefined[
   return Submenu.new({ text, items: [...own, ...rest] });
 }
 
-/** File › Open Recent, after Open Stack…: the recent stacks, or a dimmed line saying there are none yet. */
+/** File › Open Recent, after Open Stack…: datasets, runs and stacks, each under its dimmed title; or a dimmed line saying there are none yet. */
 async function openRecent(recent: AppMenu["recent"]) {
-  const items = recent.length ? await Promise.all(recent.map(entryItem)) : [await MenuItem.new({ id: "recent-none", text: "No Recent Stacks", enabled: false })];
-  return Submenu.new({ text: "Open Recent", items });
+  const groups = recent.filter((g) => g.items.length);
+  if (!groups.length) return Submenu.new({ text: "Open Recent", items: [await dimmed("recent-none", "No Recent Items")] });
+  const parts = await Promise.all(
+    groups.map(async (g, i) => [...(i ? [await predefined("Separator")] : []), await dimmed(`recent-${g.title}`, g.title), ...(await Promise.all(g.items.map(entryItem)))]),
+  );
+  return Submenu.new({ text: "Open Recent", items: parts.flat() });
 }
 
 async function fileMenu(menu: AppMenu, mac: boolean) {
-  const own = await Promise.all([...menu.file, "separator" as const].map(entryItem));
+  // elsewhere the app's own commands (Settings…) end File, before Close and Quit
+  const entries: MenuEntry[] = [...menu.file, "separator", ...(mac || !menu.app.length ? [] : [...menu.app, "separator" as const])];
+  const own = await Promise.all(entries.map(entryItem));
   const at = menu.file.findIndex((e) => e !== "separator" && e.id === "openStack") + 1;
   const rest = await Promise.all((mac ? ["CloseWindow"] : ["CloseWindow", "Quit"]).map((i) => predefined(i as Predefined)));
   const items = at > 0 ? [...own.slice(0, at), await openRecent(menu.recent), ...own.slice(at)] : own;
   return Submenu.new({ text: "File", items: [...items, ...rest] });
 }
 
+/** A Mac's app menu: About, the app's own commands (Settings…), then the system's. */
+async function macAppMenu(own: MenuEntry[]) {
+  const about = await predefined({ About: null });
+  const mine = own.length ? await Promise.all(["separator" as const, ...own].map(entryItem)) : [];
+  const rest = await Promise.all((["Separator", "Services", "Separator", "Hide", "HideOthers", "ShowAll", "Separator", "Quit"] as Predefined[]).map(predefined));
+  return Submenu.new({ text: "FluoroStats", items: [about, ...mine, ...rest] });
+}
+
 /** The menu bar: the platform's App, Edit and Window menus around the app's File, View and Help. */
 export async function buildMenu(menu: AppMenu, platform: Platform): Promise<Menu> {
   const mac = platform === "mac";
-  const app = mac ? [await submenu("FluoroStats", [], [{ About: null }, "Separator", "Services", "Separator", "Hide", "HideOthers", "ShowAll", "Separator", "Quit"])] : [];
+  const app = mac ? [await macAppMenu(menu.app)] : [];
   const file = await fileMenu(menu, mac);
   const edit = await submenu("Edit", [], ["Undo", "Redo", "Separator", "Cut", "Copy", "Paste", "SelectAll"]);
   const view = await submenu("View", [...menu.view, "separator"], ["Fullscreen"]);
@@ -63,17 +80,34 @@ export function dispositionName(header: string | null): string {
 }
 
 /** The shell's commands (main.rs generate_handler!, build.rs AppManifest; the splash calls restart_engine too). */
-const IPC = { save: "save_file", busy: "set_busy", restart: "restart_engine" } as const;
+const IPC = { save: "save_file", busy: "set_busy", restart: "restart_engine", takeOpened: "take_opened" } as const;
+/** The shell's word that paths wait to be opened (opened.rs OPEN_PATHS_EVENT). */
+const OPEN_PATHS_EVENT = "open-paths";
 /** The header save_file reads the file's name from (save.rs NAME_HEADER). */
 const NAME_HEADER = "x-file-name";
 
 const picked = (value: string | string[] | null) => (Array.isArray(value) ? (value[0] ?? null) : value);
 
+/** Typing goes to the page again once a system sheet (Open, Save) closes, as in a native app. */
+async function refocus(): Promise<void> {
+  await getCurrentWindow().setFocus();
+  await getCurrentWebview().setFocus();
+}
+
+/** `value`, after giving the page the keyboard back. */
+async function thenRefocus<T>(value: Promise<T>): Promise<T> {
+  try {
+    return await value;
+  } finally {
+    await refocus().catch(() => undefined);
+  }
+}
+
 export function tauriHost(): Host {
   const platform = platformOf();
   let storage: PrefsStorage | undefined;
   const saveFile = async (data: Blob, name: string) =>
-    invoke<string | null>(IPC.save, new Uint8Array(await data.arrayBuffer()), { headers: { [NAME_HEADER]: encodeURIComponent(name) } });
+    thenRefocus(invoke<string | null>(IPC.save, new Uint8Array(await data.arrayBuffer()), { headers: { [NAME_HEADER]: encodeURIComponent(name) } }));
 
   return {
     desktop: true,
@@ -84,9 +118,9 @@ export function tauriHost(): Host {
       window.addEventListener("pagehide", () => void storage?.flush());
     },
     storage: () => storage,
-    pickFolder: async (options) => picked(await open({ directory: true, title: options?.title, defaultPath: options?.start ?? undefined })),
+    pickFolder: async (options) => picked(await thenRefocus(open({ directory: true, title: options?.title, defaultPath: options?.start ?? undefined }))),
     pickFiles: async ({ title, filter, multiple, start }) => {
-      const chosen = await open({ title, multiple: !!multiple, defaultPath: start ?? undefined, filters: [filter] });
+      const chosen = await thenRefocus(open({ title, multiple: !!multiple, defaultPath: start ?? undefined, filters: [filter] }));
       return chosen === null ? null : [chosen].flat();
     },
     saveFile,
@@ -111,6 +145,15 @@ export function tauriHost(): Host {
       const listening = getCurrentWebview().onDragDropEvent((event) => {
         if (event.payload.type === "drop" && event.payload.paths.length) handler(event.payload.paths);
       });
+      return () => void listening.then((stop) => stop());
+    },
+    onOpened: (handler) => {
+      const take = async () => {
+        const paths = await invoke<string[]>(IPC.takeOpened);
+        if (paths.length) handler(paths);
+      };
+      const listening = listen(OPEN_PATHS_EVENT, () => void take());
+      void take();
       return () => void listening.then((stop) => stop());
     },
     notify: (text) => message(text, { title: "FluoroStats", kind: "info" }).then(() => undefined),
