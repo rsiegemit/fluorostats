@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
-from . import files, preview, routes, stacks
+from . import files, prefs, preview, routes, stacks
 from .jobs import JobManager
 from .security import LocalOnlyMiddleware
 from .settings import GuiSettings
@@ -22,6 +22,23 @@ NOT_BUILT = """<!doctype html><meta charset="utf-8"><title>FluoroStats</title>
 <p>The server is running, but this copy of fluorostats has no built interface.
 In a source checkout run <code>npm ci && npm run build</code> in <code>gui/</code>,
 then restart <code>fluorostats gui</code>.</p></body>"""
+
+# The desktop app's pages may load only from the engine itself, plus Tauri's IPC
+# (``ipc:`` / ``http://ipc.localhost``): no remote scripts, fonts or connections.
+DESKTOP_CSP = "; ".join(
+    (
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' data:",
+        "worker-src 'self' blob:",
+        "connect-src 'self' ipc: http://ipc.localhost",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "frame-ancestors 'none'",
+    )
+)
 
 
 def create_app(settings: GuiSettings) -> FastAPI:
@@ -34,7 +51,7 @@ def create_app(settings: GuiSettings) -> FastAPI:
     app.state.blanks = preview.Memo()
     app.state.jobs = JobManager(settings.workdir, settings.max_jobs)
     app.add_middleware(LocalOnlyMiddleware, token=settings.token)
-    for module in (files, stacks, preview, routes):
+    for module in (files, stacks, preview, prefs, routes):
         app.include_router(module.router)
 
     @app.get("/api/health")
@@ -59,7 +76,10 @@ def create_app(settings: GuiSettings) -> FastAPI:
         if found:
             return FileResponse(target)
         if index.is_file():
-            return FileResponse(index, headers={"Cache-Control": "no-store"})
+            headers = {"Cache-Control": "no-store"}
+            if settings.desktop:
+                headers["Content-Security-Policy"] = DESKTOP_CSP
+            return FileResponse(index, headers=headers)
         return HTMLResponse(NOT_BUILT)
 
     return app

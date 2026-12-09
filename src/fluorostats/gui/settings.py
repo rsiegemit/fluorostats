@@ -21,6 +21,8 @@ class GuiSettings:
     static_dir : the built web UI (``index.html`` + assets).
     previews : live previews kept in memory for their overlays and 3D meshes (a
         server that several browsers share, such as the end-to-end tests', keeps more).
+    desktop : served to the desktop app's window (`desktop`), whose pages get a strict
+        content security policy.
     """
 
     roots: tuple[Path, ...]
@@ -29,6 +31,7 @@ class GuiSettings:
     max_jobs: int = 1
     static_dir: Path = STATIC_DIR
     previews: int = 4
+    desktop: bool = False
 
     @classmethod
     def create(

@@ -276,6 +276,30 @@ It stays on your computer: the server listens only on `127.0.0.1`, every launch 
 new access token that is part of the address it opens, and it reads files only inside the
 `--root` folders (and its own work folder). Stop it with Ctrl+C in the terminal.
 
+### Desktop app (building from source)
+
+The same interface also runs as a desktop app: one window with the platform's menu bar,
+Open and Save dialogs, files and folders dropped onto the window, and Show in Finder.
+It is a [Tauri](https://tauri.app) shell (`desktop/`) around a frozen copy of the GUI
+server, its engine. No release is published yet; to build it you need Node.js, Rust
+(`cargo`) and [uv](https://docs.astral.sh/uv/):
+
+```bash
+desktop/scripts/build-sidecar.sh   # build the interface, freeze the engine into desktop/src-tauri/engine/
+cd desktop && npm ci && npx tauri build
+```
+
+On macOS this makes `FluoroStats.app` and a `.dmg` under
+`desktop/src-tauri/target/release/bundle/`. The builds are not signed, so the first launch
+needs right-click ▸ Open.
+
+The app starts its engine on `127.0.0.1` with a fresh token, as `fluorostats gui` does,
+and stops it when you quit. The engine may read your home folder and keeps its runs and
+remembered state (recent stacks, the open stack, the experiment being set up) in the
+app's data folder: `~/Library/Application Support/FluoroStats` on macOS,
+`%APPDATA%\FluoroStats` on Windows. Closing the window while an analysis runs asks
+whether to keep it running in the background or to stop it.
+
 ## Tuning
 
 Defaults are optimized for typical fluorescence microscopy, but two parameters are worth adjusting for specific datasets:
@@ -976,6 +1000,8 @@ holding these public files (any layout; check each source's licence before reusi
 [AICS test resources](https://aics-modeling-packages-test-resources.s3.us-west-2.amazonaws.com/aicsimageio/test_resources/resources/),
 and `confocal-series.tif` from the [ImageJ samples](https://imagej.net/images/confocal-series.zip).
 It needs the reader extras: `pip install -e ".[all]"`.
+
+A debug build of the desktop app made with `npx tauri build --debug --features snapshot` saves pictures of its own window on request (`desktop/src-tauri/src/snapshot.rs`); release builds refuse the feature.
 
 ## Citation
 

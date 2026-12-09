@@ -1,0 +1,86 @@
+// FluoroStats as a desktop app: one native window over the FluoroStats engine (the
+// Python GUI server, bundled as a sidecar). The window first shows its own splash page;
+// once the engine reports `{port, token}` on stdout the window opens the engine's
+// interface on 127.0.0.1, and the interface reaches the window through `host` (gui/src/lib/host).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod close;
+mod engine;
+mod save;
+#[cfg(all(feature = "snapshot", target_os = "macos"))]
+mod snapshot;
+
+use tauri::{RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_window_state::StateFlags;
+
+/// The one window, at its default size; the window-state plugin then restores the last one.
+fn build_window(app: &tauri::AppHandle) -> tauri::Result<()> {
+    let nav = app.clone();
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title("FluoroStats")
+        .inner_size(1440.0, 900.0)
+        .min_inner_size(1280.0, 800.0)
+        .on_navigation(move |url| engine::allow_navigation(&nav, url));
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0));
+    let window = builder.build()?;
+    #[cfg(target_os = "macos")]
+    window.with_webview(|webview| {
+        // Tab reaches every button and link, as on a web page. WebKit's default follows
+        // macOS's "Keyboard navigation" setting (off out of the box): Tab reaches only fields.
+        // SAFETY: on macOS `inner()` is this window's live WKWebView, called on the main thread.
+        unsafe {
+            let view: &objc2_web_kit::WKWebView = &*webview.inner().cast();
+            view.configuration().preferences().setTabFocusesLinks(true);
+        }
+    })?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+    Ok(())
+}
+
+fn main() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(
+            // a window sent to the background must not reopen hidden
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .build(),
+        )
+        // configured, never asked: no release endpoint exists yet (see desktop/README in the main README)
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(engine::Engine::default())
+        .invoke_handler(tauri::generate_handler![
+            save::save_file,
+            close::set_busy,
+            engine::restart_engine
+        ])
+        .setup(|app| {
+            build_window(app.handle())?;
+            engine::start(app.handle());
+            #[cfg(all(feature = "snapshot", target_os = "macos"))]
+            snapshot::watch(app.handle());
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("FluoroStats could not start");
+
+    app.run(|handle, event| match event {
+        RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { api, .. }, .. }
+            if label == "main" =>
+        {
+            close::on_close_requested(handle, &api)
+        }
+        RunEvent::ExitRequested { api, .. } => close::on_exit_requested(handle, &api),
+        RunEvent::Exit => engine::stop(handle),
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => close::show_window(handle),
+        _ => {}
+    });
+}
