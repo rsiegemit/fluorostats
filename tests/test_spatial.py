@@ -122,3 +122,20 @@ def test_tile_point_density_point_on_an_interior_edge_starts_the_next_cell():
     """Cells are half-open [k·n/g, (k+1)·n/g): y = 9.0 is the edge 7·18/14."""
     out = spatial.tile_point_density(np.array([[9.0, 0.0]]), (18, 18), grid=(14, 14))
     assert out[7, 0] == 1.0 and out.sum() == 1.0
+
+
+def test_coverage_heterogeneity_takes_any_grid_and_reducer():
+    rng = np.random.default_rng(3)
+    mask = rng.random((20, 30, 40)) < np.linspace(0.1, 0.6, 40)  # coverage rises along x
+    cov = mask.mean(axis=0)
+    for grid, reducer, func in (((5, 5), "mean", np.mean), ((3, 4), "median", np.median)):
+        het = spatial.spatial_heterogeneity(spatial.tile_reduce(cov, func, grid=grid))
+        got = spatial.coverage_heterogeneity(mask, grid, reducer)
+        assert got == {"coverage_tile_cv": het["cv"], "coverage_morans_i": het["morans_i"]}
+    # the default is the 5 x 5 grid of tile means, bit for bit
+    old = spatial.spatial_heterogeneity(
+        spatial.tile_reduce(cov, lambda t: float(t.mean()), grid=(5, 5))
+    )
+    assert spatial.coverage_heterogeneity(mask)["coverage_tile_cv"] == old["cv"]
+    with pytest.raises(ValueError, match="reducer must be 'mean' or 'median'"):
+        spatial.coverage_heterogeneity(mask, reducer="max")

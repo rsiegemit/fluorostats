@@ -1,10 +1,14 @@
 import type { Table } from "@/api/types";
 import {
+  chartableMetrics,
+  columnSpec,
+  parseFailures,
   contrastLabel,
   deltaWords,
   formatTick,
   groupOrder,
   jitter,
+  meanSem,
   metricsFor,
   minimumP,
   nearestPoints,
@@ -38,11 +42,12 @@ describe("summary specs", () => {
     expect(metricsFor("domains", perStack.columns).map((m) => m.column)).toEqual(["density_per_mm3"]);
   });
 
-  it("finds one normalised-AUC metric per depth window, then λ", () => {
+  it("finds the normalised and absolute AUC once per depth window, then λ", () => {
     const cols = ["auc_normalized_0_100um", "auc_absolute_0_100um", "auc_normalized_full", "lambda_um"];
     expect(metricsFor("depth", cols).map((m) => [m.column, m.label])).toEqual([
       ["auc_normalized_0_100um", "Normalised AUC, 0–100 µm"],
       ["auc_normalized_full", "Normalised AUC, full depth"],
+      ["auc_absolute_0_100um", "Absolute AUC, 0–100 µm"],
       ["lambda_um", "Penetration constant λ"],
     ]);
   });
@@ -51,6 +56,31 @@ describe("summary specs", () => {
     const cols = ["volume_fraction"];
     expect(metricsFor("domains", cols)[0]!.label).toBe("Share of gel volume");
     expect(metricsFor("quant3d", cols)[0]!.label).toBe("Volume fraction");
+  });
+
+  it("reads quant runs' tests from plots/pvalues.csv and their skipped files from failures.csv", () => {
+    expect(summarySpec("quant2d")).toMatchObject({ comparisons: "plots/pvalues.csv", failures: "failures.csv" });
+    expect(summarySpec("domains").comparisons).toBe("contrasts.csv");
+  });
+});
+
+describe("chartable metrics", () => {
+  const table: Table = {
+    columns: ["group", "stack", "role", "px_um", "lambda_um", "lambda_fit_ok", "auc_absolute_0_100um", "notes", "mystery_score", "empty"],
+    rows: [
+      ["A", "a1", "primary", 2.5, 80, 1, 1000, "ok", 3, null],
+      ["B", "b1", "primary", 2.5, null, 0, 1200, "", 4, null],
+    ],
+    truncated: false,
+  };
+
+  it("offers every numeric measure, not the condition, sample, bookkeeping, text or empty columns", () => {
+    expect(chartableMetrics("depth", table).map((m) => m.column)).toEqual(["lambda_um", "auc_absolute_0_100um", "mystery_score"]);
+  });
+
+  it("names each from the dictionary, a per-window column with its window, an unknown one readably", () => {
+    expect(chartableMetrics("depth", table).map((m) => m.label)).toEqual(["Penetration constant λ", "Absolute AUC, 0–100 µm", "Mystery score"]);
+    expect(columnSpec("viability", "viability_count_consensus")).toMatchObject({ label: "Viability (by count)", format: "percent" });
   });
 });
 
@@ -140,6 +170,28 @@ describe("depth profiles", () => {
     expect(profileSeries(summary, "bg_subtracted")).toEqual([]);
   });
 
+  it("reads viability's per-depth group table, its n from n_stacks", () => {
+    const viability: Table = {
+      columns: ["group", "n_stacks", "depth_um", "viability_by_z_mean", "viability_by_z_sem"],
+      rows: [
+        ["Day 1", 2, 0, 0.9, 0.02],
+        ["Day 1", 2, 5, 0.8, 0.05],
+        ["Day 5", 3, 0, 0.6, 0.1],
+      ],
+      truncated: false,
+    };
+    const series = profileSeries(viability, "viability_by_z", ["Day 5", "Day 1"]);
+    expect(series.map((s) => [s.name, s.series, s.n, s.points.length])).toEqual([
+      ["Day 5", 0, 3, 1],
+      ["Day 1", 1, 2, 2],
+    ]);
+  });
+
+  it("gives a mean and its standard error, none from one value", () => {
+    expect(meanSem([2, 4])).toEqual({ mean: 3, sem: 1 });
+    expect(meanSem([5])).toEqual({ mean: 5, sem: null });
+  });
+
   it("reads the nearest point of each series", () => {
     const read = nearestPoints(profileSeries(summary, "normalized"), 4);
     expect(read.map((r) => r.point?.depth)).toEqual([4.8, 0]);
@@ -166,7 +218,36 @@ describe("contrasts", () => {
     const metrics = metricsFor("depth", ["auc_normalized_0_100um"]);
     expect(contrastLabel({ metric: "auc_normalized", window: "0_100um" }, metrics)).toBe("Normalised AUC, 0–100 µm");
     expect(contrastLabel({ metric: "lambda_um", window: "" }, [])).toBe("Penetration constant λ");
-    expect(contrastLabel({ metric: "auc_absolute", window: "full" }, [])).toBe("Auc absolute, full depth");
+    expect(contrastLabel({ metric: "auc_absolute", window: "full" }, [])).toBe("Absolute AUC, full depth");
+    expect(contrastLabel({ metric: "porosity_pct", window: "" }, [])).toBe("Porosity (%)");
+  });
+
+  it("reads the quant commands' pvalues.csv, all pairs, in the same shape", () => {
+    const pv: Table = {
+      columns: ["metric", "condition_a", "condition_b", "n_a", "n_b", "p_value", "q_value", "significance", "cliffs_delta", "test", "correction", "reason"],
+      rows: [
+        ["area_fraction", "A", "B", 3, 3, 0.1, 0.15, "ns", -1, "Mann-Whitney U, two-sided", "BH", null],
+        ["area_fraction", "A", "C", 3, 2, null, null, null, 0, "Mann-Whitney U, two-sided", "BH", "all values tied"],
+      ],
+      truncated: false,
+    };
+    const [ab, ac] = parseContrasts(pv);
+    expect(ab).toMatchObject({ metric: "area_fraction", window: "", a: "A", b: "B", nA: 3, nB: 3, p: 0.1, q: 0.15, delta: -1, correction: "BH" });
+    expect(ac).toMatchObject({ a: "A", b: "C", p: null, q: null, reason: "all values tied" });
+  });
+});
+
+describe("failures", () => {
+  it("lists each file not measured with its condition and reason", () => {
+    const table: Table = {
+      columns: ["file", "condition", "error"],
+      rows: [["broken.tif", "Treated", "TiffFileError: not a TIFF file"], ["x.tif", null, null]],
+      truncated: false,
+    };
+    expect(parseFailures(table)).toEqual([
+      { file: "broken.tif", condition: "Treated", error: "TiffFileError: not a TIFF file" },
+      { file: "x.tif", condition: "", error: "" },
+    ]);
   });
 
   it("puts Cliff's δ in words naming the condition that tends higher", () => {

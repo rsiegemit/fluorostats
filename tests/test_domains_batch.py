@@ -132,6 +132,34 @@ def test_first_slice_mode_without_blank_or_figures(data, tmp_path):
     assert pd.read_csv(out / "contrasts.csv").empty  # one group with primaries: header only
 
 
+def test_three_groups_contrast_every_pair(data, tmp_path):
+    from fluorostats import depth_contrasts
+
+    stacks = [data["ctrl"][0], data["ctrl"][1], data["dom"][0], data["dom"][1], data["aux"]]
+    m = {
+        "figures": False,
+        "params": PARAMS,
+        "output_dir": str(tmp_path / "out3"),
+        "groups": [
+            {"name": n, "stacks": [{"label": f"{n}{i}", "path": p} for i, p in enumerate(ps)]}
+            for n, ps in (("A", stacks[:2]), ("B", stacks[2:4]), ("C", [stacks[4], stacks[0]]))
+        ],
+    }
+    p = tmp_path / "m3.json"
+    p.write_text(json.dumps(m))
+    out = domains_batch.run(p)
+    con = pd.read_csv(out / "contrasts.csv")
+    per = pd.read_csv(out / "domains_per_stack.csv").to_dict("records")
+    expected = depth_contrasts.metric_contrasts(
+        per, ["A", "B", "C"], domains_batch.CONTRAST_METRICS
+    )
+    assert list(zip(con["metric"], con["group_a"], con["group_b"])) == [
+        (c["metric"], c["group_a"], c["group_b"]) for c in expected
+    ]
+    assert ("volume_fraction", "A", "C") in set(zip(con["metric"], con["group_a"], con["group_b"]))
+    assert con["correction"].str.endswith("metric x group-pair tests").all()
+
+
 @pytest.mark.parametrize(
     "extra, msg",
     [

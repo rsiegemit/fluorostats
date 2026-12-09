@@ -61,6 +61,7 @@ const LABELS: Record<string, string> = {
   live_channel: "Live channel",
   dead_channel: "Dead channel",
   count_method: "Counting method",
+  count_objects: "Count objects",
   condition_from: "Condition from",
   threshold: "Threshold method",
   threshold_scale: "Threshold scale",

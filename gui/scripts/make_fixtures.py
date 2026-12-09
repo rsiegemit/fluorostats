@@ -8,6 +8,24 @@ manifest and a finished run) plus a two-condition experiment folder::
 
     experiment/Control/{blank,c1,c2}.tif
     experiment/Treated/{blank,t1,t2}.tif
+
+and a three-condition folder for the folder analyses, one file of it not an image::
+
+    quant/{Control,Treated,Mixed}/{c,t,m}{1,2}.tif, quant/Treated/broken.tif
+
+and a per-sample results table for the table commands (statistics, figures)::
+
+    tables/samples.csv: group (Control, Treated), sample, area_fraction, n_components
+
+and a two-condition Live/Dead folder, two-channel stacks (live 0, dead 1) whose
+dead cells grow with depth and with the culture day::
+
+    livedead/{Day1,Day5}/{d1,d5}_{1,2}.tif
+
+and a two-condition folder of 2D images for the per-object shape measures, round
+objects pointing every way against long ones sharing a direction::
+
+    cells2d/{Round,Long}/{round,long}{1,2,3}.tif
 """
 
 from __future__ import annotations
@@ -19,7 +37,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tests"))
 
 import numpy as np  # noqa: E402
-from gui_data import SHAPE, droplets, make_tree, write_stack  # noqa: E402
+import tifffile  # noqa: E402
+from gui_data import SHAPE, XY_UM, Z_UM, droplets, make_tree, write_stack  # noqa: E402
 
 EXPERIMENT = {"Control": ("c1", "c2"), "Treated": ("t1", "t2")}
 
@@ -37,11 +56,117 @@ def make_experiment(root: Path) -> dict[str, str]:
     return paths
 
 
+QUANT = {"Control": ("c1", "c2"), "Treated": ("t1", "t2"), "Mixed": ("m1", "m2")}
+
+
+def make_quant(root: Path) -> dict[str, str]:
+    """A three-condition folder for the folder analyses (all-pairs tests), with one
+    file that is not an image, so the run skips it and writes failures.csv."""
+    paths: dict[str, str] = {}
+    for i, (condition, labels) in enumerate(QUANT.items()):
+        folder = root / "quant" / condition
+        folder.mkdir(parents=True)
+        for j, label in enumerate(labels):
+            vol = droplets(seed=20 + 10 * i + j, factor=1.5 + i)
+            paths[f"quant/{condition}/{label}"] = write_stack(folder / f"{label}.tif", vol)
+    broken = root / "quant" / "Treated" / "broken.tif"
+    broken.write_bytes(b"not a TIFF")
+    paths["quant/broken"] = str(broken)
+    return paths
+
+
+def make_table(root: Path) -> dict[str, str]:
+    """Four samples per group; Treated covers more area and has more pieces."""
+    folder = root / "tables"
+    folder.mkdir()
+    rows = ["group,sample,area_fraction,n_components"]
+    for g, (group, base) in enumerate((("Control", 0.20), ("Treated", 0.45))):
+        rows += [
+            f"{group},{group[0]}{i + 1},{base + 0.02 * i:.2f},{10 + 5 * g + i}" for i in range(4)
+        ]
+    table = folder / "samples.csv"
+    table.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return {"tables/samples": str(table)}
+
+
+LIVEDEAD = {"Day1": 0.15, "Day5": 0.5}  # share of cells that are dead, at the bottom slice
+
+
+def cells(seed: int, dead_share: float) -> np.ndarray:
+    """(Z, 2, Y, X): round cells on a dim background, live in channel 0 and dead in 1;
+    deeper cells are more often dead (up to ``dead_share`` at the last slice)."""
+    rng = np.random.default_rng(seed)
+    nz, ny, nx = SHAPE
+    vol = rng.normal(20.0, 2.0, (nz, 2, ny, nx)).clip(0)
+    y, x = np.indices((ny, nx))
+    for _ in range(60):
+        cz, cy, cx = rng.integers(1, nz - 1), rng.integers(6, ny - 6), rng.integers(6, nx - 6)
+        dead = rng.random() < dead_share * cz / (nz - 1)
+        disc = (y - cy) ** 2 + (x - cx) ** 2 <= 9
+        for z in range(cz - 1, cz + 2):
+            vol[z, int(dead)][disc] = 400.0
+    return vol.astype(np.float32)
+
+
+def make_livedead(root: Path) -> dict[str, str]:
+    """Two culture days, two two-channel stacks each."""
+    paths: dict[str, str] = {}
+    for i, (day, share) in enumerate(LIVEDEAD.items()):
+        folder = root / "livedead" / day
+        folder.mkdir(parents=True)
+        for j in range(2):
+            path = folder / f"d{day.removeprefix('Day')}_{j + 1}.tif"
+            tifffile.imwrite(
+                path,
+                cells(40 + 10 * i + j, share),
+                imagej=True,
+                resolution=(1 / XY_UM, 1 / XY_UM),
+                metadata={"spacing": Z_UM, "unit": "um", "axes": "ZCYX"},
+            )
+            paths[f"livedead/{day}/{path.stem}"] = str(path)
+    return paths
+
+
+CELLS2D = {"Round": (1.2, None), "Long": (2.6, 30.0)}  # axis ratio, shared direction (deg) or None
+
+
+def ellipses(seed: int, ratio: float, direction: float | None) -> np.ndarray:
+    """(Y, X): bright ellipses on a dim background, ``ratio`` long to short, pointing
+    near ``direction`` degrees (random when None), apart from one another."""
+    rng = np.random.default_rng(seed)
+    img = rng.normal(20.0, 2.0, (160, 160))
+    y, x = np.indices(img.shape)
+    for k in range(16):
+        cy, cx = 20 + 40 * (k // 4), 20 + 40 * (k % 4)
+        angle = np.radians((direction if direction is not None else rng.uniform(0, 180)) + rng.normal(0, 8))
+        u = (x - cx) * np.cos(angle) + (y - cy) * np.sin(angle)
+        v = -(x - cx) * np.sin(angle) + (y - cy) * np.cos(angle)
+        b = 3.5 + rng.uniform(0, 1.5)
+        img[(u / (b * ratio)) ** 2 + (v / b) ** 2 <= 1] = 400.0
+    return img.astype(np.float32)
+
+
+def make_cells2d(root: Path) -> dict[str, str]:
+    """2D images for the per-object shape measures: round objects pointing every way,
+    and long ones sharing one direction, three images each."""
+    paths: dict[str, str] = {}
+    for i, (condition, (ratio, direction)) in enumerate(CELLS2D.items()):
+        folder = root / "cells2d" / condition
+        folder.mkdir(parents=True)
+        for j in range(3):
+            path = folder / f"{condition.lower()}{j + 1}.tif"
+            img = ellipses(60 + 10 * i + j, ratio, direction)
+            tifffile.imwrite(path, img, resolution=(1 / XY_UM, 1 / XY_UM), metadata={"unit": "um"}, imagej=True)
+            paths[f"cells2d/{condition}/{path.stem}"] = str(path)
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
-    return {**make_tree(dest), **make_experiment(dest)}
+    parts = (make_tree, make_experiment, make_quant, make_table, make_livedead, make_cells2d)
+    return {k: v for make in parts for k, v in make(dest).items()}
 
 
 if __name__ == "__main__":

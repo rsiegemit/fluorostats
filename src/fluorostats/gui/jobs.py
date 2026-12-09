@@ -1,8 +1,9 @@
 """Background analyses: the fluorostats command line, run in a subprocess.
 
 A job is one CLI command (``quant3d``, ``quant2d``, ``depth``, ``viability`` or
-``domains``) with the same arguments a user would type, so a GUI run writes
-exactly the outputs and ``run_config.json`` of a command-line run. Jobs queue
+``domains``; or a table or stack command, `commands.COMMAND_KINDS`) with the same
+arguments a user would type, so a GUI run writes exactly the outputs and
+``run_config.json`` of a command-line run. Jobs queue
 (``max_jobs`` at once), stream their console output, report progress from the
 batch drivers' per-stack lines, and can be cancelled. Each job keeps its manifest,
 log and record in ``<workdir>/jobs/<id>/``.
@@ -25,11 +26,15 @@ import uuid
 from pathlib import Path
 from typing import Any, Literal
 
+import click
 from pydantic import BaseModel
 
 from ..report import STACK_LINE
+from .commands import COMMAND_KINDS
 
-Kind = Literal["quant3d", "quant2d", "depth", "viability", "domains"]
+Kind = Literal[
+    "quant3d", "quant2d", "depth", "viability", "domains", "stats", "power", "figure", "project", "render"
+]  # fmt: skip
 Status = Literal["queued", "running", "succeeded", "failed", "cancelled", "interrupted"]
 FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
 MANIFEST_KINDS = ("depth", "viability", "domains")
@@ -50,6 +55,8 @@ class Job(BaseModel):
     total: int | None = None  # stacks to analyse, when known
     done: int = 0
     error: str | None = None
+    # the run recorded itself (run_config.json): a failed one may still have results
+    record: bool = False
 
 
 def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) -> list[str]:
@@ -58,6 +65,9 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
         manifest = job_dir / "manifest.json"
         manifest.write_text(json.dumps(spec["manifest"], indent=2), encoding="utf-8")
         return [kind, str(manifest), "--output", str(output_dir)]
+    if kind in COMMAND_KINDS:  # [figure KIND] INPUT: a table or a stack
+        args = [kind, *([spec["variant"]] if spec.get("variant") else []), str(spec["input"])]
+        return [*args, "--output", str(output_dir), *option_args(kind, spec.get("params", {}))]
     args = [kind, "--input", str(spec["input_dir"]), "--output", str(output_dir)]
     return args + option_args(kind, spec.get("params", {}))
 
@@ -77,35 +87,52 @@ def unique_output_dir(requested: Path, taken: set[str]) -> Path:
 
 
 def option_args(kind: str, params: dict[str, Any]) -> list[str]:
-    """Click options for the GUI's settings of a quant command (switches that the
-    catalog shows inverted, e.g. "Save overlay images" for ``--no-overlays``, flip back).
-    ValueError for a setting the command does not have or a value that is not a
-    single number, text or switch."""
+    """Click options for the GUI's settings of a folder, table or stack command
+    (switches that the catalog shows inverted, e.g. "Save overlay images" for
+    ``--no-overlays``, flip back; a list is repeated for a repeatable option and
+    spread over a several-value one). ValueError for a setting the command does not
+    have or a value of the wrong shape."""
     from ..cli import cli
     from .catalog import catalog
 
     inverted = {p.name for a in catalog() if a.id == kind for p in a.params if p.invert}
-    options = cli.commands[kind].params
-    unknown = sorted(set(params) - {p.name for p in options})
+    every = cli.commands[kind].params
+    unknown = sorted(set(params) - {p.name for p in every})
     if unknown:
         raise ValueError(f"{kind} has no setting(s) {', '.join(unknown)}")
-    nested = sorted(k for k, v in params.items() if isinstance(v, (list, dict)))
-    if nested:
-        raise ValueError(f"{kind} setting(s) {', '.join(nested)} must be a single value")
     out: list[str] = []
-    for p in options:
-        if p.name not in params or p.name in ("input_dir", "output_dir", "overwrite"):
-            continue
-        v = params[p.name]
-        if getattr(p, "is_flag", False):
-            on = (not v) if p.name in inverted else bool(v)
-            if p.secondary_opts:
-                out.append(p.opts[0] if on else p.secondary_opts[0])
-            elif on:
-                out.append(p.opts[0])
-        elif v is not None and v != "":
-            out += [p.opts[0], str(v)]
+    for p in every:  # the input, output folder and --overwrite are the GUI's own
+        if p.name in params and isinstance(p, click.Option) and p.name not in _OWN:
+            out += _option(p, params[p.name], p.name in inverted)
     return out
+
+
+_OWN = ("input_dir", "output_dir", "overwrite")
+
+
+def _option(p: click.Option, v: Any, inverted: bool) -> list[str]:
+    """The arguments of one option's value (none for an unset one)."""
+    if p.is_flag:
+        on = (not v) if inverted else bool(v)
+        if p.secondary_opts:
+            return [p.opts[0] if on else p.secondary_opts[0]]
+        return [p.opts[0]] if on else []
+    if v is None or v == "" or v == []:
+        return []
+    if p.multiple and isinstance(v, list) and all(map(_single, v)):
+        return [a for x in v for a in (p.opts[0], str(x))]
+    if p.nargs > 1 and isinstance(v, list) and len(v) == p.nargs and all(map(_single, v)):
+        return [p.opts[0], *map(str, v)]
+    if p.multiple or p.nargs > 1:
+        shape = "a list of values" if p.multiple else f"{p.nargs} values"
+        raise ValueError(f"setting {p.name} must be {shape}, got {v!r}")
+    if not _single(v):
+        raise ValueError(f"setting {p.name} must be a single value")
+    return [p.opts[0], str(v)]
+
+
+def _single(v: Any) -> bool:
+    return isinstance(v, (str, int, float)) and not isinstance(v, bool)
 
 
 def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
@@ -307,6 +334,7 @@ class JobManager:
                         "finished": time.time(),
                         "returncode": code,
                         "error": error,
+                        "record": (Path(job.output_dir) / "run_config.json").is_file(),
                     }
                 )
             )

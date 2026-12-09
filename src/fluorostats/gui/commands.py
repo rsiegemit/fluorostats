@@ -1,0 +1,346 @@
+"""The table and stack commands the GUI runs as jobs, and their settings in a
+biologist's words: statistics and sample-size planning on a results table
+(``stats``, ``power``), publication figures from a table (``figure``, one variant
+per figure kind) and image panels or a 3D render of one stack (``project``,
+``render``).
+
+Every setting, default, range and choice is read from the click command
+(`forms.click_params`) and each figure kind's options and their defaults from
+`cli_figures.KINDS`, so the GUI cannot drift from what the command line runs; only
+the words are authored here.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+from .. import cli_figures, table_stats
+from ..cli import cli as _cli
+from .forms import SEGMENTATION_TEXT, Param, Text, click_params
+
+CommandId = Literal["stats", "power", "figure", "project", "render"]
+COMMAND_KINDS: tuple[str, ...] = ("stats", "power", "figure", "project", "render")
+
+
+class Variant(BaseModel):
+    """One kind of a command (a figure kind): the settings it takes and their defaults."""
+
+    id: str
+    label: str
+    help: str
+    takes: list[str]
+    defaults: dict[str, Any]
+
+
+class Command(BaseModel):
+    id: CommandId
+    title: str
+    summary: str
+    input: Literal["table", "stack"]
+    params: list[Param]
+    variants: list[Variant] = []
+    # the columns a column setting left empty falls back on, first present first
+    column_defaults: dict[str, list[str]] = {}
+
+
+ANALYSIS_LABELS = {
+    "pairs": "Every pair of groups (Mann-Whitney U with Cliff's δ)",
+    "welch": "Welch t-test (parametric)",
+    "stratified": "Within each stratum, pooled (Stouffer)",
+    "srh": "Two factors (Scheirer-Ray-Hare)",
+    "bootstrap": "Bootstrap 95% intervals (fold change and means)",
+}
+
+_GROUP = Text("Groups come from", "The column naming each sample's group.", kind="column")
+_METRICS = Text(
+    "Measures",
+    "The numeric columns to analyse; none ticked analyses every one.",
+    kind="metrics",
+)
+_SEED = Text("Random seed", "The same seed gives the same resamples.", True)
+_WHERE = Text(
+    "Only rows where",
+    "Leaves out every other row, e.g. only rows where role is primary. Several filters "
+    "must all hold. Changes results.",
+    kind="filters",
+)
+
+STATS_TEXT = {
+    "group": _GROUP,
+    "metrics": _METRICS,
+    "where": _WHERE,
+    "analyses": Text(
+        "Tests",
+        "Mann-Whitney is the default; Welch's t-test assumes normally distributed values.",
+        labels=ANALYSIS_LABELS,
+    ),
+    "strata": Text(
+        "Compare within each",
+        "Columns to compare within (e.g. a culture day); the tests are pooled across them.",
+        kind="columns",
+        needs="analyses=stratified",
+    ),
+    "factor": Text(
+        "Second factor",
+        "The column of the second factor (e.g. time point).",
+        kind="column",
+        needs="analyses=srh",
+    ),
+    "n_boot": Text(
+        "Resamples",
+        "Bootstrap resamples per interval.",
+        True,
+        needs="analyses=bootstrap",
+        range=(100, 20000, 100),
+    ),
+    "seed": _SEED._replace(needs="analyses=bootstrap"),
+}
+
+POWER_TEXT = {
+    "group": _GROUP,
+    "metrics": _METRICS,
+    "where": _WHERE,
+    "reference": Text(
+        "Compare against",
+        "Each other group is compared with this one; with two groups, empty uses the first.",
+        kind="group",
+        labels={"": "First group"},
+    ),
+    "ns": Text(
+        "Samples per group to try",
+        "Planned replicates per group, separated by commas.",
+        kind="text",
+    ),
+    "alpha": Text(
+        "Significance level",
+        "The p (or q) a simulated test must reach. Changes results.",
+        range=(0.001, 0.2, 0.001),
+    ),
+    "fdr": Text(
+        "Correct across measures (FDR)",
+        "As a paper reporting these measures together would. Changes results.",
+    ),
+    "target": Text(
+        "Target power",
+        "The chance of detecting the pilot's difference that “samples needed” must reach.",
+        range=(0.5, 0.99, 0.01),
+    ),
+    "n_boot": Text(
+        "Simulated experiments", "Per group size; more is steadier.", True, range=(100, 10000, 100)
+    ),
+    "seed": _SEED,
+}
+
+STYLE_TEXT = {
+    "style": Text(
+        "Figure style",
+        "The look of the figure.",
+        labels={"house": "Standard (11 pt, light grid)", "compact": "Compact (5–7 pt panels)"},
+    ),
+    "font_scale": Text(
+        "Text size",
+        "Multiplies every font size, e.g. 1.5 for slides.",
+        unit="×",
+        range=(0.5, 3, 0.1),
+    ),
+}
+
+
+def _col(label: str, help_: str) -> Text:
+    return Text(label, help_, kind="column")
+
+
+FIGURE_TEXT = {
+    "group": _col("Groups come from", "The column naming each sample's group."),
+    "metric": Text("Measures to plot", "One figure (or panel column) per measure.", kind="metrics"),
+    "order": Text("Groups, in order", "Separated by commas; empty draws all, sorted.", kind="text"),
+    "modality": _col("Staining", "The column naming the staining; one panel row each."),
+    "rows": _col("Rows", "The column whose values are the heatmap rows."),
+    "columns": _col("Columns", "The column whose values are the heatmap columns."),
+    "value": _col("Value", "The effect size or estimate to draw."),
+    "sig": _col("Significant", "A yes/no column; its cells are starred."),
+    "label": _col("Labels", "The column naming each row."),
+    "low": _col("Lower bound", "The lower end of each interval."),
+    "high": _col("Upper bound", "The upper end of each interval."),
+    "reference": Text("Reference line", "Where no change lies (1 for a fold change)."),
+    "linear": Text("Linear axis", "Off draws a log axis, for fold changes."),
+    "title": Text("Title", "Printed above the figure.", kind="text"),
+    "width": Text("Width", "In inches; set with the height.", True, unit="in", range=(1, 20, 0.5)),
+    "height": Text("Height", "In inches.", True, unit="in", range=(1, 20, 0.5)),
+    **STYLE_TEXT,
+}
+
+FIGURE_KINDS = {
+    "strip": ("Dot plot", "Every sample as a dot, by group, with the median."),
+    "box": ("Box plot", "Each group's spread, with every sample shown."),
+    "heatmap": ("Effect-size heatmap", "Effect sizes by measure and stratum, e.g. stratified.csv."),
+    "forest": ("Forest plot", "Estimates with their intervals, e.g. bootstrap fold changes."),
+    "lollipop": ("Lollipop", "Estimates as dots on stems, with intervals when present."),
+    "modality": ("Measures by staining", "Measures in columns, stainings in rows."),
+}
+
+PANEL_LABELS = {
+    "mip": "Grey projection (MIP)",
+    "livedead": "Live/dead overlay",
+    "grid": "Every channel",
+    "depth": "Colour-coded depth",
+    "layers": "Top and bottom layers",
+}
+
+# quant3d's segmentation, used by project only to outline the signal (--overlay)
+_OUTLINE_TEXT = {
+    k: t._replace(advanced=True, needs="overlay=true")
+    for k, t in SEGMENTATION_TEXT.items()
+    if k != "channel"
+}
+
+PROJECT_TEXT = {
+    "panels": Text("Panels", "None ticked draws them all.", labels=PANEL_LABELS),
+    "channel": Text("Channel", "The channel drawn; empty uses the green dye.", kind="channel"),
+    "dead_channel": Text(
+        "Second (dead) channel",
+        "Drawn in magenta in the live/dead overlay.",
+        kind="channel",
+        labels={"": "None"},
+    ),
+    "overlay": Text("Outline the measured signal", "Outlines the quant3d segmentation on the MIP."),
+    **_OUTLINE_TEXT,
+    "clip": Text(
+        "Display range",
+        "The darkest and brightest intensity percentiles shown.",
+        True,
+        unit="%",
+        range=(0, 100, 0.5),
+    ),
+    "gamma": Text("Gamma", "Below 1 brightens faint signal.", True, range=(0.2, 3, 0.05)),
+    "split": Text("Top layer", "Share of the slices in the top layer.", True),
+    "scalebar": Text("Scale bar", "Its length; 0 for none.", unit="µm", range=(0, 1000, 10)),
+    **STYLE_TEXT,
+}
+
+RENDER_TEXT = {
+    **SEGMENTATION_TEXT,
+    "kinds": Text(
+        "Draw",
+        "None ticked draws the surface.",
+        labels={"isosurface": "Surface", "voxels": "Voxel cloud"},
+    ),
+    "theme": Text(
+        "Background",
+        "Light for papers, dark for slides.",
+        labels={"light": "Light (publication)", "dark": "Dark (slides)"},
+    ),
+    "color": Text("Surface colour", "Empty uses the standard red.", kind="color"),
+    "downsample": Text(
+        "Coarsen by (depth, height, width)",
+        "Pools voxels before drawing: faster, coarser.",
+        True,
+        range=(1, 8, 1),
+    ),
+    "smooth": Text("Smoothing passes", "1–3 give smoother tubes.", True, range=(0, 5, 1)),
+    "shade": Text("Shade the surface", "Off fills it flat.", True),
+    "elev": Text(
+        "Camera elevation",
+        "Degrees above the stack, whose last slice is on top; past ±90 the render turns "
+        "over, putting the first slice on top as the 3D view does.",
+        unit="°",
+        range=(-180, 180, 1),
+    ),
+    "azim": Text("Camera azimuth", "Degrees around the stack.", unit="°", range=(-180, 180, 1)),
+    "scalebar": Text("Scale bar", "Its length; 0 for none.", unit="µm", range=(0, 1000, 10)),
+    "title": Text("Title", "Printed above the render.", True, kind="text"),
+    "mesh": Text(
+        "Export the 3D mesh",
+        "The surface as a file for Blender, MeshLab, ParaView or a 3D printer, in µm.",
+        labels={"": "No mesh", "obj": "OBJ", "stl": "STL"},
+    ),
+    **STYLE_TEXT,
+}
+
+
+def _figure_variants() -> list[Variant]:
+    common = ["title", "width", "height", "style", "font_scale"]
+    out = []
+    for kind, (label, help_) in FIGURE_KINDS.items():
+        takes = cli_figures.KINDS[kind][1]
+        defaults = {n: cli_figures.library_default(*src) for n, src in takes.items() if src}
+        out.append(
+            Variant(id=kind, label=label, help=help_, takes=[*takes, *common], defaults=defaults)
+        )
+    return out
+
+
+def _params(name: str, text: dict[str, Text]) -> list[Param]:
+    return click_params(_cli.commands[name], text)
+
+
+def commands() -> list[Command]:
+    """Every table and stack command the GUI offers."""
+    return [
+        Command(
+            id="stats",
+            title="Compare groups",
+            summary="Tests between groups on a results table, with effect sizes, "
+            "corrected for the number of tests.",
+            input="table",
+            params=_params("stats", STATS_TEXT),
+            column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
+        ),
+        Command(
+            id="power",
+            title="Plan sample size",
+            summary="How many samples per group a test needs to detect the differences "
+            "in a pilot table.",
+            input="table",
+            params=_params("power", POWER_TEXT),
+            column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
+        ),
+        Command(
+            id="figure",
+            title="Make a figure",
+            summary="A publication figure from a results table, as PNG, SVG and PDF.",
+            input="table",
+            params=_params("figure", FIGURE_TEXT),
+            variants=_figure_variants(),
+            column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
+        ),
+        Command(
+            id="project",
+            title="Export panels",
+            summary="Projection panels of one stack, with a scale bar, as PNG, SVG and PDF.",
+            input="stack",
+            params=_params("project", PROJECT_TEXT),
+        ),
+        Command(
+            id="render",
+            title="3D render",
+            summary="A 3D render of one stack's thresholded channel, and optionally its mesh.",
+            input="stack",
+            params=_params("render", RENDER_TEXT),
+        ),
+    ]
+
+
+def variant_problem(kind: str, variant: str | None) -> str | None:
+    """Why ``variant`` is not one of ``kind``'s (None when it is, or when the command
+    has none and none is given)."""
+    names = list(cli_figures.KINDS) if kind == "figure" else []
+    if variant is None and not names:
+        return None
+    if variant in names:
+        return None
+    if not names:
+        return f"{kind} takes no kind"
+    return f"{kind} needs a kind, one of {', '.join(names)}"
+
+
+__all__ = [
+    "COMMAND_KINDS",
+    "Command",
+    "CommandId",
+    "Variant",
+    "commands",
+    "variant_problem",
+]

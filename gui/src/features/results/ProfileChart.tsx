@@ -2,9 +2,10 @@ import { useState, type PointerEvent } from "react";
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { area, line, type Area, type Line } from "d3-shape";
 import { seriesVar } from "@/lib/color";
-import { fmtNumber } from "@/lib/format";
+import { fmtNumber, fmtPercent } from "@/lib/format";
 import { useWidth } from "./hooks";
-import { formatTick, nearestPoints, tickDecimals, type ProfileMeasure, type ProfileSeries } from "./summaryModel";
+import { ChartActions } from "./ChartFrame";
+import { formatTick, nearestPoints, tickDecimals, type ProfileSeries, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
 
 const H = 300;
@@ -14,10 +15,25 @@ const M = { top: 14, right: 16, bottom: 40, left: 60 };
 type Pt = ProfileSeries["points"][number];
 type Reading = ReturnType<typeof nearestPoints>;
 
-const MEASURE: Record<ProfileMeasure, { axis: string }> = {
-  normalized: { axis: "Intensity relative to the surface" },
-  bg_subtracted: { axis: "Background-subtracted intensity" },
-};
+/** What the horizontal axis holds: its title, and a position on it in words (the read-out's heading). */
+export interface XAxis {
+  title: string;
+  /** What the axis measures, inside a sentence ("depth"). */
+  noun: string;
+  read: (x: number) => string;
+  /** Tick positions to label (default: about six round numbers). */
+  ticks?: number[];
+}
+
+const DEPTH_AXIS: XAxis = { title: "Depth below the surface (µm)", noun: "depth", read: (d) => `${fmtNumber(d)} µm deep` };
+
+/** A legend entry: a colour (condition) and, when lines differ by pattern, the pattern. */
+export interface LegendItem {
+  name: string;
+  series: number;
+  dash?: string;
+  n?: number;
+}
 
 interface ProfileGeometry {
   x: ScaleLinear<number, number>;
@@ -31,17 +47,18 @@ interface ProfileGeometry {
   labelsFit: boolean;
   path: Line<Pt>;
   band: Area<Pt>;
+  format: ValueFormat;
 }
 
 /** The scales, ticks and path generators for a plot `w` px wide. */
-function profileGeometry(series: ProfileSeries[], pts: Pt[], w: number): ProfileGeometry {
+function profileGeometry(series: ProfileSeries[], pts: Pt[], w: number, format: ValueFormat): ProfileGeometry {
   const y = scaleLinear()
     .domain([Math.min(0, ...pts.map((p) => p.mean - (p.sem ?? 0))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))])
     .range([H - M.bottom, M.top])
     .nice();
   const yTicks = y.ticks(5);
-  const yDecimals = tickDecimals(yTicks);
-  // Direct end labels (up to four conditions), kept only if they do not collide.
+  const yDecimals = tickDecimals(yTicks, format === "percent" ? 100 : 1);
+  // Direct end labels (up to four lines), kept only if they do not collide.
   const ends = series
     .map((sr) => ({ sr, last: sr.points[sr.points.length - 1] }))
     .filter((e): e is { sr: ProfileSeries; last: Pt } => !!e.last)
@@ -61,18 +78,36 @@ function profileGeometry(series: ProfileSeries[], pts: Pt[], w: number): Profile
     .x((p) => x(p.depth))
     .y0((p) => y(p.mean - (p.sem ?? 0)))
     .y1((p) => y(p.mean + (p.sem ?? 0)));
-  return { x, y, right, yTicks, yDecimals, ends, labelsFit, path, band };
+  return { x, y, right, yTicks, yDecimals, ends, labelsFit, path, band, format };
 }
 
-/** Group mean ± SEM against depth, one line per condition, with a crosshair read-out. */
-export function ProfileChart({ series, measure }: { series: ProfileSeries[]; measure: ProfileMeasure }) {
+interface ProfileChartProps {
+  series: ProfileSeries[];
+  /** The vertical axis's title. */
+  axis: string;
+  /** Replaces the one-entry-per-line legend (e.g. one per condition). */
+  legend?: LegendItem[];
+  /** The horizontal axis (default: depth below the surface). */
+  x?: XAxis;
+  /** How the values read ("percent" for shares). */
+  format?: ValueFormat;
+}
+
+/** A value on the vertical axis in words, in the chart's format. */
+const readValue = (v: number, format: ValueFormat) => (format === "percent" ? fmtPercent(v) : fmtNumber(v));
+
+/**
+ * Lines against depth, or another ordered axis (a condition's mean ± SEM, or one stack
+ * each), with a crosshair read-out.
+ */
+export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, format = "number" }: ProfileChartProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [depth, setDepth] = useState<number | null>(null);
   const w = Math.max(width, 320);
   const pts = series.flatMap((sr) => sr.points);
-  if (pts.length === 0) return <p className={s.noData}>The depth profiles have no values to draw.</p>;
+  if (pts.length === 0) return <p className={s.noData}>The profiles have no values to draw.</p>;
 
-  const geo = profileGeometry(series, pts, w);
+  const geo = profileGeometry(series, pts, w, format);
   const { x, right } = geo;
   const onMove = (e: PointerEvent<SVGRectElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -80,18 +115,17 @@ export function ProfileChart({ series, measure }: { series: ProfileSeries[]; mea
   };
   const read = depth === null ? [] : nearestPoints(series, depth);
   const at = read.find((r) => r.point)?.point?.depth ?? null;
+  const banded = pts.some((p) => p.sem !== null);
 
   return (
-    <div className={s.profile}>
-      <ProfileLegend series={series} />
+    <div className={s.profile} data-chart="">
+      <div className={s.head}>
+        <ProfileLegend items={legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n }))} banded={banded} />
+        <ChartActions title={`${axis} against ${xAxis.noun}`} />
+      </div>
       <div ref={ref} className={s.plot}>
-        <svg
-          width={w}
-          height={H}
-          role="img"
-          aria-label={`${MEASURE[measure].axis} against depth for ${series.map((sr) => sr.name).join(", ")}`}
-        >
-          <ProfileAxes geo={geo} w={w} measure={measure} />
+        <svg width={w} height={H} role="img" aria-label={`${axis} against ${xAxis.noun} for ${series.map((sr) => sr.name).join(", ")}`}>
+          <ProfileAxes geo={geo} w={w} axis={axis} xAxis={xAxis} />
           <ProfileLines series={series} geo={geo} />
           {at !== null && <ProfileCrosshair geo={geo} at={at} read={read} />}
           <rect
@@ -104,66 +138,86 @@ export function ProfileChart({ series, measure }: { series: ProfileSeries[]; mea
             onPointerLeave={() => setDepth(null)}
           />
         </svg>
-        {at !== null && <ProfileTooltip left={x(at)} at={at} read={read} />}
+        {at !== null && <ProfileTooltip left={x(at)} heading={xAxis.read(at)} read={read} format={format} />}
       </div>
     </div>
   );
 }
 
-function ProfileLegend({ series }: { series: ProfileSeries[] }) {
+/** A legend key: the line's pattern in its colour when it has one, else a colour square; series −1 is a neutral (pattern-only) key. */
+function LegendKey({ series, dash }: { series: number; dash?: string }) {
+  const color = series < 0 ? "var(--text-2)" : seriesVar(series);
+  if (dash === undefined) return <span className={s.key} style={{ background: color }} aria-hidden="true" />;
   return (
-    <ul className={s.legend} aria-label="Conditions">
-      {series.map((sr) => (
-        <li key={sr.name}>
-          <span className={s.key} style={{ background: seriesVar(sr.series) }} aria-hidden="true" />
-          {sr.name}
-          <span className={s.legendN}>n = {sr.n}</span>
+    <svg width={22} height={10} aria-hidden="true">
+      <line x1={1} x2={21} y1={5} y2={5} className={s.line} style={{ stroke: color }} strokeDasharray={dash} />
+    </svg>
+  );
+}
+
+function ProfileLegend({ items, banded }: { items: LegendItem[]; banded: boolean }) {
+  return (
+    <ul className={s.legend} aria-label="Legend">
+      {items.map((it) => (
+        <li key={it.name}>
+          <LegendKey series={it.series} dash={it.dash} />
+          {it.name}
+          {it.n !== undefined && <span className={s.legendN}>n = {it.n}</span>}
         </li>
       ))}
-      <li className={s.legendNote}>Shaded: ± SEM</li>
+      {banded && <li className={s.legendNote}>Shaded: ± SEM</li>}
     </ul>
   );
 }
 
 /** Gridlines, tick labels, the x axis line and both axis titles. */
-function ProfileAxes({ geo, w, measure }: { geo: ProfileGeometry; w: number; measure: ProfileMeasure }) {
-  const { x, y, right, yTicks, yDecimals } = geo;
+function ProfileAxes({ geo, w, axis, xAxis }: { geo: ProfileGeometry; w: number; axis: string; xAxis: XAxis }) {
+  const { x, y, right, yTicks, yDecimals, format } = geo;
   return (
     <>
       {yTicks.map((t) => (
         <g key={`y${t}`}>
           <line className={s.grid} x1={M.left} x2={w - right} y1={y(t)} y2={y(t)} />
           <text className={s.tick} x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end">
-            {formatTick(t, "number", yDecimals)}
+            {formatTick(t, format, yDecimals)}
           </text>
         </g>
       ))}
-      {x.ticks(6).map((t) => (
+      {(xAxis.ticks ?? x.ticks(6)).map((t) => (
         <text key={`x${t}`} className={s.tick} x={x(t)} y={H - M.bottom + 16} textAnchor="middle">
           {fmtNumber(t)}
         </text>
       ))}
       <line className={s.axis} x1={M.left} x2={w - right} y1={H - M.bottom} y2={H - M.bottom} />
       <text className={s.axisLabel} x={(M.left + w - right) / 2} y={H - 6} textAnchor="middle">
-        Depth below the surface (µm)
+        {xAxis.title}
       </text>
       <text className={s.axisLabel} transform={`translate(14 ${(M.top + H - M.bottom) / 2}) rotate(-90)`} textAnchor="middle">
-        {MEASURE[measure].axis}
+        {axis}
       </text>
     </>
   );
 }
 
-/** The ± SEM bands, the mean lines, and the end labels when they fit. */
+/** The ± SEM bands, the lines, and the end labels when they fit. */
 function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGeometry }) {
   const { x, ends, labelsFit, path, band } = geo;
   return (
     <>
+      {series.map(
+        (sr) =>
+          sr.points.some((p) => p.sem !== null) && (
+            <path key={`b-${sr.name}`} d={band(sr.points) ?? ""} className={s.band} style={{ fill: seriesVar(sr.series) }} />
+          ),
+      )}
       {series.map((sr) => (
-        <path key={`b-${sr.name}`} d={band(sr.points) ?? ""} className={s.band} style={{ fill: seriesVar(sr.series) }} />
-      ))}
-      {series.map((sr) => (
-        <path key={`l-${sr.name}`} d={path(sr.points) ?? ""} className={s.line} style={{ stroke: seriesVar(sr.series) }} />
+        <path
+          key={`l-${sr.name}`}
+          d={path(sr.points) ?? ""}
+          className={s.line}
+          style={{ stroke: seriesVar(sr.series) }}
+          strokeDasharray={sr.dash || undefined}
+        />
       ))}
       {labelsFit &&
         ends.map((e) => (
@@ -193,10 +247,10 @@ function ProfileCrosshair({ geo, at, read }: { geo: ProfileGeometry; at: number;
   );
 }
 
-function ProfileTooltip({ left, at, read }: { left: number; at: number; read: Reading }) {
+function ProfileTooltip({ left, heading, read, format }: { left: number; heading: string; read: Reading; format: ValueFormat }) {
   return (
     <div className={s.tooltip} style={{ left, top: M.top + 8 }} role="presentation">
-      <strong>{fmtNumber(at)} µm deep</strong>
+      <strong>{heading}</strong>
       {read.map(
         (r) =>
           r.point && (
@@ -204,8 +258,8 @@ function ProfileTooltip({ left, at, read }: { left: number; at: number; read: Re
               <span className={s.key} style={{ background: seriesVar(r.series) }} />
               <span className={s.tipName}>{r.name}</span>
               <span className={s.tipValue}>
-                {fmtNumber(r.point.mean)}
-                {r.point.sem !== null ? ` ± ${fmtNumber(r.point.sem)}` : ""}
+                {readValue(r.point.mean, format)}
+                {r.point.sem !== null ? ` ± ${readValue(r.point.sem, format)}` : ""}
               </span>
             </span>
           ),

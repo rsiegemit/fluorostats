@@ -4,19 +4,19 @@
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { asFinite } from "@/lib/format";
-import { metricInfo, type MetricInfo, type ValueFormat } from "@/lib/metrics";
+import { columnMetric, metricInfo, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 
 export type { SummarySpec, ValueFormat };
 
 /** One charted column, in the metric dictionary's words. */
-export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format" | "help"> {
+export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format" | "help" | "circular"> {
   column: string;
 }
 
 export const summarySpec = (tool: AnalysisId): SummarySpec => ANALYSES[tool].summary;
 
-const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help });
+const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help, circular: info.circular });
 
 /** The Summary's metrics present in a run's per-sample table; a per-window metric once per window found. */
 export function metricsFor(tool: AnalysisId, columns: readonly string[]): MetricSpec[] {
@@ -24,6 +24,27 @@ export function metricsFor(tool: AnalysisId, columns: readonly string[]): Metric
     const info = metricInfo(column, tool);
     if (!info.perWindow) return columns.includes(column) ? [spec(column, info)] : [];
     return columns.filter((c) => c.startsWith(`${column}_`)).map((c) => spec(c, info, `${info.label}, ${windowTitle(c.slice(column.length + 1))}`));
+  });
+}
+
+/** One per-sample column in the dictionary's words (a per-window column names its window). */
+export function columnSpec(tool: AnalysisId | null, column: string): MetricSpec {
+  const { info, window } = columnMetric(column, tool);
+  return spec(column, info, window ? `${info.label}, ${windowTitle(window)}` : info.label);
+}
+
+/**
+ * Every measure a per-sample table holds, in table order: the columns with a number in
+ * some row, less the condition, sample and role columns and the dictionary's
+ * bookkeeping columns (calibration, yes/no flags).
+ */
+export function chartableMetrics(tool: AnalysisId, table: Table): MetricSpec[] {
+  const { groupColumn, labelColumn } = ANALYSES[tool].summary;
+  return table.columns.flatMap((column, i) => {
+    if (column === groupColumn || column === labelColumn || column === "role") return [];
+    if (!table.rows.some((r) => asFinite(r[i]) !== null)) return [];
+    if (columnMetric(column, tool).info.bookkeeping) return [];
+    return [columnSpec(tool, column)];
   });
 }
 
@@ -145,6 +166,13 @@ export function jitter(ys: readonly number[], radius: number, maxOffset: number)
   });
 }
 
+/** The mean of some values and its standard error (null with fewer than two values). */
+export function meanSem(values: readonly number[]): { mean: number; sem: number | null } {
+  const mean = values.reduce((a, v) => a + v, 0) / values.length;
+  const sd = values.length > 1 ? Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / (values.length - 1)) : null;
+  return { mean, sem: sd === null ? null : sd / Math.sqrt(values.length) };
+}
+
 /** The fewest primary samples any condition has (drives the small-n caveat). */
 export const smallestN = (groups: readonly StripGroup[]) =>
   groups.length ? Math.min(...groups.map((g) => g.nPrimary)) : 0;
@@ -158,15 +186,31 @@ export interface ProfileSeries {
   series: number;
   n: number;
   points: { depth: number; mean: number; sem: number | null }[];
+  /** SVG stroke-dasharray: a second cue beside colour (condition of a stack's curve, or compartment). */
+  dash?: string;
 }
 
-/** group_depth_summary.csv as one mean ± SEM series per condition. */
-export function profileSeries(table: Table, measure: ProfileMeasure, order: readonly string[] = []): ProfileSeries[] {
+/** Line patterns that tell series apart without colour, by index (solid first). */
+export const DASHES = ["", "7 4", "2 3", "9 3 2 3"] as const;
+export const dashFor = (i: number) => DASHES[i % DASHES.length]!;
+
+/** The y-axis title of each depth-profile measure. */
+export const PROFILE_AXES: Record<ProfileMeasure, string> = {
+  normalized: "Intensity relative to the surface",
+  bg_subtracted: "Background-subtracted intensity",
+};
+
+/**
+ * A per-depth group table as one mean ± SEM series per condition: `<measure>_mean` and
+ * `_sem` against depth_um (group_depth_summary.csv, viability_depth_group.csv), each
+ * condition's n from n_primary_stacks or n_stacks.
+ */
+export function profileSeries(table: Table, measure: string, order: readonly string[] = []): ProfileSeries[] {
   const gi = col(table, "group");
   const di = col(table, "depth_um");
   const mi = col(table, `${measure}_mean`);
   const si = col(table, `${measure}_sem`);
-  const ni = col(table, "n_primary_stacks");
+  const ni = Math.max(col(table, "n_primary_stacks"), col(table, "n_stacks"));
   if (gi < 0 || di < 0 || mi < 0) return [];
   const names = groupOrder(
     table.rows.map((r) => String(r[gi] ?? "")),
@@ -210,22 +254,26 @@ export interface Contrast {
   reason: string;
 }
 
-/** contrasts.csv rows (header-only files give none). */
+/**
+ * The tests between conditions (header-only files give none): contrasts.csv rows, or
+ * the quant commands' plots/pvalues.csv, which names the same facts condition_a/b,
+ * p_value and q_value and has no window.
+ */
 export function parseContrasts(table: Table): Contrast[] {
-  const at = (r: Scalar[], name: string) => {
-    const i = col(table, name);
+  const at = (r: Scalar[], ...names: string[]) => {
+    const i = names.map((n) => col(table, n)).find((k) => k >= 0) ?? -1;
     return i < 0 ? null : (r[i] ?? null);
   };
   const str = (v: Scalar | null) => (v === null ? "" : String(v));
   return table.rows.map((r) => ({
     metric: str(at(r, "metric")),
     window: str(at(r, "window")),
-    a: str(at(r, "group_a")),
-    b: str(at(r, "group_b")),
+    a: str(at(r, "group_a", "condition_a")),
+    b: str(at(r, "group_b", "condition_b")),
     nA: asFinite(at(r, "n_a") ?? undefined),
     nB: asFinite(at(r, "n_b") ?? undefined),
-    p: asFinite(at(r, "p") ?? undefined),
-    q: asFinite(at(r, "q") ?? undefined),
+    p: asFinite(at(r, "p", "p_value") ?? undefined),
+    q: asFinite(at(r, "q", "q_value") ?? undefined),
     delta: asFinite(at(r, "cliffs_delta") ?? undefined),
     test: str(at(r, "test")),
     correction: str(at(r, "correction")),
@@ -233,13 +281,35 @@ export function parseContrasts(table: Table): Contrast[] {
   }));
 }
 
+export interface Failure {
+  file: string;
+  condition: string;
+  error: string;
+}
+
+/** failures.csv: the files a run could not measure, and why. */
+export function parseFailures(table: Table): Failure[] {
+  const [fi, ci, ei] = ["file", "condition", "error"].map((n) => col(table, n));
+  const at = (r: Scalar[], i: number) => (i < 0 || r[i] === null || r[i] === undefined ? "" : String(r[i]));
+  return table.rows.map((r) => ({ file: at(r, fi!), condition: at(r, ci!), error: at(r, ei!) }));
+}
+
+/** Where |δ| turns small, medium and large (Romano et al. 2006). */
+export const DELTA_THRESHOLDS = [0.147, 0.33, 0.474] as const;
+export type DeltaSize = "negligible" | "small" | "medium" | "large";
+
+/** The size of a Cliff's δ in words, by its absolute value. */
+export function deltaSize(delta: number): DeltaSize {
+  const m = Math.abs(delta);
+  const [small, medium, large] = DELTA_THRESHOLDS;
+  return m < small ? "negligible" : m < medium ? "small" : m < large ? "medium" : "large";
+}
+
 /** Cliff's δ in words (Romano et al. thresholds), naming the condition that tends higher. */
 export function deltaWords(delta: number | null, a: string, b: string): string {
   if (delta === null) return "not computed";
-  const m = Math.abs(delta);
-  if (m < 0.147) return "no clear tendency";
-  const size = m < 0.33 ? "small" : m < 0.474 ? "medium" : "large";
-  return `${delta > 0 ? a : b} tends higher (${size})`;
+  const size = deltaSize(delta);
+  return size === "negligible" ? "no clear tendency" : `${delta > 0 ? a : b} tends higher (${size})`;
 }
 
 const choose = (n: number, k: number) => {

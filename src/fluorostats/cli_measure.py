@@ -3,7 +3,11 @@
 `measure_volume` (quant3d) and `measure_image` (quant2d) load a file, segment the
 measured channel with the command's options and return its row; `quantify_files`
 runs one of them over the input files, tagging each row with its condition and
-replicate. The commands themselves (options, output folder, reports) are in `cli`.
+replicate. `counted_objects` is the optional object count (--count-objects, whose
+two options `object_options` defines beside it) with the per-object analyses of
+`cli_objects`; the whole-field ones are `cli_field`'s. `workers_option` is the
+``--workers`` every analysis command shares. The commands themselves (options,
+output folder, reports) are in `cli`.
 """
 
 from __future__ import annotations
@@ -11,43 +15,77 @@ from __future__ import annotations
 import click
 import numpy as np
 
-from . import cli_paths
+from . import cli_field, cli_objects, cli_paths, parallel
 from . import io as iq_io
-from . import metrics_2d, metrics_3d, preprocess, qc, segment, skeleton, spatial
+from . import metrics_2d, metrics_3d, objects, preprocess, qc, report, segment, skeleton, spatial
 
 
-def quantify_files(files, condition_from, label, measure) -> tuple[list[dict], list[dict]]:
+def _workers(ctx, param, value: str) -> int | str:
+    """``--workers``: ``"auto"`` or a positive integer."""
+    if value == parallel.AUTO:
+        return value
+    if value.isdigit() and int(value) >= 1:
+        return int(value)
+    raise click.BadParameter(f"must be a positive integer or {parallel.AUTO!r}, got {value!r}")
+
+
+# Every analysis command takes the same --workers (resolved by parallel.resolve_workers).
+workers_option = click.option(
+    "--workers",
+    default=parallel.AUTO,
+    show_default=True,
+    callback=_workers,
+    help="Stacks analysed at once, each in its own process: a number, or auto (the CPU "
+    "count, the number of stacks and the memory decide); 1 = one after another. "
+    "Results do not depend on it",
+)
+
+
+def quantify_files(
+    files, condition_from, label, measure, workers: int = 1
+) -> tuple[list[dict], list[dict]]:
     """Run ``measure(path) -> dict`` over files, tagging condition + replicate.
 
-    Returns ``(rows, failures)``. A file that cannot be loaded or measured does not
-    stop the batch: it becomes a failure ``{"file", "condition", "error"}`` (the
-    exception's type and message) and takes no replicate number.
+    Returns ``(rows, failures)``, in file order. A file that cannot be loaded or
+    measured does not stop the batch: it becomes a failure ``{"file", "condition",
+    "error"}`` (the exception's type and message) and takes no replicate number.
+    ``workers`` files are measured at once (`parallel.map_stacks`; ``measure`` must
+    then be picklable, e.g. a `functools.partial` of a module-level function).
     """
     rows: list[dict] = []
     failures: list[dict] = []
     rep_counter = _ReplicateCounter()
-    with click.progressbar(files, label=label) as bar:
-        for fpath in bar:
-            condition = cli_paths.get_condition(fpath, condition_from)
-            try:
-                metrics = measure(fpath)
-            # exception ERR-1: one unreadable file must not abort the batch; every
-            # failure is named on the console and in failures.csv, and the command
-            # exits 1 (cli._finish).
-            except Exception as e:
-                error = f"{type(e).__name__}: {e}"
-                failures.append({"file": fpath.name, "condition": condition, "error": error})
-                continue
-            replicate = rep_counter.next(condition)
-            rows.append(
-                {"file": fpath.name, "condition": condition, "replicate": replicate, **metrics}
-            )
+    with click.progressbar(length=len(files), label=label) as bar:
+        results = parallel.map_stacks(
+            measure_or_error, [(measure, f) for f in files], workers, lambda i: bar.update(1)
+        )
+    for fpath, (metrics, error) in zip(files, results):
+        condition = cli_paths.get_condition(fpath, condition_from)
+        if error is not None:
+            failures.append({"file": fpath.name, "condition": condition, "error": error})
+            continue
+        replicate = rep_counter.next(condition)
+        rows.append({"file": fpath.name, "condition": condition, "replicate": replicate, **metrics})
     return rows, failures
 
 
-def _segment(img, *, sigma, bg_radius, threshold, threshold_scale, min_size, opening="ball"):
-    """The CLI's options mapped onto `segment.segment_channel` (quant2d has no
-    --opening: its 2D opening is disk(1) for every choice but "none")."""
+def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
+    """``(measure(fpath), None)``, or ``(None, "<type>: <message>")`` when it raises."""
+    try:
+        return measure(fpath), None
+    # exception ERR-1: one unreadable file must not abort the batch; every
+    # failure is named on the console and in failures.csv, and the command
+    # exits 1 (cli._finish).
+    except Exception as e:
+        return None, f"{type(e).__name__}: {e}"
+
+
+def segment_with_options(
+    img, *, sigma, bg_radius, threshold, threshold_scale, min_size, opening="ball"
+):
+    """The CLI's options mapped onto `segment.segment_channel`: the segmentation
+    quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
+    disk(1) for every choice but "none")."""
     return segment.segment_channel(
         img,
         method=threshold,
@@ -60,9 +98,27 @@ def _segment(img, *, sigma, bg_radius, threshold, threshold_scale, min_size, ope
 
 
 def measure_volume(
-    fpath, *, ch_override, no_skeleton, prune, min_branch_length, overlay_dir, input_root, **seg
+    fpath,
+    *,
+    ch_override,
+    no_skeleton,
+    prune,
+    min_branch_length,
+    overlay_dir,
+    input_root,
+    count_objects=False,
+    split_min_distance_um=0.0,
+    analyses=None,
+    tile_grid=(5, 5),
+    tile_reducer="mean",
+    densities=False,
+    **seg,
 ) -> dict:
-    """quant3d's per-file metrics (volume fraction, connectivity, skeleton, coverage)."""
+    """quant3d's per-file metrics (volume fraction, connectivity, skeleton, coverage;
+    with ``count_objects``, `counted_objects`'s too; ``analyses``: the opt-in
+    `cli_objects` and `cli_field` options; ``tile_grid``, ``tile_reducer`` and
+    ``densities`` as in `measure_loaded_volume`)."""
+    analyses = analyses or {}
     arr, meta = iq_io.load_volume(fpath)
     metrics, vol, mask = measure_loaded_volume(
         arr,
@@ -71,22 +127,43 @@ def measure_volume(
         no_skeleton=no_skeleton,
         prune=prune,
         min_branch_length=min_branch_length,
+        tile_grid=tile_grid,
+        tile_reducer=tile_reducer,
+        densities=densities,
         **seg,
     )
     if overlay_dir is not None:
         qc.overlay_3d(vol, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
-    return metrics
+    counted = (
+        counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses)
+        if count_objects
+        else {}
+    )
+    return {**metrics, **counted, **cli_field.field_metrics(vol, mask, meta, analyses)}
 
 
 def measure_loaded_volume(
-    arr, meta, *, ch_override, no_skeleton, prune, min_branch_length, **seg
+    arr,
+    meta,
+    *,
+    ch_override,
+    no_skeleton,
+    prune,
+    min_branch_length,
+    tile_grid=(5, 5),
+    tile_reducer="mean",
+    densities=False,
+    **seg,
 ) -> tuple[dict, np.ndarray, np.ndarray]:
     """quant3d's metrics for an already-loaded (C, Z, Y, X) volume, plus the
     preprocessed channel and its mask: the code path both ``quant3d`` and the GUI
-    preview run, so a preview is exactly what the run measures."""
+    preview run, so a preview is exactly what the run measures. Coverage uniformity
+    uses ``tile_grid`` tiles reduced by ``tile_reducer``
+    (`spatial.coverage_heterogeneity`); ``densities`` appends
+    `metrics_3d.normalise_skeleton_metrics`'s densities over the imaged volume."""
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-    vol, mask = _segment(arr[ch], **seg)
+    vol, mask = segment_with_options(arr[ch], **seg)
 
     # --no-skeleton: same keys as skeleton_metrics() so the CSV keeps its shape, but
     # NaN (not measured) rather than 0 (measured, nothing there), so skipped
@@ -104,22 +181,46 @@ def measure_loaded_volume(
         "volume_fraction": metrics_3d.volume_fraction(mask),
         **metrics_3d.connectivity_metrics(mask),
         **skel,
-        **spatial.coverage_heterogeneity(mask),
+        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer),
     }
+    if densities:
+        metrics = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, voxel_size)
     return metrics, vol, mask
 
 
-def measure_image(fpath, *, ch_override, auto_crop, overlay_dir, input_root, **seg) -> dict:
-    """quant2d's per-file metrics (area fraction, clusters, coverage uniformity)."""
+def measure_image(
+    fpath,
+    *,
+    ch_override,
+    auto_crop,
+    overlay_dir,
+    input_root,
+    count_objects=False,
+    split_min_distance_um=0.0,
+    analyses=None,
+    tile_grid=(5, 5),
+    tile_reducer="mean",
+    **seg,
+) -> dict:
+    """quant2d's per-file metrics (area fraction, clusters, coverage uniformity over
+    ``tile_grid`` tiles reduced by ``tile_reducer``; with ``count_objects``,
+    `counted_objects`'s too; ``analyses``: the opt-in `cli_objects` and `cli_field`
+    options)."""
+    analyses = analyses or {}
     arr, meta = iq_io.load_image(fpath)
     crop_box = ""
     if auto_crop:  # crop microscope borders before channel selection
         arr, (y0, y1, x0, x1) = preprocess.auto_crop(arr)
         crop_box = f"[{y0}:{y1}, {x0}:{x1}]"
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-    img, mask = _segment(arr[ch], **seg)
+    img, mask = segment_with_options(arr[ch], **seg)
     if overlay_dir is not None:
         qc.overlay_2d(img, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
+    counted = (
+        counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses)
+        if count_objects
+        else {}
+    )
     return {
         "shape": str(arr.shape),
         "voxel_size_um": str(meta["voxel_size_um"]),
@@ -127,7 +228,92 @@ def measure_image(fpath, *, ch_override, auto_crop, overlay_dir, input_root, **s
         "auto_crop_box": crop_box,
         "channel_used": _channel_label(ch, meta["channel_names"]),
         **metrics_2d.coverage_metrics(mask, voxel_size_um=meta["voxel_size_um"]),
-        **spatial.coverage_heterogeneity(mask),
+        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer),
+        **counted,
+        **cli_field.field_metrics(img, mask, meta, analyses),
+    }
+
+
+def object_options(f):
+    """quant2d and quant3d's --count-objects and --split-min-distance-um."""
+    f = click.option(
+        "--split-min-distance-um",
+        type=click.FloatRange(min=0),
+        default=0.0,
+        show_default=True,
+        help="Split touching objects (e.g. nuclei) by a distance-transform watershed before "
+        "counting: about the smallest object radius, in µm; 0 = no splitting; implies "
+        "--count-objects (CHANGES THE COUNTS)",
+    )(f)
+    return click.option(
+        "--count-objects",
+        is_flag=True,
+        help="Count the segmented objects (e.g. nuclei): per_file.csv gains n_objects, their "
+        "density and median equivalent diameter, and objects.csv lists every object's "
+        "diameter (CAN AFFECT RESULTS: the counts depend on the segmentation)",
+    )(f)
+
+
+def counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses) -> dict:
+    """The object count (`object_metrics`) of ``mask``'s objects (`object_labels`),
+    with the per-object analyses ``analyses`` asks for (`cli_objects`): for
+    --associate-channel, that channel of ``arr`` segmented with ``seg`` as the
+    measured one."""
+    labels, n = object_labels(
+        mask,
+        meta,
+        split_min_distance_um,
+        seg["min_size"],
+        analyses.get("exclude_border_objects", False),
+    )
+    assoc = analyses.get("associate_channel")
+    if assoc is not None:
+        c = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], assoc)
+        assoc = segment_with_options(arr[c], **seg)[1]
+    return {
+        **object_metrics(mask, meta, labels, n),
+        **cli_objects.object_analyses(labels, meta, assoc, analyses),
+    }
+
+
+def object_labels(
+    mask, meta, split_min_distance_um, min_size, exclude_border=False
+) -> tuple[np.ndarray, int]:
+    """The quant commands' objects: the mask's connected components
+    (`objects.label_3d`), touching ones split first by `objects.watershed_split` when
+    ``split_min_distance_um`` > 0 (in µm: the voxel size is its sampling; fragments
+    below ``min_size`` dropped), and with ``exclude_border`` those touching a border
+    left out (`objects.clear_border_labels`). Returns ``(labels, n)``."""
+    vs = tuple(float(v) for v in meta["voxel_size_um"])
+    if split_min_distance_um > 0:
+        labels, n = objects.watershed_split(
+            mask, min_size=min_size, min_distance=split_min_distance_um, sampling=vs
+        )
+    else:
+        labels, n = objects.label_3d(mask)
+    if exclude_border:
+        labels, n = objects.clear_border_labels(labels)
+    return labels, n
+
+
+def object_metrics(mask, meta, labels, n) -> dict:
+    """The quant commands' object count (--count-objects) of ``mask``'s ``n``
+    objects ``labels`` (`object_labels`): their number, density over the field (per
+    mm² for a 2D mask, mm³ for 3D) and median equivalent diameter
+    (`objects.equivalent_diameters_um`), plus every object's diameter under
+    `report.OBJECT_DIAMETERS` for objects.csv."""
+    vs = tuple(float(v) for v in meta["voxel_size_um"])
+    diameters = objects.equivalent_diameters_um(labels, vs)
+    if mask.ndim == 3:
+        zyx = (vs[0], vs[1], vs[2])
+        density = {"object_density_per_mm3": metrics_3d.density_per_mm3(n, mask.shape, zyx)}
+    else:
+        density = {"object_density_per_mm2": metrics_3d.density_per_mm2(n, mask.shape, vs)}
+    return {
+        "n_objects": n,
+        **density,
+        "median_eq_diameter_um": float(np.median(diameters)) if n else float("nan"),
+        report.OBJECT_DIAMETERS: diameters,
     }
 
 

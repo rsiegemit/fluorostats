@@ -55,9 +55,44 @@ def test_contrasts_are_the_library_tests_with_bh_across_windows():
     assert all(c["test"] == "Mann-Whitney U, two-sided" for c in tests)
 
 
-def test_no_contrasts_without_exactly_two_groups():
-    three = ROWS + [_row("c", 0, 7.0, 3.0)]
-    assert depth_contrasts.contrasts(three, WINDOWS) == []
+def test_no_contrasts_with_one_group():
+    assert depth_contrasts.contrasts([r for r in ROWS if r["group"] == "a"], WINDOWS) == []
+
+
+def test_three_groups_give_every_pair_with_bh_across_the_window_pair_grid():
+    three = ROWS + [_row("c", i, v, 20.0 + i) for i, v in enumerate((7.0, 8.0, 9.0))]
+    tests = depth_contrasts.contrasts(three, WINDOWS)
+    pairs = [("a", "b"), ("a", "c"), ("b", "c")]
+    assert [(c["metric"], c["window"], c["group_a"], c["group_b"]) for c in tests] == [
+        ("auc_normalized", w, a, b) for w in ("0_10um", "full") for a, b in pairs
+    ] + [("lambda_um", "", a, b) for a, b in pairs]
+    auc = {"a": [0.5, 1.0, 2.0, 3.0], "b": [4.0, 5.0, 6.0], "c": [7.0, 8.0, 9.0]}
+    for c in tests[:3]:  # the direct library calls
+        ref = stats.mann_whitney(auc[c["group_a"]], auc[c["group_b"]])
+        assert (c["U"], c["p"], c["cliffs_delta"]) == (ref["u"], ref["p"], ref["cliffs_delta"])
+    assert [c["q"] for c in tests[:6]] == list(stats.bh_fdr([c["p"] for c in tests[:6]]))
+    assert {c["correction"] for c in tests[:6]} == {
+        "Benjamini-Hochberg FDR across 6 window x group-pair tests"
+    }
+    lam = tests[6:]
+    lam_vals = {"a": [5.0, 6.0, 7.0], "b": [9.0, 10.0, 11.0], "c": [20.0, 21.0, 22.0]}
+    for c in lam:
+        ref = stats.mann_whitney(lam_vals[c["group_a"]], lam_vals[c["group_b"]])
+        assert (c["U"], c["p"]) == (ref["u"], ref["p"])
+    assert [c["q"] for c in lam] == list(stats.bh_fdr([c["p"] for c in lam]))
+    assert {c["correction"] for c in lam} == {"Benjamini-Hochberg FDR across 3 group pairs"}
+
+
+def test_three_group_summary_prints_every_pair(capsys):
+    three = ROWS + [_row("c", i, v, 20.0 + i) for i, v in enumerate((7.0, 8.0, 9.0))]
+    tests = depth_contrasts.contrasts(three, WINDOWS)
+    depth_contrasts.print_auc_summary(three, WINDOWS, True, tests)
+    depth_contrasts.print_lambda_summary(three, True, tests)
+    text = capsys.readouterr().out
+    assert text.count("Mann-Whitney a vs c:") == 2 and text.count("Mann-Whitney b vs c:") == 2
+    assert "across 6 window x group-pair tests" in text
+    assert text.count("Mann-Whitney on λ,") == 3 and text.count("Welch") == 9
+    assert "skipped" not in text
 
 
 def test_write_contrasts_csv_formats_floats_and_keeps_text(tmp_path):
@@ -86,13 +121,13 @@ def test_printed_summary_is_the_contrasts_rows(capsys):
     assert "[a/primary] a9: λ=  50.00 µm  R²=0.9900  [fit_ok=False]" in text
 
 
-@pytest.mark.parametrize("n_groups,which", [(1, ""), (3, "s")])
+@pytest.mark.parametrize("n_groups,which", [(0, "s"), (1, "")])
 def test_summary_says_why_contrasts_are_skipped(capsys, n_groups, which):
     rows = [_row(g, 0, 1.0, 5.0) for g in "abc"[:n_groups]]
     depth_contrasts.print_auc_summary(rows, WINDOWS[:1], False, [])
     depth_contrasts.print_lambda_summary(rows, False, [])
     text = capsys.readouterr().out
-    assert f"contrasts skipped: {n_groups} group{which}; a two-group" in text
+    assert f"contrasts skipped: {n_groups} group{which}; a contrast needs at least 2" in text
     assert f"contrasts skipped: {n_groups} group{which} with an accepted λ fit" in text
 
 
@@ -163,3 +198,27 @@ def test_metric_contrasts_drop_nan_and_skip_a_metric_with_an_empty_group():
     assert (c["metric"], c["window"], c["n_a"], c["n_b"]) == ("m", "", 2, 2)
     assert c["correction"] == "Benjamini-Hochberg FDR across 1 metrics"
     assert depth_contrasts.metric_contrasts(rows, ["a"], ["m"]) == []
+
+
+def test_metric_contrasts_of_three_groups_test_every_pair_with_bh_across_the_grid():
+    vals = {"a": (1.0, 2.0, 3.0), "b": (4.0, 5.0, 6.0), "c": (7.0, 8.0, np.nan)}
+    rows = [{"group": g, "m": v, "n": -v, "e": 1.0} for g, vs in vals.items() for v in vs]
+    rows += [{"group": "d", "m": np.nan, "n": np.nan, "e": np.nan}]  # d: empty, never paired
+    tests = depth_contrasts.metric_contrasts(rows, ["a", "b", "c", "d"], ["m", "n"])
+    pairs = [("a", "b"), ("a", "c"), ("b", "c")]
+    assert [(c["metric"], c["group_a"], c["group_b"]) for c in tests] == [
+        (mk, a, b) for mk in ("m", "n") for a, b in pairs
+    ]
+    for c in tests:
+        bg = depth_contrasts.by_group(rows, [c["group_a"], c["group_b"]], c["metric"])
+        ref = stats.mann_whitney(*bg.values())
+        assert (c["U"], c["p"], c["cliffs_delta"]) == (ref["u"], ref["p"], ref["cliffs_delta"])
+    assert [c["q"] for c in tests] == list(stats.bh_fdr([c["p"] for c in tests]))
+    assert {c["correction"] for c in tests} == {
+        "Benjamini-Hochberg FDR across 6 metric x group-pair tests"
+    }
+
+
+def test_across_pairs_names_the_family():
+    assert depth_contrasts.across_pairs("metrics", 2) == "metrics"
+    assert depth_contrasts.across_pairs("metrics", 3) == "metric x group-pair tests"

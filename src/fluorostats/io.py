@@ -110,8 +110,7 @@ def load_auto(path: str | Path) -> tuple[np.ndarray, dict]:
         )
         return load_image(path)
     if arr.shape[1] == 1:  # a single plane: (C, 1, Y, X) -> (C, Y, X), no z calibration
-        arr = arr[:, 0, :, :]
-        meta = {**meta, "voxel_size_um": meta["voxel_size_um"][1:]}
+        arr, meta = _single_plane(arr, meta)
         _record_calibration(meta, "yx", path)
     else:
         _record_calibration(meta, "zyx", path)
@@ -150,20 +149,34 @@ def _read_volume(path: Path) -> tuple[np.ndarray, dict]:
 
 
 def load_image(path: str | Path) -> tuple[np.ndarray, dict]:
-    """Load a 2D image. Returns (array[C,Y,X], metadata)."""
+    """Load a 2D image. Returns (array[C,Y,X], metadata).
+
+    A format read only as a volume (.oib, .oif, .czi, .nd2, .lif) is read with its
+    volume reader and must hold a single z plane; a stack of several planes is
+    refused (ValueError) rather than projected or cut to one plane.
+    """
     path = Path(path)
     suffix = path.suffix.lower()
 
     fmt = FORMATS.get(suffix)
     loader = _load_standard_image if fmt is None else fmt.image
-    if loader is None:
-        raise ValueError(
-            f"{path.name}: {cast(Format, fmt).description} files are read as volumes; use "
-            "load_volume or load_auto (quant3d) for this format."
-        )
-    arr, meta = loader(path)
+    if loader is None:  # a format read only as a volume
+        arr, meta = cast(Callable, cast(Format, fmt).volume)(path)
+        if arr.shape[1] != 1:
+            raise ValueError(
+                f"{path.name} is a z-stack of {arr.shape[1]} planes, not a 2D image; "
+                "measure it with quant3d (load_volume), or export one plane."
+            )
+        arr, meta = _single_plane(arr, meta)
+    else:
+        arr, meta = loader(path)
     _record_calibration(meta, "yx", path)
     return arr, meta
+
+
+def _single_plane(arr: np.ndarray, meta: dict) -> tuple[np.ndarray, dict]:
+    """A one-plane (C, 1, Y, X) volume as a (C, Y, X) image, its z size dropped."""
+    return arr[:, 0, :, :], {**meta, "voxel_size_um": meta["voxel_size_um"][1:]}
 
 
 def read_voxel_size(path: str | Path) -> tuple[tuple[float, ...], str]:
@@ -266,7 +279,8 @@ class Format:
 
     description: str
     volume: Callable[[Path], tuple[np.ndarray, dict]] | None  # -> (C, Z, Y, X)
-    image: Callable[[Path], tuple[np.ndarray, dict]] | None  # -> (C, Y, X)
+    # -> (C, Y, X); None: `load_image` reads the volume and takes its only plane
+    image: Callable[[Path], tuple[np.ndarray, dict]] | None
     package: str | None = None  # optional vendor reader distribution
     extra: str | None = None  # pyproject extra that installs it
     volume_meta: Callable[[Path], dict] | None = None  # volume meta without pixels
@@ -330,7 +344,7 @@ DIRECTORY_FORMATS: tuple[DirectoryFormat, ...] = (
 )
 
 VOLUME_SUFFIXES = {ext for ext, f in FORMATS.items() if f.volume is not None}
-IMAGE_SUFFIXES = {ext for ext, f in FORMATS.items() if f.image is not None}
-IMAGE_ONLY_SUFFIXES = IMAGE_SUFFIXES - VOLUME_SUFFIXES
+IMAGE_SUFFIXES = set(FORMATS)  # `load_image` reads single-plane files of every format
+IMAGE_ONLY_SUFFIXES = {ext for ext, f in FORMATS.items() if f.volume is None}
 ALL_SUFFIXES = VOLUME_SUFFIXES | IMAGE_SUFFIXES
 OPTIONAL_READERS = tuple(dict.fromkeys(f.package for f in FORMATS.values() if f.package))

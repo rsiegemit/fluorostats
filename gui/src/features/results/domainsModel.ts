@@ -1,0 +1,141 @@
+// Domains runs beyond the per-stack medians: the size of every structure
+// (domains_per_domain.csv) and the intensity inside structures and in the
+// surrounding gel against depth (domains_depth_partition.csv).
+
+import { scaleLinear } from "d3-scale";
+import type { Scalar, Table } from "@/api/types";
+import { asFinite } from "@/lib/format";
+import { dashFor, groupOrder, meanSem, type ProfileSeries } from "./summaryModel";
+
+const col = (table: Table, name: string) => table.columns.indexOf(name);
+const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
+const isAux = (table: Table, r: Scalar[]) => {
+  const i = col(table, "role");
+  return i >= 0 && r[i] === "aux";
+};
+/** Whether the medians count this structure or object: not in an extra field, not cut by the stack's edge. */
+const counted = (table: Table, r: Scalar[]) => {
+  const ti = col(table, "truncated");
+  return !isAux(table, r) && !(ti >= 0 && text(r[ti]).toLowerCase() === "true");
+};
+
+/** A per-object table with only the rows the medians count (see `counted`). */
+export const countedRows = (table: Table): Table => ({ ...table, rows: table.rows.filter((r) => counted(table, r)) });
+
+export interface SizeGroup {
+  name: string;
+  series: number;
+  /** Diameters of the structures that lie fully inside a primary stack. */
+  values: number[];
+  /** Structures left out: cut by the stack's edge, or in an extra field. */
+  excluded: number;
+}
+
+/**
+ * One value of every structure or object per condition (default: domains' equivalent
+ * diameters), as the per-stack medians count them: those cut by the stack's edge
+ * (`truncated`), in extra fields, or with no value are left out and counted. Every
+ * condition of `order` (the manifest's) is kept, one with none too. `keepAll` keeps
+ * every row with a value (a table charted as it is); a null group column makes one group.
+ */
+export function sizeGroups(
+  table: Table,
+  order: readonly string[] = [],
+  columns: { group: string | null; value: string } = { group: "group", value: "eq_diameter_um" },
+  keepAll = false,
+): SizeGroup[] {
+  const gi = columns.group === null ? -1 : col(table, columns.group);
+  const di = col(table, columns.value);
+  if ((gi < 0 && columns.group !== null) || di < 0) return [];
+  const groupOf = (r: Scalar[]) => (gi < 0 ? "All rows" : text(r[gi]));
+  const names = groupOrder([...(gi < 0 ? [] : order), ...table.rows.map(groupOf)], gi < 0 ? [] : order);
+  return names.map((name, series) => {
+    const rows = table.rows.filter((r) => groupOf(r) === name);
+    const kept = keepAll ? rows : rows.filter((r) => counted(table, r));
+    const values = kept.map((r) => asFinite(r[di])).filter((v): v is number => v !== null);
+    return { name, series, values, excluded: rows.length - values.length };
+  });
+}
+
+/**
+ * Shared histogram bin edges for every group, on round numbers, from `start` (0 for
+ * sizes; 1 for elongation, which is never below it; null starts at the smallest value,
+ * for measures that can be negative); the threshold widens the range to show its line.
+ */
+export function binEdges(groups: readonly SizeGroup[], threshold: number | null, target = 16, from: number | null = 0): number[] {
+  const all = groups.flatMap((g) => g.values);
+  const start = from ?? Math.min(...all);
+  const hi = Math.max(threshold ?? start, ...all);
+  if (!(hi > start)) return [];
+  const t = scaleLinear().domain([start, hi]).ticks(target);
+  const step = t.length > 1 ? t[1]! - t[0]! : hi - start;
+  const first = t[0]! > start ? [t[0]! - step] : [];
+  const last = t[t.length - 1]!;
+  return [...first, ...(last >= hi ? t : [...t, last + step])];
+}
+
+/** How many values fall in each bin [edge i, edge i+1); the last bin includes its upper edge. */
+export function binCounts(values: readonly number[], edges: readonly number[]): number[] {
+  const counts = new Array<number>(Math.max(0, edges.length - 1)).fill(0);
+  for (const v of values) {
+    const i = edges.findIndex((e, k) => k < edges.length - 1 && v >= e && (v < edges[k + 1]! || k === edges.length - 2));
+    if (i >= 0) counts[i] = counts[i]! + 1;
+  }
+  return counts;
+}
+
+/** The run's large-structure diameter (µm) from its record, or null when it does not say. */
+export function largeThreshold(config: Record<string, unknown> | null): number | null {
+  const resolved = config?.resolved as { large_diameter_um?: unknown } | undefined;
+  return asFinite(resolved?.large_diameter_um);
+}
+
+export const PARTITION_COLUMNS = ["mean_domain", "mean_matrix", "mean_depleted"] as const;
+export type PartitionColumn = (typeof PARTITION_COLUMNS)[number];
+
+/** Mean ± SEM over a condition's primary stacks at each depth of one partition column. */
+function partitionPoints(table: Table, rows: Scalar[][], column: PartitionColumn): ProfileSeries["points"] {
+  const di = col(table, "depth_um");
+  const vi = col(table, column);
+  const byDepth = new Map<number, number[]>();
+  for (const r of rows) {
+    const d = asFinite(r[di]);
+    const v = asFinite(r[vi]);
+    if (d === null || v === null) continue;
+    const key = Math.round(d * 1000) / 1000;
+    byDepth.set(key, [...(byDepth.get(key) ?? []), v]);
+  }
+  return [...byDepth.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([depth, vs]) => ({ depth, ...meanSem(vs) }));
+}
+
+/** The compartments with a value somewhere in the table, each with its line pattern. */
+export function partitionCompartments(table: Table): { column: PartitionColumn; dash: string }[] {
+  return PARTITION_COLUMNS.map((column, k) => ({ column, dash: dashFor(k) })).filter(({ column }) => {
+    const i = col(table, column);
+    return i >= 0 && table.rows.some((r) => asFinite(r[i]) !== null);
+  });
+}
+
+/**
+ * domains_depth_partition.csv as one line per condition and compartment (inside
+ * structures, surrounding gel, darker than around it): colour from the condition,
+ * line pattern from the compartment. Compartments with no value anywhere are left out.
+ */
+export function partitionSeries(table: Table, label: (c: PartitionColumn) => string, order: readonly string[] = []): ProfileSeries[] {
+  const gi = col(table, "group");
+  if (gi < 0 || col(table, "depth_um") < 0) return [];
+  const names = groupOrder(
+    table.rows.map((r) => text(r[gi])),
+    order,
+  );
+  const compartments = partitionCompartments(table);
+  return names.flatMap((name, series) => {
+    const rows = table.rows.filter((r) => text(r[gi]) === name && !isAux(table, r));
+    const stacks = new Set(rows.map((r) => text(r[col(table, "stack")]))).size;
+    return compartments
+      .map(({ column, dash }) => ({ name: `${name}, ${label(column)}`, series, n: stacks, dash, points: partitionPoints(table, rows, column) }))
+      .filter((sr) => sr.points.length > 0);
+  });
+}

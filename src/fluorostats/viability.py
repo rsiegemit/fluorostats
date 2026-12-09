@@ -488,6 +488,10 @@ def viability_2d_vs_3d(
     }
 
 
+# The reference slices `attenuation_correct` can scale every slice to.
+ATTENUATION_REFERENCES = ("max", "first", "mean")
+
+
 def attenuation_correct(
     volume: np.ndarray,
     z_axis: int = 0,
@@ -504,9 +508,8 @@ def attenuation_correct(
     ``reference`` is ``"max"``, ``"first"`` (the first slice) or ``"mean"`` (the
     mean of the slice means). Returns a new float array; the input is not modified.
     """
-    references = ("max", "first", "mean")
-    if reference not in references:
-        raise ValueError(f"reference must be one of {references}, got {reference!r}")
+    if reference not in ATTENUATION_REFERENCES:
+        raise ValueError(f"reference must be one of {ATTENUATION_REFERENCES}, got {reference!r}")
     vol = volume.astype(np.float32)
     axes = tuple(a for a in range(vol.ndim) if a != z_axis)
     slice_means: np.ndarray = vol.mean(axis=axes)
@@ -523,6 +526,7 @@ def attenuation_correct(
 
 
 __all__ = [
+    "ATTENUATION_REFERENCES",
     "live_dead_channels",
     "live_ratio",
     "live_dead_fractions",

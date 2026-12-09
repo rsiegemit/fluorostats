@@ -12,7 +12,7 @@ pytest.importorskip("fastapi")
 
 from fluorostats import domains_batch  # noqa: E402
 from fluorostats.depth import FIT_R2_THRESHOLD, window_title  # noqa: E402
-from fluorostats.gui.preview import DomainsIn, Quant3DIn, clean  # noqa: E402
+from fluorostats.gui.preview import DomainsIn, Quant2DIn, Quant3DIn, ViabilityIn, clean  # noqa: E402
 from gui_data import SHAPE, png_array, served  # noqa: E402
 
 
@@ -195,3 +195,63 @@ def test_preview_defaults_are_the_batch_defaults():
     assert (q.threshold, q.threshold_scale, q.min_size, q.opening) == ("otsu", 0.9, 64, "ball")
     d = DomainsIn(path="x")
     assert (d.surface, d.downsample_xy, d.large_diameter_um) == ("detect", 2, 50.0)
+    q2 = Quant2DIn(path="x")
+    assert (q2.threshold, q2.bg_radius, q2.auto_crop) == ("li", 15, True)
+
+
+def test_quant2d_preview_runs_measure_image_and_outlines_the_mask(env):
+    from fluorostats import cli_measure
+
+    c, image = env["client"], env["paths"]["image"]
+    r = c.post("/api/preview/quant2d", json={"path": image})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    q = Quant2DIn(path=image)
+    seg = q.model_dump(include={"threshold", "threshold_scale", "min_size", "sigma", "bg_radius"})
+    direct = cli_measure.measure_image(
+        image, ch_override=None, auto_crop=q.auto_crop, overlay_dir=None, input_root=None, **seg
+    )
+    assert out["summary"]["area_fraction"] == pytest.approx(direct["area_fraction"])
+    over = png_array(c.get(f"/api/preview/{out['id']}/overlay"))
+    assert over.shape == (64, 64, 4) and (over[..., 3] > 0).any()
+    counted = c.post("/api/preview/quant2d", json={"path": image, "split_min_distance_um": 2.0})
+    assert "n_objects" in counted.json()["summary"]  # a split distance counts objects, as the CLI
+    stack = c.post("/api/preview/quant2d", json={"path": env["paths"]["b1"]})
+    assert stack.status_code == 422 and "2D images" in stack.json()["detail"]
+
+
+def test_viability_preview_runs_the_driver_per_stack_function(env):
+    from fluorostats import viability_batch
+
+    c, b2 = env["client"], env["paths"]["b2"]
+    r = c.post("/api/preview/viability", json={"path": b2, "live_channel": 0, "dead_channel": 1})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    v = ViabilityIn(path=b2)
+    seg = v.model_dump(include={"method", "min_size", "threshold_scale", "opening"})
+    cfg = {"live_channel": 0, "dead_channel": 1, "count_method": v.count_method, "seg": seg}
+    direct = viability_batch.analyse_stack(b2, cfg)
+    assert out["summary"]["live_cov_frac"] == pytest.approx(direct["live_cov_frac"])
+    over = png_array(c.get(f"/api/preview/{out['id']}/overlay", params={"index": 3}))
+    assert over.shape == (*SHAPE[1:], 4)
+    bad = c.post("/api/preview/viability", json={"path": b2, "count_method": "x", "method": "y"})
+    assert bad.status_code == 422 and "count_method" in bad.json()["detail"]
+    one = c.post("/api/preview/viability", json={"path": b2, "live_channel": 0, "dead_channel": 0})
+    assert one.status_code == 422
+    # attenuation correction, as the run applies it, before every readout and the overlay
+    body = {"path": b2, "live_channel": 0, "dead_channel": 1, "attenuation_correction": "first"}
+    corrected = c.post("/api/preview/viability", json=body)
+    assert corrected.status_code == 200, corrected.text
+    direct = viability_batch.analyse_stack(b2, {**cfg, "attenuation_correction": "first"})
+    assert corrected.json()["summary"]["live_cov_frac"] == pytest.approx(direct["live_cov_frac"])
+    assert c.get(f"/api/preview/{corrected.json()['id']}/overlay").status_code == 200
+    odd = c.post("/api/preview/viability", json={**body, "attenuation_correction": "x"})
+    assert odd.status_code == 422 and "attenuation_correction" in odd.json()["detail"]
+
+
+def test_depth_preview_takes_the_fit_settings(env):
+    c, p = env["client"], env["paths"]
+    body = {"path": p["b1"], "blank": p["blank"], "fit_r2_threshold": 0.0, "fit_offset": True}
+    out = c.post("/api/preview/depth", json=body).json()
+    assert out["r2_threshold"] == 0.0
+    assert c.post("/api/preview/depth", json={**body, "fit_r2_threshold": 2}).status_code == 422

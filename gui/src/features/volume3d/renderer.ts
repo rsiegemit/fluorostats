@@ -253,6 +253,16 @@ export class VolumeRenderer {
     }
   }
 
+  /** Call ``fn`` with the direction from the box centre to the camera whenever the view moves; returns the unsubscribe. */
+  onCamera(fn: (dir: Vec3) => void): () => void {
+    const listener = () => {
+      const d = this.camera.position.clone().sub(this.controls.target);
+      fn([d.x, d.y, d.z]);
+    };
+    this.controls.addEventListener("change", listener);
+    return () => this.controls.removeEventListener("change", listener);
+  }
+
   /** Look at the box from a preset direction, framed to fit. */
   view(preset: ViewPreset) {
     const k = worldScale(this.extent);

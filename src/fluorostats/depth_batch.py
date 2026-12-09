@@ -11,14 +11,15 @@ This is the batch orchestration layer over :mod:`fluorostats.depth` (the
 pure per-stack functions). Nothing here is specific to any one experiment:
 all inputs — file paths, grouping, channel, background blanks,
 normalisation slices, AUC windows — come from a JSON manifest, so the same
-tool serves any probe-penetration / permeability study. With exactly two
-groups, the Mann-Whitney contrasts (normalised AUC per window, BH-corrected
-across windows, and λ) are printed and written to ``contrasts.csv``
+tool serves any probe-penetration / permeability study. With two or more
+groups, the Mann-Whitney contrasts of every pair of groups (normalised AUC per
+window, BH-corrected across windows — with more than two groups across the
+window × pair grid — and λ) are printed and written to ``contrasts.csv``
 (:mod:`fluorostats.depth_contrasts`).
 
 Run it from the command line::
 
-    fluorostats depth <manifest.json> [--output DIR]
+    fluorostats depth <manifest.json> [--output DIR] [--workers N]
 
 or from Python::
 
@@ -90,7 +91,7 @@ from typing import Any
 import numpy as np
 from matplotlib.colors import is_color_like
 
-from . import depth, depth_figures, stats, surface
+from . import depth, depth_figures, parallel, stats, surface
 from .io import load_volume
 from .manifest import check_depth, require_groups, resolve_paths
 from . import pubfig, report
@@ -303,8 +304,16 @@ def analyse_volume(
 # ---------------------------------------------------------------------------
 
 
-def run(manifest_path: Path, output_override: str | None = None, overwrite: bool = False) -> Path:
+def run(
+    manifest_path: Path,
+    output_override: str | None = None,
+    overwrite: bool = False,
+    workers: int | str = 1,
+) -> Path:
     """Analyse every stack in a manifest; write CSVs, figures and a console report.
+
+    ``workers`` stacks are analysed at once (`parallel.resolve_workers`: a count or
+    ``"auto"``); the outputs are the same whatever it is.
 
     The output folder must be new or hold an earlier depth run
     (`report.claim_output_dir`); ``overwrite`` replaces another run's files anyway.
@@ -327,7 +336,7 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
         )
     }
     windows = cfg["windows"]
-    rows, colors, per_group_primary = _analyse_groups(m["groups"], cfg)
+    rows, colors, per_group_primary, n_workers = _analyse_groups(m["groups"], cfg, workers)
     aggregates = {g: aggregate_group(ps) for g, ps in per_group_primary.items()}
     report.mark_output_dir(out_dir, "depth")  # only now: a failed run leaves no new folder
 
@@ -347,7 +356,8 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
         # the first stack's channel names, so a record can name the channel it measured
         "channel_names": rows[0]["result"]["channel_names"] if rows else [],
     }
-    report.write_run_config(out_dir, {"manifest": Path(manifest_path)}, nested, tool="depth")
+    params = {"manifest": Path(manifest_path), "workers": n_workers}
+    report.write_run_config(out_dir, params, nested, tool="depth")
     for line in report.stale_notices(previous):
         print(line)
     print(f"\nOutputs written to {out_dir}/")
@@ -384,24 +394,28 @@ def _owned_outputs(out_dir: Path) -> list[Path]:
     return [*(out_dir / f"{t}.csv" for t in tables), *figs, out_dir / "run_config.json"]
 
 
-def _analyse_groups(groups: list[dict], cfg: dict):
-    """Analyse every stack, group by group. Returns rows, colours, primaries."""
-    rows: list[dict] = []
+def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
+    """Analyse every stack, group by group, in ``workers`` processes
+    (`parallel.resolve_workers`). Returns rows, colours, primaries and the worker count."""
     colors = depth_figures.group_colours(groups)
-    per_group_primary: dict[str, list[dict]] = {}
-    for grp in groups:
-        gname = grp["name"]
-        bg = grp.get("background")
-        blank = load_blank(bg, cfg) if bg else None
-        per_group_primary.setdefault(gname, [])
-        for st in grp["stacks"]:
-            role = st.get("role", "primary")
-            report.print_stack_line(f"{gname}/{role}", st["label"])
-            res = analyse_stack(Path(st["path"]), blank, cfg)
-            rows.append({"group": gname, "stack": st["label"], "role": role, "result": res})
-            if role == "primary":
-                per_group_primary[gname].append(res)
-    return rows, colors, per_group_primary
+    blanks = [load_blank(g["background"], cfg) if g.get("background") else None for g in groups]
+    jobs = [(grp, st, blank) for grp, blank in zip(groups, blanks) for st in grp["stacks"]]
+    n_workers = parallel.resolve_workers(workers, [st["path"] for _, st, _ in jobs])
+
+    def announce(i: int) -> None:
+        grp, st, _ = jobs[i]
+        report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
+
+    args = [(Path(st["path"]), blank, cfg) for _, st, blank in jobs]
+    results = parallel.map_stacks(analyse_stack, args, n_workers, announce)
+    rows: list[dict] = []
+    per_group_primary: dict[str, list[dict]] = {g["name"]: [] for g in groups}
+    for (grp, st, _), res in zip(jobs, results):
+        role = st.get("role", "primary")
+        rows.append({"group": grp["name"], "stack": st["label"], "role": role, "result": res})
+        if role == "primary":
+            per_group_primary[grp["name"]].append(res)
+    return rows, colors, per_group_primary, n_workers
 
 
 def load_blank(bg, cfg: dict) -> depth.DepthProfile:

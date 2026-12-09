@@ -1,0 +1,271 @@
+"""Tests for fluorostats.table_stats: each analysis equals the library function it
+calls on the same data, and bad tables and options are refused with a message."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from fluorostats import stats, table_stats
+from fluorostats.table_stats import Design
+
+
+def _table(groups=("A", "B", "C"), n=4, seed=0) -> pd.DataFrame:
+    """``n`` replicates per group and day; ``m1`` shifts with the group, ``m2`` does not."""
+    rng = np.random.default_rng(seed)
+    rows = [
+        {
+            "group": g,
+            "stack": f"{g}{day}{i}",
+            "role": "primary",
+            "replicate": i,
+            "day": day,
+            "fit_ok": True,
+            "m1": rng.normal(gi + 1.0, 0.5),
+            "m2": rng.normal(1.0, 0.5),
+        }
+        for gi, g in enumerate(groups)
+        for day in (1, 2)
+        for i in range(n)
+    ]
+    return pd.DataFrame(rows)
+
+
+def _design(df=None, **kw) -> Design:
+    df = _table() if df is None else df
+    groups = list(pd.unique(df["group"]))
+    return Design(df, "group", groups, ["m1", "m2"], **kw)
+
+
+def _vals(df, g, m):
+    return df.loc[df["group"] == g, m].dropna().to_numpy(float)
+
+
+# ---------------------------------------------------------------------------
+# reading and checking the table
+# ---------------------------------------------------------------------------
+
+
+def test_load_table_filters_rows_with_where(tmp_path):
+    df = _table()
+    df.loc[0, "role"] = "reference"
+    df.to_csv(tmp_path / "t.csv", index=False)
+    out = table_stats.load_table(tmp_path / "t.csv", ["role=primary", "day=1"])
+    assert len(out) == len(df[(df["role"] == "primary") & (df["day"] == 1)])
+
+
+@pytest.mark.parametrize(
+    "where,message",
+    [
+        (["role"], "write it as COLUMN=VALUE"),
+        (["colour=red"], "--where colour: no such column"),
+        (["role=other"], "no rows to analyse matching --where role=other"),
+    ],
+)
+def test_load_table_refuses_bad_where(tmp_path, where, message):
+    _table().to_csv(tmp_path / "t.csv", index=False)
+    with pytest.raises(ValueError, match=message):
+        table_stats.load_table(tmp_path / "t.csv", where)
+
+
+def test_load_table_refuses_an_empty_table(tmp_path):
+    (tmp_path / "t.csv").write_text("group,m1\n")
+    with pytest.raises(ValueError, match="no rows to analyse$"):
+        table_stats.load_table(tmp_path / "t.csv")
+
+
+def test_resolve_group_named_and_default():
+    df = _table()
+    assert table_stats.resolve_group(df, "day") == "day"
+    assert table_stats.resolve_group(df, None) == "group"
+    per_file = df.rename(columns={"group": "condition"})
+    assert table_stats.resolve_group(per_file, None) == "condition"
+    with pytest.raises(ValueError, match="--group material: no such column"):
+        table_stats.resolve_group(df, "material")
+    with pytest.raises(ValueError, match="name the column that holds each row's group"):
+        table_stats.resolve_group(df.drop(columns="group"), None)
+
+
+def test_split_groups_drops_unlabelled_rows_and_keeps_order():
+    df = _table(groups=("B", "A"))
+    df.loc[0, "group"] = None
+    rows, groups, dropped = table_stats.split_groups(df, "group")
+    assert groups == ["B", "A"] and dropped == 1 and len(rows) == len(df) - 1
+    # numeric labels become text, so they can be named on the command line
+    _, days, _ = table_stats.split_groups(df, "day")
+    assert days == ["1", "2"]
+
+
+def test_split_groups_refuses_fewer_than_two_groups():
+    with pytest.raises(ValueError, match=r"'role' has 1 group\(s\) \(primary\)"):
+        table_stats.split_groups(_table(), "role")
+    with pytest.raises(ValueError, match=r"has 0 group\(s\) \(none\)"):
+        table_stats.split_groups(_table().assign(role=None), "role")
+
+
+def test_resolve_metrics_default_leaves_out_ids_flags_and_excluded():
+    df = _table()
+    assert table_stats.resolve_metrics(df, [], ["group", "day"]) == ["m1", "m2"]
+    assert table_stats.resolve_metrics(df, ["m2"], []) == ["m2"]
+
+
+def test_resolve_metrics_refusals():
+    df = _table()
+    with pytest.raises(ValueError, match="no numeric metric column"):
+        table_stats.resolve_metrics(df[["group", "stack"]], [], [])
+    with pytest.raises(ValueError, match="--metric m9: no such column"):
+        table_stats.resolve_metrics(df, ["m9"], [])
+    with pytest.raises(ValueError, match="--metric stack, fit_ok: not numeric; numeric columns"):
+        table_stats.resolve_metrics(df, ["stack", "fit_ok"], [])
+
+
+@pytest.mark.parametrize(
+    "analyses,strata,factor,message",
+    [
+        (["stratified"], [], None, "needs --stratum"),
+        (["pairs"], ["day"], None, "--stratum is used only by"),
+        (["srh"], [], None, "needs --factor"),
+        (["pairs"], [], "day", "--factor is used only by"),
+        (["stratified"], ["week"], None, "--stratum week: no such column"),
+        (["srh"], [], "week", "--factor week: no such column"),
+    ],
+)
+def test_check_options_refusals(analyses, strata, factor, message):
+    with pytest.raises(ValueError, match=message):
+        table_stats.check_options(_table(), analyses, strata, factor)
+
+
+def test_check_options_accepts_a_complete_set():
+    table_stats.check_options(_table(), ["stratified", "srh"], ["day"], "day")
+
+
+# ---------------------------------------------------------------------------
+# analyses: equal to the library function on the same data
+# ---------------------------------------------------------------------------
+
+
+def test_pairwise_equals_mann_whitney_and_one_bh_family():
+    d = _design()
+    out = table_stats.pairwise(d)["pairwise.csv"]
+    assert list(out.columns) == table_stats.TWO_GROUP_COLUMNS
+    assert len(out) == 2 * 3
+    for r in out.to_dict("records"):
+        mw = stats.mann_whitney(
+            _vals(d.df, r["group_a"], r["metric"]), _vals(d.df, r["group_b"], r["metric"])
+        )
+        assert (r["statistic"], r["p"], r["cliffs_delta"]) == (mw["u"], mw["p"], mw["cliffs_delta"])
+        assert (r["n_a"], r["n_b"]) == (mw["n_x"], mw["n_y"])
+    np.testing.assert_array_equal(out["q"], stats.bh_fdr(out["p"]))
+    assert set(out["test"]) == {"Mann-Whitney U, two-sided"}
+    assert set(out["correction"]) == {"Benjamini-Hochberg FDR across 6 metric x group-pair tests"}
+
+
+def test_pairwise_matches_compute_pvalues():
+    d = _design()
+    out = table_stats.pairwise(d)["pairwise.csv"]
+    ref = stats.compute_pvalues(d.df.rename(columns={"group": "condition"}), ["m1", "m2"])
+    np.testing.assert_array_equal(out["p"], ref["p_value"])
+    np.testing.assert_array_equal(out["q"], ref["q_value"])
+
+
+def test_pairwise_untested_pair_keeps_its_reason():
+    df = _table(groups=("A", "B"))
+    df.loc[df["group"] == "B", "m2"] = np.nan
+    out = table_stats.pairwise(_design(df))["pairwise.csv"]
+    row = out[out["metric"] == "m2"].iloc[0]
+    assert np.isnan(row["p"]) and row["reason"] == "n<2"
+    assert out["correction"].iloc[0] == "Benjamini-Hochberg FDR across 1 metric x group-pair tests"
+
+
+def test_welch_equals_welch_t_and_is_labelled_parametric():
+    d = _design()
+    out = table_stats.welch(d)["welch.csv"]
+    for r in out.to_dict("records"):
+        a, b = _vals(d.df, r["group_a"], r["metric"]), _vals(d.df, r["group_b"], r["metric"])
+        w = stats.welch_t(a, b)
+        assert (r["statistic"], r["p"]) == (w["t"], w["p"])
+        assert r["cliffs_delta"] == stats.cliffs_delta(a, b)
+    np.testing.assert_array_equal(out["q"], stats.bh_fdr(out["p"]))
+    assert set(out["test"]) == {"Welch t-test, two-sided (parametric, requested)"}
+
+
+def test_stratified_equals_stratified_mann_whitney_for_two_groups():
+    df = _table(groups=("A", "B"))
+    out = table_stats.stratified(_design(df, strata=("day",)))
+    ref = stats.stratified_mann_whitney(df, ["m1", "m2"], "group", "A", "B", ["day"])
+    tab = out["stratified.csv"]
+    for col in ("day", "metric", "n_a", "n_b", "median_a", "median_b", "p", "q", "cliffs_delta"):
+        np.testing.assert_array_equal(tab[col], ref[col])
+    np.testing.assert_array_equal(tab["statistic"], ref["u"])
+    pooled = out["stouffer.csv"]
+    for r in pooled.to_dict("records"):
+        expect = stats.stouffer_combine(ref.loc[ref["metric"] == r["metric"], "p"].to_numpy())
+        assert (r["z"], r["p"], r["n_strata"]) == (expect["z"], expect["p"], expect["n"])
+    np.testing.assert_array_equal(pooled["q"], stats.bh_fdr(pooled["p"]))
+    assert set(pooled["strata"]) == {"day"}
+
+
+def test_stratified_one_bh_family_across_every_pair():
+    out = table_stats.stratified(_design(strata=("day",)))["stratified.csv"]
+    assert len(out) == 2 * 2 * 3  # days x metrics x pairs
+    np.testing.assert_array_equal(out["q"], stats.bh_fdr(out["p"]))
+    assert out["correction"].iloc[0].endswith("across 12 stratum x metric x group-pair tests")
+
+
+def test_scheirer_ray_hare_equals_the_library():
+    d = _design(factor="day")
+    out = table_stats.scheirer_ray_hare(d)["scheirer_ray_hare.csv"]
+    for m in ("m1", "m2"):
+        ref = stats.scheirer_ray_hare(d.df, m, "group", "day")
+        sub = out[out["metric"] == m]
+        np.testing.assert_array_equal(sub["H"], ref["H"])
+        np.testing.assert_array_equal(sub["p"], ref["p"])
+        assert list(sub["source"]) == list(ref["source"])
+    np.testing.assert_array_equal(out["q"], stats.bh_fdr(out["p"]))
+    assert set(out["n"]) == {len(d.df)}
+
+
+def test_bootstrap_equals_the_library_with_the_seed():
+    d = _design(n_boot=300, seed=7)
+    out = table_stats.bootstrap(d)
+    for r in out["bootstrap_fold_change.csv"].to_dict("records"):
+        a, b = _vals(d.df, r["group_a"], r["metric"]), _vals(d.df, r["group_b"], r["metric"])
+        ref = stats.bootstrap_fold_change_ci(a, b, n_boot=300, seed=7)
+        assert (r["fold_change_median"], r["ci_low"], r["ci_high"]) == (
+            ref["fold_change_median"],
+            ref["ci_low"],
+            ref["ci_high"],
+        )
+    for r in out["bootstrap_mean.csv"].to_dict("records"):
+        ref = stats.bootstrap_mean_ci(_vals(d.df, r["group"], r["metric"]), n_boot=300, seed=7)
+        assert (r["mean"], r["ci_low"], r["ci_high"]) == (
+            ref["mean"],
+            ref["ci_low"],
+            ref["ci_high"],
+        )
+        assert (r["seed"], r["n_boot"], r["ci"]) == (7, 300, 0.95)
+    # deterministic: the same seed gives the same table
+    again = table_stats.bootstrap(d)
+    pd.testing.assert_frame_equal(out["bootstrap_mean.csv"], again["bootstrap_mean.csv"])
+
+
+def test_bootstrap_mean_of_a_group_without_values_is_nan():
+    df = _table(groups=("A", "B"))
+    df.loc[df["group"] == "B", "m2"] = np.nan
+    mean = table_stats.bootstrap(_design(df, n_boot=50))["bootstrap_mean.csv"]
+    row = mean[(mean["metric"] == "m2") & (mean["group"] == "B")].iloc[0]
+    assert row["n"] == 0 and np.isnan(row["mean"]) and np.isnan(row["ci_low"])
+
+
+def test_every_analysis_writes_the_files_it_registers():
+    d = _design(strata=("day",), factor="day", n_boot=20)
+    for func, files in table_stats.ANALYSES.values():
+        assert tuple(func(d)) == files
+
+
+def test_summary_line():
+    row = {"day": 1, "metric": "m1", "group_a": "A", "group_b": "B", "p": 0.01, "q": float("nan")}
+    assert table_stats.summary_line(row, ["day"]) == "day=1 m1 A vs B: p=0.01"
+    untested = {"metric": "m1", "group": "A", "mean": float("nan"), "reason": "n<2"}
+    assert table_stats.summary_line(untested) == "m1 A: no value (not tested: n<2)"

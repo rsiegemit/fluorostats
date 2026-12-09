@@ -327,7 +327,8 @@ def test_quant2d_records_calibration_crop_box_and_um2_cluster_areas(tmp_path, mo
     assert raw["auto_crop_box"].str.fullmatch(r"\[\d+:\d+, \d+:\d+\]").all()
 
     monkeypatch.setattr(iq_io, "load_image", calibrated)
-    res = CliRunner().invoke(cli, args + ["--output", str(tmp_path / "cal"), "--no-auto-crop"])
+    cal_args = ["--output", str(tmp_path / "cal"), "--no-auto-crop", "--workers", "1"]
+    res = CliRunner().invoke(cli, args + cal_args)  # one process: the patch applies
     assert res.exit_code == 0, res.output
     cal = pd.read_csv(tmp_path / "cal" / "per_file.csv")
     assert (cal["voxel_size_um"] == "(0.5, 0.5)").all()
@@ -346,6 +347,45 @@ def test_quant2d_records_calibration_crop_box_and_um2_cluster_areas(tmp_path, mo
         "channel_used",
         *report.METRICS_2D,
     ]
+
+
+def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, monkeypatch):
+    # quant2d skipped .czi/.oib/.nd2/.lif, so single-plane vendor images needed quant3d.
+    import sys
+    from importlib.machinery import ModuleSpec
+
+    from test_io_vendors_czi import _make_fake_czifile as fake_czifile
+
+    def _make_fake_czifile(xml, arr):  # with a spec: run_config.json's reader check finds it
+        fake = fake_czifile(xml, arr)
+        fake.__spec__ = ModuleSpec("czifile", None)
+        return fake
+
+    xml = "<root><Distance Id='X'><Value>5e-7</Value></Distance></root>"
+    for cond in ("A", "B"):
+        (tmp_path / "in" / cond).mkdir(parents=True)
+        (tmp_path / "in" / cond / "s.czi").write_bytes(b"")
+    args = [
+        "quant2d",
+        "--input",
+        str(tmp_path / "in"),
+        "--no-overlays",
+        "--no-plots",
+        "--workers",
+        "1",
+    ]  # the patched reader does not reach worker processes
+    plane = blob_2d(1)[None, None]  # (C, Z, Y, X) with one plane
+    monkeypatch.setitem(sys.modules, "czifile", _make_fake_czifile(xml, plane))
+    res = CliRunner().invoke(cli, [*args, "--output", str(tmp_path / "one")])
+    assert res.exit_code == 0, res.output
+    df = pd.read_csv(tmp_path / "one" / "per_file.csv")
+    assert list(df["file"]) == ["s.czi", "s.czi"] and (df["area_fraction"] > 0.1).all()
+    assert (df["voxel_size_um"] == "(1.0, 0.5)").all()  # y from the x pixel size, as load_volume
+    stack = np.zeros((1, 3, 64, 64), np.uint16)
+    monkeypatch.setitem(sys.modules, "czifile", _make_fake_czifile(xml, stack))
+    res = CliRunner().invoke(cli, [*args, "--output", str(tmp_path / "stack")])
+    assert res.exit_code == 1
+    assert "s.czi: ValueError: s.czi is a z-stack of 3 planes, not a 2D image" in res.output
 
 
 @pytest.mark.parametrize("cmd,default", [("quant2d", "[default: 15"), ("quant3d", "[default: 0")])

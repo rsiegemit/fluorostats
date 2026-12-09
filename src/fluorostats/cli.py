@@ -1,4 +1,6 @@
-"""CLI entry point: fluorostats quant3d / quant2d / depth / viability / domains / gui / formats."""
+"""CLI entry point: fluorostats quant3d / quant2d / depth / viability / domains / gui / formats
+(stats and power: `cli_stats`; figure / project / render: cli_figures,
+cli_project and cli_render)."""
 
 from __future__ import annotations
 
@@ -9,29 +11,42 @@ import click
 import matplotlib
 import pandas as pd
 
-from . import cli_measure, cli_paths
+from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_stats
 from . import io as iq_io
-from . import (
-    plots,
-    pubfig,
-    report,
-    segment,
-    skeleton,
-    stats,
-)
+from . import parallel, plots, pubfig, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
 # open item): quant3d --threshold-scale 0.9, quant2d --threshold li and --bg-radius 15
 # (--min-branch-length is skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM, documented there).
 
-# Every command that writes an output folder takes the same --overwrite (CFG-1).
-_overwrite_option = click.option(
-    "--overwrite",
-    is_flag=True,
-    help="Replace files in the output folder that another tool or the user wrote "
-    "(default: refuse; an earlier run of the same command is always replaced)",
+# Every command that writes an output folder takes the same --overwrite (CFG-1); the
+# options several commands share are defined once in cli_options.
+_overwrite_option = cli_options.overwrite_option
+# The manifest commands' --output, and the options quant2d and quant3d share.
+_manifest_output_option = click.option(
+    "--output",
+    "output_dir",
+    default=None,
+    type=click.Path(),
+    help="Output folder; default: the manifest's output_dir",
 )
+_quant_output_option = click.option(
+    "--output",
+    "output_dir",
+    required=True,
+    type=click.Path(),
+    help="Output folder for results (not inside --input)",
+)
+_condition_option = click.option(
+    "--condition-from",
+    "condition_from",
+    type=click.Choice(list(CONDITION_FROM)),
+    default="parent",
+    show_default=True,
+    help="How to assign condition labels",
+)
+_channel_option = cli_options.channel_option
 
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
 # metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
@@ -64,15 +79,10 @@ def formats():
 
 @cli.command("depth")
 @click.argument("manifest", type=click.Path(exists=True))
-@click.option(
-    "--output",
-    "output_dir",
-    default=None,
-    type=click.Path(),
-    help="Output folder; default: the manifest's output_dir",
-)
+@_manifest_output_option
 @_overwrite_option
-def depth_cmd(manifest, output_dir, overwrite):
+@cli_measure.workers_option
+def depth_cmd(manifest, output_dir, overwrite, workers):
     """Depth-penetration analysis from a JSON manifest.
 
     Compares how far a fluorescent probe penetrates a material across
@@ -83,7 +93,7 @@ def depth_cmd(manifest, output_dir, overwrite):
     """
     from . import depth_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(depth_batch.run, manifest, output_dir, overwrite)
+    out = _run_driver(depth_batch.run, manifest, output_dir, overwrite, workers)
     click.echo(f"Done. Outputs in {out}/")
 
 
@@ -94,15 +104,10 @@ def depth_cmd(manifest, output_dir, overwrite):
 
 @cli.command("viability")
 @click.argument("manifest", type=click.Path(exists=True))
-@click.option(
-    "--output",
-    "output_dir",
-    default=None,
-    type=click.Path(),
-    help="Output folder; default: the manifest's output_dir",
-)
+@_manifest_output_option
 @_overwrite_option
-def viability_cmd(manifest, output_dir, overwrite):
+@cli_measure.workers_option
+def viability_cmd(manifest, output_dir, overwrite, workers):
     """Live/Dead viability analysis from a JSON manifest.
 
     Quantifies two-channel Live/Dead z-stacks grouped by condition: area /
@@ -113,7 +118,7 @@ def viability_cmd(manifest, output_dir, overwrite):
     """
     from . import viability_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(viability_batch.run, manifest, output_dir, overwrite)
+    out = _run_driver(viability_batch.run, manifest, output_dir, overwrite, workers)
     click.echo(f"Done. Outputs in {out}/")
 
 
@@ -124,15 +129,10 @@ def viability_cmd(manifest, output_dir, overwrite):
 
 @cli.command("domains")
 @click.argument("manifest", type=click.Path(exists=True))
-@click.option(
-    "--output",
-    "output_dir",
-    default=None,
-    type=click.Path(),
-    help="Output folder; default: the manifest's output_dir",
-)
+@_manifest_output_option
 @_overwrite_option
-def domains_cmd(manifest, output_dir, overwrite):
+@cli_measure.workers_option
+def domains_cmd(manifest, output_dir, overwrite, workers):
     """Tracer-enriched domain analysis from a JSON manifest.
 
     Segments phase-separated inclusions brighter than the matrix around them
@@ -143,7 +143,7 @@ def domains_cmd(manifest, output_dir, overwrite):
     """
     from . import domains_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(domains_batch.run, manifest, output_dir, overwrite)
+    out = _run_driver(domains_batch.run, manifest, output_dir, overwrite, workers)
     click.echo(f"Done. Outputs in {out}/")
 
 
@@ -210,69 +210,9 @@ def _run_driver(run, manifest: str, *args) -> Path:
     type=click.Path(exists=True),
     help="Folder with .oib/.oif/.tif volumes",
 )
-@click.option(
-    "--output",
-    "output_dir",
-    required=True,
-    type=click.Path(),
-    help="Output folder for results (not inside --input)",
-)
-@click.option(
-    "--condition-from",
-    "condition_from",
-    type=click.Choice(list(CONDITION_FROM)),
-    default="parent",
-    show_default=True,
-    help="How to assign condition labels",
-)
-@click.option(
-    "--channel",
-    default=None,
-    help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
-)
-@click.option(
-    "--threshold",
-    type=click.Choice(segment.METHODS),
-    default="otsu",
-    show_default=True,
-    help="Threshold algorithm (CAN AFFECT RESULTS); see segment.binarize",
-)
-@click.option(
-    "--threshold-scale",
-    type=click.FloatRange(min=0, min_open=True),
-    default=0.9,
-    show_default=True,
-    help="Scale threshold by this factor (lower=more sensitive; CAN AFFECT RESULTS)",
-)
-@click.option(
-    "--min-size",
-    type=click.IntRange(min=0),
-    default=64,
-    show_default=True,
-    help="Remove objects smaller than this, in voxels (CAN AFFECT RESULTS)",
-)
-@click.option(
-    "--sigma",
-    type=click.FloatRange(min=0),
-    default=1.0,
-    show_default=True,
-    help="Gaussian blur sigma in pixels, in-plane per z-slice (CAN AFFECT RESULTS)",
-)
-@click.option(
-    "--bg-radius",
-    type=click.IntRange(min=0),
-    default=0,
-    show_default=True,
-    help="Background subtraction disk radius in pixels (0=off; enabling is recommended for confocal; CAN AFFECT RESULTS)",
-)
-@click.option(
-    "--opening",
-    type=click.Choice(list(segment.OPENINGS)),
-    default="ball",
-    show_default=True,
-    help="Salt-noise opening after thresholding: ball (3x3x3; erases structures thinner "
-    "than 3 z-slices), disk (per z-slice), none (CAN AFFECT RESULTS)",
-)
+@_quant_output_option
+@_condition_option
+@cli_options.segmentation_options
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
 @click.option(
@@ -294,7 +234,13 @@ def _run_driver(run, manifest: str, *args) -> Path:
     show_default=True,
     help="Minimum branch length in µm for spur pruning when --prune is set (CAN AFFECT RESULTS)",
 )
+@cli_measure.object_options
+@cli_objects.options(3)
+@cli_field.options(3)
+@cli_options.coverage_tiling_options
+@cli_options.densities_option
 @_overwrite_option
+@cli_measure.workers_option
 def quant3d(
     input_dir,
     output_dir,
@@ -311,7 +257,19 @@ def quant3d(
     no_skeleton,
     prune,
     min_branch_length,
+    count_objects,
+    split_min_distance_um,
+    object_spacing,
+    radial_centre,
+    exclude_border_objects,
+    associate_channel,
+    texture,
+    intensity_morphometry,
+    tile_grid,
+    tile_reducer,
+    densities,
     overwrite,
+    workers,
 ):
     """Quantify 3D confocal z-stacks: volume fraction, connectivity, skeleton,
     and spatial-coverage uniformity (tile CV + Moran's I)."""
@@ -328,6 +286,7 @@ def quant3d(
     files = cli_paths.find_files(input_path, iq_io.VOLUME_SUFFIXES, iq_io.DIRECTORY_FORMATS)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
+    workers = parallel.resolve_workers(workers, files)
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(output_path, "quant3d", overwrite, not no_overlays)
 
@@ -345,11 +304,17 @@ def quant3d(
         no_skeleton=no_skeleton,
         prune=prune,
         min_branch_length=min_branch_length,
+        count_objects=cli_objects.counts_objects(config),
+        split_min_distance_um=split_min_distance_um,
+        analyses=_analyses(config),
+        tile_grid=cli_options.parse_tile_grid(tile_grid),
+        tile_reducer=tile_reducer,
+        densities=densities,
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
-        files, condition_from, "Processing volumes", measure
+        files, condition_from, "Processing volumes", measure, workers
     )
 
     report.mark_output_dir(output_path, "quant3d")  # before the first table
@@ -376,28 +341,11 @@ def quant3d(
     "input_dir",
     required=True,
     type=click.Path(exists=True),
-    help="Folder with .png/.tif images",
+    help="Folder with 2D images (.png/.tif, or single-plane .oib/.czi/.nd2/.lif; z-stacks are refused)",
 )
-@click.option(
-    "--output",
-    "output_dir",
-    required=True,
-    type=click.Path(),
-    help="Output folder for results (not inside --input)",
-)
-@click.option(
-    "--condition-from",
-    "condition_from",
-    type=click.Choice(list(CONDITION_FROM)),
-    default="parent",
-    show_default=True,
-    help="How to assign condition labels",
-)
-@click.option(
-    "--channel",
-    default=None,
-    help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
-)
+@_quant_output_option
+@_condition_option
+@_channel_option
 @click.option(
     "--threshold",
     type=click.Choice(segment.METHODS),
@@ -441,7 +389,12 @@ def quant3d(
 )
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
+@cli_measure.object_options
+@cli_objects.options(2)
+@cli_field.options(2)
+@cli_options.coverage_tiling_options
 @_overwrite_option
+@cli_measure.workers_option
 def quant2d(
     input_dir,
     output_dir,
@@ -455,7 +408,19 @@ def quant2d(
     auto_crop,
     no_overlays,
     no_plots,
+    count_objects,
+    split_min_distance_um,
+    object_shape,
+    object_spacing,
+    radial_centre,
+    exclude_border_objects,
+    associate_channel,
+    texture,
+    ring,
+    tile_grid,
+    tile_reducer,
     overwrite,
+    workers,
 ):
     """Quantify 2D fluorescence images: area fraction (cell coverage) and
     spatial-coverage uniformity (tile CV + Moran's I)."""
@@ -468,10 +433,9 @@ def quant2d(
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
-            f"(quant2d matches {sorted(iq_io.IMAGE_SUFFIXES)}). "
-            "Vendor volume formats (.oib/.czi/.nd2/.lif) are handled by "
-            "`quant3d`."
+            f"(quant2d matches {sorted(iq_io.IMAGE_SUFFIXES)})."
         )
+    workers = parallel.resolve_workers(workers, files)
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(output_path, "quant2d", overwrite, not no_overlays)
 
@@ -486,10 +450,17 @@ def quant2d(
         threshold_scale=threshold_scale,
         min_size=min_size,
         auto_crop=auto_crop,
+        count_objects=cli_objects.counts_objects(config),
+        split_min_distance_um=split_min_distance_um,
+        analyses=_analyses(config),
+        tile_grid=cli_options.parse_tile_grid(tile_grid),
+        tile_reducer=tile_reducer,
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
-    rows, failures = cli_measure.quantify_files(files, condition_from, "Processing images", measure)
+    rows, failures = cli_measure.quantify_files(
+        files, condition_from, "Processing images", measure, workers
+    )
     report.mark_output_dir(output_path, "quant2d")  # before the first table
     if rows:  # no file measured: no tables, and the marker stays (_finish)
         _report_and_plot(
@@ -508,6 +479,8 @@ def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title) 
     df = report.write_per_file_csv(rows, output_path / "per_file.csv", mode=mode)
     summary = report.write_per_condition_csv(df, output_path / "per_condition.csv", mode=mode)
 
+    if any(report.OBJECT_DIAMETERS in r for r in rows):  # --count-objects
+        report.write_objects_csv(rows, output_path / "objects.csv")
     click.echo(f"\nPer-file results: {output_path / 'per_file.csv'}")
     click.echo(f"Per-condition summary: {output_path / 'per_condition.csv'}")
 
@@ -583,16 +556,27 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title) -> None:
     click.echo(f"Plots saved to {plot_dir}")
 
 
+def _analyses(config: dict) -> dict:
+    """The opt-in per-object and whole-field analysis options of a quant run."""
+    return {**cli_objects.chosen(config), **cli_field.chosen(config)}
+
+
 def _given(param: str) -> bool:
     """Whether the current command's option ``param`` was typed, not defaulted."""
     source = click.get_current_context().get_parameter_source(param)
     return source == click.core.ParameterSource.COMMANDLINE
 
 
-def _parse_channel(channel: str | None) -> int | str | None:
-    if channel is None:
-        return None
-    try:
-        return int(channel)
-    except ValueError:
-        return channel
+_parse_channel = cli_options.parse_channel
+
+cli.add_command(cli_stats.stats_cmd)
+cli.add_command(cli_stats.power_cmd)
+
+# The figure commands live in their own modules (MOD-1; cli.py stays within MOD-6).
+from .cli_figures import figure  # noqa: E402
+from .cli_project import project  # noqa: E402
+from .cli_render import render  # noqa: E402
+
+cli.add_command(figure)
+cli.add_command(project)
+cli.add_command(render)

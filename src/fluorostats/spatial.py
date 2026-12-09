@@ -19,7 +19,7 @@ from typing import Callable, Iterator
 
 import numpy as np
 
-from .stats import coefficient_of_variation
+from .stats import coefficient_of_variation, reducer as _reducer
 
 
 def tile_bounds(
@@ -188,15 +188,20 @@ def spatial_heterogeneity(grid: np.ndarray, connectivity: str = "rook") -> dict:
     return {"cv": cv, "morans_i": morans_i(g, connectivity), "n": int(v.size)}
 
 
-def coverage_heterogeneity(mask: np.ndarray, grid: tuple[int, int] = (5, 5)) -> dict:
+def coverage_heterogeneity(
+    mask: np.ndarray, grid: tuple[int, int] = (5, 5), reducer: str = "mean"
+) -> dict:
     """Spatial uniformity of a binary mask's coverage across a tile grid.
 
-    For a 3D ``(Z, Y, X)`` mask the through-z coverage map is used. Returns
+    For a 3D ``(Z, Y, X)`` mask the through-z coverage map is used. Each of the
+    ``grid`` (rows, columns) tiles is reduced to one value by ``reducer`` (a
+    `stats.REDUCERS` name: ``"mean"`` coverage fraction, or ``"median"``). Returns
     ``coverage_tile_cv`` (tile-to-tile CV, 0 = evenly seeded) and
     ``coverage_morans_i`` (spatial autocorrelation; >0 = patchy/clustered).
     """
+    func = _reducer(reducer)
     cov = mask.mean(axis=0) if mask.ndim == 3 else mask.astype(float)
-    het = spatial_heterogeneity(tile_reduce(cov, lambda t: float(t.mean()), grid=grid))
+    het = spatial_heterogeneity(tile_reduce(cov, lambda t: float(func(t)), grid=grid))
     return {"coverage_tile_cv": het["cv"], "coverage_morans_i": het["morans_i"]}
 
 

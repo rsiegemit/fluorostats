@@ -99,6 +99,7 @@ test.describe("shell", () => {
   });
 
   test("each workspace loads without console errors", async ({ page, consoleErrors }) => {
+    test.slow(); // three workspaces, each waiting for the network to settle, while other tests run analyses
     await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
     for (const ws of ["/", "/experiment", "/results"]) {
       await page.goto(ws);
@@ -128,6 +129,7 @@ test.describe("shell", () => {
   });
 
   test("every button has an accessible name and every image has alt text", async ({ page }) => {
+    test.slow(); // as above
     await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
     for (const ws of ["/", "/experiment", "/results"]) {
       await page.goto(ws);

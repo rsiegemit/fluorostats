@@ -1,18 +1,20 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
-import { ArrowDown, ArrowUp, Columns3, Download, Table2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChartColumn, Columns3, Download, Table2 } from "lucide-react";
 import { api } from "@/api/client";
 import { useTable } from "@/api/hooks";
-import type { RunFile, Scalar, Table } from "@/api/types";
+import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { fmtBytes } from "@/lib/format";
+import { TableActions } from "@/features/commands/TableActions";
 import { formatCell, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
+import { TableChart } from "./TableChart";
 import s from "./TablesTab.module.css";
 
 const PAGE = 300;
 
-/** Every CSV of the run: pick one, sort, choose columns, download. */
-export function TablesTab({ files }: { files: RunFile[] }) {
+/** Every CSV of the run: pick one, sort, choose columns, chart it, download. */
+export function TablesTab({ files, tool = null }: { files: RunFile[]; tool?: AnalysisId | null }) {
   const [chosen, setChosen] = useState<string | null>(files[0]?.path ?? null);
   const file = files.find((f) => f.path === chosen) ?? files[0] ?? null;
   if (!file) return <EmptyState icon={<Table2 size={28} strokeWidth={1.5} />} title="No tables">This run wrote no CSV files.</EmptyState>;
@@ -32,23 +34,29 @@ export function TablesTab({ files }: { files: RunFile[] }) {
           </button>
         ))}
       </nav>
-      <DataTable key={file.path} file={file} />
+      <DataTable key={file.path} file={file} tool={tool} />
     </div>
   );
 }
 
-function DataTable({ file }: { file: RunFile }) {
+function DataTable({ file, tool }: { file: RunFile; tool: AnalysisId | null }) {
   const table = useTable(file.path);
   const [sort, setSort] = useState<Sort | null>(null);
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const [shown, setShown] = useState(PAGE);
+  const [charting, setCharting] = useState(false);
   const columns = useMemo(() => (table.data ? typeColumns(table.data) : []), [table.data]);
   const rows = useMemo(() => (table.data ? sortRows(table.data.rows, sort) : []), [table.data, sort]);
   const visible = columns.filter((c) => !hidden.has(c.index));
 
   return (
     <div className={s.main}>
-      <TableToolbar file={file} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} />
+      <TableToolbar file={file} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
+      {charting && table.data && (
+        <div className={s.chart} role="region" aria-label={`Chart of ${file.name}`}>
+          <TableChart table={table.data} tool={tool} />
+        </div>
+      )}
       {table.data?.truncated && (
         <div className={s.notice}>
           <Notice tone="info">Showing the first {table.data.rows.length.toLocaleString("en-US")} rows. Download the CSV for all of them.</Notice>
@@ -89,10 +97,12 @@ interface ToolbarProps {
   columns: Column[];
   hidden: Set<number>;
   onHide: (hidden: Set<number>) => void;
+  charting: boolean;
+  onChart: (on: boolean) => void;
 }
 
-/** The file name and shape, the column picker and the download link. */
-function TableToolbar({ file, data, columns, hidden, onHide }: ToolbarProps) {
+/** The file name and shape, the chart switch, the column picker and the download link. */
+function TableToolbar({ file, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
   return (
     <div className={s.toolbar}>
       <div className={s.what}>
@@ -103,6 +113,12 @@ function TableToolbar({ file, data, columns, hidden, onHide }: ToolbarProps) {
           </span>
         )}
       </div>
+      {data && <TableActions path={file.path} />}
+      {data && (
+        <Button variant="ghost" size="sm" icon={<ChartColumn size={14} strokeWidth={1.75} />} aria-pressed={charting} onClick={() => onChart(!charting)}>
+          {charting ? "Hide chart" : "Chart this table"}
+        </Button>
+      )}
       {data && <ColumnPicker columns={columns} hidden={hidden} onChange={onHide} />}
       <a className={s.download} href={api.rawUrl(file.path, true)} download={file.name}>
         <Download size={14} strokeWidth={1.75} aria-hidden="true" />

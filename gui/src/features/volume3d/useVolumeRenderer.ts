@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { VolumeData } from "@/api/types";
 import type { ViewPreset } from "./geometry";
 import { cssVar } from "@/lib/color";
+import { useApp } from "@/app/store";
+import { renderCamera } from "./geometry";
 import { VolumeRenderer, type Theme } from "./renderer";
 
 /** The design tokens the renderer draws with; read in an effect, so the stylesheet is loaded. */
@@ -28,6 +30,8 @@ export function useVolumeRenderer(onFrame: (ms: number) => void, volumes: Volume
     const r = new VolumeRenderer(c, labels.current!, readTheme(), onFrame);
     renderer.current = r;
     r.listenToKeys(wrap.current!);
+    // the camera a "3D render…" export starts from
+    const offCamera = r.onCamera((dir) => useApp.getState().setCamera3d(renderCamera(dir)));
     const lose = (e: Event) => {
       e.preventDefault();
       setLost(true);
@@ -40,6 +44,7 @@ export function useVolumeRenderer(onFrame: (ms: number) => void, volumes: Volume
     ro.observe(wrap.current!);
     setReady(true);
     return () => {
+      offCamera();
       ro.disconnect();
       c.removeEventListener("webglcontextlost", lose);
       r.dispose();
