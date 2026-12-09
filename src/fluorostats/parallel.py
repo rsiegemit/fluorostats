@@ -24,9 +24,10 @@ AUTO = "auto"
 # Peak resident memory of a process analysing one stack, as a multiple of the stack's
 # size on disk: the largest of the drivers' measured peaks. Measured with /usr/bin/time -l
 # (macOS; peak RSS of the whole process, interpreter and imports included) analysing one
-# 100 x 512 x 512 uint16 Olympus .oib stack (54.1 MB): domains 1.81 GB (34x), depth with
-# surface detection 1.45 GB (27x), quant3d with the skeleton 3.01 GB (56x). Compressed
-# files take more memory than this predicts; give them an explicit --workers.
+# 100 x 512 x 512 uint16 Olympus .oib stack (54.1 MB): domains 1.81 GB (34x; 2.94 GB, 54x,
+# with the figures its worker draws), depth with surface detection 1.45 GB (27x), quant3d
+# with the skeleton 3.01 GB (56x). Compressed files take more memory than this predicts;
+# give them an explicit --workers.
 PEAK_BYTES_PER_FILE_BYTE = 56
 # The share of physical memory that auto's workers may fill together, leaving the
 # rest to the system, the parent process and whatever else the machine runs.
@@ -129,7 +130,7 @@ def map_stacks(
     threads = max(1, (os.cpu_count() or 1) // workers)
     context = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(
-        workers, mp_context=context, initializer=set_thread_budget, initargs=(threads,)
+        workers, mp_context=context, initializer=init_worker, initargs=(threads,)
     ) as pool:
         futures = [pool.submit(run_recording_warnings, fn, a) for a in args]
         _follow(futures, announce)
@@ -174,6 +175,14 @@ def run_recording_warnings(fn: Callable[..., Any], a: tuple) -> tuple[bool, Any,
     return True, value, list(caught)
 
 
+def init_worker(threads: int | None) -> None:
+    """Set up a worker process: its thread budget, and matplotlib's file-writing Agg
+    backend, so a worker that draws figures opens no window (matplotlib is not loaded
+    in a fresh worker yet, so it reads the variable when it is)."""
+    set_thread_budget(threads)
+    os.environ["MPLBACKEND"] = "Agg"
+
+
 def set_thread_budget(threads: int | None) -> None:
     """Let this process use ``threads`` threads for `map_slices` (None: every core)."""
     global _thread_budget
@@ -197,6 +206,7 @@ __all__ = [
     "AUTO",
     "MEMORY_FRACTION",
     "PEAK_BYTES_PER_FILE_BYTE",
+    "init_worker",
     "input_bytes",
     "map_slices",
     "map_stacks",

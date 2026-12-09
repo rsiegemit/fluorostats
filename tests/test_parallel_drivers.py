@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 
+import matplotlib
 import numpy as np
 import pandas as pd
 import pytest
@@ -117,24 +118,48 @@ def _domains_stack(path, seed, sphere):
     return str(path)
 
 
-def test_domains_workers_write_identical_tables_and_figures(tmp_path, capsys):
+def _domains_manifest(tmp_path, **extra):
     stacks = [
         {"label": f"s{i}", "path": _domains_stack(tmp_path / f"s{i}.tif", i, i % 2)}
         for i in range(3)
     ]
     m = {"params": {"background_sigma_um": 60.0}, "groups": [{"name": "g", "stacks": stacks}]}
     mpath = tmp_path / "m.json"
-    mpath.write_text(json.dumps({**m, "figures": False}))
-    one = domains_batch.run(mpath, str(tmp_path / "one"))
-    mpath.write_text(json.dumps(m))
+    mpath.write_text(json.dumps({**m, **extra}))
+    return mpath
+
+
+def test_domains_workers_write_identical_tables_and_figures(tmp_path, capsys):
+    mpath = _domains_manifest(tmp_path, figures=False)
+    plain = domains_batch.run(mpath, str(tmp_path / "plain"))
+    mpath = _domains_manifest(tmp_path)
+    with matplotlib.rc_context():  # the rcParams of a fresh process, as a worker has
+        matplotlib.rc_file_defaults()  # (earlier tests' figure themes would change the pixels)
+        one = domains_batch.run(mpath, str(tmp_path / "one"))
     capsys.readouterr()
     two = domains_batch.run(mpath, str(tmp_path / "two"), workers=2)
     assert capsys.readouterr().out.count("  [g/primary] ") == 3
+    _same_csvs(plain, two)  # drawing the figures changes no table
     _same_csvs(one, two)
-    assert sorted(p.name for p in (two / "figures").glob("*_qc.png")) == [
-        "s0_qc.png", "s1_qc.png", "s2_qc.png"
-    ]  # fmt: skip
+    figures = sorted(p.name for p in (two / "figures").iterdir())
+    assert figures == [f"s{i}_{kind}.png" for i in range(3) for kind in ("3d", "qc")]
+    assert not (plain / "figures").exists()
+    for name in figures:  # drawn in a worker or here: the same pixels, byte for byte
+        assert (one / "figures" / name).read_bytes() == (two / "figures" / name).read_bytes()
     assert (_workers_recorded(one), _workers_recorded(two)) == (1, 2)
+
+
+def test_domains_workers_raise_the_error_one_process_raises_with_figures(tmp_path):
+    (tmp_path / "bad.tif").write_bytes(b"not an image")  # fails to load
+    stacks = [
+        {"label": "good", "path": _domains_stack(tmp_path / "good.tif", 0, True)},
+        {"label": "bad", "path": str(tmp_path / "bad.tif")},
+    ]
+    mpath = tmp_path / "m.json"
+    mpath.write_text(json.dumps({"groups": [{"name": "g", "stacks": stacks}]}))
+    for workers in (1, 2):
+        with pytest.raises(ValueError, match="not a TIFF file"):
+            domains_batch.run(mpath, str(tmp_path / f"out{workers}"), workers=workers)
 
 
 @pytest.mark.parametrize("cmd, maker", [("quant2d", blob_2d), ("quant3d", blob_3d)])
