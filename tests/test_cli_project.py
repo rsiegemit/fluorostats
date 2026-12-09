@@ -91,7 +91,9 @@ def test_no_scale_bar_without_a_pixel_size(tmp_path, monkeypatch):
     monkeypatch.setattr(pubfig, "scalebar", lambda *a: bars.append(a))
     res = run("project", tmp_path / "data" / "u.tif", "--output", tmp_path / "p", "--panel", "mip")
     assert res.exit_code == 0, res.output
-    assert bars == [] and "No scale bar" in res.stderr
+    assert (
+        bars == [] and "No scale bar" in res.output
+    )  # stderr, mixed into output by every click version
 
 
 @pytest.mark.parametrize(
