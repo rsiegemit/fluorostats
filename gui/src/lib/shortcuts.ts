@@ -49,7 +49,7 @@ export const SHORTCUTS = {
   zoomOut: { label: "Zoom out", keys: ["−"] },
   fit: { label: "Fit to window", keys: ["F"] },
   pan: { label: "Pan: hold and drag", keys: ["Space"] },
-  compareAdd: { label: "Compare with another stack: click it in the rail", keys: ["mod", "Click"] },
+  compareAdd: { label: "Add a stack from the rail", keys: ["mod", "Click"] },
   compareEnd: { label: "Stop comparing", keys: ["Esc"] },
   view3dReset: { label: "Reset the 3D view", keys: ["R"] },
   view3dTop: { label: "Look from the top", keys: ["Shift", "1"] },
