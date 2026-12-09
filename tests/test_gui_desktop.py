@@ -211,8 +211,12 @@ def test_desktop_app_versions_follow_the_package():
     conf = json.loads((REPO / "desktop" / "src-tauri" / "tauri.conf.json").read_text())
     cargo = (REPO / "desktop" / "src-tauri" / "Cargo.toml").read_text()
     package = json.loads((REPO / "desktop" / "package.json").read_text())
-    assert conf["version"] == package["version"] == __version__
+    pyproject = (REPO / "pyproject.toml").read_text()
+    assert package["version"] == __version__
     assert f'\nversion = "{__version__}"\n' in cargo
+    assert f'\nversion = "{__version__}"\n' in pyproject
+    # Tauri reads the app's version (the About box's) from package.json itself
+    assert conf["version"] == "../package.json"
 
 
 def test_snapshot_hook_is_never_in_a_release_build():
