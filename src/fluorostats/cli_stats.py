@@ -48,7 +48,7 @@ where_option = click.option(
     multiple=True,
     metavar="COLUMN=VALUE",
     help="Use only rows whose COLUMN equals VALUE (repeatable; changes results), e.g. "
-    "role=primary to leave out reference stacks",
+    "role=primary to leave out reference stacks; COLUMN!=VALUE keeps the rows that differ",
 )
 _seed_option = click.option(
     "--seed", type=int, default=0, show_default=True, help="Seed of every bootstrap draw"

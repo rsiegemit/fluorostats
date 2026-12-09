@@ -3,7 +3,8 @@
 
 import { fmtPercent } from "@/lib/format";
 import type { Fact } from "./compare";
-import { minimumP } from "../summaryModel";
+import { inProse } from "@/lib/metrics";
+import { minimumP, type MetricSpec } from "../summaryModel";
 import { SIGNIFICANT, statText, type TestFamily } from "./words";
 
 export interface CurvePoint {
@@ -75,6 +76,12 @@ export function planVerdict(points: readonly CurvePoint[], target: number): stri
   const last = points[points.length - 1];
   if (!last) return "The simulation gave no estimate.";
   return `Even ${last.n} samples per condition would give only ${chance(last.power)} of a clear result, if the difference is as large as the one measured.`;
+}
+
+/** Why the simulation could not run: the power command's own reason, with the measure's column in words. */
+export function planFailure(reason: string, metric: Pick<MetricSpec, "column" | "label">): string {
+  const said = reason.trim().replace(/\.$/, "").replaceAll(metric.column, inProse(metric.label));
+  return said ? `The simulation could not run: ${said}.` : "The simulation could not run.";
 }
 
 /** The facts: n for the chosen chance, n for 95 %, and the chance with the samples there are now. */

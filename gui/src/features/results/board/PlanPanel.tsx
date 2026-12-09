@@ -6,7 +6,7 @@ import { defaultPair, type Pair } from "./compare";
 import { Facts } from "./ComparePanel";
 import { PairPicker } from "./PairPicker";
 import { PlanCurve } from "./PlanCurve";
-import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, planCorrections, planFacts, planVerdict, type PlanCorrection } from "./plan";
+import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, planCorrections, planFacts, planFailure, planVerdict, type PlanCorrection } from "./plan";
 import { WidePanel, type PanelContext } from "./ResultPanel";
 import { testedColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
 import { samplesText } from "./words";
@@ -51,7 +51,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   return (
     <WidePanel ctx={ctx} tool={TOOLS.plan.name} left={left} onCopy={() => void copy(sentence)} copyState={label(COPY_SENTENCE)}>
       {pair && <PairPicker lead="Plan for" join="against" names={names} pair={pair} onChange={setPair} />}
-      <p className={s.verdict}>{said ?? (plan.status === "failed" ? "The simulation could not run." : "Simulating experiments of each size…")}</p>
+      <p className={s.verdict}>{said ?? (plan.status === "failed" ? planFailure(plan.message, metric) : "Simulating experiments of each size…")}</p>
       <Facts facts={facts} />
       <div className={s.settings}>
         <Slider label="Chance of a clear result" heading="Chance of a clear result" value={Math.round(target * 100)} onChange={(v) => setTarget(v / 100)} min={50} max={99} integer unit="%" />
@@ -74,10 +74,10 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   );
 }
 
-/** The curve when the simulation has finished; until then one line on its progress, or why it failed. */
+/** The curve when the simulation has finished; until then one line on its progress (why it failed is the verdict). */
 function PlanLeft({ plan, target }: { plan: PlanState; target: number }) {
   if (plan.status === "ready") return <PlanCurve points={plan.points} target={target} height={CURVE_HEIGHT} />;
-  if (plan.status === "failed") return <p className={s.waiting}>{plan.message}</p>;
+  if (plan.status === "failed") return null;
   const p = plan.job ? progress(plan.job) : null;
   return (
     <div className={s.waiting} role="status">

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { captionLine, findingSentence, gist, runCaveat } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
-import { planCorrections, planFacts, planVerdict } from "./plan";
+import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
 import { deltaText, qText, statText, testsOf, valueText } from "./words";
 
 const metric: MetricSpec = { column: "density_per_mm3", label: "Structures per mm³", format: "number", help: "" };
@@ -183,6 +183,14 @@ describe("Plan sample size", () => {
       { value: "20\u202f%", label: "chance now, with 4 samples each" },
     ]);
     expect(planFacts(curve, 0.99, 4, 4)[0]!.value).toBe("over 8");
+  });
+
+  it("says why the simulation could not run, naming the measure in words", () => {
+    const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", format: "number", help: "" };
+    expect(planFailure("group 'ALMA 0.5%' has fewer than 2 measured values of lambda_um (n=1); a pilot needs at least 2 per group.", lambda)).toBe(
+      "The simulation could not run: group 'ALMA 0.5%' has fewer than 2 measured values of penetration constant λ (n=1); a pilot needs at least 2 per group.",
+    );
+    expect(planFailure("", lambda)).toBe("The simulation could not run.");
   });
 
   it("gives the chance now only for the sizes there are: none the exact test can't reach, none read at other sizes", () => {

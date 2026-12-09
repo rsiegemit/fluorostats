@@ -9,7 +9,7 @@ import { powerSeries } from "../commandModel";
 import { fileNamed, type MetricSpec } from "../summaryModel";
 import type { Pair } from "./compare";
 import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, type CurvePoint, type PlanCorrection } from "./plan";
-import { columnMetric } from "@/lib/metrics";
+import { validityFilters } from "@/lib/metrics";
 import type { Board } from "./useBoard";
 
 export type PlanState = { status: "running"; job: Job | null } | { status: "failed"; message: string } | { status: "ready"; points: CurvePoint[] };
@@ -30,15 +30,18 @@ export function canonicalPair(order: readonly string[], pair: Pair): Pair {
 
 /**
  * The power command's job for one measure and pair: the rows the run's tests count
- * (no extra field, no value its validity column rejects), the pair in the run's order
+ * (no extra field, no value its validity column rejects) of the pair's two conditions
+ * only (the command checks every group it is given has a pilot), in the run's order
  * with its first condition the reference, and the correction's level and switch.
  */
 export function powerJob(board: Pick<Board, "tests" | "table" | "order" | "perSamplePath" | "spec">, metric: MetricSpec, pair: Pair, correction: PlanCorrection): JobIn {
   const tested = testedColumns(board);
   const metrics = correction.fdr && tested.includes(metric.column) ? tested : [metric.column];
-  const valid = metrics.flatMap((m) => columnMetric(m).info.validWhen ?? []).filter((c) => board.table.columns.includes(c));
-  const where = [...(board.table.columns.includes("role") ? ["role=primary"] : []), ...[...new Set(valid)].map((c) => `${c}=1`)];
   const { a, b } = canonicalPair(board.order, pair);
+  const gi = board.table.columns.indexOf(board.spec.groupColumn);
+  const groups = new Set([...board.order, ...board.table.rows.flatMap((r) => (gi >= 0 && r[gi] !== null && r[gi] !== undefined ? [String(r[gi])] : []))]);
+  const others = [...groups].filter((g) => g !== a && g !== b).map((g) => `${board.spec.groupColumn}!=${g}`);
+  const where = [...(board.table.columns.includes("role") ? ["role=primary"] : []), ...validityFilters(metrics, board.table.columns), ...others];
   return {
     kind: "power",
     label: `Plan sample size: ${metric.label}, ${a} against ${b}`,
@@ -101,9 +104,9 @@ export function usePowerPlan(board: Board, metric: MetricSpec, pair: Pair | null
   const curveFile = run.data && curveName ? fileNamed(run.data.files, curveName) : null;
   const curve = useTable(curveFile?.path ?? null);
   if (error) return { status: "failed", message: error };
-  if (job.data && !isActive(job.data.status) && !done) return { status: "failed", message: job.data.error ?? "The simulation stopped." };
+  if (job.data && !isActive(job.data.status) && !done) return { status: "failed", message: job.data.error ?? "" };
   const points = curve.data && pair ? pairCurve(curve.data, metric.column, pair) : null;
   if (points) return { status: "ready", points };
-  if (done && (run.isError || (run.data && !curveFile) || curve.isError || (curve.data && !points))) return { status: "failed", message: "The simulation wrote no curve for this pair." };
+  if (done && (run.isError || (run.data && !curveFile) || curve.isError || (curve.data && !points))) return { status: "failed", message: "it wrote no curve for this pair" };
   return { status: "running", job: job.data ?? null };
 }

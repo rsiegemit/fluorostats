@@ -29,7 +29,13 @@ describe("the power job Plan runs", () => {
   });
 
   it("resamples only what the run's tests count: no extra field, no λ from a rejected fit", () => {
-    expect(powerJob(board, lambda, { a: "GelMA", b: "ALMA 1%" }, single!).params!.where).toEqual(["role=primary", "lambda_fit_ok=1"]);
+    expect(powerJob(board, lambda, { a: "GelMA", b: "ALMA 1%" }, single!).params!.where).toEqual(["role=primary", "lambda_fit_ok=1", "group!=ALMA 0.5%"]);
+  });
+
+  it("simulates the chosen pair alone, so a group with too few values elsewhere cannot stop it", () => {
+    const withRows = { ...board, table: { ...board.table, rows: [["Blank", "s9", "aux", null, 0, null]] } };
+    const where = powerJob(withRows, lambda, { a: "ALMA 1%", b: "GelMA" }, single!).params!.where as string[];
+    expect(where.filter((w) => w.startsWith("group!="))).toEqual(["group!=ALMA 0.5%", "group!=Blank"]);
   });
 
   it("sends the correction's level and switch, and every setting it states, from named constants", () => {

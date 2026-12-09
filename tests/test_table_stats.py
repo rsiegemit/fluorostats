@@ -55,6 +55,16 @@ def test_load_table_filters_rows_with_where(tmp_path):
     assert len(out) == len(df[(df["role"] == "primary") & (df["day"] == 1)])
 
 
+def test_load_table_leaves_rows_out_with_not_equal(tmp_path):
+    df = _table()
+    df.to_csv(tmp_path / "t.csv", index=False)
+    first = str(df["group"].iloc[0])
+    out = table_stats.load_table(tmp_path / "t.csv", [f"group!={first}", "day=1"])
+    assert len(out) == len(df[(df["group"].astype(str) != first) & (df["day"] == 1)])
+    with pytest.raises(ValueError, match="--where nope: no such column"):
+        table_stats.load_table(tmp_path / "t.csv", ["nope!=1"])
+
+
 @pytest.mark.parametrize(
     "where,message",
     [
