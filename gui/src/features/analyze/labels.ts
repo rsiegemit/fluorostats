@@ -243,9 +243,6 @@ function depthColumns(out: DepthOut): Record<string, Scalar> {
   return columns;
 }
 
-/** Readout tiles are narrow: a few labels there say the same in fewer words (the full name stays the tile's hint). */
-const TILE_LABEL: Record<string, string> = { median_enrichment: "Brighter inside" };
-
 /**
  * The few numbers pinned beside the image (the registry's `readout`), so a moving
  * setting shows its effect at once. A per-window metric shows the first window the
@@ -258,8 +255,7 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
   return ANALYSES[kind].readout.map((column) => {
     const info = metricInfo(column, kind);
     if (!info.perWindow) {
-      const row = statRow(column, values[column], kind);
-      return TILE_LABEL[column] ? { ...row, label: TILE_LABEL[column], hint: `${info.label}: ${info.help}` } : row;
+      return statRow(column, values[column], kind);
     }
     const value = first ? values[`${column}_${first.label}`] : null;
     return { key: column, label: first ? `${info.label}, ${first.title}` : info.label, ...rowValue(info, value), hint: info.help };
