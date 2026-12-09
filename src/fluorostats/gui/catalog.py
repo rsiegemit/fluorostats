@@ -194,7 +194,7 @@ DOMAIN_SETTINGS = {
         1.0,
     ),
     "min_signal_fraction": (
-        "Analyse down to",
+        "Minimum signal fraction",
         "Only depths where the tracer is at least this fraction of its peak.",
         True,
         None,

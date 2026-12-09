@@ -86,8 +86,7 @@ function RunSection({ run, record }: { run: Run; record: RecordView }) {
       </h2>
       <dl className={s.facts}>
         <Fact label="Analysis">
-          {record.toolLabel}
-          {record.tool && <span className={s.muted}> (fluorostats {record.tool})</span>}
+          <span title={record.tool ? `The command line's fluorostats ${record.tool}` : undefined}>{record.toolLabel}</span>
         </Fact>
         <Fact label="Status">{record.complete ? <Badge tone="ok">Finished</Badge> : <Badge tone="warn">Did not finish</Badge>}</Fact>
         {record.title && <Fact label="Title">{record.title}</Fact>}

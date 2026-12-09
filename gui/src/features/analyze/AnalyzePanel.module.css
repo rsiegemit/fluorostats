@@ -107,9 +107,12 @@
   margin: var(--space-2) 0 0;
   transition: opacity var(--dur) var(--ease-out);
 }
+/* the number first, at the top of its cell, so numbers side by side share one
+   baseline even when a label below wraps to two lines */
 .liveCell {
   display: flex;
   flex-direction: column-reverse;
+  justify-content: flex-end;
   gap: 2px;
   min-width: 0;
 }
@@ -131,7 +134,7 @@
   text-overflow: ellipsis;
 }
 .liveUnit {
-  margin-left: 2px;
+  margin-left: var(--space-1);
   color: var(--ink-2);
   font-family: var(--font);
   font-size: var(--text-md);

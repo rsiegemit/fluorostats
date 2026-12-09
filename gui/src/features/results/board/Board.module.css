@@ -47,6 +47,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
+  min-height: var(--leading-lg);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
 }
@@ -71,9 +72,11 @@
   box-shadow: var(--focus-ring);
   outline: none;
 }
+/* a smaller unit never deepens the title's line: sibling panels' titles share a baseline */
 .unit {
   color: var(--ink-2);
   font-size: var(--text-sm);
+  line-height: 1;
 }
 .finding {
   max-width: 72ch;
