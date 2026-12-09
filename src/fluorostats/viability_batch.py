@@ -59,9 +59,10 @@ apart, whose only value is "primary") is refused, a group ``background`` include
 (viability runs subtract none), and stack labels must be unique within a group.
 
 Outputs: ``viability_per_stack.csv``, ``viability_group_summary.csv`` (mean and SEM
-per group), ``contrasts.csv`` (the printed two-group statistics, in the columns of
-`depth_batch`'s contrasts.csv) and, written last, ``run_config.json`` (the manifest
-with its paths resolved, plus ``files_read``: the absolute paths of every stack read
+per group), ``contrasts.csv`` (the printed statistics of every pair of groups, in
+the columns of `depth_batch`'s contrasts.csv; BH-FDR across the metrics, or with
+more than two groups across the metric × pair grid) and, written last,
+``run_config.json`` (the manifest with its paths resolved, plus ``files_read``: the absolute paths of every stack read
 and of the output folder). The output folder is created only once every stack has
 been analysed, with an "incomplete" ``run_config.json`` marker that the full record
 replaces. Text files are UTF-8. A run
@@ -345,11 +346,12 @@ def _describe(rows: list[dict], group: str, metrics: list[str]) -> dict:
 
 
 def contrasts(rows: list[dict], groups: list[str]) -> list[dict]:
-    """The two-group statistics of a run, as `depth_contrasts.mann_whitney_contrasts`
+    """The group statistics of a run, as `depth_contrasts.mann_whitney_contrasts`
     rows (the contrasts.csv columns; ``window`` empty): two-sided Mann-Whitney with
-    Cliff's delta on each of `CONTRAST_METRICS` (NaN stacks dropped; a metric with an
-    empty group is skipped), BH-FDR across those metrics. None unless there are
-    exactly two groups (`depth_contrasts.metric_contrasts`)."""
+    Cliff's delta on each of `CONTRAST_METRICS` for every pair of groups (NaN stacks
+    dropped; a pair with an empty group is skipped), BH-FDR across the metric × pair
+    grid (two groups: across the metrics). None with fewer than two groups
+    (`depth_contrasts.metric_contrasts`)."""
     return metric_contrasts(rows, groups, CONTRAST_METRICS)
 
 
@@ -375,15 +377,15 @@ def _print_summary(rows: list[dict], groups: list[str], tests: list[dict]) -> No
 
 def _print_contrast(rows: list[dict], groups: list[str], tests: list[dict]) -> None:
     """Print the `contrasts` rows (the same rows contrasts.csv holds)."""
-    if len(groups) != 2:
-        print(f"\n(two-group contrast skipped: {len(groups)} group(s); it compares exactly two)")
+    if len(groups) < 2:
+        print(f"\n(group contrast skipped: {len(groups)} group(s); it needs at least two)")
         return
+    title = "Two-group contrast" if len(groups) == 2 else "Contrasts of every pair of groups"
     print(
-        "\n=== Two-group contrast (Mann-Whitney U, two-sided; Cliff's delta; "
-        "BH-FDR q across these tests) ==="
+        f"\n=== {title} (Mann-Whitney U, two-sided; Cliff's delta; BH-FDR q across these tests) ==="
     )
     for c in tests:
-        a, b = by_group(rows, groups, c["metric"]).values()
+        a, b = by_group(rows, [c["group_a"], c["group_b"]], c["metric"]).values()
         fold = float(np.mean(b) / np.mean(a)) if np.mean(a) else float("nan")
         print(
             f"  {c['metric']:<26} {c['group_a']} vs {c['group_b']}: U={c['U']:.0f}, "

@@ -351,7 +351,7 @@ part = domains.depth_resolved_partition(seg, vol, surface_z_index=smap.z_index)
 
 Finds regions brighter (or darker) than the matrix *around them* in a depth-attenuated tracer volume — e.g. dextran-enriched droplets in a GelMA/ALMA blend — where a global threshold fails. The local matrix level is estimated per slice while ignoring both phases (works when the bright phase is the majority); each domain's edge is drawn at half its own local contrast, so measured size does not depend on how bright it is or on depth; touching domains are split with an anisotropy-aware watershed. Per domain: volume, equivalent diameter, elongation, sphericity, depth below the local surface, a truncation flag, and the inside / surrounding-matrix intensity ratio (enrichment). A homogeneous control returns ~no domains; report a sweep of `enrich` with any result.
 
-For many stacks grouped by condition, `fluorostats domains manifest.json` runs the whole pipeline (blank subtraction, surface detection, segmentation) and writes per-stack, per-domain and depth-partition tables, a group summary, two-group contrasts, QC overlays and 3D renders. See [`fluorostats.domains_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/domains_batch.py) for the schema.
+For many stacks grouped by condition, `fluorostats domains manifest.json` runs the whole pipeline (blank subtraction, surface detection, segmentation) and writes per-stack, per-domain and depth-partition tables, a group summary, contrasts between every pair of groups, QC overlays and 3D renders. See [`fluorostats.domains_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/domains_batch.py) for the schema.
 
 A parallel manifest-driven driver quantifies **Live/Dead viability** across many two-channel stacks grouped by condition (area/count consensus, regime detection, per-FOV density, 2D-vs-3D bias → tidy CSVs):
 
@@ -702,9 +702,12 @@ plots and lollipops from a results table (All CLI Options).
 
 Manifests are checked before any image is loaded: an unknown field, a typo in a
 channel index, a role, an AUC window or a file path is reported at once, all
-problems together. Both commands write their two-group statistics to
-`contrasts.csv` (Mann-Whitney, Cliff's δ, BH q) and, last, `run_config.json` with
-the fully resolved manifest. Depth manifests take `"parametric": true` to also print
+problems together. The depth, viability and domains commands write their group
+statistics to `contrasts.csv` (Mann-Whitney, Cliff's δ, BH q; one row per metric and
+pair of groups, `group_a` and `group_b` naming the pair) and, last, `run_config.json`
+with the fully resolved manifest. With more than two groups every pair is compared and
+the BH family is the whole metric × pair grid (`correction` names it); two-group
+tables are unchanged. Depth manifests take `"parametric": true` to also print
 a Welch t-test and `fit_r2_threshold` (default `depth.FIT_R2_THRESHOLD`, 0.85) for the
 λ fit; λ is reported only when it lies between the z-step and the imaged depth.
 `contrasts.csv` flags windows a stack covers only partly (`n_partial`) and gives a
