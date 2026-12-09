@@ -1,5 +1,5 @@
 import type { AnalysisId, Run, RunFile, Table } from "@/api/types";
-import { useRun } from "@/api/hooks";
+import { useJobs, useRun } from "@/api/hooks";
 import { dirname } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
@@ -16,10 +16,13 @@ export interface Conditions {
   control: string | null;
 }
 
-/** The conditions of the run a stats run read its table from (the table's folder); none when it is not a run's. */
+/** The conditions of the run a stats run read its table from (a run of this app whose folder holds it); none for any other table. */
 export function useSourceConditions(config: Run["config"]): Conditions {
   const table = typeof config?.table === "string" ? config.table : null;
-  const source = useRun(table ? dirname(table) : null).data?.config ?? null;
+  const folder = table ? dirname(table) : null;
+  const jobs = useJobs().data;
+  const isRun = !!folder && !!jobs?.some((j) => j.output_dir === folder);
+  const source = useRun(isRun ? folder : null).data?.config ?? null;
   return { order: conditionOrder(source), control: controlOf(source) };
 }
 
