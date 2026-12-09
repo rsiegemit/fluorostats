@@ -1,0 +1,220 @@
+"""Tests for the stats and power commands (fluorostats.cli_stats): outputs, printed
+lines, refusals, output-folder ownership and determinism."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+from click.testing import CliRunner
+
+from fluorostats import cli_stats, stats
+from fluorostats.cli import cli
+
+
+@pytest.fixture
+def table(tmp_path):
+    rng = np.random.default_rng(0)
+    rows = [
+        {
+            "group": g,
+            "stack": f"{g}{i}",
+            "day": i % 2,
+            "m1": rng.normal(gi, 0.5),
+            "m2": rng.normal(),
+        }
+        for gi, g in enumerate(("A", "B", "C"))
+        for i in range(6)
+    ]
+    path = tmp_path / "per_stack.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return path
+
+
+def _run(*args):
+    return CliRunner().invoke(cli, [str(a) for a in args])
+
+
+@pytest.mark.parametrize("cmd", ["stats", "power"])
+def test_help(cmd):
+    res = _run(cmd, "--help")
+    assert res.exit_code == 0
+    for opt in ("--output", "--group", "--metric", "--where", "--seed", "--overwrite"):
+        assert opt in res.output
+
+
+def test_stats_all_analyses_write_tables_lines_and_record(table, tmp_path):
+    out = tmp_path / "out"
+    args = ["stats", table, "--output", out, "--n-boot", 50, "--seed", 3]
+    for a in ("pairs", "welch", "stratified", "srh", "bootstrap", "pairs"):
+        args += ["--analysis", a]
+    res = _run(*args, "--stratum", "day", "--factor", "day")
+    assert res.exit_code == 0, res.output
+    assert sorted(p.name for p in out.iterdir()) == sorted(cli_stats.STATS_OUTPUTS)
+    pairs = pd.read_csv(out / "pairwise.csv")
+    a = pd.read_csv(table)
+    mw = stats.mann_whitney(a.loc[a.group == "A", "m1"], a.loc[a.group == "B", "m1"])
+    assert pairs.loc[0, "p"] == pytest.approx(mw["p"], rel=1e-15)
+    assert "  [pairs] m1 A vs B: statistic=" in res.output
+    assert "  [stratified] day=0 m1 A vs B:" in res.output
+    assert "  [srh] m1 group:" in res.output
+    assert res.output.count("  [pairs] ") == 6  # --analysis pairs twice runs once
+    config = json.loads((out / "run_config.json").read_text())
+    assert config["tool"] == "stats" and config["status"] == "complete"
+    assert config["analyses"] == ["pairs", "welch", "stratified", "srh", "bootstrap"]
+    assert config["metrics"] == ["m1", "m2"] and config["groups"] == ["A", "B", "C"]
+    assert (config["seed"], config["n_boot"], config["strata"]) == (3, 50, ["day"])
+    assert config["files_read"]["table"] == str(table.resolve())
+
+
+def test_stats_is_deterministic(table, tmp_path):
+    for out in ("o1", "o2"):
+        res = _run(
+            "stats",
+            table,
+            "--output",
+            tmp_path / out,
+            "--analysis",
+            "bootstrap",
+            "--n-boot",
+            40,
+            "--metric",
+            "m1",
+        )
+        assert res.exit_code == 0, res.output
+    for f in ("bootstrap_fold_change.csv", "bootstrap_mean.csv"):
+        assert (tmp_path / "o1" / f).read_bytes() == (tmp_path / "o2" / f).read_bytes()
+
+
+def test_stats_where_and_unlabelled_rows(table, tmp_path):
+    df = pd.read_csv(table)
+    df.loc[0, "group"] = None
+    df.to_csv(table, index=False)
+    res = _run("stats", table, "--output", tmp_path / "o", "--where", "day=1", "--metric", "m1")
+    assert res.exit_code == 0, res.output
+    assert "9 rows in 3 groups of 'group': A, B, C" in res.output
+    res = _run("stats", table, "--output", tmp_path / "o2")
+    assert "Left out 1 row(s) with no group label" in res.output
+
+
+@pytest.mark.parametrize(
+    "args,message",
+    [
+        (["--group", "stack", "--where", "stack=A0"], "has 1 group(s) (A0)"),
+        (["--metric", "stack"], "--metric stack: not numeric"),
+        (["--analysis", "srh"], "needs --factor"),
+    ],
+)
+def test_stats_refusals(table, tmp_path, args, message):
+    res = _run("stats", table, "--output", tmp_path / "o", *args)
+    assert res.exit_code == 1
+    assert message in res.output
+    assert not (tmp_path / "o").exists()
+
+
+def test_stats_output_folder_ownership(table, tmp_path):
+    out = tmp_path / "o"
+    out.mkdir()
+    (out / "pairwise.csv").write_text("mine")
+    res = _run("stats", table, "--output", out)
+    assert res.exit_code == 1 and "would replace files it did not write" in res.output
+    assert (out / "pairwise.csv").read_text() == "mine"
+    with pytest.warns(RuntimeWarning, match="replacing pairwise.csv"):
+        assert _run("stats", table, "--output", out, "--overwrite").exit_code == 0
+    # a rerun replaces its own files and names the ones it did not write again
+    assert _run("stats", table, "--output", out, "--analysis", "welch").exit_code == 0
+    res = _run("stats", table, "--output", out, "--analysis", "pairs")
+    assert res.exit_code == 0
+    assert "Removed stale" in res.output and "welch.csv" in res.output
+
+
+def test_stats_refuses_a_table_it_would_overwrite(table, tmp_path):
+    out = tmp_path / "o"
+    assert _run("stats", table, "--output", out).exit_code == 0
+    res = _run("stats", out / "pairwise.csv", "--output", out, "--group", "group_a")
+    assert res.exit_code == 1 and "is a file this command writes" in res.output
+
+
+def test_power_writes_curve_summary_figure_and_record(table, tmp_path):
+    out = tmp_path / "p"
+    res = _run(
+        "power",
+        table,
+        "--output",
+        out,
+        "--reference",
+        "A",
+        "--metric",
+        "m1",
+        "--metric",
+        "m2",
+        "--ns",
+        "3,6",
+        "--n-boot",
+        30,
+        "--fdr",
+        "--target",
+        0.5,
+    )
+    assert res.exit_code == 0, res.output
+    curve = pd.read_csv(out / "power_curve.csv")
+    assert len(curve) == 2 * 2 * 2
+    assert "  [B vs A] m1 n=3: power=" in res.output
+    summary = pd.read_csv(out / "power_summary.csv")
+    assert list(summary["metric"]) == ["m1", "m2", "m1", "m2"]
+    assert "m1 (C vs A): power 0.5 n=" in res.output
+    assert (out / "power_curve.png").stat().st_size > 0
+    config = json.loads((out / "run_config.json").read_text())
+    assert config["tool"] == "power" and config["fdr"] is True and config["ns"] == "3,6"
+    assert config["reference"] == "A"
+
+
+def test_power_two_groups_and_target_not_reached(table, tmp_path):
+    out = tmp_path / "p"
+    res = _run(
+        "power",
+        table,
+        "--output",
+        out,
+        "--where",
+        "day=0",
+        "--group",
+        "group",
+        "--metric",
+        "m2",
+        "--ns",
+        "3",
+        "--n-boot",
+        20,
+        "--target",
+        0.99,
+        "--reference",
+        "A",
+    )
+    assert res.exit_code == 0, res.output
+    assert "m2 (B vs A): power 0.99 not reached" in res.output
+
+
+@pytest.mark.parametrize(
+    "args,message",
+    [
+        ([], "name the --reference group"),
+        (["--reference", "A", "--ns", "1"], "at least 2"),
+        (["--reference", "A", "--where", "stack=A0"], "has 1 group(s)"),
+    ],
+)
+def test_power_refusals(table, tmp_path, args, message):
+    res = _run("power", table, "--output", tmp_path / "p", *args)
+    assert res.exit_code == 1 and message in res.output
+    assert not (tmp_path / "p").exists()
+
+
+def test_power_refuses_a_too_small_pilot_before_claiming_the_folder(table, tmp_path):
+    df = pd.read_csv(table)
+    df.loc[df["group"] == "B", "m2"] = np.nan
+    df.to_csv(table, index=False)
+    res = _run("power", table, "--output", tmp_path / "p", "--reference", "A")
+    assert res.exit_code == 1 and "group 'B' has fewer than 2 measured values of m2" in res.output
+    assert not (tmp_path / "p").exists()
