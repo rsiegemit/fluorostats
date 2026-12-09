@@ -79,10 +79,14 @@ export function PanelActions({ metric, groups, open, tested, samples, onTool, on
     <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
       {tested && act(open === "compare", TOOLS.compare, () => onTool("compare"))}
       {tested && act(open === "plan", TOOLS.plan, () => onTool("plan"))}
-      {onTrend && act(false, TOOLS.trend, onTrend)}
-      {onAgree && act(false, TOOLS.agreement, onAgree)}
       {act(false, TOOLS.figure, onFigure)}
-      {act(samples, { word: "Samples", name: samples ? "Hide samples" : "Show samples" }, onSamples)}
+      {/* the usual three first; the further analyses and the samples after a rule, in quieter ink */}
+      <span className={s.actionRule} aria-hidden="true" />
+      <span className={s.more}>
+        {onTrend && act(false, TOOLS.trend, onTrend)}
+        {onAgree && act(false, TOOLS.agreement, onAgree)}
+        {act(samples, { word: "Samples", name: samples ? "Hide samples" : "Show samples" }, onSamples)}
+      </span>
       <span className={s.download}>
         <IconButton
         size="sm"

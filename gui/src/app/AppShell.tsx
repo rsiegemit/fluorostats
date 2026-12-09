@@ -63,9 +63,12 @@ function Document() {
   return (
     <div className={s.doc}>
       <BrandMark size={ICON_LG.size} className={s.mark} />
-      <span className={s.docName} title={stack ? dirname(stack) : (folder ?? undefined)}>
-        {name || "FluoroStats"}
-      </span>
+      {/* with no dataset open the mark alone names the app: Home's lockup carries the one wordmark */}
+      {name && (
+        <span className={s.docName} title={stack ? dirname(stack) : (folder ?? undefined)}>
+          {name}
+        </span>
+      )}
       {name && date && (
         <span className={s.docDate} title="The date of the open stack's file">
           {date}

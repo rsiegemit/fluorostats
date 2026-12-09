@@ -55,6 +55,12 @@
   padding: var(--space-4);
   overflow-y: auto;
 }
+/* a body of reading that scrolls fades out over its bottom padding, so a row passing under the
+   footer reads as "more below", never as a row cut in half (at the end, only the padding fades) */
+.body[role="region"] {
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--space-4)), transparent);
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--space-4)), transparent);
+}
 .foot {
   display: flex;
   justify-content: flex-end;
