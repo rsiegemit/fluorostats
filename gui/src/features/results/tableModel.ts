@@ -78,6 +78,35 @@ export function sortRows(rows: readonly Scalar[][], sort: Sort | null): Scalar[]
     .map((r) => r.row);
 }
 
+/** Columns only a table of test results or condition summaries has (contrasts.csv, *_group_summary.csv). */
+const RESULT_COLUMNS = ["q", "q_value", "p", "p_value", "cliffs_delta", "group_a", "group_b", "n_a", "n_b"];
+
+/** Whether a table holds results of tests or summaries of conditions rather than one row per sample or object. */
+export function isResultsTable(name: string, table: Table): boolean {
+  return /(^|_)(contrasts|group_summary|pairwise)[^/]*\.csv$/i.test(name) || table.columns.some((c) => RESULT_COLUMNS.includes(c));
+}
+
+/** Whether a table can be compared by group: a text column naming groups (repeated values) and a numeric column. */
+export function isGroupable(table: Table): boolean {
+  const columns = typeColumns(table);
+  const grouping = columns.some((c) => {
+    if (c.type !== "text") return false;
+    const values = new Set(table.rows.map((r) => r[c.index]).filter((v) => v !== null && v !== ""));
+    return values.size >= 1 && values.size < table.rows.length;
+  });
+  return grouping && columns.some((c) => c.type === "number" && table.rows.some((r) => typeof r[c.index] === "number"));
+}
+
+/**
+ * The table Compare groups, Plan sample size and Make a figure run on from the Tables tab:
+ * the open table when it is per-row data with groups to compare; for a table of test results
+ * or summaries, the run's per-sample table; null (no buttons) when neither will do.
+ */
+export function commandTarget(open: { path: string; name: string }, table: Table, perSample: string | null): string | null {
+  if (!isResultsTable(open.name, table) && isGroupable(table)) return open.path;
+  return perSample;
+}
+
 /** Header click: ascending, then descending, then unsorted. */
 export function nextSort(current: Sort | null, column: number): Sort | null {
   if (!current || current.column !== column) return { column, dir: "asc" };

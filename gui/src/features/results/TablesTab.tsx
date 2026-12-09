@@ -7,7 +7,7 @@ import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { fmtBytes } from "@/lib/format";
 import { TableActions } from "@/features/commands/TableActions";
-import { formatCell, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
+import { commandTarget, formatCell, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { TableChart } from "./TableChart";
 import { fileNamed, summarySpec } from "./summaryModel";
 import s from "./TablesTab.module.css";
@@ -18,7 +18,7 @@ const PAGE = 300;
 export function TablesTab({ files, tool = null }: { files: RunFile[]; tool?: AnalysisId | null }) {
   const [chosen, setChosen] = useState<string | null>(files[0]?.path ?? null);
   const file = files.find((f) => f.path === chosen) ?? files[0] ?? null;
-  // The commands compare samples, so they run on the per-sample table, never on the table open here.
+  // A table of test results (contrasts.csv) cannot be compared again: the commands then run on the per-sample table.
   const perSample = tool ? (fileNamed(files, summarySpec(tool).perSample)?.path ?? null) : null;
   if (!file) return <EmptyState title="No tables">This run wrote no CSV files.</EmptyState>;
   return (
@@ -96,7 +96,7 @@ function DataTable({ file, tool, perSample }: { file: RunFile; tool: AnalysisId 
 
 interface ToolbarProps {
   file: RunFile;
-  /** The run's per-sample table: what the commands run on. */
+  /** The run's per-sample table: what the commands run on when the open table is not one to compare. */
   perSample: string | null;
   data: Table | undefined;
   columns: Column[];
@@ -108,6 +108,7 @@ interface ToolbarProps {
 
 /** The file name and shape, the chart switch, the column picker and the download link. */
 function TableToolbar({ file, perSample, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
+  const target = data ? commandTarget(file, data, perSample) : null;
   return (
     <div className={s.toolbar}>
       <div className={s.what}>
@@ -118,7 +119,7 @@ function TableToolbar({ file, perSample, data, columns, hidden, onHide, charting
           </span>
         )}
       </div>
-      {data && perSample && <TableActions path={perSample} />}
+      {target && <TableActions path={target} />}
       {data && (
         <Button variant="quiet" size="sm" icon={<ChartColumn size={14} strokeWidth={1.75} />} aria-pressed={charting} onClick={() => onChart(!charting)}>
           {charting ? "Hide chart" : "Chart this table"}
