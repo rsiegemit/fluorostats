@@ -210,7 +210,7 @@ export interface Uses {
 
 /** "3 stacks", "3 stacks and an extra field", "3 stacks and 2 extra fields". Without
     extra fields in the analysis every stack counts as a stack. */
-function stacksSentence(stacks: DraftStack[], uses: Uses): string {
+export function stacksSentence(stacks: DraftStack[], uses: Uses): string {
   const extras = uses.extras ? stacks.filter((s) => s.role === "aux").length : 0;
   const main = count(stacks.length - extras, "stack");
   if (!extras) return main;

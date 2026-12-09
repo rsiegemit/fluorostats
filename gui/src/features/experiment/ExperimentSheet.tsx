@@ -3,7 +3,8 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components";
 import { basename } from "@/lib/format";
 import { datasetName } from "@/lib/runName";
-import { count, type Draft } from "./model";
+import { count, type Draft, stacksSentence, type Uses } from "./model";
+import { usesExtras } from "./manifest";
 import { SaveForm } from "./SaveForm";
 import { SheetBody } from "./SheetBody";
 import type { Experiment } from "./useExperiment";
@@ -28,18 +29,21 @@ export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experime
 
 
 /** Where the conditions came from, in one sentence: "16 stacks from Dextran 19.11, in four conditions." */
-export function sheetSentence(draft: Draft): string {
-  const stacks = draft.conditions.reduce((n, c) => n + c.stacks.length, 0);
+export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }): string {
+  const stacks = stacksSentence(
+    draft.conditions.flatMap((c) => c.stacks),
+    uses,
+  );
   const from = draft.folder ? ` from ${datasetName(draft.folder)}` : "";
   const control = draft.conditions.find((c) => c.id === draft.control);
-  const lead = `${count(stacks, "stack")}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
+  const lead = `${stacks.charAt(0).toUpperCase()}${stacks.slice(1)}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
   return control ? `${lead} ${control.name || "The first"} is the control.` : lead;
 }
 
 const subtitleOf = (ex: Experiment) =>
   ex.manifestKind
     ? ex.showSheet
-      ? sheetSentence(ex.draft)
+      ? sheetSentence(ex.draft, { blanks: ex.blanksUsed, extras: usesExtras(ex.manifestKind) })
       : null
     : ex.effectiveInput
       ? `The analysis reads ${basename(ex.effectiveInput)}, one sub-folder per condition.`
