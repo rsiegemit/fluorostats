@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Play } from "lucide-react";
 import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -18,6 +17,7 @@ import { uniqueWarnings } from "./labels";
 import { previewErrorText } from "./errors";
 import { useAnalysisPreview } from "./useAnalysisPreview";
 import { useBlankChoice } from "./useBlankChoice";
+import { usePreviewChange } from "./usePreviewChange";
 import "./devHooks";
 import s from "./AnalyzePanel.module.css";
 
@@ -71,6 +71,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
   const request = blankSettled ? buildPreviewRequest(analysis, values, stackPath, blank) : null;
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis);
+  const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
 
   const channels = meta.data?.channels ?? [];
   const channelNames = Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
@@ -89,18 +90,18 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
     <div className={s.panel}>
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} />
+        {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
       </div>
-      {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} />}
       <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} />
       <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
       <Section title="Methods">
         <MethodsNote text={methods} />
       </Section>
       <div className={s.foot}>
-        <Button variant="primary" icon={<Play size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={runOnExperiment} className={s.run}>
-          Run on experiment
+        <p className={s.footNote}>These settings, on every stack of the experiment.</p>
+        <Button variant="primary" onClick={runOnExperiment} className={s.run}>
+          Run the experiment
         </Button>
-        <p className={s.footNote}>Uses these settings for every stack you assign to a condition.</p>
       </div>
     </div>
   );

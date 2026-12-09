@@ -98,6 +98,15 @@ describe("AnalyzePanel", () => {
     await waitFor(() => expect(within(live).getByText("Structures found").nextSibling).toHaveTextContent("7"), { timeout: 2000 });
     expect(api.preview.mock.calls.at(-1)![1]).toMatchObject({ params: { enrich: 1.6 } });
     expect(useApp.getState().overlay?.label).toBe("Rounded structures (1.6×)");
+    // and says, in one sentence, what the change did
+    expect(screen.getByText("With enrich at 1.6 instead of 1.3, 5 more structures found.")).toBeInTheDocument();
+  });
+
+  it("hands the counts of each slice to the depth column beside the image", async () => {
+    api.preview.mockResolvedValue({ ...OUT, per_slice: [0, 1, 2, 1] });
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    await waitFor(() => expect(useApp.getState().overlay?.perSlice).toEqual([0, 1, 2, 1]), { timeout: 2000 });
   });
 
   it("keeps the user's overlay visibility and opacity when the same analysis re-previews", async () => {
@@ -137,7 +146,7 @@ describe("AnalyzePanel", () => {
     await screen.findByRole("combobox", { name: "Analysis" });
     await waitFor(() => expect(api.files).toHaveBeenCalled());
     await screen.findByRole("option", { name: "control.oib" });
-    fireEvent.click(screen.getByRole("button", { name: /Run on experiment/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Run the experiment" }));
     expect(useApp.getState().pendingRun).toEqual({ analysis: "domains", settings: { channel: 0, enrich: 1.3, blank: "/data/ALMA/control.oib" }, stackPath: STACK });
     expect(await screen.findByText("Experiment page")).toBeInTheDocument();
   });

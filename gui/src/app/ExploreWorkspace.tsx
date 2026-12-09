@@ -1,42 +1,56 @@
-import { useState } from "react";
-import { Tabs } from "@/components";
-import { LibraryPanel } from "@/features/library/LibraryPanel";
+import { useCallback, useEffect, useState } from "react";
+import { LibrarySheet } from "@/features/library/LibrarySheet";
+import { RecentScreen } from "@/features/library/RecentScreen";
+import { StackRail } from "@/features/library/StackRail";
 import { Viewer } from "@/features/viewer/Viewer";
-import { DisplayPanel } from "@/features/viewer/DisplayPanel";
 import { AnalyzePanel } from "@/features/analyze/AnalyzePanel";
+import { dirname } from "@/lib/format";
+import { useApp } from "./store";
 import s from "./ExploreWorkspace.module.css";
 
-type InspectorTab = "analyze" | "display";
+/** ⌘O / Ctrl O opens the library. */
+function useOpenFolderKey(open: () => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "o") return;
+      e.preventDefault();
+      open();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+}
 
-/** Library on the left, the stack in the middle, the inspector on the right. */
+/** With a stack open: the rail of its folder, the stack, and the notebook of its analysis.
+    With none: the folders and stacks opened before. The library slides in over either. */
 export function ExploreWorkspace() {
-  const [tab, setTab] = useState<InspectorTab>("analyze");
+  const stackPath = useApp((st) => st.stackPath);
+  // the folder the library opens on, or false while it is away
+  const [library, setLibrary] = useState<string | null | false>(false);
+  const close = useCallback(() => setLibrary(false), []);
+  const browse = useCallback(() => setLibrary(stackPath ? dirname(stackPath) : null), [stackPath]);
+  useOpenFolderKey(browse);
+  const sheet = library !== false && <LibrarySheet start={library} onClose={close} />;
+
+  // The sheet keeps its place in both layouts, so opening a stack from it is seen (and puts it away).
   return (
-    <div className={s.workspace}>
-      <aside className={s.left} aria-label="Library">
-        <LibraryPanel />
-      </aside>
-      <section className={s.center} aria-label="Viewer">
-        <Viewer />
-      </section>
-      <aside className={s.right} aria-label="Inspector">
-        <Tabs
-          label="Inspector"
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: "analyze", label: "Analyze" },
-            { value: "display", label: "Display" },
-          ]}
-        />
-        {/* Both stay mounted so switching tabs keeps a finished preview instead of re-running it. */}
-        <div className={s.inspector} role="tabpanel" hidden={tab !== "analyze"}>
-          <AnalyzePanel />
-        </div>
-        <div className={s.inspector} role="tabpanel" hidden={tab !== "display"}>
-          <DisplayPanel />
-        </div>
-      </aside>
+    <div className={stackPath ? s.workspace : s.recent}>
+      {sheet}
+      {stackPath ? (
+        <>
+          <aside className={s.rail} aria-label="Stacks">
+            <StackRail onLibrary={browse} />
+          </aside>
+          <section className={s.center} aria-label="Viewer">
+            <Viewer />
+          </section>
+          <aside className={s.inspector} aria-label="Inspector">
+            <AnalyzePanel />
+          </aside>
+        </>
+      ) : (
+        <RecentScreen onBrowse={setLibrary} />
+      )}
     </div>
   );
 }

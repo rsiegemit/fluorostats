@@ -59,3 +59,23 @@
   width: 16px;
   color: var(--accent);
 }
+.item:disabled {
+  color: var(--ink-off);
+  background: transparent;
+}
+.group {
+  margin-top: 5px;
+  position: relative;
+}
+.group::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 6px;
+  right: 6px;
+  height: 1px;
+  background: var(--line-soft);
+}
+.actionAnchor {
+  display: inline-flex;
+}

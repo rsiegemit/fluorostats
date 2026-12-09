@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } 
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import { Check, ChevronDown } from "lucide-react";
+import { IconButton } from "./Button";
 import { usePopoverDismissal, usePopoverPosition } from "./usePopover";
 import s from "./Popover.module.css";
 
@@ -43,7 +44,7 @@ export interface MenuItem<T extends string> {
 
 /** Up and Down move between the items, wrapping; Home and End jump to the ends. */
 function moveFocus(e: KeyboardEvent<HTMLElement>) {
-  const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role='menuitemradio']")];
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role^='menuitem']:not(:disabled)")];
   const at = items.indexOf(document.activeElement as HTMLElement);
   const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
   if (to === undefined) return;
@@ -97,5 +98,51 @@ export function Menu<T extends string>({ label, value, items, onChange, children
         </Popover>
       )}
     </>
+  );
+}
+
+export interface ActionItem {
+  key: string;
+  label: string;
+  onSelect: () => void;
+  /** A setting that is on or off, shown with a check. */
+  checked?: boolean;
+  disabled?: boolean;
+  /** A hairline above it, starting a group. */
+  group?: boolean;
+}
+
+/** A quiet icon button opening a menu of actions (the less frequent ones behind a toolbar). */
+export function ActionMenu({ label, icon, items }: { label: string; icon: ReactNode; items: ActionItem[] }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const close = () => setOpen(false);
+  return (
+    <span ref={anchor} className={s.actionAnchor}>
+      <IconButton size="sm" label={label} icon={icon} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+      {open && (
+        <Popover anchor={anchor} onClose={close} label={label} role="menu" className={s.menu}>
+          <div onKeyDown={moveFocus}>
+            {items.map((i) => (
+              <button
+                key={i.key}
+                type="button"
+                role={i.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+                aria-checked={i.checked}
+                disabled={i.disabled}
+                className={clsx(s.item, i.group && s.group)}
+                onClick={() => {
+                  close();
+                  i.onSelect();
+                }}
+              >
+                <span className={s.check}>{i.checked && <Check size={14} strokeWidth={2} aria-hidden="true" />}</span>
+                <span>{i.label}</span>
+              </button>
+            ))}
+          </div>
+        </Popover>
+      )}
+    </span>
   );
 }

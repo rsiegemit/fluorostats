@@ -37,6 +37,8 @@ export interface Overlay {
   label?: string;
   /** 0–1; the 2D overlay's opacity (default 1). */
   opacity?: number;
+  /** How many structures each z slice cuts through, for the depth chart beside the image. */
+  perSlice?: number[];
 }
 
 export interface Cursor {

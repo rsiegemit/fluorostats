@@ -1,7 +1,12 @@
 import { useEffect, useRef, type MutableRefObject, type RefObject } from "react";
 import type { Axis } from "@/api/types";
-import { useApp } from "@/app/store";
+import { useApp, type ViewMode } from "@/app/store";
 import { stepFor } from "./keys";
+
+/** Q / W / E choose the view; O shows or hides the outlines of what was found. */
+const MODE_KEYS: Record<string, ViewMode> = { q: "slice", w: "ortho", e: "3d" };
+/** After G, a letter belongs to the go-to-workspace sequence (usePaletteShortcuts), not to the view. */
+const SEQUENCE_MS = 1200;
 
 interface Options {
   root: RefObject<HTMLElement | null>;
@@ -12,6 +17,19 @@ interface Options {
   onZoom: (factor: number) => void;
   /** Set while the space bar is held (space + drag pans). */
   space: MutableRefObject<boolean>;
+  /** Q / W / E; absent for a single-plane image, which has one view. */
+  onMode?: (mode: ViewMode) => void;
+  /** O. */
+  onOutlines?: () => void;
+}
+
+/** The view keys, which work in every view (3D included): true when `key` was one. */
+function viewKey(key: string, o: Options): boolean {
+  const mode = MODE_KEYS[key];
+  if (mode && o.onMode) o.onMode(mode);
+  else if (key === "o" && o.onOutlines) o.onOutlines();
+  else return false;
+  return true;
 }
 
 const typing = (t: HTMLElement) => !!t.closest("input, textarea, select, [contenteditable='true']");
@@ -19,9 +37,30 @@ const typing = (t: HTMLElement) => !!t.closest("input, textarea, select, [conten
 const ownsArrows = (t: HTMLElement) =>
   !!t.closest("[role='listbox'], [role='tree'], [role='grid'], [role='menu'], [role='slider']");
 
+/** The keys of the 2D views: space (held, to pan), plane steps, zoom and fit; true when `e` was one. */
+function planeKey(e: KeyboardEvent, o: Options): boolean {
+  if (e.key === " ") {
+    if ((e.target as HTMLElement).closest("button, [role='slider'], a")) return false;
+    o.space.current = true;
+    return true;
+  }
+  const { index, setIndex } = useApp.getState();
+  const next = stepFor(e.key, e.shiftKey, index[o.stepAxis], o.stepLen);
+  if (next !== null) {
+    if (next !== index[o.stepAxis]) setIndex(o.stepAxis, next);
+    return true;
+  }
+  if (e.key === "+" || e.key === "=") o.onZoom(1.25);
+  else if (e.key === "-" || e.key === "_") o.onZoom(1 / 1.25);
+  else if (e.key === "f" || e.key === "F") o.onFit();
+  else return false;
+  return true;
+}
+
 /** Viewer shortcuts, active while focus is in the viewer, nowhere in particular,
-    or the pointer is over the viewer: ↑ ↓ , . step a plane (Shift × 10),
-    Home / End, + − zoom, F fit, space + drag pans. */
+    or the pointer is over the viewer: Q / W / E views and O outlines in every view;
+    outside 3D (`enabled`) ↑ ↓ , . step a plane (Shift × 10), Home / End, + − zoom,
+    F fit, space + drag pans. */
 export function useViewerKeys(o: Options) {
   const latest = useRef(o);
   latest.current = o;
@@ -33,34 +72,24 @@ export function useViewerKeys(o: Options) {
     const leave = () => (hovered = false);
     el?.addEventListener("pointerenter", enter);
     el?.addEventListener("pointerleave", leave);
+    let gAt = 0;
     const inScope = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      const { root, enabled } = latest.current;
-      if (!enabled || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(t)) return false;
+      const { root } = latest.current;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(t)) return false;
       if (t === document.body || root.current?.contains(t)) return true;
       return hovered && !ownsArrows(t);
     };
     const onDown = (e: KeyboardEvent) => {
       if (!inScope(e)) return;
-      const { stepAxis, stepLen, onFit, onZoom, space } = latest.current;
-      if (e.key === " ") {
-        if ((e.target as HTMLElement).closest("button, [role='slider'], a")) return;
+      const key = e.key.toLowerCase();
+      const afterG = Date.now() - gAt < SEQUENCE_MS;
+      gAt = key === "g" ? Date.now() : 0;
+      if (!afterG && viewKey(key, latest.current)) {
         e.preventDefault();
-        space.current = true;
         return;
       }
-      const { index, setIndex } = useApp.getState();
-      const next = stepFor(e.key, e.shiftKey, index[stepAxis], stepLen);
-      if (next !== null) {
-        e.preventDefault();
-        if (next !== index[stepAxis]) setIndex(stepAxis, next);
-        return;
-      }
-      if (e.key === "+" || e.key === "=") onZoom(1.25);
-      else if (e.key === "-" || e.key === "_") onZoom(1 / 1.25);
-      else if (e.key === "f" || e.key === "F") onFit();
-      else return;
-      e.preventDefault();
+      if (latest.current.enabled && planeKey(e, latest.current)) e.preventDefault();
     };
     const onUp = (e: KeyboardEvent) => {
       if (e.key === " ") latest.current.space.current = false;
