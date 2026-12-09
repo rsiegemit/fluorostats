@@ -5,19 +5,16 @@ import type { RunFile, Table } from "@/api/types";
 import { commandTarget, isGroupable, isResultsTable, resultFigure } from "./tableModel";
 import { TablesTab } from "./TablesTab";
 
-// The commands run on whatever path they are given; show it instead of opening a dialog.
-vi.mock("@/features/commands/TableActions", () => ({
-  TableActions: ({ path }: { path: string }) => <span data-testid="actions">{path}</span>,
-}));
-
 const contrasts: Table = { columns: ["metric", "group_a", "group_b", "cliffs_delta", "q"], rows: [["volume_fraction", "Control", "Treated", 1, 0.09]], truncated: false };
 const perStack: Table = { columns: ["group", "stack", "volume_fraction"], rows: [["Control", "c1", 0.1], ["Control", "c2", 0.2], ["Treated", "t1", 0.3]], truncated: false };
 const perObject: Table = { columns: ["group", "stack", "label", "eq_diameter_um"], rows: [["Control", "c1", 1, 30], ["Control", "c1", 2, 31], ["Treated", "t1", 1, 40]], truncated: false };
 const summary: Table = { columns: ["group", "metric", "mean", "sem"], rows: [["Control", "volume_fraction", 0.15, 0.05], ["Treated", "volume_fraction", 0.3, 0]], truncated: false };
 const TABLES: Record<string, Table> = { "/run/contrasts.csv": contrasts, "/run/domains_per_stack.csv": perStack, "/run/domains_per_domain.csv": perObject, "/run/pairwise.csv": contrasts, "/run/domains_group_summary.csv": summary };
+
+// The commands run on whatever path they are given; show it instead of opening a dialog.
 vi.mock("@/features/commands/CommandDialog", () => ({
-  CommandDialog: ({ command, input, variant, given }: { command: string; input: string; variant?: string; given?: Record<string, unknown> }) => (
-    <span data-testid="dialog">{`${command} ${variant} ${input} ${JSON.stringify(given)}`}</span>
+  CommandDialog: ({ command, input, variant, given, onClose }: { command: string; input: string; variant?: string; given?: Record<string, unknown>; onClose: () => void }) => (
+    <button type="button" data-testid="dialog" onClick={onClose}>{`${command} ${variant} ${input} ${JSON.stringify(given)}`}</button>
   ),
 }));
 
@@ -27,37 +24,73 @@ vi.mock("@/api/hooks", () => ({
 
 const file = (name: string): RunFile => ({ name, path: `/run/${name}`, kind: "table", size: 100 });
 const open = (name: RegExp) => userEvent.click(screen.getByRole("button", { name }));
+const analyse = () => userEvent.click(screen.getByRole("button", { name: "Analyse" }));
+
+/** The table Compare groups runs on, read off the dialog it opens (then closed); null when the menu does not offer it. */
+async function compareTarget(): Promise<string | null> {
+  await analyse();
+  const item = screen.queryByRole("menuitem", { name: "Compare groups…" });
+  if (!item) {
+    await userEvent.keyboard("{Escape}");
+    return null;
+  }
+  await userEvent.click(item);
+  const dialog = screen.getByTestId("dialog");
+  const target = dialog.textContent?.split(" ")[2] ?? null;
+  await userEvent.click(dialog);
+  return target;
+}
 
 describe("TablesTab", () => {
-  it("runs Compare groups, Plan sample size and Make a figure on the per-sample table while a table of test results is open", () => {
+  it("puts every action in one Analyse menu: the table's commands, then its chart", async () => {
+    render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
+    await analyse();
+    const items = [...screen.getByRole("menu", { name: "Analyse" }).querySelectorAll("[role^='menuitem']")].map((i) => i.textContent);
+    expect(items).toEqual(["Compare groups…", "Plan sample size…", "Make a figure…", "Agreement of two methods…", "Add another table's columns…", "Chart this table"]);
+    await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Chart this table" }));
+    expect(screen.getByRole("region", { name: "Chart of domains_per_stack.csv" })).toBeInTheDocument();
+    await analyse();
+    expect(screen.getByRole("menuitemcheckbox", { name: "Chart this table" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("names a table without its format", () => {
+    render(<TablesTab files={[file("domains_per_stack.csv"), file("contrasts.csv")]} tool="domains" />);
+    expect(screen.getByRole("navigation", { name: "Tables" })).toHaveTextContent(/^Per stack.*Comparisons/);
+    expect(screen.getByRole("navigation", { name: "Tables" })).not.toHaveTextContent("CSV");
+  });
+
+  it("runs Compare groups, Plan sample size and Make a figure on the per-sample table while a table of test results is open", async () => {
     render(<TablesTab files={[file("contrasts.csv"), file("domains_per_stack.csv")]} tool="domains" />);
-    expect(screen.getByTestId("actions")).toHaveTextContent("/run/domains_per_stack.csv");
+    expect(await compareTarget()).toBe("/run/domains_per_stack.csv");
   });
 
   it("runs them on the open table when it has a row per sample or object and groups to compare", async () => {
     render(<TablesTab files={[file("domains_per_stack.csv"), file("domains_per_domain.csv"), file("domains_group_summary.csv")]} tool="domains" />);
-    expect(screen.getByTestId("actions")).toHaveTextContent("/run/domains_per_stack.csv");
-    await open(/^Per structure \(CSV\)/);
-    expect(screen.getByTestId("actions")).toHaveTextContent("/run/domains_per_domain.csv");
-    await open(/^Per condition \(CSV\)/);
-    expect(screen.getByTestId("actions")).toHaveTextContent("/run/domains_per_stack.csv");
+    expect(await compareTarget()).toBe("/run/domains_per_stack.csv");
+    await open(/^Per structure/);
+    expect(await compareTarget()).toBe("/run/domains_per_domain.csv");
+    await open(/^Per condition/);
+    expect(await compareTarget()).toBe("/run/domains_per_stack.csv");
   });
 
   it("works on a run with no per-sample table, and offers nothing when no table can be compared", async () => {
     render(<TablesTab files={[file("domains_per_domain.csv"), file("pairwise.csv")]} tool={null} />);
-    expect(screen.getByTestId("actions")).toHaveTextContent("/run/domains_per_domain.csv");
+    expect(await compareTarget()).toBe("/run/domains_per_domain.csv");
     await open(/^pairwise\.csv/);
-    expect(screen.queryByTestId("actions")).toBeNull();
+    expect(await compareTarget()).toBeNull();
   });
 });
 
 describe("a journal figure of a table of test results", () => {
   it("is offered on the open results table itself, set up for it, and not on per-sample data", async () => {
     render(<TablesTab files={[file("contrasts.csv"), file("domains_per_stack.csv")]} tool="domains" />);
-    await open(/^Make a figure of this table/);
+    await analyse();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Make a figure of this table…" }));
     expect(screen.getByTestId("dialog")).toHaveTextContent('figure heatmap /run/contrasts.csv {"rows":"metric","value":"cliffs_delta","columns":"group_b"}');
-    await open(/^Per stack \(CSV\)/);
-    expect(screen.queryByRole("button", { name: /^Make a figure of this table/ })).toBeNull();
+    await userEvent.click(screen.getByTestId("dialog"));
+    await open(/^Per stack/);
+    await analyse();
+    expect(screen.queryByRole("menuitem", { name: "Make a figure of this table…" })).toBeNull();
   });
 
   it("draws intervals as a forest, other estimates as a lollipop, and nothing without a number to draw", () => {

@@ -179,7 +179,7 @@ test.describe("a finished domains run", () => {
     const index = page.getByRole("complementary", { name: "Run index" });
     await expect(index.getByRole("button", { name: "Export" })).toHaveAttribute("aria-expanded", "false");
     await page.locator("body").press("ControlOrMeta+e");
-    await expect(index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "Per stack (CSV)" })).toBeVisible();
+    await expect(index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "Per stack" })).toBeVisible();
     await page.locator("body").press("ControlOrMeta+e");
     await expect(index.getByRole("menu", { name: "Export" })).toHaveCount(0);
   });
@@ -208,15 +208,16 @@ test.describe("a finished domains run", () => {
     await tab(page, /^Tables/).click();
     const files = tabPanel(page).getByRole("navigation", { name: "Tables" });
     const compareOn = async (name: string) => {
-      await tabPanel(page).getByRole("button", { name: "Compare groups…" }).click();
+      await tabPanel(page).getByRole("button", { name: "Analyse" }).click();
+      await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Compare groups…" }).click();
       const dialog = page.getByRole("dialog", { name: "Compare groups" });
       await expect(dialog.getByText(new RegExp(`On ${name.replace(".", "\\.")}\\.$`))).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     };
-    await files.getByRole("button", { name: /^Per structure \(CSV\)/ }).click();
+    await files.getByRole("button", { name: /^Per structure/ }).click();
     await compareOn("domains_per_domain.csv");
-    await files.getByRole("button", { name: /^Comparisons \(CSV\)/ }).click();
+    await files.getByRole("button", { name: /^Comparisons/ }).click();
     await compareOn("domains_per_stack.csv");
   });
 
@@ -226,15 +227,15 @@ test.describe("a finished domains run", () => {
     const files = tabPanel(page).getByRole("navigation", { name: "Tables" });
     // each file named in words, its file name on hover
     for (const [words, name] of [
-      ["Per stack (CSV)", "domains_per_stack.csv"],
-      ["Per structure (CSV)", "domains_per_domain.csv"],
-      ["Per condition (CSV)", "domains_group_summary.csv"],
-      ["Comparisons (CSV)", "contrasts.csv"],
+      ["Per stack", "domains_per_stack.csv"],
+      ["Per structure", "domains_per_domain.csv"],
+      ["Per condition", "domains_group_summary.csv"],
+      ["Comparisons", "contrasts.csv"],
     ] as const) {
       await expect(files.getByRole("button", { name: new RegExp(`^${words.replace(/[()]/g, "\\$&")}`) })).toHaveAttribute("title", name);
     }
 
-    await files.getByRole("button", { name: /^Per stack \(CSV\)/ }).click();
+    await files.getByRole("button", { name: /^Per stack/ }).click();
     const table = tabPanel(page).getByRole("table");
     await expect(tabPanel(page).getByText(/^4 rows, \d+ columns$/)).toBeVisible();
     const header = table.getByRole("columnheader", { name: "Stack", exact: true });

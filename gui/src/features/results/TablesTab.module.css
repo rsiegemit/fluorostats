@@ -51,9 +51,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
-  flex-wrap: wrap;
-  padding: var(--space-1) var(--space-4);
+  flex-shrink: 0;
+  height: 44px;
+  padding: 0 var(--space-4);
   border-bottom: 1px solid var(--line-soft);
 }
 .what {
@@ -79,7 +79,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  height: 24px;
+  height: var(--control);
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);

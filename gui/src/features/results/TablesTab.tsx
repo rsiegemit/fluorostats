@@ -1,16 +1,15 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
-import { ArrowDown, ArrowUp, ChartColumn, Columns3, Download } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns3, Download } from "lucide-react";
 import { api } from "@/api/client";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { fmtBytes } from "@/lib/format";
-import { TableActions } from "@/features/commands/TableActions";
 import { commandTarget, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
 import { TableChart } from "./TableChart";
-import { ResultFigureButton } from "./ResultFigureButton";
+import { AnalyseMenu } from "./AnalyseMenu";
 import { fileNamed, summarySpec } from "./summaryModel";
 import s from "./TablesTab.module.css";
 
@@ -113,9 +112,8 @@ interface ToolbarProps {
   onChart: (on: boolean) => void;
 }
 
-/** The file name and shape, the chart switch, the column picker and the download link. */
+/** One row: the file name and shape, then the Analyse menu, the column picker and the download link. */
 function TableToolbar({ file, tool, perSample, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
-  const target = data ? commandTarget(file, data, perSample) : null;
   return (
     <div className={s.toolbar}>
       <div className={s.what}>
@@ -128,13 +126,7 @@ function TableToolbar({ file, tool, perSample, data, columns, hidden, onHide, ch
           </span>
         )}
       </div>
-      {target && <TableActions path={target} />}
-      {data && <ResultFigureButton file={file} table={data} />}
-      {data && (
-        <Button variant="quiet" size="sm" icon={<ChartColumn size={14} strokeWidth={1.75} />} aria-pressed={charting} onClick={() => onChart(!charting)}>
-          {charting ? "Hide chart" : "Chart this table"}
-        </Button>
-      )}
+      {data && <AnalyseMenu file={file} table={data} target={commandTarget(file, data, perSample)} charting={charting} onChart={onChart} />}
       {data && <ColumnPicker columns={columns.map((c) => ({ ...c, label: columnLabel(c.name, tool) }))} hidden={hidden} onChange={onHide} />}
       <a className={s.download} href={api.rawUrl(file.path, true)} download={file.name}>
         <Download size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -237,7 +229,6 @@ function ColumnPicker({ columns, hidden, onChange }: ColumnsProps) {
       <span ref={anchor} className={s.pickerAnchor}>
         <Button
           variant="quiet"
-          size="sm"
           icon={<Columns3 size={14} strokeWidth={1.75} />}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}

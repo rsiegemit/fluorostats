@@ -112,14 +112,30 @@ export interface ActionItem {
   group?: boolean;
 }
 
-/** A quiet icon button opening a menu of actions (the less frequent ones behind a toolbar). */
-export function ActionMenu({ label, icon, items }: { label: string; icon: ReactNode; items: ActionItem[] }) {
+interface ActionMenuProps {
+  label: string;
+  items: ActionItem[];
+  /** An icon-only trigger (the label is its name and tooltip)… */
+  icon?: ReactNode;
+  /** …or a quiet word with a chevron, like a menu-bar title. */
+  text?: string;
+}
+
+/** A quiet button opening a menu of actions (the less frequent ones behind a toolbar). */
+export function ActionMenu({ label, icon, text, items }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const close = () => setOpen(false);
   return (
     <span ref={anchor} className={s.actionAnchor}>
-      <IconButton size="sm" label={label} icon={icon} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+      {text ? (
+        <button type="button" className={s.trigger} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
+          <span>{text}</span>
+          <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      ) : (
+        <IconButton size="sm" label={label} icon={icon} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+      )}
       {open && (
         <Popover anchor={anchor} onClose={close} label={label} role="menu" className={s.menu}>
           <div onKeyDown={moveFocus}>
