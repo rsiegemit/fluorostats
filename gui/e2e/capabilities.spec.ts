@@ -25,7 +25,8 @@ async function openTableCommand(page: Page, action: string, title: string) {
 async function runAndWait(page: Page, dialog: ReturnType<Page["getByRole"]>) {
   await dialog.getByRole("button", { name: "Run" }).click();
   await expect(page).toHaveURL(/\/results\?job=[^&]+/);
-  await expect(runHeader(page).getByText("Finished", { exact: true })).toBeVisible({ timeout: JOB_TIMEOUT });
+  // a finished run says so by no status at all; the header carries it for tests
+  await expect(runHeader(page)).toHaveAttribute("data-status", "succeeded", { timeout: JOB_TIMEOUT });
 }
 
 test("Compare groups on a table picked in the library runs the statistics and shows the tests in words", async ({ page }) => {

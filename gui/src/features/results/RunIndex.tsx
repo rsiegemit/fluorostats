@@ -56,14 +56,17 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const kindLabel = useKindLabel();
   const { cancel, cancelling, cancelError } = useCancelRun(job);
   const resolvedTitle = (run?.config?.resolved as { title?: unknown } | undefined)?.title;
-  const title = job ? runLabel(job, kindLabel(job.kind)).title : (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
-  const gist = tool && isAnalysisKind(tool) ? runGist(title, tool, kindLabel(tool)) : tool ? kindLabel(tool) : null;
+  // a side run (a plan, a comparison) is titled with what it ran on, in full; a run by its dataset
+  const title = job ? (isAnalysisKind(job.kind) ? runLabel(job, kindLabel(job.kind)).title : job.label || kindLabel(job.kind)) : (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
+  const gist = tool && isAnalysisKind(tool) ? runGist(title, tool, kindLabel(tool)) : tool && !title.startsWith(kindLabel(tool)) ? kindLabel(tool) : null;
   const when = job ? fmtWhen(job.finished ?? job.started ?? job.created) : null;
   const took = job && job.started !== null ? durationText(job, now) : null;
   const status = job && job.status !== "succeeded" ? statusLabel(job.status) : null;
-  const facts = [gist, runSize(run), status, when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)];
+  // each fact stays on one line ("today 01:10" never splits); the line breaks between facts
+  const keep = (t: string | null | false) => t && t.replace(/ /g, " ");
+  const facts = [gist, runSize(run), status, when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].map(keep);
   return (
-    <header className={s.header}>
+    <header className={s.header} data-status={job?.status}>
       <h1 className={s.title}>{title}</h1>
       <p className={s.status}>{facts.filter(Boolean).join(" · ")}</p>
       {job && isActive(job.status) && (

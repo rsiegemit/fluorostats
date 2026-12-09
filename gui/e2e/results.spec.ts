@@ -59,8 +59,8 @@ test.describe("a finished domains run", () => {
     await login(page, `/results?job=${jobId}`);
     const header = page.getByRole("region", { name: "Run" }).locator("header");
     await expect(header.getByRole("heading", { level: 1 })).toHaveText(LABEL);
-    await expect(header.getByText("Finished", { exact: true })).toBeVisible();
-    await expect(header).toContainText("Find rounded structures");
+    await expect(header).toHaveAttribute("data-status", "succeeded");
+    await expect(header).toContainText("Rounded structures");
   });
 
   test("Summary is a board: a panel per measure with its finding, dots and caption, then the analysis's views and every test", async ({ page }) => {
@@ -317,6 +317,8 @@ test.describe("a folder run that skipped a file", () => {
     for (const pair of [/Control vs Treated|Treated vs Control/, /Control vs Mixed|Mixed vs Control/, /Treated vs Mixed|Mixed vs Treated/]) {
       await expect(volume.filter({ hasText: pair })).toHaveCount(1);
     }
+    // what the columns mean is folded under one quiet line
+    await panel.getByText("What n, p, q and Cliff's δ mean").click();
     await expect(panel.getByText(/^Every pair of conditions, one row per measure and pair, Mann-Whitney U, two-sided\.$/)).toBeVisible();
   });
 });

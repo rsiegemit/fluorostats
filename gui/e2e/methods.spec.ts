@@ -27,7 +27,8 @@ async function runAndWait(page: Page, dialog: Locator) {
   const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
   await dialog.getByRole("button", { name: "Run" }).click();
   await expect(page).toHaveURL(/\/results\?job=[^&]+/);
-  await expect(runHeader(page).getByText("Finished", { exact: true })).toBeVisible({ timeout: JOB_TIMEOUT });
+  // a finished run says so by no status at all; the header carries it for tests
+  await expect(runHeader(page)).toHaveAttribute("data-status", "succeeded", { timeout: JOB_TIMEOUT });
   return (await submitted).postDataJSON() as { kind: string; params: Record<string, unknown>; input_file: string };
 }
 
