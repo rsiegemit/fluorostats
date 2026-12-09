@@ -9,6 +9,7 @@ import type { MappedProblem } from "./problems";
 import type { StackSelection } from "./selection";
 import { keyboardMove } from "./stackEdits";
 import { StackTile } from "./StackTile";
+import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
 
@@ -25,13 +26,22 @@ export interface ConditionRowProps {
   channel: number;
   selection: StackSelection;
   drag: TileDrag;
+  /** Reordering whole conditions by their grip. */
+  move: ConditionDrag;
   /** Where pickers start when the condition has no stacks yet. */
   startFolder: string | null;
   /** Say a keyboard move out loud (a live region). */
   announce: (text: string) => void;
 }
 
-/** One condition: a grip to reorder it, its header, and its stacks as tiles. */
+/** The line showing where a dragged condition would land: above this row, or below the last. */
+function dropClass({ move, index, draft }: ConditionRowProps): string | undefined {
+  if (move.moving === null || move.target === null) return undefined;
+  if (move.target === index) return s.dropBefore;
+  return index === draft.conditions.length - 1 && move.target === index + 1 ? s.dropAfter : undefined;
+}
+
+/** One condition: a grip to reorder it (drag, or ↑ ↓), its header, and its stacks as tiles. */
 export function ConditionRow(p: ConditionRowProps) {
   const { condition: c, dispatch, drag, draft } = p;
   const [picker, setPicker] = useState<"stacks" | "blank" | null>(null);
@@ -46,8 +56,22 @@ export function ConditionRow(p: ConditionRowProps) {
   };
 
   return (
-    <section id={`cond-${c.id}`} className={s.row} aria-label={`Condition ${c.name || p.index + 1}`}>
-      <button type="button" className={s.grip} aria-label={`Move ${name} up or down`} aria-keyshortcuts="ArrowUp ArrowDown" title="Move with ↑ and ↓" onKeyDown={onGripKey}>
+    <section
+      id={`cond-${c.id}`}
+      className={clsx(s.row, dropClass(p))}
+      aria-label={`Condition ${c.name || p.index + 1}`}
+      data-moving={p.move.moving === c.id || undefined}
+      {...p.move.row(p.index)}
+    >
+      <button
+        type="button"
+        className={s.grip}
+        aria-label={`Move ${name} up or down`}
+        aria-keyshortcuts="ArrowUp ArrowDown"
+        title="Drag, or move with ↑ and ↓"
+        onKeyDown={onGripKey}
+        {...p.move.grip(c)}
+      >
         <GripVertical size={14} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <ConditionHeader

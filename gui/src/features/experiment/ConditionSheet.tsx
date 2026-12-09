@@ -5,6 +5,7 @@ import { ConditionRow } from "./ConditionRow";
 import { type ManifestKind, usesExtras } from "./manifest";
 import { useSelection } from "./selection";
 import type { Experiment } from "./useExperiment";
+import { useConditionDrag } from "./useConditionDrag";
 import { useTileDrag } from "./useTileDrag";
 import s from "./ExperimentWorkspace.module.css";
 
@@ -25,6 +26,7 @@ export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestK
   const extras = usesExtras(manifestKind);
   const selection = useSelection(draft);
   const drag = useTileDrag({ selected: selection.ids, usesBlanks: blanksUsed, dispatch });
+  const move = useConditionDrag(dispatch);
   const [said, announce] = useState("");
   const { clear } = selection;
 
@@ -52,6 +54,7 @@ export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestK
             channel={channelOf(ex.settings)}
             selection={selection}
             drag={drag}
+            move={move}
             startFolder={startFolder}
             announce={announce}
           />

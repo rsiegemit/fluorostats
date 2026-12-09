@@ -72,6 +72,8 @@ type DraftAction =
   | { type: "setColor"; id: string; color: number }
   | { type: "removeCondition"; id: string }
   | { type: "moveCondition"; id: string; delta: -1 | 1 }
+  /** Dragged by its grip: to before the condition at `index` (past the last, to the end). */
+  | { type: "placeCondition"; id: string; index: number }
   | { type: "addStacks"; id: string; paths: string[] }
   | { type: "removeStack"; id: string; stackId: string }
   | { type: "setLabel"; id: string; stackId: string; label: string }
@@ -100,6 +102,14 @@ function moveCondition(d: Draft, id: string, delta: -1 | 1): Draft {
   const next = [...d.conditions];
   [next[i], next[j]] = [next[j]!, next[i]!];
   return { ...d, conditions: next };
+}
+
+function placeCondition(d: Draft, id: string, index: number): Draft {
+  const i = d.conditions.findIndex((c) => c.id === id);
+  if (i < 0) return d;
+  const rest = d.conditions.filter((c) => c.id !== id);
+  const at = Math.max(0, Math.min(rest.length, index > i ? index - 1 : index));
+  return at === i ? d : { ...d, conditions: [...rest.slice(0, at), d.conditions[i]!, ...rest.slice(at)] };
 }
 
 function addStacks(c: Condition, paths: string[]): Condition {
@@ -135,6 +145,8 @@ function conditionEdit(d: Draft, a: DraftAction): Draft {
       return { ...d, control: d.control === a.id ? null : d.control, conditions: d.conditions.filter((c) => c.id !== a.id) };
     case "moveCondition":
       return moveCondition(d, a.id, a.delta);
+    case "placeCondition":
+      return placeCondition(d, a.id, a.index);
     case "addStacks":
       return mapCondition(d, a.id, (c) => addStacks(c, a.paths));
     case "addBlank":
