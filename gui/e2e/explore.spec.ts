@@ -112,14 +112,16 @@ test("Q, W and E choose the view, and the tools name their keys", async ({ page 
 test("Display shows the stack's facts, its channel and the contrast controls", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
   const display = await openDisplay(page);
-  // the stack's size stays under the image; the popover only says how it is calibrated
+  // the stack's size and calibration stay under the image
   await expect(page.getByText(/^96 × 96 × 24 px/)).toBeVisible();
-  await expect(display.getByText("Calibration", { exact: true })).toBeVisible();
+  // calibrated from the file: nothing to say about it here
+  await expect(display.getByText("Calibration", { exact: true })).toHaveCount(0);
+  await expect(display.getByText(/^Channels/)).toHaveText("Channels");
   await expect(display.getByText("96 × 96 × 24")).toHaveCount(0);
   await expect(display.getByRole("switch", { name: "Show Ch1" })).toHaveAttribute("aria-checked", "true");
   await expect(display.getByRole("switch", { name: /^Show Ch/ })).toHaveCount(1);
   // A single channel is shown in grey.
-  await expect(display.getByRole("radiogroup", { name: "Colour of Ch1" }).getByRole("radio", { name: "Gray" })).toHaveAttribute("aria-checked", "true");
+  await expect(display.getByRole("radiogroup", { name: "Colour of Ch1" }).getByRole("radio", { name: "Grey" })).toHaveAttribute("aria-checked", "true");
   await expect(display.getByRole("button", { name: "Auto" })).toBeEnabled();
   const gamma = display.getByRole("slider", { name: "Gamma of Ch1" });
   await expect(gamma).toHaveValue("1");

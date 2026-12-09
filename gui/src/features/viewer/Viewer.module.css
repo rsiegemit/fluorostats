@@ -104,6 +104,7 @@
 .scalebarLabel {
   color: var(--on-image);
   font-size: var(--text-md);
+  line-height: var(--leading-md);
   font-variant-numeric: tabular-nums;
   text-shadow: var(--on-image-shadow);
 }
@@ -118,6 +119,8 @@
   line-height: var(--leading-md);
   font-variant-numeric: tabular-nums;
   text-shadow: var(--on-image-shadow);
+  /* on the scale label's baseline: lifted by the bar (3 px) and its gap (4 px) */
+  margin-bottom: 7px;
 }
 .footSpin {
   color: var(--on-image);

@@ -49,11 +49,13 @@
 
 .swatches {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-sm);
 }
 .swatch {
-  width: 22px;
-  height: 22px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: 0;
   border-radius: 50%;
