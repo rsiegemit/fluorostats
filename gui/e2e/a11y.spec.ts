@@ -131,4 +131,12 @@ test.describe("at 200 % zoom", () => {
     // nothing wider than the window: no content is clipped off its right edge
     expect(await page.evaluate(() => document.querySelector("main")!.scrollWidth)).toBeLessThanOrEqual(640);
   });
+
+  test("Experiment's conditions and its Run stay reachable, one column that scrolls", async ({ page }) => {
+    await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
+    await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
+    await inWindow(page, "New condition", page.getByRole("button", { name: "New condition" }));
+    await inWindow(page, "Run the experiment", page.getByRole("button", { name: "Run the experiment" }));
+    expect(await page.evaluate(() => document.querySelector("main")!.scrollWidth)).toBeLessThanOrEqual(640);
+  });
 });

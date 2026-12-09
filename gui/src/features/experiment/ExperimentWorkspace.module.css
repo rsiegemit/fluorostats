@@ -154,9 +154,20 @@
   .workspace,
   .withLibrary {
     grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: auto;
+    grid-auto-rows: max-content;
     height: 100%;
     overflow-y: auto;
+  }
+  /* each part at its content's height, so the column scrolls rather than squeezing them */
+  .sheet,
+  .side {
+    min-height: auto;
+  }
+  .head {
+    flex-wrap: wrap;
+  }
+  .titleBlock {
+    flex-basis: 100%;
   }
   .library {
     max-height: 60%;
