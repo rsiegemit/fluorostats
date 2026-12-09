@@ -5,6 +5,7 @@
 import { scaleLinear } from "d3-scale";
 import type { Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
+import { conditionSeries } from "@/lib/color";
 import { dashFor, groupOrder, meanSem, type ProfileSeries } from "./summaryModel";
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
@@ -43,13 +44,16 @@ export function sizeGroups(
   order: readonly string[] = [],
   columns: { group: string | null; value: string } = { group: "group", value: "eq_diameter_um" },
   keepAll = false,
+  control: string | null = null,
 ): SizeGroup[] {
   const gi = columns.group === null ? -1 : col(table, columns.group);
   const di = col(table, columns.value);
   if ((gi < 0 && columns.group !== null) || di < 0) return [];
   const groupOf = (r: Scalar[]) => (gi < 0 ? "All rows" : text(r[gi]));
   const names = groupOrder([...(gi < 0 ? [] : order), ...table.rows.map(groupOf)], gi < 0 ? [] : order);
-  return names.map((name, series) => {
+  const colours = conditionSeries(names, control);
+  return names.map((name, i) => {
+    const series = colours[i]!;
     const rows = table.rows.filter((r) => groupOf(r) === name);
     const kept = keepAll ? rows : rows.filter((r) => counted(table, r));
     const values = kept.map((r) => asFinite(r[di])).filter((v): v is number => v !== null);
@@ -123,7 +127,7 @@ export function partitionCompartments(table: Table): { column: PartitionColumn; 
  * structures, surrounding gel, darker than around it): colour from the condition,
  * line pattern from the compartment. Compartments with no value anywhere are left out.
  */
-export function partitionSeries(table: Table, label: (c: PartitionColumn) => string, order: readonly string[] = []): ProfileSeries[] {
+export function partitionSeries(table: Table, label: (c: PartitionColumn) => string, order: readonly string[] = [], control: string | null = null): ProfileSeries[] {
   const gi = col(table, "group");
   if (gi < 0 || col(table, "depth_um") < 0) return [];
   const names = groupOrder(
@@ -131,7 +135,9 @@ export function partitionSeries(table: Table, label: (c: PartitionColumn) => str
     order,
   );
   const compartments = partitionCompartments(table);
-  return names.flatMap((name, series) => {
+  const colours = conditionSeries(names, control);
+  return names.flatMap((name, i) => {
+    const series = colours[i]!;
     const rows = table.rows.filter((r) => text(r[gi]) === name && !isAux(table, r));
     const stacks = new Set(rows.map((r) => text(r[col(table, "stack")]))).size;
     return compartments

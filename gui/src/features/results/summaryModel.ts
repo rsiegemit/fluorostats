@@ -216,7 +216,7 @@ export const PROFILE_AXES: Record<ProfileMeasure, string> = {
  * `_sem` against depth_um (group_depth_summary.csv, viability_depth_group.csv), each
  * condition's n from n_primary_stacks or n_stacks.
  */
-export function profileSeries(table: Table, measure: string, order: readonly string[] = []): ProfileSeries[] {
+export function profileSeries(table: Table, measure: string, order: readonly string[] = [], control: string | null = null): ProfileSeries[] {
   const gi = col(table, "group");
   const di = col(table, "depth_um");
   const mi = col(table, `${measure}_mean`);
@@ -227,7 +227,9 @@ export function profileSeries(table: Table, measure: string, order: readonly str
     table.rows.map((r) => String(r[gi] ?? "")),
     order,
   );
-  return names.map((name, series) => {
+  const colours = conditionSeries(names, control);
+  return names.map((name, i) => {
+    const series = colours[i]!;
     const rows = table.rows.filter((r) => String(r[gi] ?? "") === name);
     const points = rows
       .map((r) => ({ depth: asFinite(r[di]), mean: asFinite(r[mi]), sem: si >= 0 ? asFinite(r[si]) : null }))

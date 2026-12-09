@@ -26,7 +26,7 @@ export function SampleChart({ metric, groups }: { metric: MetricSpec; groups: St
 const label = (m: MetricSpec) => (m.unit && m.format === "number" ? `${m.label} (${m.unit})` : m.label);
 
 /** Any two per-sample measures against each other, a point per sample, coloured and shaped by condition; extra fields left out. */
-export function SampleScatter({ table, spec, metrics, order }: { table: Table; spec: SummarySpec; metrics: MetricSpec[]; order: string[] }) {
+export function SampleScatter({ table, spec, metrics, order, control }: { table: Table; spec: SummarySpec; metrics: MetricSpec[]; order: string[]; control: string | null }) {
   const [pair, setPair] = useState<[string, string]>([metrics[0]?.column ?? "", metrics[1]?.column ?? ""]);
   if (metrics.length < 2) return null;
   const find = (c: string, fallback: number) => metrics.find((m) => m.column === c) ?? metrics[fallback]!;
@@ -44,7 +44,7 @@ export function SampleScatter({ table, spec, metrics, order }: { table: Table; s
   );
   return (
     <ScatterChart
-      groups={scatterGroups(countedRows(table), { x: mx.column, y: my.column, group: spec.groupColumn, label: spec.labelColumn }, order)}
+      groups={scatterGroups(countedRows(table), { x: mx.column, y: my.column, group: spec.groupColumn, label: spec.labelColumn }, order, undefined, control)}
       x={mx}
       y={my}
       title="Two measures per sample"

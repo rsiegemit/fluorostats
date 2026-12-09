@@ -27,6 +27,8 @@ interface ObjectsViewProps {
   /** The column naming each row's condition. */
   group: string;
   order: string[];
+  /** The control condition, drawn in grey. */
+  control: string | null;
   /** The large-size line on the diameter histogram, or null. */
   threshold: number | null;
   words: ObjectWords;
@@ -39,7 +41,7 @@ const histStart = (column: string, groups: readonly SizeGroup[]) =>
   column === "elongation" ? 1 : groups.every((g) => g.values.every((v) => v >= 0)) ? 0 : null;
 
 /** Every per-object measure, picked from a menu named by the metric dictionary: one measure's distribution per condition (a rose for angles), or two against each other. */
-export function ObjectsView({ table, tool, group, order, threshold, words }: ObjectsViewProps) {
+export function ObjectsView({ table, tool, group, order, control, threshold, words }: ObjectsViewProps) {
   const measures = objectMeasures(table).map((c) => columnSpec(tool, c));
   const columns = measures.map((m) => m.column);
   const [view, setView] = useState<View>("one");
@@ -68,10 +70,10 @@ export function ObjectsView({ table, tool, group, order, threshold, words }: Obj
         {(view === "one" || measures.length < 2) && menu(find(one).column, setOne, `${words.thing} measure`)}
       </div>
       {view === "one" || measures.length < 2 ? (
-        <OneMeasure table={table} group={group} order={order} threshold={threshold} words={words} measure={find(one)} />
+        <OneMeasure table={table} group={group} order={order} control={control} threshold={threshold} words={words} measure={find(one)} />
       ) : (
         <ScatterChart
-          groups={scatterGroups(countedRows(table), { x: pair[0], y: pair[1], group, label: table.columns.includes("file") ? "file" : "stack" }, order)}
+          groups={scatterGroups(countedRows(table), { x: pair[0], y: pair[1], group, label: table.columns.includes("file") ? "file" : "stack" }, order, undefined, control)}
           x={find(pair[0])}
           y={find(pair[1])}
           title={`${find(pair[1]).label} against ${find(pair[0]).label.toLowerCase()}`}
@@ -90,8 +92,8 @@ export function ObjectsView({ table, tool, group, order, threshold, words }: Obj
 }
 
 /** One measure of every object per condition: a rose for an angle, else small-multiple histograms. */
-function OneMeasure({ table, group, order, threshold, words, measure: m }: Omit<ObjectsViewProps, "tool"> & { measure: MetricSpec }) {
-  const groups = objectGroups(table, m.column, order, group);
+function OneMeasure({ table, group, order, control, threshold, words, measure: m }: Omit<ObjectsViewProps, "tool"> & { measure: MetricSpec }) {
+  const groups = objectGroups(table, m.column, order, group, control);
   const title = m.column === "eq_diameter_um" && words.diameterTitle ? words.diameterTitle : `${words.thing} ${m.label.toLowerCase()}`;
   if (m.circular) {
     return (
