@@ -1,5 +1,6 @@
 import type { Analysis, Param } from "@/api/types";
 import { methodsParagraph } from "./analyses";
+import { testedOf } from "./methods";
 import { describeSetting, readRecord, settingLabel, settingValue } from "./record";
 
 const env = {
@@ -251,14 +252,23 @@ describe("methodsParagraph", () => {
 
   it("names the test and correction the run's comparisons record, not an assumed one", () => {
     const three = { ...depth, resolved: { ...depth.resolved, groups: [...depth.resolved.groups, { name: "C", stacks: [] }] } };
-    const bh = methodsParagraph(three, undefined, { test: "Mann-Whitney U, two-sided", correction: "Benjamini-Hochberg FDR across 18 windows and pairs" });
+    const mw = "Mann-Whitney U, two-sided";
+    const rows = (metric: string, correction: string, n: number, test = mw) => Array.from({ length: n }, () => ({ metric, test, correction, p: 0.01 }));
+    const auc = rows("auc_normalized", "Benjamini-Hochberg FDR across 18 window x group-pair tests", 18);
+    const bh = methodsParagraph(three, undefined, testedOf(auc));
     expect(bh).toContain("Every pair of conditions was compared with two-sided Mann–Whitney U tests");
     expect(bh).toContain("(Benjamini–Hochberg false-discovery-rate correction across the 18 tests)");
-    const single = methodsParagraph(depth, undefined, { test: "Mann-Whitney U, two-sided", correction: "none (single test; q = p)" });
+    const single = methodsParagraph(depth, undefined, testedOf(rows("lambda_um", "none (single test; q = p)", 1)));
     expect(single).toContain("compared with a two-sided Mann–Whitney U test (a single test, not corrected)");
-    expect(methodsParagraph(three, undefined, { test: "Kruskal-Wallis H", correction: "Benjamini-Hochberg FDR across all tested rows" })).toContain(
-      "compared with Kruskal-Wallis H tests (Benjamini–Hochberg false-discovery-rate correction across every test)",
+    expect(methodsParagraph(three, undefined, testedOf(rows("x", "Benjamini-Hochberg FDR across all tested rows", 6, "Kruskal-Wallis H")))).toContain(
+      "compared with Kruskal-Wallis H tests (Benjamini–Hochberg false-discovery-rate correction across the 6 tests)",
     );
+    // the AUC windows and λ are corrected apart: each family is counted on its own, never summed
+    const lambda = [...rows("lambda_um", "Benjamini-Hochberg FDR across 1 group pairs", 1), { metric: "lambda_um", test: mw, correction: "Benjamini-Hochberg FDR across 1 group pairs", p: null }];
+    const both = methodsParagraph(three, undefined, testedOf([...auc, ...lambda]));
+    expect(both).toContain("(Benjamini–Hochberg false-discovery-rate correction across the 18 tests of normalised AUC; penetration constant λ was a single test, not corrected)");
+    expect(both).not.toContain("19");
+    expect(testedOf([])).toBeNull();
   });
 
   it("states only the domain settings that were changed", () => {

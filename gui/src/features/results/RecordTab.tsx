@@ -9,7 +9,7 @@ import { Badge, Button, Disclosure, EmptyState } from "@/components";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { ANALYSES, isAnalysisId, methodsParagraph } from "@/lib/analyses";
-import type { Tested } from "@/lib/methods";
+import { testedOf, type Tested } from "@/lib/methods";
 import { readRecord, type RecordView } from "@/lib/record";
 import { fileNamed, parseContrasts } from "./summaryModel";
 import { stackNotes } from "./board/runFacts";
@@ -18,8 +18,7 @@ import s from "./RecordTab.module.css";
 /** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without one. */
 function useRecordedTest(run: Run): Tested | null {
   const file = isAnalysisId(run.tool) ? fileNamed(run.files, ANALYSES[run.tool].summary.comparisons) : null;
-  const first = parseContrasts(useTable(file?.path ?? null).data ?? { columns: [], rows: [], truncated: false }).find((t) => t.test);
-  return first ? { test: first.test, correction: first.correction } : null;
+  return testedOf(parseContrasts(useTable(file?.path ?? null).data ?? { columns: [], rows: [], truncated: false }));
 }
 
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */

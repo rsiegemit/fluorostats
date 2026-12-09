@@ -42,10 +42,42 @@ function testedMetrics(analysis: Analysis | undefined): string {
   );
 }
 
-/** The test and correction a run's comparisons table records (its `test` and `correction` columns). */
+/** One correction family of a run's comparisons: the measures in it and how many of its tests have a p value. */
+export interface CorrectionFamily {
+  metrics: string[];
+  n: number;
+}
+
+/** The test a run's comparisons table records, and its correction families. */
 export interface Tested {
   test: string;
+  families: CorrectionFamily[];
+}
+
+/** A comparisons row, as far as Methods reads it. */
+interface TestRow {
+  metric: string;
+  test: string;
   correction: string;
+  p: number | null;
+}
+
+/**
+ * What a run's comparisons record for Methods: the first test named, and the families the
+ * tests were corrected in. A family is the rows with a p value that share the `test` and
+ * `correction` columns (a depth run corrects its AUC windows apart from λ); its size is
+ * counted, not read from the correction's wording. Null for a table that names no test.
+ */
+export function testedOf(rows: readonly TestRow[]): Tested | null {
+  const first = rows.find((r) => r.test);
+  if (!first) return null;
+  const families = new Map<string, CorrectionFamily>();
+  for (const r of rows.filter((x) => x.p !== null)) {
+    const key = JSON.stringify([r.test, r.correction]);
+    const f = families.get(key) ?? { metrics: [], n: 0 };
+    families.set(key, { metrics: f.metrics.includes(r.metric) ? f.metrics : [...f.metrics, r.metric], n: f.n + 1 });
+  }
+  return { test: first.test, families: [...families.values()] };
 }
 
 /** The recorded test in prose: "two-sided Mann–Whitney U" for the commands' "Mann-Whitney U, two-sided"; any other as written. */
@@ -54,12 +86,21 @@ function testWords(test: string): string {
   return (m ? `${m[2]} ${m[1]}` : test.trim()).replace("Mann-Whitney", "Mann–Whitney");
 }
 
-/** The recorded correction in prose, or null when the run corrected nothing. */
-function correctionWords(correction: string): string | null {
-  if (/^none/i.test(correction.trim())) return null;
-  const n = /across (\d+)/.exec(correction)?.[1];
-  const across = n ? `across the ${n} tests` : /all tested rows/.test(correction) ? "across every test" : "";
-  return `Benjamini–Hochberg false-discovery-rate correction${across ? ` ${across}` : ""}`;
+/**
+ * The correction in prose, from the families' sizes, or null when every family is a single
+ * test (nothing to correct). Every correction the package applies is Benjamini–Hochberg
+ * (`stats.bh_fdr`); several families are named one by one.
+ */
+function correctionWords(families: readonly CorrectionFamily[], analysis: Analysis | undefined): string | null {
+  const corrected = families.filter((f) => f.n > 1);
+  if (corrected.length === 0) return null;
+  const bh = "Benjamini–Hochberg false-discovery-rate correction";
+  if (families.length === 1) return `${bh} across the ${corrected[0]!.n} tests`;
+  const names = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
+  const across = corrected.map((f) => `the ${f.n} tests of ${names(f)}`).join(" and, separately, ");
+  const singles = families.filter((f) => f.n <= 1);
+  const single = singles.length ? `; ${list(singles.map(names))} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
+  return `${bh} across ${across}${single}`;
 }
 
 /** The comparison sentence: the run's recorded test and correction when given (`tested`), else what the analysis runs by default. */
@@ -72,7 +113,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const on = measures ? ` on ${measures}` : "";
   const delta = "effect sizes are given as Cliff's δ.";
   if (!tested) return `${base} ${who} compared with two-sided Mann–Whitney U tests${on} (Benjamini–Hochberg false-discovery-rate correction ${across}); ${delta}`;
-  const fix = correctionWords(tested.correction);
+  const fix = correctionWords(tested.families, analysis);
   const test = testWords(tested.test);
   if (!fix) return `${base} ${who} compared with a ${test} test${on} (a single test, not corrected); ${delta}`;
   return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}`;
