@@ -5,7 +5,7 @@ export const TOOLS = {
   compare: { word: "Compare", name: "Compare conditions" },
   plan: { word: "Plan", name: "Plan sample size" },
   trend: { word: "Trend", name: "Trend across conditions" },
-  agreement: { word: "Agree", name: "Agreement with another measure" },
+  agreement: { word: "Agree", name: "Agree with another measure" },
   figure: { word: "Figure", name: "Make a figure" },
 } as const;
 
