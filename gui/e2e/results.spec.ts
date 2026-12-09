@@ -74,10 +74,10 @@ test.describe("a finished domains run", () => {
     await expect(finding).not.toContainText(/significan|differs|;/i);
     await expect(share.getByText(/^Cliff.s δ of (Control|Treated) against (Control|Treated) [+−]?\d\.\d\d \(/)).toBeVisible();
     await expect(share.getByRole("group", { name: "What to do with Share of gel volume" }).getByRole("button")).toHaveText([
-      "Compare conditions",
-      "Plan sample size",
-      "Make a figure",
-      "Show samples",
+      "Compare",
+      "Plan",
+      "Figure",
+      "Samples",
       "",
     ]);
     await expect(page.getByRole("navigation", { name: "Results" }).getByRole("button", { name: /^Share of gel volume/ })).toBeVisible();

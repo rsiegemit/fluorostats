@@ -197,11 +197,26 @@
   flex: 1 1 260px;
   min-width: 0;
 }
+/* A chart's own buttons (data, SVG, PNG) show while the pointer or focus is on it, or
+   its data is open: a page of charts is not a page of repeated buttons. */
 .actions {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+[data-chart]:hover .actions,
+[data-chart]:focus-within .actions,
+.actions:has([aria-expanded="true"]),
+.actions:has([role="alert"]) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
 }
 .toolbar {
   display: flex;

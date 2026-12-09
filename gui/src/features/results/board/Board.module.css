@@ -2,6 +2,7 @@
    finding, chart, caption and a quiet action row; opened in place it spans the board. */
 
 .panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -26,6 +27,7 @@
   padding: 0;
 }
 .left {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -87,13 +89,32 @@
   white-space: nowrap;
 }
 
+/* The toolbar sits on the panel's title line, at its right, and shows only while the
+   panel is hovered or focused: the board is not a wall of identical buttons. It never
+   wraps; over a long title it covers the title's end on the paper colour. */
 .actions {
+  position: absolute;
+  top: calc(var(--space-4) - 4px);
+  right: var(--space-3);
   display: flex;
   align-items: center;
   gap: 2px;
-  margin: var(--space-1) calc(-1 * var(--space-2)) 0;
-  padding: var(--space-1) 0;
-  border-top: 1px solid var(--line-soft);
+  padding-left: var(--space-2);
+  background: var(--paper);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.panel:hover .actions,
+.panel:focus-within .actions,
+.left:hover .actions,
+.actionsShown {
+  opacity: 1;
+}
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
 }
 .action {
   height: var(--control);
@@ -120,7 +141,7 @@
   font-weight: var(--weight-strong);
 }
 .download {
-  margin-left: auto;
+  margin-left: var(--space-1);
 }
 
 .toolHead {

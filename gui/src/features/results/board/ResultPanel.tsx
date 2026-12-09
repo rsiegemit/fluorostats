@@ -60,19 +60,20 @@ interface ActionsProps {
   onSamples: () => void;
 }
 
-/** The quiet action row: what can be done with this result. */
+/** The panel's toolbar, at its top right and shown while the panel is hovered or focused
+    (or a tool of it is open): one word per action, the full name on hover and to readers. */
 export function PanelActions({ metric, groups, open, tested, samples, onTool, onFigure, onSamples }: ActionsProps) {
-  const act = (on: boolean, text: string, onClick: () => void) => (
-    <button type="button" className={clsx(s.action, on && s.actionOn)} aria-pressed={on} onClick={onClick}>
+  const act = (on: boolean, text: string, name: string, onClick: () => void) => (
+    <button type="button" className={clsx(s.action, on && s.actionOn)} aria-pressed={on} aria-label={name} title={name} onClick={onClick}>
       {text}
     </button>
   );
   return (
-    <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
-      {tested && act(open === "compare", "Compare conditions", () => onTool("compare"))}
-      {tested && act(open === "plan", "Plan sample size", () => onTool("plan"))}
-      {act(false, "Make a figure", onFigure)}
-      {act(samples, samples ? "Hide samples" : "Show samples", onSamples)}
+    <div className={clsx(s.actions, (open || samples) && s.actionsShown)} role="group" aria-label={`What to do with ${metric.label}`}>
+      {tested && act(open === "compare", "Compare", "Compare conditions", () => onTool("compare"))}
+      {tested && act(open === "plan", "Plan", "Plan sample size", () => onTool("plan"))}
+      {act(false, "Figure", "Make a figure", onFigure)}
+      {act(samples, "Samples", samples ? "Hide samples" : "Show samples", onSamples)}
       <span className={s.download}>
         <IconButton
         size="sm"
