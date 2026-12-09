@@ -78,6 +78,12 @@ export function toStructures(table: Record<string, Scalar>[]): Structure[] {
   }));
 }
 
+/** Every structure as a point of diameter (x) against depth (y), for the inspector's chart. */
+export function structurePoints(rows: readonly Structure[]): { name: string; series: number; points: { x: number; y: number; label: string }[] }[] {
+  const points = rows.flatMap((r) => (r.diameter !== null && r.depth !== null ? [{ x: r.diameter, y: r.depth, label: `Structure ${r.label}` }] : []));
+  return [{ name: "Structures", series: 0, points }];
+}
+
 export type StructureSortKey = "diameter" | "depth" | "enrichment" | "sphericity";
 
 /** Sorted copy; missing values always go last. */

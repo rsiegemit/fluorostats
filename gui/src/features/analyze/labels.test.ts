@@ -1,6 +1,6 @@
 import type { DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { depthChartModel, depthPoints, nearestIndex, surfaceReference } from "./depthGeometry";
-import { aucRows, besideReadout, domainStats, lambdaText, liveReadout, measuredRows, quant3dView, sliceOf, sortStructures, surfaceRows, toStructures, uniqueWarnings } from "./labels";
+import { aucRows, besideReadout, domainStats, lambdaText, liveReadout, measuredRows, quant3dView, sliceOf, sortStructures, structurePoints, surfaceRows, toStructures, uniqueWarnings } from "./labels";
 
 const found = (summary: Record<string, Scalar>) => ({ summary }) as PreviewOut;
 
@@ -235,5 +235,21 @@ describe("the Results list under the readout", () => {
     expect(keys).not.toContain("median_enrichment");
     expect(keys).toContain("median_sphericity");
     expect(keys).toContain("n_domains_large");
+  });
+});
+
+describe("structurePoints", () => {
+  it("places each structure by its diameter and depth, leaving out one missing either", () => {
+    const rows = toStructures([
+      { label: 1, eq_diameter_um: 30, depth_um: 12 },
+      { label: 2, eq_diameter_um: 55.5, depth_um: 40 },
+      { label: 3, eq_diameter_um: null, depth_um: 9 },
+    ]);
+    expect(structurePoints(rows)).toEqual([
+      { name: "Structures", series: 0, points: [
+        { x: 30, y: 12, label: "Structure 1" },
+        { x: 55.5, y: 40, label: "Structure 2" },
+      ] },
+    ]);
   });
 });

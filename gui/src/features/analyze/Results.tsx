@@ -4,7 +4,8 @@ import { Disclosure } from "@/components";
 import { fmtNumber } from "@/lib/format";
 import { DepthChart } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
-import { aucRows, besideReadout, domainStats, lambdaText, measuredRows, quant3dView, surfaceRows, toStructures } from "./labels";
+import { ScatterChart } from "@/features/results/ScatterChart";
+import { aucRows, besideReadout, domainStats, lambdaText, measuredRows, quant3dView, structurePoints, surfaceRows, toStructures } from "./labels";
 import { StatList } from "./StatList";
 import { StructureTable } from "./StructureTable";
 import { isProfile, type PreviewResult } from "./usePreview";
@@ -27,6 +28,14 @@ function DomainsResults({ out, meta }: { out: PreviewOut; meta: StackMeta | unde
       {structures.length > 0 && meta && (
         <div className={s.block}>
           <h4 className={s.subhead}>Each structure</h4>
+          <ScatterChart
+            title="Size against depth"
+            help="Each structure found in this stack: its equivalent diameter and its depth below the surface."
+            things="structures"
+            groups={structurePoints(structures)}
+            x={{ label: "Diameter", format: "number", unit: "µm" }}
+            y={{ label: "Depth", format: "number", unit: "µm" }}
+          />
           <StructureTable rows={structures} voxelZUm={meta.voxel_size_um[0]} nSlices={meta.shape[1]} />
         </div>
       )}
