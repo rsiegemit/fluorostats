@@ -9,7 +9,7 @@ export { Select, Switch, Segmented, TextInput, type SegmentOption } from "./Form
 export { PanelHeader, Disclosure, Section, Tabs, Stat } from "./Layout";
 export { SettingsForm, defaultValues, moreText, type SettingValues } from "./SettingsForm";
 export { SwatchPicker, type FieldContext } from "./ExtraFields";
-export { needsMet, shownParams, valuesToSend, type TableContext } from "./settingsModel";
+export { needsMet, settingProblems, shownParams, valuesToSend, type TableContext } from "./settingsModel";
 export { Dialog } from "./Dialog";
 export { Popover, Menu, ActionMenu, type MenuItem, type ActionItem } from "./Popover";
 export { usePopoverPosition, usePopoverDismissal } from "./usePopover";

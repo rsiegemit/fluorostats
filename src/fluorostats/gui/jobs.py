@@ -150,13 +150,16 @@ def _option(p: click.Option, v: Any, inverted: bool) -> list[str]:
 
 
 def _check_range(p: click.Option, v: Any) -> None:
-    """Refuse a number outside the option's range (open ends included) before a job
+    """Refuse a number outside the option's range (open ends included), or a value the
+    option's own check refuses (e.g. ``--workers``, ``--tile-grid``), before a job
     starts, with click's own words; any other value is left to the command."""
-    if isinstance(p.type, (click.IntRange, click.FloatRange)):
-        try:
+    try:
+        if isinstance(p.type, (click.IntRange, click.FloatRange)):
             p.type.convert(v, p, None)
-        except click.BadParameter as e:
-            raise ValueError(f"setting {p.name}: {e.message}") from None
+        if p.callback is not None:
+            p.callback(click.Context(click.Command(None)), p, str(v))
+    except click.BadParameter as e:
+        raise ValueError(f"setting {p.name}: {e.message}") from None
 
 
 def _single(v: Any) -> bool:

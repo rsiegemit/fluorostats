@@ -164,3 +164,8 @@
 .add {
   justify-self: start;
 }
+.problem {
+  margin: 0 0 var(--space-1);
+  color: var(--err);
+  font-size: var(--text-sm);
+}

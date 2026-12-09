@@ -118,7 +118,18 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
 }
 
 /** A text box. */
-export function TextInput({ value, onChange, placeholder, id, ...aria }: { value: string; onChange: (v: string) => void; placeholder?: string; id?: string; "aria-label"?: string }) {
+export function TextInput({ value, onChange, placeholder, id, ...aria }: { value: string; onChange: (v: string) => void; placeholder?: string; id?: string; "aria-label"?: string; "aria-invalid"?: boolean }) {
   const describedBy = useFieldDescription();
-  return <input id={id} className={s.text} value={value} placeholder={placeholder} aria-label={aria["aria-label"]} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />;
+  return (
+    <input
+      id={id}
+      className={s.text}
+      value={value}
+      placeholder={placeholder}
+      aria-label={aria["aria-label"]}
+      aria-invalid={aria["aria-invalid"] || undefined}
+      aria-describedby={describedBy}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
 }

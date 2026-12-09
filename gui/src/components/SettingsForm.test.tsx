@@ -92,3 +92,14 @@ describe("SettingsForm number limits", () => {
     expect(seen).toEqual([45]);  // -3 clamps to 0, the value already set
   });
 });
+
+describe("SettingsForm free-text checks", () => {
+  it("says beside a typed process count what the command would refuse", () => {
+    const workers = { name: "workers", label: "Stacks at once", help: "", kind: "text", default: "auto", advanced: false } as Param;
+    const { rerender } = render(<SettingsForm params={[workers]} values={{ workers: "auto" }} onChange={() => {}} />);
+    expect(screen.queryByText(/whole number/)).toBeNull();
+    rerender(<SettingsForm params={[workers]} values={{ workers: "zero" }} onChange={() => {}} />);
+    expect(screen.getByText("Stacks at once: type auto, or a whole number of 1 or more.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Stacks at once" })).toHaveAttribute("aria-invalid", "true");
+  });
+});
