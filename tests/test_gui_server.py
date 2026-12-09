@@ -193,7 +193,7 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
 
     by_id = {a.id: a for a in catalog()}
     assert {i for i, a in by_id.items() if a.uses_blank} == {"domains", "depth"}
-    assert {i for i, a in by_id.items() if a.previewable} == {"domains", "depth", "quant3d"}
+    assert all(a.previewable for a in by_id.values())
     assert by_id["domains"].tested_metrics == list(domains_batch.CONTRAST_METRICS)
     assert by_id["viability"].tested_metrics == list(viability_batch.CONTRAST_METRICS)
     assert by_id["depth"].tested_metrics == ["auc_normalized", "lambda_um"]
@@ -231,6 +231,24 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     for name in ("threshold_scale", "opening"):
         assert via[name].default == used[name].default and via[name].advanced
     assert set(viability_batch._SEG_FIELDS) <= set(via)
+
+
+def test_catalog_depth_and_domains_run_settings_are_the_drivers_defaults():
+    import inspect
+
+    from fluorostats import depth_batch, domains, domains_batch
+    from fluorostats.gui.catalog import catalog
+
+    by_id = {a.id: {p.name: p for p in a.params} for a in catalog()}
+    depth = by_id["depth"]
+    for name in ("signal_label", "fit_offset", "fit_r2_threshold", "parametric"):
+        assert depth[name].default == depth_batch.DEFAULTS[name] and name in by_id["depth"]
+    assert "parametric" in depth["parametric"].label
+    dom = by_id["domains"]
+    for name in ("downsample_xy", "large_diameter_um", "figures"):
+        assert dom[name].default == domains_batch.DEFAULTS[name]
+    smooth = inspect.signature(domains.segment_domains).parameters["smooth_sigma_um"].default
+    assert dom["smooth_sigma_um"].default == list(smooth) and dom["smooth_sigma_um"].count == 3
 
 
 @pytest.mark.parametrize("kind", ["quant2d", "quant3d"])

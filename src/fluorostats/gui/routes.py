@@ -16,8 +16,10 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
+from ..colors import OKABE
 from ..manifest import resolve_paths
 from .catalog import Analysis, catalog
+from .commands import COMMAND_KINDS, Command, commands, variant_problem
 from .jobs import FINAL, MANIFEST_KINDS, Job, Kind, option_args
 from .security import confine
 
@@ -27,6 +29,22 @@ router = APIRouter(prefix="/api", tags=["analyses"])
 @router.get("/analyses", response_model=list[Analysis])
 def get_analyses() -> list[Analysis]:
     return catalog()
+
+
+@router.get("/commands", response_model=list[Command])
+def get_commands() -> list[Command]:
+    return commands()
+
+
+class Swatch(BaseModel):
+    name: str
+    hex: str
+
+
+@router.get("/palette", response_model=list[Swatch])
+def get_palette() -> list[Swatch]:
+    """The colour-blind-safe colours (Okabe-Ito) a condition can be given."""
+    return [Swatch(name=n, hex=h) for n, h in OKABE.items() if n != "lgrey"]
 
 
 # --- manifests ---------------------------------------------------------------
@@ -124,21 +142,43 @@ class JobIn(BaseModel):
     output_dir: str | None = None
     manifest: dict[str, Any] | None = None
     input_dir: str | None = None
+    input_file: str | None = None  # the table or stack of a table or stack command
+    variant: str | None = None  # the figure kind of ``figure``
     params: dict[str, Any] = {}
+
+
+def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
+    """The job spec of a table or stack command: its input confined to the roots,
+    its kind and settings checked."""
+    if not body.input_file:
+        raise HTTPException(400, f"a {body.kind} job needs a table or stack")
+    source = confine(body.input_file, request.app.state.settings.readable)
+    if not source.exists():
+        raise HTTPException(404, f"{source} does not exist")
+    problem = variant_problem(body.kind, body.variant)
+    try:
+        if problem:
+            raise ValueError(problem)
+        option_args(body.kind, body.params)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    return {"input": str(source), "variant": body.variant, "params": body.params}
 
 
 @router.post("/jobs", response_model=Job, status_code=201)
 def submit_job(request: Request, body: JobIn) -> Job:
     s = request.app.state.settings
     out = confine(body.output_dir, s.readable) if body.output_dir else None
-    if body.kind in MANIFEST_KINDS:
+    if body.kind in COMMAND_KINDS:
+        spec: dict[str, Any] = _command_spec(request, body)
+    elif body.kind in MANIFEST_KINDS:
         if body.manifest is None:
             raise HTTPException(400, f"a {body.kind} job needs a manifest")
         loaded, problems = check_manifest(body.kind, body.manifest)
         if loaded is None:
             raise HTTPException(422, {"problems": problems})
         confine_manifest(loaded, s.readable)
-        spec: dict[str, Any] = {"manifest": body.manifest}
+        spec = {"manifest": body.manifest}
     else:
         if not body.input_dir:
             raise HTTPException(400, f"a {body.kind} job needs an input folder")
@@ -222,6 +262,9 @@ _KINDS = {
     ".png": "image",
     ".jpg": "image",
     ".pdf": "pdf",
+    ".svg": "vector",
+    ".obj": "mesh",
+    ".stl": "mesh",
     ".json": "record",
     ".txt": "text",
 }

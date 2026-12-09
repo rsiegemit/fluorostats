@@ -1,0 +1,178 @@
+"""Settings forms read from the command line: a `Param` per click option a GUI form
+shows, its default, range and choices taken from the option itself, and only its
+words (label, help, units) authored here, in `Text` tables kept beside each form.
+
+Shared by the analysis catalog (`catalog`: the quant commands) and the table and
+stack commands (`commands`: stats, power, figure, project, render).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal, NamedTuple
+
+import click
+from pydantic import BaseModel
+
+ParamKind = Literal[
+    "number",
+    "integer",
+    "choice",
+    "boolean",
+    "text",
+    "channel",
+    "windows",
+    "choices",  # several of the choices
+    "numbers",  # a fixed count of numbers (``count``), e.g. a display range
+    "column",  # one column of the input table
+    "columns",  # several columns of the input table
+    "metrics",  # several numeric columns of the input table
+    "group",  # one value of the group column
+    "color",  # a colour, as #rrggbb
+]
+
+
+class Param(BaseModel):
+    name: str
+    label: str
+    help: str
+    kind: ParamKind
+    default: Any = None
+    min: float | None = None
+    max: float | None = None
+    step: float | None = None
+    unit: str | None = None
+    choices: list[str] | None = None
+    choice_labels: dict[str, str] | None = None
+    advanced: bool = False
+    invert: bool = False  # the CLI flag is the opposite of this switch (e.g. --no-overlays)
+    count: int | None = None  # "numbers": how many
+    # shown only when another setting holds a value: "<setting>=<value>"
+    needs: str | None = None
+
+
+class Text(NamedTuple):
+    """The words of one setting, and what its click option cannot say about it."""
+
+    label: str
+    help: str
+    advanced: bool = False
+    invert: bool = False
+    unit: str | None = None
+    # column / columns / metrics / group / channel / color / text: what a text option holds
+    kind: ParamKind | None = None
+    labels: dict[str, str] | None = None  # the choices in words
+    needs: str | None = None
+    # (min, max, step) of the slider when the option has no upper bound
+    range: tuple[float, float, float | None] | None = None
+
+
+THRESHOLD_LABELS = {
+    "otsu": "Otsu (most stacks)",
+    "li": "Li (fainter structures)",
+    "isodata": "IsoData",
+    "triangle": "Triangle (sparse signal)",
+    "yen": "Yen",
+    "mean": "Mean",
+    "auto": "Choose automatically",
+    "consensus": "Consensus of methods",
+}
+OPENING_LABELS = {
+    "ball": "3D (removes structures thinner than 3 slices)",
+    "disk": "Per slice",
+    "none": "Off",
+}
+
+# The segmentation options quant3d, project and render share (`cli_options`).
+SEGMENTATION_TEXT: dict[str, Text] = {
+    "channel": Text(
+        "Channel to measure", "Leave empty to use the green or F-actin channel.", kind="channel"
+    ),
+    "threshold": Text("Signal threshold", "How bright counts as signal.", labels=THRESHOLD_LABELS),
+    "threshold_scale": Text(
+        "Sensitivity",
+        "Multiplies the automatic threshold: below 1 counts fainter voxels as signal.",
+    ),
+    "min_size": Text(
+        "Ignore specks smaller than",
+        "Objects with fewer voxels are removed as noise.",
+        unit="voxels",
+    ),
+    "sigma": Text("Smoothing", "Gaussian blur before thresholding, in pixels.", True, unit="px"),
+    "bg_radius": Text(
+        "Uneven background correction",
+        "Rolling radius in pixels; 0 turns it off. Recommended for confocal.",
+        True,
+        unit="px",
+    ),
+    "opening": Text("Speck removal", "Clean-up after thresholding.", True, labels=OPENING_LABELS),
+}
+
+
+def option_default(p: click.Parameter) -> Any:
+    """An option's default as the GUI shows it: a list for a repeatable option, None
+    when it has none (click's unset marker)."""
+    d = p.default
+    if p.multiple:
+        return list(d) if isinstance(d, (tuple, list)) else []
+    if isinstance(d, tuple):
+        return list(d)
+    return d if isinstance(d, (bool, int, float, str)) else None
+
+
+def _number(p: click.Parameter, t: Text, common: dict[str, Any]) -> Param:
+    integer = isinstance(p.type, click.types.IntParamType)
+    lo, hi, step = t.range or (getattr(p.type, "min", None), getattr(p.type, "max", None), None)
+    kind: ParamKind = "numbers" if p.nargs > 1 else ("integer" if integer else "number")
+    count = p.nargs if p.nargs > 1 else None
+    return Param(
+        kind=kind, default=option_default(p), min=lo, max=hi, step=step, count=count, **common
+    )
+
+
+def click_param(p: click.Parameter, t: Text) -> Param:
+    """The form setting of one click option, worded by ``t``."""
+    common: dict[str, Any] = {
+        "name": p.name,
+        "label": t.label,
+        "help": t.help,
+        "advanced": t.advanced,
+        "unit": t.unit,
+        "needs": t.needs,
+    }
+    if t.kind is not None:
+        return Param(kind=t.kind, default=option_default(p), **common)
+    if isinstance(p.type, click.Choice):
+        choices = [str(c) for c in p.type.choices]
+        kind: ParamKind = "choices" if p.multiple else "choice"
+        return Param(
+            kind=kind,
+            default=option_default(p),
+            choices=choices,
+            choice_labels=t.labels,
+            **common,
+        )
+    if isinstance(p, click.Option) and p.is_flag:
+        default = (not p.default) if t.invert else bool(p.default)
+        return Param(kind="boolean", default=default, invert=t.invert, **common)
+    if isinstance(p.type, (click.types.IntParamType, click.types.FloatParamType)):
+        return _number(p, t, common)
+    return Param(kind="text", default=option_default(p), **common)
+
+
+def click_params(command: click.Command, text: dict[str, Text]) -> list[Param]:
+    """The form for ``command``: its options that ``text`` words, in the command's
+    order (the input, output and --overwrite are set by the GUI itself)."""
+    return [click_param(p, text[p.name]) for p in command.params if p.name in text]
+
+
+__all__ = [
+    "OPENING_LABELS",
+    "SEGMENTATION_TEXT",
+    "THRESHOLD_LABELS",
+    "Param",
+    "ParamKind",
+    "Text",
+    "click_param",
+    "click_params",
+    "option_default",
+]
