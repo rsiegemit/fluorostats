@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { ICON_LG, type IconSize } from "./icon";
 import s from "./ProgressLine.module.css";
 
 /** A thin brass progress line: determinate with a fraction, a travelling segment without. */
@@ -33,8 +34,8 @@ export function ProgressLine({
   );
 }
 
-/** The top bar's job ring: a determinate brass arc on a pressed track (the one turning thing in the app). */
-export function ProgressRing({ fraction, size = 18, label }: { fraction: number | null; size?: number; label?: string }) {
+/** The top bar's job ring: a determinate brass arc on a pressed track (the one turning thing in the app), at a top-bar icon's size. */
+export function ProgressRing({ fraction, size = ICON_LG.size, label }: { fraction: number | null; size?: IconSize; label?: string }) {
   const r = (size - 3) / 2;
   const c = 2 * Math.PI * r;
   const f = fraction === null ? 0.08 : Math.min(1, Math.max(0, fraction));
