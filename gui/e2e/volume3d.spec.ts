@@ -19,6 +19,8 @@ test("switching to 3D renders the volume and shows the view settings", async ({ 
   const mode = viewer(page).getByRole("radiogroup", { name: "View mode" });
   await mode.getByRole("radio", { name: "3D" }).click();
   await expect(mode.getByRole("radio", { name: "3D" })).toHaveAttribute("aria-checked", "true");
+  // Fit keeps its place in the toolbar, disabled, so nothing beside it moves.
+  await expect(viewer(page).getByRole("button", { name: "Fit to window" })).toBeDisabled();
 
   // The settings start collapsed so they do not cover the volume; open them.
   const open = viewer(page).getByRole("button", { name: "View settings" });
