@@ -1,0 +1,63 @@
+import type { ReactNode } from "react";
+import { useTable } from "@/api/hooks";
+import type { RunFile, Table } from "@/api/types";
+import { Notice, Skeleton } from "@/components";
+import { formatCell, typeColumns } from "./tableModel";
+import ct from "./ContrastsTable.module.css";
+import s from "./CommandSummary.module.css";
+
+/** A results table's own cells (optionally only some rows) as a chart's data table. */
+export function tableData(table: Table, keep: (row: Table["rows"][number]) => boolean = () => true) {
+  const cols = typeColumns(table);
+  return { columns: table.columns, rows: table.rows.filter(keep).map((r) => cols.map((c) => formatCell(r[c.index], c))) };
+}
+
+/** A table a section reads, with its loading and error states. */
+export function WithTable({ file, children }: { file: RunFile; children: (t: Table) => ReactNode }) {
+  const table = useTable(file.path);
+  if (table.isPending) return <Skeleton height={120} />;
+  if (table.isError)
+    return (
+      <Notice tone="error" title={`${file.name} could not be read`}>
+        {table.error.message}
+      </Notice>
+    );
+  return <>{children(table.data)}</>;
+}
+
+/** A results table as written, without the columns that repeat one fact on every row (named below it). */
+export function PlainTable({ table }: { table: Table }) {
+  const same = (c: string) => new Set(table.rows.map((r) => r[table.columns.indexOf(c)])).size === 1;
+  const repeated = ["test", "correction", "method", "agg", "ci", "seed", "n_boot"].filter((c) => table.columns.includes(c) && same(c));
+  const cols = typeColumns(table).filter((c) => !repeated.includes(c.name));
+  const facts = repeated.map((c) => `${c}: ${table.rows[0]?.[table.columns.indexOf(c)] ?? "—"}`);
+  return (
+    <div className={ct.wrap}>
+      <div className={ct.scroll}>
+        <table className={ct.table}>
+          <thead>
+            <tr>
+              {cols.map((c) => (
+                <th key={c.name} scope="col" className={c.type === "number" ? ct.r : undefined}>
+                  {c.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((r, i) => (
+              <tr key={i}>
+                {cols.map((c) => (
+                  <td key={c.name} className={c.type === "number" ? ct.r : undefined}>
+                    {formatCell(r[c.index], c)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {facts.length > 0 && <p className={s.facts}>{facts.join("; ")}</p>}
+    </div>
+  );
+}

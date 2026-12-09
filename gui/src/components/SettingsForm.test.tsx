@@ -76,3 +76,19 @@ describe("SettingsForm row filters", () => {
     expect(screen.getByText("The table has no text column to filter by.")).toBeInTheDocument();
   });
 });
+
+// "Split touching objects": the slider stops at 30 µm, the command takes any distance ≥ 0.
+const SPLIT = { name: "split", label: "Split touching objects", help: "", kind: "number", default: 0, min: 0, max: 30, lowest: 0, highest: null, step: 0.5, advanced: false } as unknown as Param;
+
+describe("SettingsForm number limits", () => {
+  it("accepts a typed value past the slider's end, down to the command's own limit", () => {
+    const seen: unknown[] = [];
+    render(<SettingsForm params={[SPLIT]} values={{ split: 0 }} onChange={(_, v) => seen.push(v)} />);
+    const box = screen.getByLabelText("Split touching objects value");
+    fireEvent.change(box, { target: { value: "45" } });
+    fireEvent.blur(box);
+    fireEvent.change(box, { target: { value: "-3" } });
+    fireEvent.blur(box);
+    expect(seen).toEqual([45]);  // -3 clamps to 0, the value already set
+  });
+});
