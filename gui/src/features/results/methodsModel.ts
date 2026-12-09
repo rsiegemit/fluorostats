@@ -5,7 +5,8 @@
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
 import { asFinite, fmtNumber } from "@/lib/format";
-import { metricInfo } from "@/lib/metrics";
+import { inProse, metricInfo } from "@/lib/metrics";
+import { deltaText, isClear, qText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
@@ -42,6 +43,21 @@ export interface Agreement {
   icc: Estimate;
   pearson: number | null;
   spearman: number | null;
+}
+
+/**
+ * Agreement's answer in words, for every sample together: the bias, called clear only when its
+ * 95% interval leaves out 0, and the range the limits of agreement give one sample's difference.
+ * `a` and `b` are the two methods' names; every number is agreement.csv's own.
+ */
+export function agreementVerdict(all: Agreement | undefined, a: string, b: string): string {
+  if (!all || all.bias.value === null) return "Too few samples to measure how the two methods agree.";
+  const { value, low, high } = all.bias;
+  const ci = low !== null && high !== null ? `, 95% CI ${signed(low)} to ${signed(high)}` : "";
+  const clear = low !== null && high !== null && (low > 0 || high < 0);
+  const bias = clear ? `${a} reads ${value > 0 ? "higher" : "lower"} than ${b} on average (bias ${signed(value)}${ci}).` : `No clear bias between ${inProse(a)} and ${inProse(b)} (bias ${signed(value)}${ci}).`;
+  const limits = all.lower.value !== null && all.upper.value !== null ? ` One sample's two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)} (95% limits of agreement, n = ${all.n ?? "—"}).` : "";
+  return `${bias}${limits}`;
 }
 
 export function agreementRows(t: Table): Agreement[] {
@@ -186,6 +202,20 @@ export function trendText(tr: Trend): string {
   const rho = `Spearman ρ ${signed(tr.rho)}, p ${fmtP(tr.rhoP)}`;
   const jt = `Jonckheere-Terpstra J ${signed(tr.j)} (z ${signed(tr.z)}), p ${fmtP(tr.jtP)}`;
   return `${rho}; ${jt}; n ${tr.n ?? "—"}`;
+}
+
+/**
+ * A trend's answer in one line: whether `label` rises or falls along the order, called clear
+ * only when the ordered-trend test (Jonckheere–Terpstra; Spearman's when it alone ran) has
+ * q < 0.05, its direction that test's sign; the numbers are the table's own.
+ */
+export function trendVerdict(tr: Trend, label: string): string {
+  if (tr.rhoP === null && tr.jtP === null) return `${label}: not tested${tr.reason ? ` (${tr.reason})` : ""}.`;
+  const jt = tr.jtQ !== null;
+  const [q, sign] = jt ? [tr.jtQ, tr.z ?? 0] : [tr.rhoQ, tr.rho ?? 0];
+  const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, Spearman ρ ${deltaText(tr.rho)}, n = ${tr.n ?? "—"}`;
+  if (!isClear(q) || sign === 0) return `No clear trend in ${inProse(label)} along the order (${facts}).`;
+  return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
 /** trend_means.csv: per measure, each group's mean ± SEM in its order. */

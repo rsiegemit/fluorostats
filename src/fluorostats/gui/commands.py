@@ -122,7 +122,7 @@ _METRICS = Text(
 _SEED = Text("Random seed", "The same seed gives the same resamples.", True)
 _WHERE = Text(
     "Only rows where",
-    "Leaves out every other row, e.g. only rows where role is primary. Several filters "
+    "Leaves out every other row, e.g. only the samples, not the extra fields. Several filters "
     "must all hold. Changes results.",
     kind="filters",
 )
