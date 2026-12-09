@@ -168,6 +168,67 @@ _QUANT_TEXT: dict[str, tuple[str, str, bool, bool, str | None]] = {
         False,
         "µm",
     ),
+    "object_shape": (
+        "Measure object shape",
+        "How elongated, how smooth-edged and which way each object points, and whether "
+        "the objects line up. Counts objects.",
+        False,
+        False,
+        None,
+    ),
+    "object_spacing": (
+        "Measure object spacing",
+        "Distance from each object to its nearest neighbour, and whether objects are "
+        "clustered, random or evenly spread. Counts objects.",
+        False,
+        False,
+        None,
+    ),
+    "radial_centre": (
+        "Position around a centre",
+        "Whether objects sit near the middle or the edge, and evenly all around: about the "
+        "image centre or the objects' own centre. Counts objects.",
+        True,
+        False,
+        None,
+    ),
+    "exclude_border_objects": (
+        "Leave out objects cut by the edge",
+        "Objects touching the image edge are not counted or measured. Changes the counts.",
+        True,
+        False,
+        None,
+    ),
+    "associate_channel": (
+        "Distance to a second channel",
+        "Channel number of a second structure, such as vessels: how far each object sits "
+        "from it. Leave empty to skip. Counts objects.",
+        True,
+        False,
+        None,
+    ),
+    "texture": (
+        "Measure network texture",
+        "Whether the signal is aligned in one direction, and the typical gap between strands.",
+        False,
+        False,
+        None,
+    ),
+    "intensity_morphometry": (
+        "Signal spread without a threshold",
+        "How evenly the signal covers the field, and how deep into the stack it reaches.",
+        False,
+        False,
+        None,
+    ),
+    "ring": (
+        "Tube cross-sections",
+        "Each image is one tube cut across: lumen and wall size, wall thickness and how "
+        "round and centred the lumen is.",
+        False,
+        False,
+        None,
+    ),
 }
 # The slider range of a quant setting whose CLI option has no upper bound.
 _QUANT_RANGES: dict[str, tuple[float, float, float]] = {"split_min_distance_um": (0.0, 30.0, 0.5)}
