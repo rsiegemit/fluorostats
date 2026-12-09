@@ -1,11 +1,12 @@
 .page {
   display: grid;
-  gap: var(--space-8);
+  gap: var(--space-6);
   max-width: 1120px;
-  padding: var(--space-5) var(--space-6) var(--space-6);
+  padding: var(--space-4);
 }
 .h2 {
   font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
 }
 .head {
   display: flex;
@@ -16,21 +17,18 @@
 .methods {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  padding: var(--space-4);
   background: var(--paper);
 }
 .paragraph {
   max-width: 78ch;
   color: var(--ink);
-  font-size: var(--text-lg);
   line-height: 1.6;
   text-wrap: pretty;
   user-select: text;
 }
 .small {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .columns {
@@ -98,7 +96,7 @@
   overflow-wrap: anywhere;
 }
 .folder {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .table {
   width: 100%;
@@ -112,7 +110,7 @@
   vertical-align: top;
 }
 .table thead th {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
 }

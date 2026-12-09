@@ -1,0 +1,52 @@
+.wrap {
+  position: relative;
+  min-width: 0;
+}
+.wrap svg {
+  display: block;
+  overflow: visible;
+}
+.grid {
+  stroke: var(--line-soft);
+  shape-rendering: crispEdges;
+}
+.tick {
+  fill: var(--ink-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.axisTitle {
+  fill: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.target {
+  stroke: var(--accent);
+  stroke-dasharray: 4 4;
+  opacity: 0.7;
+}
+.targetLabel {
+  fill: var(--accent);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.curve {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.point {
+  fill: var(--ink);
+}
+.answer line {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.answer circle {
+  fill: var(--accent);
+}
+.answer text {
+  fill: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}

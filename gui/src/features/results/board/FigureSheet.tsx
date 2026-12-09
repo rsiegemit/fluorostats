@@ -1,0 +1,124 @@
+import { useRef, useState } from "react";
+import { Button, Dialog, Field, Notice, Segmented, Select, Switch } from "@/components";
+import { CommandDialog } from "@/features/commands/CommandDialog";
+import { chartFileName, savePng, saveSvg } from "@/lib/chartExport";
+import { downloadBlob } from "@/lib/download";
+import type { MetricSpec } from "../summaryModel";
+import type { Pair } from "./compare";
+import { figureCaption, FIGURE_WIDTHS, figureSize, type FigureOptions } from "./figure";
+import { JournalDots } from "./JournalDots";
+import type { Board } from "./useBoard";
+import { pairTest, qText, strongestFirst } from "./words";
+import s from "./FigureSheet.module.css";
+
+const pairKey = (p: Pair | null) => (p ? `${p.a}\u0000${p.b}` : "");
+
+/** Make a figure: the exported figure, live, at its real proportions; export it as it looks, with a caption beside it. */
+export function FigureSheet({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
+  const tests = board.testsOf(metric.column);
+  const groups = board.groupsOf(metric.column);
+  const [o, setO] = useState<FigureOptions>({ kind: "dots", width: "one", pt: 7, dots: true, values: true, counts: true, pair: null, format: "png" });
+  const [error, setError] = useState<string | null>(null);
+  const [pdf, setPdf] = useState(false);
+  const art = useRef<HTMLDivElement>(null);
+  const set = <K extends keyof FigureOptions>(k: K, v: FigureOptions[K]) => setO((x) => ({ ...x, [k]: v }));
+  const size = figureSize(o);
+  const marked = o.pair ? pairTest(tests, o.pair.a, o.pair.b) : null;
+  const title = `${metric.label} figure`;
+
+  const save = () => {
+    const svg = art.current?.querySelector<SVGSVGElement>("svg[role='img']");
+    if (!svg) return setError("Nothing to export yet.");
+    setError(null);
+    const name = chartFileName(metric.label);
+    downloadBlob(new Blob([figureCaption(metric, groups, marked, board.nTests)], { type: "text/plain" }), `${name}-caption.txt`);
+    if (o.format === "svg") return saveSvg(svg, metric.label);
+    savePng(svg, metric.label, size.pngScale).catch((e: unknown) => setError(`Could not export: ${e instanceof Error ? e.message : String(e)}.`));
+  };
+
+  const footer = (
+    <>
+      <span className={s.footNote}>A caption with the statistics is saved beside it.</span>
+      <Button variant="quiet" onClick={() => setPdf(true)}>
+        PDF with the figure command…
+      </Button>
+      <Segmented label="Format" value={o.format} onChange={(v) => set("format", v)} options={[{ value: "png", label: "PNG" }, { value: "svg", label: "SVG" }]} />
+      <Button variant="primary" onClick={save}>
+        Export figure
+      </Button>
+    </>
+  );
+  if (pdf) return <CommandDialog command="figure" input={board.perSamplePath} given={{ group: board.spec.groupColumn, metric: [metric.column] }} onClose={onClose} />;
+  return (
+    <Dialog sheet title="Make a figure" subtitle={`from ${metric.label}`} onClose={onClose} footer={footer}>
+      <Segmented label="Kind of figure" value={o.kind} onChange={(v) => set("kind", v)} options={[{ value: "dots", label: "Dots and means" }, { value: "box", label: "Box and dots" }]} />
+      <div className={s.artboard}>
+        <div ref={art} className={s.paper} aria-label={title}>
+          <JournalDots
+            metric={metric}
+            groups={groups}
+            control={board.control}
+            width={size.w}
+            height={size.h}
+            pair={o.pair}
+            bracket={marked ? qText(marked.q) : null}
+            options={o}
+            figure={{ axisTitle: `${metric.label}${metric.format === "percent" ? " (%)" : metric.unit && !metric.label.includes(metric.unit) ? ` (${metric.unit})` : ""}`, fontPx: size.fontPx }}
+          />
+        </div>
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      <FigureOptionsForm o={o} set={set} tests={tests} />
+    </Dialog>
+  );
+}
+
+interface FormProps {
+  o: FigureOptions;
+  set: <K extends keyof FigureOptions>(k: K, v: FigureOptions[K]) => void;
+  tests: ReturnType<Board["testsOf"]>;
+}
+
+/** The figure's options: size, text and the pair marked on the left; what it draws on the right. */
+function FigureOptionsForm({ o, set, tests }: FormProps) {
+  const pairs = strongestFirst(tests);
+  return (
+    <div className={s.options}>
+      <div className={s.column}>
+        <Field label="Width">
+          <Select quiet value={o.width} onChange={(e) => set("width", e.target.value as FigureOptions["width"])} aria-label="Width">
+            {Object.entries(FIGURE_WIDTHS).map(([k, w]) => (
+              <option key={k} value={k}>
+                {w.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Text">
+          <Select quiet value={o.pt} onChange={(e) => set("pt", Number(e.target.value))} aria-label="Text">
+            {[6, 7, 8, 9].map((pt) => (
+              <option key={pt} value={pt}>
+                Helvetica, {pt} pt
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Pair marked">
+          <Select quiet value={pairKey(o.pair)} onChange={(e) => set("pair", pairs.map((t) => ({ a: t.a, b: t.b })).find((p) => pairKey(p) === e.target.value) ?? null)} aria-label="Pair marked">
+            <option value="">None</option>
+            {pairs.map((t) => (
+              <option key={pairKey(t)} value={pairKey(t)}>
+                {t.a} with {t.b}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <div className={s.column}>
+        <Switch label="Every sample as a dot" showLabel checked={o.dots} onChange={(v) => set("dots", v)} />
+        <Switch label="Mean values written" showLabel checked={o.values} onChange={(v) => set("values", v)} />
+        <Switch label="Sample counts under names" showLabel checked={o.counts} onChange={(v) => set("counts", v)} />
+      </div>
+    </div>
+  );
+}

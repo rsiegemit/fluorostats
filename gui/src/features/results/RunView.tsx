@@ -1,17 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { Check, Copy } from "lucide-react";
-import { api, ApiError } from "@/api/client";
-import { keys, useRun } from "@/api/hooks";
+import { ApiError } from "@/api/client";
+import { useRun } from "@/api/hooks";
 import type { AnalysisId, CommandId, Job, Run } from "@/api/types";
-import { Badge, Button, EmptyState, IconButton, Notice, Skeleton, Tabs } from "@/components";
-import { durationText, fmtWhen, isActive, statusLabel, statusTone, upsertJob } from "@/features/jobs/jobModel";
-import { useKindLabel } from "@/lib/kindLabel";
-import { useNow } from "@/features/jobs/useNow";
+import { Button, EmptyState, Notice, Skeleton, Tabs } from "@/components";
+import { isActive } from "@/features/jobs/jobModel";
 import { useApp } from "@/app/store";
-import { basename, commonFolder } from "@/lib/format";
-import { useCopy } from "@/lib/useCopy";
+import { commonFolder } from "@/lib/format";
+import { isAnalysisId } from "@/lib/analyses";
+import { isCommandId } from "@/features/commands/commandModel";
 import { LivePanel, StoppedPanel } from "./JobPanels";
 import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
@@ -19,16 +16,43 @@ import { FiguresTab } from "./FiguresTab";
 import { sampleNames } from "./figures";
 import { RecordTab } from "./RecordTab";
 import { FailuresNotice } from "./FailuresNotice";
-import { isAnalysisId } from "@/lib/analyses";
-import { isCommandId } from "@/features/commands/commandModel";
 import { CommandSummary } from "./CommandSummary";
+import { ExportMenu, RunHeader } from "./RunIndex";
+import { ResultList } from "./board/ResultList";
+import { smallSamplesLine } from "./board/findings";
+import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
 import s from "./RunView.module.css";
 
 type Tab = "summary" | "tables" | "figures" | "record";
 const TABS: Tab[] = ["summary", "tables", "figures", "record"];
 
-/** One run: a header with the facts, then live progress, the failure, or its results. */
-export function RunView({ job, path }: { job: Job | null; path: string }) {
+interface LayoutProps {
+  /** The other runs, folded at the top of the index. */
+  runs: ReactNode;
+  header: ReactNode;
+  /** The results list and the small-sample line, once a board is in. */
+  list?: ReactNode;
+  footer?: ReactNode;
+  children: ReactNode;
+}
+
+/** A run: its index on the left (title, what ran, the results, export), its board or progress on the right. */
+function RunLayout({ runs, header, list, footer, children }: LayoutProps) {
+  return (
+    <div className={s.view}>
+      <aside className={s.index} aria-label="Run index">
+        {runs}
+        {header}
+        <div className={s.indexBody}>{list}</div>
+        {footer && <div className={s.indexFoot}>{footer}</div>}
+      </aside>
+      <div className={s.main}>{children}</div>
+    </div>
+  );
+}
+
+/** One run: live progress, the failure, or its results. */
+export function RunView({ job, path, runs }: { job: Job | null; path: string; runs: ReactNode }) {
   const finished = !job || job.status === "succeeded";
   const run = useRun(finished ? path : null);
   const tool = (run.data?.tool ?? job?.kind ?? null) as string | null;
@@ -41,139 +65,42 @@ export function RunView({ job, path }: { job: Job | null; path: string }) {
     if (stacks.length) setFolderPath(commonFolder(stacks));
   }, [run.data, setFolderPath]);
 
+  const header = <RunHeader job={job} path={path} run={run.data ?? null} tool={tool} />;
+  const layout = (children: ReactNode) => (
+    <RunLayout runs={runs} header={header}>
+      {children}
+    </RunLayout>
+  );
+  if (job && isActive(job.status)) return layout(<LivePanel job={job} />);
+  if (job && !finished) return layout(<StoppedPanel job={job} />);
+  if (run.isPending) return layout(<Loading />);
+  if (run.isError) return layout(<RunError error={run.error} />);
+  if (!run.data) return layout(null);
+  return <Finished run={run.data} path={path} runs={runs} header={header} tool={isAnalysisId(tool) ? tool : null} command={isCommandId(tool) ? tool : null} />;
+}
+
+function Loading() {
   return (
-    <div className={s.view}>
-      <RunHeader job={job} path={path} run={run.data ?? null} tool={tool} />
-      <div className={s.body}>
-        {job && isActive(job.status) ? (
-          <LivePanel job={job} />
-        ) : job && !finished ? (
-          <StoppedPanel job={job} />
-        ) : run.isPending ? (
-          <div className={s.loading}>
-            <Skeleton height={34} width={320} />
-            <Skeleton height={220} />
-            <Skeleton height={220} />
-          </div>
-        ) : run.isError ? (
-          <div className={s.pad}>
-            {run.error instanceof ApiError && run.error.status === 404 ? (
-              <Notice tone="error" title="No FluoroStats results here">
-                This folder has no run record (run_config.json), so it was not written by a FluoroStats run, or the run stopped
-                before writing it. Open the folder a run wrote its tables into.
-              </Notice>
-            ) : (
-              <Notice tone="error" title="These results could not be read">
-                {run.error.message}. If the folder was moved or deleted, open it again from its new place.
-              </Notice>
-            )}
-          </div>
-        ) : run.data ? (
-          <Finished run={run.data} tool={isAnalysisId(tool) ? tool : null} command={isCommandId(tool) ? tool : null} />
-        ) : null}
-      </div>
+    <div className={s.loading}>
+      <Skeleton height={34} width={320} />
+      <Skeleton height={220} />
     </div>
   );
 }
 
-/** Cancel a job, keeping the jobs list current with the server's answer. */
-function useCancelRun(job: Job | null) {
-  const queryClient = useQueryClient();
-  const [cancelling, setCancelling] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
-
-  const cancel = async () => {
-    if (!job) return;
-    setCancelling(true);
-    setCancelError(null);
-    try {
-      const updated = await api.cancelJob(job.id);
-      queryClient.setQueryData<Job[]>(keys.jobs, (old) => upsertJob(old, updated));
-    } catch (e) {
-      setCancelError(`Could not cancel: ${e instanceof Error ? e.message : String(e)}. Try again.`);
-    } finally {
-      setCancelling(false);
-    }
-  };
-
-  return { cancel, cancelling, cancelError };
-}
-
-function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
-  const now = useNow(1000);
-  const kindLabel = useKindLabel();
-  const { copy, copied, failed } = useCopy();
-  const { cancel, cancelling, cancelError } = useCancelRun(job);
-  const resolvedTitle = (run?.config?.resolved as { title?: unknown } | undefined)?.title;
-  const title = job?.label || (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
-
+function RunError({ error }: { error: Error }) {
   return (
-    <header className={s.header}>
-      <div className={s.titleRow}>
-        <h1 className={s.title}>{title}</h1>
-        {job && <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>}
-        {job && isActive(job.status) && (
-          <Button variant="secondary" size="sm" loading={cancelling} onClick={() => void cancel()} className={s.cancel}>
-            Cancel run
-          </Button>
-        )}
-      </div>
-      <RunFacts job={job} tool={tool} path={path} now={now} kindLabel={kindLabel} copied={copied} failed={failed} onCopy={() => void copy(path)} />
-      {cancelError && (
-        <p className={s.cancelError} role="alert">
-          {cancelError}
-        </p>
+    <div className={s.pad}>
+      {error instanceof ApiError && error.status === 404 ? (
+        <Notice tone="error" title="No FluoroStats results here">
+          This folder has no run record (run_config.json), so a FluoroStats run did not write it, or stopped first. Open the folder a run wrote its tables into.
+        </Notice>
+      ) : (
+        <Notice tone="error" title="These results could not be read">
+          {error.message}. If the folder was moved or deleted, open it again from its new place.
+        </Notice>
       )}
-    </header>
-  );
-}
-
-interface RunFactsProps {
-  job: Job | null;
-  tool: string | null;
-  path: string;
-  now: number;
-  kindLabel: ReturnType<typeof useKindLabel>;
-  copied: boolean;
-  failed: boolean;
-  onCopy: () => void;
-}
-
-/** The analysis, when it ran and for how long, and the output folder with a copy button. */
-function RunFacts({ job, tool, path, now, kindLabel, copied, failed, onCopy }: RunFactsProps) {
-  return (
-    <dl className={s.facts}>
-      {tool && (
-        <div>
-          <dt>Analysis</dt>
-          <dd>{kindLabel(tool)}</dd>
-        </div>
-      )}
-      {job && (
-        <div>
-          <dt>Started</dt>
-          <dd>{fmtWhen(job.started ?? job.created)}</dd>
-        </div>
-      )}
-      {job && job.started !== null && (
-        <div>
-          <dt>{isActive(job.status) ? "Running for" : "Took"}</dt>
-          <dd className={s.num}>{durationText(job, now)}</dd>
-        </div>
-      )}
-      <div className={s.pathFact}>
-        <dt>Output folder</dt>
-        <dd className={s.path}>
-          <span title={path}>{path}</span>
-          <IconButton
-            size="sm"
-            label={copied ? "Copied" : failed ? "Copy failed: select the path and copy it by hand" : "Copy folder path"}
-            icon={copied ? <Check size={13} strokeWidth={1.75} /> : <Copy size={13} strokeWidth={1.75} />}
-            onClick={onCopy}
-          />
-        </dd>
-      </div>
-    </dl>
+    </div>
   );
 }
 
@@ -194,17 +121,80 @@ function useResultTab(): [Tab, (t: Tab) => void] {
   return [tab, setTab];
 }
 
-function Finished({ run, tool, command }: { run: Run; tool: AnalysisId | null; command: CommandId | null }) {
+interface FinishedProps {
+  run: Run;
+  path: string;
+  runs: ReactNode;
+  header: ReactNode;
+  tool: AnalysisId | null;
+  command: CommandId | null;
+}
+
+/** A finished run: its board when its tables are in, else its tables, figures and record. */
+function Finished(props: FinishedProps) {
+  const state = useBoard(props.run, props.tool);
+  if (state.status === "ready") return <WithBoard {...props} tables={state.args} />;
+  const summary =
+    state.status === "loading" ? (
+      <Loading />
+    ) : state.status === "error" ? (
+      <div className={s.pad}>
+        <Notice tone="error" title={`${state.file} could not be read`}>
+          {state.message}. Open it from the Tables tab or in a spreadsheet to check it.
+        </Notice>
+      </div>
+    ) : props.command ? (
+      <CommandSummary run={props.run} tool={props.command} />
+    ) : (
+      <NoSummary tool={props.tool} />
+    );
+  return <FinishedLayout {...props} summary={() => summary} />;
+}
+
+function WithBoard({ tables, ...props }: FinishedProps & { tables: BoardTables }) {
+  const board = useBoardState(tables);
+  const small = smallSamplesLine(board.minN);
+  return (
+    <FinishedLayout
+      {...props}
+      list={(showSummary) => (
+        <>
+          {small && <p className={s.small}>{small}</p>}
+          <ResultList board={board} onShow={showSummary} />
+        </>
+      )}
+      summary={() => <SummaryTab board={board} />}
+    />
+  );
+}
+
+function NoSummary({ tool }: { tool: AnalysisId | null }) {
+  return (
+    <p className={s.oneLine}>
+      {tool ? "This run has no per-sample table to chart; its other tables and figures are in the tabs above." : "FluoroStats has no summary for this folder; its tables and figures are in the tabs above."}
+    </p>
+  );
+}
+
+interface LayoutArgs extends FinishedProps {
+  summary: () => ReactNode;
+  list?: (showSummary: () => void) => ReactNode;
+}
+
+function FinishedLayout({ run, path, runs, header, tool, summary, list }: LayoutArgs) {
   const [tab, setTab] = useResultTab();
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
-
-  if (run.files.length === 0) {
-    return <EmptyState title="This folder is empty">The run wrote no files here. It may have stopped before writing its outputs.</EmptyState>;
-  }
-
-  return (
+  const footer = (
     <>
+      <ExportMenu run={run} path={path} />
+      <Button variant="quiet" onClick={() => setTab("record")}>
+        Run record
+      </Button>
+    </>
+  );
+  return (
+    <RunLayout runs={runs} header={header} list={list?.(() => setTab("summary"))} footer={footer}>
       <RunNotices run={run} />
       <FailuresNotice run={run} tool={tool} className={s.pad} />
       <Tabs
@@ -219,45 +209,39 @@ function Finished({ run, tool, command }: { run: Run; tool: AnalysisId | null; c
         ]}
       />
       <div className={s.tabBody} role="tabpanel" aria-label={tab}>
-        {tab === "summary" && (command ? <CommandSummary run={run} tool={command} /> : <SummaryTab run={run} tool={tool} onShowTables={() => setTab("tables")} />)}
-        {tab === "tables" && <TablesTab files={tables} tool={tool} />}
-        {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
-        {tab === "record" && <RecordTab run={run} />}
+        {run.files.length === 0 ? (
+          <EmptyState title="This folder is empty">The run wrote no files here; it may have stopped before writing them.</EmptyState>
+        ) : (
+          <>
+            {tab === "summary" && summary()}
+            {tab === "tables" && <TablesTab files={tables} tool={tool} />}
+            {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
+            {tab === "record" && <RecordTab run={run} />}
+          </>
+        )}
       </div>
-    </>
+    </RunLayout>
   );
 }
 
 /** Warnings above the tabs: a cut-short file list, an unreadable record, a run that did not finish. */
 function RunNotices({ run }: { run: Run }) {
-  // Newer servers may add these (a long folder listing cut short, an unreadable record).
   const warning = run.warning || null;
+  const unfinished = run.config && run.config.status !== undefined && run.config.status !== "complete";
+  const notes = [
+    run.truncated === true && `This folder holds more files than FluoroStats lists at once, so the first ${run.files.length} are shown.`,
+    warning && `${warning}${run.config ? "" : " The settings that made these tables are unknown."}`,
+    unfinished && `This run's record is marked “${String(run.config!.status)}”, so some outputs may be missing.`,
+  ].filter((n): n is string => typeof n === "string");
+  if (notes.length === 0) return null;
   return (
-    <>
-      {run.truncated === true && (
-        <div className={s.pad}>
-          <Notice tone="warn" title="Not every file is listed">
-            This folder holds more files than FluoroStats lists at once, so the first {run.files.length} are shown. Open the folder
-            on disk to see the rest.
-          </Notice>
-        </div>
-      )}
-      {warning && (
-        <div className={s.pad}>
-          <Notice tone="warn" title={run.config ? "Check this run's record" : "The run record could not be read"}>
-            {warning}
-            {run.config ? "" : " The tables and figures are shown, but the settings that made them are unknown."}
-          </Notice>
-        </div>
-      )}
-      {run.config && run.config.status !== undefined && run.config.status !== "complete" && (
-        <div className={s.pad}>
-          <Notice tone="warn" title="This run did not finish">
-            Its record is marked “{String(run.config.status)}”, so some outputs may be missing or from an earlier run.
-          </Notice>
-        </div>
-      )}
-    </>
+    <div className={s.pad}>
+      {notes.map((n) => (
+        <Notice key={n} tone="warn">
+          {n}
+        </Notice>
+      ))}
+    </div>
   );
 }
 

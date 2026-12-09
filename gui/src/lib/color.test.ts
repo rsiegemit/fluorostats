@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CONTROL_SERIES, cssVar, hexToRgb, seriesHex, seriesVar } from "./color";
+import { CONTROL_SERIES, conditionSeries, cssVar, hexToRgb, seriesHex, seriesVar } from "./color";
 
 const tokens = readFileSync(join(process.cwd(), "src/styles/tokens.css"), "utf8");
 const token = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-f]{6})`).exec(tokens)?.[1];
@@ -19,6 +19,12 @@ describe("colors", () => {
     expect(seriesHex(null)).toEqual(["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl"].map(token));
     expect(seriesVar(7)).toBe("var(--c-1)");
     expect(seriesVar(CONTROL_SERIES)).toBe("var(--c-ctrl)");
+  });
+  it("gives the control the neutral grey and the others the colours in turn", () => {
+    expect(conditionSeries(["A", "B", "C"])).toEqual([0, 1, 2]);
+    expect(conditionSeries(["GelMA", "A", "B"], "GelMA")).toEqual([CONTROL_SERIES, 0, 1]);
+    expect(conditionSeries(["A", "GelMA", "B"], "GelMA")).toEqual([0, CONTROL_SERIES, 1]);
+    expect(conditionSeries(["A", "B"], "missing")).toEqual([0, 1]);
   });
   it("reads the live variable when it is a hex colour", () => {
     document.documentElement.style.setProperty("--c-2", "#123456");

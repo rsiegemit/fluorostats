@@ -17,7 +17,7 @@
   gap: 1px;
   padding: 6px var(--space-3);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-2);
   text-align: left;
@@ -37,8 +37,8 @@
   white-space: nowrap;
 }
 .fileSize {
-  color: var(--ink-3);
-  font-size: var(--text-xs);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 .main {
@@ -58,7 +58,7 @@
 }
 .what {
   display: flex;
-  flex: 1;
+  flex: 1 1 240px;
   align-items: baseline;
   gap: var(--space-3);
   min-width: 0;
@@ -70,7 +70,7 @@
   white-space: nowrap;
 }
 .dims {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -81,12 +81,11 @@
   gap: var(--space-2);
   height: 24px;
   padding: 0 var(--space-2);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--text-md);
   text-decoration: none;
   white-space: nowrap;
   transition:

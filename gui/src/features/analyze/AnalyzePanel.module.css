@@ -6,6 +6,9 @@
 .pad {
   padding: var(--space-4);
 }
+.empty {
+  color: var(--ink-2);
+}
 .loading {
   display: grid;
   gap: var(--space-2);

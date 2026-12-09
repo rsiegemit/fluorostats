@@ -1,0 +1,89 @@
+.nav {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+}
+.list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  position: relative;
+}
+.row {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 6px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.row:hover {
+  background: var(--raise);
+}
+.row:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+.on {
+  background: var(--raise);
+}
+.name {
+  overflow: hidden;
+  padding-right: var(--space-6);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gist {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  opacity: 0;
+}
+.item:hover .remove,
+.remove:focus-within {
+  opacity: 1;
+}
+.plus {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.more,
+.reset {
+  justify-self: start;
+  height: var(--control);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+.more:hover,
+.reset:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+.more:focus-visible,
+.reset:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}

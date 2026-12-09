@@ -1,0 +1,183 @@
+/* The journal dot chart: no frame, a recessive grid, condition colour only on the
+   marks and the direct labels. An exported figure (.figure) redefines the tokens it
+   reads for light paper, so the same drawing exports as it is shown. */
+
+.wrap {
+  position: relative;
+  min-width: 0;
+}
+.wrap svg {
+  display: block;
+  overflow: visible;
+}
+.none {
+  padding: var(--space-6) 0;
+  color: var(--ink-2);
+}
+.grid {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.axis {
+  stroke: var(--ink);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.tick,
+.count,
+.meanValue {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tick,
+.count {
+  fill: var(--ink-3);
+}
+.meanValue {
+  fill: var(--ink);
+}
+.name {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+.axisTitle {
+  fill: var(--ink);
+  font-size: var(--text-sm);
+}
+.mean {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.dot {
+  stroke: var(--paper);
+  stroke-width: 1;
+  paint-order: stroke;
+}
+.dotAux {
+  fill: var(--paper);
+  stroke-width: 1.5;
+}
+.hit {
+  fill: transparent;
+  cursor: pointer;
+  outline: none;
+}
+.hit:hover,
+.hit:focus-visible {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  r: 8px;
+}
+.box {
+  fill: none;
+  stroke-width: 1.5;
+}
+.box .median {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.faded {
+  opacity: 0.28;
+}
+.fadedLabel {
+  opacity: 0.45;
+}
+.bracket path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.4;
+}
+.bracket text {
+  fill: var(--accent);
+  font-size: var(--text-sm);
+}
+
+.tip {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--tooltip);
+  box-shadow: var(--e2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  transform: translate(-50%, calc(-100% - 12px));
+  white-space: nowrap;
+}
+.tip strong {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+.tipValue {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.open {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.open:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+}
+.open:focus-visible {
+  border-radius: 2px;
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+/* An exported figure on light paper: black ink, the figure palette, text in em of the chosen size. */
+.figure {
+  --ink: var(--fig-ink);
+  --ink-3: var(--fig-muted);
+  --line-soft: var(--fig-grid);
+  --paper: var(--fig-paper);
+  --accent: var(--fig-ink);
+  --c-ctrl: var(--fig-c-ctrl);
+  --c-1: var(--fig-c-1);
+  --c-2: var(--fig-c-2);
+  --c-3: var(--fig-c-3);
+  --c-4: var(--fig-c-4);
+  --c-5: var(--fig-c-5);
+  --c-6: var(--fig-c-6);
+  background: var(--fig-paper);
+  font-family: Helvetica, Arial, sans-serif;
+}
+.figure .tick,
+.figure .count,
+.figure .meanValue,
+.figure .bracket text {
+  font-size: 1em;
+}
+.figure .name,
+.figure .axisTitle {
+  font-size: 1.08em;
+}
+.figure .dot {
+  stroke: #ffffff;
+  stroke-width: 0.8;
+}
+.figure .bracket path {
+  stroke-width: 1;
+}
+
+/* Only the dots take the pointer: a mean bar or its value drawn over a dot never hides it. */
+.mean,
+.meanValue,
+.box,
+.name,
+.count {
+  pointer-events: none;
+}
