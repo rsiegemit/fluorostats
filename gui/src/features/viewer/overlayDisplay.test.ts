@@ -1,4 +1,5 @@
 import { CHANNEL_COLORS, defaultChannels } from "@/app/store";
+import { cssVar } from "@/lib/color";
 import { overlayName, overlayOpacity } from "./overlayDisplay";
 
 const title = (kind: string) => `Title of ${kind}`;
@@ -23,7 +24,7 @@ describe("overlay legend", () => {
 describe("channel colours", () => {
   it("never offer the magenta reserved for findings", () => {
     expect(Object.keys(CHANNEL_COLORS)).not.toContain("magenta");
-    for (const hex of Object.values(CHANNEL_COLORS)) expect(hex.toLowerCase()).not.toBe("#ff4fc4");
+    for (const token of Object.values(CHANNEL_COLORS)) expect(cssVar(token).toLowerCase()).not.toBe(cssVar("--found").toLowerCase());
   });
   it("default to green, cyan, yellow, then blue and red", () => {
     expect(defaultChannels(5).map((c) => c.color)).toEqual(["green", "cyan", "yellow", "blue", "red"]);

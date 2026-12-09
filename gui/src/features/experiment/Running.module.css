@@ -9,13 +9,13 @@
 /* the stack column sized for a stack's name, not stretched across the screen; the
    state takes what is left */
 .colStack {
-  width: 320px;
+  width: var(--popover-w);
 }
 .colCondition {
   width: 200px;
 }
 .colTime {
-  width: 88px;
+  width: var(--rail-w);
 }
 .table th {
   height: var(--row);
@@ -26,7 +26,7 @@
   text-align: left;
 }
 .table td {
-  height: 36px;
+  height: var(--tab-h);
   padding: 0 var(--space-3) 0 0;
   overflow: hidden;
   border-top: 1px solid var(--line-soft);
@@ -84,7 +84,7 @@
   color: var(--err);
 }
 .rowBar {
-  width: 88px;
+  width: var(--rail-w);
 }
 
 .log {

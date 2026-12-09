@@ -1,6 +1,7 @@
 // Saving an on-screen chart as a file: the SVG with the page's styles written into
 // it (so it looks the same outside the app), or a PNG drawn from that SVG.
 
+import { cssVar } from "./color";
 import { downloadBlob } from "./download";
 
 /** The style properties a chart's marks and text use; copied from the page onto each element. */
@@ -44,7 +45,7 @@ function backdrop(el: Element): string {
     const bg = getComputedStyle(node).backgroundColor;
     if (bg && bg !== "transparent" && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
   }
-  return "#ffffff";
+  return cssVar("--fig-paper");
 }
 
 /**
@@ -101,14 +102,14 @@ export function composeSvg(parts: { svg: SVGSVGElement; label: string }[]): Char
   const width = Math.max(...cells.map((c) => c.x + c.width));
   const height = Math.max(...cells.map((c) => c.y + c.height));
   const css = parts[0] ? getComputedStyle(parts[0].svg) : null;
-  const font = `font-family:${css?.getPropertyValue("font-family") ?? "sans-serif"};font-size:13px;fill:${css?.getPropertyValue("color") || "#000"}`;
+  const font = `font-family:${css?.getPropertyValue("font-family") ?? "sans-serif"};font-size:13px;fill:${css?.getPropertyValue("color") || cssVar("--fig-ink")}`;
   const body = cells
     .map((c) => {
       const inner = svgMarkup(c.svg).replace(/^<\?xml[^>]*>\n/, "").replace(/^<svg /, `<svg x="${c.x}" y="${c.y}" `);
       return `<text x="${c.x + 8}" y="${c.y - 8}" style="${font}">${escapeXml(c.label)}</text>${inner}`;
     })
     .join("");
-  const bg = parts[0] ? backdrop(parts[0].svg) : "#ffffff";
+  const bg = parts[0] ? backdrop(parts[0].svg) : cssVar("--fig-paper");
   const markup = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="${SVG_NS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${bg}"/>${body}</svg>`;
   return { markup, width, height };
 }

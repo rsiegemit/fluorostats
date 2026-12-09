@@ -71,7 +71,7 @@
 }
 .titleButton:focus-visible {
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: var(--focus-outline);
 }
 /* a smaller unit never deepens the title's line: sibling panels' titles share a baseline */
 .unit {
@@ -102,7 +102,7 @@
   right: var(--space-3);
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-half);
   padding-left: var(--space-2);
   background: var(--paper);
   white-space: nowrap;
@@ -137,7 +137,7 @@
 }
 .action:focus-visible {
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: var(--focus-outline);
 }
 .actionOn {
   background: var(--raise);
@@ -174,7 +174,7 @@
 }
 .quiet:focus-visible {
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: var(--focus-outline);
 }
 
 .picker {
@@ -190,7 +190,7 @@
 }
 .choice select {
   appearance: none;
-  padding: 0 18px 1px 0;
+  padding: 0 var(--space-5) 1px 0;
   border: 0;
   border-bottom: 1px solid var(--accent-line);
   background: none;
@@ -201,7 +201,7 @@
 .choice select:focus-visible {
   border-radius: 2px;
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: var(--focus-outline);
 }
 .choice svg {
   position: absolute;
@@ -254,7 +254,7 @@
 .link:focus-visible {
   border-radius: 2px;
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: var(--focus-outline);
 }
 
 .pairs {
@@ -292,19 +292,19 @@
 }
 .pairRow:focus-visible {
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: var(--focus-outline);
 }
 .pairNames {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .dot {
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-left: 2px;
+  margin-left: var(--space-half);
   border-radius: var(--radius-round);
 }
 .pairPhrase {

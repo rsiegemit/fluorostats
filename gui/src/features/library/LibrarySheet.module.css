@@ -2,19 +2,18 @@
 .beside {
   position: absolute;
   inset: 0;
-  z-index: 20;
+  z-index: var(--z-sheet);
 }
 .sheet {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  z-index: 21;
-  width: 320px;
+  z-index: calc(var(--z-sheet) + 1);
+  width: var(--popover-w);
   background: var(--paper);
   border-right: 1px solid var(--line-soft);
   box-shadow: var(--e3);
-  outline: none;
   animation: slide-in var(--dur) var(--ease-settle);
 }
 @keyframes slide-in {

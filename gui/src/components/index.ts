@@ -2,7 +2,7 @@ export { Button, IconButton, type ButtonVariant } from "./Button";
 export { Spinner, Skeleton } from "./Spinner";
 export { Badge, Tag, Notice, EmptyState, type Tone } from "./Feedback";
 export { Kbd, Keys } from "./Keys";
-export { Tooltip, TipText, useTooltip, HINT_DELAY_MS, type Placement } from "./Tooltip";
+export { Tooltip, TipText, useTooltip, hintDelayMs, type Placement } from "./Tooltip";
 export { Field, Hint, useFieldDescription } from "./Field";
 export { NumberInput, Slider } from "./Slider";
 export { Select, Switch, Segmented, TextInput, type SegmentOption } from "./Form";

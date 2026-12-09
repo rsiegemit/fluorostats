@@ -3,7 +3,7 @@
 }
 .block {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }
 .subhead {
   margin-top: var(--space-1);
@@ -29,7 +29,7 @@
 /* Tables: compact, tabular, sticky header */
 .tableWrap {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .tableScroll {
   max-height: 248px;
@@ -47,7 +47,7 @@
 .table th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: var(--z-raised);
   padding: 0;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
@@ -57,10 +57,10 @@
   white-space: nowrap;
 }
 .table th:not(:has(button)) {
-  padding: 5px 8px;
+  padding: var(--space-1) var(--space-2);
 }
 .table td {
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--line-soft);
   color: var(--ink);
   text-align: right;
@@ -73,10 +73,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 3px;
+  gap: var(--space-1);
   width: 100%;
   height: var(--row-dense);
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: 0;
   background: transparent;
   color: inherit;
@@ -109,7 +109,7 @@
   background: var(--accent-subtle);
 }
 .partial {
-  margin-right: 4px;
+  margin-right: var(--space-1);
   vertical-align: -2px;
   color: var(--ink-2);
 }
@@ -123,7 +123,7 @@
 .legend {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--ink-2);
   font-size: var(--text-xs);
 }
@@ -131,7 +131,7 @@
   align-self: center;
   height: var(--control-sm);
   margin-left: auto;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -149,7 +149,7 @@
 .chart {
   margin: 0;
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .legendRow {
   display: flex;
@@ -160,7 +160,7 @@
 .key {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
 }
 .plot {
   position: relative;
@@ -235,11 +235,11 @@
 .tip {
   position: absolute;
   top: 6px;
-  z-index: 3;
+  z-index: calc(var(--z-raised) + 2);
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   min-width: 108px;
-  padding: 6px 8px;
+  padding: var(--space-2) var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--raise);
@@ -256,7 +256,7 @@
 .tipRow {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
 }
 .tipRow strong {
   color: var(--ink);

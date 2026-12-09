@@ -9,7 +9,7 @@
 }
 .groupHead {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }
 .h2 {
   display: flex;
@@ -100,9 +100,9 @@
 .dl {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-1);
   height: 20px;
-  padding: 0 6px;
+  padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--ink-2);
   font-size: var(--text-xs);
@@ -129,7 +129,7 @@
   color: var(--ink);
 }
 .lightbox::backdrop {
-  background: rgb(0 0 0 / 0.6);
+  background: var(--image-scrim);
 }
 .lightbox[open] {
   display: flex;
@@ -172,7 +172,7 @@
   flex: 1;
   place-items: center;
   min-height: 0;
-  padding: 0 64px var(--space-6);
+  padding: 0 calc(2 * var(--space-8)) var(--space-6);
 }
 .lbImage {
   max-width: 100%;

@@ -84,6 +84,20 @@ a {
 /* The ring shows only for keyboard focus, never after a click. */
 :focus-visible {
   box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* A scroll container's docked footer or header never hides the control that has focus
+   (WCAG 2.4.11): give the container scroll-padding the footer's height, e.g.
+   scroll-padding-bottom: var(--sticky-foot-h). */
+
+/* A data mark (a condition's dot, a scale bar, a chart's points) keeps its own colour
+   under forced colours: the colour is the information. Mark it with data-mark. */
+@media (forced-colors: active) {
+  [data-mark] {
+    forced-color-adjust: none;
+  }
 }
 
 .num,

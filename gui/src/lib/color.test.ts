@@ -15,8 +15,9 @@ describe("hexToRgb", () => {
 });
 
 describe("colors", () => {
-  it("falls back to the token hex values and names the CSS variable", () => {
-    expect(seriesHex(null)).toEqual(["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl"].map(token));
+  it("reads the token hex values and names the CSS variable", () => {
+    expect(seriesHex()).toEqual(["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl"].map(token));
+    expect(seriesHex(null)).toEqual(Array(7).fill(""));
     expect(seriesVar(7)).toBe("var(--c-1)");
     expect(seriesVar(CONTROL_SERIES)).toBe("var(--c-ctrl)");
   });
@@ -26,11 +27,12 @@ describe("colors", () => {
     expect(conditionSeries(["A", "GelMA", "B"], "GelMA")).toEqual([0, CONTROL_SERIES, 1]);
     expect(conditionSeries(["A", "B"], "missing")).toEqual([0, 1]);
   });
-  it("reads the live variable when it is a hex colour", () => {
+  it("reads the live variable", () => {
+    const was = cssVar("--c-2");
     document.documentElement.style.setProperty("--c-2", "#123456");
     expect(seriesHex()[1]).toBe("#123456");
-    expect(cssVar("--c-2")).toBe("#123456");
     document.documentElement.style.removeProperty("--c-2");
     expect(cssVar("--c-2")).toBe("");
+    document.documentElement.style.setProperty("--c-2", was);
   });
 });

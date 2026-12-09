@@ -24,9 +24,9 @@
   cursor: grab;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  margin-top: 2px;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-top: var(--space-half);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -74,7 +74,7 @@
 }
 .colors {
   position: absolute;
-  z-index: 5;
+  z-index: var(--z-sticky);
   top: calc(100% + 8px);
   left: -8px;
   display: flex;
@@ -108,7 +108,7 @@
   border-color: var(--line-soft);
 }
 .name:focus {
-  outline: none;
+  outline: var(--focus-outline);
   border-color: var(--line);
   background: var(--sunk);
 }
@@ -123,13 +123,13 @@
   opacity: 1;
 }
 .summary {
-  margin: -4px 0 0 18px;
+  margin: calc(-1 * var(--space-1)) 0 0 var(--space-5);
   color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
 .header > :global(*):not(.nameLine):not(.summary) {
-  margin-left: 18px;
+  margin-left: var(--space-5);
 }
 
 /* "Blank", its thumbnail and name */
@@ -199,8 +199,8 @@
 .blankRemove {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--control-sm);
+  height: var(--control-sm);
 }
 .blankChoose {
   height: var(--row);
@@ -237,12 +237,12 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
-  background: rgb(20 19 17 / 0.72);
+  background: var(--tile-scrim-strong);
   color: var(--warn);
 }
 .suggest:hover,
 .suggest[aria-expanded="true"] {
-  background: rgb(20 19 17 / 0.92);
+  background: var(--tile-scrim-strong);
 }
 .suggestPanel {
   width: 240px;
@@ -273,7 +273,7 @@
   position: relative;
   display: grid;
   gap: var(--space-1);
-  width: 96px;
+  width: var(--tile);
 }
 .slotBefore::before {
   content: "";
@@ -287,13 +287,13 @@
 }
 .pick {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: var(--tile);
+  height: var(--tile);
   border-radius: var(--radius-xs);
   cursor: default;
 }
 .pick:focus-visible {
-  outline: none;
+  outline: var(--focus-outline);
   box-shadow: var(--focus-ring);
 }
 .selected {
@@ -320,7 +320,7 @@
   position: absolute;
   top: 4px;
   right: 4px;
-  background: rgb(20 19 17 / 0.6);
+  background: var(--tile-scrim);
   opacity: 0;
   transition: opacity var(--dur-fast) var(--ease-out);
 }
@@ -336,10 +336,10 @@
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 .extra > button {
-  background: rgb(20 19 17 / 0.6);
+  background: var(--tile-scrim);
 }
 .extraOn > button {
-  background: rgb(20 19 17 / 0.86);
+  background: var(--tile-scrim-strong);
 }
 .tile:hover .extra,
 .tile:focus-within .extra,
@@ -360,15 +360,15 @@
   text-overflow: ellipsis;
 }
 .tileName:focus {
-  outline: none;
+  outline: var(--focus-outline);
   color: var(--ink);
   box-shadow: 0 1px 0 var(--accent-line);
 }
 .add {
   display: grid;
   place-items: center;
-  width: 96px;
-  height: 96px;
+  width: var(--tile);
+  height: var(--tile);
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;

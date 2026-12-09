@@ -4,6 +4,7 @@
 import type { Pane } from "./layout";
 import { downloadBlob } from "@/lib/download";
 import { niceScaleBar } from "./maths";
+import { cssVar } from "@/lib/color";
 
 function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) =>
@@ -34,11 +35,11 @@ export async function savePanePng(root: HTMLElement, pane: Pane, filename: strin
   const font = Math.max(10, Math.round(w / 42));
   const x = margin;
   const y = h - margin - thick;
-  ctx.fillStyle = "#ffffff";
-  ctx.shadowColor = "rgba(0,0,0,0.6)";
+  ctx.fillStyle = cssVar("--on-image");
+  ctx.shadowColor = cssVar("--image-scrim");
   ctx.shadowBlur = Math.max(2, thick);
   ctx.fillRect(x, y, Math.round(bar.px), thick);
-  ctx.font = `600 ${font}px system-ui, sans-serif`;
+  ctx.font = `${cssVar("--weight-strong")} ${font}px ${cssVar("--font")}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
   ctx.fillText(bar.label, x + bar.px / 2, y - Math.round(font * 0.3));
