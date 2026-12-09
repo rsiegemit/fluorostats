@@ -4,17 +4,17 @@
 // (trend.csv, trend_means.csv). Pure functions; every number is the table's own.
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
-import { asFinite, fmtNumber } from "@/lib/format";
+import { asFinite, fmtValue } from "@/lib/format";
 import { inProse, metricInfo } from "@/lib/metrics";
 import { deltaText, isClear, qText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
 
-/** A number as `fmtNumber` gives it, with the real minus: "−0.079"; a value that rounds to zero has no sign. */
+/** A number as `fmtValue` gives it, with the real minus: "−0.079"; a value that rounds to zero is "0", with no sign. */
 export function signed(v: number | null | undefined): string {
-  const t = fmtNumber(v);
-  return /^-0(\.0*)?$/.test(t) ? t.slice(1) : t.replace(/^-/, "−");
+  const t = fmtValue(v);
+  return /^-?0(\.0*)?$/.test(t) ? "0" : t.replace(/^-/, "−");
 }
 
 const col = (t: Table, name: string) => t.columns.indexOf(name);
@@ -50,7 +50,7 @@ export interface Agreement {
 
 /**
  * Agreement's answer in words, for every sample together: the bias, called clear only when its
- * 95% interval leaves out 0, and the range the limits of agreement give one sample's difference.
+ * 95% interval leaves out 0, and the limits of agreement, between which about 95% of samples' differences fall.
  * `a` and `b` are the two methods' names; every number is agreement.csv's own.
  */
 export function agreementVerdict(all: Agreement | undefined, a: string, b: string): string {
@@ -59,7 +59,7 @@ export function agreementVerdict(all: Agreement | undefined, a: string, b: strin
   const ci = low !== null && high !== null ? `, 95% CI ${signed(low)} to ${signed(high)}` : "";
   const clear = low !== null && high !== null && (low > 0 || high < 0);
   const bias = clear ? `${a} reads ${value > 0 ? "higher" : "lower"} than ${b} on average (bias ${signed(value)}${ci}).` : `No clear bias between ${inProse(a)} and ${inProse(b)} (bias ${signed(value)}${ci}).`;
-  const limits = all.lower.value !== null && all.upper.value !== null ? ` One sample's two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)} (95% limits of agreement, n = ${all.n ?? "—"}).` : "";
+  const limits = all.lower.value !== null && all.upper.value !== null ? ` For about 95% of samples, the two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)} (limits of agreement, n = ${all.n ?? "—"}).` : "";
   return `${bias}${limits}`;
 }
 

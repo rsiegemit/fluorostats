@@ -37,7 +37,7 @@ describe("domainStats", () => {
     expect(byKey.n_domains!.value).toBe("3");
     expect(byKey.n_domains!.hint).toMatch(/^2 lie fully inside/);
     expect(byKey.volume_fraction).toMatchObject({ value: "3.1", unit: "%" });
-    expect(byKey.median_eq_diameter_um).toMatchObject({ value: "58", unit: "µm" });
+    expect(byKey.median_eq_diameter_um).toMatchObject({ value: "58.0", unit: "µm" });
     expect(byKey.median_sphericity!.value).toBe("0.93");
     expect(byKey.median_enrichment).toMatchObject({ value: "2.46", unit: "×" });
   });
@@ -81,8 +81,8 @@ describe("measuredRows", () => {
   it("lists the numbers the dictionary names, in the run's order, leaving out text and unknown columns", () => {
     const rows = measuredRows({ live_cov_frac: 0.4, live_channel_name: "Calcein", made_up_column: 3, viability_area: 0.9 }, "viability");
     expect(rows.map((r) => [r.key, r.label, r.value, r.unit])).toEqual([
-      ["live_cov_frac", "Live coverage", "40", "%"],
-      ["viability_area", "Viability (by area)", "90", "%"],
+      ["live_cov_frac", "Live coverage", "40.0", "%"],
+      ["viability_area", "Viability (by area)", "90.0", "%"],
     ]);
   });
 });
@@ -199,7 +199,7 @@ describe("liveReadout", () => {
     expect(rows.map((r) => [r.label, r.value, r.unit])).toEqual([
       ["Structures found", "3", undefined],
       ["Share of gel volume", "3.1", "%"],
-      ["Typical diameter", "58", "µm"],
+      ["Typical diameter", "58.0", "µm"],
       ["Brightness inside vs outside", "2.46", "×"],
     ]);
   });

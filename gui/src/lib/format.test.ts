@@ -1,4 +1,4 @@
-import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fileStem, fmtNumber, fmtPercent, isFiniteNumber, asFinite } from "./format";
+import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fileStem, fmtNumber, fmtPercent, fmtValue, isFiniteNumber, asFinite } from "./format";
 
 describe("format", () => {
   it("formats numbers, percents and folds", () => {
@@ -7,6 +7,12 @@ describe("format", () => {
     expect(fmtNumber(Number.NaN)).toBe("—");
     expect(fmtPercent(0.1349)).toBe("13.5 %");
     expect(fmtFold(1.8612)).toBe("1.86×");
+  });
+  it("gives a measured value three significant figures, trailing zeros kept, so values side by side share one rule", () => {
+    expect([39.02, 48.12, -0.54, 0.383, 199.34, 1234.5].map((v) => fmtValue(v))).toEqual(["39.0", "48.1", "-0.540", "0.383", "199", "1,235"]);
+    // a whole number (a count, a rank statistic) stays whole; given decimals are kept too
+    expect([fmtValue(25), fmtValue(0.5, 2), fmtValue(Number.NaN)]).toEqual(["25", "0.50", "—"]);
+    expect([fmtPercent(0.13, 1, true), fmtFold(1.8, 2, true)]).toEqual(["13.0 %", "1.80×"]);
   });
   it("formats sizes, durations and paths", () => {
     expect(fmtBytes(1_234_000_000)).toBe("1.2 GB");

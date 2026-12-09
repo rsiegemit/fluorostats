@@ -96,7 +96,7 @@ test("Score against a ground truth runs on the open label image and charts its s
 
   const scores = summary(page).getByRole("figure").filter({ hasText: "Segmentation scores" });
   // one of two true objects found, none extra: precision 1, recall 0.5
-  await expect(scores.locator("svg[role='img']")).toHaveAttribute("aria-label", /Precision: 1; Recall: 0\.5;/);
+  await expect(scores.locator("svg[role='img']")).toHaveAttribute("aria-label", /Precision: 1; Recall: 0\.500;/);
   await expect(scores).toContainText("found 1 of 2 true objects, with 0 extra");
   await expect(summary(page).getByRole("figure").filter({ hasText: "Average precision by overlap" })).toBeVisible();
 });

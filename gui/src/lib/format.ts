@@ -6,7 +6,8 @@ export const isFiniteNumber = (v: unknown): v is number => typeof v === "number"
 /** `v` when it is a finite number, else null. */
 export const asFinite = (v: unknown): number | null => (isFiniteNumber(v) ? v : null);
 
-const nf = (digits: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+/** A formatter to `digits` decimals; `pad` keeps trailing zeros ("51.0"), else they are dropped ("51"). */
+const nf = (digits: number, pad = false) => new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: pad ? digits : 0 });
 
 /** A number with sensible precision for its size; em dash for missing values. */
 export function fmtNumber(v: number | null | undefined, digits?: number): string {
@@ -16,16 +17,29 @@ export function fmtNumber(v: number | null | undefined, digits?: number): string
   return nf(d).format(v);
 }
 
-/** A fraction in [0, 1] as a percentage ("13.5 %"). */
-export function fmtPercent(fraction: number | null | undefined, digits = 1): string {
-  if (!isFiniteNumber(fraction)) return "—";
-  return `${nf(digits).format(fraction * 100)} %`;
+/**
+ * A measured value or statistic, as tables and sentences show it beside others: three significant
+ * figures from 0.1 to 999 (a whole number above, three decimals below), trailing zeros kept, so
+ * "39.0" sits beside "48.1" and "−0.540" beside "0.383". A whole number (a count, a rank statistic)
+ * stays whole; `digits` fixes the decimals instead.
+ */
+export function fmtValue(v: number | null | undefined, digits?: number): string {
+  if (!isFiniteNumber(v)) return "—";
+  const a = Math.abs(v);
+  const d = digits ?? (Number.isInteger(v) || a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3);
+  return nf(d, true).format(v);
 }
 
-/** A ratio as a fold-change ("1.86×"). */
-export function fmtFold(v: number | null | undefined, digits = 2): string {
+/** A fraction in [0, 1] as a percentage ("13.5 %"); `pad` keeps trailing zeros ("13.0 %"). */
+export function fmtPercent(fraction: number | null | undefined, digits = 1, pad = false): string {
+  if (!isFiniteNumber(fraction)) return "—";
+  return `${nf(digits, pad).format(fraction * 100)} %`;
+}
+
+/** A ratio as a fold-change ("1.86×"); `pad` keeps trailing zeros ("1.80×"). */
+export function fmtFold(v: number | null | undefined, digits = 2, pad = false): string {
   if (!isFiniteNumber(v)) return "—";
-  return `${nf(digits).format(v)}×`;
+  return `${nf(digits, pad).format(v)}×`;
 }
 
 /** Bytes as a file size ("1.2 GB"). */
