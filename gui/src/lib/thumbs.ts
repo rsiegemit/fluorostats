@@ -6,7 +6,8 @@
 import { useSyncExternalStore } from "react";
 import { safeLocalStorage } from "./storage";
 
-export const THUMBS_KEY = "fluorostats.thumbs";
+// v2: a plane with the most contrast, no longer the (washed-out) projection
+export const THUMBS_KEY = "fluorostats.thumbs.v2";
 export const THUMBS_MAX = 48;
 /** Pixels on a side: twice the largest tile it is shown in. */
 export const THUMB_SIZE = 112;

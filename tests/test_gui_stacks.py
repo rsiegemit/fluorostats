@@ -50,6 +50,31 @@ def test_meta_planes_projections_volume_histogram(env):
     assert len(hist["counts"]) == 256 and sum(hist["counts"]) == np.prod(SHAPE)
 
 
+def test_a_thumbnail_is_the_slice_with_most_contrast_as_explore_shows_it(env):
+    """A deep stack's maximum projection is near white wherever any slice is bright,
+    so a stack's picture is its plane with the most contrast, at the display range
+    Explore draws planes with: dark background, bright structures."""
+    c, root = env["client"], env["root"]
+    from gui_data import write_stack
+
+    rng = np.random.default_rng(3)
+    vol = 100.0 + 5.0 * rng.standard_normal((6, 40, 40))
+    for z in range(6):  # a bright speck somewhere in every slice: the projection saturates
+        vol[z, rng.integers(0, 40, 300), rng.integers(0, 40, 300)] = 1000.0
+    vol[4, 10:30, 10:30] = 900.0  # one slice holds a structure
+    vol[4, :, :20] = np.where(vol[4, :, :20] == 1000.0, 100.0, vol[4, :, :20])
+    path = write_stack(root / "specks.tif", vol)
+    thumb = png_array(c.get("/api/stack/thumb", params={"path": path, "max_dim": 20}))
+    plane = png_array(c.get("/api/stack/plane", params={"path": path, "index": 4}))
+    assert thumb.shape == (20, 20)
+    np.testing.assert_array_equal(thumb, plane[::2, ::2])  # that slice, as Explore shows it
+    mip = png_array(c.get("/api/stack/mip", params={"path": path, "max_dim": 20}))
+    assert np.median(thumb) < np.median(mip) / 2  # darker than the projection
+    full = png_array(c.get("/api/stack/thumb", params={"path": path}))
+    assert full.shape == (40, 40)  # no larger than the stack itself
+    assert c.get("/api/stack/thumb", params={"path": path, "max_dim": 2}).status_code == 422
+
+
 def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     c, root = env["client"], env["root"]
     meta = c.get("/api/stack/meta", params={"path": env["paths"]["image"]}).json()

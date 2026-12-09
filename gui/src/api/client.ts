@@ -126,6 +126,8 @@ export const api = {
   /** The maximum projection; `maxDim` (a thumbnail) caps its longer side. */
   mipUrl: (path: string, channel: number, axis: Axis, maxDim?: number) =>
     imageUrl("/stack/mip", { path, channel, axis, max_dim: maxDim }),
+  /** A stack's small picture: its plane with the most contrast, as Explore draws planes, its longer side at most `maxDim`. */
+  thumbUrl: (path: string, channel: number, maxDim: number) => imageUrl("/stack/thumb", { path, channel, max_dim: maxDim }),
   /** One channel's 8-bit volume; `onProgress` hears the bytes as they arrive. */
   async volume(path: string, channel: number, maxDim = 256, onProgress?: OnBytes): Promise<VolumeData> {
     const res = await fetch(`/api/stack/volume?${q({ path, channel, max_dim: maxDim })}`, { credentials: "same-origin" });
