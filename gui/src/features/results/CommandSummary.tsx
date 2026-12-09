@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import type { AnalysisId, CommandId, CommandOutput, Run, RunFile, Table } from "@/api/types";
@@ -164,7 +165,7 @@ function DownloadLinks({ files }: { files: RunFile[] }) {
     <span className={s.links}>
       {files.map((f) => (
         <SaveLink key={f.path} className={s.link} href={api.rawUrl(f.path, true)} filename={f.name}>
-          <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+          <Download {...ICON} aria-hidden="true" />
           {formatName(f)}
         </SaveLink>
       ))}

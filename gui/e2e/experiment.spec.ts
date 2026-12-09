@@ -127,6 +127,18 @@ test("the Experiment tab takes Explore's latest tune every time it is shown, and
   await expect(smallest()).toHaveValue("30");
 });
 
+test("the Library dock takes focus into its filter when shown, and hands it back to its button when hidden", async ({ page }) => {
+  await login(page, experimentFolder());
+  const open = page.getByRole("button", { name: "Library", exact: true });
+  await open.focus();
+  await page.keyboard.press("Enter");
+  const dock = page.getByRole("complementary", { name: "Library" });
+  await expect(dock.getByRole("textbox", { name: "Filter this folder" })).toBeFocused();
+  await dock.getByRole("button", { name: "Hide the library" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(open).toBeFocused();
+});
+
 test("the jobs pill shows progress while a run is going, and lists it as finished afterwards", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   const label = `E2E jobs ${Date.now()}`;

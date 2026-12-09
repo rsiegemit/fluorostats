@@ -33,7 +33,8 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
           ))}
           {preview.result && <PreviewResults result={preview.result} meta={meta} />}
           {!preview.result && !failed && requested && (
-            <div className={s.loading} aria-label="Waiting for the first preview">
+            <div className={s.loading} role="status">
+              <span className="visually-hidden">Waiting for the first preview</span>
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <Skeleton key={i} height={16} />
               ))}

@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { ArrowRight, Check, History } from "lucide-react";
+import { ICON, ICON_LG, ICON_STRONG } from "@/components/icon";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
 import { Badge, Button, ProgressRing, Tooltip, usePopoverDismissal, usePopoverPosition } from "@/components";
@@ -54,7 +55,7 @@ interface RunsPillProps {
 }
 
 /** The pill while runs go (and briefly after): a brass ring or a check, the state, and the time left. */
-const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function RunsPill({ running, queued, now, open, onToggle }, ref) {
+export const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function RunsPill({ running, queued, now, open, onToggle }, ref) {
   const lead = running[0];
   const busy = running.length + queued.length > 0;
   return (
@@ -67,7 +68,7 @@ const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function RunsPill(
       {/* the name is what the pill shows, after what it is (WCAG 2.5.3) */}
       <span className="visually-hidden">Runs: </span>
       {/* done is a check, not a full ring (which reads as empty or still loading) */}
-      {busy ? <ProgressRing fraction={lead ? progress(lead).fraction : null} /> : <Check size={14} strokeWidth={2} className={s.done} aria-hidden="true" />}
+      {busy ? <ProgressRing fraction={lead ? progress(lead).fraction : null} /> : <Check {...ICON_STRONG} className={s.done} aria-hidden="true" />}
       <span>{busy ? (lead ? "Running" : "Waiting") : "Finished"}</span>
       {lead && <span className={s.left}>{remainingText(lead, now) || progressText(lead)}</span>}
       {running.length + queued.length > 1 && (
@@ -87,23 +88,39 @@ export function JobsIndicator() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const { toasts, dismiss } = useFinishToasts(jobs);
-  const now = useNow(1000);
+  const now = useNow();
 
   const sorted = sortJobs(jobs ?? []);
   const running = sorted.filter((j) => j.status === "running");
   const queued = sorted.filter((j) => j.status === "queued");
-  const shown = useLingering(running.length + queued.length > 0) || open;
+  const busy = useLingering(running.length + queued.length > 0);
+  // opened from the pill, the pill stays while the list is open; opened from the quiet button, that button stays
+  const [fromPill, setFromPill] = useState(false);
+  const shown = busy || (open && fromPill);
+  const toggle = () => {
+    setFromPill(busy);
+    setOpen((o) => !o);
+  };
+  // a pill that went away as the list closed (its run ended meanwhile) hands focus to the button in its place
+  const closing = useRef(false);
+  useEffect(() => {
+    if (open) closing.current = true;
+    else if (closing.current) {
+      closing.current = false;
+      if (!document.activeElement || document.activeElement === document.body) button.current?.focus();
+    }
+  }, [open, shown]);
 
   return (
     <>
       {!shown && (
         <Tooltip content="Runs so far">
-          <button ref={button} type="button" className={s.quietTrigger} aria-expanded={open} aria-haspopup="dialog" aria-label="Runs" onClick={() => setOpen((o) => !o)}>
-            <History size={16} strokeWidth={1.75} aria-hidden="true" />
+          <button ref={button} type="button" className={s.quietTrigger} aria-expanded={open} aria-haspopup="dialog" aria-label="Runs" onClick={toggle}>
+            <History {...ICON_LG} aria-hidden="true" />
           </button>
         </Tooltip>
       )}
-      {shown && <RunsPill ref={button} running={running} queued={queued} now={now} open={open} onToggle={() => setOpen((o) => !o)} />}
+      {shown && <RunsPill ref={button} running={running} queued={queued} now={now} open={open} onToggle={toggle} />}
       {open && (
         <JobsPopover
           anchor={button}
@@ -142,7 +159,7 @@ function JobsPopover({ anchor, all, jobs, total, loading, failed, onClose }: Job
   const panel = useRef<HTMLDivElement>(null);
   const pos = usePopoverPosition(anchor);
   const navigate = useNavigate();
-  const now = useNow(1000);
+  const now = useNow();
   const { cancelling, cancelError, cancel } = useCancelJob();
   usePopoverDismissal(panel, anchor, onClose);
 
@@ -176,7 +193,7 @@ function JobsPopover({ anchor, all, jobs, total, loading, failed, onClose }: Job
       )}
       <JobsList jobs={jobs} loading={loading} failed={failed} now={now} cancelling={cancelling} cancelError={cancelError} onCancel={cancel} onOpen={open} />
       <div className={s.foot}>
-        <Button variant="quiet" size="sm" icon={<ArrowRight size={14} strokeWidth={1.75} />} onClick={() => open("/results")}>
+        <Button variant="quiet" size="sm" icon={<ArrowRight {...ICON} />} onClick={() => open("/results")}>
           {total > RECENT ? `All ${total} runs in Results` : "Open Results"}
         </Button>
       </div>

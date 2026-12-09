@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { Check, Copy, Download } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
@@ -83,7 +84,7 @@ function MethodsSection({ methods, copied, failed, onCopy }: { methods: string; 
         <Button
           size="sm"
           variant="secondary"
-          icon={copied ? <Check size={14} strokeWidth={1.75} /> : <Copy size={14} strokeWidth={1.75} />}
+          icon={copied ? <Check {...ICON} /> : <Copy {...ICON} />}
           onClick={onCopy}
         >
           {copied ? "Copied" : "Copy"}
@@ -128,7 +129,7 @@ function RunSection({ run, record }: { run: Run; record: RecordView }) {
       </dl>
       {recordFile && (
         <SaveLink className={s.download} href={api.rawUrl(recordFile.path, true)} filename="run_config.json">
-          <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+          <Download {...ICON} aria-hidden="true" />
           {SAVE_VERB} record (JSON)
         </SaveLink>
       )}

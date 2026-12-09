@@ -2,6 +2,7 @@
 // keyboard shortcut (lib/shortcuts.ts) presses that shortcut, so the menu and the keys
 // run the same handlers; the menu's accelerators are the shortcuts' keys.
 
+import { basename, dirname, fileStem } from "../format";
 import { isMac, SHORTCUTS, type ShortcutId } from "../shortcuts";
 import type { AppMenu, MenuCommand } from "./types";
 
@@ -36,7 +37,13 @@ export interface MenuActions {
   showLibrary: () => void;
   run: () => void;
   press: (id: ShortcutId) => void;
+  /** The stacks opened lately, newest first, and how to open one again. */
+  recent: readonly string[];
+  open: (path: string) => void;
 }
+
+/** How Open Recent names a stack: "dextran 1 — ALMA 1%", its condition folder telling apart stacks of one name. */
+export const recentLabel = (path: string) => `${fileStem(basename(path))} — ${basename(dirname(path))}`;
 
 const shortcut = (id: ShortcutId, label: string, press: (id: ShortcutId) => void): MenuCommand => ({ id, label, accelerator: accelerator(id), run: () => press(id) });
 
@@ -50,6 +57,7 @@ export function appMenu(a: MenuActions): AppMenu {
       { id: "run", label: "Run the Experiment", accelerator: "CmdOrCtrl+R", run: a.run },
       shortcut("exportRun", "Export the Run’s Tables…", a.press),
     ],
+    recent: a.recent.map((path, i) => ({ id: `recent-${i}`, label: recentLabel(path), run: () => a.open(path) })),
     view: [
       { id: "goExplore", label: "Explore", accelerator: "CmdOrCtrl+1", run: () => a.go("/") },
       { id: "goExperiment", label: "Experiment", accelerator: "CmdOrCtrl+2", run: () => a.go("/experiment") },

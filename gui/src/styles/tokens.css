@@ -115,6 +115,9 @@
   --weight-readout: 500;
   --weight-strong: 600;
   --tracking-title: -0.01em;
+  /* Line heights besides the pairs above: one line exactly, and reading paragraphs and logs */
+  --leading-none: 1;
+  --leading-prose: 1.55;
 
   /* Space: an 8-point grid, 4 for fine adjustment. Never more than 24 inside a dock. */
   --space-half: 2px; /* optical nudges only: a segmented control's inset, a caption under its label */
@@ -140,6 +143,8 @@
   --radius-sm: 4px; /* controls */
   --radius-md: 6px; /* popovers, menus, tooltips, sheets */
   --radius-round: 50%; /* dots, knobs, the "?" button */
+  --radius-hair: 2px; /* a 4 px track or bar, a hairline marker */
+  --radius-pill: 999px; /* a pill: fully rounded ends at any height */
 
   /* Elevation: surfaces separate by lightness; shadows only for things that float */
   --e1: 0 1px 2px rgb(0 0 0 / 0.4); /* the selected segment */
@@ -170,6 +175,11 @@
   --tile: 96px; /* a stack's thumbnail tile */
   --popover-w: 320px; /* the widest a popover, a tooltip or the library sheet gets */
   --hit-min: 24px; /* the smallest pointer target (WCAG 2.5.8) */
+  --card-w: 320px; /* the narrowest a card in a grid of cards gets */
+  --menu-w: 280px; /* a menu or picker list hanging from a button */
+  --key-w: 88px; /* the key column of a key / value table */
+  --log-max-h: 320px; /* a run's log, open, before it scrolls */
+  --slide-in: 40px; /* how far a sheet travels as it slides in */
   --sticky-foot-h: calc(var(--control-lg) + 2 * var(--space-3) + 1px); /* a dock's sticky action footer: scroll-padding under it */
   --narrow-stage-min: 280px; /* the least height the stage keeps when the docks stack under it */
   /* Breakpoints. A media query cannot read a variable, so these are written in the

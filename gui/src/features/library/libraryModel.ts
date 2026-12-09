@@ -55,6 +55,9 @@ export function filterEntries(entries: Entry[], query: string): Entry[] {
 }
 
 /** A blank (no-dye) control, by its file name. */
+/** The one way a folder that cannot be read is named, wherever a listing is shown. */
+export const FOLDER_UNLISTED = "This folder could not be listed";
+
 export const isBlankName = (path: string) => /control|blank|no.?fluo/i.test(basename(path));
 
 /** Stacks open in the viewer; everything else does something else. */

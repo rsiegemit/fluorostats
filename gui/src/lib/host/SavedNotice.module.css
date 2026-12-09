@@ -2,7 +2,7 @@
 .region {
   position: fixed;
   left: var(--space-4);
-  bottom: calc(var(--space-4) + 56px);
+  bottom: calc(var(--space-4) + var(--sticky-foot-h));
   z-index: var(--z-toast);
   pointer-events: none;
 }
@@ -40,7 +40,7 @@
 .action,
 .close {
   flex: none;
-  height: 24px;
+  height: var(--hit-min);
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
@@ -52,7 +52,7 @@
 .close {
   display: grid;
   place-items: center;
-  width: 24px;
+  width: var(--hit-min);
   padding: 0;
   color: var(--ink-2);
 }

@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { host } from "@/lib/host";
 import { SaveLink } from "@/lib/host/SaveLink";
@@ -54,7 +55,7 @@ function runSize(run: Run | null): string | null {
 
 /** The run block: its title and one line of facts (what ran, on what, when, how long); Cancel while it runs. */
 export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
-  const now = useNow(1000);
+  const now = useNow();
   const kindLabel = useKindLabel();
   const { cancel, cancelling, cancelError } = useCancelRun(job);
   const resolvedTitle = (run?.config?.resolved as { title?: unknown } | undefined)?.title;
@@ -108,7 +109,7 @@ export function ExportMenu({ run, path }: { run: Run | null; path: string }) {
   return (
     <span ref={anchor} className={s.exportWrap}>
       <Tooltip content="Download the run's tables" shortcut="exportRun">
-        <Button variant="secondary" icon={<Download size={14} strokeWidth={1.75} />} aria-haspopup="menu" aria-expanded={open} aria-keyshortcuts={ariaKeys("exportRun")} onClick={() => setOpen(!open)}>
+        <Button variant="secondary" icon={<Download {...ICON} />} aria-haspopup="menu" aria-expanded={open} aria-keyshortcuts={ariaKeys("exportRun")} onClick={() => setOpen(!open)}>
           Export
         </Button>
       </Tooltip>
@@ -163,7 +164,7 @@ export function RunsToggle({ open: forced, children }: { open: boolean; children
     <div className={s.runs} onKeyDown={onKeyDown}>
       <button ref={toggle} type="button" className={s.runsToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
         All runs
-        <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className={open ? s.flip : undefined} />
+        <ChevronDown {...ICON} aria-hidden="true" className={open ? s.flip : undefined} />
       </button>
       {open && <div className={s.runsList}>{children}</div>}
     </div>

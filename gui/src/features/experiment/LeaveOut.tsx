@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { Button, IconButton } from "@/components";
 import { type Action, type Draft, stackName } from "./model";
 import { flatStacks } from "./stackEdits";
@@ -42,7 +43,7 @@ export function UndoBar({ text, onUndo, onDismiss }: { text: string; onUndo: () 
       <Button variant="quiet" onClick={onUndo}>
         Undo
       </Button>
-      <IconButton size="sm" label="Dismiss" icon={<X size={14} strokeWidth={1.75} />} onClick={onDismiss} />
+      <IconButton size="sm" label="Dismiss" icon={<X {...ICON} />} onClick={onDismiss} />
     </div>
   );
 }

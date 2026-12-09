@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import clsx from "clsx";
 import { Check } from "lucide-react";
+import { ICON_STRONG } from "@/components/icon";
 import { Button, Disclosure, Notice, ProgressLine } from "@/components";
 import { seriesVar } from "@/lib/color";
 import { failureAdvice } from "@/features/jobs/jobModel";
@@ -74,7 +75,7 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
 
 /** The log, folded away: readable lines, and the raw log one click from the clipboard. */
 function RunLog({ log }: { log: string }) {
-  const { copy, copied, failed } = useCopy();
+  const { copy, label } = useCopy();
   return (
     <Disclosure summary="Show log" openSummary="Hide log" className={s.log}>
       <pre className={s.logText} aria-label="Log">
@@ -82,7 +83,7 @@ function RunLog({ log }: { log: string }) {
       </pre>
       {log && (
         <Button variant="quiet" size="sm" onClick={() => void copy(log)}>
-          {copied ? "Copied" : failed ? "Could not copy" : "Copy raw log"}
+          {label("Copy raw log")}
         </Button>
       )}
     </Disclosure>
@@ -189,7 +190,7 @@ function timeText(state: StackState, doneAt: number | null, perStack: number | n
 function StateCell({ state }: { state: StackState }) {
   return (
     <span className={clsx(s.state, s[state])}>
-      {state === "measured" && <Check size={14} strokeWidth={2} className={s.ok} aria-hidden="true" />}
+      {state === "measured" && <Check {...ICON_STRONG} className={s.ok} aria-hidden="true" />}
       {STATE_TEXT[state]}
       {state === "measuring" && <ProgressLine fraction={null} className={s.rowBar} />}
     </span>

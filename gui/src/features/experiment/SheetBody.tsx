@@ -87,7 +87,7 @@ function SheetContent({ ex }: { ex: Experiment }) {
         folder={ex.effectiveInput}
         onFolder={ex.setInputDir}
         conditionParam={ex.params.find((p) => p.name === "condition_from")}
-        conditionFrom={String(ex.settings.condition_from ?? "parent")}
+        conditionFrom={String(ex.settings.condition_from ?? ex.params.find((p) => p.name === "condition_from")?.default ?? "")}
         onConditionFrom={(v) => ex.setSetting("condition_from", v)}
       />
     );

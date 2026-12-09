@@ -26,6 +26,13 @@
   margin-bottom: var(--space-6);
 }
 /* the desktop app: under the Open button, which keeps its own space below */
+.firstRun {
+  max-width: 60ch;
+  margin: 0 0 var(--space-4);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
 .dropHint {
   margin: calc(-1 * var(--space-4)) 0 var(--space-6);
   color: var(--ink-2);
@@ -44,7 +51,7 @@
    as its column whether one card or many. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
   column-gap: var(--space-6);
   margin: 0;
   padding: 0 0 1px;

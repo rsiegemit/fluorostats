@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CircleAlert, CircleCheck, X } from "lucide-react";
+import { ICON, ICON_LG } from "@/components/icon";
 import clsx from "clsx";
 import type { Job } from "@/api/types";
 import { IconButton } from "@/components";
@@ -63,7 +64,7 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <Icon size={16} strokeWidth={1.75} className={clsx(s.icon, ok && s.iconOk, failed && s.iconError)} aria-hidden="true" />
+      <Icon {...ICON_LG} className={clsx(s.icon, ok && s.iconOk, failed && s.iconError)} aria-hidden="true" />
       <div className={s.body}>
         <p className={s.line}>
           <strong>{title}</strong> {verb}
@@ -80,7 +81,7 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
           {ok ? "Open results" : "See what happened"}
         </button>
       </div>
-      <IconButton size="sm" label="Dismiss" icon={<X size={14} strokeWidth={1.75} />} onClick={onDismiss} />
+      <IconButton size="sm" label="Dismiss" icon={<X {...ICON} />} onClick={onDismiss} />
     </div>
   );
 }

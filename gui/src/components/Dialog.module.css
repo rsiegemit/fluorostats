@@ -100,7 +100,7 @@
 @keyframes slide-in {
   from {
     opacity: 0;
-    transform: translateX(40px);
+    transform: translateX(var(--slide-in));
   }
 }
 @media (prefers-reduced-motion: reduce) {

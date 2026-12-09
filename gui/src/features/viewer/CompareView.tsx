@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Maximize } from "lucide-react";
+import { ICON_LG } from "@/components/icon";
 import { useMeta } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { defaultChannels, useApp } from "@/app/store";
@@ -65,7 +66,7 @@ function Comparison({ meta, paths }: { meta: StackMeta; paths: string[] }) {
         </div>
         <div className={b.tools} role="toolbar" aria-label="View">
           <DisplayButton meta={meta} />
-          <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" icon={<Maximize size={16} strokeWidth={1.75} />} onClick={fit} />
+          <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" icon={<Maximize {...ICON_LG} />} onClick={fit} />
           <Tooltip content={SHORTCUTS.compareEnd.label} shortcut="compareEnd">
             <Button size="sm" variant="secondary" onClick={end}>
               Done

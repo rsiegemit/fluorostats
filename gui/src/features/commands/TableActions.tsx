@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Calculator, ChartColumn, Columns3, Scale, Users } from "lucide-react";
+import { ICON } from "@/components/icon";
 import type { CommandId } from "@/api/types";
 import { Button, Dialog } from "@/components";
 import { basename } from "@/lib/format";
@@ -8,12 +9,12 @@ import s from "./Commands.module.css";
 
 /** What can be run on a results table: statistics, sample-size planning, a figure, the agreement of two methods, a join. */
 export const TABLE_COMMANDS: { id: CommandId; text: string; icon: ReactNode }[] = [
-  { id: "stats", text: "Compare groups…", icon: <Calculator size={14} strokeWidth={1.75} /> },
-  { id: "power", text: "Plan sample size…", icon: <Users size={14} strokeWidth={1.75} /> },
-  { id: "figure", text: "Make a figure…", icon: <ChartColumn size={14} strokeWidth={1.75} /> },
-  { id: "agreement", text: "Agreement of two methods…", icon: <Scale size={14} strokeWidth={1.75} /> },
+  { id: "stats", text: "Compare groups…", icon: <Calculator {...ICON} /> },
+  { id: "power", text: "Plan sample size…", icon: <Users {...ICON} /> },
+  { id: "figure", text: "Make a figure…", icon: <ChartColumn {...ICON} /> },
+  { id: "agreement", text: "Agreement of two methods…", icon: <Scale {...ICON} /> },
   // e.g. manual counts beside a run's table, which Agreement of two methods then compares
-  { id: "join", text: "Add another table's columns…", icon: <Columns3 size={14} strokeWidth={1.75} /> },
+  { id: "join", text: "Add another table's columns…", icon: <Columns3 {...ICON} /> },
 ];
 
 /** A table picked in the library: choose what to run on it, then set it up. */

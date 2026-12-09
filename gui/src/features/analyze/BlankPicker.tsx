@@ -1,6 +1,7 @@
 import { useFiles } from "@/api/hooks";
 import { Field, Select, Skeleton } from "@/components";
 import { dirname } from "@/lib/format";
+import { FOLDER_UNLISTED } from "@/features/library/libraryModel";
 import { blankCandidates } from "./blank";
 import s from "./AnalyzePanel.module.css";
 
@@ -12,7 +13,7 @@ export function BlankPicker({ stackPath, value, onChange }: { stackPath: string;
   const candidates = files.data ? blankCandidates(files.data.entries, stackPath) : [];
   const help = value ? "The no-dye stack: its mean intensity is subtracted as background before measuring." : "The no-dye stack. Without one, background light and detector offset count as dye.";
   return (
-    <Field label="Blank" help={files.isError ? "This folder could not be listed, so no blank can be chosen. Check that it is still there." : help} htmlFor="analyze-blank">
+    <Field label="Blank" help={files.isError ? `${FOLDER_UNLISTED}, so no blank can be chosen. Check that it is still there.` : help} htmlFor="analyze-blank">
       {files.isPending ? (
         <Skeleton width={150} height={28} />
       ) : (

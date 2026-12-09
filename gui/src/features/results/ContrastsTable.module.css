@@ -57,7 +57,7 @@
 }
 .notes div {
   display: grid;
-  grid-template-columns: 88px 1fr;
+  grid-template-columns: var(--key-w) 1fr;
   gap: var(--space-3);
 }
 .notes dt {

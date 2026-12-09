@@ -70,9 +70,9 @@
 .group::before {
   content: "";
   position: absolute;
-  top: -3px;
-  left: 6px;
-  right: 6px;
+  top: calc(-1 * var(--space-half) - 1px);
+  left: calc(var(--space-1) + var(--space-half));
+  right: calc(var(--space-1) + var(--space-half));
   height: 1px;
   background: var(--line-soft);
 }

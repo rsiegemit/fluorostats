@@ -1,4 +1,5 @@
 import { ChevronDown, Download, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { Button, IconButton, Kbd, Segmented, Slider, Spinner, Tooltip } from "@/components";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { DepthRange } from "./DepthRange";
@@ -133,9 +134,9 @@ function PanelFoot({ onView, onSave, saving, canSave }: Pick<Props, "onView" | "
             Oblique
           </Button>
         </Tooltip>
-        <IconButton size="sm" label={SHORTCUTS.view3dReset.label} shortcut="view3dReset" icon={<RotateCcw size={14} strokeWidth={1.75} />} onClick={() => onView("reset")} />
+        <IconButton size="sm" label={SHORTCUTS.view3dReset.label} shortcut="view3dReset" icon={<RotateCcw {...ICON} />} onClick={() => onView("reset")} />
       </div>
-      <Button size="sm" icon={<Download size={14} strokeWidth={1.75} />} onClick={onSave} loading={saving} disabled={!canSave}>
+      <Button size="sm" icon={<Download {...ICON} />} onClick={onSave} loading={saving} disabled={!canSave}>
         Save PNG
       </Button>
     </footer>
@@ -147,7 +148,7 @@ export function ControlsPanel(p: Props) {
   if (!p.open) {
     return (
       <button type="button" className={s.panelPill} onClick={() => p.onOpen(true)} aria-expanded={false}>
-        <SlidersHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+        <SlidersHorizontal {...ICON} aria-hidden="true" />
         <span>View settings</span>
       </button>
     );
@@ -156,7 +157,7 @@ export function ControlsPanel(p: Props) {
     <section className={s.panel} aria-label="3D view settings">
       <header className={s.panelHead}>
         <h3 className={s.panelTitle}>View settings</h3>
-        <IconButton size="sm" label="Hide view settings" icon={<ChevronDown size={14} strokeWidth={1.75} />} onClick={() => p.onOpen(false)} aria-expanded={true} />
+        <IconButton size="sm" label="Hide view settings" icon={<ChevronDown {...ICON} />} onClick={() => p.onOpen(false)} aria-expanded={true} />
       </header>
 
       <div className={s.rows}>

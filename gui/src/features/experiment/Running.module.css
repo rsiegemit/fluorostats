@@ -9,13 +9,13 @@
 /* the stack column sized for a stack's name, not stretched across the screen; the
    state takes what is left */
 .colStack {
-  width: 320px;
+  width: var(--dock-right-w);
 }
 .colCondition {
   width: 200px;
 }
 .colTime {
-  width: 88px;
+  width: var(--rail-w);
 }
 .table th {
   height: var(--row);
@@ -91,7 +91,7 @@
   margin-top: var(--space-4);
 }
 .logText {
-  max-height: 320px;
+  max-height: var(--log-max-h);
   margin: var(--space-2) 0 0;
   padding: var(--space-3) var(--space-4);
   overflow: auto;

@@ -84,7 +84,7 @@
   max-width: 100%; /* whole until the row runs out of room, then cut with an ellipsis */
   padding: 1px var(--space-1);
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-2);
   overflow: hidden;

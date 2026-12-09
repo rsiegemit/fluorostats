@@ -24,7 +24,7 @@ describe("the browser host", () => {
     await host.ready();
     expect(await host.pickFolder()).toBeNull();
     expect(await host.pickFiles({ title: "t", filter: { name: "n", extensions: [] } })).toBeNull();
-    await host.setMenu({ file: [], view: [], help: [] });
+    await host.setMenu({ file: [], recent: [], view: [], help: [] });
     await host.reveal("/x");
     host.setBusy(true);
     const handler = vi.fn();

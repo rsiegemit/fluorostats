@@ -12,6 +12,9 @@ import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, type CurvePoint, type PlanCorrection
 import { columnMetric } from "@/lib/metrics";
 import type { Board } from "./useBoard";
 
+/** How often a running plan's simulation is asked for again: it takes seconds, so often. */
+const PLAN_POLL_MS = 600;
+
 export type PlanState = { status: "running"; job: Job | null } | { status: "failed"; message: string } | { status: "ready"; points: CurvePoint[] };
 
 /** The measures of the run that have a test with a p, as per-sample columns. */
@@ -92,7 +95,7 @@ export function usePowerPlan(board: Board, metric: MetricSpec, pair: Pair | null
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const id = key ? jobs[key] : undefined;
-  const job = useQuery({ queryKey: ["job", id], queryFn: () => api.job(id!), enabled: !!id, refetchInterval: (q) => (q.state.data && !isActive(q.state.data.status) ? false : 600) });
+  const job = useQuery({ queryKey: ["job", id], queryFn: () => api.job(id!), enabled: !!id, refetchInterval: (q) => (q.state.data && !isActive(q.state.data.status) ? false : PLAN_POLL_MS) });
   const done = job.data?.status === "succeeded";
   const run = useRun(done ? job.data!.output_dir : null);
   const curveFile = run.data && curveName ? fileNamed(run.data.files, curveName) : null;

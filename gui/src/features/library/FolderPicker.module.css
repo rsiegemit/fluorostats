@@ -40,7 +40,7 @@
 .crumb {
   padding: 1px var(--space-1);
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-2);
 }
@@ -54,8 +54,13 @@
   font-weight: var(--weight-medium);
 }
 .list {
+  max-height: calc(var(--row) * 8 + var(--space-4)); /* about eight folders */
   overflow-y: auto;
   background: var(--paper);
+}
+/* a picker with room to spare (no notes above it): about twelve */
+.listTall {
+  max-height: calc(var(--row) * 12 + var(--space-6));
 }
 .pad {
   padding: var(--space-3);

@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import { Check, ChevronDown } from "lucide-react";
+import { ICON, ICON_STRONG } from "./icon";
 import { capOf, isMac, SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
 import { IconButton } from "./Button";
 import { usePopoverDismissal, usePopoverPosition } from "./usePopover";
@@ -64,7 +65,7 @@ export function Menu<T extends string>({ label, value, items, onChange, children
     <>
       <button ref={trigger} type="button" className={clsx(s.trigger, className)} aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${current?.label ?? ""}${typeof children === "string" ? `, ${children}` : ""}`} onClick={() => setOpen(!open)}>
         <span>{children ?? current?.label}</span>
-        <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+        <ChevronDown {...ICON} aria-hidden="true" />
       </button>
       {open && (
         <Popover anchor={trigger} onClose={() => setOpen(false)} label={label} role="menu" className={s.menu}>
@@ -82,7 +83,7 @@ export function Menu<T extends string>({ label, value, items, onChange, children
                   trigger.current?.focus();
                 }}
               >
-                <span className={s.check}>{i.value === value && <Check size={14} strokeWidth={2} aria-hidden="true" />}</span>
+                <span className={s.check}>{i.value === value && <Check {...ICON_STRONG} aria-hidden="true" />}</span>
                 <span>{i.label}</span>
               </button>
             ))}
@@ -128,7 +129,7 @@ export function ActionMenu({ label, icon, text, items }: ActionMenuProps) {
       {text ? (
         <button type="button" className={s.trigger} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
           <span>{text}</span>
-          <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+          <ChevronDown {...ICON} aria-hidden="true" />
         </button>
       ) : (
         <IconButton size="sm" label={label} icon={icon} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
@@ -153,7 +154,7 @@ export function ActionMenu({ label, icon, text, items }: ActionMenuProps) {
                   i.onSelect();
                 }}
               >
-                <span className={s.check}>{i.checked && <Check size={14} strokeWidth={2} aria-hidden="true" />}</span>
+                <span className={s.check}>{i.checked && <Check {...ICON_STRONG} aria-hidden="true" />}</span>
                 <span>{i.label}</span>
                 {i.shortcut && (
                   <span className={s.shortcut} aria-hidden="true">

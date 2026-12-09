@@ -3,7 +3,7 @@
 .row {
   user-select: none;
   display: grid;
-  grid-template-columns: 24px 232px minmax(0, 1fr);
+  grid-template-columns: var(--hit-min) 232px minmax(0, 1fr);
   column-gap: var(--space-4);
   padding: var(--space-4) 0;
   border-bottom: 1px solid var(--line-soft);
@@ -95,8 +95,8 @@
 .colors {
   position: absolute;
   z-index: var(--z-sticky);
-  top: calc(100% + 8px);
-  left: -8px;
+  top: calc(100% + var(--space-2));
+  left: calc(-1 * var(--space-2));
   display: flex;
   gap: var(--space-2);
   padding: var(--space-2);
@@ -245,8 +245,8 @@
 /* A tile that may be an extra field: an amber corner mark opening its question */
 .suggest {
   position: absolute;
-  left: 4px;
-  bottom: 28px;
+  left: var(--space-1);
+  bottom: var(--tile-foot);
   display: grid;
   place-items: center;
   width: var(--hit-min);
@@ -293,6 +293,8 @@
   display: contents;
 }
 .tile {
+  /* a tile's name line and the gap above it: the tile's own marks sit just over it */
+  --tile-foot: calc(var(--leading-lg) + var(--space-2));
   position: relative;
   display: grid;
   gap: var(--space-1);
@@ -302,10 +304,10 @@
   content: "";
   position: absolute;
   top: 0;
-  bottom: 22px;
-  left: -10px;
+  bottom: calc(var(--leading-lg) + var(--space-half));
+  left: calc(-1 * (var(--space-2) + var(--space-half)));
   width: 3px;
-  border-radius: 2px;
+  border-radius: var(--radius-hair);
   background: var(--accent);
 }
 .pick {
@@ -328,8 +330,8 @@
 }
 .check {
   position: absolute;
-  top: 6px;
-  left: 6px;
+  top: calc(var(--space-1) + var(--space-half));
+  left: calc(var(--space-1) + var(--space-half));
   display: grid;
   place-items: center;
   width: 18px;
@@ -341,14 +343,14 @@
 /* Leave out, in one click: on the tile's corner, on a quiet plate over the picture (shown as below) */
 .leaveOut {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: var(--space-1);
+  right: var(--space-1);
   background: var(--tile-scrim);
 }
 .extra {
   position: absolute;
-  right: 6px;
-  bottom: 28px;
+  right: calc(var(--space-1) + var(--space-half));
+  bottom: var(--tile-foot);
 }
 .extra > button {
   background: var(--tile-scrim);
@@ -378,7 +380,7 @@
 .tileName {
   width: calc(100% + var(--space-4));
   margin-right: calc(-1 * var(--space-4));
-  height: 20px;
+  height: var(--leading-lg);
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -411,7 +413,7 @@
 .addText {
   color: var(--ink-2);
   font-size: var(--text-md);
-  line-height: 20px;
+  line-height: var(--leading-lg);
 }
 
 .picker {
@@ -421,7 +423,7 @@
 
 @media (max-width: 1279px) {
   .row {
-    grid-template-columns: 24px 200px minmax(0, 1fr);
+    grid-template-columns: var(--hit-min) 200px minmax(0, 1fr);
   }
 }
 

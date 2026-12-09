@@ -1,6 +1,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { Plus, X } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { IconButton } from "@/components";
 import type { MetricSpec } from "../summaryModel";
 import { effectText, gist, strongestMeasures } from "./findings";
@@ -10,8 +11,11 @@ import s from "./ResultList.module.css";
 
 const OPEN_GIST: Record<PanelTool, string> = { compare: "Comparing conditions", plan: "Planning sample size" };
 
-/** Scroll the board to a measure's panel. */
-const reveal = (column: string) => requestAnimationFrame(() => document.getElementById(panelId(column))?.scrollIntoView({ block: "start", behavior: "smooth" }));
+/** Scroll the board to a measure's panel: smoothly, unless the system asks for reduced motion. */
+const reveal = (column: string) =>
+  requestAnimationFrame(() =>
+    document.getElementById(panelId(column))?.scrollIntoView({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
+  );
 
 /** The results on the board, each with its gist; the measures recorded but not on it fold below. */
 export function ResultList({ board, onShow }: { board: Board; onShow: () => void }) {
@@ -51,7 +55,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
               >
                 <span className={s.name}>{m.label}</span>
               </button>
-              <Plus size={14} strokeWidth={1.75} className={s.plus} aria-hidden="true" />
+              <Plus {...ICON} className={s.plus} aria-hidden="true" />
             </li>
           ))}
           <li>
@@ -79,7 +83,7 @@ function ShownItem({ board, metric: m, onGo }: { board: Board; metric: MetricSpe
         <span className={s.gist}>{words}</span>
       </button>
       <span className={s.remove}>
-        <IconButton size="sm" label={`Take ${m.label} off the board`} icon={<X size={13} strokeWidth={1.75} />} onClick={() => board.toggle(m.column, false)} />
+        <IconButton size="sm" label={`Take ${m.label} off the board`} icon={<X {...ICON} />} onClick={() => board.toggle(m.column, false)} />
       </span>
     </li>
   );

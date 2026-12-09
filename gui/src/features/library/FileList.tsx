@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ChartColumn, File, FileJson, Folder, Image, Layers } from "lucide-react";
+import { ICON } from "@/components/icon";
 import type { Entry, EntryKind } from "@/api/types";
 import { Badge } from "@/components";
 import { useFormats } from "@/api/hooks";
@@ -31,7 +32,7 @@ const TYPEAHEAD_MS = 500;
 
 export function KindIcon({ kind, size = 15 }: { kind: EntryKind; size?: number }) {
   const Icon = ICONS[kind];
-  return <Icon size={size} strokeWidth={1.75} aria-hidden="true" className={clsx(s.icon, s[`k_${kind}`])} />;
+  return <Icon {...ICON} size={size} aria-hidden="true" className={clsx(s.icon, s[`k_${kind}`])} />;
 }
 
 /** A row's one action (a folder used as an experiment, a table's commands): a quiet icon at the

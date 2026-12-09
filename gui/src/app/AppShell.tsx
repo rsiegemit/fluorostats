@@ -8,6 +8,7 @@ import { openPalette } from "@/features/jobs/usePaletteShortcuts";
 import { Announcer, Tooltip } from "@/components";
 import { ariaKeys, SHORTCUTS } from "@/lib/shortcuts";
 import { Search } from "lucide-react";
+import { ICON_LG } from "@/components/icon";
 import { basename, dirname } from "@/lib/format";
 import { datasetName, fmtDate } from "@/lib/runName";
 import { installChromeMenuGuard } from "@/lib/chromeMenu";
@@ -116,7 +117,7 @@ export function AppShell() {
           <JobsIndicator />
           <Tooltip content={SHORTCUTS.palette.label} shortcut="palette">
             <button type="button" className={s.search} aria-label="Search" aria-keyshortcuts={ariaKeys("palette")} onClick={openPalette}>
-              <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+              <Search {...ICON_LG} aria-hidden="true" />
             </button>
           </Tooltip>
           <ShortcutsButton />

@@ -1,5 +1,6 @@
 import { useId, useState, type MouseEvent, type ReactNode } from "react";
 import { Download, Table2 } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { Button } from "@/components";
 import { composeSvg, savePng, saveSvg, type ChartSource } from "@/lib/chartExport";
 import s from "./charts.module.css";
@@ -29,10 +30,10 @@ export function ChartActions({ title, set = false }: { title: string; set?: bool
   };
   return (
     <span className={s.actions}>
-      <Button variant="quiet" size="sm" icon={<Download size={13} strokeWidth={1.75} />} aria-label={`Save ${title} as SVG`} onClick={(e) => run(e, (svg) => saveSvg(svg, title))}>
+      <Button variant="quiet" size="sm" icon={<Download {...ICON} />} aria-label={`Save ${title} as SVG`} onClick={(e) => run(e, (svg) => saveSvg(svg, title))}>
         SVG
       </Button>
-      <Button variant="quiet" size="sm" icon={<Download size={13} strokeWidth={1.75} />} aria-label={`Save ${title} as PNG`} onClick={(e) => run(e, (svg) => savePng(svg, title))}>
+      <Button variant="quiet" size="sm" icon={<Download {...ICON} />} aria-label={`Save ${title} as PNG`} onClick={(e) => run(e, (svg) => savePng(svg, title))}>
         PNG
       </Button>
       {error && (
@@ -79,7 +80,7 @@ export function ChartFrame({ title, help, controls, legend, data, children }: Ch
             <Button
               variant="quiet"
               size="sm"
-              icon={<Table2 size={13} strokeWidth={1.75} />}
+              icon={<Table2 {...ICON} />}
               aria-expanded={open}
               aria-controls={id}
               onClick={() => setOpen((o) => !o)}

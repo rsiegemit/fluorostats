@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { FileStack, FlaskConical, FolderOpen, LayoutGrid, Microscope, Play, Table2, TrendingUp } from "lucide-react";
+import { ICON_LG } from "@/components/icon";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -9,6 +10,7 @@ import { basename, dirname } from "@/lib/format";
 import { fmtWhen, resultsHref, runStart, sortJobs, statusLabel, statusTone } from "./jobModel";
 import { readRecent, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
 import { safeLocalStorage } from "@/lib/storage";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { datasetName } from "@/lib/runName";
 import { topRuns, useRunLabel, type RunLabel } from "./runLabel";
 import { useTreeStacks } from "./useTreeStacks";
@@ -20,13 +22,13 @@ export interface Command extends PaletteItem {
   badge?: ReactNode;
 }
 
-const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
+const ICON = { ...ICON_LG, "aria-hidden": true } as const;
 
 /** Workspace shortcuts: press G, then the letter (when not typing in a field). */
 export const GO = [
-  { key: "e", to: "/", title: "Go to Explore", icon: <Microscope {...ICON} />, keywords: "viewer stack library home" },
-  { key: "x", to: "/experiment", title: "Go to Experiment", icon: <LayoutGrid {...ICON} />, keywords: "conditions batch groups" },
-  { key: "r", to: "/results", title: "Go to Results", icon: <Table2 {...ICON} />, keywords: "runs tables figures outputs" },
+  { key: "e", to: "/", title: SHORTCUTS.goExplore.label, icon: <Microscope {...ICON} />, keywords: "viewer stack library home" },
+  { key: "x", to: "/experiment", title: SHORTCUTS.goExperiment.label, icon: <LayoutGrid {...ICON} />, keywords: "conditions batch groups" },
+  { key: "r", to: "/results", title: SHORTCUTS.goResults.label, icon: <Table2 {...ICON} />, keywords: "runs tables figures outputs" },
 ];
 
 type Go = (to: string) => () => void;

@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { ICON } from "@/components/icon";
 import type { Analysis, AnalysisId } from "@/api/types";
 import { Tooltip } from "@/components";
 import s from "./AnalyzePanel.module.css";
@@ -14,7 +15,7 @@ export function AnalysisPicker({ analyses, value, onChange }: { analyses: Analys
       </Tooltip>
       <span className={s.change}>
         <span aria-hidden="true">Change</span>
-        <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+        <ChevronDown {...ICON} aria-hidden="true" />
         <select aria-label="Analysis" className={s.changeSelect} value={value} onChange={(e) => onChange(e.target.value as AnalysisId)}>
           {analyses.map((a) => (
             <option key={a.id} value={a.id}>

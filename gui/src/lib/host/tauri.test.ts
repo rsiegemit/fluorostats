@@ -167,7 +167,11 @@ describe("the desktop host", () => {
 describe("the menu bar", () => {
   const run = vi.fn();
   const menu: AppMenu = {
-    file: [{ id: "openFolder", label: "Open Folder…", accelerator: "CmdOrCtrl+O", run }],
+    file: [
+      { id: "openFolder", label: "Open Folder…", accelerator: "CmdOrCtrl+O", run },
+      { id: "openStack", label: "Open Stack…", run },
+    ],
+    recent: [{ id: "recent-0", label: "a — A", run }],
     view: ["separator"],
     help: [{ id: "shortcuts", label: "Keyboard Shortcuts", run }],
   };
@@ -184,6 +188,15 @@ describe("the menu bar", () => {
     expect(opts).toMatchObject({ id: "openFolder", accelerator: "CmdOrCtrl+O" });
     opts.action();
     expect(run).toHaveBeenCalled();
+  });
+
+  it("offers Open Recent after Open Stack, dimmed while nothing was opened", async () => {
+    const m = (await buildMenu(menu, "mac")) as unknown as { items: { text: string; items: { kind: string; text?: string; items?: { text?: string }[] }[] }[] };
+    const file = m.items[1]!;
+    expect(file.items.slice(0, 3).map((i) => i.text)).toEqual(["Open Folder…", "Open Stack…", "Open Recent"]);
+    expect(file.items[2]!.items!.map((i) => i.text)).toEqual(["a — A"]);
+    const none = (await buildMenu({ ...menu, recent: [] }, "mac")) as unknown as typeof m;
+    expect(none.items[1]!.items[2]!.items).toEqual([expect.objectContaining({ text: "No Recent Stacks", o: expect.objectContaining({ enabled: false }) })]);
   });
 
   it("has no App menu elsewhere, and Quit sits in File", async () => {

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { LayoutGrid } from "lucide-react";
+import { ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
 import { useFiles, useRoots } from "@/api/hooks";
 import type { Entry } from "@/api/types";
@@ -114,7 +115,7 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
     <nav className={s.rail} aria-label="Stacks">
       <Tooltip content="Open a folder" shortcut="openFolder" placement="right" className={s.allTip}>
         <button type="button" className={s.all} onClick={onLibrary}>
-          <LayoutGrid size={18} strokeWidth={1.5} aria-hidden="true" />
+          <LayoutGrid {...ICON_XL} aria-hidden="true" />
           <span>Library</span>
         </button>
       </Tooltip>
