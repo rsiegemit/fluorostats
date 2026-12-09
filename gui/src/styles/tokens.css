@@ -52,6 +52,16 @@
   --found: #ff4fc4;
   --found-area: rgb(255 79 196 / 0.22); /* depth-chart area, hovered structure */
 
+  /* Brand: the logo's own colours (logo.png at the repository root), for the FluoroStats mark
+     only. Never a control, a state or a chart colour. */
+  --brand-ground: #0d1017; /* the logo's ground */
+  --brand-blue: #4286c8;
+  --brand-green: #3c9d58;
+  --brand-red: #c65051;
+  --brand-drop: #00d673; /* the large droplet */
+  --brand-glow: #00ff88; /* the bright droplet and "Fluoro" */
+  --brand-drop-deep: #03a35a; /* the small, deeper droplet */
+
   /* States: a small mark plus a sentence in body colour, never coloured paragraphs */
   --ok: #8fbf9a;
   --warn: #e0b066;

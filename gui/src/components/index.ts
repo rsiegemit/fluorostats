@@ -17,3 +17,4 @@ export { usePopoverPosition, usePopoverDismissal } from "./usePopover";
 export { useReturnFocus, rememberTrigger } from "./useReturnFocus";
 export { ProgressLine, ProgressRing } from "./ProgressLine";
 export { RecentList, type RecentItem } from "./RecentList";
+export { BrandMark, BrandLockup, MARK_SIZES, type MarkSize } from "./BrandMark";
