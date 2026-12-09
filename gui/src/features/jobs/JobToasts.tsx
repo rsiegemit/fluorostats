@@ -6,6 +6,7 @@ import clsx from "clsx";
 import type { Job } from "@/api/types";
 import { IconButton } from "@/components";
 import { resultsHref } from "./jobModel";
+import { openWords } from "./JobRow";
 import { useRunLabel } from "./runLabel";
 import s from "./JobToasts.module.css";
 
@@ -78,7 +79,7 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
             navigate(resultsHref(job.id));
           }}
         >
-          {ok ? "Open results" : "See what happened"}
+          {openWords(job)}
         </button>
       </div>
       <IconButton size="sm" label="Dismiss" icon={<X {...ICON} />} onClick={onDismiss} />
