@@ -77,7 +77,7 @@ def load_stack(path: Path) -> tuple[np.ndarray, dict]:
     """`io.load_volume` with an unreadable file reported as an error, not a traceback."""
     try:
         return iq_io.load_volume(path)
-    except (ValueError, OSError, NotImplementedError) as e:
+    except (*iq_io.READ_ERRORS, NotImplementedError) as e:
         raise click.ClickException(f"cannot read {path}: {e}") from e
 
 
