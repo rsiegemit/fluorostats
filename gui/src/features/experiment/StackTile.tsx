@@ -67,7 +67,7 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
         onKeyDown={onKeyDown}
         {...drag.tile(stack.id)}
       >
-        <Thumb path={stack.path} channel={channel} size={96} />
+        <Thumb path={stack.path} channel={channel} size="tile" />
         {selected && (
           <span className={s.check} aria-hidden="true">
             <Check {...ICON_SM_STRONG} />

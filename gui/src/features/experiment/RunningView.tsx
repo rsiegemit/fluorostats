@@ -159,7 +159,7 @@ function StackTable({ stacks, states, started, now, channel, perStack }: StackTa
           <tr key={`${st.group}/${st.label}`} className={clsx(states[i] === "measuring" && s.active)}>
             <td>
               <span className={s.stack}>
-                <Thumb path={st.path} channel={channel} size={24} />
+                <Thumb path={st.path} channel={channel} size="row" />
                 <span className={s.name}>{st.name}</span>
               </span>
             </td>

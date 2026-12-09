@@ -27,7 +27,7 @@ export function BlankLine({ condition: c, dispatch, channel, over, drop, onChoos
   return (
     <div className={clsx(s.blankLine, over && s.blankOver)} {...drop}>
       <span className={s.blankLabel}>Blank</span>
-      {c.blanks.length > 0 && <Thumb path={c.blanks[0]!} channel={channel} size={24} />}
+      {c.blanks.length > 0 && <Thumb path={c.blanks[0]!} channel={channel} size="row" />}
       <button ref={trigger} type="button" className={s.blankPick} aria-haspopup="dialog" aria-expanded={open} aria-label={`Blank of ${c.name || "this condition"}: ${label}`} onClick={() => setOpen(!open)}>
         <span>{label}</span>
         <ChevronDown {...ICON} aria-hidden="true" />

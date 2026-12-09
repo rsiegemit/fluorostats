@@ -1,8 +1,9 @@
 import clsx from "clsx";
+import { ICON_LG, type IconSize } from "./icon";
 import s from "./Feedback.module.css";
 
 /** Inline busy indicator for buttons and small regions (use Skeleton for content). */
-export function Spinner({ size = 16, className }: { size?: number; className?: string }) {
+export function Spinner({ size = ICON_LG.size, className }: { size?: IconSize; className?: string }) {
   return (
     <svg className={clsx(s.spinner, className)} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
       <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.5" />

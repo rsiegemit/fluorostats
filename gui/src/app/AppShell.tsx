@@ -61,7 +61,7 @@ function Document() {
   const name = documentName(stack, folder);
   return (
     <div className={s.doc}>
-      <BrandMark size={16} className={s.mark} />
+      <BrandMark size={ICON_LG.size} className={s.mark} />
       <span className={s.docName} title={stack ? dirname(stack) : (folder ?? undefined)}>
         {name || "FluoroStats"}
       </span>

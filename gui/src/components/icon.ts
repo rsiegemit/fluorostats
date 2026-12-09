@@ -12,3 +12,6 @@ export const ICON_XL = { size: 20, strokeWidth: 1.5 } as const;
 /** A small glyph that must hold its weight (a check, a close cross): the stroke one step heavier. */
 export const ICON_SM_STRONG = { size: 12, strokeWidth: 2 } as const;
 export const ICON_STRONG = { size: 14, strokeWidth: 2 } as const;
+
+/** A size on the scale, for a component that draws its own glyph at icon size (a spinner, a file kind's icon). */
+export type IconSize = (typeof ICON_SM | typeof ICON | typeof ICON_LG | typeof ICON_XL)["size"];
