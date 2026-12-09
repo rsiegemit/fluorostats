@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate, type NavigateFunction } from "react-router-dom";
 import { Calculator, ChartColumn, CornerLeftUp, FlaskConical, HardDrive, Search, X } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { useFormats } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { EmptyState, IconButton, Notice, Select, Skeleton } from "@/components";
@@ -8,7 +9,7 @@ import { useApp } from "@/app/store";
 import { basename } from "@/lib/format";
 import { TableDialog } from "@/features/commands/TableActions";
 import { FileList, type RowAction } from "./FileList";
-import { formatsText, isStack, readerHint } from "./libraryModel";
+import { FOLDER_UNLISTED, formatsText, isStack, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
 
@@ -17,7 +18,7 @@ const isTable = (e: Entry) => e.kind !== "folder" && e.name.toLowerCase().endsWi
 
 /** The row's action: a folder becomes an experiment, results and experiments open, a table offers its commands. */
 function entryAction(e: Entry, navigate: NavigateFunction, open: (e: Entry) => void): RowAction | null {
-  const icon = (I: typeof FlaskConical) => <I size={14} strokeWidth={1.75} aria-hidden="true" />;
+  const icon = (I: typeof FlaskConical) => <I {...ICON} aria-hidden="true" />;
   if (e.kind === "folder") return { label: "Use as experiment", icon: icon(FlaskConical), run: () => navigate(`/experiment?folder=${encodeURIComponent(e.path)}`) };
   if (e.kind === "run") return { label: "Open results", icon: icon(ChartColumn), run: () => open(e) };
   if (e.kind === "manifest") return { label: "Open experiment", icon: icon(FlaskConical), run: () => open(e) };
@@ -79,11 +80,11 @@ function LibraryHead({ library: { rootList, root, folder, files, go, up }, headA
       ) : (
         // the folder in view names the sheet; its ancestors are the path below
         <h2 className={s.rootName}>
-          {folder === root && <HardDrive size={14} strokeWidth={1.75} aria-hidden="true" />}
+          {folder === root && <HardDrive {...ICON} aria-hidden="true" />}
           <span className={s.headName}>{folder ? basename(folder) : root ? basename(root) : "Library"}</span>
         </h2>
       )}
-      <IconButton size="sm" label="Up one folder (Backspace)" icon={<CornerLeftUp size={14} strokeWidth={1.75} />} disabled={!files.data?.parent} onClick={up} />
+      <IconButton size="sm" label="Up one folder (Backspace)" icon={<CornerLeftUp {...ICON} />} disabled={!files.data?.parent} onClick={up} />
       {headAction}
     </div>
   );
@@ -113,7 +114,7 @@ interface FilterBoxProps {
 function FilterBox({ filter, onFilter, inputRef }: FilterBoxProps) {
   return (
     <label className={s.filter}>
-      <Search size={14} strokeWidth={1.75} aria-hidden="true" />
+      <Search {...ICON} aria-hidden="true" />
       <input
         ref={inputRef}
         value={filter}
@@ -128,7 +129,7 @@ function FilterBox({ filter, onFilter, inputRef }: FilterBoxProps) {
           }
         }}
       />
-      {filter && <IconButton size="sm" label="Clear filter" icon={<X size={13} strokeWidth={1.75} />} onClick={() => onFilter("")} />}
+      {filter && <IconButton size="sm" label="Clear filter" icon={<X {...ICON} />} onClick={() => onFilter("")} />}
     </label>
   );
 }
@@ -149,12 +150,13 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, action }: Libra
     <div className={s.body} ref={bodyRef}>
       {roots.isError || files.isError ? (
         <div className={s.pad}>
-          <Notice tone="error" title="This folder could not be listed">
+          <Notice tone="error" title={FOLDER_UNLISTED}>
             {(files.error ?? roots.error)?.message}. Choose another folder, or check that it still exists.
           </Notice>
         </div>
       ) : files.isPending ? (
-        <div className={s.skeletons} aria-label="Loading folder">
+        <div className={s.skeletons} role="status">
+          <span className="visually-hidden">Loading folder</span>
           {Array.from({ length: 7 }, (_, i) => (
             <Skeleton key={i} width={`${88 - ((i * 23) % 40)}%`} height={14} />
           ))}

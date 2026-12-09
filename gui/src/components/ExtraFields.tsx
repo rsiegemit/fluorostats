@@ -4,6 +4,7 @@
 
 import clsx from "clsx";
 import { X } from "lucide-react";
+import { ICON } from "./icon";
 import type { Param, Swatch } from "@/api/types";
 import { metricInfo } from "@/lib/metrics";
 import { Button, IconButton } from "./Button";
@@ -169,7 +170,7 @@ function FilterRow({ label, filter, values, labels, onChange, onRemove }: { labe
           </option>
         ))}
       </Select>
-      <IconButton size="sm" label={`Remove the filter ${column} is ${value}`} icon={<X size={13} strokeWidth={1.75} />} onClick={onRemove} />
+      <IconButton size="sm" label={`Remove the filter ${column} is ${value}`} icon={<X {...ICON} />} onClick={onRemove} />
     </div>
   );
 }

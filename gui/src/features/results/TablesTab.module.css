@@ -196,7 +196,7 @@ th[aria-sort="descending"] .sortButton {
   z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
-  width: 280px;
+  width: var(--menu-w);
   max-height: 380px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -212,7 +212,7 @@ th[aria-sort="descending"] .sortButton {
 .linkButton {
   padding: var(--space-half) var(--space-1);
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: none;
   color: var(--accent);
   font-size: var(--text-sm);

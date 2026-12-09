@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { RotateCcw, WandSparkles } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { Button, Notice, Skeleton, Slider, Switch } from "@/components";
 import { useHistogram } from "@/api/hooks";
 import type { ChannelInfo } from "@/api/types";
@@ -51,7 +52,7 @@ function ContrastActions({ counts, display, set }: { counts: number[] | undefine
       <Button
         size="sm"
         variant="quiet"
-        icon={<WandSparkles size={14} strokeWidth={1.75} />}
+        icon={<WandSparkles {...ICON} />}
         disabled={!counts}
         title="Stretch to the 0.1–99.9 % range of this channel"
         onClick={() => {
@@ -65,7 +66,7 @@ function ContrastActions({ counts, display, set }: { counts: number[] | undefine
       <Button
         size="sm"
         variant="quiet"
-        icon={<RotateCcw size={14} strokeWidth={1.75} />}
+        icon={<RotateCcw {...ICON} />}
         disabled={display.min === 0 && display.max === 255 && display.gamma === 1}
         title="Back to the full range and gamma 1"
         onClick={() => set({ min: 0, max: 255, gamma: 1 })}

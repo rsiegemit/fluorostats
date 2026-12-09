@@ -73,10 +73,11 @@
     var(--e1),
     inset 0 0 0 1px var(--line-input);
 }
+/* forced colours: the current workspace underlined, so it still differs from a focused one (outlined) */
 @media (forced-colors: active) {
   .modeOn {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+    text-decoration: underline 2px;
+    text-underline-offset: var(--space-1);
   }
 }
 

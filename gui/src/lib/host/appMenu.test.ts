@@ -37,7 +37,7 @@ describe("pressShortcut", () => {
 });
 
 describe("appMenu", () => {
-  const actions = { go: vi.fn(), pickFolder: vi.fn(), pickStack: vi.fn(), showLibrary: vi.fn(), run: vi.fn(), press: vi.fn() };
+  const actions = { go: vi.fn(), pickFolder: vi.fn(), pickStack: vi.fn(), showLibrary: vi.fn(), run: vi.fn(), press: vi.fn(), recent: ["/d/ALMA 1%/dextran 1.oib"], open: vi.fn() };
   const menu = appMenu(actions);
   const all = [...menu.file, ...menu.view, ...menu.help].filter((e): e is MenuCommand => e !== "separator");
   const byId = (id: string) => all.find((c) => c.id === id)!;
@@ -60,6 +60,12 @@ describe("appMenu", () => {
     expect(actions.press.mock.calls).toEqual([["exportRun"], ["palette"], ["shortcuts"]]);
     for (const f of [actions.pickFolder, actions.pickStack, actions.showLibrary, actions.run]) expect(f).toHaveBeenCalledTimes(1);
     expect(byId("openFolder").label).toBe("Open Folder…");
+  });
+
+  it("lists the recent stacks under Open Recent by name and condition, each opening its stack", () => {
+    expect(menu.recent.map((c) => c.label)).toEqual(["dextran 1 — ALMA 1%"]);
+    menu.recent[0]!.run();
+    expect(actions.open).toHaveBeenCalledWith("/d/ALMA 1%/dextran 1.oib");
   });
 });
 

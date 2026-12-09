@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronRight, RotateCcw } from "lucide-react";
+import { ICON } from "./icon";
 import type { ChannelInfo, Param } from "@/api/types";
 import { formatWindows, parseWindows } from "@/lib/windows";
 import { ExtraField, isExtra, type FieldContext } from "./ExtraFields";
@@ -87,14 +88,14 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
         <>
           <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
             <span>{more ? "Fewer settings" : moreText(advanced, values)}</span>
-            <ChevronRight size={14} strokeWidth={1.75} className={more ? s.moreOpen : undefined} aria-hidden="true" />
+            <ChevronRight {...ICON} className={more ? s.moreOpen : undefined} aria-hidden="true" />
           </button>
           {more && advanced.map(row)}
         </>
       )}
       {onReset && anyChanged(params, values) && (
         <button type="button" className={s.more} onClick={onReset}>
-          <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
+          <RotateCcw {...ICON} aria-hidden="true" />
           <span>Reset to defaults</span>
         </button>
       )}

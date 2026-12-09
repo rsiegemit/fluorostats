@@ -59,7 +59,7 @@
 .titleButton {
   padding: 0;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-hair);
   background: none;
   font: inherit;
   cursor: pointer;
@@ -77,7 +77,7 @@
 .unit {
   color: var(--ink-2);
   font-size: var(--text-sm);
-  line-height: 1;
+  line-height: var(--leading-none);
 }
 .finding {
   max-width: 72ch;
@@ -190,7 +190,7 @@
   cursor: pointer;
 }
 .choice select:focus-visible {
-  border-radius: 2px;
+  border-radius: var(--radius-hair);
   box-shadow: var(--focus-ring);
   outline: var(--focus-outline);
 }
@@ -243,7 +243,7 @@
   cursor: pointer;
 }
 .link:focus-visible {
-  border-radius: 2px;
+  border-radius: var(--radius-hair);
   box-shadow: var(--focus-ring);
   outline: var(--focus-outline);
 }

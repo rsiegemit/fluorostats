@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
+import { ICON } from "./icon";
 import { HintedSet } from "./HintedSet";
 import s from "./SettingsForm.module.css";
 
@@ -53,16 +54,16 @@ export function OrderField({ label, help, value, groups, onChange, autoFocus }: 
             onDrop={() => dragged !== null && set(moveItem(order, dragged, i))}
             onDragEnd={() => setDragged(null)}
           >
-            <GripVertical size={14} strokeWidth={1.75} className={s.grip} aria-hidden="true" />
+            <GripVertical {...ICON} className={s.grip} aria-hidden="true" />
             <label className={s.check}>
               <input type="checkbox" checked onChange={() => set(order.filter((x) => x !== g))} />
               <span>{g}</span>
             </label>
             <button type="button" className={s.orderMove} aria-label={`Move ${g} earlier`} disabled={i === 0} onClick={() => set(moveItem(order, i, i - 1))}>
-              <ArrowUp size={13} strokeWidth={1.75} aria-hidden="true" />
+              <ArrowUp {...ICON} aria-hidden="true" />
             </button>
             <button type="button" className={s.orderMove} aria-label={`Move ${g} later`} disabled={i === order.length - 1} onClick={() => set(moveItem(order, i, i + 1))}>
-              <ArrowDown size={13} strokeWidth={1.75} aria-hidden="true" />
+              <ArrowDown {...ICON} aria-hidden="true" />
             </button>
           </li>
         ))}

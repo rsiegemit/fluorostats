@@ -153,7 +153,7 @@
   text-underline-offset: 3px;
 }
 .open:focus-visible {
-  border-radius: 2px;
+  border-radius: var(--radius-hair);
   box-shadow: var(--focus-ring);
   outline: var(--focus-outline);
 }

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { Check, X } from "lucide-react";
+import { ICON_SM_STRONG, ICON_STRONG } from "@/components/icon";
 import { IconButton, Tag } from "@/components";
 import { basename } from "@/lib/format";
 import { type DraftStack, EXTRA_FIELD_MEANING, stackName } from "./model";
@@ -69,12 +70,12 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
         <Thumb path={stack.path} channel={channel} size={96} />
         {selected && (
           <span className={s.check} aria-hidden="true">
-            <Check size={12} strokeWidth={2.5} />
+            <Check {...ICON_SM_STRONG} />
           </span>
         )}
       </div>
       {usesExtras && stack.suggestion && <SuggestionMark name={name} suggestion={stack.suggestion} onMark={() => onExtra(true)} onKeep={onKeep} onLeaveOut={onLeaveOut} />}
-      <IconButton size="sm" className={s.leaveOut} label={`Leave out ${name}`} icon={<X size={13} strokeWidth={2} />} onClick={onLeaveOut} />
+      <IconButton size="sm" className={s.leaveOut} label={`Leave out ${name}`} icon={<X {...ICON_STRONG} />} onClick={onLeaveOut} />
       {usesExtras && (
         <span className={clsx(s.extra, extra && s.extraOn)}>
           <Tag on={extra} onClick={() => onExtra(!extra)} label={`Extra field: ${name}`} title={EXTRA_FIELD_MEANING}>

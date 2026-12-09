@@ -49,7 +49,10 @@ export const usePalette = () => useQuery({ queryKey: keys.palette, queryFn: api.
 
 export const useFormats = () => useQuery({ queryKey: keys.formats, queryFn: api.formats, staleTime: Infinity });
 
-export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, refetchInterval: 2000 });
+/** How often the list of runs is asked for again, so progress and finishes show. */
+export const JOBS_POLL_MS = 2000;
+
+export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, refetchInterval: JOBS_POLL_MS });
 
 export const useRun = (path: string | null) =>
   useQuery({ queryKey: keys.run(path ?? ""), queryFn: () => api.run(path!), enabled: !!path });

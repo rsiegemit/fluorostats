@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { useSearchParams } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import { useRun } from "@/api/hooks";
@@ -54,7 +55,7 @@ function RunLayout({ runs, header, list, footer, children }: LayoutProps) {
             size="sm"
             label={open ? "Hide the run index" : "Show the run index"}
             aria-expanded={open}
-            icon={open ? <PanelLeftClose size={14} strokeWidth={1.75} /> : <PanelLeftOpen size={14} strokeWidth={1.75} />}
+            icon={open ? <PanelLeftClose {...ICON} /> : <PanelLeftOpen {...ICON} />}
             onClick={() => setOpen(!open)}
           />
         </span>

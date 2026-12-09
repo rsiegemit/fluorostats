@@ -29,7 +29,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const tests = board.testsOf(metric.column);
   const names = groups.map((g) => g.name);
   const [pair, setPair] = useState<Pair | null>(() => defaultPair(tests, names, board.control));
-  const { copy, copied, failed } = useCopy();
+  const { copy, label } = useCopy();
   const onOpen = useOpenInExplore();
   const a = groups.find((g) => g.name === pair?.a);
   const b = groups.find((g) => g.name === pair?.b);
@@ -48,7 +48,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
     </>
   );
   return (
-    <WidePanel ctx={ctx} tool="Compare conditions" left={left} onCopy={() => void copy(sentence)} copyState={copied ? "Copied" : failed ? "Could not copy" : "Copy as a sentence"}>
+    <WidePanel ctx={ctx} tool="Compare conditions" left={left} onCopy={() => void copy(sentence)} copyState={label("Copy as a sentence")}>
       {pair && <PairPicker lead="Compare" join="with" names={names} pair={pair} onChange={setPair} />}
       <p className={s.verdict}>{said}</p>
       <Facts facts={facts} />

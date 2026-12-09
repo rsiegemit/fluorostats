@@ -156,6 +156,17 @@ test.describe("shell", () => {
     expect(experiment).not.toBe(results);
   });
 
+  test("Escape closes the Runs popover and hands focus back to its button", async ({ page }) => {
+    await page.goto("/");
+    const runs = page.getByRole("banner").getByRole("button", { name: /^Runs/ });
+    await runs.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Runs" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Runs" })).toHaveCount(0);
+    await expect(runs).toBeFocused();
+  });
+
   test("every button has an accessible name and every image has alt text", async ({ page }) => {
     test.slow(); // as above
     await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight

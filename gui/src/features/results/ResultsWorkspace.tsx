@@ -122,7 +122,7 @@ function RunPane({ jobId, job, path, loading, rail, browsing, onOpenFolder }: Ru
       </aside>
       <div className={v.main}>
         {jobId ? (
-          <p className={v.oneLine}>This session does not know the run “{jobId}”; open its output folder from the list instead.</p>
+          <p className={v.oneLine}>This run is no longer listed. Open its folder again from All runs.</p>
         ) : (
           <div className={v.nothing}>
             <h2 className={v.nothingTitle}>No runs yet</h2>

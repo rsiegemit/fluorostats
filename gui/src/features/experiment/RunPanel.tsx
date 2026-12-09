@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FolderSearch } from "lucide-react";
+import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
 import { Button, Field, Menu, Notice, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename } from "@/lib/format";
@@ -104,7 +105,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
           <span className={s.outPath} title={outputPreview ?? undefined}>
             {outputPreview ? `${basename(outputBase)} / ${basename(outputPreview)}` : basename(outputBase)}
           </span>
-          <Button size="sm" variant="quiet" icon={<FolderSearch size={14} strokeWidth={1.75} />} onClick={() => setPickOut(true)}>
+          <Button size="sm" variant="quiet" icon={<FolderSearch {...ICON} />} onClick={() => setPickOut(true)}>
             Change
           </Button>
         </div>

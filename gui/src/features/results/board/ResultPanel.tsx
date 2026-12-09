@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
+import { ICON_LG } from "@/components/icon";
 import { IconButton } from "@/components";
 import { useApp } from "@/app/store";
 import { downloadBlob } from "@/lib/download";
@@ -82,7 +83,7 @@ export function PanelActions({ metric, groups, open, tested, samples, onTool, on
         <IconButton
         size="sm"
         label={`Download the values of ${metric.label} as CSV`}
-        icon={<Download size={15} strokeWidth={1.75} />}
+        icon={<Download {...ICON_LG} />}
         onClick={() => void downloadBlob(new Blob([samplesCsv(metric, groups)], { type: "text/csv" }), `${chartFileName(metric.label)}.csv`)}
         />
       </span>

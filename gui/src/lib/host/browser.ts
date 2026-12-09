@@ -4,6 +4,9 @@
 
 import type { Host, Platform } from "./types";
 
+/** How long a download's temporary link lives: long enough for the browser to have started saving. */
+const REVOKE_AFTER_MS = 1000;
+
 /** `window.localStorage`, or undefined where reading it throws (blocked storage). */
 function localStore(): Storage | undefined {
   try {
@@ -40,7 +43,7 @@ export function browserHost(): Host {
     saveFile: async (data, name) => {
       const url = URL.createObjectURL(data);
       download(url, name);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      window.setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
       return name;
     },
     saveUrl: async (url, name) => {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FolderOpen } from "lucide-react";
+import { ICON_LG } from "@/components/icon";
 import { api } from "@/api/client";
 import { useFiles, useJobs, useRoots } from "@/api/hooks";
 import { Button, Tooltip } from "@/components";
@@ -94,8 +95,15 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
     <div className={s.screen}>
       {/* "Recent" only once something was opened here: a run's dataset or a root is not recent to this reader */}
       <h1 className={s.title}>{recent.length > 0 ? "Recent" : cards.length > 0 ? "Datasets" : "Folders"}</h1>
+      {/* the first launch: what FluoroStats does with a folder, in the order the workspaces go */}
+      {recent.length === 0 && cards.length === 0 && (
+        <p className={s.firstRun}>
+          Open the folder that holds your stacks, one sub-folder per condition. Tune an analysis on one stack in Explore, set up the conditions in Experiment and run them, then read the
+          answers in Results.
+        </p>
+      )}
       <Tooltip content={SHORTCUTS.openFolder.label} shortcut="openFolder" className={s.openTip}>
-        <Button icon={<FolderOpen size={15} strokeWidth={1.75} aria-hidden="true" />} onClick={() => onBrowse(null)}>
+        <Button icon={<FolderOpen {...ICON_LG} aria-hidden="true" />} onClick={() => onBrowse(null)}>
           Open a folder…
         </Button>
       </Tooltip>

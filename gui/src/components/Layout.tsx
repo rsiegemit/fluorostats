@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import { ICON } from "./icon";
 import s from "./Layout.module.css";
 
 /** A dock's header: its title (15 / 600), actions on the right. */
@@ -31,7 +32,7 @@ export function Disclosure({ summary, openSummary, children, defaultOpen = false
   return (
     <div className={clsx(s.disclosure, className)}>
       <button type="button" className={s.disclosureToggle} aria-expanded={open} aria-controls={body} onClick={() => setOpen(!open)}>
-        <ChevronRight size={14} strokeWidth={1.75} className={clsx(s.chev, open && s.open)} aria-hidden="true" />
+        <ChevronRight {...ICON} className={clsx(s.chev, open && s.open)} aria-hidden="true" />
         <span>{open && openSummary !== undefined ? openSummary : summary}</span>
       </button>
       {open && (
@@ -64,7 +65,7 @@ export function Section({ title, children, defaultOpen = true, actions, count, l
           <button type="button" className={s.sectionToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
             <span>{title}</span>
             {count != null && <span className={s.count}>{count}</span>}
-            <ChevronRight size={14} strokeWidth={1.75} className={clsx(s.chev, s.sectionChev, open && s.open)} aria-hidden="true" />
+            <ChevronRight {...ICON} className={clsx(s.chev, s.sectionChev, open && s.open)} aria-hidden="true" />
           </button>
         </Heading>
         {actions}

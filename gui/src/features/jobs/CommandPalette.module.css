@@ -65,7 +65,7 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-1) var(--space-2) var(--space-2);
-  scroll-padding: 32px 0 8px;
+  scroll-padding: var(--space-8) 0 var(--space-2);
 }
 .group + .group {
   margin-top: var(--space-1);

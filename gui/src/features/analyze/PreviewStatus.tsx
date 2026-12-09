@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { IconButton, ProgressLine } from "@/components";
 import { ELAPSED_TICK_MS, estimate, fmtRemaining } from "@/lib/eta";
 import { fmtDuration } from "@/lib/format";
@@ -50,7 +51,7 @@ export function PreviewStatus({ startedAt, expected, seconds, hasResult, failed,
       <span className={s.statusText} aria-live="polite" title={took}>
         {text}
       </span>
-      <IconButton size="sm" label="Update preview" shortcut="refreshPreview" icon={<RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={onUpdate} disabled={!!paused} />
+      <IconButton size="sm" label="Update preview" shortcut="refreshPreview" icon={<RefreshCw {...ICON} aria-hidden="true" />} onClick={onUpdate} disabled={!!paused} />
       {startedAt !== null && <ProgressLine fraction={estimate(elapsed, expected).fraction} label="Computing the preview" className={s.progress} />}
     </div>
   );

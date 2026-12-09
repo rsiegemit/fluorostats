@@ -52,7 +52,7 @@
   display: flex;
   flex-direction: column;
   width: 384px;
-  max-height: min(560px, calc(100vh - var(--topbar-h) - 24px));
+  max-height: min(560px, calc(100vh - var(--topbar-h) - var(--space-6)));
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--paper);
@@ -94,7 +94,7 @@
   flex: none;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--ink-3);
 }
 .dot.ok {

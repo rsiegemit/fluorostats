@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
+import { ICON, ICON_LG } from "@/components/icon";
 import { basename, dirname } from "../format";
 import { SAVED_EVENT } from "../download";
 import { host } from "./index";
@@ -26,7 +27,7 @@ export function SavedNotice() {
     <div className={s.region} role="status" aria-live="polite">
       {path && (
         <div className={s.notice}>
-          <Check size={16} strokeWidth={1.75} className={s.icon} aria-hidden="true" />
+          <Check {...ICON_LG} className={s.icon} aria-hidden="true" />
           <p className={s.line}>
             Saved <strong>{basename(path)}</strong> in {basename(dirname(path))}
           </p>
@@ -36,7 +37,7 @@ export function SavedNotice() {
             </button>
           )}
           <button type="button" className={s.close} aria-label="Dismiss" onClick={() => setPath(null)}>
-            <X size={14} strokeWidth={1.75} aria-hidden="true" />
+            <X {...ICON} aria-hidden="true" />
           </button>
         </div>
       )}

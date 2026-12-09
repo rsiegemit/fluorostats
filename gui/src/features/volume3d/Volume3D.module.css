@@ -164,7 +164,7 @@
   margin-top: calc(-1 * var(--space-1));
   color: var(--ink-2);
   font-size: var(--text-xs);
-  line-height: 1.4;
+  line-height: var(--leading-xs);
 }
 .noteError {
   color: var(--err);
@@ -199,7 +199,7 @@
   display: grid;
   gap: var(--space-half);
   padding: 0 var(--space-3) var(--space-3);
-  line-height: 1.7;
+  line-height: var(--leading-prose);
   color: var(--ink-2);
   font-size: var(--text-xs);
 }
@@ -231,13 +231,13 @@
 .rangeRail,
 .rangeFill {
   position: absolute;
-  top: 7px;
-  height: 4px;
-  border-radius: 2px;
+  top: calc(var(--space-2) - 1px);
+  height: var(--space-1);
+  border-radius: var(--radius-hair);
 }
 .rangeRail {
-  left: -7px;
-  right: -7px;
+  left: calc(-1 * var(--space-2) + 1px);
+  right: calc(-1 * var(--space-2) + 1px);
   background: var(--line);
 }
 .rangeFill {
@@ -248,7 +248,7 @@
 }
 .rangeThumb {
   position: absolute;
-  top: 2px;
+  top: var(--space-half);
   width: 14px;
   height: 14px;
   margin-left: calc(-1 * var(--space-2));

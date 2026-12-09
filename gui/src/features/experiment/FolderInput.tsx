@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FolderSearch } from "lucide-react";
+import { ICON } from "@/components/icon";
 import type { Entry, Param } from "@/api/types";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -8,7 +9,7 @@ import { Button, EmptyState, Field, Notice, Select, Skeleton } from "@/component
 import { basename } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { KindIcon } from "@/features/library/FileList";
-import { naturalCompare } from "@/features/library/libraryModel";
+import { FOLDER_UNLISTED, naturalCompare } from "@/features/library/libraryModel";
 import { seriesVar } from "@/lib/color";
 import s from "./FolderInput.module.css";
 
@@ -37,7 +38,7 @@ export function FolderInput({ folder, onFolder, conditionParam, conditionFrom, o
             {folder ? basename(folder) : "None chosen"}
           </strong>
         </div>
-        <Button size="sm" icon={<FolderSearch size={14} strokeWidth={1.75} />} onClick={() => setPicking(!picking)} aria-expanded={picking}>
+        <Button size="sm" icon={<FolderSearch {...ICON} />} onClick={() => setPicking(!picking)} aria-expanded={picking}>
           {folder ? "Change" : "Choose folder"}
         </Button>
       </div>
@@ -87,7 +88,7 @@ function FolderTree({ folder, conditionFrom }: { folder: string; conditionFrom: 
 
   if (files.isError)
     return (
-      <Notice tone="error" title="This folder could not be listed">
+      <Notice tone="error" title={FOLDER_UNLISTED}>
         {files.error.message}
       </Notice>
     );

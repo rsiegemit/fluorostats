@@ -18,7 +18,7 @@
 }
 .body {
   color: var(--ink-2);
-  line-height: 1.55;
+  line-height: var(--leading-prose);
 }
 .body code {
   color: var(--ink);

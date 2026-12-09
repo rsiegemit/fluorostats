@@ -19,7 +19,7 @@ export function DepthChartCrosshair({ m, box, point }: { m: DepthChartModel; box
 export function DepthChartTip({ m, box, point }: { m: DepthChartModel; box: ChartBox; point: Point }) {
   const tipLeft = m.x(point.depth) > box.width / 2;
   return (
-    <div className={s.tip} style={{ left: `${(m.x(point.depth) / box.width) * 100}%`, transform: tipLeft ? "translateX(calc(-100% - 10px))" : "translateX(10px)" }} role="status">
+    <div className={s.tip} style={{ left: `${(m.x(point.depth) / box.width) * 100}%`, transform: tipLeft ? "translateX(calc(-100% - var(--space-3)))" : "translateX(var(--space-3))" }} role="status">
       <div className={s.tipHead}>{fmtNumber(point.depth)} µm deep</div>
       <div className={s.tipRow}>
         <LineSwatch width={12} series="measured" hidden />

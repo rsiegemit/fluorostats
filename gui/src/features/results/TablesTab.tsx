@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, Columns3, Download } from "lucide-react";
+import { ICON, ICON_SM_STRONG } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
@@ -134,7 +135,7 @@ function TableToolbar({ file, tool, perSample, run, data, columns, hidden, onHid
       {data && <AnalyseMenu file={file} table={data} run={run} target={commandTarget(file, data, perSample)} charting={charting} onChart={onChart} />}
       {data && <ColumnPicker columns={columns.map((c) => ({ ...c, label: columnLabel(c.name, tool) }))} hidden={hidden} onChange={onHide} />}
       <SaveLink className={s.download} href={api.rawUrl(file.path, true)} filename={file.name}>
-        <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+        <Download {...ICON} aria-hidden="true" />
         {SAVE_VERB} CSV
       </SaveLink>
     </div>
@@ -202,9 +203,9 @@ function TableHead({ visible, tool, sort, onSort }: { visible: Column[]; tool: A
                 <span>{columnLabel(c.name, tool)}</span>
                 {on &&
                   (sort!.dir === "asc" ? (
-                    <ArrowUp size={12} strokeWidth={2} aria-hidden="true" />
+                    <ArrowUp {...ICON_SM_STRONG} aria-hidden="true" />
                   ) : (
-                    <ArrowDown size={12} strokeWidth={2} aria-hidden="true" />
+                    <ArrowDown {...ICON_SM_STRONG} aria-hidden="true" />
                   ))}
               </button>
             </th>
@@ -234,7 +235,7 @@ function ColumnPicker({ columns, hidden, onChange }: ColumnsProps) {
       <span ref={anchor} className={s.pickerAnchor}>
         <Button
           variant="quiet"
-          icon={<Columns3 size={14} strokeWidth={1.75} />}
+          icon={<Columns3 {...ICON} />}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { Popover } from "@/components";
 import { basename } from "@/lib/format";
 import type { Action, Condition } from "./model";
@@ -29,7 +30,7 @@ export function BlankLine({ condition: c, dispatch, channel, over, drop, onChoos
       {c.blanks.length > 0 && <Thumb path={c.blanks[0]!} channel={channel} size={24} />}
       <button ref={trigger} type="button" className={s.blankPick} aria-haspopup="dialog" aria-expanded={open} aria-label={`Blank of ${c.name || "this condition"}: ${label}`} onClick={() => setOpen(!open)}>
         <span>{label}</span>
-        <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+        <ChevronDown {...ICON} aria-hidden="true" />
       </button>
       {open && (
         <Popover anchor={trigger} onClose={() => setOpen(false)} label={`Blank of ${c.name || "this condition"}`} className={s.blankMenu}>
@@ -37,7 +38,7 @@ export function BlankLine({ condition: c, dispatch, channel, over, drop, onChoos
             <span key={b} className={s.blankItem} title={b}>
               <span className={s.blankName}>{basename(b)}</span>
               <button type="button" className={s.blankRemove} aria-label={`Remove blank ${basename(b)}`} onClick={() => dispatch({ type: "removeBlank", id: c.id, path: b })}>
-                <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                <X {...ICON} aria-hidden="true" />
               </button>
             </span>
           ))}

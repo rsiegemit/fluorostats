@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { ICON_STRONG } from "@/components/icon";
 import type { Pair } from "./compare";
 import s from "./Board.module.css";
 
@@ -24,7 +25,7 @@ export function PairPicker({ lead, join, names, pair, onChange }: Props) {
             </option>
           ))}
       </select>
-      <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
+      <ChevronDown {...ICON_STRONG} aria-hidden="true" />
     </span>
   );
   return (

@@ -2,7 +2,7 @@
 .region {
   position: fixed;
   right: var(--space-4);
-  bottom: calc(var(--space-4) + 56px);
+  bottom: calc(var(--space-4) + var(--sticky-foot-h));
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
@@ -12,7 +12,7 @@
 }
 .toast {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) 24px;
+  grid-template-columns: var(--space-4) minmax(0, 1fr) var(--hit-min);
   gap: var(--space-3);
   align-items: start;
   width: 340px;
@@ -70,7 +70,7 @@
   margin-top: var(--space-half);
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: none;
   color: var(--accent);
   font-weight: var(--weight-medium);

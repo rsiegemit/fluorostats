@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useState, type KeyboardEvent } from "react";
 import { GripVertical, Plus } from "lucide-react";
+import { ICON, ICON_LG } from "@/components/icon";
 import { dirname } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionHeader } from "./ConditionHeader";
@@ -74,7 +75,7 @@ export function ConditionRow(p: ConditionRowProps) {
         onKeyDown={onGripKey}
         {...p.move.grip(c)}
       >
-        <GripVertical size={14} strokeWidth={1.75} aria-hidden="true" />
+        <GripVertical {...ICON} aria-hidden="true" />
       </button>
       <ConditionHeader
         condition={c}
@@ -133,7 +134,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
       ))}
       <div className={clsx(s.tile, slot !== null && slot >= c.stacks.length && s.slotBefore)}>
         <button type="button" className={s.add} aria-expanded={adding} aria-label={`Add stacks to ${c.name || "this condition"}`} onClick={onAdd}>
-          <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+          <Plus {...ICON_LG} aria-hidden="true" />
         </button>
         <span className={s.addText}>Add stacks</span>
       </div>

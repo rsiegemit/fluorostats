@@ -35,7 +35,8 @@ export function AnalyzePanel() {
   if (analyses.isPending) {
     return (
       <div className={s.pad}>
-        <div className={s.loading} aria-label="Loading analyses">
+        <div className={s.loading} role="status">
+          <span className="visually-hidden">Loading analyses</span>
           {[0, 1, 2, 3, 4].map((i) => (
             <Skeleton key={i} height={22} />
           ))}

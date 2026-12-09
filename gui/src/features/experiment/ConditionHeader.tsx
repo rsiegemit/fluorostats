@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { Trash2 } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { IconButton, Notice } from "@/components";
 import { BlankLine } from "./BlankLine";
 import { ColorDot } from "./ColorDot";
@@ -42,7 +43,7 @@ export function ConditionHeader(p: HeaderProps) {
           size="sm"
           className={s.remove}
           label={`Remove ${c.name || "this condition"}`}
-          icon={<Trash2 size={14} strokeWidth={1.75} />}
+          icon={<Trash2 {...ICON} />}
           onClick={() => dispatch({ type: "removeCondition", id: c.id })}
         />
       </div>

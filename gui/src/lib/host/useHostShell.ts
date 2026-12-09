@@ -6,6 +6,8 @@ import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useJobs } from "@/api/hooks";
 import { useApp } from "@/app/store";
+import { readRecent, withRecent } from "@/features/jobs/paletteModel";
+import { safeLocalStorage } from "../storage";
 import { appMenu, pressShortcut, runCommand } from "./appMenu";
 import { host } from "./index";
 import { useOpenPaths, usePickers } from "./openPaths";
@@ -19,6 +21,12 @@ export function useHostShell(documentName: string): void {
   const openPaths = useOpenPaths();
   const { pickFolder, pickStack } = usePickers();
   const folderPath = useApp((st) => st.folderPath);
+  const stackPath = useApp((st) => st.stackPath);
+  // read again whenever a stack opens (the palette keeps the list; the open one is first)
+  const recent = useMemo(() => {
+    const kept = readRecent(safeLocalStorage());
+    return stackPath ? withRecent(kept, stackPath) : kept;
+  }, [stackPath]);
   const running = (useJobs().data ?? []).some((j) => j.status === "running" || j.status === "queued");
   useSession();
 
@@ -31,8 +39,10 @@ export function useHostShell(documentName: string): void {
         showLibrary: () => navigate("/", { state: { library: folderPath } }),
         run: () => runCommand(navigate),
         press: (id) => pressShortcut(id),
+        recent,
+        open: (path) => void openPaths([path]),
       }),
-    [navigate, pickFolder, pickStack, folderPath],
+    [navigate, pickFolder, pickStack, folderPath, recent, openPaths],
   );
 
   useEffect(() => {

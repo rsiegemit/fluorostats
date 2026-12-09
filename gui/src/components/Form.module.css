@@ -123,7 +123,7 @@
   display: inline-flex;
   align-items: center;
   height: var(--control);
-  min-width: 96px;
+  min-width: calc(2 * var(--space-12));
   border-radius: var(--radius-sm);
   background: var(--raise);
   font-size: var(--text-md);
@@ -154,7 +154,7 @@
 }
 .chev {
   position: absolute;
-  right: 7px;
+  right: calc(var(--space-2) - 1px);
   color: var(--ink-2);
   pointer-events: none;
 }
@@ -209,17 +209,17 @@
 }
 .range::-webkit-slider-runnable-track {
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-hair);
   background: linear-gradient(to right, var(--accent) var(--pct), var(--press) var(--pct));
 }
 .range::-moz-range-track {
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-hair);
   background: var(--press);
 }
 .range::-moz-range-progress {
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-hair);
   background: var(--accent);
 }
 .range::-webkit-slider-thumb {
@@ -251,43 +251,51 @@
 }
 
 /* Switch: brass when on. Drawn 28 × 16; its hit area reaches 24 px tall (WCAG 2.5.8). */
+/* A switch: the button is the 24 px target (WCAG 2.5.8), the track drawn in its middle */
 .switch {
   position: relative;
   width: var(--control);
-  height: 16px;
+  height: var(--hit-min);
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  background: transparent;
+  flex: none;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-1) 0;
+  border-radius: var(--space-2);
   background: var(--press);
   transition: background-color var(--dur-fast) var(--ease-out);
-  flex: none;
+}
+.switch:focus-visible {
+  box-shadow: none;
+}
+.switch:focus-visible::before {
+  box-shadow: var(--focus-ring);
 }
 .switch:disabled .knob {
   background: var(--ink-off);
 }
 .knob {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
+  top: calc(var(--space-1) + var(--space-half));
+  left: var(--space-half);
+  width: var(--space-3);
+  height: var(--space-3);
   border-radius: var(--radius-round);
   background: var(--ink-2);
   transition:
     transform var(--dur-fast) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out);
 }
-.switch::before {
-  content: "";
-  position: absolute;
-  inset: calc((16px - var(--hit-min)) / 2) 0;
-}
-.on {
+.on::before {
   background: var(--accent);
 }
 .on .knob {
   background: var(--accent-ink);
-  transform: translateX(12px);
+  transform: translateX(var(--space-3));
 }
 .switchLabelled {
   display: inline-flex;
@@ -345,15 +353,17 @@
 @media (forced-colors: active) {
   .switch {
     forced-color-adjust: none;
+  }
+  .switch::before {
     border: 1px solid CanvasText;
     background: Canvas;
   }
   .knob {
-    top: 1px;
+    top: calc(var(--space-1) + 1px);
     left: 1px;
     background: CanvasText;
   }
-  .on {
+  .on::before {
     background: Highlight;
   }
   .on .knob {

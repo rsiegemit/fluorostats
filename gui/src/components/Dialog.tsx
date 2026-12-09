@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { ICON_LG } from "./icon";
 import { IconButton } from "./Button";
 import { useReturnFocus } from "./useReturnFocus";
 import s from "./Dialog.module.css";
@@ -58,7 +59,7 @@ export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet
             </h2>
             {subtitle && <p className={s.subtitle}>{subtitle}</p>}
           </div>
-          <IconButton size="sm" label="Close" icon={<X size={15} strokeWidth={1.75} />} onClick={onClose} />
+          <IconButton size="sm" label="Close" icon={<X {...ICON_LG} />} onClick={onClose} />
         </div>
         {scrollLabel ? (
           <div className={s.body} role="region" aria-label={scrollLabel} tabIndex={0}>
@@ -67,7 +68,8 @@ export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet
         ) : (
           <div className={s.body}>{children}</div>
         )}
-        {footer && <footer className={s.foot}>{footer}</footer>}
+        {/* a div, not <footer>: inside a dialog a footer would be a second page footer (contentinfo) */}
+        {footer && <div className={s.foot}>{footer}</div>}
       </div>
     </dialog>
   );

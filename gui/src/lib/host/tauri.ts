@@ -29,11 +29,25 @@ async function submenu(text: string, entries: MenuEntry[], standard: Predefined[
   return Submenu.new({ text, items: [...own, ...rest] });
 }
 
+/** File › Open Recent, after Open Stack…: the recent stacks, or a dimmed line saying there are none yet. */
+async function openRecent(recent: AppMenu["recent"]) {
+  const items = recent.length ? await Promise.all(recent.map(entryItem)) : [await MenuItem.new({ id: "recent-none", text: "No Recent Stacks", enabled: false })];
+  return Submenu.new({ text: "Open Recent", items });
+}
+
+async function fileMenu(menu: AppMenu, mac: boolean) {
+  const own = await Promise.all([...menu.file, "separator" as const].map(entryItem));
+  const at = menu.file.findIndex((e) => e !== "separator" && e.id === "openStack") + 1;
+  const rest = await Promise.all((mac ? ["CloseWindow"] : ["CloseWindow", "Quit"]).map((i) => predefined(i as Predefined)));
+  const items = at > 0 ? [...own.slice(0, at), await openRecent(menu.recent), ...own.slice(at)] : own;
+  return Submenu.new({ text: "File", items: [...items, ...rest] });
+}
+
 /** The menu bar: the platform's App, Edit and Window menus around the app's File, View and Help. */
 export async function buildMenu(menu: AppMenu, platform: Platform): Promise<Menu> {
   const mac = platform === "mac";
   const app = mac ? [await submenu("FluoroStats", [], [{ About: null }, "Separator", "Services", "Separator", "Hide", "HideOthers", "ShowAll", "Separator", "Quit"])] : [];
-  const file = await submenu("File", [...menu.file, "separator"], mac ? ["CloseWindow"] : ["CloseWindow", "Quit"]);
+  const file = await fileMenu(menu, mac);
   const edit = await submenu("Edit", [], ["Undo", "Redo", "Separator", "Cut", "Copy", "Paste", "SelectAll"]);
   const view = await submenu("View", [...menu.view, "separator"], ["Fullscreen"]);
   const windowMenu = await submenu("Window", [], mac ? ["Minimize", "Zoom", "Separator", "BringAllToFront"] : ["Minimize", "Maximize"]);

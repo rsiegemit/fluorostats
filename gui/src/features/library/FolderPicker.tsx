@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import clsx from "clsx";
 import { Check, CornerLeftUp, X } from "lucide-react";
+import { ICON, ICON_STRONG } from "@/components/icon";
 import type { Entry, EntryKind, FileFormat } from "@/api/types";
 import { useFiles, useFormats, useRoots } from "@/api/hooks";
 import { Button, EmptyState, IconButton, Notice, Skeleton } from "@/components";
@@ -7,7 +9,7 @@ import { basename } from "@/lib/format";
 import { host } from "@/lib/host";
 import { NativePicker } from "@/lib/host/NativePicker";
 import { FileList } from "./FileList";
-import { breadcrumbs, formatsText, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import { breadcrumbs, FOLDER_UNLISTED, formatsText, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 import s from "./FolderPicker.module.css";
 
 export type PickerMode = Mode;
@@ -135,11 +137,11 @@ function InAppPicker({ title, mode, start, onCancel, tall, children }: FolderPic
     >
       <div className={s.head}>
         <strong className={s.title}>{title}</strong>
-        <IconButton size="sm" label="Close" icon={<X size={14} strokeWidth={1.75} />} onClick={onCancel} />
+        <IconButton size="sm" label="Close" icon={<X {...ICON} />} onClick={onCancel} />
       </div>
       {children}
       <PickerPath browse={browse} />
-      <div className={s.list} style={{ maxHeight: tall ? 360 : 240 }}>
+      <div className={clsx(s.list, tall && s.listTall)}>
         <PickerList browse={browse} mode={mode} onOpen={open} />
       </div>
       <PickerFoot browse={browse} mode={mode} onCancel={onCancel} />
@@ -151,7 +153,7 @@ function InAppPicker({ title, mode, start, onCancel, tall, children }: FolderPic
 function PickerPath({ browse: { atRoots, canUp, up, go, crumbs } }: { browse: Browse }) {
   return (
     <div className={s.path}>
-      <IconButton size="sm" label="Up one folder" icon={<CornerLeftUp size={14} strokeWidth={1.75} />} disabled={!canUp} onClick={up} />
+      <IconButton size="sm" label="Up one folder" icon={<CornerLeftUp {...ICON} />} disabled={!canUp} onClick={up} />
       <span className={s.crumbs}>
         {atRoots && <span className={s.here}>Folders FluoroStats may read</span>}
         {crumbs.map((c, i) => (
@@ -190,7 +192,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
   if (!atRoots && files.isError)
     return (
       <div className={s.pad}>
-        <Notice tone="error" title="This folder could not be listed">
+        <Notice tone="error" title={FOLDER_UNLISTED}>
           {files.error.message}
         </Notice>
       </div>
@@ -215,7 +217,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
       onOpen={onOpen}
       onBack={canUp ? up : undefined}
       autoFocus={tookFocus}
-      mark={(e) => (mode.kind === "stacks" && ticked.includes(e.path) ? <Check size={14} strokeWidth={2} className={s.tick} aria-label="Chosen" /> : null)}
+      mark={(e) => (mode.kind === "stacks" && ticked.includes(e.path) ? <Check {...ICON_STRONG} className={s.tick} aria-label="Chosen" /> : null)}
     />
   );
 }

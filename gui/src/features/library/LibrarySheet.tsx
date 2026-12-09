@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { IconButton, useReturnFocus } from "@/components";
 import { useApp } from "@/app/store";
 import { LibraryPanel } from "./LibraryPanel";
@@ -32,7 +33,7 @@ export function LibrarySheet({ start, onClose }: { start: string | null; onClose
     <>
       <div className={s.beside} onPointerDown={onClose} aria-hidden="true" />
       <div ref={sheet} className={s.sheet} role="dialog" aria-label="Library" tabIndex={-1}>
-        <LibraryPanel startFolder={start} headAction={<IconButton size="sm" label="Close the library (Esc)" icon={<X size={14} strokeWidth={1.75} />} onClick={onClose} />} />
+        <LibraryPanel startFolder={start} headAction={<IconButton size="sm" label="Close the library (Esc)" icon={<X {...ICON} />} onClick={onClose} />} />
       </div>
     </>
   );

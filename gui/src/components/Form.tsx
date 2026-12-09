@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useRef, type KeyboardEvent, type ReactNode, type SelectHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
+import { ICON } from "./icon";
 import type { ShortcutId } from "@/lib/shortcuts";
 import { useFieldDescription } from "./Field";
 import { Tooltip } from "./Tooltip";
@@ -19,7 +20,7 @@ export function Select({ className, children, quiet, ...rest }: SelectProps) {
       <select aria-describedby={describedBy} {...rest}>
         {children}
       </select>
-      <ChevronDown size={14} strokeWidth={1.75} className={s.chev} aria-hidden="true" />
+      <ChevronDown {...ICON} className={s.chev} aria-hidden="true" />
     </span>
   );
 }

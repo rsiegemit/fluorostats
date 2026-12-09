@@ -24,6 +24,8 @@ export type MenuEntry = MenuCommand | "separator";
 /** The app's own menus; App, Edit and Window hold the platform's standard items around them. */
 export interface AppMenu {
   file: MenuEntry[];
+  /** File › Open Recent: the stacks opened lately, newest first. */
+  recent: MenuCommand[];
   view: MenuEntry[];
   help: MenuEntry[];
 }

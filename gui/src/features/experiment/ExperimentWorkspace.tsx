@@ -1,6 +1,7 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAnalyses, useJobs, useRoots } from "@/api/hooks";
 import { Button, IconButton, Notice, Skeleton } from "@/components";
@@ -37,6 +38,7 @@ export function ExperimentWorkspace() {
   const catalog = useAnalyses();
   const roots = useRoots();
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const libraryFocus = useLibraryFocus(libraryOpen);
   const firstRoot = roots.data?.roots[0] ?? null;
   const ex = useExperiment(catalog.data, firstRoot);
   const [jobId, back] = useShownRun();
@@ -45,9 +47,9 @@ export function ExperimentWorkspace() {
   return (
     <div className={clsx(s.workspace, libraryOpen && s.withLibrary)}>
       {libraryOpen && (
-        <aside className={s.library} aria-label="Library">
+        <aside ref={libraryFocus.dock} className={s.library} aria-label="Library">
           <LibraryPanel
-            headAction={<IconButton size="sm" label="Hide the library" icon={<PanelLeftClose size={14} strokeWidth={1.75} />} onClick={() => setLibraryOpen(false)} />}
+            headAction={<IconButton size="sm" label="Hide the library" icon={<PanelLeftClose {...ICON} />} onClick={() => setLibraryOpen(false)} />}
             startFolder={ex.effectiveInput}
           />
         </aside>
@@ -57,7 +59,7 @@ export function ExperimentWorkspace() {
         firstRoot={firstRoot}
         libraryToggle={
           !libraryOpen && (
-            <Button variant="quiet" icon={<PanelLeftOpen size={14} strokeWidth={1.75} />} title="Show the library, to drag stacks onto conditions" onClick={() => setLibraryOpen(true)}>
+            <Button variant="quiet" icon={<PanelLeftOpen {...ICON} />} title="Show the library, to drag stacks onto conditions" data-library-toggle="" onClick={() => setLibraryOpen(true)}>
               Library
             </Button>
           )
@@ -70,6 +72,19 @@ export function ExperimentWorkspace() {
       </aside>
     </div>
   );
+}
+
+/** Focus follows the Library dock: opened, into its filter; closed, back to the button that opens it. */
+function useLibraryFocus(open: boolean) {
+  const dock = useRef<HTMLElement>(null);
+  const seen = useRef(open);
+  useEffect(() => {
+    if (seen.current === open) return;
+    seen.current = open;
+    const to = open ? dock.current?.querySelector<HTMLElement>("input") : document.querySelector<HTMLElement>("[data-library-toggle]");
+    to?.focus({ preventScroll: true });
+  }, [open]);
+  return { dock };
 }
 
 /** The Running screen of one job. */

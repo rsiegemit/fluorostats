@@ -18,7 +18,7 @@ export function useRunningJob(jobId: string) {
   const stream = useJobStream(jobId, !listed || isActive(listed.status));
   const job = stream.job ?? listed;
   const plan = useRunPlans((s) => s.plans[jobId]) ?? null;
-  const now = useNow(1000);
+  const now = useNow();
   const navigate = useNavigate();
 
   // Seen running here: when it then succeeds, remember its pace and open Results.

@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { FolderOpen, FolderSearch, X } from "lucide-react";
+import { ICON, ICON_LG } from "@/components/icon";
 import type { Job } from "@/api/types";
 import { Badge, IconButton, PanelHeader, Skeleton, ProgressLine } from "@/components";
 import { fmtWhen, isActive, progress, progressText, runStart, statusLabel, statusTone } from "@/features/jobs/jobModel";
@@ -32,7 +33,7 @@ export function RunsRail({ jobs, loading, failed, folders, selectedJob, selected
             size="sm"
             label="Open a results folder"
             active={browsing}
-            icon={<FolderSearch size={15} strokeWidth={1.75} />}
+            icon={<FolderSearch {...ICON_LG} />}
             onClick={() => onBrowse(!browsing)}
           />
         }
@@ -138,7 +139,7 @@ function FolderItem({
         title={path}
       >
         <span className={s.row}>
-          <FolderOpen size={14} strokeWidth={1.75} className={s.folderIcon} aria-hidden="true" />
+          <FolderOpen {...ICON} className={s.folderIcon} aria-hidden="true" />
           <span className={s.name}>{basename(path)}</span>
         </span>
         <span className={s.meta}>{dirname(path)}</span>
@@ -147,7 +148,7 @@ function FolderItem({
         size="sm"
         className={s.forget}
         label={`Remove ${basename(path)} from this list`}
-        icon={<X size={13} strokeWidth={1.75} />}
+        icon={<X {...ICON} />}
         onClick={() => onForget(path)}
       />
     </li>

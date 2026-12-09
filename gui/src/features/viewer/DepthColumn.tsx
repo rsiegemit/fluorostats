@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { Axis } from "@/api/types";
 import { useApp } from "@/app/store";
 import { fmtNumber } from "@/lib/format";
@@ -8,14 +8,46 @@ import s from "./DepthColumn.module.css";
 
 const NAMES: Record<Axis, string> = { z: "Depth", y: "Y position", x: "X position" };
 const AREA_W = 64;
-/** Tick labels this close above or below the marker (as a share of the column) give way to its words. */
-const CLEAR_ABOVE = 0.04;
-const CLEAR_BELOW = 0.1;
+/** Where the marker's words reach, in px from its rule (above: negative), and half a tick label's height. */
+interface Room {
+  plot: number;
+  from: number;
+  to: number;
+  half: number;
+}
+
+/** The plot's height and the marker words' extent, measured, so tick labels give way to the words
+    at any zoom (a share of the column would not: at 200 % the column is short and the words are not). */
+function useRoom(track: RefObject<HTMLDivElement>, words: RefObject<HTMLSpanElement>, lines: number): Room | null {
+  const [room, setRoom] = useState<Room | null>(null);
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const measure = () => {
+      const w = words.current?.getBoundingClientRect();
+      const rule = words.current?.parentElement?.getBoundingClientRect();
+      const half = parseFloat(getComputedStyle(el).getPropertyValue("--leading-xs")) / 2 || 0;
+      if (w && rule) setRoom({ plot: el.clientHeight, from: w.top - rule.top, to: w.bottom - rule.top, half });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [track, words, lines]);
+  return room;
+}
+
+/** A tick label clear of the marker's words, by the measured room. */
+const clear = (tickAt: number, markerAt: number, r: Room) => {
+  const y = (tickAt - markerAt) * r.plot;
+  return y + r.half <= r.from || y - r.half >= r.to;
+};
 
 /** The column beside the image: depth runs down, structures found at each depth run right, and the
     marker is the plane on screen. Click or drag to move; the keys (↑ ↓ , . Shift, Home, End) are the viewer's. */
 export function DepthColumn({ step: { axis, length, umPerStep }, height }: { step: Step; height: number }) {
   const track = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLSpanElement>(null);
   const value = Math.min(useApp((st) => st.index[axis]), length - 1);
   const setIndex = useApp((st) => st.setIndex);
   const onChange = (i: number) => setIndex(axis, i);
@@ -26,7 +58,8 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
   const at = planeFraction(value, length);
   const um = fmtNumber(value * umPerStep, 1);
   const span = (length - 1) * umPerStep || 1;
-  const ticks = depthTicks((length - 1) * umPerStep).filter((t) => t / span < at - CLEAR_ABOVE || t / span > at + CLEAR_BELOW);
+  const room = useRoom(track, words, shown ? 3 : 2);
+  const ticks = depthTicks((length - 1) * umPerStep).filter((t) => !room || clear(t / span, at, room));
 
   const fromPointer = (clientY: number) => {
     const r = track.current!.getBoundingClientRect();
@@ -65,18 +98,18 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
             {fmtNumber(t, 0)} µm
           </span>
         ))}
-        <Marker at={at} um={um} plane={`slice ${value + 1}`} found={shown ? `${shown[value]} found` : null} />
+        <Marker words={words} at={at} um={um} plane={`slice ${value + 1}`} found={shown ? `${shown[value]} found` : null} />
       </div>
     </div>
   );
 }
 
 /** The plane on screen: a brass rule out from the axis, its depth and slice to the right. */
-function Marker({ at, um, plane, found }: { at: number; um: string; plane: string; found: string | null }) {
+function Marker({ words, at, um, plane, found }: { words: RefObject<HTMLSpanElement>; at: number; um: string; plane: string; found: string | null }) {
   return (
     <span className={s.marker} style={{ top: `${at * 100}%` }} aria-hidden="true">
       <span className={s.markerLine} />
-      <span className={s.markerText}>
+      <span ref={words} className={s.markerText}>
         <span className={s.markerValue}>{um} µm</span>
         <span className={s.markerPlane}>{plane}</span>
         {found && <span className={s.markerPlane}>{found}</span>}

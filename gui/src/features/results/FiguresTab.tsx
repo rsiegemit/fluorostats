@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ChevronLeft, ChevronRight, Download, FileText, ImageOff, X } from "lucide-react";
+import { ICON_LG, ICON_SM, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
 import { host } from "@/lib/host";
 import { SaveLink } from "@/lib/host/SaveLink";
@@ -70,7 +71,7 @@ function FigureCard({ figure, guess, onOpen }: { figure: Figure; guess: number; 
         >
           {broken ? (
             <span className={s.broken}>
-              <ImageOff size={20} strokeWidth={1.5} aria-hidden="true" />
+              <ImageOff {...ICON_XL} aria-hidden="true" />
               Could not load
             </span>
           ) : (
@@ -90,7 +91,7 @@ function FigureCard({ figure, guess, onOpen }: { figure: Figure; guess: number; 
       ) : (
         <a className={s.thumb} style={{ aspectRatio: String(shape) }} href={api.rawUrl(figure.pdf!.path)} aria-label={`Open ${figure.title} (PDF)`} onClick={openPdf(figure.pdf!.path)}>
           <span className={s.broken}>
-            <FileText size={22} strokeWidth={1.5} aria-hidden="true" />
+            <FileText {...ICON_XL} aria-hidden="true" />
             PDF only
           </span>
         </a>
@@ -117,7 +118,7 @@ const openPdf = (path: string) => (e: MouseEvent) => {
 function DownloadLink({ file, label }: { file: RunFile; label: string }) {
   return (
     <SaveLink className={s.dl} href={api.rawUrl(file.path, true)} filename={file.name.split("/").pop() ?? file.name} title={`${SAVE_VERB} ${file.name}`}>
-      <Download size={12} strokeWidth={1.75} aria-hidden="true" />
+      <Download {...ICON_SM} aria-hidden="true" />
       {label}
     </SaveLink>
   );
@@ -157,16 +158,16 @@ function Lightbox({ figures, index, onIndex, onClose }: { figures: Figure[]; ind
         <span className={s.lbActions}>
           {figure.image && <DownloadLink file={figure.image} label="PNG" />}
           {figure.pdf && <DownloadLink file={figure.pdf} label="PDF" />}
-          <IconButton autoFocus label="Close (Esc)" icon={<X size={16} strokeWidth={1.75} />} onClick={() => dialog.current?.close()} />
+          <IconButton autoFocus label="Close (Esc)" icon={<X {...ICON_LG} />} onClick={() => dialog.current?.close()} />
         </span>
       </div>
       <div className={s.lbStage}>
         {figures.length > 1 && (
-          <IconButton className={s.prev} label="Previous figure (←)" icon={<ChevronLeft size={20} strokeWidth={1.75} />} onClick={() => go(-1)} />
+          <IconButton className={s.prev} label="Previous figure (←)" icon={<ChevronLeft {...ICON_XL} />} onClick={() => go(-1)} />
         )}
         {figure.image && <img key={figure.image.path} src={api.rawUrl(figure.image.path)} alt={figure.title} className={s.lbImage} />}
         {figures.length > 1 && (
-          <IconButton className={s.next} label="Next figure (→)" icon={<ChevronRight size={20} strokeWidth={1.75} />} onClick={() => go(1)} />
+          <IconButton className={s.next} label="Next figure (→)" icon={<ChevronRight {...ICON_XL} />} onClick={() => go(1)} />
         )}
       </div>
     </dialog>

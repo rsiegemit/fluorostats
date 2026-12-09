@@ -40,6 +40,20 @@
   flex: none;
   white-space: nowrap;
 }
+/* narrow (200 % zoom): the name wraps whole rather than truncating to a letter, the tools under it */
+@media (max-width: 999px) {
+  .bar {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    height: auto;
+    padding-top: var(--space-2);
+  }
+  .title,
+  .place {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 
 .display {
   display: inline-flex;

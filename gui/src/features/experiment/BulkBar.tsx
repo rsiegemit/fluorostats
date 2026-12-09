@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { Button, IconButton, Menu } from "@/components";
 import type { Action, Draft } from "./model";
 import { flatStacks } from "./stackEdits";
@@ -42,7 +43,7 @@ export function BulkBar({ draft, ids, usesExtras, dispatch, onClear, onLeaveOut 
       <Button variant="quiet" onClick={() => onLeaveOut(ids)}>
         Leave out of the run
       </Button>
-      <IconButton size="sm" label="Clear the selection" icon={<X size={14} strokeWidth={1.75} />} onClick={onClear} />
+      <IconButton size="sm" label="Clear the selection" icon={<X {...ICON} />} onClick={onClear} />
     </div>
   );
 }

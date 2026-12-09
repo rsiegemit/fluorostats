@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Plus } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { Button } from "@/components";
 import { basename } from "@/lib/format";
 import { datasetName } from "@/lib/runName";
@@ -75,7 +76,7 @@ function SheetHeader({ ex, libraryToggle, refill, onToggleRefill, saveOpen, onTo
             Save experiment…
           </Button>
           {/* one quiet style for the whole bar: the emphasis is the inspector's Run the experiment */}
-          <Button variant="quiet" icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => ex.dispatch({ type: "addCondition" })}>
+          <Button variant="quiet" icon={<Plus {...ICON} />} onClick={() => ex.dispatch({ type: "addCondition" })}>
             New condition
           </Button>
         </div>

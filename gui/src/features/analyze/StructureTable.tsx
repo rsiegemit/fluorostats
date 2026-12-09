@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { CircleDashed } from "lucide-react";
+import { ICON_SM } from "@/components/icon";
 import { useApp } from "@/app/store";
 import { fmtNumber } from "@/lib/format";
 import { sliceOf, sortStructures, type Structure } from "./labels";
@@ -41,7 +42,7 @@ export function StructureTable({ rows, voxelZUm, nSlices }: { rows: Structure[];
       <div className={s.tableFoot}>
         {anyTruncated && (
           <span className={s.legend}>
-            <CircleDashed size={12} strokeWidth={1.75} aria-hidden="true" /> Touches the stack edge: size is a lower bound
+            <CircleDashed {...ICON_SM} aria-hidden="true" /> Touches the stack edge: size is a lower bound
           </span>
         )}
         {rows.length > PAGE && (

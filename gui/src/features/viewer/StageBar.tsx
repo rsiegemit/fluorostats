@@ -1,17 +1,18 @@
 import { useRef, useState } from "react";
 import { ChevronDown, Maximize, MoreHorizontal } from "lucide-react";
+import { ICON, ICON_LG } from "@/components/icon";
 import { useFiles } from "@/api/hooks";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import type { Axis, StackMeta } from "@/api/types";
 import { ActionMenu, IconButton, Popover, Segmented, Switch, Tooltip, type ActionItem } from "@/components";
 import { useApp, type ViewMode } from "@/app/store";
+import { isBlankName } from "@/features/library/libraryModel";
 import { folderStacks, positionText, stepStack } from "@/features/library/stackModel";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { DisplayPanel } from "./DisplayPanel";
 import s from "./StageBar.module.css";
 
-const ICON = { size: 16, strokeWidth: 1.75 } as const;
 
 export interface StageBarProps {
   meta: StackMeta;
@@ -39,7 +40,9 @@ function usePlace(path: string): { place: string; neighbour: string | null } {
   const at = stacks.findIndex((e) => e.path === path);
   const paths = stacks.map((e) => e.path);
   const neighbour = at < 0 ? null : (stepStack(paths, path, 1) ?? stepStack(paths, path, -1));
-  const counter = at < 0 ? "" : positionText(at, stacks.length);
+  // counted as the dataset counts them: among the samples, the blank (no-dye) stacks apart
+  const samples = paths.filter((p) => !isBlankName(p));
+  const counter = at < 0 ? "" : isBlankName(path) ? "blank" : positionText(samples.indexOf(path), samples.length);
   return { place: counter ? `${basename(folder)} · ${counter}` : basename(folder), neighbour };
 }
 
@@ -58,7 +61,7 @@ export function DisplayButton({ meta }: { meta: StackMeta }) {
       <Tooltip content="Channels, colours and contrast">
         <button type="button" className={s.display} aria-label={`${channelsText(meta)}: Display`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className={s.displayText}>{channelsText(meta)}</span>
-          <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+          <ChevronDown {...ICON} aria-hidden="true" />
         </button>
       </Tooltip>
       {open && (
@@ -141,8 +144,8 @@ export function StageBar(p: StageBarProps) {
           <Switch label="Outlines" showLabel checked={!!overlay?.visible} disabled={!overlay || (p.mip && p.mode !== "3d")} onChange={p.onOutlines} />
         </Tooltip>
         <DisplayButton meta={p.meta} />
-        <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" icon={<Maximize {...ICON} />} disabled={p.mode === "3d"} onClick={p.onFit} />
-        <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON} />} items={moreItems(p, setExporting, compare)} />
+        <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" icon={<Maximize {...ICON_LG} />} disabled={p.mode === "3d"} onClick={p.onFit} />
+        <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON_LG} />} items={moreItems(p, setExporting, compare)} />
       </div>
     </div>
   );

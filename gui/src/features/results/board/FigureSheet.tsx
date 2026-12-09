@@ -11,6 +11,9 @@ import type { Board } from "./useBoard";
 import { qText, runTest, strongestFirst } from "./words";
 import s from "./FigureSheet.module.css";
 
+/** The pause before the caption's download, after the figure's. */
+const CAPTION_AFTER_MS = 400;
+
 const pairKey = (p: Pair | null) => (p ? `${p.a}\u0000${p.b}` : "");
 
 /** Save the figure as drawn, then its caption beside it a moment later (Safari drops a second download started in the same instant). */
@@ -18,7 +21,7 @@ async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOpt
   if (format === "svg") await saveSvg(svg, title);
   else await savePng(svg, title, pngScale);
   // a moment apart: a browser may refuse a second download that follows at once
-  await new Promise((resolve) => window.setTimeout(resolve, 400));
+  await new Promise((resolve) => window.setTimeout(resolve, CAPTION_AFTER_MS));
   await downloadBlob(new Blob([caption], { type: "text/plain" }), `${chartFileName(title)}-caption.txt`);
 }
 

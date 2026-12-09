@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, CircleDashed } from "lucide-react";
+import { ICON_SM } from "@/components/icon";
 import { fmtFold, fmtNumber } from "@/lib/format";
 import type { Structure, StructureSortKey } from "./labels";
 import s from "./Results.module.css";
@@ -28,7 +29,7 @@ export function StructureHead({ sort, onSort }: { sort: StructureSort; onSort: (
               <button type="button" className={clsx(s.sortBtn, on && s.sortOn)} onClick={() => onSort({ key: c.key, desc: on ? !sort.desc : true })}>
                 {c.label}
                 {c.unit && <span className={s.thUnit}>{c.unit}</span>}
-                {on && (sort.desc ? <ArrowDown size={12} strokeWidth={1.75} aria-hidden="true" /> : <ArrowUp size={12} strokeWidth={1.75} aria-hidden="true" />)}
+                {on && (sort.desc ? <ArrowDown {...ICON_SM} aria-hidden="true" /> : <ArrowUp {...ICON_SM} aria-hidden="true" />)}
               </button>
             </th>
           );
@@ -63,7 +64,7 @@ export function StructureRow({ row, slice, picked, onChoose }: StructureRowProps
     >
       {COLUMNS.map((c, i) => (
         <td key={c.key}>
-          {i === 0 && row.truncated && <CircleDashed size={12} strokeWidth={1.75} className={s.partial} aria-label="touches the stack edge" />}
+          {i === 0 && row.truncated && <CircleDashed {...ICON_SM} className={s.partial} aria-label="touches the stack edge" />}
           {c.fmt(row[c.key])}
         </td>
       ))}

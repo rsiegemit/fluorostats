@@ -9,7 +9,7 @@
   overflow: auto;
 }
 .paper {
-  border-radius: 2px;
+  border-radius: var(--radius-hair);
   background: var(--fig-paper);
   box-shadow: var(--e2);
   padding: var(--space-3) var(--space-3) var(--space-2);

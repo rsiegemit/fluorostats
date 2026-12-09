@@ -16,5 +16,5 @@
   font-family: var(--font);
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);
-  line-height: 1;
+  line-height: var(--leading-none);
 }

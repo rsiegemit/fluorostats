@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowDown } from "lucide-react";
+import { ICON } from "@/components/icon";
 import clsx from "clsx";
 import type { Job } from "@/api/types";
 import { Button, Notice, ProgressLine } from "@/components";
@@ -15,7 +16,7 @@ export function LivePanel({ job }: { job: Job }) {
   const stream = useJobStream(job.id, isActive(job.status));
   const current = stream.job ?? job;
   const p = progress(current);
-  const now = useNow(1000);
+  const now = useNow();
   const timing = [durationText(current, now) && `${durationText(current, now)} so far`, remainingText(current, now)].filter(Boolean).join(", ");
   return (
     <div className={s.panel}>
@@ -115,7 +116,7 @@ function LogView({ text, live }: { text: string; live: boolean }) {
           variant="secondary"
           size="sm"
           className={s.jump}
-          icon={<ArrowDown size={14} strokeWidth={1.75} />}
+          icon={<ArrowDown {...ICON} />}
           onClick={() => setFollow(true)}
         >
           {live ? "Follow new output" : "Jump to the end"}
