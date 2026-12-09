@@ -74,7 +74,7 @@ test("Export panels from the viewer writes the grey projection of the open stack
   await expect(summary(page).getByRole("img", { name: "mip" })).toBeVisible();
 });
 
-test("a condition's chosen colour is the group colour the run is given", async ({ page }) => {
+test("a condition's chosen colour is the group colour the run is given, in its colour for paper", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
   const control = page.getByRole("region", { name: "Condition Control" });
   await expect(control.getByRole("textbox", { name: "Condition name" })).toHaveValue("Control");
@@ -82,7 +82,7 @@ test("a condition's chosen colour is the group colour the run is given", async (
   const checked = page.waitForRequest((r) => {
     if (!r.url().endsWith("/api/manifests/validate")) return false;
     const groups = (r.postDataJSON() as { manifest: { groups: { name: string; color?: string }[] } }).manifest.groups;
-    return groups.find((g) => g.name === "Control")?.color === "#d58cb8"; // --c-5, reddish purple
+    return groups.find((g) => g.name === "Control")?.color === "#cc79a7"; // --fig-c-5, reddish purple on white (not the screen's --c-5)
   });
   await control.getByRole("radiogroup", { name: "Colour of Control" }).getByRole("radio", { name: "Colour 5" }).click();
   await checked;
