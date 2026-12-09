@@ -180,9 +180,9 @@ const METRICS: Record<string, MetricInfo> = {
     help: "Median of each structure's mean intensity divided by the gel just around it.",
   },
   domain_matrix_ratio: {
-    label: "Domain/matrix intensity ratio",
+    label: "Brightness inside vs outside, pooled",
     format: "fold",
-    help: "Mean intensity of all structures divided by the mean of all surrounding gel (blank subtracted).",
+    help: "Mean intensity of all structures together divided by the mean of all surrounding gel (blank subtracted), not structure by structure.",
   },
   usable_depth_um: { label: "Usable depth", unit: "µm", format: "number", help: "Deepest slice with enough tracer signal to analyse." },
   nn_distance_um: {

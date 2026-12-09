@@ -30,7 +30,7 @@ describe("domainStats", () => {
       "Typical diameter",
       "Roundness",
       "Brightness inside vs outside",
-      "Domain/matrix intensity ratio",
+      "Brightness inside vs outside, pooled",
       "Usable depth",
       "Nearest-neighbour spacing",
     ]);
@@ -200,7 +200,7 @@ describe("liveReadout", () => {
       ["Structures found", "3", undefined],
       ["Share of gel volume", "3.1", "%"],
       ["Typical diameter", "58", "µm"],
-      ["Brighter inside", "2.46", "×"],
+      ["Brightness inside vs outside", "2.46", "×"],
     ]);
   });
 
