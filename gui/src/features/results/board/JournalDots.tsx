@@ -133,12 +133,15 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
         {options.kind === "dots" && g.mean !== null && <MeanBar mean={g.mean} cx={cx} y={sc.y} format={metric.format} written={options.values} />}
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
-        {/* the name in ink, its colour as a dot before it: coloured text is harder to read */}
+        {/* the name in ink, on screen with its colour as a dot before it (coloured text is harder to read);
+            an exported figure has none: there the column's place already says the condition */}
         <text className={s.name} x={cx} y={h - m.bottom + 1.8 * em} textAnchor="middle">
-          <tspan className={s.nameDot} style={{ fill: color }}>
-            ●
-          </tspan>
-          <tspan dx="0.35em">{g.name}</tspan>
+          {pointer && (
+            <tspan className={s.nameDot} style={{ fill: color }}>
+              ●
+            </tspan>
+          )}
+          <tspan dx={pointer ? "0.35em" : undefined}>{g.name}</tspan>
         </text>
         {options.counts && (
           <text className={s.count} x={cx} y={h - m.bottom + 3.2 * em} textAnchor="middle">

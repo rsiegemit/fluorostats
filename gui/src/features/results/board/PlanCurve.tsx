@@ -1,9 +1,17 @@
 import { scaleLinear } from "d3-scale";
+import { curveStepAfter, line } from "d3-shape";
 import { useWidth } from "../hooks";
 import { neededN, type CurvePoint } from "./plan";
 import s from "./PlanCurve.module.css";
 
 const M = { top: 14, right: 44, bottom: 40, left: 44 };
+
+/** The simulated chances as a step line through each size's point. */
+export const stepPath = (points: CurvePoint[], x: (n: number) => number, y: (p: number) => number) =>
+  line<CurvePoint>()
+    .x((p) => x(p.n))
+    .y((p) => y(p.power))
+    .curve(curveStepAfter)(points) ?? "";
 
 /** The chance of a clear result against samples per condition: the curve, the chosen chance dashed, and the answer marked. */
 export function PlanCurve({ points, target, height }: { points: CurvePoint[]; target: number; height: number }) {
@@ -40,7 +48,8 @@ export function PlanCurve({ points, target, height }: { points: CurvePoint[]; ta
         <text className={s.targetLabel} x={w - M.right + 6} y={y(target)} dy="0.32em">
           {pct(target)}
         </text>
-        <polyline className={s.curve} points={points.map((p) => `${x(p.n)},${y(p.power)}`).join(" ")} />
+        {/* sample sizes are whole numbers: the chance holds from one size to the next, so steps, not a slope between them */}
+        <path className={s.curve} d={stepPath(points, x, y)} />
         {points.map((p) => (
           <circle key={p.n} className={s.point} cx={x(p.n)} cy={y(p.power)} r={3} />
         ))}
