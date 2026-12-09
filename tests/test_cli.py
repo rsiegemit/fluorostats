@@ -365,7 +365,15 @@ def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, m
     for cond in ("A", "B"):
         (tmp_path / "in" / cond).mkdir(parents=True)
         (tmp_path / "in" / cond / "s.czi").write_bytes(b"")
-    args = ["quant2d", "--input", str(tmp_path / "in"), "--no-overlays", "--no-plots"]
+    args = [
+        "quant2d",
+        "--input",
+        str(tmp_path / "in"),
+        "--no-overlays",
+        "--no-plots",
+        "--workers",
+        "1",
+    ]  # the patched reader does not reach worker processes
     plane = blob_2d(1)[None, None]  # (C, Z, Y, X) with one plane
     monkeypatch.setitem(sys.modules, "czifile", _make_fake_czifile(xml, plane))
     res = CliRunner().invoke(cli, [*args, "--output", str(tmp_path / "one")])
