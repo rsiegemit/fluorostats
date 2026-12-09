@@ -238,6 +238,15 @@ def test_viability_preview_runs_the_driver_per_stack_function(env):
     assert bad.status_code == 422 and "count_method" in bad.json()["detail"]
     one = c.post("/api/preview/viability", json={"path": b2, "live_channel": 0, "dead_channel": 0})
     assert one.status_code == 422
+    # attenuation correction, as the run applies it, before every readout and the overlay
+    body = {"path": b2, "live_channel": 0, "dead_channel": 1, "attenuation_correction": "first"}
+    corrected = c.post("/api/preview/viability", json=body)
+    assert corrected.status_code == 200, corrected.text
+    direct = viability_batch.analyse_stack(b2, {**cfg, "attenuation_correction": "first"})
+    assert corrected.json()["summary"]["live_cov_frac"] == pytest.approx(direct["live_cov_frac"])
+    assert c.get(f"/api/preview/{corrected.json()['id']}/overlay").status_code == 200
+    odd = c.post("/api/preview/viability", json={**body, "attenuation_correction": "x"})
+    assert odd.status_code == 422 and "attenuation_correction" in odd.json()["detail"]
 
 
 def test_depth_preview_takes_the_fit_settings(env):

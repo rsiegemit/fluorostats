@@ -81,5 +81,16 @@ describe("the Analyze panel's methods", () => {
     const text = methods(analysis("viability", params), defaultValues(params));
     expect(text).toContain("segmented with Otsu thresholding, removing objects below 20 pixels");
     expect(text).not.toContain("live channel");
+    expect(text).not.toMatch(/reference slice|every z slice/);
+  });
+
+  it("states viability's attenuation correction and per-depth measurement when they are on", () => {
+    const params = [
+      param({ name: "depth_profile", kind: "boolean", default: false }),
+      param({ name: "attenuation_correction", kind: "choice", default: "off", choice_labels: { off: "Off", first: "To the first slice" } }),
+    ];
+    const text = methods(analysis("viability", params), { depth_profile: true, attenuation_correction: "first" });
+    expect(text).toContain("matched a reference slice (to the first slice), to correct for signal lost with depth.");
+    expect(text).toContain("also measured in every z slice of the thresholded stack");
   });
 });

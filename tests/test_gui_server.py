@@ -231,6 +231,11 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     for name in ("threshold_scale", "opening"):
         assert via[name].default == used[name].default and via[name].advanced
     assert set(viability_batch._SEG_FIELDS) <= set(via)
+    # the depth settings: off when a manifest leaves them out, "off" standing for null
+    assert via["depth_profile"].kind == "boolean" and via["depth_profile"].default is False
+    att = via["attenuation_correction"]
+    assert att.default == "off" and att.choices == ["off", *viability.ATTENUATION_REFERENCES]
+    assert set(att.choice_labels or {}) == set(att.choices) and "Changes results" in att.help
 
 
 def test_catalog_depth_and_domains_run_settings_are_the_drivers_defaults():

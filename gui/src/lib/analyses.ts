@@ -75,6 +75,16 @@ const depthPreview = (s: Settings): Settings => {
   return windows === undefined ? rest : { ...rest, windows };
 };
 const VIABILITY_SEG = ["method", "min_size", "threshold_scale", "opening"];
+const VIABILITY_TOP = ["live_channel", "dead_channel", "count_method"];
+/** The form's "off" is the manifest's null (left out, so the driver's default applies). */
+const attenuation = (s: Settings): Settings =>
+  typeof s.attenuation_correction === "string" && s.attenuation_correction !== "off" ? { attenuation_correction: s.attenuation_correction } : {};
+/** The viability depth settings a manifest carries: the per-depth tables when asked, and the attenuation correction. */
+const viabilityDepth = (s: Settings): Settings => ({ ...(s.depth_profile === true && { depth_profile: true }), ...attenuation(s) });
+const viabilityDepthLoad = (m: Settings): Settings => ({
+  ...present(m, ["depth_profile"]),
+  ...(m.attenuation_correction !== undefined && { attenuation_correction: m.attenuation_correction ?? "off" }),
+});
 
 /** A choice as the settings form names it, without its explanation: "Otsu (most stacks)" → "Otsu". */
 function choiceName(params: readonly Param[], name: string, value: unknown): string | null {
@@ -164,11 +174,12 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
       comparisons: "contrasts.csv",
     },
     readout: ["viability_area", "live_cov_frac", "live_density_permm2"],
-    previewBody: (s) => pick(s, ["live_channel", "dead_channel", "count_method", ...VIABILITY_SEG]),
+    // the per-depth tables are the run's alone; the attenuation correction changes what the preview measures too
+    previewBody: (s) => ({ ...pick(s, [...VIABILITY_TOP, ...VIABILITY_SEG]), ...attenuation(s) }),
     overlay: () => "Live and dead cells (maximum projection)",
-    manifest: (s) => ({ ...pick(s, ["live_channel", "dead_channel", "count_method"]), seg: pick(s, VIABILITY_SEG) }),
-    manifestKeys: ["live_channel", "dead_channel", "count_method", "seg"],
-    loadSettings: (m) => ({ ...present(m, ["live_channel", "dead_channel", "count_method"]), ...present(isObj(m.seg) ? m.seg : {}, VIABILITY_SEG) }),
+    manifest: (s) => ({ ...pick(s, VIABILITY_TOP), seg: pick(s, VIABILITY_SEG), ...viabilityDepth(s) }),
+    manifestKeys: [...VIABILITY_TOP, "seg", "depth_profile", "attenuation_correction"],
+    loadSettings: (m) => ({ ...present(m, VIABILITY_TOP), ...present(isObj(m.seg) ? m.seg : {}, VIABILITY_SEG), ...viabilityDepthLoad(m) }),
     extras: false,
     methods: viabilitySentences,
   },

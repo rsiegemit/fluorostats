@@ -402,17 +402,23 @@ class ViabilityIn(BaseModel):
     min_size: int = Field(viab.AREA_MIN_SIZE, ge=0)
     threshold_scale: float = Field(_BIN["threshold_scale"].default, gt=0)
     opening: str = _BIN["opening"].default
+    attenuation_correction: str | None = None
 
 
 def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> np.ndarray:
     """Live (1) and dead (2) signal of the projections `analyse_stack` measures
-    coverage on, repeated down the stack for the overlay."""
+    coverage on (attenuation-corrected first when asked), repeated down the stack for
+    the overlay."""
     li, di = viab.live_dead_channels(
         meta["channel_names"], cfg["live_channel"], cfg["dead_channel"]
     )
-    live, dead = (
-        segment.binarize(data[c].astype(np.float32).max(0), **cfg["seg"]) for c in (li, di)
-    )
+    ref = cfg["attenuation_correction"]
+
+    def projected(c: int) -> np.ndarray:
+        ch = data[c].astype(np.float32)
+        return (ch if ref is None else viab.attenuation_correct(ch, reference=ref)).max(0)
+
+    live, dead = (segment.binarize(projected(c), **cfg["seg"]) for c in (li, di))
     labels = np.where(dead, 2, np.where(live, 1, 0)).astype(np.uint8)
     return np.broadcast_to(labels, data.shape[1:])
 
@@ -425,6 +431,11 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
             ("method", body.method, segment.METHODS),
             ("count_method", body.count_method, viability_batch.COUNT_MODES),
             ("opening", body.opening, segment.OPENINGS),
+            (
+                "attenuation_correction",
+                body.attenuation_correction,
+                (None, *viab.ATTENUATION_REFERENCES),
+            ),
         )
         if value not in allowed
     ]
@@ -432,7 +443,8 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
         raise HTTPException(422, "; ".join(problems))
     st = request_stack(request, body.path)
     seg = body.model_dump(include={"method", "min_size", "threshold_scale", "opening"})
-    cfg = {**body.model_dump(include={"live_channel", "dead_channel", "count_method"}), "seg": seg}
+    top = {"live_channel", "dead_channel", "count_method", "attenuation_correction"}
+    cfg = {**body.model_dump(include=top), "seg": seg}
     t0 = time.perf_counter()
     notes = list(st.warnings)
     row = _run(viability_batch.analyse_stack, st.path, cfg, notes=notes)
