@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { keys, useRun, useTable } from "@/api/hooks";
+import { keys, useCommandOutputs, useRun, useTable } from "@/api/hooks";
 import type { Job, JobIn } from "@/api/types";
 import { isActive } from "@/features/jobs/jobModel";
 import { markInPlace } from "@/features/jobs/inPlaceJobs";
@@ -68,6 +68,7 @@ function pairCurve(table: Parameters<typeof powerSeries>[0], metric: string, pai
  */
 export function usePowerPlan(board: Board, metric: MetricSpec, pair: Pair | null, correction: PlanCorrection): PlanState {
   const queryClient = useQueryClient();
+  const [curveName] = useCommandOutputs("power"); // power_curve.csv
   const job0 = pair ? powerJob(board, metric, pair, correction) : null;
   const key = job0 ? JSON.stringify(job0.params) : null;
   const [jobs, setJobs] = useState<Record<string, string>>({});
@@ -94,7 +95,7 @@ export function usePowerPlan(board: Board, metric: MetricSpec, pair: Pair | null
   const job = useQuery({ queryKey: ["job", id], queryFn: () => api.job(id!), enabled: !!id, refetchInterval: (q) => (q.state.data && !isActive(q.state.data.status) ? false : 600) });
   const done = job.data?.status === "succeeded";
   const run = useRun(done ? job.data!.output_dir : null);
-  const curveFile = run.data ? fileNamed(run.data.files, "power_curve.csv") : null;
+  const curveFile = run.data && curveName ? fileNamed(run.data.files, curveName) : null;
   const curve = useTable(curveFile?.path ?? null);
   if (error) return { status: "failed", message: error };
   if (job.data && !isActive(job.data.status) && !done) return { status: "failed", message: job.data.error ?? "The simulation stopped." };

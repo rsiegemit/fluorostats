@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { Analysis } from "@/api/types";
 import type { SettingValues } from "@/components";
-import { seriesHex } from "@/lib/color";
+import { figureSeriesHex } from "@/lib/color";
 import { buildManifest, type ManifestKind } from "./manifest";
 import type { Draft } from "./model";
 import { dataFolder, shortSuffix } from "./naming";
@@ -24,7 +24,8 @@ export function useExperimentManifest({ manifestKind, analysis, settings, draft,
   // The preview of the output folder keeps one suffix; each run gets a fresh name.
   const previewSuffix = useMemo(() => shortSuffix(), []);
   const title = titleEdit ?? (analysis ? defaultRunTitle(analysis.id, analysis.title, dataFolder(draft)) : "");
-  const colors = useMemo(() => seriesHex(), []);
+  // matplotlib draws on white: the figure palette, not the screen's colours lifted for dark
+  const colors = useMemo(() => figureSeriesHex(), []);
 
   const manifest = useMemo(
     () => (manifestKind && analysis ? buildManifest({ kind: manifestKind, analysis, draft, settings, title, colors, extras }) : null),

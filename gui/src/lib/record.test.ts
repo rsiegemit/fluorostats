@@ -249,6 +249,18 @@ describe("methodsParagraph", () => {
     expect(methodsParagraph(one)).not.toContain("Mann–Whitney");
   });
 
+  it("names the test and correction the run's comparisons record, not an assumed one", () => {
+    const three = { ...depth, resolved: { ...depth.resolved, groups: [...depth.resolved.groups, { name: "C", stacks: [] }] } };
+    const bh = methodsParagraph(three, undefined, { test: "Mann-Whitney U, two-sided", correction: "Benjamini-Hochberg FDR across 18 windows and pairs" });
+    expect(bh).toContain("Every pair of conditions was compared with two-sided Mann–Whitney U tests");
+    expect(bh).toContain("(Benjamini–Hochberg false-discovery-rate correction across the 18 tests)");
+    const single = methodsParagraph(depth, undefined, { test: "Mann-Whitney U, two-sided", correction: "none (single test; q = p)" });
+    expect(single).toContain("compared with a two-sided Mann–Whitney U test (a single test, not corrected)");
+    expect(methodsParagraph(three, undefined, { test: "Kruskal-Wallis H", correction: "Benjamini-Hochberg FDR across all tested rows" })).toContain(
+      "compared with Kruskal-Wallis H tests (Benjamini–Hochberg false-discovery-rate correction across every test)",
+    );
+  });
+
   it("states only the domain settings that were changed", () => {
     const domains = {
       tool: "domains",

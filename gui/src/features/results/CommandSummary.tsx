@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { api } from "@/api/client";
-import type { AnalysisId, CommandId, Run, RunFile, Table } from "@/api/types";
+import type { AnalysisId, CommandId, CommandOutput, Run, RunFile, Table } from "@/api/types";
+import { useCommandCatalog, useCommandOutputs } from "@/api/hooks";
 import { EmptyState } from "@/components";
 import { PlainTable, WithTable } from "./CommandTables";
 import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
@@ -16,20 +17,31 @@ import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
 
-type StatsView = "contrasts" | "stratified" | "stouffer" | "srh" | "fold" | "mean";
-// What `fluorostats stats` writes, in reading order, and how each is shown (a chart, then the table).
-const STATS_FILES: { file: string; title: string; view: StatsView; note?: string }[] = [
-  { file: "pairwise.csv", title: "Every pair of groups", view: "contrasts" },
-  { file: "welch.csv", title: "Welch t-test (parametric)", view: "contrasts", note: "Assumes normally distributed values; run on request beside the Mann-Whitney tests." },
-  { file: "stratified.csv", title: "Within each stratum", view: "stratified" },
-  { file: "stouffer.csv", title: "Pooled across strata (Stouffer)", view: "stouffer" },
-  { file: "scheirer_ray_hare.csv", title: "Two factors (Scheirer-Ray-Hare)", view: "srh" },
-  { file: "bootstrap_fold_change.csv", title: "Fold change of the medians, with 95% bootstrap intervals", view: "fold" },
-  { file: "bootstrap_mean.csv", title: "Group means, with 95% bootstrap intervals", view: "mean" },
-];
+type StatsView = "contrasts" | "stratified" | "stouffer" | "srh" | "fold" | "mean" | "trend";
+// How each stats analysis's tables are shown (a chart, then the table), in the order the
+// command catalog lists them; which files they are, and their titles, are the catalog's.
+const STATS_VIEWS: Record<string, StatsView[]> = {
+  pairs: ["contrasts"],
+  welch: ["contrasts"],
+  stratified: ["stratified", "stouffer"],
+  srh: ["srh"],
+  bootstrap: ["fold", "mean"],
+  trend: ["trend"],
+};
+const STATS_NOTES: Record<string, string> = { welch: "Assumes normally distributed values; run on request beside the Mann-Whitney tests." };
+
+/** The stats tables a run wrote, each with its title and view, in the catalog's order; the trend's means table is the trend's own. */
+function statsSections(outputs: readonly CommandOutput[], files: readonly RunFile[]) {
+  return outputs.flatMap((o) => {
+    const at = outputs.filter((x) => x.analysis === o.analysis).indexOf(o);
+    const view = STATS_VIEWS[o.analysis ?? ""]?.[at];
+    const file = fileNamed(files, o.file);
+    return view && file ? [{ file, title: o.title, view, note: STATS_NOTES[o.analysis ?? ""] }] : [];
+  });
+}
 
 /** A stats table as its chart and, beside it, the table itself. */
-function StatsView({ table: t, view, tool }: { table: Table; view: StatsView; tool: AnalysisId | null }) {
+function StatsView({ table: t, view, tool }: { table: Table; view: Exclude<StatsView, "trend">; tool: AnalysisId | null }) {
   if (view === "contrasts" || view === "stratified") {
     const tests = view === "stratified" ? stratifiedContrasts(t) : parseContrasts(t);
     // each measure in the words of the analysis whose table was compared
@@ -49,7 +61,7 @@ function StatsView({ table: t, view, tool }: { table: Table; view: StatsView; to
   );
 }
 
-function StatsSection({ file, title, view, note, tool }: { file: RunFile; title: string; view: StatsView; note?: string; tool: AnalysisId | null }) {
+function StatsSection({ file, title, view, note, tool }: { file: RunFile; title: string; view: Exclude<StatsView, "trend">; note?: string; tool: AnalysisId | null }) {
   return (
     <section className={st.section} aria-label={title}>
       <h2 className={st.h2}>{title}</h2>
@@ -63,18 +75,19 @@ function StatsSection({ file, title, view, note, tool }: { file: RunFile; title:
 
 function StatsSummary({ run }: { run: Run }) {
   const tool = tableTool(run.config);
-  const present = STATS_FILES.flatMap((x) => {
-    const file = fileNamed(run.files, x.file);
-    return file ? [{ ...x, file }] : [];
-  });
-  const trend = fileNamed(run.files, "trend.csv");
-  if (present.length === 0 && !trend) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
+  const outputs = useCommandCatalog().data?.find((c) => c.id === "stats")?.outputs ?? [];
+  const sections = statsSections(outputs, run.files);
+  const trendMeans = outputs.filter((o) => o.analysis === "trend")[1];
+  if (sections.length === 0) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
   return (
     <div className={st.page}>
-      {present.map((x) => (
-        <StatsSection key={x.file.path} {...x} tool={tool} />
-      ))}
-      {trend && <TrendSection tests={trend} means={fileNamed(run.files, "trend_means.csv")} tool={tool} />}
+      {sections.map((x) =>
+        x.view === "trend" ? (
+          <TrendSection key={x.file.path} title={x.title} tests={x.file} means={trendMeans ? fileNamed(run.files, trendMeans.file) : null} tool={tool} />
+        ) : (
+          <StatsSection key={x.file.path} {...x} view={x.view} tool={tool} />
+        ),
+      )}
     </div>
   );
 }
@@ -112,8 +125,9 @@ function SamplesNeededTable({ table }: { table: Table }) {
 }
 
 function PowerSummary({ run }: { run: Run }) {
-  const curve = fileNamed(run.files, "power_curve.csv");
-  const summary = fileNamed(run.files, "power_summary.csv");
+  const [curveName, summaryName] = useCommandOutputs("power");
+  const curve = curveName ? fileNamed(run.files, curveName) : null;
+  const summary = summaryName ? fileNamed(run.files, summaryName) : null;
   const target = typeof run.config?.target === "number" ? run.config.target : null;
   return (
     <div className={st.page}>

@@ -3,6 +3,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
+import type { CommandId } from "./types";
 
 export const keys = {
   roots: ["roots"] as const,
@@ -39,6 +40,9 @@ export const useHistogram = (path: string | null, channel: number) =>
 export const useAnalyses = () => useQuery({ queryKey: keys.analyses, queryFn: api.analyses, staleTime: Infinity });
 
 /** The table and stack commands (stats, power, figure, project, render). */
+/** The file names a command writes, in the catalog's order ([] until the catalog is read). */
+export const useCommandOutputs = (id: CommandId): string[] => useCommandCatalog().data?.find((c) => c.id === id)?.outputs.map((o) => o.file) ?? [];
+
 export const useCommandCatalog = () => useQuery({ queryKey: keys.commands, queryFn: api.commands, staleTime: Infinity });
 
 export const usePalette = () => useQuery({ queryKey: keys.palette, queryFn: api.palette, staleTime: Infinity });

@@ -15,7 +15,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from fluorostats import cli_figures, cli_project, table_stats  # noqa: E402
+from fluorostats import cli_figures, cli_project, cli_stats, table_stats  # noqa: E402
 from fluorostats.cli import cli  # noqa: E402
 from fluorostats.gui import create_app  # noqa: E402
 from fluorostats.gui.commands import (  # noqa: E402
@@ -67,6 +67,23 @@ def test_every_choice_and_kind_has_words():
     assert set(ANALYSIS_LABELS) == set(table_stats.ANALYSES)
     assert set(FIGURE_KINDS) == set(cli_figures.KINDS)
     assert set(PANEL_LABELS) == set(cli_project.PANELS)
+
+
+def test_the_catalog_names_each_commands_output_files_from_the_command_itself():
+    """The GUI reads which files a command writes, and their titles, from the catalog."""
+    by_id = {c.id: c for c in commands()}
+    stats = by_id["stats"].outputs
+    assert [o.file for o in stats] == [
+        f for _, files in table_stats.ANALYSES.values() for f in files
+    ]
+    assert {o.analysis for o in stats} == set(table_stats.ANALYSES)
+    titles = {o.file: o.title for o in stats}
+    assert titles["pairwise.csv"] == "Every pair of groups"
+    assert titles["bootstrap_mean.csv"] == "Group means, with 95% bootstrap intervals"
+    assert [o.file for o in by_id["power"].outputs] == [
+        f for f in cli_stats.POWER_OUTPUTS if f.endswith(".csv")
+    ]
+    assert by_id["figure"].outputs == []
 
 
 def test_command_settings_come_from_the_click_options():

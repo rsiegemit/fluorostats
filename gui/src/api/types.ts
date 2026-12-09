@@ -205,6 +205,14 @@ export interface Command {
   variants: Variant[];
   /** The columns a column setting left empty falls back on, first present first. */
   column_defaults: Record<string, string[]>;
+  /** The tables it writes, in reading order, with their titles (and for stats, the analysis that writes each). */
+  outputs: CommandOutput[];
+}
+
+export interface CommandOutput {
+  file: string;
+  title: string;
+  analysis: string | null;
 }
 
 /** A colour a condition can take (Okabe-Ito). */

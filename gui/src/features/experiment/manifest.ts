@@ -61,7 +61,7 @@ export function buildManifest({ kind, analysis, draft, settings, title, colors, 
     title,
     ...keep,
     ...settingsPart(kind, settings, extras),
-    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, colors[c.color % colors.length] ?? "#a2abb5", c.id === draft.control)),
+    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, colors[c.color % colors.length] ?? colors[CONTROL_SERIES]!, c.id === draft.control)),
   };
 }
 

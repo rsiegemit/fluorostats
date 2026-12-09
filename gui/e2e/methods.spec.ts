@@ -44,7 +44,7 @@ test("Agreement of two methods draws the Bland-Altman plot and lists bias, limit
 
   await expect(summary(page).getByRole("heading", { name: "Agreement of two methods" })).toBeVisible();
   const plot = summary(page).getByRole("figure").filter({ hasText: "Bland-Altman plot" });
-  await expect(plot.locator("svg[role='img']")).toHaveAttribute("aria-label", /auto_count − manual_count against Mean of auto_count and manual_count/);
+  await expect(plot.locator("svg[role='img']")).toHaveAttribute("aria-label", /Auto count − Manual count against Mean of Auto count and Manual count/);
   await expect(plot.getByText(/^bias /)).toBeVisible();
   const numbers = summary(page).getByRole("table", { name: "Agreement, with 95% confidence intervals" });
   for (const subset of ["all rows", "d1", "d3", "d7"]) await expect(numbers.getByRole("rowheader", { name: subset })).toBeVisible();

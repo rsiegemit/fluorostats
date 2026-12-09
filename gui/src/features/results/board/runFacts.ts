@@ -3,6 +3,7 @@
 
 import type { Run } from "@/api/types";
 import { isObj } from "@/lib/record";
+import { CONTROL_SERIES, figureSeriesHex, seriesHex } from "@/lib/color";
 
 type Config = Run["config"];
 
@@ -27,8 +28,9 @@ export function controlOf(config: Config): string | null {
   return typeof marked?.name === "string" ? marked.name : null;
 }
 
-/** The control's default grey as Experiment writes it when the user keeps it (tokens.css --c-ctrl), now and before 2026-12. */
-const CONTROL_GREYS = ["#c9c4bb", "#a39e95"];
+/** The control's default greys as Experiment writes them when the user keeps it: the paper grey (--fig-c-ctrl), the screen grey (--c-ctrl) runs wrote before, and the older one. */
+const LEGACY_CONTROL_GREY = "#a39e95";
+const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], LEGACY_CONTROL_GREY];
 
 /**
  * The colour the user chose for the control, when it is not the default grey; null
@@ -37,7 +39,7 @@ const CONTROL_GREYS = ["#c9c4bb", "#a39e95"];
 export function controlColor(config: Config): string | null {
   const control = controlOf(config);
   const color = groupsOf(config).find((g) => g.name === control)?.color;
-  return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) && !CONTROL_GREYS.includes(color.toLowerCase()) ? color : null;
+  return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) && !controlGreys().includes(color.toLowerCase()) ? color : null;
 }
 
 /** A stack file as its folder and name: "/d/ALMA 1.5%/dextran 2_2.oib" → "ALMA 1.5%/dextran 2_2". */

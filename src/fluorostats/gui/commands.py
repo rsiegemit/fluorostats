@@ -17,6 +17,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from .. import cli_figures, table_stats
+from ..cli_stats import POWER_OUTPUTS
 from ..cli import cli as _cli
 from .forms import SEGMENTATION_TEXT, Param, Text, click_params
 
@@ -51,6 +52,15 @@ class Variant(BaseModel):
     required: list[str] = []
 
 
+class Output(BaseModel):
+    """A table a command writes, by its file name, with its title and the analysis
+    (``stats --analysis``) that writes it."""
+
+    file: str
+    title: str
+    analysis: str | None = None
+
+
 class Command(BaseModel):
     id: CommandId
     title: str
@@ -60,6 +70,8 @@ class Command(BaseModel):
     variants: list[Variant] = []
     # the columns a column setting left empty falls back on, first present first
     column_defaults: dict[str, list[str]] = {}
+    # the tables it writes, in reading order (none listed: the GUI shows its files as found)
+    outputs: list[Output] = []
 
 
 ANALYSIS_LABELS = {
@@ -67,9 +79,39 @@ ANALYSIS_LABELS = {
     "welch": "Welch t-test (parametric)",
     "stratified": "Within each stratum, pooled (Stouffer)",
     "srh": "Two factors (Scheirer-Ray-Hare)",
-    "bootstrap": "Bootstrap 95% intervals (fold change and means)",
+    "bootstrap": f"Bootstrap {table_stats.CI:.0%} intervals (fold change and means)",
     "trend": "Trend across ordered groups (Spearman ρ and Jonckheere-Terpstra)",
 }
+
+_CI = f"{table_stats.CI:.0%}"
+# Each stats analysis's tables in words, in the order `table_stats.ANALYSES` writes them.
+STATS_OUTPUT_TITLES: dict[str, tuple[str, ...]] = {
+    "pairs": ("Every pair of groups",),
+    "welch": (ANALYSIS_LABELS["welch"],),
+    "stratified": ("Within each stratum", "Pooled across strata (Stouffer)"),
+    "srh": (ANALYSIS_LABELS["srh"],),
+    "bootstrap": (
+        f"Fold change of the medians, with {_CI} bootstrap intervals",
+        f"Group means, with {_CI} bootstrap intervals",
+    ),
+    "trend": ("Trend across the ordered groups", "Group means in the order"),
+}
+POWER_OUTPUT_TITLES = {"power_curve.csv": "Power curve", "power_summary.csv": "Samples needed"}
+
+
+def _stats_outputs() -> list[Output]:
+    return [
+        Output(file=f, title=t, analysis=a)
+        for a, (_, files) in table_stats.ANALYSES.items()
+        for f, t in zip(files, STATS_OUTPUT_TITLES[a], strict=True)
+    ]
+
+
+def _power_outputs() -> list[Output]:
+    return [
+        Output(file=f, title=POWER_OUTPUT_TITLES[f]) for f in POWER_OUTPUTS if f.endswith(".csv")
+    ]
+
 
 _GROUP = Text("Groups come from", "The column naming each sample's group.", kind="column")
 _METRICS = Text(
@@ -375,6 +417,7 @@ def commands() -> list[Command]:
             input="table",
             params=_params("stats", STATS_TEXT),
             column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
+            outputs=_stats_outputs(),
         ),
         Command(
             id="power",
@@ -384,6 +427,7 @@ def commands() -> list[Command]:
             input="table",
             params=_params("power", POWER_TEXT),
             column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
+            outputs=_power_outputs(),
         ),
         Command(
             id="figure",
