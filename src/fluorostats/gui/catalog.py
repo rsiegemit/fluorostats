@@ -173,19 +173,27 @@ _QUANT_TEXT: dict[str, tuple[str, str, bool, bool, str | None]] = {
 _QUANT_RANGES: dict[str, tuple[float, float, float]] = {"split_min_distance_um": (0.0, 30.0, 0.5)}
 
 
+def _option_default(command: click.Command, p: click.Parameter) -> Any:
+    """An option's default as click resolves it (a flag given no default reads as an
+    unset sentinel in newer click, not False)."""
+    return p.get_default(click.Context(command), call=False)
+
+
 def click_defaults(command: str) -> dict[str, Any]:
     """The default of every option of a CLI command, by parameter name."""
-    return {p.name: p.default for p in _cli.commands[command].params if p.name}
+    cmd = _cli.commands[command]
+    return {p.name: _option_default(cmd, p) for p in cmd.params if p.name}
 
 
 def _from_click(command: str) -> list[Param]:
     """The GUI form for a quant command, from its click options."""
     out = []
-    for p in _cli.commands[command].params:
+    cmd = _cli.commands[command]
+    for p in cmd.params:
         if p.name not in _QUANT_TEXT:
             continue  # input/output folders and --overwrite are set by the GUI itself
         label, help_, advanced, invert, unit = _QUANT_TEXT[p.name]
-        t = p.type
+        t, value = p.type, _option_default(cmd, p)
         common: dict[str, Any] = {
             "name": p.name,
             "label": label,
@@ -202,7 +210,7 @@ def _from_click(command: str) -> list[Param]:
             out.append(
                 Param(
                     kind="choice",
-                    default=p.default,
+                    default=value,
                     choices=list(t.choices),
                     choice_labels=labels,
                     **common,
@@ -211,9 +219,9 @@ def _from_click(command: str) -> list[Param]:
         elif isinstance(t, (click.FloatRange, click.IntRange)):
             kind: ParamKind = "integer" if isinstance(t, click.IntRange) else "number"
             lo, hi, step = _QUANT_RANGES.get(p.name, (t.min, t.max, None))
-            out.append(Param(kind=kind, default=p.default, min=lo, max=hi, step=step, **common))
+            out.append(Param(kind=kind, default=value, min=lo, max=hi, step=step, **common))
         else:
-            default = (not p.default) if invert else bool(p.default)
+            default = (not value) if invert else bool(value)
             out.append(Param(kind="boolean", default=default, invert=invert, **common))
     return out
 
