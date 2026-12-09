@@ -31,7 +31,7 @@ export interface StageBarProps {
 
 type Export = "project" | "render" | "validate";
 
-/** "ALMA 1.5% · 2 of 5": the folder and where the stack sits in it; and the stack after it (else before), to compare with. */
+/** "Gel A 1.5% · 2 of 5": the folder and where the stack sits in it; and the stack after it (else before), to compare with. */
 function usePlace(path: string): { place: string; neighbour: string | null } {
   const folder = dirname(path);
   const { data } = useFiles(folder);
@@ -56,7 +56,7 @@ export function DisplayButton({ meta }: { meta: StackMeta }) {
   return (
     <span ref={anchor}>
       <Tooltip content="Channels, colours and contrast">
-        <button type="button" className={s.display} aria-label="Display" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className={s.display} aria-label={`${channelsText(meta)}: Display`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className={s.displayText}>{channelsText(meta)}</span>
           <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>
@@ -88,7 +88,7 @@ function moreItems(p: StageBarProps, onExport: (command: Export) => void, compar
     ? [
         { key: "in", label: SHORTCUTS.zoomIn.label, shortcut: "zoomIn", onSelect: () => p.onZoom(1.25) },
         { key: "out", label: SHORTCUTS.zoomOut.label, shortcut: "zoomOut", onSelect: () => p.onZoom(1 / 1.25) },
-        { key: "png", label: p.mode === "ortho" ? "Save the XY plane as PNG" : "Save view as PNG", onSelect: p.onSave, disabled: p.saving },
+        { key: "png", label: p.mode === "ortho" ? "Save the XY slice as PNG" : "Save view as PNG", onSelect: p.onSave, disabled: p.saving },
       ]
     : [];
   const analyses: ActionItem[] = [
@@ -102,7 +102,7 @@ function moreItems(p: StageBarProps, onExport: (command: Export) => void, compar
 
 /** Why Outlines is off, or what it does. */
 const outlinesTip = (preview: boolean, projection: boolean) =>
-  !preview ? "Outlines appear once a preview has run" : projection ? "Outlines show on single planes only" : "Outline what the analysis found";
+  !preview ? "Outlines appear once a preview has run" : projection ? "Outlines show on single slices only" : "Outline what the analysis found";
 
 /** Over the image: the stack's name and place on the left, the view's tools on the right. */
 export function StageBar(p: StageBarProps) {
@@ -130,8 +130,8 @@ export function StageBar(p: StageBarProps) {
             value={p.mode}
             onChange={p.onMode}
             options={[
-              { value: "slice", label: "Slice", title: "One plane at a time", shortcut: "viewSlice" },
-              { value: "ortho", label: "Side views", title: "The plane with its two side views", shortcut: "viewSides" },
+              { value: "slice", label: "Slice", title: "One slice at a time", shortcut: "viewSlice" },
+              { value: "ortho", label: "Side views", title: "The slice with its two side views", shortcut: "viewSides" },
               { value: "3d", label: "3D", title: "The whole stack as a volume", shortcut: "view3d" },
             ]}
           />

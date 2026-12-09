@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Listing } from "@/api/types";
 import { keys } from "@/api/hooks";
 import { ProgressLine } from "@/components";
-import { estimate, fmtRemaining, recall, remember } from "@/lib/eta";
+import { ELAPSED_TICK_MS, estimate, fmtRemaining, recall, remember } from "@/lib/eta";
 import { basename, dirname } from "@/lib/format";
 import s from "./Viewer.module.css";
 
@@ -40,7 +40,7 @@ export function StackLoading({ path }: { path: string }) {
   const [startedAt] = useState(() => Date.now());
   const [now, setNow] = useState(startedAt);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 250);
+    const t = setInterval(() => setNow(Date.now()), ELAPSED_TICK_MS);
     return () => clearInterval(t);
   }, []);
   const elapsed = (now - startedAt) / 1000;

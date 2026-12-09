@@ -5,7 +5,7 @@
   align-items: flex-start;
   height: 100%;
   overflow-y: auto;
-  padding: 48px clamp(24px, 8vw, 120px);
+  padding: var(--space-12) clamp(var(--space-6), 8vw, var(--page-gutter-max));
   background: var(--bg);
 }
 .screen > * {
@@ -67,7 +67,7 @@
 .mosaic,
 .mark {
   flex: none;
-  width: 96px;
+  width: var(--tile);
   height: 72px;
   border-radius: var(--radius-xs);
   overflow: hidden;
@@ -75,7 +75,7 @@
 .mosaic {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px;
+  gap: var(--space-half);
 }
 .mosaic > * {
   width: 100%;
@@ -97,7 +97,7 @@
 }
 .cardText {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   min-width: 0;
 }
 .cardName {
@@ -125,7 +125,7 @@
 }
 .stack {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   width: 100%;
   padding: 0;
   border: 0;
@@ -135,7 +135,7 @@
 .stackThumb {
   display: block;
   aspect-ratio: 1;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-2);
   overflow: hidden;
   border-radius: var(--radius-xs);
   background: var(--sunk);

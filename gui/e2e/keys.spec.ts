@@ -2,12 +2,12 @@
 // comparing stacks side by side; every key is ignored while typing in a field.
 
 import type { Page } from "@playwright/test";
-import { expect, login, openStack, test } from "./fixtures";
+import { expect, login, openStack, test, image } from "./fixtures";
 
 const viewer = (page: Page) => page.getByRole("region", { name: "Viewer" });
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 const stacks = (page: Page) => page.getByRole("navigation", { name: "Stacks" });
-const plane = (page: Page) => viewer(page).getByRole("slider", { name: "Plane" });
+const plane = (page: Page) => viewer(page).getByRole("slider", { name: "Slice" });
 
 /** The display popover, opened, run, then closed. */
 async function inDisplay(page: Page, check: (display: ReturnType<Page["getByRole"]>) => Promise<void>) {
@@ -24,12 +24,12 @@ test.beforeEach(async ({ page }) => login(page));
 test("1 and 2 show or hide those channels and A auto-contrasts them, but not while typing in a field", async ({ page }) => {
   await openStack(page, ["B"], "b2.tif");
   const shown = (display: ReturnType<Page["getByRole"]>, ch: number) => display.getByRole("switch", { name: `Show Ch${ch}` });
-  await page.locator("body").press("2");
+  await image(page).press("2");
   await inDisplay(page, async (d) => {
     await expect(shown(d, 1)).toHaveAttribute("aria-checked", "true");
     await expect(shown(d, 2)).toHaveAttribute("aria-checked", "false");
   });
-  await page.locator("body").press("2");
+  await image(page).press("2");
   await inDisplay(page, async (d) => expect(shown(d, 2)).toHaveAttribute("aria-checked", "true"));
 
   // Typing a 1 into a setting leaves channel 1 shown.
@@ -49,7 +49,7 @@ test("1 and 2 show or hide those channels and A auto-contrasts them, but not whi
     for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
     await expect(low(d)).not.toHaveAttribute("aria-valuenow", auto);
   });
-  await page.locator("body").press("a");
+  await image(page).press("a");
   await inDisplay(page, async (d) => expect(low(d)).toHaveAttribute("aria-valuenow", auto));
 });
 
@@ -62,19 +62,19 @@ test("Z, Y and X pick the plane, M the maximum projection, and the zoom is shown
   await expect(scaleText).toBeVisible();
   const [z, l] = [await zoom.boundingBox(), await scaleText.boundingBox()];
   expect(Math.abs(z!.y + z!.height - (l!.y + l!.height))).toBeLessThanOrEqual(1);
-  await page.locator("body").press("+");
+  await image(page).press("+");
   await expect(zoom).not.toHaveAttribute("aria-label", before!);
-  await page.locator("body").press("y");
+  await image(page).press("y");
   await viewer(page).getByRole("button", { name: "More view actions" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Side view along X (XZ)" })).toHaveAttribute("aria-checked", "true");
   // the menu writes each shortcut at the right, as native menus do
   await expect(page.getByRole("menuitemcheckbox", { name: "Slice (XY)" })).toContainText(/Slice \(XY\)\s*Z$/);
   await expect(page.getByRole("menuitem", { name: "Zoom in" })).toContainText(/Zoom in\s*\+$/);
   await page.keyboard.press("Escape");
-  await page.locator("body").press("z");
-  await page.locator("body").press("m");
+  await image(page).press("z");
+  await image(page).press("m");
   await expect(viewer(page).getByText("Maximum projection of 24 slices")).toBeVisible();
-  await page.locator("body").press("m");
+  await image(page).press("m");
   await expect(viewer(page).getByText("Maximum projection of 24 slices")).toHaveCount(0);
 });
 
@@ -101,11 +101,11 @@ test("⌘-click in the rail compares stacks side by side at one depth and zoom; 
   await expect(inspector(page).getByText("On b1, the first pane", { exact: true })).toBeVisible();
 
   // One depth for both: the keys move it once a click on a pane gives the view the keys.
-  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Plane 13 of 24");
+  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Slice 13 of 24");
   const first = (await panes[0]!.locator("canvas").boundingBox())!;
   await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
   await page.keyboard.press("ArrowDown");
-  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Plane 14 of 24");
+  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Slice 14 of 24");
 
   // One zoom for both: the wheel over either pane scales them alike.
   const width = (i: number) => panes[i]!.locator("canvas").evaluate((c) => (c as HTMLElement).style.width);

@@ -11,7 +11,7 @@ export function compareGrid(n: number): { columns: number; rows: number } {
 /** The plane a stack of `length` planes shows at the shared plane `index`: its last one past its end. */
 export const planeOf = (index: number, length: number) => Math.max(0, Math.min(index, length - 1));
 
-/** "dextran 2", with its folder ("dextran 2, GelMA") when it is not in the open stack's folder. */
+/** "dextran 2", with its folder ("dextran 2, Gel B") when it is not in the open stack's folder. */
 export function paneName(path: string, open: string): string {
   const stem = fileStem(basename(path));
   return dirname(path) === dirname(open) ? stem : `${stem}, ${basename(dirname(path))}`;

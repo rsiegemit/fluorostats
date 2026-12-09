@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Button, Popover } from "@/components";
+import { EXTRA_FIELD_MEANING } from "./model";
 import s from "./ConditionRow.module.css";
 
 interface SuggestionMarkProps {
@@ -9,10 +10,11 @@ interface SuggestionMarkProps {
   suggestion: string;
   onMark: () => void;
   onKeep: () => void;
+  onLeaveOut: () => void;
 }
 
 /** A small amber mark on a tile that may be an extra field: it opens the question with its two answers. */
-export function SuggestionMark({ name, suggestion, onMark, onKeep }: SuggestionMarkProps) {
+export function SuggestionMark({ name, suggestion, onMark, onKeep, onLeaveOut }: SuggestionMarkProps) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const answer = (act: () => void) => () => {
@@ -33,12 +35,16 @@ export function SuggestionMark({ name, suggestion, onMark, onKeep }: SuggestionM
       {open && (
         <Popover anchor={anchor} onClose={() => setOpen(false)} label={`Is ${name} an extra field?`} className={s.suggestPanel}>
           <p className={s.suggestText}>{question}</p>
+          <p className={s.suggestHint}>{EXTRA_FIELD_MEANING}</p>
           <div className={s.suggestActions}>
             <Button size="sm" onClick={answer(onMark)}>
               Mark extra field
             </Button>
             <Button size="sm" variant="quiet" onClick={answer(onKeep)}>
-              Keep
+              Keep as a sample
+            </Button>
+            <Button size="sm" variant="quiet" onClick={answer(onLeaveOut)}>
+              Leave out
             </Button>
           </div>
         </Popover>

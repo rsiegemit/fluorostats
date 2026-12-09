@@ -1,5 +1,4 @@
 import { renderHook } from "@testing-library/react";
-import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { presetFor, useViewShortcuts } from "./useViewShortcuts";
 
@@ -13,15 +12,18 @@ describe("the 3D view's keys", () => {
     expect(presetFor({ key: "$", code: "Digit4", shiftKey: true })).toBeNull();
   });
 
-  it("are ignored while typing", () => {
+  it("act only with focus in the 3D view, never while typing", () => {
     const view = vi.fn();
-    renderHook(() => useViewShortcuts(createRef<HTMLElement>(), view));
+    const stage = document.createElement("div");
     const input = document.createElement("input");
-    document.body.append(input);
+    document.body.append(stage, input);
+    renderHook(() => useViewShortcuts({ current: stage }, view));
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true }));
     expect(view).not.toHaveBeenCalled();
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "!", code: "Digit1", shiftKey: true, bubbles: true }));
+    stage.dispatchEvent(new KeyboardEvent("keydown", { key: "!", code: "Digit1", shiftKey: true, bubbles: true }));
     expect(view).toHaveBeenCalledWith("top");
+    stage.remove();
     input.remove();
   });
 });

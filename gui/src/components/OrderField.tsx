@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { HintedSet } from "./HintedSet";
 import s from "./SettingsForm.module.css";
@@ -24,17 +24,25 @@ interface OrderFieldProps {
   /** Every group the table has: those not in the order can be put back in. */
   groups: readonly string[];
   onChange: (v: string) => void;
+  /** Take focus when shown (its first group), for a form opened to set the order. */
+  autoFocus?: boolean;
 }
 
 /** Groups in an order (a trend's): drag a row, or move it with its arrows; untick a group to leave it out. */
-export function OrderField({ label, help, value, groups, onChange }: OrderFieldProps) {
+export function OrderField({ label, help, value, groups, onChange, autoFocus }: OrderFieldProps) {
   const order = parseOrder(value);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (!autoFocus) return;
+    list.current?.querySelector<HTMLElement>("input")?.focus();
+    list.current?.scrollIntoView?.({ block: "nearest" });
+  }, [autoFocus]);
   const left = groups.filter((g) => !order.includes(g));
   const [dragged, setDragged] = useState<number | null>(null);
   const set = (next: string[]) => onChange(next.join(", "));
   return (
     <HintedSet label={label} help={help}>
-      <ol className={s.order}>
+      <ol ref={list} className={s.order}>
         {order.map((g, i) => (
           <li
             key={g}

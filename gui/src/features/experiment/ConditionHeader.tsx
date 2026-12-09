@@ -1,9 +1,8 @@
 import clsx from "clsx";
-import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { IconButton, Notice } from "@/components";
-import { SERIES_COUNT, seriesVar } from "@/lib/color";
 import { BlankLine } from "./BlankLine";
+import { ColorDot } from "./ColorDot";
 import { type Action, type Condition, conditionSummary } from "./model";
 import type { MappedProblem } from "./problems";
 import s from "./ConditionRow.module.css";
@@ -34,7 +33,7 @@ export function ConditionHeader(p: HeaderProps) {
           className={clsx(s.name, !c.name.trim() && s.invalid)}
           value={c.name}
           placeholder="Name this condition"
-          aria-label="Condition name"
+          aria-label={c.name.trim() ? `Name of ${c.name}` : "Condition name"}
           aria-invalid={!c.name.trim() || undefined}
           spellCheck={false}
           onChange={(ev) => dispatch({ type: "renameCondition", id: c.id, name: ev.target.value })}
@@ -77,34 +76,3 @@ function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlan
 
 /** One line for the stacks that may be extra fields; each tile carries its own question. */
 export const extrasLine = (n: number) => (n === 1 ? "One possible extra field" : `${n} possible extra fields`);
-
-/** The condition's colour: a dot, or (when the analysis draws conditions in their colours) a choice of the series. */
-function ColorDot({ condition: c, dispatch, colorable }: { condition: Condition; dispatch: (a: Action) => void; colorable: boolean }) {
-  const [open, setOpen] = useState(false);
-  if (!colorable) return <span className={s.dot} style={{ background: seriesVar(c.color) }} aria-hidden="true" />;
-  const label = `Colour of ${c.name || "this condition"}`;
-  return (
-    <span className={s.colorPick}>
-      <button type="button" className={clsx(s.dot, s.dotButton)} style={{ background: seriesVar(c.color) }} aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)} />
-      {open && (
-        <span className={s.colors} role="radiogroup" aria-label={label} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-          {Array.from({ length: SERIES_COUNT }, (_, i) => (
-            <button
-              key={i}
-              type="button"
-              role="radio"
-              aria-checked={c.color === i}
-              aria-label={`Colour ${i + 1}`}
-              className={clsx(s.dot, s.dotButton, s.swatch, c.color === i && s.swatchOn)}
-              style={{ background: seriesVar(i) }}
-              onClick={() => {
-                dispatch({ type: "setColor", id: c.id, color: i });
-                setOpen(false);
-              }}
-            />
-          ))}
-        </span>
-      )}
-    </span>
-  );
-}

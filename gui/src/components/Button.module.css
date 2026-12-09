@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
   font-size: var(--text-md);
@@ -105,4 +105,11 @@
 .active:hover:not(:disabled) {
   background: var(--raise);
   color: var(--accent);
+}
+
+/* forced colours flatten fills: the primary button keeps its boundary */
+@media (forced-colors: active) {
+  .primary {
+    border: 1px solid ButtonText;
+  }
 }

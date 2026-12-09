@@ -23,7 +23,6 @@
 .stage {
   position: absolute;
   inset: 0;
-  outline: none;
   cursor: grab;
   touch-action: none;
 }
@@ -118,14 +117,14 @@
   background: var(--raise);
 }
 .panelPill:focus-visible {
-  outline: none;
+  outline: var(--focus-outline);
   box-shadow: var(--focus-ring);
 }
 .panelHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 36px;
+  height: var(--tab-h);
   padding: 0 var(--space-2) 0 var(--space-3);
   border-bottom: 1px solid var(--line-soft);
 }
@@ -148,12 +147,12 @@
 }
 .rowStack {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }
 .rowLabel {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--ink-2);
   font-size: var(--text-sm);
   white-space: nowrap;
@@ -161,7 +160,7 @@
 .note {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin-top: calc(-1 * var(--space-1));
   color: var(--ink-2);
   font-size: var(--text-xs);
@@ -198,7 +197,7 @@
 }
 .hint {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   padding: 0 var(--space-3) var(--space-3);
   line-height: 1.7;
   color: var(--ink-2);
@@ -225,7 +224,7 @@
 .rangeTrack {
   position: relative;
   height: 18px;
-  margin: 0 7px;
+  margin: 0 var(--space-2);
   cursor: default;
   touch-action: none;
 }
@@ -252,10 +251,10 @@
   top: 2px;
   width: 14px;
   height: 14px;
-  margin-left: -7px;
+  margin-left: calc(-1 * var(--space-2));
   border-radius: var(--radius-md);
   background: var(--ink);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  box-shadow: var(--knob-shadow);
   cursor: grab;
   transition:
     transform var(--dur-fast) var(--ease-out),
@@ -269,6 +268,6 @@
   transform: scale(1.15);
 }
 .rangeThumb:focus-visible {
-  outline: none;
+  outline: var(--focus-outline);
   box-shadow: var(--focus-ring);
 }

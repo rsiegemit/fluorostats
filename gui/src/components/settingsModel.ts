@@ -71,7 +71,14 @@ export interface TableContext {
   groups: string[];
   /** The distinct values of each column, in order of first appearance (row filters). */
   values?: Record<string, string[]>;
+  /** What to call a column in the pickers ("group" → "Condition"); a column not named here shows as it is. */
+  columnLabels?: Record<string, string>;
+  /** Put focus on the order list when the form opens (a trend asked for from a panel). */
+  focusOrder?: boolean;
 }
+
+/** A column's name as a person reads it. */
+export const columnLabel = (table: TableContext | undefined, column: string) => table?.columnLabels?.[column] ?? column;
 
 /** A row filter "COLUMN=VALUE" as its column and value (the value may itself hold "="). */
 export function splitFilter(filter: string): { column: string; value: string } {

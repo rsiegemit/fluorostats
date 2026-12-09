@@ -77,17 +77,17 @@ test("Export panels from the viewer writes the grey projection of the open stack
 test("a condition's chosen colour is the group colour the run is given, in its colour for paper", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
   const control = page.getByRole("region", { name: "Condition Control" });
-  await expect(control.getByRole("textbox", { name: "Condition name" })).toHaveValue("Control");
+  await expect(control.getByRole("textbox", { name: "Name of Control" })).toHaveValue("Control");
   await control.getByRole("button", { name: "Colour of Control" }).click();
   const checked = page.waitForRequest((r) => {
     if (!r.url().endsWith("/api/manifests/validate")) return false;
     const groups = (r.postDataJSON() as { manifest: { groups: { name: string; color?: string }[] } }).manifest.groups;
     return groups.find((g) => g.name === "Control")?.color === "#cc79a7"; // --fig-c-5, reddish purple on white (not the screen's --c-5)
   });
-  await control.getByRole("radiogroup", { name: "Colour of Control" }).getByRole("radio", { name: "Colour 5" }).click();
+  await control.getByRole("radiogroup", { name: "Colour of Control" }).getByRole("radio", { name: "Reddish purple" }).click();
   await checked;
   await control.getByRole("button", { name: "Colour of Control" }).click();
-  await expect(control.getByRole("radio", { name: "Colour 5" })).toHaveAttribute("aria-checked", "true");
+  await expect(control.getByRole("radio", { name: "Reddish purple" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("2D coverage previews a 2D image live: the area fraction and the outline of what it counts", async ({ page }) => {

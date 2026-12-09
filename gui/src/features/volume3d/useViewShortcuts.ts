@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from "react";
-import { typingIn } from "@/lib/shortcuts";
+import { singleKeysOn, typingIn } from "@/lib/shortcuts";
 import type { ViewPreset } from "./geometry";
 
 const isTyping = (el: EventTarget | null) => typingIn(el) || (el instanceof HTMLElement && el.getAttribute("role") === "slider");
@@ -13,13 +13,13 @@ export function presetFor(e: Pick<KeyboardEvent, "key" | "code" | "shiftKey">): 
   return e.key === "r" || e.key === "R" ? "reset" : null;
 }
 
-/** The 3D view's keys (`presetFor`), only when focus is in `root` or nowhere in particular. */
+/** The 3D view's keys (`presetFor`), only when focus is in `root` (WCAG 2.1.4). */
 export function useViewShortcuts(root: RefObject<HTMLElement | null>, view: (preset: ViewPreset | "reset") => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
       const t = e.target;
-      if (t instanceof Node && t !== document.body && !root.current?.contains(t)) return;
+      if (!(t instanceof Node) || !root.current?.contains(t) || (!e.shiftKey && !singleKeysOn())) return;
       const preset = presetFor(e);
       if (!preset) return;
       e.preventDefault();

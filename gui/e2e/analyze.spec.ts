@@ -1,7 +1,7 @@
 // Analyze: live previews on the open stack, the overlay, and the methods sentence.
 
 import type { Locator, Page } from "@playwright/test";
-import { expect, login, openStack, test, waitForApi } from "./fixtures";
+import { expect, login, openStack, test, waitForApi, image } from "./fixtures";
 
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 const toolbar = (page: Page) => page.getByRole("region", { name: "Viewer" }).getByRole("toolbar", { name: "View" });
@@ -39,7 +39,7 @@ test("Find rounded structures previews on b1: 2 structures, their share of the g
   await expect(outlines).toHaveAttribute("aria-checked", "true");
   await outlines.click();
   await expect(outlines).toHaveAttribute("aria-checked", "false");
-  await page.locator("body").press("o");
+  await image(page).press("o");
   await expect(outlines).toHaveAttribute("aria-checked", "true");
   // The depth column beside the image counts what each slice cuts through.
   await expect(page.getByRole("region", { name: "Viewer" }).getByText("Found per depth", { exact: true })).toBeVisible();
@@ -51,8 +51,8 @@ test("Find rounded structures previews on b1: 2 structures, their share of the g
   await expect(methods).toContainText("enrichment threshold 1.5×");
   await expect(panel.getByRole("button", { name: "Copy methods" })).toBeVisible();
 
-  // The foot with Run the experiment stays above the structure table's sticky header as it scrolls under it.
-  const foot = panel.getByRole("button", { name: "Run the experiment" }).locator("xpath=../.."); // its tooltip wraps it
+  // The foot with Set up the experiment stays above the structure table's sticky header as it scrolls under it.
+  const foot = panel.getByRole("button", { name: "Set up the experiment" }).locator("xpath=../.."); // its tooltip wraps it
   const header = panel.getByRole("columnheader").first();
   const [footZ, headerZ] = [Number(await foot.evaluate((el) => getComputedStyle(el).zIndex)), Number(await header.evaluate((el) => getComputedStyle(el).zIndex))];
   expect(footZ).toBeGreaterThan(headerZ);

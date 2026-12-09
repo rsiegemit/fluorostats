@@ -2,7 +2,7 @@
 // stepping through depth in the column beside the image, the view keys and the display.
 
 import type { Page } from "@playwright/test";
-import { expect, login, openStack, showLibrary, test } from "./fixtures";
+import { expect, login, openStack, showLibrary, test, image } from "./fixtures";
 
 const viewer = (page: Page) => page.getByRole("region", { name: "Viewer" });
 const depthSlider = (page: Page) => viewer(page).getByRole("slider", { name: "Depth", exact: true });
@@ -42,7 +42,7 @@ test("opening b1.tif names it over the image, places it in its folder and gives 
   // 96 × 96 px, 24 planes, 2.5 µm in x and y, 4.8 µm between planes; opens at the middle plane.
   await expect(viewer(page).getByText("96 × 96 × 24 px, 2.5 µm per pixel, 4.8 µm between slices", { exact: true })).toBeVisible();
   await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "12");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "57.6 µm, plane 13 of 24");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "57.6 µm, slice 13 of 24");
   // The depth is shown once, in the column beside the image; there is no status bar.
   await expect(viewer(page).getByText("57.6 µm", { exact: true })).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
@@ -58,7 +58,7 @@ test("↑ and ↓ step one plane and a click on the depth column jumps to a dept
   const image = (await viewer(page).locator("canvas").first().boundingBox())!;
   await page.mouse.click(image.x + image.width / 2, image.y + image.height / 2);
   await page.keyboard.press("ArrowDown");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "62.4 µm, plane 14 of 24");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "62.4 µm, slice 14 of 24");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "11");
@@ -68,15 +68,15 @@ test("↑ and ↓ step one plane and a click on the depth column jumps to a dept
   await page.mouse.click(box.x + box.width / 2, box.y + 1);
   await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "0");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height - 1);
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "110.4 µm, plane 24 of 24");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "110.4 µm, slice 24 of 24");
 });
 
 test("K and J step through the folder's stacks, another folder unfolds in the rail, and Library brings the library back", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
-  await page.locator("body").press("k");
+  await image(page).press("k");
   await expect(title(page)).toHaveText("b2");
   await expect(rail(page, "B").getByRole("button", { name: "b2" })).toHaveAttribute("aria-current", "true");
-  await page.locator("body").press("j");
+  await image(page).press("j");
   await expect(title(page)).toHaveText("b1");
 
   await page.getByRole("navigation", { name: "Stacks" }).getByRole("button", { name: "A", exact: true }).click();
@@ -90,9 +90,9 @@ test("K and J step through the folder's stacks, another folder unfolds in the ra
 test("Q, W and E choose the view, and the tools name their keys", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
   const mode = viewer(page).getByRole("radiogroup", { name: "View mode" });
-  await page.locator("body").press("w");
+  await image(page).press("w");
   await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
-  await page.locator("body").press("q");
+  await image(page).press("q");
   await expect(mode.getByRole("radio", { name: "Slice" })).toHaveAttribute("aria-checked", "true");
 
   await viewer(page).getByRole("button", { name: "Fit to window" }).hover();
@@ -104,7 +104,7 @@ test("Q, W and E choose the view, and the tools name their keys", async ({ page 
   await page.mouse.move(0, 0);
   const display = viewer(page).getByRole("button", { name: "Display" });
   const x = (await display.boundingBox())!.x;
-  await page.locator("body").press("w");
+  await image(page).press("w");
   await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
   expect((await display.boundingBox())!.x).toBe(x);
 });

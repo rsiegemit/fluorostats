@@ -99,8 +99,8 @@ export function Histogram({ counts, min, max, gamma, color, label, onChange }: P
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={s.histSvg} aria-hidden="true">
         <rect x={0} y={0} width={min} height={H} className={s.clipped} />
         <rect x={max} y={0} width={W - max} height={H} className={s.clipped} />
-        <path d={area} fill={color} fillOpacity={0.38} />
-        <path d={curve} fill="none" stroke={color} strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
+        <path d={area} style={{ fill: color }} fillOpacity={0.38} />
+        <path d={curve} fill="none" style={{ stroke: color }} strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
       </svg>
       <Handle which="min" min={min} max={max} label={label} set={set} />
       <Handle which="max" min={min} max={max} label={label} set={set} />

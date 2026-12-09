@@ -8,6 +8,9 @@ export { nextColor };
 
 export type Role = "primary" | "aux";
 
+/** What marking a stack as an extra field does, in one sentence (its tag's tooltip, the suggestion's answer). */
+export const EXTRA_FIELD_MEANING = "An extra field is another view of a sample: it is measured and shown as a hollow dot, but left out of the means and tests.";
+
 export interface DraftStack {
   id: string;
   path: string;
@@ -220,7 +223,7 @@ export interface Uses {
 
 /** "3 stacks", "3 stacks and an extra field", "3 stacks and 2 extra fields". Without
     extra fields in the analysis every stack counts as a stack. */
-function stacksSentence(stacks: DraftStack[], uses: Uses): string {
+export function stacksSentence(stacks: DraftStack[], uses: Uses): string {
   const extras = uses.extras ? stacks.filter((s) => s.role === "aux").length : 0;
   const main = count(stacks.length - extras, "stack");
   if (!extras) return main;

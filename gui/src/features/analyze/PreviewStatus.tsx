@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { IconButton, ProgressLine } from "@/components";
-import { estimate, fmtRemaining } from "@/lib/eta";
+import { ELAPSED_TICK_MS, estimate, fmtRemaining } from "@/lib/eta";
 import { fmtDuration } from "@/lib/format";
 import s from "./AnalyzePanel.module.css";
 
@@ -28,7 +28,7 @@ export function PreviewStatus({ startedAt, expected, seconds, hasResult, failed,
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (startedAt === null) return;
-    const t = setInterval(() => setNow(Date.now()), 250);
+    const t = setInterval(() => setNow(Date.now()), ELAPSED_TICK_MS);
     return () => clearInterval(t);
   }, [startedAt]);
 

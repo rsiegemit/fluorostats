@@ -84,7 +84,7 @@
   color: var(--err);
 }
 .rowBar {
-  width: 88px;
+  width: var(--rail-w);
 }
 
 .log {

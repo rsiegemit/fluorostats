@@ -1,5 +1,5 @@
 .dialog {
-  width: min(560px, calc(100vw - 32px));
+  width: min(560px, calc(100vw - var(--space-8)));
   max-width: none;
   max-height: none;
   margin: 10vh auto 0;
@@ -10,7 +10,7 @@
   overflow: visible;
 }
 .wide {
-  width: min(720px, calc(100vw - 32px));
+  width: min(720px, calc(100vw - var(--space-8)));
 }
 .dialog::backdrop {
   background: var(--scrim);
@@ -40,10 +40,10 @@
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);
   line-height: var(--leading-lg);
-  padding-top: 2px;
+  padding-top: var(--space-half);
 }
 .subtitle {
-  margin-top: 2px;
+  margin-top: var(--space-half);
   color: var(--ink-2);
   font-size: var(--text-md);
 }

@@ -26,7 +26,8 @@ export function shortNames(names: readonly string[]): string[] {
   let cut = 0;
   for (let i = 0; i < first.length && names.every((n) => n[i] === first[i]); i += 1) if (/[\s_-]/.test(first[i]!)) cut = i + 1;
   const short = names.map((n) => n.slice(cut));
-  return short.every(Boolean) ? short : [...names];
+  // a bare number ("1", "1_2") reads like a page number, not a stack: keep whole names then
+  return short.every((n) => n && !/^[\d\s_.-]+$/.test(n)) ? short : [...names];
 }
 
 /** The stack `step` places after `current` in `paths` (−1 is the one before), or null past either end. */

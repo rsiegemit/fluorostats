@@ -7,14 +7,14 @@ import type { Page } from "@playwright/test";
 import { dataRoot, expect, fileRow, login, openStack, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
-const jobsButton = (page: Page) => page.getByRole("banner").getByRole("button", { name: /^Jobs/ });
+const jobsButton = (page: Page) => page.getByRole("banner").getByRole("button", { name: /^Runs/ });
 const condition = (page: Page, name: string) => page.getByRole("region", { name: `Condition ${name}` });
 // a stack's tile is named by its stack, and says so when it is an extra field
 const tile = (page: Page, cond: string, name: string) => condition(page, cond).getByRole("button", { name: new RegExp(`^${name}(, extra field)?$`) });
 const side = (page: Page) => page.getByRole("complementary", { name: "Analysis and run" });
 const experimentFolder = () => `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`;
 
-test("Run the experiment from Explore fills two conditions from a folder, runs them and opens the results", async ({ page }) => {
+test("Set up the experiment from Explore fills two conditions from a folder, runs them and opens the results", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   // No "experiment" in the label: palette.spec searches for that word among recent runs.
   const label = `E2E run ${Date.now()}`;
@@ -22,7 +22,7 @@ test("Run the experiment from Explore fills two conditions from a folder, runs t
 
   // Tune on one stack of the experiment, then take the settings to Experiment.
   await openStack(page, ["experiment", "Control"], "c1.tif");
-  await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Run the experiment" }).click();
+  await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Set up the experiment" }).click();
   await expect(page).toHaveURL(/\/experiment$/);
   await expect(side(page).getByText("As tuned on c1.tif in Explore")).toBeVisible();
   await expect(side(page).getByRole("heading", { level: 2, name: "Find rounded structures" })).toBeVisible();
@@ -44,7 +44,7 @@ test("Run the experiment from Explore fills two conditions from a folder, runs t
     ["Treated", ["t1", "t2"], "2 stacks"],
   ] as const) {
     const block = condition(page, name);
-    await expect(block.getByRole("textbox", { name: "Condition name" })).toHaveValue(name);
+    await expect(block.getByRole("textbox", { name: `Name of ${name}` })).toHaveValue(name);
     await expect(block.getByText(summary, { exact: true })).toBeVisible();
     await expect(block.getByRole("button", { name: `Blank of ${name}: blank.tif` })).toBeVisible();
     for (const file of files) await expect(tile(page, name, file)).toBeVisible();
@@ -52,10 +52,10 @@ test("Run the experiment from Explore fills two conditions from a folder, runs t
   }
   await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
   await expect(page.getByText("4 stacks from experiment, in two conditions. Control is the control.")).toBeVisible();
-  await expect(side(page).getByText(/^4 stacks in two conditions/)).toBeVisible();
+  await expect(side(page).getByText("Ready to run.")).toBeVisible();
 
   // Name the run so it can be told apart in the job list, then run it.
-  await side(page).getByRole("textbox", { name: "Experiment title" }).fill(label);
+  await side(page).getByRole("textbox", { name: "Run name" }).fill(label);
   const run = side(page).getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });
   await run.click();
@@ -76,17 +76,17 @@ test("the jobs pill shows progress while a run is going, and lists it as finishe
   const label = `E2E jobs ${Date.now()}`;
   // Start from the experiment folder through the library's "Use as experiment" link (?folder=).
   await login(page, experimentFolder());
-  await expect(side(page).getByText(/^4 stacks in two conditions/)).toBeVisible();
-  await side(page).getByRole("textbox", { name: "Experiment title" }).fill(label);
+  await expect(side(page).getByText("Ready to run.")).toBeVisible();
+  await side(page).getByRole("textbox", { name: "Run name" }).fill(label);
   const run = side(page).getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });
   await run.click();
   await expect(page).toHaveURL(/\/experiment\?job=/);
 
   // While it is queued or running the button names the work and shows a progress line.
-  await expect(jobsButton(page)).toHaveAccessibleName(/^Jobs: .+/, { timeout: 15_000 });
+  await expect(jobsButton(page)).toHaveAccessibleName(/^Runs: .+/, { timeout: 15_000 });
   await jobsButton(page).click();
-  const popover = page.getByRole("dialog", { name: "Jobs" });
+  const popover = page.getByRole("dialog", { name: "Runs" });
   const row = popover.getByRole("listitem").filter({ hasText: label });
   await expect(row).toBeVisible();
 
@@ -105,8 +105,8 @@ test("a whole condition moves by dragging its grip, and the experiment is kept w
   expect(await names()).toEqual(["Condition Control", "Condition Treated"]);
   await page.getByRole("button", { name: "Move Treated up or down" }).dragTo(condition(page, "Control"), { targetPosition: { x: 40, y: 4 } });
   await expect.poll(names).toEqual(["Condition Treated", "Condition Control"]);
-  await side(page).getByRole("textbox", { name: "Experiment title" }).fill("Kept while away");
-  await side(page).getByRole("textbox", { name: "Experiment title" }).blur();
+  await side(page).getByRole("textbox", { name: "Run name" }).fill("Kept while away");
+  await side(page).getByRole("textbox", { name: "Run name" }).blur();
 
   // To Explore and back (G E, G X): the conditions, their order and the title are as left.
   await page.locator("body").press("g");
@@ -117,7 +117,7 @@ test("a whole condition moves by dragging its grip, and the experiment is kept w
   await expect(page).toHaveURL(/\/experiment$/);
   await expect.poll(names).toEqual(["Condition Treated", "Condition Control"]);
   await expect(tile(page, "Control", "c1")).toBeVisible();
-  await expect(side(page).getByRole("textbox", { name: "Experiment title" })).toHaveValue("Kept while away");
+  await expect(side(page).getByRole("textbox", { name: "Run name" })).toHaveValue("Kept while away");
 });
 
 test("stacks move with the keyboard, by dragging and from the bulk bar, and the control is sent with the run", async ({ page }) => {

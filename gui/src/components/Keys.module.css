@@ -1,14 +1,14 @@
 .keys {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-1);
 }
 .kbd {
   display: inline-grid;
   place-items: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 5px;
+  padding: 0 var(--space-1);
   border-radius: var(--radius-sm);
   background: var(--press);
   box-shadow: 0 1px 0 var(--sunk);

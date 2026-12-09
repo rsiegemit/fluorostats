@@ -3,7 +3,7 @@ import { RotateCcw, WandSparkles } from "lucide-react";
 import { Button, Notice, Skeleton, Slider, Switch } from "@/components";
 import { useHistogram } from "@/api/hooks";
 import type { ChannelInfo } from "@/api/types";
-import { CHANNEL_COLORS, useApp, type ChannelColor, type ChannelDisplay } from "@/app/store";
+import { CHANNEL_COLORS, channelCss, useApp, type ChannelColor, type ChannelDisplay } from "@/app/store";
 import { fmtNumber } from "@/lib/format";
 import { Histogram } from "./Histogram";
 import { percentileRange } from "./maths";
@@ -36,7 +36,7 @@ function ColorSwatches({ info, display, set }: { info: ChannelInfo; display: Cha
           aria-label={COLOR_NAMES[c]}
           title={COLOR_NAMES[c]}
           className={clsx(s.swatch, display.color === c && s.swatchOn)}
-          style={{ background: CHANNEL_COLORS[c] }}
+          style={{ background: channelCss(c) }}
           onClick={() => set({ color: c })}
         />
       ))}
@@ -102,7 +102,7 @@ function ContrastSection({ path, info, display, set }: ContrastProps) {
           min={display.min}
           max={display.max}
           gamma={display.gamma}
-          color={CHANNEL_COLORS[display.color]}
+          color={channelCss(display.color)}
           label={info.name}
           onChange={(min, max) => set({ min, max })}
         />
@@ -129,7 +129,7 @@ export function ChannelControls({ path, info, display }: { path: string; info: C
     <div className={clsx(s.channel, !display.visible && s.hidden)}>
       <div className={s.channelHead}>
         <Switch checked={display.visible} onChange={(v) => set({ visible: v })} label={`Show ${info.name}`} id={`${id}-vis`} />
-        <span className={s.dot} style={{ background: CHANNEL_COLORS[display.color] }} aria-hidden="true" />
+        <span className={s.dot} style={{ background: channelCss(display.color) }} aria-hidden="true" />
         <label className={s.channelName} htmlFor={`${id}-vis`} title={info.name}>
           {info.name}
         </label>

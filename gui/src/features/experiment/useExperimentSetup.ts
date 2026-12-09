@@ -1,7 +1,8 @@
 import { useEffect, useReducer, useState } from "react";
 import type { AnalysisId, Manifest } from "@/api/types";
 import type { SettingValues } from "@/components";
-import { useApp } from "@/app/store";
+import { useApp, type PendingRun } from "@/app/store";
+import { useAnalyze } from "@/features/analyze/analyzeStore";
 import type { ManifestKind } from "./manifest";
 import { emptyDraft, reducer, type Draft } from "./model";
 
@@ -24,12 +25,40 @@ interface Kept {
   tunedOn: string | null;
   notes: string[];
 }
-let kept: Kept | null = null;
+/** Kept in the window's session storage too, so a reload (or the app's webview reloading) keeps the
+    draft; closing the window ends the session and the draft with it. */
+const SESSION_KEY = "fluorostats.experimentDraft";
 
-/** Start the next Experiment from nothing (tests; a reload does the same). */
-export const forgetKeptExperiment = () => {
-  kept = null;
-};
+function readKept(): Kept | null {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as Kept) : null;
+  } catch {
+    return null; // blocked or corrupt: start from nothing
+  }
+}
+
+function writeKept(next: Kept | null) {
+  kept = next;
+  try {
+    if (next) window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    else window.sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* blocked storage: the draft lasts until a reload */
+  }
+}
+
+let kept: Kept | null = typeof window === "undefined" ? null : readKept();
+
+/** Start the next Experiment from nothing (tests; closing the window does the same). */
+export const forgetKeptExperiment = () => writeKept(null);
+
+/** Explore's tune, as a pending run, for an Experiment reached by its tab rather than Set up the experiment. */
+function exploreTune(stackPath: string | null): PendingRun | null {
+  const { analysis, values } = useAnalyze.getState();
+  if (!stackPath || !analysis) return null;
+  return { analysis, settings: { ...(values[analysis] ?? {}) }, stackPath };
+}
 
 /** The experiment being set up: its conditions and everything chosen or loaded so far, kept when Explore or Results is shown. */
 export function useExperimentSetup() {
@@ -46,11 +75,19 @@ export function useExperimentSetup() {
   const [tunedOn, setTunedOn] = useState<string | null>(kept?.tunedOn ?? null);
   const [notes, setNotes] = useState<string[]>(kept?.notes ?? []);
   useEffect(() => {
-    kept = { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, notes };
+    writeKept({ draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, notes });
   }, [draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, notes]);
   const [loading, setLoading] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [kindChoice, setKindChoice] = useState<KindChoice | null>(null);
+
+  // Arriving by the tab before anything is set up: take what Explore has tuned, as its button would.
+  useEffect(() => {
+    if (!useApp.getState().pendingRun && !kept?.started && !kept?.tunedOn) {
+      const tune = exploreTune(useApp.getState().stackPath);
+      if (tune) setPendingRun(tune);
+    }
+  }, [setPendingRun]);
 
   // Arriving from Analyze: take its analysis and the settings tuned there, once.
   useEffect(() => {

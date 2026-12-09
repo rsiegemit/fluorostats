@@ -20,6 +20,9 @@ export function cssVar(name: string, root: Element | null = documentRoot()): str
 /** The condition colours in tokens.css, in order: Okabe–Ito lifted for dark, then the control's neutral grey. */
 const SERIES_TOKENS = ["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl"] as const;
 
+/** Each condition colour's name, in SERIES_TOKENS order: what a screen reader says for a swatch. */
+export const SERIES_NAMES = ["Sky blue", "Bluish green", "Orange", "Vermillion", "Reddish purple", "Yellow", "Grey"] as const;
+
 /** How many condition colours there are. */
 export const SERIES_COUNT = SERIES_TOKENS.length;
 
@@ -39,23 +42,11 @@ export function conditionSeries(names: readonly string[], control: string | null
   return names.map((_, i) => (i === at ? CONTROL_SERIES : at >= 0 && i > at ? i - 1 : i));
 }
 
-/** The condition colours' values, used only when the stylesheet cannot be read (tests). Keep in step with tokens.css. */
-const SERIES_FALLBACK = ["#62b6e8", "#2fb58a", "#eaa53a", "#e3743c", "#d58cb8", "#e8dc5a", "#c9c4bb"];
-
-/** The hex values of `tokens`, read from the live stylesheet (matplotlib cannot read CSS variables), each else its fallback. */
-const hexOf = (tokens: readonly string[], fallbacks: readonly string[], root: Element | null) =>
-  fallbacks.map((fallback, i) => {
-    const v = cssVar(tokens[i]!, root).toLowerCase();
-    return /^#[0-9a-f]{6}$/.test(v) ? v : fallback;
-  });
-
-/** The hex value of every condition colour on screen (lifted for the dark surface). */
-export const seriesHex = (root: Element | null = documentRoot()): string[] => hexOf(SERIES_TOKENS, SERIES_FALLBACK, root);
+/** The hex value of every condition colour, read from the live stylesheet (matplotlib cannot read CSS variables). */
+export const seriesHex = (root: Element | null = documentRoot()): string[] => SERIES_TOKENS.map((name) => cssVar(name, root).toLowerCase());
 
 /** The figure palette in tokens.css, in the same order: Okabe–Ito for white paper, the control's darker grey. */
 const FIGURE_TOKENS = ["--fig-c-1", "--fig-c-2", "--fig-c-3", "--fig-c-4", "--fig-c-5", "--fig-c-6", "--fig-c-ctrl"] as const;
-/** Their values when the stylesheet cannot be read (tests). Keep in step with tokens.css. */
-const FIGURE_FALLBACK = ["#3d9bd1", "#009e73", "#e69f00", "#d55e00", "#cc79a7", "#f0e442", "#5e5a54"];
 
 /** The hex value of every condition colour on paper: what a run's manifest gives matplotlib, whose figures are white. */
-export const figureSeriesHex = (root: Element | null = documentRoot()): string[] => hexOf(FIGURE_TOKENS, FIGURE_FALLBACK, root);
+export const figureSeriesHex = (root: Element | null = documentRoot()): string[] => FIGURE_TOKENS.map((name) => cssVar(name, root).toLowerCase());

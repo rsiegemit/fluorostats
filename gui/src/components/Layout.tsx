@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import s from "./Layout.module.css";
 
@@ -45,6 +45,8 @@ export function Disclosure({ summary, openSummary, children, defaultOpen = false
 
 interface SectionProps {
   title: string;
+  /** Its heading level in the page's outline (3 by default: under a dock's h2). */
+  level?: 2 | 3 | 4;
   children: ReactNode;
   defaultOpen?: boolean;
   actions?: ReactNode;
@@ -52,16 +54,19 @@ interface SectionProps {
 }
 
 /** A titled, foldable group of settings inside a dock, on a hairline. */
-export function Section({ title, children, defaultOpen = true, actions, count }: SectionProps) {
+export function Section({ title, children, defaultOpen = true, actions, count, level = 3 }: SectionProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const Heading = `h${level}` as const;
   return (
     <section className={s.section}>
       <div className={s.sectionHead}>
-        <button type="button" className={s.sectionToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span>{title}</span>
-          {count != null && <span className={s.count}>{count}</span>}
-          <ChevronRight size={14} strokeWidth={1.75} className={clsx(s.chev, s.sectionChev, open && s.open)} aria-hidden="true" />
-        </button>
+        <Heading className={s.sectionHeading}>
+          <button type="button" className={s.sectionToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
+            <span>{title}</span>
+            {count != null && <span className={s.count}>{count}</span>}
+            <ChevronRight size={14} strokeWidth={1.75} className={clsx(s.chev, s.sectionChev, open && s.open)} aria-hidden="true" />
+          </button>
+        </Heading>
         {actions}
       </div>
       {open && <div className={s.sectionBody}>{children}</div>}
@@ -69,16 +74,37 @@ export function Section({ title, children, defaultOpen = true, actions, count }:
   );
 }
 
-/** Tabs across the top of a dock or workspace. */
+/** The ids that tie a tab to its panel, from the tab list's label and the tab's value. */
+const tabIds = (label: string, value: string) => {
+  const base = `tabs-${label}-${value}`.replace(/[^\w-]+/g, "-").toLowerCase();
+  return { tab: `${base}-tab`, panel: `${base}-panel` };
+};
+
+/** What the panel under `Tabs` spreads on itself: its role, id and the tab that names it. */
+export const tabPanelProps = (label: string, value: string) => ({ role: "tabpanel", id: tabIds(label, value).panel, "aria-labelledby": tabIds(label, value).tab });
+
+/** Tabs across the top of a dock or workspace: one tab stop (the chosen tab); ← → Home End move and choose. */
 export function Tabs<T extends string>({ value, onChange, tabs, label }: { value: T; onChange: (v: T) => void; tabs: { value: T; label: ReactNode }[]; label: string }) {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const at = tabs.findIndex((t) => t.value === value);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length]!.value;
+    onChange(next);
+    document.getElementById(tabIds(label, next).tab)?.focus();
+  };
   return (
-    <div className={s.tabs} role="tablist" aria-label={label}>
+    <div className={s.tabs} role="tablist" aria-label={label} onKeyDown={onKeyDown}>
       {tabs.map((t) => (
         <button
           key={t.value}
+          id={tabIds(label, t.value).tab}
           type="button"
           role="tab"
           aria-selected={t.value === value}
+          aria-controls={tabIds(label, t.value).panel}
+          tabIndex={t.value === value ? 0 : -1}
           className={clsx(s.tab, t.value === value && s.tabOn)}
           onClick={() => onChange(t.value)}
         >

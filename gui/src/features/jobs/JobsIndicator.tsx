@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { forwardRef, useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { ArrowRight, Check, History } from "lucide-react";
@@ -45,6 +45,40 @@ function useLingering(busy: boolean): boolean {
   return busy || linger;
 }
 
+interface RunsPillProps {
+  running: Job[];
+  queued: Job[];
+  now: number;
+  open: boolean;
+  onToggle: () => void;
+}
+
+/** The pill while runs go (and briefly after): a brass ring or a check, the state, and the time left. */
+const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function RunsPill({ running, queued, now, open, onToggle }, ref) {
+  const lead = running[0];
+  const busy = running.length + queued.length > 0;
+  return (
+    <button ref={ref} type="button" className={clsx(s.trigger, open && s.open)} aria-expanded={open} aria-haspopup="dialog" aria-describedby={busy ? "runs-summary" : undefined} onClick={onToggle}>
+      {busy && (
+        <span id="runs-summary" hidden>
+          {summary(running, queued)}
+        </span>
+      )}
+      {/* the name is what the pill shows, after what it is (WCAG 2.5.3) */}
+      <span className="visually-hidden">Runs: </span>
+      {/* done is a check, not a full ring (which reads as empty or still loading) */}
+      {busy ? <ProgressRing fraction={lead ? progress(lead).fraction : null} /> : <Check size={14} strokeWidth={2} className={s.done} aria-hidden="true" />}
+      <span>{busy ? (lead ? "Running" : "Waiting") : "Finished"}</span>
+      {lead && <span className={s.left}>{remainingText(lead, now) || progressText(lead)}</span>}
+      {running.length + queued.length > 1 && (
+        <span className={s.more} aria-hidden="true">
+          and {running.length + queued.length - 1} more
+        </span>
+      )}
+    </button>
+  );
+});
+
 /** The top bar's jobs pill: shown only while analyses run (and briefly after), with a
  * brass ring and the time left; it opens the list of runs. A notice says when one finishes. */
 export function JobsIndicator() {
@@ -58,40 +92,18 @@ export function JobsIndicator() {
   const sorted = sortJobs(jobs ?? []);
   const running = sorted.filter((j) => j.status === "running");
   const queued = sorted.filter((j) => j.status === "queued");
-  const lead = running[0];
-  const busy = running.length + queued.length > 0;
-  const shown = useLingering(busy) || open;
+  const shown = useLingering(running.length + queued.length > 0) || open;
 
   return (
     <>
       {!shown && (
-        <Tooltip content="Jobs: the runs so far">
-          <button ref={button} type="button" className={s.quietTrigger} aria-expanded={open} aria-haspopup="dialog" aria-label="Jobs" onClick={() => setOpen((o) => !o)}>
+        <Tooltip content="Runs so far">
+          <button ref={button} type="button" className={s.quietTrigger} aria-expanded={open} aria-haspopup="dialog" aria-label="Runs" onClick={() => setOpen((o) => !o)}>
             <History size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </Tooltip>
       )}
-      {shown && (
-        <button
-          ref={button}
-          type="button"
-          className={clsx(s.trigger, open && s.open)}
-          aria-expanded={open}
-          aria-haspopup="dialog"
-          aria-label={busy ? `Jobs: ${summary(running, queued)}` : "Jobs: finished"}
-          onClick={() => setOpen((o) => !o)}
-        >
-          {/* done is a check, not a full ring (which reads as empty or still loading) */}
-          {busy ? <ProgressRing fraction={lead ? progress(lead).fraction : null} /> : <Check size={14} strokeWidth={2} className={s.done} aria-hidden="true" />}
-          <span>{busy ? (lead ? "Running" : "Waiting") : "Finished"}</span>
-          {lead && <span className={s.left}>{remainingText(lead, now) || progressText(lead)}</span>}
-          {running.length + queued.length > 1 && (
-            <span className={s.more} aria-hidden="true">
-              and {running.length + queued.length - 1} more
-            </span>
-          )}
-        </button>
-      )}
+      {shown && <RunsPill ref={button} running={running} queued={queued} now={now} open={open} onToggle={() => setOpen((o) => !o)} />}
       {open && (
         <JobsPopover
           anchor={button}
@@ -147,12 +159,12 @@ function JobsPopover({ anchor, all, jobs, total, loading, failed, onClose }: Job
       ref={panel}
       className={s.popover}
       role="dialog"
-      aria-label="Jobs"
+      aria-label="Runs"
       tabIndex={-1}
       style={pos ? { top: pos.top, right: pos.right } : { visibility: "hidden" }}
     >
       <div className={s.head}>
-        <h2 className={s.title}>Jobs</h2>
+        <h2 className={s.title}>Runs</h2>
         {active > 0 && <Badge tone="accent">{active} active</Badge>}
       </div>
       {active === 0 && last && (

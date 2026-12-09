@@ -7,14 +7,39 @@ import { safeLocalStorage } from "./storage";
 const STORE = "fluorostats.durations";
 /** Past durations kept per kind of work, newest first. */
 const KEEP = 50;
+/** How often an elapsed-time line (a preview, a stack loading) counts on. */
+export const ELAPSED_TICK_MS = 250;
 /** An estimate never shows done before the work is: the bar stops short of full. */
 const CAP = 0.95;
+/** The least a countdown shows while work is under way (fmtRemaining says "a few seconds left"). */
+const FEW_SECONDS = 1;
 
 /** Seconds left from the rate so far: `done` of `total` items took `elapsed` s. Null until one item is done. */
 export function projectRemaining(done: number, total: number | null, elapsed: number): number | null {
   if (total === null || done < 1 || done >= total || elapsed <= 0) return null;
   return (elapsed / done) * (total - done);
 }
+
+/** A projection made when an item finished: `left` seconds, at time `at`, after `done` items. */
+export interface EtaAnchor {
+  done: number;
+  at: number;
+  left: number;
+}
+
+/**
+ * Seconds left, counting down between items rather than up: the projection is made once,
+ * when an item finishes (`anchor` is renewed then), and only the time since then is taken
+ * off it. It holds at a few seconds rather than reach 0 while an item is still under way.
+ */
+export function countdown(anchor: EtaAnchor | null, done: number, total: number | null, elapsed: number, now: number): EtaAnchor | null {
+  if (anchor && anchor.done === done) return anchor;
+  const left = projectRemaining(done, total, elapsed);
+  return left === null ? null : { done, at: now, left };
+}
+
+/** The seconds an anchor leaves at `now`, never below a few (the item under way is not done yet). */
+export const leftAt = (anchor: EtaAnchor | null, now: number): number | null => (anchor ? Math.max(FEW_SECONDS, anchor.left - (now - anchor.at)) : null);
 
 /** Progress against an expected duration: a fraction capped short of 1, and the seconds left (null once overdue). */
 export function estimate(elapsed: number, expected: number | null): { fraction: number | null; remaining: number | null } {
