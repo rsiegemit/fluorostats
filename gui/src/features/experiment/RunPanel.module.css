@@ -98,10 +98,11 @@
   height: 4px;
 }
 
+/* What will run (or why it cannot) on its own full-width line, the button under it:
+   a sentence beside a button in a 320 px column wraps into a narrow column. */
 .foot {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
   padding: var(--space-4);
   border-top: 1px solid var(--line-soft);
   flex: none;
@@ -109,14 +110,14 @@
 .scope {
   display: grid;
   gap: var(--space-2);
-  flex: 1;
   min-width: 0;
+  text-align: left;
   color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
 .run {
-  flex: none;
+  width: 100%;
 }
 .link {
   padding: 0;

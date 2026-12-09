@@ -62,13 +62,19 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const when = job ? fmtWhen(job.finished ?? job.started ?? job.created) : null;
   const took = job && job.started !== null ? durationText(job, now) : null;
   const status = job && job.status !== "succeeded" ? statusLabel(job.status) : null;
-  // each fact stays on one line ("today 01:10" never splits); the line breaks between facts
-  const keep = (t: string | null | false) => t && t.replace(/ /g, " ");
-  const facts = [gist, runSize(run), status, when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].map(keep);
+  // one fact per line, so a narrow rail never leaves a separator dangling at a line end
+  const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
+  const facts = [gist, runSize(run), status, timing].filter((f): f is string => !!f);
   return (
     <header className={s.header} data-status={job?.status}>
       <h1 className={s.title}>{title}</h1>
-      <p className={s.status}>{facts.filter(Boolean).join(" · ")}</p>
+      <p className={s.status}>
+        {facts.map((f) => (
+          <span key={f} className={s.fact}>
+            {f}
+          </span>
+        ))}
+      </p>
       {job && isActive(job.status) && (
         <Button variant="secondary" size="sm" loading={cancelling} onClick={() => void cancel()} className={s.cancel}>
           Cancel run

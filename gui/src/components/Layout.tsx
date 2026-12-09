@@ -17,20 +17,22 @@ export function PanelHeader({ title, actions, children }: { title: ReactNode; ac
 interface DisclosureProps {
   /** The words on the toggle; they say what opens ("Profile values (51 slices)"). */
   summary: ReactNode;
+  /** The words while it is open, when they differ ("Hide log" for "Show log"). */
+  openSummary?: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
   className?: string;
 }
 
 /** Something folded away until asked for: a chevron and its words, the content under them. */
-export function Disclosure({ summary, children, defaultOpen = false, className }: DisclosureProps) {
+export function Disclosure({ summary, openSummary, children, defaultOpen = false, className }: DisclosureProps) {
   const [open, setOpen] = useState(defaultOpen);
   const body = useId();
   return (
     <div className={clsx(s.disclosure, className)}>
       <button type="button" className={s.disclosureToggle} aria-expanded={open} aria-controls={body} onClick={() => setOpen(!open)}>
         <ChevronRight size={14} strokeWidth={1.75} className={clsx(s.chev, open && s.open)} aria-hidden="true" />
-        <span>{summary}</span>
+        <span>{open && openSummary !== undefined ? openSummary : summary}</span>
       </button>
       {open && (
         <div id={body} className={s.disclosureBody}>

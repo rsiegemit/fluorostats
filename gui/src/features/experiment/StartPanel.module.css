@@ -5,11 +5,6 @@
   max-width: 620px;
   padding: var(--space-6) 0;
 }
-.h {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-strong);
-  line-height: var(--leading-lg);
-}
 .lead {
   max-width: 62ch;
   color: var(--ink-2);

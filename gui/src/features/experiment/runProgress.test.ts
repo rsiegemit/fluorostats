@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { leftReadout, runTitle, stackStates } from "./runProgress";
+import { leftReadout, readableLog, runTitle, stackStates } from "./runProgress";
 import type { PlannedStack } from "./runPlan";
 
 const stack = (group: string, label: string): PlannedStack => ({ group, label, name: label, path: `/${label}.oib`, color: 0 });
 const stacks = [stack("GelMA", "GelMA d1"), stack("GelMA", "GelMA d2"), stack("ALMA 1%", "ALMA 1% d1"), stack("ALMA 1%", "ALMA 1% d2")];
 // report.print_stack_line: two spaces, [group/role] or [group], the label
 const log = "Reading the manifest\n  [GelMA/primary] GelMA d1\nsome warning\n  [GelMA/aux] GelMA d2\n";
+
+describe("the log as read on the Running screen", () => {
+  it("names each stack by its label and condition, without the [group/role] tag; other lines stay", () => {
+    expect(readableLog(log)).toBe("Reading the manifest\nMeasured GelMA d1 (GelMA)\nsome warning\nMeasured GelMA d2 (GelMA, extra field)\n");
+    expect(readableLog("  [ALMA 1%] ALMA 1% d2\r\n")).toBe("Measured ALMA 1% d2 (ALMA 1%)\n");
+  });
+});
 
 describe("each stack's state", () => {
   it("while running: named in the log is measured, the next is measuring, the rest wait", () => {

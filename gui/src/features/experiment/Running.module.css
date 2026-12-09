@@ -6,11 +6,13 @@
   table-layout: fixed;
   font-variant-numeric: tabular-nums;
 }
+/* the stack column sized for a stack's name, not stretched across the screen; the
+   state takes what is left */
+.colStack {
+  width: 320px;
+}
 .colCondition {
   width: 200px;
-}
-.colState {
-  width: 240px;
 }
 .colTime {
   width: 88px;
@@ -47,11 +49,14 @@
 .active td:first-child {
   box-shadow: inset 2px 0 0 var(--accent);
 }
+/* block flex rows, each centred in its cell: every cell's text then sits on one
+   baseline whatever sits beside it (a thumbnail, a dot) */
 .stack,
 .cond,
 .state {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  line-height: var(--leading-md);
   gap: var(--space-2);
   min-width: 0;
 }
