@@ -92,6 +92,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A tool's caption under its chart: a sentence that must be read whole, so it wraps. */
+.caption.whole {
+  white-space: normal;
+}
 
 /* The toolbar is always there, a quiet row at the panel's foot (never over its title): every
    analysis of a result is one visible click. Its words are secondary ink, rising to ink
