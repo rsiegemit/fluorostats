@@ -37,7 +37,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: 52px;
+  height: 48px;
   padding: 0 var(--space-4);
   border-bottom: 1px solid var(--line-soft);
 }
@@ -80,9 +80,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 38px;
-  padding: 5px var(--space-2);
-  border-radius: var(--radius-md);
+  height: var(--control-lg);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
   color: var(--ink-2);
   cursor: default;
 }
@@ -90,19 +90,15 @@
   background: var(--raise);
   color: var(--ink);
 }
+/* a bare glyph, as in a native search list: no tile */
 .icon {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
+  width: 16px;
   color: var(--ink-2);
 }
 .optionOn .icon {
-  border-color: var(--line);
   color: var(--ink);
 }
 .text {
@@ -113,14 +109,18 @@
   min-width: 0;
 }
 .title {
-  flex: none;
-  max-width: 60%;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: var(--ink);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* where it is or when it ran, pushed to the right edge */
 .detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
   overflow: hidden;
   color: var(--ink-2);
   font-size: var(--text-sm);
@@ -129,8 +129,8 @@
 }
 .hit {
   background: none;
-  color: var(--accent);
-  font-weight: var(--weight-medium);
+  color: inherit;
+  font-weight: var(--weight-strong);
 }
 .keys {
   display: inline-flex;
