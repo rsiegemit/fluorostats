@@ -100,6 +100,22 @@ const METRICS: Record<string, MetricInfo> = {
     help: "Moran's I of coverage: above 0 is patchy, near 0 is random, below 0 is evenly spread.",
   },
   mean_cluster_area_um2: { label: "Mean cluster area", unit: "µm²", format: "number", help: "Average area of one cluster." },
+  // Object counts of the 3D and 2D runs (Count objects)
+  n_objects: count("Objects counted", "Separate objects (for example nuclei) in the signal, after touching ones were split when that was set."),
+  object_density_per_mm3: { label: "Objects per mm³", format: "number", help: "Objects counted per cubic millimetre of the stack." },
+  object_density_per_mm2: { label: "Objects per mm²", format: "number", help: "Objects counted per square millimetre of the image." },
+  "quant3d:median_eq_diameter_um": {
+    label: "Typical object diameter",
+    unit: "µm",
+    format: "number",
+    help: "Median diameter of a sphere with each object's volume.",
+  },
+  "quant2d:median_eq_diameter_um": {
+    label: "Typical object diameter",
+    unit: "µm",
+    format: "number",
+    help: "Median diameter of a circle with each object's area.",
+  },
 };
 
 /** "mean_cluster_area_px" → "Mean cluster area (px)": the words of a column the dictionary does not know. */

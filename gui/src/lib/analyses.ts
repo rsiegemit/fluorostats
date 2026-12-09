@@ -36,8 +36,6 @@ export interface AnalysisUi {
   manifestKeys?: readonly string[];
   /** A loaded manifest → the settings form's values (the inverse of `manifest`). */
   loadSettings?: (m: Settings) => Settings;
-  /** Manifest values the interface chooses but does not show (not the driver's defaults). */
-  manifestFixed?: Settings;
   /** The manifest's stacks take a role, so extra fields can be kept out of the means. */
   extras: boolean;
   /** The Methods sentences, from a run record (lib/methods.ts). */
@@ -47,13 +45,20 @@ export interface AnalysisUi {
 /** The domains segmentation settings, nested under `params` in DomainsIn and the manifest. */
 export const DOMAIN_PARAMS = ["enrich", "n_sigma", "min_signal_fraction", "min_diameter_um", "background_sigma_um", "split_min_distance_um"] as const;
 
-const isSet = (v: unknown) => (typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean" || (typeof v === "string" && v !== "");
+const isSet = (v: unknown) => (typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean" || (typeof v === "string" && v !== "") || Array.isArray(v);
 
 /** The named settings that have a value (unset ones are left to the server's defaults). */
 const pick = (s: Settings, names: readonly string[]): Settings => Object.fromEntries(names.filter((n) => isSet(s[n])).map((n) => [n, s[n]]));
 
 const domainsSettings = (s: Settings): Settings => ({ ...pick(s, ["channel", "surface"]), params: pick(s, DOMAIN_PARAMS) });
-const depthSettings = (s: Settings): Settings => pick(s, ["channel", "surface", "n_surface", "reducer"]);
+const DEPTH_KEYS = ["channel", "surface", "n_surface", "reducer", "auc_windows_um"];
+const depthSettings = (s: Settings): Settings => pick(s, DEPTH_KEYS);
+/** DepthIn calls the AUC windows `windows`. */
+const depthPreview = (s: Settings): Settings => {
+  const { auc_windows_um: windows, ...rest } = depthSettings(s);
+  return windows === undefined ? rest : { ...rest, windows };
+};
+const VIABILITY_SEG = ["method", "min_size", "threshold_scale", "opening"];
 
 /** A choice as the settings form names it, without its explanation: "Otsu (most stacks)" → "Otsu". */
 function choiceName(params: readonly Param[], name: string, value: unknown): string | null {
@@ -82,6 +87,9 @@ const present = (m: Settings, names: readonly string[]): Settings =>
 
 const QUANT3D_BODY = ["channel", "threshold", "threshold_scale", "min_size", "sigma", "bg_radius", "opening", "prune", "min_branch_length"];
 
+/** The per-file columns of a quant run with Count objects (report.OBJECT_METRICS). */
+const objectColumns = (dims: 2 | 3) => ["n_objects", `object_density_per_mm${dims}`, "median_eq_diameter_um"];
+
 const folderSummary = (metrics: readonly string[]): SummarySpec => ({ perSample: "per_file.csv", groupColumn: "condition", labelColumn: "file", metrics });
 
 export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
@@ -104,26 +112,25 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
   depth: {
     summary: { perSample: "auc_per_stack.csv", groupColumn: "group", labelColumn: "stack", metrics: ["auc_normalized", "lambda_um"], profiles: "group_depth_summary.csv" },
     readout: ["lambda_um", "auc_normalized"],
-    previewBody: depthSettings,
+    previewBody: depthPreview,
     manifest: depthSettings,
-    manifestKeys: ["channel", "surface", "n_surface", "reducer"],
-    loadSettings: (m) => present(m, ["channel", "surface", "n_surface", "reducer"]),
-    // three windows rather than the driver's one, so near-surface and whole-depth uptake both show
-    manifestFixed: { auc_windows_um: [[0, 100], [0, 200], "full"] },
+    manifestKeys: DEPTH_KEYS,
+    loadSettings: (m) => present(m, DEPTH_KEYS),
     extras: true,
     methods: depthSentences,
   },
   viability: {
     summary: { perSample: "viability_per_stack.csv", groupColumn: "group", labelColumn: "stack", metrics: ["viability_area", "live_cov_frac", "live_density_permm2"] },
     readout: [],
-    manifest: (s) => ({ ...pick(s, ["live_channel", "dead_channel"]), seg: pick(s, ["method", "min_size"]) }),
-    manifestKeys: ["live_channel", "dead_channel", "seg"],
-    loadSettings: (m) => ({ ...present(m, ["live_channel", "dead_channel"]), ...present(isObj(m.seg) ? m.seg : {}, ["method", "min_size"]) }),
+    manifest: (s) => ({ ...pick(s, ["live_channel", "dead_channel", "count_method"]), seg: pick(s, VIABILITY_SEG) }),
+    manifestKeys: ["live_channel", "dead_channel", "count_method", "seg"],
+    loadSettings: (m) => ({ ...present(m, ["live_channel", "dead_channel", "count_method"]), ...present(isObj(m.seg) ? m.seg : {}, VIABILITY_SEG) }),
     extras: false,
     methods: viabilitySentences,
   },
   quant3d: {
-    summary: folderSummary(["volume_fraction", "n_components", "largest_component_fraction", "total_length_um", "coverage_tile_cv"]),
+    // the object counts chart only for runs that counted objects (the columns are absent otherwise)
+    summary: folderSummary(["volume_fraction", "n_components", "largest_component_fraction", "total_length_um", "coverage_tile_cv", ...objectColumns(3)]),
     readout: ["volume_fraction", "n_components"],
     // The catalog's no_skeleton switch is already inverted: on means measure.
     previewBody: (s) => ({ ...pick(s, QUANT3D_BODY), ...(typeof s.no_skeleton === "boolean" && { measure_skeleton: s.no_skeleton }) }),
@@ -132,7 +139,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     methods: quantSentences(true),
   },
   quant2d: {
-    summary: folderSummary(["area_fraction", "n_components", "mean_cluster_area_um2", "coverage_tile_cv"]),
+    summary: folderSummary(["area_fraction", "n_components", "mean_cluster_area_um2", "coverage_tile_cv", ...objectColumns(2)]),
     readout: [],
     extras: false,
     methods: quantSentences(false),

@@ -32,7 +32,7 @@ from ..depth import parse_window, window_label, window_title
 from ..io import READ_ERRORS
 from ..manifest import depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
-from .catalog import click_defaults
+from .catalog import GUI_AUC_WINDOWS, click_defaults
 from .security import confine
 from .stacks import Axis, png, request_stack, take_plane
 
@@ -258,7 +258,7 @@ class DepthIn(BaseModel):
     surface: Literal["detect", "first_slice"] = _DEPTH["surface"]
     n_surface: int = Field(_DEPTH["n_surface"], ge=1)
     reducer: Literal["mean", "median"] = _DEPTH["reducer"]
-    windows: list[list[float] | str] = [[0, 100], [0, 200], "full"]
+    windows: list[list[float] | str] = GUI_AUC_WINDOWS  # the Experiment default
 
 
 class Window(BaseModel):

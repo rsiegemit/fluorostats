@@ -85,6 +85,16 @@ def test_density_zero_volume_is_nan_with_warning():
     assert np.isnan(out["branch_density_per_mm3"])
 
 
+def test_density_per_mm2_of_a_2d_image():
+    from fluorostats.metrics_3d import density_per_mm2
+
+    # 1000 x 500 px of 2 x 1 µm = 1 mm²; a (z, y, x) size uses its y and x
+    assert density_per_mm2(7, (1000, 500), (2.0, 1.0)) == pytest.approx(7.0)
+    assert density_per_mm2(7, (1000, 500), (9.0, 2.0, 1.0)) == pytest.approx(7.0)
+    with pytest.warns(RuntimeWarning, match=r"non-positive imaged area \(0.0 mm²\)"):
+        assert np.isnan(density_per_mm2(5, (0, 10), (1.0, 1.0)))
+
+
 def test_volume_metrics_treat_a_0_255_mask_as_binary():
     v = np.zeros((4, 10, 10), np.uint8)
     v[1, 2:5, 2:5] = 255

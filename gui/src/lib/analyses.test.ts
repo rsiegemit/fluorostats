@@ -28,12 +28,21 @@ describe("the analysis registry", () => {
 
   it("writes viability's segmentation settings under seg in its manifest", () => {
     expect(ANALYSES.viability.manifest!({ live_channel: 0, dead_channel: null, method: "li", min_size: 20 })).toEqual({ live_channel: 0, seg: { method: "li", min_size: 20 } });
+    expect(ANALYSES.viability.manifest!({ count_method: "all", method: "otsu", min_size: 32, threshold_scale: 1, opening: "ball" })).toEqual({
+      count_method: "all",
+      seg: { method: "otsu", min_size: 32, threshold_scale: 1, opening: "ball" },
+    });
   });
 
   it("loads each manifest analysis's settings back as the form names them", () => {
     expect(ANALYSES.domains.loadSettings!({ channel: 1, surface: "detect", params: { enrich: 1.5, smooth_sigma_um: 5 } })).toEqual({ channel: 1, surface: "detect", enrich: 1.5 });
-    expect(ANALYSES.depth.loadSettings!({ channel: 0, reducer: "median", auc_windows_um: [] })).toEqual({ channel: 0, reducer: "median" });
-    expect(ANALYSES.viability.loadSettings!({ dead_channel: 1, seg: { method: "li", opening: 2 } })).toEqual({ dead_channel: 1, method: "li" });
+    expect(ANALYSES.depth.loadSettings!({ channel: 0, reducer: "median", auc_windows_um: [[0, 384]], title: "x" })).toEqual({ channel: 0, reducer: "median", auc_windows_um: [[0, 384]] });
+    expect(ANALYSES.viability.loadSettings!({ dead_channel: 1, count_method: "cc", seg: { method: "li", opening: "disk", sigma: 2 } })).toEqual({
+      dead_channel: 1,
+      count_method: "cc",
+      method: "li",
+      opening: "disk",
+    });
   });
 
   it("describes a record of an analysis it does not know in one sentence", () => {

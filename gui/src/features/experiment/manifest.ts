@@ -57,7 +57,6 @@ export function buildManifest({ kind, analysis, draft, settings, title, colors, 
   const keep = Object.fromEntries(Object.entries(extras).filter(([k]) => k !== "groups" && k !== "title" && !fromSettings.includes(k)));
   return {
     title,
-    ...ANALYSES[kind].manifestFixed,
     ...keep,
     ...settingsPart(kind, settings, extras),
     groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, colors[c.color % colors.length] ?? "#a2abb5")),

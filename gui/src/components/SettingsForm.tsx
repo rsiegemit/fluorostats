@@ -1,7 +1,26 @@
 import { useState } from "react";
 import type { ChannelInfo, Param } from "@/api/types";
+import { formatWindows, parseWindows } from "@/lib/windows";
 import { Field, Select, Slider, Switch } from "./Form";
 import s from "./SettingsForm.module.css";
+
+/** Depth windows typed as "0-100, 0-200, full"; the text is kept while it reads as the value. */
+function WindowsInput({ id, value, onChange }: { id: string; value: unknown; onChange: (v: unknown) => void }) {
+  const [text, setText] = useState(() => formatWindows(value));
+  const shown = JSON.stringify(parseWindows(text)) === JSON.stringify(value) ? text : formatWindows(value);
+  return (
+    <input
+      id={id}
+      className={s.text}
+      value={shown}
+      spellCheck={false}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(parseWindows(e.target.value));
+      }}
+    />
+  );
+}
 
 export type SettingValues = Record<string, unknown>;
 
@@ -98,8 +117,12 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
     );
   }
   return (
-    <Field label={p.label} help={p.help} htmlFor={id}>
-      <input id={id} className={s.text} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />
+    <Field label={p.label} help={p.help} inline={p.kind !== "windows"} htmlFor={id}>
+      {p.kind === "windows" ? (
+        <WindowsInput id={id} value={value} onChange={onChange} />
+      ) : (
+        <input id={id} className={s.text} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />
+      )}
     </Field>
   );
 }

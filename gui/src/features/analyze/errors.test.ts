@@ -23,4 +23,9 @@ describe("preview errors", () => {
     expect(t.message).toBe("Gel surface “Detect automatically” supports only Slice average “mean”.");
     expect(t.fix).toMatch(/Change the settings/);
   });
+
+  it("says a depth-range problem in words", () => {
+    const t = previewErrorText(new ApiError(422, "AUC window [100, 50] must be [z0, z1] with 0 <= z0 < z1 (µm)"), PARAMS);
+    expect(t.message).toBe("The depth range 100–50 µm must start at 0 or deeper and end deeper than it starts.");
+  });
 });

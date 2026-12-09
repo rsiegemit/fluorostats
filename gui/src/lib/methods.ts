@@ -137,9 +137,17 @@ const viabilitySentences: SentenceFn = (r, m, analysis) => {
   const method = str(seg.method);
   const minSize = asFinite(seg.min_size);
   const count = str(m.count_method);
+  const scale = asFinite(seg.threshold_scale);
+  const opening = str(seg.opening);
+  const segmented = [
+    method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
+    scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
+    opening && opening !== "none" ? `, cleaned by morphological opening (${inProse(choiceWord(analysis, "opening", opening))})` : "",
+    minSize !== null ? `, removing objects below ${minSize} pixels` : "",
+  ].join("");
   return [
     `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis${live !== null && dead !== null ? ` (live channel ${live}, dead channel ${dead})` : ""}.`,
-    `Each channel was maximum-projected over depth and segmented${method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : ""}${minSize !== null ? `, removing objects below ${minSize} pixels` : ""}, giving live and dead coverage and area-based viability; cells were counted on the projections${count ? ` (counting method: ${count})` : ""} and expressed per mm² using each stack's pixel calibration.`,
+    `Each channel was maximum-projected over depth and segmented${segmented}, giving live and dead coverage and area-based viability; cells were counted on the projections${count ? ` (counting method: ${inProse(choiceWord(analysis, "count_method", count))})` : ""} and expressed per mm² using each stack's pixel calibration.`,
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures"),
   ];
@@ -163,6 +171,15 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
   return `${is3d ? "Stacks" : "Images"} were smoothed${steps.join("")}.`;
 }
 
+/** The object count of a folder run (Count objects; a split distance implies it), or "". */
+function objectSentence(m: Obj, is3d: boolean): string {
+  const split = asFinite(m.split_min_distance_um) ?? 0;
+  if (m.count_objects !== true && split <= 0) return "";
+  const how = split > 0 ? `, touching objects first split by a distance-transform watershed (split distance ${split} µm)` : "";
+  const per = is3d ? "mm³ and their median equivalent-sphere diameter" : "mm² and their median equivalent-circle diameter";
+  return `Objects were counted as connected regions of the segmented signal${how}, and reported as their number, density per ${per}.`;
+}
+
 /** quant3d and quant2d: one folder of images, conditions from the folders. */
 function quantSentences(is3d: boolean): SentenceFn {
   return (r, m, analysis) => {
@@ -176,6 +193,7 @@ function quantSentences(is3d: boolean): SentenceFn {
       is3d
         ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity were measured per stack.`
         : "Area fraction, cluster size and coverage uniformity were measured per image.",
+      objectSentence(m, is3d),
       "Values are reported per file and summarised per condition.",
     ];
   };

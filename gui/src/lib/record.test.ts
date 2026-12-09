@@ -264,12 +264,34 @@ describe("methodsParagraph", () => {
       resolved: { live_channel: 0, dead_channel: 1, seg: { method: "otsu", min_size: 32 }, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] },
       _environment: env,
     };
-    expect(methodsParagraph(viability)).toMatch(/live channel 0, dead channel 1.*otsu thresholding, removing objects below 32 pixels/);
+    expect(methodsParagraph(viability)).toMatch(/live channel 0, dead channel 1.*otsu thresholding, removing objects below 32 pixels.*\(counting method: all\)/);
+    const catalog = [
+      {
+        id: "viability",
+        params: [
+          { name: "count_method", choice_labels: { cc: "Separate objects" } },
+          { name: "opening", choice_labels: { disk: "Per slice" } },
+        ],
+        tested_metrics: [],
+      },
+    ] as unknown as Analysis[];
+    const tuned = { ...viability, resolved: { ...viability.resolved, seg: { method: "otsu", threshold_scale: 0.8, opening: "disk" }, count_method: "cc" } };
+    expect(methodsParagraph(tuned, catalog)).toContain("otsu thresholding scaled by 0.8, cleaned by morphological opening (per slice), giving");
+    expect(methodsParagraph(tuned, catalog)).toContain("(counting method: separate objects)");
     const q = methodsParagraph(quant3d);
     expect(q).toContain("on 2 z-stacks, grouped into conditions by their parent folder");
     expect(q).toContain("Gaussian σ = 1 px in-plane");
     expect(q).not.toContain("background-subtracted");
     expect(q).toContain("skeleton length and branching");
+    expect(q).not.toContain("Objects were counted");
+  });
+
+  it("states an object count, and its split, when the run counted objects", () => {
+    const counted = methodsParagraph({ ...quant3d, count_objects: true, split_min_distance_um: 0 });
+    expect(counted).toContain("Objects were counted as connected regions of the segmented signal, and reported as their number, density per mm³ and their median equivalent-sphere diameter.");
+    const split = methodsParagraph({ ...quant3d, tool: "quant2d", count_objects: false, split_min_distance_um: 4 });
+    expect(split).toContain("touching objects first split by a distance-transform watershed (split distance 4 µm)");
+    expect(split).toContain("density per mm² and their median equivalent-circle diameter");
   });
 
   it("names the tested metrics from the catalog in the metric dictionary's words", () => {
