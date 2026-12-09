@@ -12,7 +12,7 @@ describe("a stack that may be an extra field", () => {
     const mark = screen.getByRole("button", { name: "dextran 1_2: second field of dextran 1?" });
     await userEvent.click(mark);
     const panel = screen.getByRole("dialog", { name: "Is dextran 1_2 an extra field?" });
-    expect(panel).toHaveTextContent("Dextran 1_2: second field of dextran 1?");
+    expect(panel).toHaveTextContent("dextran 1_2: second field of dextran 1?");
     await userEvent.click(screen.getByRole("button", { name: "Mark extra field" }));
     expect(onMark).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -22,7 +22,7 @@ describe("a stack that may be an extra field", () => {
   });
 
   it("is counted in one line under its condition", () => {
-    expect(extrasLine(1)).toBe("One possible extra field, marked on its tile.");
-    expect(extrasLine(2)).toBe("2 possible extra fields, marked on their tiles.");
+    expect(extrasLine(1)).toBe("One possible extra field");
+    expect(extrasLine(2)).toBe("2 possible extra fields");
   });
 });

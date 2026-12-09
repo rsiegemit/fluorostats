@@ -76,7 +76,7 @@ function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlan
 }
 
 /** One line for the stacks that may be extra fields; each tile carries its own question. */
-export const extrasLine = (n: number) => (n === 1 ? "One possible extra field, marked on its tile." : `${n} possible extra fields, marked on their tiles.`);
+export const extrasLine = (n: number) => (n === 1 ? "One possible extra field" : `${n} possible extra fields`);
 
 /** The condition's colour: a dot, or (when the analysis draws conditions in their colours) a choice of the series. */
 function ColorDot({ condition: c, dispatch, colorable }: { condition: Condition; dispatch: (a: Action) => void; colorable: boolean }) {
