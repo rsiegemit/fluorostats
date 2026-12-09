@@ -1,13 +1,14 @@
 import { useTable } from "@/api/hooks";
 import { Skeleton } from "@/components";
 import { ContrastsTable } from "./ContrastsTable";
+import { EffectChart } from "./EffectChart";
 import { FitSection, ProfilesSection } from "./DepthSections";
 import { PartitionSection, SizesSection } from "./DomainsSections";
 import { GroupSummarySection } from "./GroupSummarySection";
 import { SampleScatter } from "./SampleCharts";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
 import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
-import { fileNamed, parseContrasts } from "./summaryModel";
+import { fileNamed, parseContrasts, type Contrast, type MetricSpec } from "./summaryModel";
 import { FigureSheet } from "./board/FigureSheet";
 import { ResultPanel } from "./board/ResultPanel";
 import type { Board } from "./board/useBoard";
@@ -54,7 +55,17 @@ function noTestsText(nGroups: number): string {
   return "No test could be run: each condition needs at least two samples with a value.";
 }
 
-/** Every test the run made, in one table: the one home for its contrasts. */
+/** Every test charted (Cliff's δ per measure and pair), then listed. */
+function EveryTestBody({ tests, metrics }: { tests: Contrast[]; metrics: MetricSpec[] }) {
+  return (
+    <>
+      <EffectChart tests={tests} metrics={metrics} />
+      <ContrastsTable tests={tests} metrics={metrics} />
+    </>
+  );
+}
+
+/** Every test the run made, charted and in one table: the one home for its contrasts. */
 function EveryTest({ board }: { board: Board }) {
   const file = fileNamed(board.run.files, board.spec.comparisons);
   const contrasts = useTable(file?.path ?? null);
@@ -74,7 +85,7 @@ function EveryTest({ board }: { board: Board }) {
       ) : board.tests.length === 0 ? (
         <p className={s.lede}>{noTestsText(nGroups)}</p>
       ) : (
-        <ContrastsTable tests={parseContrasts(contrasts.data)} metrics={board.all} />
+        <EveryTestBody tests={parseContrasts(contrasts.data)} metrics={board.all} />
       )}
     </section>
   );
