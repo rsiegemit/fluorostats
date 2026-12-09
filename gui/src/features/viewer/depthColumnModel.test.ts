@@ -1,4 +1,4 @@
-import { countsPath, depthTicks, planeAt, planeFraction } from "./depthColumnModel";
+import { countsPath, depthTicks, peakPlane, planeAt, planeFraction } from "./depthColumnModel";
 
 describe("depthTicks", () => {
   it("puts a few round ticks from the top down to the stack's depth", () => {
@@ -28,5 +28,13 @@ describe("countsPath", () => {
   it("draws nothing when nothing was found", () => {
     expect(countsPath([0, 0], 100, 10)).toBeNull();
     expect(countsPath([], 100, 10)).toBeNull();
+  });
+});
+
+describe("peakPlane", () => {
+  it("is the plane with the most found, the first of a tie, or none when nothing was found", () => {
+    expect(peakPlane([0, 2, 5, 5, 1])).toBe(2);
+    expect(peakPlane([0, 0])).toBeNull();
+    expect(peakPlane([])).toBeNull();
   });
 });

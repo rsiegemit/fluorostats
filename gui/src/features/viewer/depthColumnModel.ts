@@ -27,3 +27,9 @@ export function countsPath(counts: readonly number[], width: number, height: num
   const pts = counts.map((c, i) => `${((c / most) * width).toFixed(2)},${(planeFraction(i, counts.length) * height).toFixed(2)}`);
   return `M0,0 L${pts.join(" L")} L0,${height} Z`;
 }
+
+/** The plane where the most was found (the first of a tie), or null when nothing was found. */
+export function peakPlane(counts: readonly number[]): number | null {
+  const most = Math.max(0, ...counts);
+  return most > 0 ? counts.indexOf(most) : null;
+}

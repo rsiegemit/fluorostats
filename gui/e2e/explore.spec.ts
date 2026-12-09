@@ -103,6 +103,14 @@ test("Q, W and E choose the view, and the tools name their keys", async ({ page 
   const tip = page.getByRole("tooltip");
   await expect(tip).toContainText("Fit to window");
   await expect(tip.locator("kbd")).toHaveText("F");
+
+  // The tools keep their places from one view to the next.
+  await page.mouse.move(0, 0);
+  const display = viewer(page).getByRole("button", { name: "Display" });
+  const x = (await display.boundingBox())!.x;
+  await page.locator("body").press("w");
+  await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
+  expect((await display.boundingBox())!.x).toBe(x);
 });
 
 test("Display shows the stack's facts, its channel and the contrast controls", async ({ page }) => {

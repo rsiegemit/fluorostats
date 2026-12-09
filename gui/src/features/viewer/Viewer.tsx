@@ -17,7 +17,7 @@ import { useElementSize } from "./useElementSize";
 import { useFittedView } from "./useFittedView";
 import { usePanePngSave } from "./usePanePngSave";
 import { useStackThumbnail } from "./useStackThumbnail";
-import { useOpenDefaults, useViewMode } from "./useStackState";
+import { useOpenDefaults, usePeakSlice, useViewMode } from "./useStackState";
 import { useChannelShortcuts } from "./useChannelShortcuts";
 import { useViewerKeys } from "./useViewerKeys";
 import s from "./Viewer.module.css";
@@ -57,6 +57,7 @@ function StackView({ meta }: { meta: StackMeta }) {
   const [mip, setMip] = useState(false);
 
   useOpenDefaults(meta);
+  usePeakSlice(meta);
   useStackThumbnail(meta);
 
   const layout = useMemo(() => (ortho ? orthoLayout(meta.shape, meta.voxel_size_um) : sliceLayout(meta.shape, meta.voxel_size_um, axis)), [ortho, axis, meta]);

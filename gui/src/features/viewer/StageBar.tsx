@@ -94,6 +94,10 @@ function moreItems(p: StageBarProps, onExport: (command: Export) => void, compar
   return [...plane, ...view, ...(compare ? [compare] : []), ...exports];
 }
 
+/** Why Outlines is off, or what it does. */
+const outlinesTip = (preview: boolean, projection: boolean) =>
+  !preview ? "Outlines appear once a preview has run" : projection ? "Outlines show on single planes only" : "Outline what the analysis found";
+
 /** Over the image: the stack's name and place on the left, the view's tools on the right. */
 export function StageBar(p: StageBarProps) {
   const overlay = useApp((st) => st.overlay);
@@ -126,13 +130,12 @@ export function StageBar(p: StageBarProps) {
             ]}
           />
         )}
-        {overlay && (
-          <Tooltip content={p.mip && p.mode !== "3d" ? "Outlines show on single planes only" : "Outline what the analysis found"} shortcut="outlines">
-            <Switch label="Outlines" showLabel checked={overlay.visible} disabled={p.mip && p.mode !== "3d"} onChange={p.onOutlines} />
-          </Tooltip>
-        )}
+        {/* Outlines and Fit keep their places whether or not they apply, so nothing moves */}
+        <Tooltip content={outlinesTip(!!overlay, p.mip && p.mode !== "3d")} shortcut="outlines">
+          <Switch label="Outlines" showLabel checked={!!overlay?.visible} disabled={!overlay || (p.mip && p.mode !== "3d")} onChange={p.onOutlines} />
+        </Tooltip>
         <DisplayButton meta={p.meta} />
-        {p.mode !== "3d" && <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" icon={<Maximize {...ICON} />} onClick={p.onFit} />}
+        <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" icon={<Maximize {...ICON} />} disabled={p.mode === "3d"} onClick={p.onFit} />
         <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON} />} items={moreItems(p, setExporting, compare)} />
       </div>
     </div>

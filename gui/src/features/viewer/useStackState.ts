@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { Axis, StackMeta } from "@/api/types";
 import { defaultChannels, useApp, type ViewMode } from "@/app/store";
+import { peakPlane } from "./depthColumnModel";
 
 /** The view mode and plane, with a single-plane (flat) stack pinned to the XY slice view. */
 export function useViewMode(flat: boolean) {
@@ -25,4 +26,19 @@ export function useOpenDefaults(meta: StackMeta) {
     setIndex("y", Math.floor(y / 2));
     setIndex("x", Math.floor(x / 2));
   }, [meta, nc, setChannels, setIndex]);
+}
+
+/** Once a stack's first preview lands, show the plane where it found the most structures
+    (the middle plane until then), unless the user has moved off the middle since. */
+export function usePeakSlice(meta: StackMeta) {
+  const perSlice = useApp((st) => st.overlay?.perSlice ?? null);
+  const setIndex = useApp((st) => st.setIndex);
+  const settled = useRef<string | null>(null);
+  useEffect(() => {
+    const nz = meta.shape[1];
+    if (settled.current === meta.path || !perSlice || perSlice.length !== nz) return;
+    settled.current = meta.path;
+    const peak = peakPlane(perSlice);
+    if (peak !== null && useApp.getState().index.z === Math.floor(nz / 2)) setIndex("z", peak);
+  }, [meta, perSlice, setIndex]);
 }
