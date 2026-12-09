@@ -7,9 +7,10 @@ import { useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { formatTick, jitter, tickDecimals, withUnit, type MetricSpec, type StripGroup } from "./summaryModel";
 import s from "./charts.module.css";
+import { frame } from "./chartMargins";
 
 const H = 216;
-const M = { top: 12, right: 12, bottom: 44, left: 56 };
+const M = frame(56);
 /** Dot radius (px). */
 const R = 4.5;
 

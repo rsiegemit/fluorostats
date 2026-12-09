@@ -14,6 +14,9 @@ import type { Board } from "./useBoard";
 
 export type PlanState = { status: "running"; job: Job | null } | { status: "failed"; message: string } | { status: "ready"; points: CurvePoint[] };
 
+/** How often Plan asks after its simulation while it runs. */
+const JOB_POLL_MS = 600;
+
 /** The measures of the run that have a test with a p, as per-sample columns. */
 export const testedColumns = (board: Pick<Board, "tests" | "table">): string[] =>
   [...new Set(board.tests.filter((t) => t.p !== null).map((t) => (t.window ? `${t.metric}_${t.window}` : t.metric)))].filter((c) => board.table.columns.includes(c));
@@ -92,7 +95,7 @@ export function usePowerPlan(board: Board, metric: MetricSpec, pair: Pair | null
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const id = key ? jobs[key] : undefined;
-  const job = useQuery({ queryKey: ["job", id], queryFn: () => api.job(id!), enabled: !!id, refetchInterval: (q) => (q.state.data && !isActive(q.state.data.status) ? false : 600) });
+  const job = useQuery({ queryKey: ["job", id], queryFn: () => api.job(id!), enabled: !!id, refetchInterval: (q) => (q.state.data && !isActive(q.state.data.status) ? false : JOB_POLL_MS) });
   const done = job.data?.status === "succeeded";
   const run = useRun(done ? job.data!.output_dir : null);
   const curveFile = run.data && curveName ? fileNamed(run.data.files, curveName) : null;
