@@ -28,7 +28,7 @@ reported in cells/mm^2 using the stack's own pixel calibration, so 800^2 and
 
 Usage::
 
-    fluorostats viability manifest.json [--output DIR]
+    fluorostats viability manifest.json [--output DIR] [--workers N]
     # or
     from fluorostats import viability_batch
     viability_batch.run(Path("manifest.json"))
@@ -110,7 +110,7 @@ from .manifest import (
     resolve_paths,
     unknown_keys,
 )
-from . import report
+from . import parallel, report
 from . import segment
 from . import viability as viab
 
@@ -268,9 +268,16 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     return row
 
 
-def run(manifest_path: Path, output_override: str | None = None, overwrite: bool = False) -> Path:
+def run(
+    manifest_path: Path,
+    output_override: str | None = None,
+    overwrite: bool = False,
+    workers: int | str = 1,
+) -> Path:
     """Analyse every stack in a manifest; write per-stack, group-summary and contrast
     CSVs, then ``run_config.json`` (last, replacing the "incomplete" marker).
+    ``workers`` stacks are analysed at once (`parallel.resolve_workers`: a count or
+    ``"auto"``); the tables are the same whatever it is.
 
     The output folder must be empty of its outputs or hold an earlier viability
     run's (`report.claim_output_dir`); ``overwrite`` replaces another run's files
@@ -283,13 +290,15 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
     report.claim_output_dir(out, "viability", [out / n for n in _OUTPUTS], overwrite)
     cfg = {k: m[k] for k in ("live_channel", "dead_channel", "seg", "count_method")}
 
-    rows: list[dict] = []
-    for grp in m["groups"]:
-        gname = grp["name"]
-        for st in grp["stacks"]:
-            report.print_stack_line(gname, st["label"])
-            r = analyse_stack(Path(st["path"]), cfg)
-            rows.append({"group": gname, "stack": st["label"], **r})
+    jobs = [(grp["name"], st) for grp in m["groups"] for st in grp["stacks"]]
+    n_workers = parallel.resolve_workers(workers, [st["path"] for _, st in jobs])
+    results = parallel.map_stacks(
+        analyse_stack,
+        [(Path(st["path"]), cfg) for _, st in jobs],
+        n_workers,
+        lambda i: report.print_stack_line(jobs[i][0], jobs[i][1]["label"]),
+    )
+    rows = [{"group": g, "stack": st["label"], **r} for (g, st), r in zip(jobs, results)]
     report.mark_output_dir(out, "viability")  # only now: a failed run leaves no new folder
 
     # per-stack CSV (load_manifest guarantees every group has stacks)
@@ -310,7 +319,7 @@ def run(manifest_path: Path, output_override: str | None = None, overwrite: bool
     count_seg = m["seg"].get("method", viab.DEFAULT_SEG_METHOD)  # counts use seg.method too
     report.write_run_config(
         out,
-        {"manifest": Path(manifest_path), "count_seg_method": count_seg},
+        {"manifest": Path(manifest_path), "count_seg_method": count_seg, "workers": n_workers},
         nested={"resolved": m, "mip_columns": MIP_COLUMNS, "files_read": _files_read(m, out)},
         tool="viability",
     )

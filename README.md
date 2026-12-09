@@ -116,6 +116,14 @@ fluorostats quant2d --input ./endothelial_images/ --output ./results_2d/
 fluorostats depth ./my_experiment/manifest.json
 ```
 
+Every analysis command (`quant3d`, `quant2d`, `depth`, `viability`, `domains`) takes these
+options:
+
+| Option | What it does |
+|---|---|
+| `--workers N` | Stacks analysed at once, each in its own process. Default `auto`: the smallest of the CPU count, the number of stacks and a memory cap (half the computer's physical memory divided by 56 × the largest stack's size on disk, the measured peak memory of analysing one stack; 1 where the memory size is unknown). `--workers 1` analyses them one after another. Results are identical whatever it is; the count used is recorded in `run_config.json` as `workers` |
+| `--overwrite` | Replace files in the output folder that another tool or the user wrote (default: refuse) |
+
 ### Review Results
 
 Start with the `overlays/` folder — each image gets a QC overlay (grayscale intensity + magenta segmentation mask) for immediate visual verification.
