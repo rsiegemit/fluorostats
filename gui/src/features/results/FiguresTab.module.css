@@ -42,36 +42,34 @@
   gap: var(--space-2);
   min-width: 0;
 }
+/* Each figure is a print on its own paper mat (the figure palette's paper), no box round it:
+   the mat and the figure are toned down together on the dark page, so a sheet reads as paper,
+   not as a grey canvas in a card; full brightness under the pointer and in the large view.
+   The files themselves are untouched. */
 .thumb {
   display: grid;
   place-items: center;
   width: 100%;
-  padding: var(--space-2);
+  padding: var(--space-3);
   overflow: hidden;
-  border: 1px solid var(--line-soft);
+  border: 0;
   border-radius: var(--radius-xs);
-  background: var(--sunk);
-  color: var(--ink-2);
+  background: var(--fig-paper);
+  color: var(--fig-muted);
   text-decoration: none;
   cursor: zoom-in;
-  transition: border-color var(--dur-fast) var(--ease-out);
+  filter: brightness(0.82);
+  transition: filter var(--dur-fast) var(--ease-out);
 }
-.thumb:hover {
-  border-color: var(--line);
+.thumb:hover,
+.thumb:focus-visible {
+  filter: none;
 }
-/* a white matplotlib sheet is toned down on the dark page, full brightness under the
-   pointer and in the large view; the files themselves are untouched */
 .thumb img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: brightness(0.82);
-  transition: filter var(--dur-fast) var(--ease-out);
-}
-.thumb:hover img,
-.thumb:focus-visible img {
-  filter: none;
 }
 .broken {
   display: grid;

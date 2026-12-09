@@ -1,13 +1,13 @@
+import { useAnalyses, useCommandOutputs } from "@/api/hooks";
 import type { AnalysisId, Run, Table } from "@/api/types";
 import { tableTool } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
 import { EmptyState } from "@/components";
-import { fmtNumber } from "@/lib/format";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { ScatterChart, type ReferenceLine } from "./ScatterChart";
-import { agreementRows, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, scoreRows, type Agreement } from "./methodsModel";
+import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, scoreRows, signed, type Agreement } from "./methodsModel";
 import { fileNamed } from "./summaryModel";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
@@ -20,12 +20,16 @@ const IntervalKey = ({ value }: { value: string }) => (
   </ul>
 );
 
+// The agreement charts' axes, short enough to fit beside the plot; the help above each names the methods in full.
+const AXIS_DIFFERENCE = "Difference (1st − 2nd)";
+const AXIS_MEAN = "Mean of the two methods";
+
 /** The bias and limits of agreement of every row together, as lines across the Bland-Altman plot. */
 function limitLines(all: Agreement | undefined): ReferenceLine[] {
   if (!all || all.bias.value === null) return [];
-  const lines: ReferenceLine[] = [{ y: all.bias.value, label: `bias ${fmtNumber(all.bias.value)}` }];
-  if (all.lower.value !== null) lines.push({ y: all.lower.value, label: `−1.96 SD ${fmtNumber(all.lower.value)}`, dashed: true });
-  if (all.upper.value !== null) lines.push({ y: all.upper.value, label: `+1.96 SD ${fmtNumber(all.upper.value)}`, dashed: true });
+  const lines: ReferenceLine[] = [{ y: all.bias.value, label: `bias ${signed(all.bias.value)}` }];
+  if (all.lower.value !== null) lines.push({ y: all.lower.value, label: `−1.96 SD ${signed(all.lower.value)}`, dashed: true });
+  if (all.upper.value !== null) lines.push({ y: all.upper.value, label: `+1.96 SD ${signed(all.upper.value)}`, dashed: true });
   return lines;
 }
 
@@ -62,13 +66,12 @@ function AgreementTable({ rows }: { rows: Agreement[] }) {
 }
 
 /** Each subset's bias, its limits of agreement as the whisker: where the groups differ in how the methods compare. */
-function BiasChart({ rows, summary }: { rows: Agreement[]; summary: Table }) {
+function BiasChart({ rows, summary, names: [a, b] }: { rows: Agreement[]; summary: Table; names: string[] }) {
   const dots = biasRows(rows);
   const title = "Bias and limits of agreement, by group";
-  const [a, b] = [rows[0]?.a ?? "a", rows[0]?.b ?? "b"];
   return (
-    <ChartFrame title={title} help={`The mean difference (${a} − ${b}) of each group of samples; the line through it spans its 95% limits of agreement.`} data={tableData(summary)}>
-      <DotChart rows={dots} axis={{ title: `${a} − ${b}`, format: "number", reference: 0 }} ariaLabel={`${title}. ${dots.map((d) => `${d.label}: ${d.note}`).join("; ")}`} />
+    <ChartFrame title={title} help={`The mean difference between the 1st method (${a}) and the 2nd (${b}) in each group of samples; the line through it spans its 95% limits of agreement.`} data={tableData(summary)}>
+      <DotChart rows={dots} axis={{ title: AXIS_DIFFERENCE, format: "number", reference: 0 }} ariaLabel={`${title}. ${dots.map((d) => `${d.label}: ${d.note}`).join("; ")}`} />
     </ChartFrame>
   );
 }
@@ -88,21 +91,23 @@ function AgreementCharts({ summary, points, tool }: { summary: Table; points: Ta
   const rows = agreementRows(summary);
   const all = rows[0];
   // each method by its measure's name in the analysis the table came from, not its column's
-  const [a, b] = [all?.a ?? "a", all?.b ?? "b"].map((c) => metricInfo(c, tool).label);
+  const [a, b] = [metricInfo(all?.a ?? "a", tool).label, metricInfo(all?.b ?? "b", tool).label] as const;
   return (
     <>
+      <p className={st.verdict}>{agreementVerdict(all, a, b)}</p>
+      <p className={st.lede}>Bland–Altman bias and 95% limits of agreement, Lin's concordance correlation and the intraclass correlation, each with its 95% confidence interval.</p>
       {points && (
         <ScatterChart
           title="Bland-Altman plot"
-          help={`Each sample's difference (${a} − ${b}) against the mean of the two; the lines are the bias and the 95% limits of agreement of every sample together.`}
+          help={`Each sample's difference between the 1st method (${a}) and the 2nd (${b}), against the mean of the two; the lines are the bias and the 95% limits of agreement of every sample together.`}
           groups={blandAltmanGroups(points)}
-          x={{ label: `Mean of ${a} and ${b}`, format: "number" }}
-          y={{ label: `${a} − ${b}`, format: "number" }}
+          x={{ label: AXIS_MEAN, format: "number" }}
+          y={{ label: AXIS_DIFFERENCE, format: "number" }}
           references={limitLines(all)}
         />
       )}
       <AgreementTable rows={rows} />
-      {rows.length > 1 && <BiasChart rows={rows} summary={summary} />}
+      {rows.length > 1 && <BiasChart rows={rows} summary={summary} names={[a, b]} />}
       <CorrelationChart rows={rows} summary={summary} />
       {(["ccc", "icc"] as const).map((which) => {
         const title = which === "ccc" ? "Concordance (Lin's CCC)" : "Intraclass correlation, ICC(A,1)";
@@ -119,15 +124,15 @@ function AgreementCharts({ summary, points, tool }: { summary: Table; points: Ta
 
 /** The Summary of an agreement run: the Bland-Altman plot, the numbers, and CCC and ICC as charts. */
 export function AgreementSummary({ run }: { run: Run }) {
-  const tool = tableTool(run.config);
-  const summary = fileNamed(run.files, "agreement.csv");
-  const points = fileNamed(run.files, "agreement_points.csv");
-  if (!summary) return <EmptyState title="No agreement table here">This run wrote no agreement.csv.</EmptyState>;
+  const tool = tableTool(run.config, useAnalyses().data);
+  const [summaryName, pointsName] = useCommandOutputs("agreement");
+  const summary = summaryName ? fileNamed(run.files, summaryName) : null;
+  const points = pointsName ? fileNamed(run.files, pointsName) : null;
+  if (!summary) return <EmptyState title="No agreement table here">This run wrote no agreement table.</EmptyState>;
   return (
     <div className={st.page}>
       <section className={st.section} aria-label="Agreement of two methods">
         <h2 className={st.h2}>Agreement of two methods</h2>
-        <p className={st.lede}>Bland-Altman bias and 95% limits of agreement, Lin's concordance correlation and the intraclass correlation, each with its 95% confidence interval.</p>
         <WithTable file={summary}>{(t) => (points ? <WithTable file={points}>{(p) => <AgreementCharts summary={t} points={p} tool={tool} />}</WithTable> : <AgreementCharts summary={t} points={null} tool={tool} />)}</WithTable>
       </section>
     </div>
@@ -159,9 +164,10 @@ function ApChart({ table }: { table: Table }) {
 
 /** The Summary of a validate run: its scores and the average precision at each overlap. */
 export function ValidateSummary({ run }: { run: Run }) {
-  const scores = fileNamed(run.files, "validation.csv");
-  const ap = fileNamed(run.files, "validation_ap.csv");
-  if (!scores) return <EmptyState title="No scores here">This run wrote no validation.csv.</EmptyState>;
+  const [scoresName, apName] = useCommandOutputs("validate");
+  const scores = scoresName ? fileNamed(run.files, scoresName) : null;
+  const ap = apName ? fileNamed(run.files, apName) : null;
+  if (!scores) return <EmptyState title="No scores here">This run wrote no table of scores.</EmptyState>;
   return (
     <div className={st.page}>
       <section className={st.section} aria-label="Segmentation against the ground truth">

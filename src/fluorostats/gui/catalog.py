@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment
 from .. import viability as viab
 from .. import viability_batch
-from ..cli import QUANT3D_TESTED
+from ..cli import QUANT3D_TESTED, QUANT_OUTPUTS
 from ..cli import cli as _cli
 from ..manifest import DEPTH_FIELDS, DEPTH_GROUP_FIELDS, SURFACE_MODES
 from ..report import METRICS_2D
@@ -45,6 +45,8 @@ class Analysis(BaseModel):
     tested_metrics: list[str] = []  # the per-stack metrics the run compares between conditions
     manifest_fields: list[str] = []  # the top-level keys its batch manifest accepts
     group_fields: list[str] = []  # the keys each manifest group accepts
+    # the tables a run writes, by what each holds ("per_sample", "comparisons", ...)
+    outputs: dict[str, str] = {}
 
 
 CONDITION_LABELS = {
@@ -351,6 +353,7 @@ def _domains_analysis() -> Analysis:
         tested_metrics=list(domains_batch.CONTRAST_METRICS),
         manifest_fields=list(domains_batch.FIELDS),
         group_fields=list(domains_batch.GROUP_FIELDS),
+        outputs=domains_batch.OUTPUT_FILES,
     )
 
 
@@ -469,6 +472,7 @@ def _depth_analysis() -> Analysis:
         tested_metrics=list(depth_contrasts.CONTRAST_METRICS),
         manifest_fields=list(DEPTH_FIELDS),
         group_fields=list(DEPTH_GROUP_FIELDS),
+        outputs=depth_batch.OUTPUT_FILES,
     )
 
 
@@ -599,6 +603,7 @@ def _viability_analysis() -> Analysis:
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
         manifest_fields=list(viability_batch.FIELDS),
         group_fields=list(viability_batch.GROUP_FIELDS),
+        outputs=viability_batch.OUTPUT_FILES,
     )
 
 
@@ -617,6 +622,7 @@ def catalog() -> list[Analysis]:
             params=click_params(_cli.commands["quant3d"], QUANT_TEXT),
             previewable=True,
             tested_metrics=list(QUANT3D_TESTED),
+            outputs=QUANT_OUTPUTS,
         ),
         Analysis(
             id="quant2d",
@@ -627,6 +633,7 @@ def catalog() -> list[Analysis]:
             params=click_params(_cli.commands["quant2d"], QUANT_TEXT),
             previewable=True,
             tested_metrics=list(METRICS_2D),
+            outputs=QUANT_OUTPUTS,
         ),
     ]
 

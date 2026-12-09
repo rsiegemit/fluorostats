@@ -115,7 +115,7 @@ describe("finding sentences", () => {
 describe("the run's caveat", () => {
   it("says once, for the whole run, how far few samples let p fall when no difference is clear", () => {
     const t = (nA: number, nB: number, q: number) => ({ ...test("A", "B", q, 1), nA, nB });
-    expect(runCaveat([t(3, 5, 0.094), t(3, 3, 0.2)])).toBe("No difference in this run is clear (every q ≥ 0.05). With 3–5 samples per condition, no test here can reach p below 0.036 before correction.");
+    expect(runCaveat([t(3, 5, 0.094), t(3, 3, 0.2)])).toBe("No difference in this run is clear (every q ≥ 0.05). The tests compare 3–5 samples per condition, so none can reach p below 0.036 before correction.");
     expect(runCaveat([t(3, 5, 0.01)])).toBeNull(); // a clear result: each panel says so
     expect(runCaveat([t(6, 6, 0.3)])).toBe("No difference in this run is clear (every q ≥ 0.05).");
     expect(runCaveat([])).toBeNull();
@@ -146,17 +146,17 @@ describe("Compare conditions", () => {
   });
 
   it("states the three facts, δ read the way the pair is chosen, p before correction", () => {
-    const facts = compareFacts(metric, gel, high, tests, 18);
+    const facts = compareFacts(metric, gel, high, tests, { n: 18, ofRun: true });
     expect(facts).toEqual([
       { value: "18.0", label: "mean in GelMA, against 309 in ALMA 1.5%" },
       { value: "−1.00", label: "Cliff's δ of GelMA against ALMA 1.5%, the largest it can be: ALMA 1.5% higher, no sample overlaps" },
       { value: "q = 0.094", label: "p = 0.036 before correcting for the 18 tests in this run" },
     ]);
     // the same pair chosen the other way round: the same test, its δ turned to read that way
-    expect(compareFacts(metric, high, gel, tests, 18)[1]).toEqual({ value: "+1.00", label: "Cliff's δ of ALMA 1.5% against GelMA, the largest it can be: ALMA 1.5% higher, no sample overlaps" });
+    expect(compareFacts(metric, high, gel, tests, { n: 18, ofRun: true })[1]).toEqual({ value: "+1.00", label: "Cliff's δ of ALMA 1.5% against GelMA, the largest it can be: ALMA 1.5% higher, no sample overlaps" });
     expect(captionLine(tests.slice(0, 1))).toBe("Cliff's δ of ALMA 1.5% against GelMA +1.00 (ALMA 1.5% higher), q = 0.094.");
-    expect(compareFacts(metric, overlap, gel, tests, 1)[1]!.label).toBe("Cliff's δ of ALMA 1% against GelMA: no clear tendency");
-    expect(compareFacts(metric, overlap, gel, tests, 1)[2]!.label).toBe("p = 0.6 from a single test");
+    expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[1]!.label).toBe("Cliff's δ of ALMA 1% against GelMA: no clear tendency");
+    expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[2]!.label).toBe("p = 0.6 from a single test");
   });
 
   it("notes the floor small samples put on p, and lists the other pairs strongest first", () => {
@@ -195,19 +195,19 @@ describe("Plan sample size", () => {
   });
 
   it("starts at the run's own correction, across the run's own tests, and says what each choice corrects for", () => {
-    const options = planCorrections(18, "Benjamini-Hochberg FDR", 3);
+    const options = planCorrections({ n: 18, ofRun: true }, 3);
     expect(options.map((o) => [o.id, o.label])).toEqual([
-      ["run", "As in this run (BH, 18 tests)"],
+      ["run", "As in this run (Benjamini–Hochberg, 18 tests)"],
       ["single", "None (a single test)"],
-      ["measures", "BH across 3 measures, this pair"],
+      ["measures", "Benjamini–Hochberg across 3 measures, this pair"],
     ]);
     expect(options[0]).toMatchObject({ alpha: 0.05 / 18, fdr: false });
     expect(options[0]!.meaning).toBe("q < 0.05 among this run's 18 tests, taken at its strictest: p < 0.0028");
     expect(options[1]).toMatchObject({ alpha: 0.05, fdr: false, meaning: "p < 0.05 in a single test" });
     expect(options[2]).toMatchObject({ alpha: 0.05, fdr: true });
     // a run of one test, or one that corrected nothing, starts at a single test
-    expect(planCorrections(1, "Benjamini-Hochberg FDR", 1).map((o) => o.id)).toEqual(["single"]);
-    expect(planCorrections(6, "none", 3)[0]!.id).toBe("single");
+    expect(planCorrections({ n: 1, ofRun: true }, 1).map((o) => o.id)).toEqual(["single"]);
+    expect(planCorrections({ n: 0, ofRun: false }, 3)[0]!.id).toBe("single");
   });
 });
 

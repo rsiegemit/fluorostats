@@ -48,7 +48,8 @@ function RunLayout({ runs, header, list, footer, children }: LayoutProps) {
   useModKey("e", () => setOpen(true));
   return (
     <div className={s.view}>
-      <aside className={clsx(s.index, open && s.indexOpen)} aria-label="Run index">
+      {/* a group, not a landmark: it sits inside the Run region (landmarks nest only at the top) */}
+      <div className={clsx(s.index, open && s.indexOpen)} role="group" aria-label="Run index">
         <span className={s.indexToggle}>
           <IconButton
             size="sm"
@@ -64,7 +65,7 @@ function RunLayout({ runs, header, list, footer, children }: LayoutProps) {
           {list}
         </div>
         {footer && <div className={s.indexFoot}>{footer}</div>}
-      </aside>
+      </div>
       <div className={s.main}>{children}</div>
     </div>
   );

@@ -102,7 +102,7 @@ export function composeSvg(parts: { svg: SVGSVGElement; label: string }[]): Char
   const width = Math.max(...cells.map((c) => c.x + c.width));
   const height = Math.max(...cells.map((c) => c.y + c.height));
   const css = parts[0] ? getComputedStyle(parts[0].svg) : null;
-  const font = `font-family:${css?.getPropertyValue("font-family") ?? "sans-serif"};font-size:13px;fill:${css?.getPropertyValue("color") || cssVar("--fig-ink")}`;
+  const font = `font-family:${css?.getPropertyValue("font-family") ?? "sans-serif"};font-size:${cssVar("--text-md")};fill:${css?.getPropertyValue("color") || cssVar("--fig-ink")}`;
   const body = cells
     .map((c) => {
       const inner = svgMarkup(c.svg).replace(/^<\?xml[^>]*>\n/, "").replace(/^<svg /, `<svg x="${c.x}" y="${c.y}" `);

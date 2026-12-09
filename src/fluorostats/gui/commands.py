@@ -16,7 +16,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from .. import cli_figures, table_stats
+from .. import cli_figures, cli_methods, table_stats
 from ..cli_stats import POWER_OUTPUTS
 from ..cli import cli as _cli
 from .forms import SEGMENTATION_TEXT, Param, Text, click_params
@@ -107,6 +107,18 @@ def _stats_outputs() -> list[Output]:
     ]
 
 
+METHOD_OUTPUT_TITLES = {
+    "agreement.csv": "Agreement of the two methods",
+    "agreement_points.csv": "Each sample's two values",
+    "validation.csv": "Segmentation scores",
+    "validation_ap.csv": "Average precision by overlap",
+}
+
+
+def _method_outputs(files: tuple[str, ...]) -> list[Output]:
+    return [Output(file=f, title=METHOD_OUTPUT_TITLES[f]) for f in files]
+
+
 def _power_outputs() -> list[Output]:
     return [
         Output(file=f, title=POWER_OUTPUT_TITLES[f]) for f in POWER_OUTPUTS if f.endswith(".csv")
@@ -122,7 +134,7 @@ _METRICS = Text(
 _SEED = Text("Random seed", "The same seed gives the same resamples.", True)
 _WHERE = Text(
     "Only rows where",
-    "Leaves out every other row, e.g. only rows where role is primary. Several filters "
+    "Leaves out every other row, e.g. only the samples, not the extra fields. Several filters "
     "must all hold. Changes results.",
     kind="filters",
 )
@@ -445,6 +457,7 @@ def commands() -> list[Command]:
             "and limits of agreement, concordance (Lin's CCC) and ICC, with 95% intervals.",
             input="table",
             params=_params("agreement", AGREEMENT_TEXT),
+            outputs=_method_outputs(cli_methods.AGREEMENT_TABLES),
         ),
         Command(
             id="join",
@@ -461,6 +474,7 @@ def commands() -> list[Command]:
             "F1, precision, recall and average precision.",
             input="labels",
             params=_params("validate", VALIDATE_TEXT),
+            outputs=_method_outputs(cli_methods.VALIDATE_TABLES),
         ),
         Command(
             id="project",
