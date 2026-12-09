@@ -19,12 +19,15 @@ interface PaletteResultsProps {
 export function PaletteResults({ groups, query, listId, activeIndex, onHover, onChoose }: PaletteResultsProps) {
   // Options are numbered across groups, in the order the arrow keys walk them.
   const firstIndex = (gi: number) => groups.slice(0, gi).reduce((n, g) => n + g.entries.length, 0);
+  const count = firstIndex(groups.length);
   return (
-    <div className={s.list} id={listId} role="listbox" aria-label="Commands">
-      {groups.every((g) => g.entries.length === 0) ? (
-        <p className={s.none}>Nothing matches “{query}”. Try the name of a stack, a run, or a workspace such as Results.</p>
-      ) : (
-        groups.map((g, gi) => (
+    <>
+      {/* the count, or why there is none, said politely as the query changes; outside the listbox, which holds options only */}
+      <p className={count ? "visually-hidden" : s.none} role="status" aria-live="polite">
+        {count ? `${count} ${count === 1 ? "result" : "results"}` : query ? `Nothing matches “${query}”. Try the name of a stack, a run, or a workspace such as Results.` : ""}
+      </p>
+      <div className={s.list} id={listId} role="listbox" aria-label="Commands" hidden={!count}>
+        {groups.map((g, gi) => (
           <div key={g.name} role="group" aria-labelledby={`${listId}-g${gi}`} className={s.group}>
             <div className={s.groupName} id={`${listId}-g${gi}`}>
               {g.name}
@@ -44,9 +47,9 @@ export function PaletteResults({ groups, query, listId, activeIndex, onHover, on
               );
             })}
           </div>
-        ))
-      )}
-    </div>
+        ))}
+      </div>
+    </>
   );
 }
 

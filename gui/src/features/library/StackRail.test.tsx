@@ -42,8 +42,8 @@ describe("StackRail", () => {
   it("lists the folder's stacks, blank first, by their short names, and marks the open one", async () => {
     wrap(<StackRail onLibrary={() => {}} />);
     const list = await screen.findByRole("list", { name: "Stacks in ALMA 1.5%" });
-    await waitFor(() => expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual(["control", "1", "1_2", "2"]));
-    expect(within(list).getByRole("button", { current: true })).toHaveTextContent("1");
+    await waitFor(() => expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual(["control", "dextran 1", "dextran 1_2", "dextran 2"]));
+    expect(within(list).getByRole("button", { current: true })).toHaveTextContent("dextran 1");
   });
 
   it("opens a stack on a click, and the next or previous one with K and J", async () => {
@@ -53,7 +53,7 @@ describe("StackRail", () => {
       </aside>,
     );
     const list = await screen.findByRole("list", { name: "Stacks in ALMA 1.5%" });
-    const two = await within(list).findByRole("button", { name: "2" });
+    const two = await within(list).findByRole("button", { name: "dextran 2" });
     fireEvent.click(two);
     expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
     fireEvent.keyDown(document.body, { key: "j" }); // outside the rail and the viewer: not theirs
