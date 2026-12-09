@@ -3,6 +3,7 @@
 
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
+import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
 import { columnMetric, metricInfo, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
@@ -100,8 +101,14 @@ export function groupOrder(names: readonly string[], preferred: readonly string[
   return out;
 }
 
-/** One metric of a per-sample table as strips per condition. */
-export function stripGroups(table: Table, spec: Pick<SummarySpec, "groupColumn" | "labelColumn">, metric: string, order: readonly string[] = []): StripGroup[] {
+/** One metric of a per-sample table as strips per condition; the control, when named, in its grey. */
+export function stripGroups(
+  table: Table,
+  spec: Pick<SummarySpec, "groupColumn" | "labelColumn">,
+  metric: string,
+  order: readonly string[] = [],
+  control: string | null = null,
+): StripGroup[] {
   const gi = col(table, spec.groupColumn);
   const li = col(table, spec.labelColumn);
   const mi = col(table, metric);
@@ -111,7 +118,9 @@ export function stripGroups(table: Table, spec: Pick<SummarySpec, "groupColumn" 
     table.rows.map((r) => String(r[gi] ?? "")),
     order,
   );
-  return names.map((name, series) => {
+  const colours = conditionSeries(names, control);
+  return names.map((name, i) => {
+    const series = colours[i]!;
     const rows = table.rows.filter((r) => String(r[gi] ?? "") === name);
     const points: StripPoint[] = [];
     let missing = 0;

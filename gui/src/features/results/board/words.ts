@@ -1,0 +1,84 @@
+// The numbers a result's sentences quote, in one style: a thin no-break space before
+// units, the real minus, p and q to two significant figures, Cliff's δ signed to two
+// decimals. And the lookups the sentences share: a measure's tests, a pair's test.
+
+import { isFiniteNumber } from "@/lib/format";
+import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
+
+const THIN = "\u202f";
+const MINUS = "−";
+
+const minus = (text: string) => text.replace(/^-/, MINUS);
+
+/** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 10 000. */
+export function sigText(v: number): string {
+  const a = Math.abs(v);
+  const digits = a >= 100 || a === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(a)));
+  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 10000 }).format(v));
+}
+
+/** A measured value in its measure's format: "309", "15.0 %", "1.68 ×", "36.5 µm". */
+export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">): string {
+  if (!isFiniteNumber(v)) return "—";
+  if (metric.format === "percent") return `${sigText(v * 100)}${THIN}%`;
+  if (metric.format === "fold") return `${sigText(v)}${THIN}×`;
+  const n = sigText(v);
+  return metric.unit ? `${n}${THIN}${metric.unit}` : n;
+}
+
+/** A p or q value: two significant figures, "< 0.001" below that. */
+export function statText(v: number | null): string {
+  if (!isFiniteNumber(v)) return "—";
+  if (v < 0.001) return "< 0.001";
+  return String(Number(v.toPrecision(2)));
+}
+
+/** "q = 0.094" or "q < 0.001". */
+export const qText = (q: number | null, name = "q") => {
+  const t = statText(q);
+  return t.startsWith("<") ? `${name} ${t}` : `${name} = ${t}`;
+};
+
+/** Cliff's δ signed to two decimals: "+1.00", "−0.33". */
+export function deltaText(d: number | null): string {
+  if (!isFiniteNumber(d)) return "—";
+  const t = Math.abs(d).toFixed(2);
+  return d > 0 ? `+${t}` : d < 0 ? `${MINUS}${t}` : t;
+}
+
+/** Whether `q` is a clear result: q < 0.05 and nothing else. */
+export const isClear = (q: number | null): boolean => isFiniteNumber(q) && q < 0.05;
+
+/** A condition's samples that count (extra fields left out). */
+export const primaryValues = (g: StripGroup): number[] => g.points.filter((p) => !p.aux).map((p) => p.value);
+
+/** Whether every counted sample of `hi` lies above every counted sample of `lo`. */
+export function above(hi: StripGroup, lo: StripGroup): boolean {
+  const a = primaryValues(hi);
+  const b = primaryValues(lo);
+  return a.length > 0 && b.length > 0 && Math.min(...a) > Math.max(...b);
+}
+
+/** The tests of one measure (a per-window column matches its metric and window). */
+export const testsOf = (tests: readonly Contrast[], column: string): Contrast[] =>
+  tests.filter((t) => t.metric === column || (t.window !== "" && `${t.metric}_${t.window}` === column));
+
+/** The test between `a` and `b`, turned so that its δ reads "a against b". */
+export function pairTest(tests: readonly Contrast[], a: string, b: string): Contrast | null {
+  const t = tests.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+  if (!t) return null;
+  if (t.a === a) return t;
+  return { ...t, a, b, nA: t.nB, nB: t.nA, delta: t.delta === null ? null : -t.delta };
+}
+
+/** How many tests of the run have a p value: what the correction corrected for. */
+export const testCount = (tests: readonly Contrast[]) => tests.filter((t) => t.p !== null).length;
+
+/** The tests that ran, strongest first: smallest q, then largest |δ|. */
+export function strongestFirst(tests: readonly Contrast[]): Contrast[] {
+  const ran = tests.filter((t) => t.q !== null);
+  return [...ran].sort((x, y) => x.q! - y.q! || Math.abs(y.delta ?? 0) - Math.abs(x.delta ?? 0));
+}
+
+/** "2 samples", "1 sample". */
+export const samplesText = (n: number) => `${n} sample${n === 1 ? "" : "s"}`;

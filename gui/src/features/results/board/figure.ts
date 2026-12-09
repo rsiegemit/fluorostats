@@ -1,0 +1,49 @@
+// An exported figure's size and caption. The preview is drawn at a fixed scale of the
+// real size, so the PNG scale that reaches 600 dpi follows from it.
+
+import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
+import type { Pair } from "./compare";
+import { deltaText, qText, samplesText } from "./words";
+
+export const FIGURE_WIDTHS = {
+  one: { label: "One column, 85 mm", mm: 85 },
+  wide: { label: "1.5 columns, 114 mm", mm: 114 },
+  two: { label: "Two columns, 174 mm", mm: 174 },
+} as const;
+
+export interface FigureOptions {
+  kind: "dots" | "box";
+  width: keyof typeof FIGURE_WIDTHS;
+  /** Text size in points. */
+  pt: number;
+  dots: boolean;
+  values: boolean;
+  counts: boolean;
+  pair: Pair | null;
+  format: "png" | "svg";
+}
+
+/** Preview pixels per millimetre, at most; wide figures are drawn smaller to fit the sheet. */
+const PX_PER_MM = 6;
+const PREVIEW_MAX_W = 680;
+const MM_PER_PT = 25.4 / 72;
+const DPI = 600;
+
+/** The preview's size in px, its text size in px, and the PNG scale that gives 600 dpi. */
+export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number; h: number; fontPx: number; pngScale: number } {
+  const mm = FIGURE_WIDTHS[o.width].mm;
+  const k = Math.min(PX_PER_MM, PREVIEW_MAX_W / mm);
+  const w = Math.round(mm * k);
+  return { w, h: Math.round(w * 0.72), fontPx: o.pt * MM_PER_PT * k, pngScale: DPI / 25.4 / k };
+}
+
+/** The caption saved beside the figure: what is drawn, the sizes, and the marked test as the run reported it. */
+export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[], test: Contrast | null, nTests: number): string {
+  const sizes = groups.map((g) => `${g.name}, ${samplesText(g.n)}`).join("; ");
+  const lines = [`${metric.label}. Each dot is one sample; bars are the condition means. ${sizes}.`];
+  if (test) {
+    const fix = test.correction ? ` (${test.correction}${nTests > 1 ? `, ${nTests} tests` : ""})` : "";
+    lines.push(`${test.a} against ${test.b}: ${test.test || "Mann-Whitney U, two-sided"}, Cliff's δ ${deltaText(test.delta)}, ${qText(test.p, "p")}, ${qText(test.q)}${fix}.`);
+  }
+  return `${lines.join(" ")}\n`;
+}

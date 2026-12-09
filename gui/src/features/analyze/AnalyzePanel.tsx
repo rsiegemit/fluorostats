@@ -4,7 +4,7 @@ import { Play } from "lucide-react";
 import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
-import { Button, EmptyState, Notice, Section, Skeleton, defaultValues } from "@/components";
+import { Button, Notice, Section, Skeleton, defaultValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
@@ -27,11 +27,7 @@ export function AnalyzePanel() {
   const analyses = useAnalyses();
 
   if (!stackPath) {
-    return (
-      <EmptyState title="Open a stack to analyse it">
-        Choose a stack in the library. Then pick an analysis here and adjust its settings while the result updates on your own data.
-      </EmptyState>
-    );
+    return <p className={`${s.pad} ${s.empty}`}>Open a stack from the library to analyse it here.</p>;
   }
   if (analyses.isPending) {
     return (

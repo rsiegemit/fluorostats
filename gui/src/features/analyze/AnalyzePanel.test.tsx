@@ -69,7 +69,7 @@ afterEach(() => vi.clearAllMocks());
 describe("AnalyzePanel", () => {
   it("teaches what to do when no stack is open", () => {
     renderPanel();
-    expect(screen.getByText("Open a stack to analyse it")).toBeInTheDocument();
+    expect(screen.getByText("Open a stack from the library to analyse it here.")).toBeInTheDocument();
   });
 
   it("previews the chosen analysis with the suggested blank, shows results and draws the overlay", async () => {
