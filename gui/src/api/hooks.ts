@@ -10,6 +10,8 @@ export const keys = {
   meta: (path: string) => ["meta", path] as const,
   histogram: (path: string, ch: number) => ["histogram", path, ch] as const,
   analyses: ["analyses"] as const,
+  commands: ["commands"] as const,
+  palette: ["palette"] as const,
   formats: ["formats"] as const,
   jobs: ["jobs"] as const,
   run: (path: string) => ["run", path] as const,
@@ -35,6 +37,11 @@ export const useHistogram = (path: string | null, channel: number) =>
   });
 
 export const useAnalyses = () => useQuery({ queryKey: keys.analyses, queryFn: api.analyses, staleTime: Infinity });
+
+/** The table and stack commands (stats, power, figure, project, render). */
+export const useCommandCatalog = () => useQuery({ queryKey: keys.commands, queryFn: api.commands, staleTime: Infinity });
+
+export const usePalette = () => useQuery({ queryKey: keys.palette, queryFn: api.palette, staleTime: Infinity });
 
 export const useFormats = () => useQuery({ queryKey: keys.formats, queryFn: api.formats, staleTime: Infinity });
 

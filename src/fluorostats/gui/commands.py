@@ -290,6 +290,7 @@ def commands() -> list[Command]:
             input="table",
             params=_params("figure", FIGURE_TEXT),
             variants=_figure_variants(),
+            column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
         ),
         Command(
             id="project",

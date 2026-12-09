@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clipRange, fitDistance, niceStep, physicalExtent, presetDirection, ticks, worldScale } from "./geometry";
+import { clipRange, fitDistance, niceStep, physicalExtent, presetDirection, renderCamera, ticks, worldScale } from "./geometry";
 import { adaptQuality, stepsFor, QUALITY_SPEC } from "./quality";
 import { applyWindow, channelWindow, correctAlpha, drawnChannels, sampleAlpha } from "./transfer";
 import { displayValue } from "@/features/viewer/maths";
@@ -35,6 +35,15 @@ describe("geometry", () => {
     for (const p of ["top", "side", "oblique"] as const) expect(Math.hypot(...presetDirection(p))).toBeCloseTo(1);
     expect(presetDirection("top")[2]).toBeCloseTo(1);
     expect(presetDirection("side")).toEqual([0, -1, 0]);
+  });
+
+  it("turns the view's camera into a render's elevation and azimuth", () => {
+    // looking down the stack from its first slice is looking at the render from below its slice axis
+    expect(renderCamera(presetDirection("top")).elev).toBe(-90);
+    expect(renderCamera([1, 0, 0])).toEqual({ elev: 0, azim: 0 });
+    // world y is image −y: a camera on the image's +y side is at azimuth +90 in the render
+    expect(renderCamera([0, -2, 0])).toEqual({ elev: 0, azim: 90 });
+    expect(renderCamera([0, 0, -1]).elev).toBe(90);
   });
 
   it("maps an inclusive slice range to texture depth", () => {
