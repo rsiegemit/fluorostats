@@ -27,48 +27,60 @@
   max-width: 72ch;
   color: var(--ink-2);
 }
-/* A contact sheet: two prints across, each white figure matted on the dark sunk ground. */
+/* A contact sheet: as many prints across as fit at a readable size; the wide QC strips
+   (four panels each) get half as much again as a page figure's width. Every print in a group sits on a mat
+   of one shape, so rows line up whatever each PNG's size. */
 .grid {
+  --mat-aspect: 4 / 3;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-w)), 1fr));
   align-items: start;
-  gap: var(--space-4);
+  gap: var(--space-5) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.grid[data-shape="strip"] {
+  --mat-aspect: 7 / 2;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(1.5 * var(--card-w))), 1fr));
 }
 .card {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
 }
-/* Each figure is a print on its own paper mat (the figure palette's paper), no box round it:
-   the mat and the figure are toned down together on the dark page, so a sheet reads as paper,
-   not as a grey canvas in a card; full brightness under the pointer and in the large view.
-   The files themselves are untouched. */
+/* The mat: a quiet raised ground the print sits on with an even margin, like a print on a
+   light table. The print is the file as written, on its own white paper with a hairline
+   shadow; nothing is dimmed or recoloured. */
 .thumb {
   display: grid;
   place-items: center;
   width: 100%;
+  aspect-ratio: var(--mat-aspect);
   padding: var(--space-3);
   overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: var(--fig-paper);
-  color: var(--fig-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--raise);
+  color: var(--ink-2);
   text-decoration: none;
   cursor: zoom-in;
-  filter: brightness(0.82);
-  transition: filter var(--dur-fast) var(--ease-out);
+  transition: border-color var(--dur-fast) var(--ease-out);
 }
-.thumb:hover,
+.thumb:hover {
+  border-color: var(--line);
+}
 .thumb:focus-visible {
-  filter: none;
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 .thumb img {
   display: block;
-  width: 100%;
-  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-hair);
+  background: var(--fig-paper);
+  box-shadow: var(--e2);
   object-fit: contain;
 }
 .broken {
@@ -172,11 +184,37 @@
   min-height: 0;
   padding: 0 calc(2 * var(--space-8)) var(--space-6);
 }
+.lbFigure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
 .lbImage {
+  flex: 0 1 auto;
+  min-height: 0;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-hair);
+  background: var(--fig-paper);
+  box-shadow: var(--e2);
+}
+.lbCaption {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.lbGroup {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 .prev,
 .next {

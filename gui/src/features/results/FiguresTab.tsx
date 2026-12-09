@@ -14,6 +14,7 @@ import s from "./FiguresTab.module.css";
 export function FiguresTab({ files, names }: { files: RunFile[]; names?: ReadonlyMap<string, string> }) {
   const groups = groupFigures(files, names);
   const viewable = groups.flatMap((g) => g.figures.filter((f) => f.image));
+  const groupOf = new Map(groups.flatMap((g) => g.figures.map((f) => [f, g.title] as const)));
   const [open, setOpen] = useState<number | null>(null);
 
   if (groups.length === 0) {
@@ -34,9 +35,9 @@ export function FiguresTab({ files, names }: { files: RunFile[]; names?: Readonl
             </h2>
             {g.description && <p className={s.lede}>{g.description}</p>}
           </div>
-          <ul className={s.grid}>
+          <ul className={s.grid} data-shape={g.id === "qc" ? "strip" : "page"}>
             {g.figures.map((f) => (
-              <FigureCard key={f.stem} figure={f} guess={g.id === "qc" ? 4 : 4 / 3} onOpen={() => setOpen(viewable.indexOf(f))} />
+              <FigureCard key={f.stem} figure={f} onOpen={() => setOpen(viewable.indexOf(f))} />
             ))}
           </ul>
         </section>
@@ -44,6 +45,7 @@ export function FiguresTab({ files, names }: { files: RunFile[]; names?: Readonl
       {open !== null && viewable[open] && (
         <Lightbox
           figures={viewable}
+          groupOf={(f) => groupOf.get(f) ?? ""}
           index={open}
           onIndex={setOpen}
           onClose={() => setOpen(null)}
@@ -53,18 +55,18 @@ export function FiguresTab({ files, names }: { files: RunFile[]; names?: Readonl
   );
 }
 
-/** One figure, its tile shaped like the image (read from the PNG once it loads). */
-function FigureCard({ figure, guess, onOpen }: { figure: Figure; guess: number; onOpen: () => void }) {
+/**
+ * One figure on the contact sheet: the print centred on a mat of one shape for its whole
+ * group (so rows line up whatever the PNG's size), its name below in the app's type.
+ */
+function FigureCard({ figure, onOpen }: { figure: Figure; onOpen: () => void }) {
   const [broken, setBroken] = useState(false);
-  const [aspect, setAspect] = useState(figure.image ? guess : 4 / 3);
-  const shape = broken ? 4 / 3 : aspect;
   return (
     <li className={s.card}>
       {figure.image ? (
         <button
           type="button"
           className={s.thumb}
-          style={{ aspectRatio: String(shape) }}
           onClick={onOpen}
           title={figure.title}
           aria-label={`Enlarge ${figure.title}`}
@@ -80,16 +82,12 @@ function FigureCard({ figure, guess, onOpen }: { figure: Figure; guess: number; 
               alt=""
               loading="lazy"
               decoding="async"
-              onLoad={(e) => {
-                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-                if (w > 0 && h > 0) setAspect(w / h);
-              }}
               onError={() => setBroken(true)}
             />
           )}
         </button>
       ) : (
-        <a className={s.thumb} style={{ aspectRatio: String(shape) }} href={api.rawUrl(figure.pdf!.path)} aria-label={`Open ${figure.title} (PDF)`} onClick={openPdf(figure.pdf!.path)}>
+        <a className={s.thumb} href={api.rawUrl(figure.pdf!.path)} aria-label={`Open ${figure.title} (PDF)`} onClick={openPdf(figure.pdf!.path)}>
           <span className={s.broken}>
             <FileText {...ICON_XL} aria-hidden="true" />
             PDF only
@@ -97,7 +95,7 @@ function FigureCard({ figure, guess, onOpen }: { figure: Figure; guess: number; 
         </a>
       )}
       <div className={s.meta}>
-        <span className={s.title} title={figure.stem}>
+        <span className={s.title} title={figure.title}>
           {sheetCaption(figure.title)}
         </span>
         <span className={s.links}>
@@ -125,7 +123,7 @@ function DownloadLink({ file, label }: { file: RunFile; label: string }) {
 }
 
 /** A full-size figure in a modal dialog: ← / → step through, Esc closes. */
-function Lightbox({ figures, index, onIndex, onClose }: { figures: Figure[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+function Lightbox({ figures, groupOf, index, onIndex, onClose }: { figures: Figure[]; groupOf: (f: Figure) => string; index: number; onIndex: (i: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const figure = figures[index]!;
 
@@ -165,7 +163,15 @@ function Lightbox({ figures, index, onIndex, onClose }: { figures: Figure[]; ind
         {figures.length > 1 && (
           <IconButton className={s.prev} label="Previous figure (←)" icon={<ChevronLeft {...ICON_XL} />} onClick={() => go(-1)} />
         )}
-        {figure.image && <img key={figure.image.path} src={api.rawUrl(figure.image.path)} alt={figure.title} className={s.lbImage} />}
+        {figure.image && (
+          <figure className={s.lbFigure}>
+            <img key={figure.image.path} src={api.rawUrl(figure.image.path)} alt={figure.title} className={s.lbImage} />
+            <figcaption className={s.lbCaption}>
+              {sheetCaption(figure.title)}
+              <span className={s.lbGroup}>{groupOf(figure)}</span>
+            </figcaption>
+          </figure>
+        )}
         {figures.length > 1 && (
           <IconButton className={s.next} label="Next figure (→)" icon={<ChevronRight {...ICON_XL} />} onClick={() => go(1)} />
         )}
