@@ -36,6 +36,25 @@ body {
   text-rendering: optimizeLegibility;
   overflow: hidden;
   caret-color: var(--accent);
+  /* A desktop app: its chrome (bars, tabs, buttons, labels) is not text to select. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* What a person may want to copy stays selectable: fields, tables, logs, values, and the
+   reading in a result view (Record, Methods). Mark anything else with data-selectable. */
+input,
+textarea,
+[contenteditable="true"],
+table,
+pre,
+code,
+output,
+dl,
+[data-selectable],
+[role="tabpanel"] :is(p, li, dd) {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 h1,
