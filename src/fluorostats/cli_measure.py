@@ -79,9 +79,12 @@ def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
         return None, f"{type(e).__name__}: {e}"
 
 
-def _segment(img, *, sigma, bg_radius, threshold, threshold_scale, min_size, opening="ball"):
-    """The CLI's options mapped onto `segment.segment_channel` (quant2d has no
-    --opening: its 2D opening is disk(1) for every choice but "none")."""
+def segment_with_options(
+    img, *, sigma, bg_radius, threshold, threshold_scale, min_size, opening="ball"
+):
+    """The CLI's options mapped onto `segment.segment_channel`: the segmentation
+    quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
+    disk(1) for every choice but "none")."""
     return segment.segment_channel(
         img,
         method=threshold,
@@ -133,7 +136,7 @@ def measure_loaded_volume(
     preview run, so a preview is exactly what the run measures."""
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-    vol, mask = _segment(arr[ch], **seg)
+    vol, mask = segment_with_options(arr[ch], **seg)
 
     # --no-skeleton: same keys as skeleton_metrics() so the CSV keeps its shape, but
     # NaN (not measured) rather than 0 (measured, nothing there), so skipped
@@ -175,7 +178,7 @@ def measure_image(
         arr, (y0, y1, x0, x1) = preprocess.auto_crop(arr)
         crop_box = f"[{y0}:{y1}, {x0}:{x1}]"
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-    img, mask = _segment(arr[ch], **seg)
+    img, mask = segment_with_options(arr[ch], **seg)
     if overlay_dir is not None:
         qc.overlay_2d(img, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
     counted = (

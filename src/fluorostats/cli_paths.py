@@ -23,14 +23,6 @@ def _stem(path: Path) -> str:
     return stem[: -len(".ome")] if stem.lower().endswith(".ome") else stem
 
 
-# Every command that writes an output folder takes the same --overwrite (CFG-1).
-OVERWRITE_OPTION = click.option(
-    "--overwrite",
-    is_flag=True,
-    help="Replace files in the output folder that another tool or the user wrote "
-    "(default: refuse; an earlier run of the same command is always replaced)",
-)
-
 # How a file's condition label is derived from its path (--condition-from), by name.
 CONDITION_FROM = {
     "parent": lambda path: path.parent.name,
@@ -129,10 +121,30 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
         output_path / "run_config.json",
     ]
     owned += (output_path / "overlays").rglob("*_overlay.png")
-    try:
-        removed = report.claim_output_dir(output_path, tool, owned, overwrite)
-    except ValueError as e:
-        raise click.UsageError(str(e)) from e
+    removed = claim_folder(output_path, tool, owned, overwrite)
     if mark:
         report.mark_output_dir(output_path, tool)
     return removed
+
+
+def claim_folder(
+    output_path: Path, tool: str, owned: Iterable[Path], overwrite: bool
+) -> list[Path]:
+    """`report.claim_output_dir`, with a refusal raised as a usage error: delete the
+    ``owned`` files an earlier run of ``tool`` wrote; return the paths deleted."""
+    try:
+        return report.claim_output_dir(output_path, tool, owned, overwrite)
+    except ValueError as e:
+        raise click.UsageError(str(e)) from e
+
+
+def output_apart(input_path: Path, output_path: Path) -> Path:
+    """``output_path``, refused when it is the folder that holds ``input_path`` or lies
+    inside it (a folder input): outputs never go next to their input (DAT-2)."""
+    out = output_path.resolve()
+    if out == input_path.resolve().parent or out.is_relative_to(input_path.resolve()):
+        raise click.UsageError(
+            f"--output {output_path} would put the outputs next to the input {input_path}. "
+            "Choose a separate output folder."
+        )
+    return output_path

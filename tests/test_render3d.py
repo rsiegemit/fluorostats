@@ -247,3 +247,53 @@ def test_import_does_not_switch_the_matplotlib_backend(monkeypatch):
     monkeypatch.setattr(matplotlib, "use", lambda *a, **k: calls.append(a))
     importlib.reload(render3d)
     assert calls == []
+
+
+# ---------------------------------------------------------------------------
+# Several output files, voxel clouds and mesh export
+# ---------------------------------------------------------------------------
+
+
+def test_save_isosurface_and_voxel_cloud_write_every_path(tmp_path):
+    from fluorostats.render3d import save_voxel_cloud
+
+    paths = [tmp_path / "iso.png", tmp_path / "iso.pdf", tmp_path / "iso.svg"]
+    save_isosurface(_solid_mask(), paths, voxel_size_um=(2.0, 1.0, 1.0))
+    save_voxel_cloud(_solid_mask(), [str(tmp_path / "vox.png")], downsample=(2, 8, 8))
+    assert all(p.stat().st_size > 1000 for p in [*paths, tmp_path / "vox.png"])
+    assert paths[1].read_bytes()[:4] == b"%PDF"
+
+
+def test_isosurface_mesh_is_in_micrometres_and_exports(tmp_path):
+    from fluorostats.render3d import isosurface_mesh, save_mesh
+
+    verts, faces = isosurface_mesh(
+        _solid_mask(), voxel_size_um=(2.0, 0.5, 0.5), downsample=(1, 1, 1)
+    )
+    # (x, y, z) in µm: the block covers x pixels 8..55 and z slices 1..6; the
+    # one-voxel padding shifts it by one voxel and the 0.5 level sits half a voxel out
+    assert verts[:, 0].min() == pytest.approx(0.5 * 8.5)
+    assert verts[:, 0].max() == pytest.approx(0.5 * 56.5)
+    assert verts[:, 2].max() == pytest.approx(2.0 * 7.5)
+    assert faces.shape[1] == 3 and faces.max() < len(verts)
+
+    save_mesh(verts, faces, tmp_path / "m.obj")
+    lines = (tmp_path / "m.obj").read_text().splitlines()
+    assert sum(ln.startswith("v ") for ln in lines) == len(verts)
+    assert sum(ln.startswith("f ") for ln in lines) == len(faces)
+    assert min(int(i) for ln in lines if ln.startswith("f ") for i in ln.split()[1:]) == 1
+
+    save_mesh(verts, faces, tmp_path / "sub" / "m.STL")
+    text = (tmp_path / "sub" / "m.STL").read_text()
+    assert text.startswith("solid fluorostats") and text.count("facet normal") == len(faces)
+    assert text.count("vertex") == 3 * len(faces)
+
+
+def test_mesh_export_refuses_an_empty_mask_and_an_unknown_format(tmp_path):
+    from fluorostats.render3d import isosurface_mesh, save_mesh
+
+    with pytest.raises(ValueError, match="empty"):
+        isosurface_mesh(np.zeros((4, 8, 8), bool))
+    verts, faces = isosurface_mesh(_solid_mask(), smooth_iter=1)
+    with pytest.raises(ValueError, match="mesh format"):
+        save_mesh(verts, faces, tmp_path / "m.ply")
