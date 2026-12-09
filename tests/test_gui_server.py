@@ -39,6 +39,9 @@ def test_settings_resolve_roots_and_refuse_missing(tmp_path):
     assert (tmp_path / "w" / "jobs").is_dir() and s.readable[-1] == tmp_path / "w"
     with pytest.raises(ValueError, match="not found"):
         GuiSettings.create([tmp_path / "nope"])
+    # the previews kept in memory follow the settings (a shared test server keeps more)
+    assert create_app(s).state.previews.size == 4
+    assert create_app(GuiSettings.create(None, tmp_path / "w", previews=9)).state.previews.size == 9
 
 
 def test_api_needs_token_and_local_host(env):

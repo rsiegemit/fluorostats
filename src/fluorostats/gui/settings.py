@@ -19,6 +19,8 @@ class GuiSettings:
     token : per-launch secret every API request must carry (header or cookie).
     max_jobs : analyses that run at once; others wait in the queue.
     static_dir : the built web UI (``index.html`` + assets).
+    previews : live previews kept in memory for their overlays and 3D meshes (a
+        server that several browsers share, such as the end-to-end tests', keeps more).
     """
 
     roots: tuple[Path, ...]
@@ -26,6 +28,7 @@ class GuiSettings:
     token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
     max_jobs: int = 1
     static_dir: Path = STATIC_DIR
+    previews: int = 4
 
     @classmethod
     def create(

@@ -30,7 +30,7 @@ def create_app(settings: GuiSettings) -> FastAPI:
     app = FastAPI(title="FluoroStats", version=__version__, docs_url=None, redoc_url=None)
     app.state.settings = settings
     app.state.stacks = stacks.StackCache()
-    app.state.previews = preview.PreviewStore()
+    app.state.previews = preview.PreviewStore(settings.previews)
     app.state.blanks = preview.Memo()
     app.state.jobs = JobManager(settings.workdir, settings.max_jobs)
     app.add_middleware(LocalOnlyMiddleware, token=settings.token)
