@@ -8,6 +8,7 @@ import { datasetName } from "@/lib/runName";
 import { useModKey } from "@/lib/useModKey";
 import { count, type Draft, stacksSentence, type Uses } from "./model";
 import { usesExtras } from "./manifest";
+import { DatasetSwitch } from "./DatasetSwitch";
 import { SaveForm } from "./SaveForm";
 import { SheetBody } from "./SheetBody";
 import type { Experiment } from "./useExperiment";
@@ -29,6 +30,7 @@ export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experime
     <section className={s.sheet} aria-label="Experiment">
       <div className={s.scroller}>
         <SheetHeader ex={ex} libraryToggle={libraryToggle} refill={refill} onToggleRefill={() => setRefill(!refill)} saveOpen={save.open} onToggleSave={toggle} />
+        <DatasetSwitch ex={ex} />
         {save.open && <SaveForm save={save} onChange={setSave} onSave={() => void doSave()} />}
         <SheetBody ex={ex} refill={refill} onRefill={setRefill} />
       </div>
