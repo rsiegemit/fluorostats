@@ -10,6 +10,8 @@ describe("choosing the stacks to compare", () => {
     expect(two).toEqual(["/a/1.tif", "/a/2.tif", "/b/3.tif"]);
     expect(toggleCompared(two, "/a/1.tif", "/a/2.tif")).toEqual(["/a/1.tif", "/b/3.tif"]);
     expect(toggleCompared(two, "/a/1.tif", "/a/1.tif")).toEqual(two);
+    // chosen out of order, they still sit as the rail lists them
+    expect(toggleCompared(["/a/1.tif", "/a/10.tif"], "/a/1.tif", "/a/2.tif")).toEqual(["/a/1.tif", "/a/2.tif", "/a/10.tif"]);
   });
 
   it(`never shows more than ${COMPARE_MAX}`, () => {
