@@ -26,6 +26,15 @@ export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | 
   return metric.unit ? `${n}${THIN}${metric.unit}` : n;
 }
 
+/** A sample's name without its condition's, which the row already gives: "ALMA 1% dextran 1" of ALMA 1% → "dextran 1". */
+export const sampleName = (label: string, group: string) => (label.length > group.length + 1 && label.startsWith(`${group} `) ? label.slice(group.length + 1) : label);
+
+/** A value with its unit, taking "per mm³" from a measure that carries it in its name: "112 per mm³". */
+export function valueWithUnit(v: number | null, metric: Pick<MetricSpec, "format" | "unit" | "label">): string {
+  const per = /\b(per \S+)$/.exec(metric.label)?.[1];
+  return per && !metric.unit && metric.format === "number" && isFiniteNumber(v) ? `${valueText(v, metric)} ${per}` : valueText(v, metric);
+}
+
 /** A p or q value: two significant figures, "< 0.001" below that. */
 export function statText(v: number | null): string {
   if (!isFiniteNumber(v)) return "—";

@@ -154,6 +154,19 @@ function wideSummaries(table: Table, order: readonly string[]): GroupSummary[] {
  * spread as the table states them (SEM in the long tables, SD and the median in
  * per_condition.csv); metrics with no mean anywhere are left out. Empty for another layout.
  */
+/** Below this many samples a condition's spread reads as SD, not SEM: an SEM bar that small hides how far samples scatter. */
+export const SD_BELOW_N = 10;
+
+/**
+ * `summary` with each SEM turned back into the SD it came from (SEM × √n, the run's own
+ * numbers rearranged) when every condition has fewer than SD_BELOW_N samples; unchanged otherwise.
+ */
+export function smallSampleSpread(summary: GroupSummary): GroupSummary {
+  const small = summary.points.every((p) => p.n !== null && p.n > 0 && p.n < SD_BELOW_N);
+  if (summary.spread !== "SEM" || !small) return summary;
+  return { ...summary, spread: "SD", points: summary.points.map((p) => ({ ...p, spread: p.spread === null ? null : p.spread * Math.sqrt(p.n!) })) };
+}
+
 export function groupSummaries(table: Table, order: readonly string[] = []): GroupSummary[] {
   const has = (c: string) => table.columns.includes(c);
   const all = ["group", "metric", "mean", "sem"].every(has)

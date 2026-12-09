@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { MetricSpec, StripPoint } from "../summaryModel";
-import { valueText } from "./words";
+import { sampleName, valueWithUnit } from "./words";
 import s from "./JournalDots.module.css";
 
 export interface Tip {
@@ -33,10 +33,10 @@ export function DotTip({ tip, metric, path, onOpen, onClose }: Props) {
   return (
     <div className={s.tip} style={{ left: tip.x, top: tip.y }} role={tip.pinned ? "dialog" : "presentation"} aria-label={tip.pinned ? tip.point.label : undefined}>
       <span>
-        <strong>{tip.point.label}</strong>, {tip.group}
+        <strong>{sampleName(tip.point.label, tip.group)}</strong> · {tip.group}
         {tip.point.aux ? ", extra field" : ""}
       </span>
-      <span className={s.tipValue}>{valueText(tip.point.value, metric)}</span>
+      <span className={s.tipValue}>{valueWithUnit(tip.point.value, metric)}</span>
       {canOpen && (
         <button type="button" className={s.open} onClick={() => onOpen(path)} tabIndex={tip.pinned ? 0 : -1}>
           Open in Explore

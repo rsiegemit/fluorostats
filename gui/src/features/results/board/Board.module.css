@@ -45,11 +45,6 @@
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
 }
-.number {
-  color: var(--ink-3);
-  font-weight: var(--weight-regular);
-  font-variant-numeric: tabular-nums;
-}
 .title {
   color: var(--ink);
   font-weight: var(--weight-strong);

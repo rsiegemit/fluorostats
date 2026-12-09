@@ -29,12 +29,11 @@ export function useOpenInExplore() {
   };
 }
 
-/** The panel's head on one baseline: its number, the measure, and its unit. */
-export function PanelHead({ id, number, metric, onTitle }: { id: string; number: number; metric: MetricSpec; onTitle?: () => void }) {
+/** The panel's head on one baseline: the measure and its unit. */
+export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricSpec; onTitle?: () => void }) {
   const title = <span className={s.title}>{metric.label}</span>;
   return (
     <h2 id={id} className={s.head}>
-      <span className={s.number}>{number}</span>
       {onTitle ? (
         <button type="button" className={s.titleButton} onClick={onTitle}>
           {title}
@@ -89,7 +88,6 @@ export function PanelActions({ metric, groups, open, tested, samples, onTool, on
 export interface PanelContext {
   board: Board;
   metric: MetricSpec;
-  number: number;
   headId: string;
   groups: StripGroup[];
   actions: ReactNode;
@@ -98,7 +96,7 @@ export interface PanelContext {
 }
 
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
-export function ResultPanel({ board, metric, number }: { board: Board; metric: MetricSpec; number: number }) {
+export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpec }) {
   const headId = useId();
   const [samples, setSamples] = useState(false);
   const onOpen = useOpenInExplore();
@@ -111,13 +109,13 @@ export function ResultPanel({ board, metric, number }: { board: Board; metric: M
     <PanelActions metric={metric} groups={groups} open={open} tested={tested} samples={samples} onTool={setTool} onFigure={() => board.setFigure(metric.column)} onSamples={() => setSamples(!samples)} />
   );
   const shownSamples = samples && <SamplesTable metric={metric} groups={groups} />;
-  const ctx: PanelContext = { board, metric, number, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null) };
+  const ctx: PanelContext = { board, metric, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null) };
   if (open === "compare") return <ComparePanel ctx={ctx} />;
   if (open === "plan") return <PlanPanel ctx={ctx} />;
   const caption = captionLine(tests, groups);
   return (
     <section id={panelId(metric.column)} className={s.panel} aria-labelledby={headId}>
-      <PanelHead id={headId} number={number} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
+      <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
       <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
       {metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
@@ -154,7 +152,7 @@ export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ct
       }}
     >
       <div className={s.left}>
-        <PanelHead id={ctx.headId} number={ctx.number} metric={ctx.metric} />
+        <PanelHead id={ctx.headId} metric={ctx.metric} />
         {left}
         {ctx.samples}
         {ctx.actions}
