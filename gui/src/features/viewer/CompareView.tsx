@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Maximize } from "lucide-react";
-import { ICON_LG } from "@/components/icon";
 import { useMeta } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { defaultChannels, useApp } from "@/app/store";
-import { Button, EmptyState, IconButton, Tooltip } from "@/components";
+import { Button, EmptyState, Tooltip } from "@/components";
 import { basename, fmtNumber } from "@/lib/format";
 import { SHORTCUTS, typingIn } from "@/lib/shortcuts";
 import { compareFolders, compareGrid, paneName } from "./compareModel";
 import { ComparePane } from "./ComparePane";
 import { sliceLayout } from "./layout";
 import { StackLoading } from "./StackLoading";
-import { DisplayButton } from "./StageBar";
+import { DisplayButton, FitButton } from "./StageBar";
 import { useChannelShortcuts } from "./useChannelShortcuts";
 import { useFittedView } from "./useFittedView";
 import { useViewerKeys } from "./useViewerKeys";
@@ -66,7 +64,7 @@ function Comparison({ meta, paths }: { meta: StackMeta; paths: string[] }) {
         </div>
         <div className={b.tools} role="toolbar" aria-label="View">
           <DisplayButton meta={meta} />
-          <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" icon={<Maximize {...ICON_LG} />} onClick={fit} />
+          <FitButton onClick={fit} />
           <Tooltip content={SHORTCUTS.compareEnd.label} shortcut="compareEnd">
             <Button size="sm" variant="secondary" onClick={end}>
               Done

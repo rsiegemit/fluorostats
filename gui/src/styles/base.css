@@ -87,8 +87,16 @@ textarea {
   color: inherit;
 }
 
-/* A desktop application: controls keep the arrow cursor, as native ones do. */
-button {
+/* A desktop application: controls, tabs and the workspace links keep the arrow cursor, as
+   native ones do; only a hyperlink in running text (a .link) takes the hand. */
+button,
+a,
+summary,
+label,
+[role="tab"],
+[role="menuitem"],
+[role="menuitemradio"],
+[role="option"] {
   cursor: default;
 }
 

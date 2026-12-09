@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ChevronDown, Maximize, MoreHorizontal } from "lucide-react";
+import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import { useFiles } from "@/api/hooks";
 import { CommandDialog } from "@/features/commands/CommandDialog";
@@ -44,6 +44,11 @@ function usePlace(path: string): { place: string; neighbour: string | null } {
   const samples = paths.filter((p) => !isBlankName(p));
   const counter = at < 0 ? "" : isBlankName(path) ? "blank" : positionText(samples.indexOf(path), samples.length);
   return { place: counter ? `${basename(folder)} · ${counter}` : basename(folder), neighbour };
+}
+
+/** Fit the image to the window: a word, since a corners icon reads as full screen. */
+export function FitButton({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
+  return <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" className={s.fit} icon={<span aria-hidden="true">Fit</span>} disabled={disabled} onClick={onClick} />;
 }
 
 /** The channels as the display button names them: the one channel's name, or how many. */
@@ -144,7 +149,7 @@ export function StageBar(p: StageBarProps) {
           <Switch label="Outlines" showLabel checked={!!overlay?.visible} disabled={!overlay || (p.mip && p.mode !== "3d")} onChange={p.onOutlines} />
         </Tooltip>
         <DisplayButton meta={p.meta} />
-        <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" icon={<Maximize {...ICON_LG} />} disabled={p.mode === "3d"} onClick={p.onFit} />
+        <FitButton disabled={p.mode === "3d"} onClick={p.onFit} />
         <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON_LG} />} items={moreItems(p, setExporting, compare)} />
       </div>
     </div>

@@ -42,7 +42,7 @@ describe("RecentScreen", () => {
   it("lists the folders of stacks opened before, with what they hold, and opens the last one", async () => {
     localStorage.setItem(RECENT_KEY, JSON.stringify(["/data/Gels/b.oib", "/data/Gels/a.oib"]));
     wrap(<RecentScreen onBrowse={() => {}} />);
-    expect(screen.getByRole("heading", { name: "Recent" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Datasets" })).toBeInTheDocument();
     const folders = screen.getByRole("list", { name: "Folders" });
     expect(await within(folders).findByText("data · 3 stacks, 2 opened before")).toBeInTheDocument();
     fireEvent.click(within(folders).getByRole("button", { name: /Gels/ }));
@@ -56,7 +56,7 @@ describe("RecentScreen", () => {
   it("on a first launch offers the folders it may read, with what they hold, and the way in", async () => {
     const onBrowse = vi.fn();
     wrap(<RecentScreen onBrowse={onBrowse} />);
-    expect(screen.getByRole("heading", { name: "Folders" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Datasets" })).toBeInTheDocument();
     const roots = await screen.findByRole("list", { name: "Folders FluoroStats may read" });
     expect(await within(roots).findByText("2 folders")).toBeInTheDocument();
     fireEvent.click(within(roots).getByRole("button", { name: /data/ }));

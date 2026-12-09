@@ -126,6 +126,7 @@
   padding: 0;
   border: 0;
   background: none;
+  cursor: pointer; /* a hyperlink in running text: the one place the hand belongs */
   color: var(--ink);
   text-decoration: underline;
   text-decoration-color: var(--accent-line);
