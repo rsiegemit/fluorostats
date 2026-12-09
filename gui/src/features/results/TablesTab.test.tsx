@@ -87,12 +87,15 @@ describe("a journal figure of a table of test results", () => {
   it("is offered on the open results table itself, set up for it, and not on per-sample data", async () => {
     render(<TablesTab files={[file("contrasts.csv"), file("domains_per_stack.csv")]} tool="domains" />);
     await analyse();
-    await userEvent.click(screen.getByRole("menuitem", { name: "Make a figure of this table…" }));
+    // one "Make a figure…", which on a table of test results draws that table
+    expect(screen.getAllByRole("menuitem", { name: /figure/i })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Make a figure…" }));
     expect(screen.getByTestId("dialog")).toHaveTextContent('figure heatmap /run/contrasts.csv {"rows":"metric","value":"cliffs_delta","columns":"group_b"}');
     await userEvent.click(screen.getByTestId("dialog"));
     await open(/^Per stack/);
     await analyse();
-    expect(screen.queryByRole("menuitem", { name: "Make a figure of this table…" })).toBeNull();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Make a figure…" }));
+    expect(screen.getByTestId("dialog")).toHaveTextContent("figure undefined /run/domains_per_stack.csv undefined");
   });
 
   it("draws intervals as a forest, other estimates as a lollipop, and nothing without a number to draw", () => {

@@ -49,7 +49,7 @@ export function PlainTable({ table, tool = null }: { table: Table; tool?: Analys
             {table.rows.map((r, i) => (
               <tr key={i}>
                 {cols.map((c) => (
-                  <td key={c.name} className={c.type === "number" ? ct.r : undefined}>
+                  <td key={c.name} className={c.type === "number" ? ct.r : c.type === "text" ? ct.text : undefined}>
                     {cellText(r[c.index], c, tool)}
                   </td>
                 ))}
