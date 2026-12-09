@@ -177,6 +177,12 @@ Your browser opens on the interface. In it you can:
   control, and run the batch with statistics across conditions
 - read the results: tables, figures and a record of the parameters and version for the
   methods section
+- compare groups, plan a sample size or make a publication figure from a results table
+  ("Compare groups…", "Plan sample size…", "Make a figure…" on a run's tables, or on a
+  CSV picked in the file list): `fluorostats stats`, `power` and `figure`
+- export projection panels or a 3D render of the open stack from the viewer's toolbar
+  ("Export panels…", "3D render…"): `fluorostats project` and `render`; a render
+  starts from the 3D view's camera
 
 The settings are the command-line options and manifest fields, with the same defaults,
 with one exception: a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
@@ -184,7 +190,11 @@ full depth unless you type other ranges (for example `0-100, 0-384, full`). Live
 runs also take the counting method and, under "More settings", the threshold
 sensitivity and speck removal of the manifest's `seg` block. The 3D and 2D analyses can
 count objects such as nuclei (`--count-objects`, `--split-min-distance-um`); the Results
-then chart their number, density and typical diameter.
+then chart their number, density and typical diameter. In depth and domains runs each
+condition can be given a colour from the colour-blind-safe series, written as the
+group's `color`. Every analysis previews live on the open stack (2D coverage on a 2D
+image). A folder run that skipped files ends as failed but keeps what it measured: its
+"Show the results it wrote" button opens them.
 
 The interface does not have its own analysis code. Previews call the same library
 functions as the command-line tool, and runs use the same command-line drivers, so
