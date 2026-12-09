@@ -10,6 +10,7 @@ import { ariaKeys, SHORTCUTS } from "@/lib/shortcuts";
 import { Search } from "lucide-react";
 import { basename, dirname } from "@/lib/format";
 import { datasetName, fmtDate } from "@/lib/runName";
+import { installChromeMenuGuard } from "@/lib/chromeMenu";
 import { installFocusRescue } from "@/lib/focusRescue";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { useApp } from "./store";
@@ -76,6 +77,7 @@ function Document() {
 /** The frame every workspace sits in: the top bar over the workspace. */
 export function AppShell() {
   useEffect(() => installFocusRescue(), []);
+  useEffect(() => installChromeMenuGuard(), []);
   return (
     <div className={s.shell}>
       <header className={s.topbar}>

@@ -93,12 +93,12 @@
   white-space: nowrap;
 }
 
-/* The toolbar sits on the panel's title line, at its right, and shows only while the
-   panel is hovered or focused: the board is not a wall of identical buttons. It never
-   wraps; over a long title it covers the title's end on the paper colour. */
+/* The toolbar sits on the panel's title line, at its right, always shown (never
+   hover-only) but quiet: small secondary words that rise to body ink on the panel's hover
+   or focus. It never wraps; over a long title it covers the title's end on the paper colour. */
 .actions {
   position: absolute;
-  top: calc(var(--space-4) - 4px);
+  top: calc(var(--space-4) - var(--space-half));
   right: var(--space-3);
   display: flex;
   align-items: center;
@@ -106,28 +106,22 @@
   padding-left: var(--space-2);
   background: var(--paper);
   white-space: nowrap;
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-out);
 }
 .panel:hover .actions,
 .panel:focus-within .actions,
 .left:hover .actions,
 .actionsShown {
-  opacity: 1;
-}
-@media (hover: none) {
-  .actions {
-    opacity: 1;
-  }
+  --action-ink: var(--ink);
 }
 .action {
-  height: var(--control);
+  height: var(--control-sm);
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
   color: var(--action-ink, var(--ink-2));
   font: inherit;
+  font-size: var(--text-sm);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
