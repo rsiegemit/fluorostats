@@ -58,7 +58,9 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
   await side(page).getByRole("textbox", { name: "Run name" }).fill(label);
   const run = side(page).getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });
-  await run.click();
+  // pressed from the keyboard, focus lands on the Running screen's title, not the page
+  await run.focus();
+  await page.keyboard.press("Enter");
 
   // The Running screen: every stack in a row, the log folded away, and Stop.
   await expect(page).toHaveURL(/\/experiment\?job=[^&]+/);
@@ -66,9 +68,29 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
   const stacks = page.getByRole("table", { name: "Stacks" });
   await expect(stacks.getByRole("row")).toHaveCount(5); // header + 4 stacks
   await expect(page.getByRole("button", { name: "Show log" })).toHaveAttribute("aria-expanded", "false");
+  // (the run may already have opened Results: either way focus is on the view's title)
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeFocused();
 
   // When it finishes, Results opens on it.
   await expect(page).toHaveURL(new RegExp(`/results\\?job=${jobId}`), { timeout: JOB_TIMEOUT });
+  // and focus follows to the run's title there
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("Stop the run from the keyboard keeps focus on the screen, on a heading", async ({ page }) => {
+  test.setTimeout(JOB_TIMEOUT + 60_000);
+  await login(page, experimentFolder());
+  await expect(side(page).getByText("Ready to run.")).toBeVisible();
+  await side(page).getByRole("textbox", { name: "Run name" }).fill(`E2E stop ${Date.now()}`);
+  const run = side(page).getByRole("button", { name: "Run the experiment" });
+  await expect(run).toBeEnabled({ timeout: 15_000 });
+  await run.click();
+  const stop = page.getByRole("button", { name: "Stop the run" });
+  await stop.focus();
+  await page.keyboard.press("Enter");
+  await expect(stop).toHaveCount(0, { timeout: JOB_TIMEOUT });
+  await expect(page.locator(":focus")).toHaveCount(1);
+  expect(await page.evaluate(() => /^H[1-3]$/.test(document.activeElement?.tagName ?? ""))).toBe(true);
 });
 
 test("the Experiment tab takes Explore's latest tune every time it is shown, and says so only while it holds", async ({ page }) => {

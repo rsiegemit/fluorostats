@@ -8,6 +8,7 @@ import type { SettingValues } from "@/components";
 import type { ManifestKind } from "./manifest";
 import { runNotes, type Draft } from "./model";
 import { joinPath, outputFolderName } from "./naming";
+import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
 import { makePlan, useRunPlans } from "./runPlan";
 
@@ -57,6 +58,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
         : await api.submitJob({ kind, label: title, input_dir: input, params: settings, output_dir });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title, draft, settings, channels }));
+      viewWillChange();
       navigate(runningHref(job.id));
     } catch (e) {
       setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [(e as Error).message]);

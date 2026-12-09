@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, RotateCcw } from "lucide-react";
 import type { ChannelInfo, Param } from "@/api/types";
 import { formatWindows, parseWindows } from "@/lib/windows";
 import { ExtraField, isExtra, type FieldContext } from "./ExtraFields";
@@ -59,12 +59,17 @@ interface SettingsFormProps {
   channels?: ChannelInfo[];
   /** The input table and the palette, for column and colour settings. */
   context?: FieldContext;
+  /** Put every setting back to its default; offered while any differs from it. */
+  onReset?: () => void;
 }
+
+/** Whether any setting holds a value other than its default. */
+const anyChanged = (params: Param[], values: SettingValues) => params.some((p) => p.name in values && JSON.stringify(values[p.name]) !== JSON.stringify(p.default));
 
 /** A settings form generated from an analysis's or command's catalog entry: common
     settings first, advanced ones folded under "More settings"; a setting that needs
     another's value shows only with it. */
-export function SettingsForm({ params, values, onChange, channels = [], context = {} }: SettingsFormProps) {
+export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset }: SettingsFormProps) {
   const [more, setMore] = useState(false);
   const shown = shownParams(params, values);
   const basic = shown.filter((p) => !p.advanced);
@@ -86,6 +91,12 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
           </button>
           {more && advanced.map(row)}
         </>
+      )}
+      {onReset && anyChanged(params, values) && (
+        <button type="button" className={s.more} onClick={onReset}>
+          <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span>Reset to defaults</span>
+        </button>
       )}
     </div>
   );

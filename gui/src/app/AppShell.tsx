@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import clsx from "clsx";
 import { useFiles } from "@/api/hooks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
@@ -11,7 +11,7 @@ import { Search } from "lucide-react";
 import { basename, dirname } from "@/lib/format";
 import { datasetName, fmtDate } from "@/lib/runName";
 import { installChromeMenuGuard } from "@/lib/chromeMenu";
-import { installFocusRescue } from "@/lib/focusRescue";
+import { installFocusRescue, landOnView, takeOwnMove } from "@/lib/focusRescue";
 import { SavedNotice } from "@/lib/host/SavedNotice";
 import { useHostShell } from "@/lib/host/useHostShell";
 import { ShortcutsButton } from "./ShortcutsSheet";
@@ -76,9 +76,26 @@ function Document() {
   );
 }
 
+/** A route change that leaves focus on the page (Run, a run finishing, Stop) lands it on the new
+    view's heading; the first route of the window is left alone, so Tab starts at the top. */
+function useLandOnRouteChange() {
+  const { pathname, search } = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const own = takeOwnMove();
+    const t = window.setTimeout(() => landOnView(own));
+    return () => window.clearTimeout(t);
+  }, [pathname, search]);
+}
+
 /** The frame every workspace sits in: the top bar over the workspace. */
 export function AppShell() {
   useEffect(() => installFocusRescue(), []);
+  useLandOnRouteChange();
   useEffect(() => installChromeMenuGuard(), []);
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);

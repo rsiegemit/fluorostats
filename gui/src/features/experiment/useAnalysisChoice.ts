@@ -15,5 +15,7 @@ export function useAnalysisChoice(analyses: Analysis[], { analysisId, overrides,
   const settings = useMemo(() => ({ ...defaultValues(params), ...(kind ? overrides[kind] : {}) }), [params, overrides, kind]);
   const setSetting = (name: string, value: unknown) => kind && setOverrides((o) => ({ ...o, [kind]: { ...o[kind], [name]: value } }));
 
-  return { analysis, kind, manifestKind, blanksUsed, params, settings, setSetting };
+  const resetSettings = () => kind && setOverrides((o) => ({ ...o, [kind]: {} }));
+
+  return { analysis, kind, manifestKind, blanksUsed, params, settings, setSetting, resetSettings };
 }

@@ -2,8 +2,7 @@
 // analysis took on this computer (remembered by the Running screen), times the stacks.
 
 import { recall, remember } from "@/lib/eta";
-
-const key = (kind: string) => `run-stack:${kind}`;
+import { runPaceKey as key } from "@/features/jobs/jobModel";
 
 /** Remember a finished run's seconds per stack, for the next estimate. */
 export function rememberRun(kind: string, seconds: number, stacks: number): void {

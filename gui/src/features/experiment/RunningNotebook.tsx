@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { announce, Button, ProgressLine, Stat } from "@/components";
 import { fmtRemaining } from "@/lib/eta";
+import { landOnView } from "@/lib/focusRescue";
 import { isActive } from "@/features/jobs/jobModel";
 import { useCancelJob } from "@/features/jobs/useCancelJob";
 import { leftReadout } from "./runProgress";
@@ -52,7 +53,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
                   {time ? time.value : "—"}
                   {time && <span className={s.unit}>{time.unit}</span>}
                 </span>
-                <span className={s.label} title={time ? "Estimated from the stacks measured so far" : "Estimated once the first stack is measured"}>
+                <span className={s.label} title={time ? "Estimated from the stacks measured so far, or from earlier runs on this computer" : "Estimated once two stacks are measured, or from an earlier run of this analysis here"}>
                   left
                 </span>
               </div>
@@ -75,7 +76,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
             <span>{plan?.figures ? "Stopping writes no tables; figures drawn so far stay." : "Stopping writes no tables."}</span>
             {cancelError && <span role="alert">{cancelError}</span>}
           </div>
-          <Button loading={!!cancelling[job.id]} onClick={() => void cancel(job)}>
+          <Button loading={!!cancelling[job.id]} onClick={() => void cancel(job).then(() => landOnView(true))}>
             Stop the run
           </Button>
         </footer>

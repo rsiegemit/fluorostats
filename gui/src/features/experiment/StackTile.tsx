@@ -36,7 +36,9 @@ interface StackTileProps {
   onLeaveOut: () => void;
 }
 
-/** One stack: its thumbnail (click to select, drag to move), the quiet Extra field tag and its name. */
+/** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
+    with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
+    tile is pointed at, focused or selected (the bulk bar marks a selection too). */
 export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
@@ -51,7 +53,7 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
     }
   };
   return (
-    <div className={clsx(s.tile, slotBefore && s.slotBefore)} data-tile="">
+    <div className={clsx(s.tile, slotBefore && s.slotBefore, selected && s.tileSelected)} data-tile="">
       <div
         role="button"
         tabIndex={0}
@@ -76,6 +78,7 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
       {usesExtras && (
         <span className={clsx(s.extra, extra && s.extraOn)}>
           <Tag on={extra} onClick={() => onExtra(!extra)} label={`Extra field: ${name}`} title={EXTRA_FIELD_MEANING}>
+            {extra && <span className={s.hollow} aria-hidden="true" />}
             Extra field
           </Tag>
         </span>
