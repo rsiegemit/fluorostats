@@ -170,6 +170,8 @@
   --tile: 96px; /* a stack's thumbnail tile */
   --popover-w: 320px; /* the widest a popover, a tooltip or the library sheet gets */
   --hit-min: 24px; /* the smallest pointer target (WCAG 2.5.8) */
+  --sticky-foot-h: calc(var(--control-lg) + 2 * var(--space-3) + 1px); /* a dock's sticky action footer: scroll-padding under it */
+  --narrow-stage-min: 280px; /* the least height the stage keeps when the docks stack under it */
   /* Breakpoints. A media query cannot read a variable, so these are written in the
      queries themselves; styles/literals.test.ts allows no other widths:
        1279px  laptop: the Results board and Experiment rows go to one column

@@ -2,7 +2,6 @@
   display: grid;
   grid-template-rows: var(--topbar-h) minmax(0, 1fr);
   height: 100vh;
-  min-width: 960px;
 }
 
 /* Top bar: the document on the left, the mode switch centred, jobs and "?" on the right */
@@ -42,6 +41,7 @@
 
 .modes {
   display: flex;
+  flex: none;
   gap: var(--space-half);
   padding: var(--space-half);
   border-radius: var(--radius-sm);
@@ -98,4 +98,19 @@
 .search:hover {
   background: var(--raise);
   color: var(--ink);
+}
+
+/* Narrow (a 1280 px window at 200 %): the date gives way, the name keeps what room is left */
+@media (max-width: 999px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+  }
+  .docDate {
+    display: none;
+  }
+  .mode {
+    padding: 0 var(--space-2);
+  }
 }

@@ -21,8 +21,8 @@ describe("the jobs pill", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Jobs" }));
-    const pill = screen.getByRole("button", { name: "Jobs: finished" });
+    await userEvent.click(screen.getByRole("button", { name: "Runs" }));
+    const pill = screen.getByRole("button", { name: "Runs: finished" });
     expect(pill).toHaveTextContent("Finished");
     expect(pill.querySelector("svg.lucide-check")).not.toBeNull();
     expect(pill.querySelector("circle")).toBeNull();

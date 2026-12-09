@@ -3,7 +3,7 @@
 // event stream into job state.
 
 import type { Job, JobStatus } from "@/api/types";
-import { fmtRemaining, projectRemaining } from "@/lib/eta";
+import { countdown, fmtRemaining, leftAt, type EtaAnchor } from "@/lib/eta";
 import type { Tone } from "@/components";
 import { fmtDuration } from "@/lib/format";
 import { fmtWhen, isAnalysisKind } from "@/lib/runName";
@@ -18,7 +18,7 @@ const STATUS: Record<JobStatus, { label: string; tone: Tone }> = {
   running: { label: "Running", tone: "accent" },
   succeeded: { label: "Finished", tone: "ok" },
   failed: { label: "Failed", tone: "error" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
+  cancelled: { label: "Stopped", tone: "neutral" },
   interrupted: { label: "Interrupted", tone: "warn" },
 };
 
@@ -52,11 +52,22 @@ export function durationSeconds(job: Pick<Job, "started" | "finished">, nowSecon
   return Math.max(0, (job.finished ?? nowSeconds) - job.started);
 }
 
-/** "about 4 min left" for a running job, projected from its stacks so far; "" until one is done. */
-export function remainingText(job: Pick<Job, "status" | "started" | "done" | "total">, nowSeconds: number): string {
-  if (job.status !== "running" || job.started === null) return "";
+/** Each running job's last projection, so every screen counts down the same estimate. */
+const anchors = new Map<string, EtaAnchor>();
+
+/** Seconds left for a running job: projected from its stacks when one finishes, then counted
+    down (never up) until the next; null until one is done. */
+export function remainingSeconds(job: Pick<Job, "id" | "status" | "started" | "done" | "total">, nowSeconds: number): number | null {
   const { done, total } = progress(job);
-  const left = projectRemaining(done, total, nowSeconds - job.started);
+  const anchor = job.status === "running" && job.started !== null ? countdown(anchors.get(job.id) ?? null, done, total, nowSeconds - job.started, nowSeconds) : null;
+  if (anchor) anchors.set(job.id, anchor);
+  else anchors.delete(job.id);
+  return leftAt(anchor, nowSeconds);
+}
+
+/** "about 4 min left" for a running job (see remainingSeconds); "" until one stack is done. */
+export function remainingText(job: Pick<Job, "id" | "status" | "started" | "done" | "total">, nowSeconds: number): string {
+  const left = remainingSeconds(job, nowSeconds);
   return left === null ? "" : fmtRemaining(left);
 }
 
@@ -88,7 +99,7 @@ const ENDED: Record<JobStatus, string> = {
   running: "is running",
   succeeded: "finished",
   failed: "failed",
-  cancelled: "was cancelled",
+  cancelled: "was stopped",
   interrupted: "stopped part-way",
 };
 
@@ -164,7 +175,7 @@ export function viewedJob(pathname: string, search: string): string | null {
 /** What to try after a run stopped, in plain words. */
 export function failureAdvice(job: Pick<Job, "status" | "error">): string {
   if (job.status === "cancelled") {
-    return "You cancelled this run. Outputs it had written may be incomplete; run it again from Experiment to get the full results.";
+    return "You stopped this run. Outputs it had written may be incomplete; run it again from Experiment to get the full results.";
   }
   if (job.status === "interrupted") return "FluoroStats was closed while this ran, so it stopped part-way. Run it again from Experiment.";
   const error = job.error ?? "";
