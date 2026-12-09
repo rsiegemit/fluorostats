@@ -119,6 +119,12 @@ a {
   outline: var(--focus-outline);
   outline-offset: 2px;
 }
+/* A heading focus is landed on (a new view's title after ⌘2 or Run, lib/focusRescue) is a
+   place to read on from, not a control: it draws no ring, though a key moved focus there. */
+:is(h1, h2, h3, h4)[tabindex="-1"]:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
 
 /* A scroll container's docked footer or header never hides the control that has focus
    (WCAG 2.4.11): give the container scroll-padding the footer's height, e.g.

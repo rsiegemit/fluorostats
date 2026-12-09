@@ -73,8 +73,13 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
 
   // When it finishes, Results opens on it.
   await expect(page).toHaveURL(new RegExp(`/results\\?job=${jobId}`), { timeout: JOB_TIMEOUT });
-  // and focus follows to the run's title there
+  // and focus follows to the run's title there, a landing that draws no focus box
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeFocused();
+  const ring = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement!);
+    return [style.boxShadow, style.outlineStyle];
+  });
+  expect(ring).toEqual(["none", "none"]);
 });
 
 test("Stop the run from the keyboard keeps focus on the screen, on a heading", async ({ page }) => {

@@ -338,16 +338,24 @@
 .segment:hover {
   color: var(--ink);
 }
-/* The chosen segment: raised and in the strong weight, no edge: an outline is focus's mark alone
-   (the weight, not only the fill, tells it apart: WCAG 1.4.1) */
+/* The chosen segment: raised, in the strong weight, and edged by a 1 px inset hairline in the
+   input-boundary colour, ≥ 3:1 against the bar (WCAG 1.4.11; the weight, not only the fill,
+   tells it apart: 1.4.1). The edge sits inside the segment; focus's ring stays outside it. */
 .segOn {
   background: var(--raise);
   color: var(--ink);
   font-weight: var(--weight-strong);
-  box-shadow: var(--e1);
+  box-shadow:
+    inset 0 0 0 1px var(--line-input),
+    var(--e1);
 }
 .segment:focus-visible {
   box-shadow: var(--focus-ring);
+}
+.segOn:focus-visible {
+  box-shadow:
+    inset 0 0 0 1px var(--line-input),
+    var(--focus-ring);
 }
 
 @media (forced-colors: active) {

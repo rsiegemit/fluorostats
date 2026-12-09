@@ -122,6 +122,8 @@ export function ExportMenu({ run, path }: { run: Run | null; path: string }) {
   const { copy, copied } = useCopy();
   const files = (run?.files ?? []).filter((f) => f.kind === "table" || f.kind === "record").slice(0, 8);
   useModKey("e", () => setOpen((o) => !o));
+  // a chosen save or Show in Finder puts the menu away (the save goes on behind it)
+  const close = () => setOpen(false);
   return (
     <span ref={anchor} className={s.exportWrap}>
       <Tooltip content="Download the run's tables" shortcut="exportRun">
@@ -130,18 +132,22 @@ export function ExportMenu({ run, path }: { run: Run | null; path: string }) {
         </Button>
       </Tooltip>
       {open && (
-        <ExportPanel panel={panel} anchor={anchor} onClose={() => setOpen(false)}>
+        <ExportPanel panel={panel} anchor={anchor} onClose={close}>
           {files.map((f) => (
-            <SaveLink key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} filename={f.name} title={f.name}>
+            <SaveLink key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} filename={f.name} title={f.name} onClick={close}>
               {fileLabel(f.name)}
             </SaveLink>
           ))}
           <span role="separator" className={s.menuRule} />
-          <SaveLink role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} filename="" title="Every table, figure and the record, as one .zip named after the run">
+          <SaveLink role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} filename="" title="Every table, figure and the record, as one .zip named after the run" onClick={close}>
             Everything, as a .zip
           </SaveLink>
           {host.revealLabel ? (
-            <button type="button" role="menuitem" className={s.menuItem} onClick={() => void host.reveal(path)}>
+            <button type="button" role="menuitem" className={s.menuItem} onClick={() => {
+                close();
+                void host.reveal(path);
+              }}
+            >
               {host.revealLabel}
             </button>
           ) : (
