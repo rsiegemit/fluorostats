@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run, Table } from "@/api/types";
-import { chartableMetrics, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, summarySpec, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
+import { chartableMetrics, contrastLabel, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, summarySpec, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
 import { testCount, testsOf } from "./words";
@@ -33,6 +33,8 @@ export interface Board {
   nTests: number;
   /** How the run corrected its tests, as its comparisons table says ("" when it does not). */
   correction: string;
+  /** The names of the measures the run tested, for a panel that has no test. */
+  testedNames: string[];
   testsOf: (column: string) => Contrast[];
   groupsOf: (column: string) => StripGroup[];
   /** The fewest samples any condition has. */
@@ -85,6 +87,7 @@ export function useBoardState(args: BoardTables): Board {
     resetMeasures: () => choose(null),
     nTests: testCount(tests),
     correction: tests.find((t) => t.correction)?.correction ?? "",
+    testedNames: [...new Set(tests.filter((t) => t.p !== null).map((t) => contrastLabel(t, all)))],
     testsOf: (column) => testsOf(tests, column),
     groupsOf,
     minN: labelGroups.length ? smallestN(labelGroups) : Infinity,

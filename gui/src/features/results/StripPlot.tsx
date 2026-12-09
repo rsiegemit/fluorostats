@@ -1,3 +1,4 @@
+import { samplesText } from "./board/words";
 import { useState } from "react";
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
@@ -214,7 +215,7 @@ function ChartTitle({ metric }: { metric: MetricSpec }) {
 }
 
 function nText(g: StripGroup) {
-  const parts = [`n = ${g.n}`];
+  const parts = [samplesText(g.n)];
   if (g.nAux) parts.push(`+${g.nAux} extra`);
   if (g.missing) parts.push(`${g.missing} missing`);
   return parts.join(", ");

@@ -39,8 +39,15 @@ export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number;
 
 /** The caption saved beside the figure: what is drawn, the sizes, and the marked test as the run reported it. */
 export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[], test: Contrast | null, nTests: number): string {
-  const sizes = groups.map((g) => `${g.name}, ${samplesText(g.n)}`).join("; ");
-  const lines = [`${metric.label}. Each dot is one sample; bars are the condition means. ${sizes}.`];
+  const size = (g: StripGroup) => {
+    const lacking = g.nPrimary - g.n;
+    const counted = lacking > 0 ? `${g.n} of ${samplesText(g.nPrimary)} (${lacking} without a value)` : samplesText(g.n);
+    return `${g.name}, ${counted}${g.nAux ? `, and ${g.nAux} extra field${g.nAux === 1 ? "" : "s"}` : ""}`;
+  };
+  const unit = metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit;
+  const title = unit && !metric.label.includes(unit) ? `${metric.label} (${unit})` : metric.label;
+  const hollow = groups.some((g) => g.nAux > 0) ? "; hollow dots are extra fields, drawn but not in the means or tests" : "";
+  const lines = [`${title}. Each dot is one sample (one stack); bars are the condition means${hollow}. ${groups.map(size).join("; ")}.`];
   if (test) {
     const fix = test.correction ? ` (${test.correction}${nTests > 1 ? `, ${nTests} tests` : ""})` : "";
     lines.push(`${test.a} against ${test.b}: ${test.test || "Mann-Whitney U, two-sided"}, Cliff's δ ${deltaText(test.delta)}, ${qText(test.p, "p")}, ${qText(test.q)}${fix}.`);

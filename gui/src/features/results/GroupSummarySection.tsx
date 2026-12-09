@@ -6,7 +6,7 @@ import { columnMetric } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
 import { groupSummaries, smallSampleSpread, type GroupSummary } from "./chartModel";
-import { sigText, valueText } from "./board/words";
+import { samplesText, sigText, valueText } from "./board/words";
 import { columnSpec, fileNamed, type MetricSpec, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import c from "./charts.module.css";
@@ -28,7 +28,7 @@ function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
     low: p.mean !== null && p.spread !== null ? p.mean - p.spread : null,
     high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
     median: p.median,
-    note: `${valueText(p.mean, m)} ± ${spreadText(p.spread, m)} (${summary.spread}), n = ${p.n ?? "—"}`,
+    note: `${valueText(p.mean, m)} ± ${spreadText(p.spread, m)} (${summary.spread}), ${p.n === null ? "samples unknown" : samplesText(p.n)}`,
   }));
 }
 

@@ -11,13 +11,13 @@ import { windowTitle } from "@/lib/windows";
 export type { SummarySpec, ValueFormat };
 
 /** One charted column, in the metric dictionary's words. */
-export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format" | "help" | "circular"> {
+export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format" | "help" | "circular" | "missingWhy"> {
   column: string;
 }
 
 export const summarySpec = (tool: AnalysisId): SummarySpec => ANALYSES[tool].summary;
 
-const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help, circular: info.circular });
+const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help, circular: info.circular, missingWhy: info.missingWhy });
 
 /** The Summary's metrics present in a run's per-sample table; a per-window metric once per window found. */
 export function metricsFor(tool: AnalysisId, columns: readonly string[]): MetricSpec[] {

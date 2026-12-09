@@ -95,6 +95,21 @@ describe("finding sentences", () => {
     expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest in ALMA 1.5%");
     expect(gist([gel, high], [])).toBe("Not tested");
   });
+
+  it("captions the pair the finding names, highest against lowest, even when another pair ties on q", () => {
+    // the sentence says "Highest in ALMA 1.5%, lowest in GelMA": the caption is that pair, turned to read the same way
+    const ties = [test("ALMA 0.5%", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1.5%", 0.094, -1)];
+    expect(captionLine(ties, [gel, low, high])).toBe("Cliff's δ of ALMA 1.5% against GelMA +1.00 (ALMA 1.5% higher), q = 0.094.");
+    // the finding's pair was not tested: the strongest pair, named as such
+    expect(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high])).toBe("Strongest pair: Cliff's δ of ALMA 0.5% against ALMA 1.5% −0.50 (ALMA 1.5% higher), q = 0.2.");
+  });
+
+  it("says why a measure has no test: the run tests only some measures", () => {
+    expect(captionLine([], [gel, high], ["Share of gel volume", "Structures per mm³", "Brightness inside vs outside"])).toBe(
+      "Not tested: this run tests only Share of gel volume, Structures per mm³ and Brightness inside vs outside.",
+    );
+    expect(captionLine([], [gel, high], ["Share of gel volume"])).toBe("Not tested: this run tests only Share of gel volume.");
+  });
 });
 
 describe("the run's caveat", () => {
@@ -130,15 +145,15 @@ describe("Compare conditions", () => {
     }
   });
 
-  it("states the three facts, δ as the run wrote it whichever way the pair is chosen, p before correction", () => {
+  it("states the three facts, δ read the way the pair is chosen, p before correction", () => {
     const facts = compareFacts(metric, gel, high, tests, 18);
     expect(facts).toEqual([
       { value: "18.0", label: "mean in GelMA, against 309 in ALMA 1.5%" },
-      { value: "+1.00", label: "Cliff's δ of ALMA 1.5% against GelMA, the largest it can be: ALMA 1.5% higher, no sample overlaps" },
+      { value: "−1.00", label: "Cliff's δ of GelMA against ALMA 1.5%, the largest it can be: ALMA 1.5% higher, no sample overlaps" },
       { value: "q = 0.094", label: "p = 0.036 before correcting for the 18 tests in this run" },
     ]);
-    // the same pair chosen the other way round quotes the same δ, as the board does
-    expect(compareFacts(metric, high, gel, tests, 18)[1]).toEqual(facts[1]);
+    // the same pair chosen the other way round: the same test, its δ turned to read that way
+    expect(compareFacts(metric, high, gel, tests, 18)[1]).toEqual({ value: "+1.00", label: "Cliff's δ of ALMA 1.5% against GelMA, the largest it can be: ALMA 1.5% higher, no sample overlaps" });
     expect(captionLine(tests.slice(0, 1))).toBe("Cliff's δ of ALMA 1.5% against GelMA +1.00 (ALMA 1.5% higher), q = 0.094.");
     expect(compareFacts(metric, overlap, gel, tests, 1)[1]!.label).toBe("Cliff's δ of ALMA 1% against GelMA: no clear tendency");
     expect(compareFacts(metric, overlap, gel, tests, 1)[2]!.label).toBe("p = 0.6 from a single test");

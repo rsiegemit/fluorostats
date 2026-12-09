@@ -1,4 +1,17 @@
-import { bareValue, tickText } from "./dotScales";
+import { bareValue, countLines, tickText } from "./dotScales";
+import type { StripGroup } from "../summaryModel";
+
+const g = (n: number, nAux = 0, missing = 0): StripGroup => ({ name: "A", series: 0, points: [], mean: 1, n, nPrimary: n + missing, nAux, missing });
+
+describe("what each condition's count counts", () => {
+  it("names samples, then on short lines of their own the control, the extra fields and the samples without a value", () => {
+    expect(countLines(g(3), false)).toEqual(["3 samples"]);
+    expect(countLines(g(3), true)).toEqual(["control", "3 samples"]);
+    expect(countLines(g(3, 1), false)).toEqual(["3 samples", "+1 extra"]);
+    expect(countLines(g(4, 0, 1), false)).toEqual(["4 of 5 samples", "1 no value"]);
+    expect(countLines(g(1, 2, 2), false, "no accepted fit")).toEqual(["1 of 3 samples", "+2 extra", "2 no accepted fit"]);
+  });
+});
 
 describe("the dot chart's numbers", () => {
   it("leave the unit to the panel's head: no × or % on a tick or beside a mean", () => {

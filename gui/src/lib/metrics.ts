@@ -24,7 +24,7 @@ export interface MetricInfo {
   circular?: 180 | 360;
   /** The column (of the same row) that is 1 where this value is valid, e.g. an accepted fit; elsewhere the value is missing, as the run's own summaries and tests count it. */
   validWhen?: string;
-  /** Why a value is missing, in a few words ("without an accepted fit"; default "without a value"). */
+  /** Why a value is missing, in the few words under a condition ("no accepted fit"; default "no value"). */
   missingWhy?: string;
 }
 
@@ -209,7 +209,7 @@ const METRICS: Record<string, MetricInfo> = {
     format: "number",
     help: "Depth at which the signal falls to 1/e (37 %) of its surface value, from an exponential fit. Missing where the fit was not accepted.",
     validWhen: "lambda_fit_ok",
-    missingWhy: "without an accepted fit",
+    missingWhy: "no accepted fit",
   },
   auc_absolute: {
     label: "Absolute AUC",

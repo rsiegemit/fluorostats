@@ -80,11 +80,28 @@
   stroke: var(--ink);
   stroke-width: 2;
 }
-.faded {
+/* The conditions not compared: their marks fade, their words stay readable (text at --ink-2, ≥ 4.5:1). */
+.faded circle,
+.faded line,
+.faded rect {
   opacity: 0.28;
 }
-.fadedLabel {
+.faded .meanValue,
+.fadedLabel .name {
+  fill: var(--ink-2);
+}
+.fadedLabel .nameDot {
   opacity: 0.45;
+}
+/* the key under the chart: what a hollow dot is */
+.key {
+  fill: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.keyDot {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1.4;
 }
 .bracket path {
   fill: none;
@@ -161,6 +178,7 @@
 }
 .figure .tick,
 .figure .count,
+.figure .key,
 .figure .meanValue,
 .figure .bracket text {
   font-size: 1em;

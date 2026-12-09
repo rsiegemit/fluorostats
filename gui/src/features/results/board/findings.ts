@@ -60,15 +60,29 @@ export function findingSentence(metric: Metric, groups: readonly StripGroup[], t
   return [lead, claritySentence(top, bottom, pairTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
 }
 
-/** The caption: the strongest test of the measure as the run wrote it, its higher condition in words; or why it was not tested ("" when the list already says). */
-export function captionLine(tests: readonly Contrast[], groups: readonly StripGroup[] = []): string {
+/** "A, B and C". */
+const listText = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
+/** One test in words: "Cliff's δ of A against B +1.00 (A higher), q = 0.094". */
+const testText = (t: Contrast) => {
+  const hi = higherOf(t);
+  return `${deltaOf(t)} ${deltaText(t.delta)} (${hi ? `${hi} higher` : "no tendency"}), ${qText(t.q)}`;
+};
+
+/**
+ * The caption: the test of the pair the finding names (highest against lowest, read
+ * that way round), else the strongest test, named so; or why there is none: a reason
+ * from the run's tables, or that the run tests only `tested` (its measures' names).
+ * "" when there is nothing to say that the results list does not.
+ */
+export function captionLine(tests: readonly Contrast[], groups: readonly StripGroup[] = [], tested: readonly string[] = []): string {
+  const order = ranked(groups);
+  const headline = order.length > 1 ? pairTest(tests, order[0]!.name, order[order.length - 1]!.name) : null;
+  if (headline && headline.q !== null) return `${testText(headline)}.`;
   const best = strongestFirst(tests)[0];
-  if (!best) {
-    const why = whyUntested(groups, tests[0] ?? null);
-    return why ? notTestedText(why) : "";
-  }
-  const hi = higherOf(best);
-  return `${deltaOf(best)} ${deltaText(best.delta)} (${hi ? `${hi} higher` : "no tendency"}), ${qText(best.q)}.`;
+  if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}.`;
+  const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? `this run tests only ${listText(tested)}` : null);
+  return why ? notTestedText(why) : "";
 }
 
 /** "3", "3–5": the range of samples per condition. */

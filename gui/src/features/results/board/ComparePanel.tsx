@@ -44,7 +44,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
     <>
       <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
       <JournalDots metric={metric} groups={groups} control={board.control} height={330} pair={pair} bracket={bracket} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
-      <p className={s.caption}>Dots are samples, bars are means. The bracket marks the pair being compared.</p>
+      <p className={s.caption}>Each dot is one sample (one stack), each bar a mean. The bracket marks the pair being compared.</p>
     </>
   );
   return (
