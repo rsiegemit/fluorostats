@@ -4,6 +4,7 @@ import s from "./Results.module.css";
 
 /** Result rows: label, value, muted unit; the hint is the row's tooltip. */
 export function StatList({ rows, label }: { rows: StatRow[]; label?: string }) {
+  if (rows.length === 0) return null;
   return (
     <div className={s.stats} role="group" aria-label={label}>
       {rows.map((r) => (

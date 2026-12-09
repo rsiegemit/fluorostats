@@ -1,6 +1,6 @@
 import type { DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { depthChartModel, depthPoints, nearestIndex, surfaceReference } from "./depthGeometry";
-import { aucRows, domainStats, lambdaText, liveReadout, measuredRows, quant3dView, sliceOf, sortStructures, surfaceRows, toStructures, uniqueWarnings } from "./labels";
+import { aucRows, besideReadout, domainStats, lambdaText, liveReadout, measuredRows, quant3dView, sliceOf, sortStructures, surfaceRows, toStructures, uniqueWarnings } from "./labels";
 
 const found = (summary: Record<string, Scalar>) => ({ summary }) as PreviewOut;
 
@@ -223,5 +223,17 @@ describe("liveReadout", () => {
       ["Normalised AUC", "—"],
     ]);
     expect(liveReadout("depth", { ...depthOut, fit: { ...depthOut.fit, fit_ok: false } })[0]!.value).toBe("—");
+  });
+});
+
+describe("the Results list under the readout", () => {
+  it("leaves out the numbers the readout already pins", () => {
+    const keys = besideReadout("domains", domainStats(domainsSummary)).map((r) => r.key);
+    expect(keys).not.toContain("n_domains");
+    expect(keys).not.toContain("volume_fraction");
+    expect(keys).not.toContain("median_eq_diameter_um");
+    expect(keys).not.toContain("median_enrichment");
+    expect(keys).toContain("median_sphericity");
+    expect(keys).toContain("n_domains_large");
   });
 });

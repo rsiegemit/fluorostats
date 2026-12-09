@@ -98,7 +98,7 @@ test("2D coverage previews a 2D image live: the area fraction and the outline of
   const body = (await preview).request().postDataJSON() as { path: string; threshold: string };
   expect(body.path).toMatch(/image\.png$/);
   await expect(panel.getByText(/^Preview took /)).toBeVisible({ timeout: 30_000 });
-  const coverage = panel.getByRole("group", { name: "Coverage" });
-  await expect(coverage.getByText("Area fraction", { exact: true }).locator("xpath=..")).toHaveText(/^Area fraction\s*\d+(\.\d+)?\s*%$/);
+  const readout = panel.getByLabel("Live results");
+  await expect(readout.getByText("Area fraction", { exact: true }).locator("xpath=..")).toHaveText(/^Area fraction\s*\d+(\.\d+)?\s*%$/);
   await expect(page.getByRole("toolbar", { name: "View" }).getByRole("switch", { name: "Outlines" })).toHaveAttribute("aria-checked", "true");
 });

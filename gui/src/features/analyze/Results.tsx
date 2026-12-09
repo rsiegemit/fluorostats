@@ -4,7 +4,7 @@ import { Disclosure } from "@/components";
 import { fmtNumber } from "@/lib/format";
 import { DepthChart } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
-import { aucRows, domainStats, lambdaText, measuredRows, quant3dView, surfaceRows, toStructures } from "./labels";
+import { aucRows, besideReadout, domainStats, lambdaText, measuredRows, quant3dView, surfaceRows, toStructures } from "./labels";
 import { StatList } from "./StatList";
 import { StructureTable } from "./StructureTable";
 import { isProfile, type PreviewResult } from "./usePreview";
@@ -23,7 +23,7 @@ function DomainsResults({ out, meta }: { out: PreviewOut; meta: StackMeta | unde
   const structures = useMemo(() => toStructures(out.table), [out.table]);
   return (
     <>
-      <StatList rows={domainStats(out.summary)} label="Structures summary" />
+      <StatList rows={besideReadout("domains", domainStats(out.summary))} label="Structures summary" />
       {structures.length > 0 && meta && (
         <div className={s.block}>
           <h4 className={s.subhead}>Each structure</h4>
@@ -38,7 +38,7 @@ function Quant3DResults({ out }: { out: PreviewOut }) {
   const v = quant3dView(out.summary);
   return (
     <>
-      <StatList rows={v.rows} label="Network and coverage" />
+      <StatList rows={besideReadout("quant3d", v.rows)} label="Network and coverage" />
       {v.skeleton.length > 0 && (
         <div className={s.block}>
           <h4 className={s.subhead}>Network branches</h4>
@@ -60,7 +60,7 @@ function Quant2DResults({ out }: { out: PreviewOut }) {
   const channel = out.summary.channel_used;
   return (
     <>
-      <StatList rows={measuredRows(out.summary, "quant2d")} label="Coverage" />
+      <StatList rows={besideReadout("quant2d", measuredRows(out.summary, "quant2d"))} label="Coverage" />
       {typeof channel === "string" && <p className={s.note}>Measured on channel {channel}.</p>}
     </>
   );
@@ -70,7 +70,7 @@ function ViabilityResults({ out }: { out: PreviewOut }) {
   const { live_channel_name: live, dead_channel_name: dead } = out.summary;
   return (
     <>
-      <StatList rows={measuredRows(out.summary, "viability")} label="Live and dead" />
+      <StatList rows={besideReadout("viability", measuredRows(out.summary, "viability"))} label="Live and dead" />
       {typeof live === "string" && typeof dead === "string" && (
         <p className={s.note}>
           Live channel {live}, dead channel {dead}. Coverage is measured on the maximum projection, as the run does.

@@ -8,6 +8,8 @@ const toolbar = (page: Page) => page.getByRole("region", { name: "Viewer" }).get
 /** One result row ("Structures found 2"): its label and value, as one text. */
 const stat = (scope: Locator, label: string) => scope.getByText(label, { exact: true }).locator("xpath=..");
 const structures = (page: Page) => inspector(page).getByRole("group", { name: "Structures summary" });
+/** The four numbers pinned under the analysis's name. */
+const readout = (page: Page) => inspector(page).getByLabel("Live results");
 const PREVIEW_DONE = /^Preview took /;
 
 test.beforeEach(async ({ page }) => login(page));
@@ -22,11 +24,14 @@ test("Find rounded structures previews on b1: 2 structures, their share of the g
   const body = (await preview).request().postDataJSON() as { path: string };
   expect(body.path).toMatch(/\/B\/b1\.tif$/);
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
-  await expect(stat(structures(page), "Structures found")).toHaveText(/^Structures found\s*2$/);
-  await expect(stat(structures(page), "Share of gel volume")).toHaveText(/^Share of gel volume\s*\d+(\.\d+)?\s*%$/);
-  const share = Number((await stat(structures(page), "Share of gel volume").innerText()).match(/([\d.]+)\s*%/)![1]);
+  await expect(stat(readout(page), "Structures found")).toHaveText(/^Structures found\s*2$/);
+  await expect(stat(readout(page), "Share of gel volume")).toHaveText(/^Share of gel volume\s*\d+(\.\d+)?\s*%$/);
+  const share = Number((await stat(readout(page), "Share of gel volume").innerText()).match(/([\d.]+)\s*%/)![1]);
   expect(share).toBeGreaterThan(0);
   expect(share).toBeLessThan(100);
+  // The Results list below gives the other numbers, not the readout's again.
+  await expect(stat(structures(page), "Roundness")).toBeVisible();
+  await expect(structures(page).getByText("Structures found", { exact: true })).toHaveCount(0);
   await expect(panel.getByRole("heading", { name: "Each structure" })).toBeVisible();
 
   // The outlines of what was found join the viewer's tools and toggle, by click or with O.

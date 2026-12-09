@@ -248,5 +248,8 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
   });
 }
 
+/** Result rows other than the readout's: the numbers pinned above are not listed again below. */
+export const besideReadout = (kind: AnalysisId, rows: StatRow[]): StatRow[] => rows.filter((r) => !ANALYSES[kind].readout.includes(r.key));
+
 /** Server and stack warnings, each once. */
 export const uniqueWarnings = (...lists: (string[] | undefined)[]) => [...new Set(lists.flatMap((l) => l ?? []))];
