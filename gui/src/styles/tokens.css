@@ -74,7 +74,7 @@
      apart under deuteranopia and protanopia (CIELAB ΔE ≥ 15 simulated, Machado 2009). Each
      is ≥ 4.5:1 on --paper. The grey is light because a mid grey and the bluish green look
      alike to deuteranopes. The reddish purple never meets --found: conditions are charted
-     where no analysis outline is. Exported figures keep Okabe–Ito (--fig-c-*). */
+     where no analysis outline is. Exported figures use the same hue in each slot (--fig-c-*). */
   --c-ctrl: #c9c4bb;
   --c-1: #62b6e8;
   --c-2: #2fb58a;
@@ -83,15 +83,19 @@
   --c-5: #d58cb8;
   --c-6: #e8dc5a;
 
-  /* Exported figures: light paper. Dots, then text labels per condition. */
+  /* Exported figures: light paper. Dots, then text labels per condition. Each slot keeps its screen
+     hue, so a condition is the same colour on the board and in print: Okabe–Ito where it matches,
+     a print violet in the third slot, and a deeper sky blue so it stays apart from the bluish green
+     under tritanopia. Every pair, the grey included, is CIELAB ΔE ≥ 12 apart under simulated
+     deuteranopia, protanopia and tritanopia (Machado 2009); the violet is ≥ 3:1 on white. */
   --fig-paper: #ffffff;
   --fig-ink: #111111;
   --fig-grid: #e3e1dc;
   --fig-muted: #555555;
   --fig-c-ctrl: #5e5a54;
-  --fig-c-1: #3d9bd1;
+  --fig-c-1: #3584c9;
   --fig-c-2: #009e73;
-  --fig-c-3: #e69f00;
+  --fig-c-3: #5a52d5;
   --fig-c-4: #d55e00;
   --fig-c-5: #cc79a7;
   --fig-c-6: #f0e442;
