@@ -13,8 +13,8 @@ import { colorAt } from "./stackEdits";
 const isVolume = (e: Entry) => e.kind === "volume";
 
 /**
- * Why each stem looks like an extra field rather than a sample, keyed by stem: a sentence
- * that follows the stack's name ("dextran 1_2 looks like a second field of dextran 1.").
+ * Why each stem looks like an extra field rather than a sample, keyed by stem: a short
+ * question that follows the stack's name ("dextran 1_2: second field of dextran 1?").
  * - a numbered field ("field 2", "fov 3", "pos 2"; field 1 is the sample);
  * - an underscore repeat ("dextran 1_2") – a second field of "dextran 1";
  * - another image of a numbered sample ("dextran 3 better" beside "dextran 3").
@@ -25,7 +25,7 @@ export function suggestExtras(stems: string[]): Map<string, string> {
   for (const stem of stems) {
     const field = /\b(?:field|fov|pos(?:ition)?)[\s_-]*(\d+)\b/i.exec(stem);
     if (field && Number(field[1]) > 1) {
-      out.set(stem, `looks like field ${field[1]}, an extra field of the same sample.`);
+      out.set(stem, `field ${field[1]} of the same sample?`);
       continue;
     }
     const under = /^(.*\S)_(\d+)$/.exec(stem);
@@ -34,14 +34,14 @@ export function suggestExtras(stems: string[]): Map<string, string> {
       out.set(
         stem,
         have.has(base.toLowerCase())
-          ? `looks like a second field of ${base}.`
-          : `looks like field ${under[2]} of an earlier sample.`,
+          ? `second field of ${base}?`
+          : `field ${under[2]} of an earlier sample?`,
       );
       continue;
     }
     const sample = /^(\D*\d+)\b/.exec(stem)?.[1];
     if (sample && sample.length < stem.length && have.has(sample.toLowerCase())) {
-      out.set(stem, `is another image of ${sample}, so one of them is probably an extra field.`);
+      out.set(stem, `duplicate of ${sample}?`);
     }
   }
   return out;

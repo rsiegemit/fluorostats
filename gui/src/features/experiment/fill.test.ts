@@ -33,8 +33,8 @@ const subs = [
 describe("suggestExtras", () => {
   it("suggests underscore repeats, numbered fields and second images of a sample", () => {
     const s = suggestExtras(["dextran 1", "dextran 1_2", "dextran 3", "dextran 3 better", "sample field 2", "sample field 1", "x_1"]);
-    expect(s.get("dextran 1_2")).toMatch(/second field of dextran 1/);
-    expect(s.get("dextran 3 better")).toMatch(/is another image of dextran 3/);
+    expect(s.get("dextran 1_2")).toBe("second field of dextran 1?");
+    expect(s.get("dextran 3 better")).toBe("duplicate of dextran 3?");
     expect(s.get("sample field 2")).toMatch(/field 2/);
     expect(s.has("sample field 1")).toBe(false);
     expect(s.has("x_1")).toBe(false);

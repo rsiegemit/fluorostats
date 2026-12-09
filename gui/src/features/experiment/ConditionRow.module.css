@@ -306,8 +306,10 @@
 .extraOn {
   opacity: 1;
 }
+/* the name may use the gap beside its tile, so "dextran 3 better" fits whole */
 .tileName {
-  width: 100%;
+  width: calc(100% + var(--space-4));
+  margin-right: calc(-1 * var(--space-4));
   height: 20px;
   padding: 0;
   border: 0;

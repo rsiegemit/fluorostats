@@ -3,7 +3,6 @@ import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
 import { Skeleton, Switch } from "@/components";
 import { conditionSeries } from "@/lib/color";
-import { inProse, metricInfo } from "@/lib/metrics";
 import { largeThreshold, partitionCompartments, partitionSeries, sizeGroups, type PartitionColumn, type SizeGroup } from "./domainsModel";
 import { ObjectsView } from "./ObjectsView";
 import { ProfileChart, profileDomains } from "./ProfileChart";
@@ -48,6 +47,9 @@ export function SizesSection({ run, tool, spec, order, control }: { run: Run; to
   );
 }
 
+/** The compartments as a panel's end labels name them. */
+const SHORT: Record<PartitionColumn, string> = { mean_domain: "inside", mean_matrix: "surrounding", mean_depleted: "darker" };
+
 /** Mean intensity inside structures and in the surrounding gel against depth: one panel per condition on one shared scale,
     the compartment as the line pattern; "darker than around it" on request. */
 export function PartitionSection({ run, spec, order, control }: { run: Run; spec: SummarySpec; order: string[]; control: string | null }) {
@@ -55,10 +57,11 @@ export function PartitionSection({ run, spec, order, control }: { run: Run; spec
   const table = useTable(file?.path ?? null);
   const [depleted, setDepleted] = useState(false);
   if (!file) return null;
-  const label = (c: PartitionColumn) => metricInfo(c).label;
+  // each panel is one condition, so its lines need only the compartment, in a word
+  const label = (c: PartitionColumn) => SHORT[c];
   const hasDepleted = !!table.data && partitionCompartments(table.data).some((c) => c.column === "mean_depleted");
   const shown = (c: PartitionColumn) => (c === "mean_depleted" ? depleted : true);
-  const kept = table.data ? partitionSeries(table.data, (c) => inProse(label(c)), order, control, shown) : [];
+  const kept = table.data ? partitionSeries(table.data, label, order, control, shown) : [];
   const groupCol = table.data?.columns.indexOf("group") ?? -1;
   const groups = groupOrder(
     (table.data?.rows ?? []).map((r) => String(r[groupCol] ?? "")),
@@ -73,7 +76,7 @@ export function PartitionSection({ run, spec, order, control }: { run: Run; spec
         </h2>
         {hasDepleted && <Switch label="Darker than around it" showLabel checked={depleted} onChange={setDepleted} />}
       </div>
-      <p className={s.lede}>Mean blank-subtracted intensity, ± SEM over each condition's stacks.</p>
+      <p className={s.lede}>Mean blank-subtracted intensity inside structures (solid) and in the gel around them (dashed).</p>
       {table.isPending ? (
         <Skeleton height={300} />
       ) : table.isError ? (
