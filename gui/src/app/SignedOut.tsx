@@ -1,5 +1,5 @@
-import { RotateCw, Unplug } from "lucide-react";
-import { Button } from "@/components";
+import { RotateCw } from "lucide-react";
+import { BrandLockup, Button } from "@/components";
 import s from "./SignedOut.module.css";
 
 /** Shown when the server refuses this window: it was opened without the launch link,
@@ -8,7 +8,7 @@ export function SignedOut() {
   return (
     <main className={s.page}>
       <div className={s.box}>
-        <Unplug size={22} strokeWidth={1.75} className={s.icon} aria-hidden="true" />
+        <BrandLockup className={s.logo} />
         <h1 className={s.title}>This window is not connected to FluoroStats</h1>
         <p className={s.body}>
           Each time FluoroStats starts it prints a new link. Open the link shown in the window where you ran{" "}
