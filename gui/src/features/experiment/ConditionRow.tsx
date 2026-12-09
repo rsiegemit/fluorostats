@@ -32,6 +32,8 @@ export interface ConditionRowProps {
   startFolder: string | null;
   /** Say a keyboard move out loud (a live region). */
   announce: (text: string) => void;
+  /** Leave stacks out of the run (with an Undo). */
+  onLeaveOut: (stackIds: string[]) => void;
 }
 
 /** The line showing where a dragged condition would land: above this row, or below the last. */
@@ -97,7 +99,7 @@ export function ConditionRow(p: ConditionRowProps) {
   );
 }
 
-function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onAdd, adding }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
+function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const move = (stackId: string, key: string) => {
     const action = keyboardMove(draft, stackId, key);
@@ -124,6 +126,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
             onMove={(key) => move(st.id, key)}
             onExtra={(extra) => dispatch({ type: "setRole", id: c.id, stackId: st.id, role: extra ? "aux" : "primary" })}
             onLabel={(label) => dispatch({ type: "setLabel", id: c.id, stackId: st.id, label })}
+            onLeaveOut={() => onLeaveOut([st.id])}
           />
         </div>
       ))}
