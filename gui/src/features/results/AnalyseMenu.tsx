@@ -23,15 +23,19 @@ interface AnalyseMenuProps {
   onChart: (on: boolean) => void;
 }
 
-/** The menu items: the table commands, a journal figure of a table of test results, and the chart switch, each group under a hairline. */
+/**
+ * The menu items: the table commands, then the chart switch under a hairline. There is one
+ * "Make a figure…": on a table of test results it draws that table (a forest, heatmap or
+ * lollipop of its estimate), on any other the per-sample figure.
+ */
 function analyseItems({ file, table, target, charting, onChart }: AnalyseMenuProps, choose: (c: Chosen) => void): ActionItem[] {
   const preset = isResultsTable(file.name, table) ? resultFigure(table) : null;
-  const commands: ActionItem[] = target ? TABLE_COMMANDS.map((c) => ({ key: c.id, label: c.text, onSelect: () => choose({ command: c.id, input: target }) })) : [];
-  const figure: ActionItem[] = preset
-    ? [{ key: "result-figure", label: "Make a figure of this table…", group: commands.length > 0, onSelect: () => choose({ command: "figure", input: file.path, variant: preset.variant, given: preset.values }) }]
-    : [];
-  const before = commands.length + figure.length > 0;
-  return [...commands, ...figure, { key: "chart", label: "Chart this table", checked: charting, group: before, onSelect: () => onChart(!charting) }];
+  const ofResults: Chosen | null = preset ? { command: "figure", input: file.path, variant: preset.variant, given: preset.values } : null;
+  const commands: ActionItem[] = TABLE_COMMANDS.flatMap((c) => {
+    const chosen = c.id === "figure" && ofResults ? ofResults : target ? { command: c.id, input: target } : null;
+    return chosen ? [{ key: c.id, label: c.text, onSelect: () => choose(chosen) }] : [];
+  });
+  return [...commands, { key: "chart", label: "Chart this table", checked: charting, group: commands.length > 0, onSelect: () => onChart(!charting) }];
 }
 
 /** The Tables toolbar's one quiet "Analyse" menu, so the toolbar stays a single row. */

@@ -89,7 +89,7 @@ for (const viewport of [
       const stats = await runJob({ kind: "stats", label: `E2E pairs ${Date.now()}`, input_file: path.join(dataRoot(), "tables", "samples.csv"), params: { analyses: ["pairs"] } });
       expect(stats.status).toBe("succeeded");
       await login(page, `/results?path=${encodeURIComponent(stats.output_dir)}`);
-      const dialog = await analyseTable(page, "pairwise.csv", "Make a figure of this table…", "Make a figure");
+      const dialog = await analyseTable(page, "pairwise.csv", "Make a figure…", "Make a figure");
       await dialog.getByRole("radio", { name: /Lollipop/ }).click();
       const labels = dialog.getByRole("combobox", { name: "Labels" });
       await expect(labels).toHaveValue("metric");

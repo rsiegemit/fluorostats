@@ -20,6 +20,12 @@
   text-align: left;
   white-space: nowrap;
 }
+/* Long text (a test's full name, why a pair was not tested) wraps rather than running off the edge. */
+.table td.text {
+  min-width: 16ch;
+  max-width: 48ch;
+  white-space: normal;
+}
 .table th:first-child,
 .table td:first-child {
   padding-left: 0;
