@@ -21,6 +21,11 @@ and a two-condition Live/Dead folder, two-channel stacks (live 0, dead 1) whose
 dead cells grow with depth and with the culture day::
 
     livedead/{Day1,Day5}/{d1,d5}_{1,2}.tif
+
+and a two-condition folder of 2D images for the per-object shape measures, round
+objects pointing every way against long ones sharing a direction::
+
+    cells2d/{Round,Long}/{round,long}{1,2,3}.tif
 """
 
 from __future__ import annotations
@@ -122,11 +127,45 @@ def make_livedead(root: Path) -> dict[str, str]:
     return paths
 
 
+CELLS2D = {"Round": (1.2, None), "Long": (2.6, 30.0)}  # axis ratio, shared direction (deg) or None
+
+
+def ellipses(seed: int, ratio: float, direction: float | None) -> np.ndarray:
+    """(Y, X): bright ellipses on a dim background, ``ratio`` long to short, pointing
+    near ``direction`` degrees (random when None), apart from one another."""
+    rng = np.random.default_rng(seed)
+    img = rng.normal(20.0, 2.0, (160, 160))
+    y, x = np.indices(img.shape)
+    for k in range(16):
+        cy, cx = 20 + 40 * (k // 4), 20 + 40 * (k % 4)
+        angle = np.radians((direction if direction is not None else rng.uniform(0, 180)) + rng.normal(0, 8))
+        u = (x - cx) * np.cos(angle) + (y - cy) * np.sin(angle)
+        v = -(x - cx) * np.sin(angle) + (y - cy) * np.cos(angle)
+        b = 3.5 + rng.uniform(0, 1.5)
+        img[(u / (b * ratio)) ** 2 + (v / b) ** 2 <= 1] = 400.0
+    return img.astype(np.float32)
+
+
+def make_cells2d(root: Path) -> dict[str, str]:
+    """2D images for the per-object shape measures: round objects pointing every way,
+    and long ones sharing one direction, three images each."""
+    paths: dict[str, str] = {}
+    for i, (condition, (ratio, direction)) in enumerate(CELLS2D.items()):
+        folder = root / "cells2d" / condition
+        folder.mkdir(parents=True)
+        for j in range(3):
+            path = folder / f"{condition.lower()}{j + 1}.tif"
+            img = ellipses(60 + 10 * i + j, ratio, direction)
+            tifffile.imwrite(path, img, resolution=(1 / XY_UM, 1 / XY_UM), metadata={"unit": "um"}, imagej=True)
+            paths[f"cells2d/{condition}/{path.stem}"] = str(path)
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
-    parts = (make_tree, make_experiment, make_quant, make_table, make_livedead)
+    parts = (make_tree, make_experiment, make_quant, make_table, make_livedead, make_cells2d)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 
