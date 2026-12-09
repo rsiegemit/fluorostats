@@ -114,6 +114,11 @@ fluorostats quant2d --input ./endothelial_images/ --output ./results_2d/
 
 # depth-penetration / permeability (probe diffusion vs depth) — manifest driven
 fluorostats depth ./my_experiment/manifest.json
+
+# figures: from a results table, from one stack's projections, or a 3D render
+fluorostats figure strip ./results_3d/per_file.csv --metric volume_fraction --output ./figures/
+fluorostats project ./my_experiment/GelMA/sample1.oib --output ./panels/
+fluorostats render ./my_experiment/GelMA/sample1.oib --output ./render/ --mesh stl
 ```
 
 Every analysis command (`quant3d`, `quant2d`, `depth`, `viability`, `domains`) takes these
@@ -591,7 +596,7 @@ render_isosurface(mask, voxel_size_um=meta["voxel_size_um"],
                   color="#F5C518", scalebar_um=100)
 ```
 
-Marching-cubes isosurface on a physical-micrometre grid. `style="dark"` renders on black with a faint box and white scalebar; `smooth_iter` applies Laplacian mesh smoothing for continuous tubes; `shade=True` adds Lambertian per-face shading for depth. `render_voxel_cloud` is a chunky voxel variant.
+Marching-cubes isosurface on a physical-micrometre grid. `style="dark"` renders on black with a faint box and white scalebar; `smooth_iter` applies Laplacian mesh smoothing for continuous tubes; `shade=True` adds Lambertian per-face shading for depth. `render_voxel_cloud` is a chunky voxel variant. `isosurface_mesh` returns the same surface as vertices (x, y, z in µm) and faces, and `save_mesh(verts, faces, "out/iso.stl")` writes it as OBJ or STL. From the command line: `fluorostats render` (All CLI Options).
 
 ### Image panels (no segmentation)
 
@@ -612,7 +617,7 @@ layer_split_mip(volume, ax_top=ax1, ax_bot=ax2, split=0.5)
 depth_coded_mip(volume, ax=ax, cmap="viridis")
 ```
 
-These build the qualitative image panels (raw Live/Dead grids, top-vs-middle layer views, depth maps) straight from the intensity volume — useful alongside the quantitative figures.
+These build the qualitative image panels (raw Live/Dead grids, top-vs-middle layer views, depth maps) straight from the intensity volume — useful alongside the quantitative figures. From the command line: `fluorostats project` (All CLI Options).
 
 ### Effect-size grids and forest plots
 
@@ -630,6 +635,9 @@ forest_plot(bootstrap_ci_df, "out/forest.png",
 modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
                modality_col="modality", out_path="out/modality.png")
 ```
+
+From the command line, `fluorostats figure` draws these, condition strips and box
+plots and lollipops from a results table (All CLI Options).
 
 ## All CLI Options
 
@@ -709,7 +717,7 @@ A relative path that exists only relative to the working directory is an error
 naming both locations (make it relative to the manifest's folder, or absolute).
 
 A run refuses an output folder that holds files it did not write (pass `--overwrite`
-to `quant2d`, `quant3d`, `depth` or `viability` to replace them); files the tool wrote in an
+to any command that writes a folder to replace them); files the tool wrote in an
 earlier run are replaced and named.
 
 `quant3d` also accepts Keyence BZ-X folders as volumes; an input folder with
@@ -794,6 +802,53 @@ Both print one line per result as they go and finish with `run_config.json`
 (options, the groups and metrics used, and the table read). A metric a pilot group
 measured fewer than twice, a group column with fewer than two groups and a metric
 that is not numeric are refused before anything is written.
+
+</details>
+
+<details>
+<summary>fluorostats figure / project / render</summary>
+
+Three commands draw publication figures without writing any code. Each writes every
+figure as PNG, PDF and SVG in one figure style (`--style house` or `compact`, with
+`--font-scale` to enlarge the text), prints a `Wrote <file>` line per file and
+finishes with `run_config.json`. Each refuses an output folder next to its input or
+holding files it did not write (`--overwrite` replaces them); a rerun into the same
+folder replaces the earlier figures. `fluorostats <command> --help` lists every
+option and its default.
+
+**`fluorostats figure KIND TABLE.csv --output DIR`** draws a results table:
+
+| KIND | Draws | Main options | Files |
+|------|-------|--------------|-------|
+| `strip` | Every replicate of a metric by group, with the median | `--metric` (repeatable), `--group`, `--order` | `strip_<metric>.*` |
+| `box` | Box plot of a metric by group, every replicate shown | as `strip` | `box_<metric>.*` |
+| `modality` | Metrics (columns) by staining modality (rows), strips by group | as `strip`, plus `--modality` | `modality.*` |
+| `heatmap` | Effect sizes as a metric x stratum grid, significant cells starred (e.g. a `contrasts.csv`) | `--rows`, `--columns`, `--value`, `--sig` | `heatmap.*` |
+| `forest` | Estimates with confidence intervals, log axis unless `--linear` | `--label`, `--value`, `--low`, `--high`, `--reference` | `forest.*` |
+| `lollipop` | The same estimates as dots, with whiskers when both bounds are columns | `--label`, `--value`, `--low`, `--high` | `lollipop.*` |
+
+`--order "GelMA,Hybrid"` draws only those groups, in that order; each group keeps
+the same colour in every figure (`pubfig.group_colors`). `--title`, `--width` and
+`--height` (inches) apply to every kind. A column the table lacks, or an option the
+kind does not use, is refused with the table's column names.
+
+**`fluorostats project STACK --output DIR`** draws maximum-intensity projections of
+one stack, without measuring it. `--panel` picks the panels (default: all):
+`mip` (grey MIP; `--overlay` outlines the mask quant3d would measure), `livedead`
+(green `--channel` plus magenta `--dead-channel`; drawn only when a dead channel is
+given), `grid` (every channel side by side), `depth` (colour codes the depth of the
+signal) and `layers` (top vs bottom of the stack, cut at `--split`). `--clip LOW
+HIGH` (intensity percentiles) and `--gamma` set the display. A `--scalebar` in µm is
+drawn when the file records its pixel size. Files: `<panel>.*`.
+
+**`fluorostats render STACK --output DIR`** thresholds one channel exactly as
+`quant3d` does (the same `--channel`, `--threshold`, `--threshold-scale`,
+`--min-size`, `--sigma`, `--bg-radius` and `--opening`) and draws it in 3D on the
+stack's micrometre grid: `--draw isosurface` (default) and/or `--draw voxels`, with
+`--theme light|dark`, `--color`, `--smooth`, `--shade/--flat`, `--downsample Z Y X`,
+`--elev`, `--azim`, `--scalebar` and `--title`. `--mesh obj` or `--mesh stl` also
+exports the surface in µm for Blender, MeshLab, ParaView or a 3D-printing slicer.
+Files: `isosurface.*`, `voxels.*`, `isosurface.obj|stl`.
 
 </details>
 

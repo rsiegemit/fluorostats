@@ -1,5 +1,6 @@
 """CLI entry point: fluorostats quant3d / quant2d / depth / viability / domains / gui / formats
-(stats and power: `cli_stats`)."""
+(stats and power: `cli_stats`; figure / project / render: cli_figures,
+cli_project and cli_render)."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import click
 import matplotlib
 import pandas as pd
 
-from . import cli_measure, cli_paths, cli_stats
+from . import cli_measure, cli_options, cli_paths, cli_stats
 from . import io as iq_io
 from . import parallel, plots, pubfig, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
@@ -19,7 +20,9 @@ from .cli_paths import CONDITION_FROM  # the --condition-from registry, importab
 # open item): quant3d --threshold-scale 0.9, quant2d --threshold li and --bg-radius 15
 # (--min-branch-length is skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM, documented there).
 
-_overwrite_option = cli_paths.OVERWRITE_OPTION  # every command that writes an output folder (CFG-1)
+# Every command that writes an output folder takes the same --overwrite (CFG-1); the
+# options several commands share are defined once in cli_options.
+_overwrite_option = cli_options.overwrite_option
 # The manifest commands' --output, and the options quant2d and quant3d share.
 _manifest_output_option = click.option(
     "--output",
@@ -43,11 +46,7 @@ _condition_option = click.option(
     show_default=True,
     help="How to assign condition labels",
 )
-_channel_option = click.option(
-    "--channel",
-    default=None,
-    help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
-)
+_channel_option = cli_options.channel_option
 
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
 # metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
@@ -213,50 +212,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 )
 @_quant_output_option
 @_condition_option
-@_channel_option
-@click.option(
-    "--threshold",
-    type=click.Choice(segment.METHODS),
-    default="otsu",
-    show_default=True,
-    help="Threshold algorithm (CAN AFFECT RESULTS); see segment.binarize",
-)
-@click.option(
-    "--threshold-scale",
-    type=click.FloatRange(min=0, min_open=True),
-    default=0.9,
-    show_default=True,
-    help="Scale threshold by this factor (lower=more sensitive; CAN AFFECT RESULTS)",
-)
-@click.option(
-    "--min-size",
-    type=click.IntRange(min=0),
-    default=64,
-    show_default=True,
-    help="Remove objects smaller than this, in voxels (CAN AFFECT RESULTS)",
-)
-@click.option(
-    "--sigma",
-    type=click.FloatRange(min=0),
-    default=1.0,
-    show_default=True,
-    help="Gaussian blur sigma in pixels, in-plane per z-slice (CAN AFFECT RESULTS)",
-)
-@click.option(
-    "--bg-radius",
-    type=click.IntRange(min=0),
-    default=0,
-    show_default=True,
-    help="Background subtraction disk radius in pixels (0=off; enabling is recommended for confocal; CAN AFFECT RESULTS)",
-)
-@click.option(
-    "--opening",
-    type=click.Choice(list(segment.OPENINGS)),
-    default="ball",
-    show_default=True,
-    help="Salt-noise opening after thresholding: ball (3x3x3; erases structures thinner "
-    "than 3 z-slices), disk (per z-slice), none (CAN AFFECT RESULTS)",
-)
+@cli_options.segmentation_options
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
 @click.option(
@@ -574,14 +530,16 @@ def _given(param: str) -> bool:
     return source == click.core.ParameterSource.COMMANDLINE
 
 
-def _parse_channel(channel: str | None) -> int | str | None:
-    if channel is None:
-        return None
-    try:
-        return int(channel)
-    except ValueError:
-        return channel
-
+_parse_channel = cli_options.parse_channel
 
 cli.add_command(cli_stats.stats_cmd)
 cli.add_command(cli_stats.power_cmd)
+
+# The figure commands live in their own modules (MOD-1; cli.py stays within MOD-6).
+from .cli_figures import figure  # noqa: E402
+from .cli_project import project  # noqa: E402
+from .cli_render import render  # noqa: E402
+
+cli.add_command(figure)
+cli.add_command(project)
+cli.add_command(render)

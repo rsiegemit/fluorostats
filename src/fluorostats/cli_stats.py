@@ -14,7 +14,7 @@ from pathlib import Path
 import click
 import pandas as pd
 
-from . import cli_paths, plots, pubfig, report, table_power, table_stats
+from . import cli_options, plots, pubfig, report, table_power, table_stats
 
 STATS_OUTPUTS = tuple(f for _, files in table_stats.ANALYSES.values() for f in files) + (
     "run_config.json",
@@ -117,7 +117,7 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     help="Bootstrap resamples per interval, for --analysis bootstrap",
 )
 @_seed_option
-@cli_paths.OVERWRITE_OPTION
+@cli_options.overwrite_option
 def stats_cmd(
     table, output_dir, group, metrics, where, analyses, strata, factor, n_boot, seed, overwrite
 ):
@@ -205,7 +205,7 @@ def stats_cmd(
     help="Simulated experiments (bootstrap resamples of the pilot) per group size",
 )
 @_seed_option
-@cli_paths.OVERWRITE_OPTION
+@cli_options.overwrite_option
 def power_cmd(
     table,
     output_dir,
