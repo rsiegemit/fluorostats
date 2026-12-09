@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download } from "lucide-react";
 import { api } from "@/api/client";
@@ -132,10 +132,18 @@ function ExportPanel({ panel, anchor, onClose, children }: { panel: RefObject<HT
 /** The other runs, folded under a quiet toggle at the top of the index. */
 export function RunsToggle({ open: forced, children }: { open: boolean; children: ReactNode }) {
   const [chosen, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const open = chosen || forced;
+  // Escape folds the list again, as it closes any other list that opened over the index
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Escape" || !chosen) return;
+    e.stopPropagation();
+    setOpen(false);
+    toggle.current?.focus();
+  };
   return (
-    <div className={s.runs}>
-      <button type="button" className={s.runsToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
+    <div className={s.runs} onKeyDown={onKeyDown}>
+      <button ref={toggle} type="button" className={s.runsToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
         All runs
         <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className={open ? s.flip : undefined} />
       </button>

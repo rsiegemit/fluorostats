@@ -101,12 +101,15 @@ function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps)
 function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: boolean; label: ReturnType<typeof useRunLabel>; onSelect: Props["onSelect"] }) {
   const p = progress(job);
   const { title, detail } = label(job);
-  const meta = [detail, isActive(job.status) ? progressText(job) : fmtWhen(job.created)].filter(Boolean).join(" · ");
+  const active = isActive(job.status);
+  const meta = [detail, active ? progressText(job) : null].filter(Boolean).join(" · ");
   return (
     <button type="button" className={clsx(s.run, on && s.on)} aria-current={on ? "true" : undefined} title={job.label} onClick={() => onSelect({ job: job.id })}>
       <span className={s.row}>
         <span className={s.name}>{title}</span>
         {job.status !== "succeeded" && <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>}
+        {/* on the title line, so two runs of one name are told apart even when the detail is cut */}
+        {!active && <span className={s.when}>{fmtWhen(job.created)}</span>}
       </span>
       <span className={s.meta}>{meta}</span>
       {job.status === "running" && <ProgressLine fraction={p.fraction} className={s.bar} />}
