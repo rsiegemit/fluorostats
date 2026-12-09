@@ -119,7 +119,32 @@ fluorostats depth ./my_experiment/manifest.json
 fluorostats figure strip ./results_3d/per_file.csv --metric volume_fraction --output ./figures/
 fluorostats project ./my_experiment/GelMA/sample1.oib --output ./panels/
 fluorostats render ./my_experiment/GelMA/sample1.oib --output ./render/ --mesh stl
+
+# a trend across ordered conditions (a time course, a dose series)
+fluorostats stats ./results/auc_per_stack.csv --analysis trend --order 4h,12h,24h,72h --output ./trend/
+
+# do two methods agree? (one row per sample, a column per method)
+fluorostats agreement ./counts.csv --a fluorostats --b manual --by condition --output ./agreement/
+
+# segmentation accuracy against a ground truth (label images or stacks of the same shape)
+fluorostats validate ./pred_labels.tif ./truth_labels.tif --iou 0.5 --output ./validation/
 ```
+
+- `stats --analysis trend` writes `trend.csv`: Spearman's ρ between each value and its
+  group's place in `--order`, and the Jonckheere-Terpstra test (two-sided, normal
+  approximation with ties), each Benjamini–Hochberg corrected across the metrics; and
+  `trend_means.csv`, each group's mean and SEM by position.
+- `agreement` writes `agreement.csv`: Bland-Altman bias and 95% limits of agreement
+  (differences are `--a` minus `--b`), Lin's concordance correlation coefficient and
+  ICC(A,1), each with its 95% confidence interval, plus Pearson, Spearman and n, for every
+  row together and, with `--by`, within each value; `agreement_points.csv` (each sample's
+  mean and difference) and the Bland-Altman plot. The intervals: bias ± t·s/√n; each limit
+  ± t·s·√(3/n) (Bland & Altman 1999); the CCC by Fisher's z with Lin's standard error; the
+  ICC by McGraw & Wong's F interval.
+- `validate` writes `validation.csv` (foreground Dice; instance F1, precision, recall and
+  mean matched IoU at `--iou`; mean average precision over IoU 0.5–0.9; object counts) and
+  `validation_ap.csv` (average precision at each IoU). A binary mask has its connected
+  objects numbered.
 
 Every analysis command (`quant3d`, `quant2d`, `depth`, `viability`, `domains`) takes these
 options:
@@ -142,7 +167,7 @@ Then inspect:
 - `plots/pvalues.csv` — statistical comparisons (available when replicates are present):
   two-sided Mann-Whitney U, Cliff's δ and Benjamini–Hochberg q-values, which the
   summary panel's stars use; pairs that cannot be tested are listed with a `reason`.
-  The columns of the opt-in analyses (object shape, spacing, radial position,
+  The columns of the opt-in analyses (object shape, spacing, spread, radial position,
   association, texture, intensity morphometry, ring) are summarised per condition but
   not tested here, so asking for them never moves the q-values of the standard
   metrics; test them with `fluorostats stats per_file.csv --metric COLUMN`
@@ -184,6 +209,11 @@ Your browser opens on the interface. In it you can:
 - compare groups, plan a sample size or make a publication figure from a results table
   ("Compare groups…", "Plan sample size…", "Make a figure…" on a run's tables, or on a
   CSV picked in the file list): `fluorostats stats`, `power` and `figure`
+- test a trend across ordered conditions in "Compare groups…" (the "Trend across ordered
+  groups" test, in the order you type), and check that two methods agree ("Agreement of
+  two methods…"): `fluorostats stats --analysis trend` and `fluorostats agreement`
+- score the open stack, a label image, against a ground truth from the viewer's toolbar
+  ("Score against a ground truth…"): `fluorostats validate`
 - export projection panels or a 3D render of the open stack from the viewer's toolbar
   ("Export panels…", "3D render…"): `fluorostats project` and `render`; a render
   starts from the 3D view's camera, turned over past the pole (elevation beyond ±90°)
@@ -696,6 +726,7 @@ plots and lollipops from a results table (All CLI Options).
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
 | `--object-spacing` | off | Adds `nn_mean_distance_um`, `nn_median_distance_um` and `clark_evans_r` (<1 clustered, 1 random, >1 regular; `objects.nearest_neighbor_stats`); implies `--count-objects` |
+| `--object-homogeneity` | off | Adds `object_centroid_gini` and `object_centroid_cv`: how unevenly the objects' centres spread over an 8 × 8 grid of tiles (0 = even; `objects.centroid_homogeneity`); implies `--count-objects` |
 | `--radial-centre` | `off` | `image` (field centre) or `objects` (their centroid): adds `radial_mean_norm_radius`, `radial_r_max_um`, `radial_fraction_shell_1`…`_8` (inner to outer) and `angular_gini`, `angular_resultant_length`, `angular_dominant_deg` of the objects' (y, x) centres (`objects.radial_distribution`, `objects.angular_homogeneity`); implies `--count-objects` |
 | `--exclude-border-objects` | off | Leave out objects touching any border, including the first and last slice (`objects.clear_border_labels`); implies `--count-objects`; changes the counts |
 | `--associate-channel` | none | Channel index of a second structure, segmented with the same options: adds `assoc_median_distance_um`, `assoc_mean_distance_um`, `assoc_fraction_within_voxel` (`objects.object_mask_association`); implies `--count-objects` |
@@ -731,7 +762,7 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
 | `--object-shape` | off | Adds `elongation`, `orientation_deg`, `solidity`, `major_axis_um`, `minor_axis_um` per object to `objects.csv` (`objects.object_shape_metrics`), and `median_elongation`, `median_solidity`, `median_major_axis_um`, `median_minor_axis_um`, `object_orientation_order`, `object_mean_orientation_deg` (`texture.orientation_order`) to `per_file.csv`; implies `--count-objects` |
-| `--object-spacing`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |
+| `--object-spacing`, `--object-homogeneity`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |
 | `--texture` | off | As quant3d, on the image itself |
 | `--ring` | off | Each image is one tube cross-section, its mask the wall (`ring.ring_morphometry`): adds `ring_outer_area_um2`, `ring_lumen_area_um2`, `ring_wall_area_um2`, `ring_wall_coverage_fraction`, `ring_outer_diameter_um`, `ring_inner_diameter_um`, `ring_wall_thickness_mean_um`, `ring_wall_thickness_cv`, `ring_lumen_circularity`, `ring_concentricity`, `ring_lumen_present` (1/0) |
 | `--tile-grid` | `5,5` | Tiles (`ROWS,COLUMNS`) the field is cut into for coverage uniformity (`coverage_tile_cv`, `coverage_morans_i`); changes those two columns |

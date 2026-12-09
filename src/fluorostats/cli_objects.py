@@ -9,16 +9,22 @@ per-object columns for objects.csv from the counted objects, with the library's
 
 from __future__ import annotations
 
+import inspect
+
 import click
 import numpy as np
 
 from . import objects, report, texture
 
 RADIAL_CENTRES = ("off", "image", "objects")
+# --object-homogeneity's tiles per side: `objects.centroid_homogeneity`'s default, as
+# the methods paper's homogeneity analysis used it.
+HOMOGENEITY_TILES: int = inspect.signature(objects.centroid_homogeneity).parameters["tiles"].default
 # The parameter names of these options, as the measure functions take them.
 OPTION_NAMES = (
     "object_shape",
     "object_spacing",
+    "object_homogeneity",
     "radial_centre",
     "exclude_border_objects",
     "associate_channel",
@@ -57,6 +63,14 @@ def options(dims: int):
             "columns only)",
         )(f)
         f = click.option(
+            "--object-homogeneity",
+            is_flag=True,
+            help="How evenly the counted objects' centres spread over the field: "
+            f"per_file.csv gains the Gini and CV of their counts in a {HOMOGENEITY_TILES}x"
+            f"{HOMOGENEITY_TILES} grid of tiles (0 = even); implies --count-objects (adds "
+            "columns only)",
+        )(f)
+        f = click.option(
             "--object-spacing",
             is_flag=True,
             help="Nearest-neighbour spacing of the counted objects: per_file.csv gains "
@@ -90,6 +104,7 @@ def counts_objects(config: dict) -> bool:
     asked = (
         opts.get("object_shape")
         or opts["object_spacing"]
+        or opts.get("object_homogeneity")
         or opts["radial_centre"] != "off"
         or opts["exclude_border_objects"]
         or opts["associate_channel"] is not None
@@ -110,6 +125,10 @@ def object_analyses(labels: np.ndarray, meta: dict, assoc_mask, opts: dict) -> d
         nn = objects.nearest_neighbor_stats(centroids, vs)
         values = (nn["mean_nn_dist"], nn["median_nn_dist"], nn["clark_evans_R"])
         out |= dict(zip(report.OPTIONAL_METRICS["object_spacing"], values))
+    if opts.get("object_homogeneity"):
+        h = objects.centroid_homogeneity(centroids, labels.shape, HOMOGENEITY_TILES)
+        spread = (h["centroid_gini"], h["centroid_cv"])
+        out |= dict(zip(report.OPTIONAL_METRICS["object_homogeneity"], spread))
     if opts.get("radial_centre", "off") != "off":
         out |= _radial(centroids, labels.shape, vs, opts["radial_centre"])
     if assoc_mask is not None:
