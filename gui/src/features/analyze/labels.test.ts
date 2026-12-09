@@ -30,7 +30,7 @@ describe("domainStats", () => {
       "Typical diameter",
       "Roundness",
       "Brightness inside vs outside",
-      "Brightness inside vs outside, pooled",
+      "Brightness inside vs outside, all structures pooled",
       "Usable depth",
       "Nearest-neighbour spacing",
     ]);

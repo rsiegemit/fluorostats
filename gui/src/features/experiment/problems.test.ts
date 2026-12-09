@@ -34,7 +34,7 @@ describe("mapProblem", () => {
   });
 
   it("handles names with apostrophes, empty groups, duplicate and missing names", () => {
-    expect(mapProblem("group 'it's B' has no stacks", d)).toMatchObject({ conditionId: b!.id, text: expect.stringMatching(/No samples yet/) });
+    expect(mapProblem("group 'it's B' has no stacks", d)).toMatchObject({ conditionId: b!.id, text: expect.stringMatching(/No stacks yet/) });
     expect(mapProblem("group 'it's B': stack /q.oib does not exist", d).conditionId).toBe(b!.id);
     expect(mapProblem("group name 'A' is used by more than one group; names must be unique", d)).toMatchObject({ conditionId: a!.id });
     expect(mapProblem("group 1 has no 'name'", d)).toMatchObject({ conditionId: b!.id, text: "This condition needs a name." });
