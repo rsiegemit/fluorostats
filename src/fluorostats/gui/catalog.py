@@ -152,7 +152,25 @@ _QUANT_TEXT: dict[str, tuple[str, str, bool, bool, str | None]] = {
         False,
         "µm",
     ),
+    "count_objects": (
+        "Count objects (for example nuclei)",
+        "Adds the number of objects, their density and typical diameter, and a table of "
+        "every object.",
+        False,
+        False,
+        None,
+    ),
+    "split_min_distance_um": (
+        "Split touching objects",
+        "About the smallest object radius; 0 keeps touching objects together. Changes the "
+        "counts, and counts objects even when that is off.",
+        True,
+        False,
+        "µm",
+    ),
 }
+# The slider range of a quant setting whose CLI option has no upper bound.
+_QUANT_RANGES: dict[str, tuple[float, float, float]] = {"split_min_distance_um": (0.0, 30.0, 0.5)}
 
 
 def click_defaults(command: str) -> dict[str, Any]:
@@ -192,7 +210,8 @@ def _from_click(command: str) -> list[Param]:
             )
         elif isinstance(t, (click.FloatRange, click.IntRange)):
             kind: ParamKind = "integer" if isinstance(t, click.IntRange) else "number"
-            out.append(Param(kind=kind, default=p.default, min=t.min, max=t.max, **common))
+            lo, hi, step = _QUANT_RANGES.get(p.name, (t.min, t.max, None))
+            out.append(Param(kind=kind, default=p.default, min=lo, max=hi, step=step, **common))
         else:
             default = (not p.default) if invert else bool(p.default)
             out.append(Param(kind="boolean", default=default, invert=invert, **common))

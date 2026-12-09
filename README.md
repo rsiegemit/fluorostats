@@ -169,7 +169,9 @@ The settings are the command-line options and manifest fields, with the same def
 with one exception: a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
 full depth unless you type other ranges (for example `0-100, 0-384, full`). Live/Dead
 runs also take the counting method and, under "More settings", the threshold
-sensitivity and speck removal of the manifest's `seg` block.
+sensitivity and speck removal of the manifest's `seg` block. The 3D and 2D analyses can
+count objects such as nuclei (`--count-objects`, `--split-min-distance-um`); the Results
+then chart their number, density and typical diameter.
 
 The interface does not have its own analysis code. Previews call the same library
 functions as the command-line tool, and runs use the same command-line drivers, so
@@ -635,6 +637,8 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 | `--no-skeleton` | off | Skip skeleton analysis (faster); skeleton columns are left blank (cannot be combined with `--prune`) |
 | `--prune/--no-prune` | off | Prune skeleton spurs shorter than `--min-branch-length` |
 | `--min-branch-length` | `5.0` | Spur-pruning length in µm (with `--prune`) |
+| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
+| `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
@@ -656,6 +660,8 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 | `--sigma` | `1.0` | Gaussian blur sigma |
 | `--bg-radius` | `15` | Background subtraction radius (0 = off) |
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
+| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
+| `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
