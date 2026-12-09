@@ -28,7 +28,7 @@ Public API surface, grouped by module:
   - ``depth_batch`` / ``viability_batch`` / ``domains_batch`` — manifest-driven batch drivers (many
     stacks by condition → tidy CSVs + figures); ``depth_figures`` draws the
     depth driver's figures and ``depth_contrasts`` computes, prints and writes
-    its two-group statistics.
+    its statistics between every pair of groups.
   - ``objects`` — per-object volumes, equivalent diameters, centroids, shape
     descriptors (elongation/orientation/solidity), object density, centroid /
     angular / radial spatial distribution, nearest-neighbour clustering

@@ -11,9 +11,10 @@ This is the batch orchestration layer over :mod:`fluorostats.depth` (the
 pure per-stack functions). Nothing here is specific to any one experiment:
 all inputs — file paths, grouping, channel, background blanks,
 normalisation slices, AUC windows — come from a JSON manifest, so the same
-tool serves any probe-penetration / permeability study. With exactly two
-groups, the Mann-Whitney contrasts (normalised AUC per window, BH-corrected
-across windows, and λ) are printed and written to ``contrasts.csv``
+tool serves any probe-penetration / permeability study. With two or more
+groups, the Mann-Whitney contrasts of every pair of groups (normalised AUC per
+window, BH-corrected across windows — with more than two groups across the
+window × pair grid — and λ) are printed and written to ``contrasts.csv``
 (:mod:`fluorostats.depth_contrasts`).
 
 Run it from the command line::

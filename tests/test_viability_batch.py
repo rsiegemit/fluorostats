@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from fluorostats import viability_batch
@@ -223,9 +224,39 @@ def test_two_group_contrast_reports_effect_size_and_bh(tmp_path, capsys):
     assert all("delta=" in ln and "q=" in ln for ln in lines)
 
 
+def test_three_groups_contrast_every_pair(tmp_path, capsys):
+    from fluorostats import depth_contrasts, stats
+
+    mp = _manifest(tmp_path)
+    man = json.loads(mp.read_text())
+    mid = []
+    for nl, nd, seed in ((20, 5, 7), (22, 6, 8), (18, 4, 9)):
+        p = tmp_path / f"mid_{seed}.npy"
+        np.save(p, _blob_stack(nl, nd, seed=seed))
+        mid.append({"label": f"mid #{seed}", "path": str(p)})
+    man["groups"].append({"name": "mid", "stacks": mid})
+    mp.write_text(json.dumps(man))
+    out = viability_batch.run(mp)
+    con = pd.read_csv(out / "contrasts.csv")
+    per = pd.read_csv(out / "viability_per_stack.csv").to_dict("records")
+    pairs = [("sparse", "dense"), ("sparse", "mid"), ("dense", "mid")]
+    metrics = viability_batch.CONTRAST_METRICS
+    assert list(zip(con["metric"], con["group_a"], con["group_b"])) == [
+        (mk, a, b) for mk in metrics for a, b in pairs
+    ]
+    for c in con.to_dict("records"):
+        bg = depth_contrasts.by_group(per, [c["group_a"], c["group_b"]], c["metric"])
+        ref = stats.mann_whitney(*bg.values())
+        assert c["U"] == pytest.approx(ref["u"]) and c["p"] == pytest.approx(ref["p"], rel=1e-5)
+    assert con["q"].tolist() == pytest.approx(list(stats.bh_fdr(con["p"].tolist())), rel=1e-5)
+    assert set(con["correction"]) == {"Benjamini-Hochberg FDR across 9 metric x group-pair tests"}
+    text = capsys.readouterr().out
+    assert "Contrasts of every pair of groups" in text and text.count("dense vs mid:") == 3
+
+
 def test_contrast_skipped_notice_for_one_group(tmp_path, capsys):
     viability_batch.run(_one_stack_manifest(tmp_path))
-    assert "two-group contrast skipped: 1 group" in capsys.readouterr().out
+    assert "group contrast skipped: 1 group(s); it needs at least two" in capsys.readouterr().out
 
 
 def test_manifest_rejects_bool_channel(tmp_path):

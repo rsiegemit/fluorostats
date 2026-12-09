@@ -1,9 +1,100 @@
 """Tests for fluorostats.cli_measure: the quant commands' per-file loop (the
 measurements themselves are tested end to end in test_cli.py)."""
 
+import json
 from pathlib import Path
 
-from fluorostats import cli_measure
+import numpy as np
+import pandas as pd
+import pytest
+from click.testing import CliRunner
+
+from cli_data import blob_2d, blob_3d, make_dataset
+from fluorostats import cli_measure, cli_options, metrics_3d, preprocess, report, spatial
+from fluorostats import io as iq_io
+from fluorostats.cli import cli
+
+# quant3d's default segmentation, as cli_measure.segment_with_options takes it
+SEG3D = {"threshold": "otsu", "threshold_scale": 0.9, "min_size": 64, "sigma": 1.0}
+SEG3D |= {"bg_radius": 0, "opening": "ball"}
+SEG2D = {"threshold": "li", "threshold_scale": 1.0, "min_size": 64, "sigma": 1.0}
+SEG2D |= {"bg_radius": 15}
+
+
+def _quant(tmp_path, cmd, maker, *extra):
+    if not (tmp_path / "in").exists():
+        make_dataset(tmp_path / "in", maker)
+    out = tmp_path / f"out{len(list(tmp_path.glob('out*')))}"
+    args = [cmd, "--input", str(tmp_path / "in"), "--output", str(out), "--workers", "1"]
+    r = CliRunner().invoke(cli, [*args, "--no-plots", "--no-overlays", *extra])
+    assert r.exit_code == 0, r.output
+    return out
+
+
+def test_quant3d_densities_are_the_library_densities(tmp_path):
+    plain = _quant(tmp_path, "quant3d", blob_3d)
+    dens = _quant(tmp_path, "quant3d", blob_3d, "--densities")
+    base = pd.read_csv(plain / "per_file.csv")
+    df = pd.read_csv(dens / "per_file.csv")
+    added = report.DENSITY_METRICS["3d"]
+    assert list(df.columns) == list(base.columns) + added  # appended last
+    pd.testing.assert_frame_equal(df[base.columns], base)
+    arr, meta = iq_io.load_volume(tmp_path / "in" / "GelMA" / "s0.tif")
+    metrics, _, mask = cli_measure.measure_loaded_volume(
+        arr, meta, ch_override=None, no_skeleton=False, prune=False, min_branch_length=5.0, **SEG3D
+    )
+    ref = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, meta["voxel_size_um"])
+    row = df[(df["condition"] == "GelMA") & (df["file"] == "s0.tif")].iloc[0]
+    for c in added:
+        assert row[c] == pytest.approx(ref[c], rel=1e-12)
+    summary = pd.read_csv(dens / "per_condition.csv")
+    assert "length_density_um_per_mm3_mean" in summary.columns
+    assert "fov_volume_mm3_mean" not in pd.read_csv(plain / "per_condition.csv").columns
+    assert json.loads((dens / "run_config.json").read_text())["densities"] is True
+
+
+def test_quant3d_densities_are_nan_without_a_skeleton(tmp_path):
+    df = pd.read_csv(
+        _quant(tmp_path, "quant3d", blob_3d, "--densities", "--no-skeleton") / "per_file.csv"
+    )
+    assert df["length_density_um_per_mm3"].isna().all() and (df["fov_volume_mm3"] > 0).all()
+
+
+@pytest.mark.parametrize(
+    "cmd, maker, seg", [("quant2d", blob_2d, SEG2D), ("quant3d", blob_3d, SEG3D)]
+)
+def test_quant_tile_grid_and_reducer_are_the_library_tiling(tmp_path, cmd, maker, seg):
+    out = _quant(tmp_path, cmd, maker, "--tile-grid", "3,4", "--tile-reducer", "median")
+    df = pd.read_csv(out / "per_file.csv")
+    path = tmp_path / "in" / "Hybrid" / "s1.tif"
+    load = iq_io.load_image if cmd == "quant2d" else iq_io.load_volume
+    arr, meta = load(path)
+    if cmd == "quant2d":  # quant2d crops the borders first (--auto-crop, its default)
+        arr, _ = preprocess.auto_crop(arr)
+    _, mask = cli_measure.segment_with_options(arr[0], **seg)  # the one channel
+    ref = spatial.coverage_heterogeneity(mask, (3, 4), "median")
+    row = df[(df["condition"] == "Hybrid") & (df["file"] == "s1.tif")].iloc[0]
+    for k, v in ref.items():
+        assert row[k] == pytest.approx(v, rel=1e-12, nan_ok=True)
+    cfg = json.loads((out / "run_config.json").read_text())
+    assert (cfg["tile_grid"], cfg["tile_reducer"]) == ("3,4", "median")
+    default = pd.read_csv(_quant(tmp_path, cmd, maker) / "per_file.csv")
+    assert not np.allclose(default["coverage_tile_cv"], df["coverage_tile_cv"])
+
+
+@pytest.mark.parametrize("value", ["0,5", "5", "a,b", "2,3,4"])
+def test_quant_refuses_a_bad_tile_grid(tmp_path, value):
+    make_dataset(tmp_path / "in", blob_2d)
+    args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "o")]
+    r = CliRunner().invoke(cli, [*args, "--tile-grid", value])
+    assert r.exit_code == 2 and "must be ROWS,COLUMNS (two positive integers)" in r.output
+    assert not (tmp_path / "o").exists()
+
+
+def test_parse_tile_grid():
+    assert cli_options.parse_tile_grid(" 3, 4") == (3, 4)
+    with pytest.raises(ValueError, match="got '0,1'"):
+        cli_options.parse_tile_grid("0,1")
 
 
 def test_quantify_files_records_a_failed_file_and_measures_the_rest():
