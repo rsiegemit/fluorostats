@@ -1,0 +1,133 @@
+import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, Download } from "lucide-react";
+import { api } from "@/api/client";
+import { keys } from "@/api/hooks";
+import type { Job, Run } from "@/api/types";
+import { Button, usePopoverDismissal } from "@/components";
+import { durationText, fmtWhen, isActive, statusLabel, upsertJob } from "@/features/jobs/jobModel";
+import { useNow } from "@/features/jobs/useNow";
+import { useKindLabel } from "@/lib/kindLabel";
+import { basename } from "@/lib/format";
+import { useCopy } from "@/lib/useCopy";
+import { conditionOrder, stackPaths } from "./board/runFacts";
+import s from "./RunView.module.css";
+
+/** Cancel a job, keeping the jobs list current with the server's answer. */
+function useCancelRun(job: Job | null) {
+  const queryClient = useQueryClient();
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const cancel = async () => {
+    if (!job) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const updated = await api.cancelJob(job.id);
+      queryClient.setQueryData<Job[]>(keys.jobs, (old) => upsertJob(old, updated));
+    } catch (e) {
+      setCancelError(`Could not cancel: ${e instanceof Error ? e.message : String(e)}. Try again.`);
+    } finally {
+      setCancelling(false);
+    }
+  };
+  return { cancel, cancelling, cancelError };
+}
+
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const counted = (n: number, noun: string) => `${NUMBER_WORDS[n] ?? n} ${noun}${n === 1 ? "" : "s"}`;
+
+/** "Find rounded structures on 15 stacks in four conditions." */
+function runSentence(kind: string | null, run: Run | null): string | null {
+  const conditions = conditionOrder(run?.config ?? null).length;
+  const stacks = stackPaths(run?.config ?? null).size;
+  if (!kind) return null;
+  if (!conditions) return `${kind}.`;
+  return `${kind} on ${stacks ? `${stacks} stacks in ` : ""}${counted(conditions, "condition")}.`;
+}
+
+/** The run block: its title, one sentence on what ran, and when; Cancel while it runs. */
+export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
+  const now = useNow(1000);
+  const kindLabel = useKindLabel();
+  const { cancel, cancelling, cancelError } = useCancelRun(job);
+  const resolvedTitle = (run?.config?.resolved as { title?: unknown } | undefined)?.title;
+  const title = job?.label || (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
+  const when = job ? fmtWhen(job.finished ?? job.started ?? job.created) : null;
+  const took = job && job.started !== null ? durationText(job, now) : null;
+  return (
+    <header className={s.header}>
+      <h1 className={s.title}>{title}</h1>
+      {runSentence(tool ? kindLabel(tool) : null, run) && <p className={s.sentence}>{runSentence(tool ? kindLabel(tool) : null, run)}</p>}
+      {job && (
+        <p className={s.status}>
+          <span>{statusLabel(job.status)}</span>
+          {when && ` ${when.replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}`}
+          {took && `, ${isActive(job.status) ? "running for" : "in"} ${took}`}
+        </p>
+      )}
+      {job && isActive(job.status) && (
+        <Button variant="secondary" size="sm" loading={cancelling} onClick={() => void cancel()} className={s.cancel}>
+          Cancel run
+        </Button>
+      )}
+      {cancelError && (
+        <p className={s.cancelError} role="alert">
+          {cancelError}
+        </p>
+      )}
+    </header>
+  );
+}
+
+/** The one export menu: the run's main tables and record to download, and its folder's path to copy. */
+export function ExportMenu({ run, path }: { run: Run | null; path: string }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const { copy, copied } = useCopy();
+  const files = (run?.files ?? []).filter((f) => f.kind === "table" || f.kind === "record").slice(0, 8);
+  return (
+    <span ref={anchor} className={s.exportWrap}>
+      <Button variant="secondary" icon={<Download size={14} strokeWidth={1.75} />} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Export
+      </Button>
+      {open && (
+        <ExportPanel panel={panel} anchor={anchor} onClose={() => setOpen(false)}>
+          {files.map((f) => (
+            <a key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} download={f.name}>
+              {f.name}
+            </a>
+          ))}
+          <button type="button" role="menuitem" className={s.menuItem} onClick={() => void copy(path)}>
+            {copied ? "Copied the folder's path" : "Copy the output folder's path"}
+          </button>
+        </ExportPanel>
+      )}
+    </span>
+  );
+}
+
+function ExportPanel({ panel, anchor, onClose, children }: { panel: RefObject<HTMLDivElement>; anchor: RefObject<HTMLSpanElement>; onClose: () => void; children: ReactNode }) {
+  usePopoverDismissal(panel, anchor, onClose);
+  return (
+    <div ref={panel} role="menu" aria-label="Export" tabIndex={-1} className={s.menu}>
+      {children}
+    </div>
+  );
+}
+
+/** The other runs, folded under a quiet toggle at the top of the index. */
+export function RunsToggle({ open: forced, children }: { open: boolean; children: ReactNode }) {
+  const [chosen, setOpen] = useState(false);
+  const open = chosen || forced;
+  return (
+    <div className={s.runs}>
+      <button type="button" className={s.runsToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
+        All runs
+        <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className={open ? s.flip : undefined} />
+      </button>
+      {open && <div className={s.runsList}>{children}</div>}
+    </div>
+  );
+}

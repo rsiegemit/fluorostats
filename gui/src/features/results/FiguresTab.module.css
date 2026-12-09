@@ -1,7 +1,7 @@
 .page {
   display: grid;
-  gap: var(--space-8);
-  padding: var(--space-5) var(--space-6) var(--space-6);
+  gap: var(--space-6);
+  padding: var(--space-4);
 }
 .group {
   display: grid;
@@ -18,7 +18,7 @@
   font-size: var(--text-lg);
 }
 .count {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
@@ -29,7 +29,7 @@
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   grid-auto-flow: row dense;
   align-items: start;
   gap: var(--space-5) var(--space-4);
@@ -42,9 +42,9 @@
   gap: var(--space-2);
   min-width: 0;
 }
-/* Wide plates (QC strips) take a whole row so their panels stay legible. */
+/* Wide plates (QC strips) take two columns so their panels stay legible. */
 .wide {
-  grid-column: 1 / -1;
+  grid-column: span 2;
 }
 .thumb {
   display: grid;
@@ -52,16 +52,16 @@
   width: 100%;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-md);
-  background: var(--sunk);
-  color: var(--ink-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: var(--paper);
+  color: var(--ink-2);
   text-decoration: none;
   cursor: zoom-in;
   transition: border-color var(--dur-fast) var(--ease-out);
 }
 .thumb:hover {
-  border-color: var(--ink-off);
+  border-color: var(--line);
 }
 .thumb img {
   display: block;

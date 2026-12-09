@@ -1,0 +1,43 @@
+.artboard {
+  display: grid;
+  place-items: center;
+  min-height: 404px;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-6);
+  border-radius: var(--radius-md);
+  background: #0c0b0a;
+  overflow: auto;
+}
+.paper {
+  border-radius: 2px;
+  background: var(--fig-paper);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+  padding: 10px 12px 6px;
+}
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--space-8);
+  margin-top: var(--space-4);
+}
+.column {
+  display: grid;
+  align-content: start;
+}
+.column > * {
+  min-height: var(--row);
+  border-top: 1px solid var(--line-soft);
+  padding: var(--space-1) 0;
+}
+.column > label {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink);
+}
+.footNote {
+  margin-right: auto;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}

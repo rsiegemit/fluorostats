@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useJobs, useRun } from "@/api/hooks";
 import type { Job } from "@/api/types";
-import { Button, EmptyState } from "@/components";
+import { Button } from "@/components";
 import { sortJobs } from "@/features/jobs/jobModel";
 import { readRecent, withRecent, writeRecent } from "@/features/jobs/paletteModel";
 import { safeLocalStorage } from "@/lib/storage";
 import { RunsRail } from "./RunsRail";
 import { RunView } from "./RunView";
+import { RunsToggle } from "./RunIndex";
 import s from "./ResultsWorkspace.module.css";
+import v from "./RunView.module.css";
 
 const RECENT_FOLDERS = "fluorostats.recentRunFolders";
 
@@ -43,26 +45,25 @@ export function ResultsWorkspace() {
     [setParams],
   );
 
+  const rail = (
+    <RunsRail
+      jobs={sorted}
+      loading={isPending}
+      failed={isError}
+      folders={folders}
+      selectedJob={jobId}
+      selectedPath={jobId ? null : path}
+      browsing={browsing}
+      onBrowse={setBrowsing}
+      onSelect={select}
+      onForget={forgetFolder}
+    />
+  );
+
   return (
-    <div className={s.workspace}>
-      <aside className={s.rail} aria-label="Runs">
-        <RunsRail
-          jobs={sorted}
-          loading={isPending}
-          failed={isError}
-          folders={folders}
-          selectedJob={jobId}
-          selectedPath={jobId ? null : path}
-          browsing={browsing}
-          onBrowse={setBrowsing}
-          onSelect={select}
-          onForget={forgetFolder}
-        />
-      </aside>
-      <section className={s.main} aria-label="Run">
-        <RunPane jobId={jobId} job={job} path={path} loading={isPending} onOpenFolder={() => setBrowsing(true)} />
-      </section>
-    </div>
+    <section className={s.workspace} aria-label="Run">
+      <RunPane jobId={jobId} job={job} path={path} loading={isPending} rail={rail} browsing={browsing} onOpenFolder={() => setBrowsing(true)} />
+    </section>
   );
 }
 
@@ -99,33 +100,35 @@ interface RunPaneProps {
   job: Job | null;
   path: string | null;
   loading: boolean;
+  /** The list of runs and opened folders. */
+  rail: ReactNode;
+  browsing: boolean;
   onOpenFolder: () => void;
 }
 
-/** What the main pane shows: the chosen job or folder, or why there is nothing to show. */
-function RunPane({ jobId, job, path, loading, onOpenFolder }: RunPaneProps) {
-  if (jobId && job) return <RunView key={job.id} job={job} path={job.output_dir} />;
-  if (jobId && loading) return null;
-  if (jobId)
-    return (
-      <EmptyState title="This run is not in the list">
-        The job “{jobId}” is not known to this FluoroStats session. It may belong to another work folder; open its output folder
-        instead.
-      </EmptyState>
-    );
-  if (path) return <RunView key={path} job={null} path={path} />;
+/** What the run pane shows: the chosen job or folder, or one line on why there is nothing to show. */
+function RunPane({ jobId, job, path, loading, rail, browsing, onOpenFolder }: RunPaneProps) {
+  const runs = <RunsToggle open={browsing}>{rail}</RunsToggle>;
+  if (jobId && job) return <RunView key={job.id} job={job} path={job.output_dir} runs={runs} />;
+  if (path && !jobId) return <RunView key={path} job={null} path={path} runs={runs} />;
   if (loading) return null;
   return (
-    <EmptyState
-      title="No results yet"
-      action={
-        <Button variant="primary" onClick={onOpenFolder}>
-          Open a results folder
-        </Button>
-      }
-    >
-      Runs started from Experiment appear here as they run. You can also open the output folder of an earlier run, from this app or
-      the command line, to read its tables, figures and record.
-    </EmptyState>
+    <div className={v.view}>
+      <aside className={v.index} aria-label="Runs">
+        {rail}
+      </aside>
+      <div className={v.main}>
+        {jobId ? (
+          <p className={v.oneLine}>This session does not know the run “{jobId}”; open its output folder from the list instead.</p>
+        ) : (
+          <div className={v.oneLine}>
+            <Button variant="primary" onClick={onOpenFolder}>
+              Open a results folder…
+            </Button>{" "}
+            Runs started from Experiment appear here as they run.
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
-// Results of a finished run: summary charts, tables, figures and the record.
+// Results of a finished run: the board (a panel per measure, Compare and Plan in place,
+// the figure sheet, a dot opening its stack), tables, figures and the record.
 //
 // One run of the two-condition fixture experiment is submitted through the API before
 // the tests (the UI submission itself is covered in experiment.spec.ts); each test then
@@ -62,44 +63,114 @@ test.describe("a finished domains run", () => {
     await expect(header).toContainText("Find rounded structures");
   });
 
-  test("Summary charts each measure per sample for both conditions and compares them", async ({ page }) => {
+  test("Summary is a board: a panel per measure with its finding, dots and caption, then the analysis's views and every test", async ({ page }) => {
     await expect(tab(page, /^Summary/)).toHaveAttribute("aria-selected", "true");
     const panel = tabPanel(page);
-    await expect(panel.getByRole("heading", { name: "Per sample" })).toBeVisible();
-    const charts = panel.getByRole("img", { name: /Control: mean .*, n = 2; Treated: mean .*, n = 2/ });
-    await expect(charts.first()).toBeVisible();
-    expect(await charts.count()).toBeGreaterThanOrEqual(2);
-    // Two samples per condition is few, and the summary says so.
-    await expect(panel.getByText("Small samples: as few as 2 samples per condition")).toBeVisible();
-    await expect(panel.getByRole("heading", { name: "Comparison between conditions" })).toBeVisible();
-    // The analysis's own views: every structure's size, and inside vs surrounding gel by depth.
+    const share = panel.getByRole("region", { name: /Share of gel volume/ });
+    await expect(share.getByRole("img", { name: /^Share of gel volume\. Control: mean .*, n = 2; Treated: mean .*, n = 2$/ })).toBeVisible();
+    // The finding reads the run's own numbers; with two samples each no q can be below 0.05, so it never claims a difference.
+    const finding = share.getByText(/^Higher mean in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)\./);
+    await expect(finding).toBeVisible();
+    await expect(finding).not.toContainText(/significan|differs|;/i);
+    await expect(share.getByText(/^(Control|Treated) against (Control|Treated): Cliff's δ /)).toBeVisible();
+    await expect(share.getByRole("group", { name: "What to do with Share of gel volume" }).getByRole("button")).toHaveText([
+      "Compare conditions",
+      "Plan sample size",
+      "Make a figure",
+      "Show samples",
+      "",
+    ]);
+    // Two samples per condition is few, and the index says so in one line.
+    await expect(page.getByRole("complementary", { name: "Run index" }).getByText("As few as 2 samples per condition. Read every dot, not only the means.")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Results" }).getByRole("button", { name: /^Share of gel volume/ })).toBeVisible();
+    // The analysis's own views: every structure's size, and inside vs surrounding gel by depth; then every test.
     await expect(panel.getByRole("heading", { name: "Structures", exact: true })).toBeVisible();
     await expect(panel.getByRole("img", { name: /^Structure diameters\. Control: 0 structures.*; Treated: \d+ structures/ })).toBeVisible();
     await expect(panel.getByText(/^Large: ≥ 50 µm$/)).toBeVisible();
     await expect(panel.getByRole("heading", { name: "Inside structures and surrounding gel, by depth" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Every test in this run" })).toBeVisible();
   });
 
-  test("Summary charts any measure the user picks, named from the metric dictionary", async ({ page }) => {
+  test("the results list adds and takes off measures, named from the metric dictionary", async ({ page }) => {
     const panel = tabPanel(page);
+    const list = page.getByRole("navigation", { name: "Results" });
     const chart = (name: string) => panel.getByRole("img", { name: new RegExp(`^${name}\\. Control: mean`) });
     await expect(chart("Share of gel volume")).toBeVisible();
     await expect(chart("Structures found")).toHaveCount(0);
 
-    await panel.getByText(/^Choose measures \(4 of \d+ shown\)$/).click();
-    const picker = panel.getByRole("group", { name: "Measures to chart" });
-    await picker.getByRole("checkbox", { name: "Structures found" }).check();
+    await list.getByRole("button", { name: /^\d+ more measures$/ }).click();
+    await list.getByRole("list", { name: "Measures to add" }).getByRole("button", { name: "Structures found" }).click();
     await expect(chart("Structures found")).toBeVisible();
-    await picker.getByRole("checkbox", { name: "Share of gel volume" }).uncheck();
+    await list.getByRole("button", { name: "Take Share of gel volume off the board" }).click();
     await expect(chart("Share of gel volume")).toHaveCount(0);
-    await expect(panel.getByText(/^Choose measures \(4 of \d+ shown\)$/)).toBeVisible();
 
     // The choice is kept for this analysis, and "Usual measures" brings the usual set back.
     await page.reload();
     await expect(chart("Structures found")).toBeVisible();
-    await panel.getByText(/^Choose measures/).click();
-    await panel.getByRole("button", { name: "Usual measures" }).click();
+    await list.getByRole("button", { name: /^\d+ more measures$/ }).click();
+    await list.getByRole("button", { name: "Usual measures" }).click();
     await expect(chart("Share of gel volume")).toBeVisible();
     await expect(chart("Structures found")).toHaveCount(0);
+  });
+
+  test("Compare conditions opens in place: the pair bracketed, an honest verdict, its facts, and a copyable sentence", async ({ page }) => {
+    const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
+    await share.getByRole("button", { name: "Compare conditions" }).click();
+    const tool = share.getByRole("region", { name: "Compare conditions" });
+    await expect(tool.getByRole("combobox", { name: "First condition" })).toBeVisible();
+    await expect(share.getByRole("button", { name: "Compare conditions" })).toHaveAttribute("aria-pressed", "true");
+    // Two samples each: the verdict names q as not a clear result, and the note gives the floor on p.
+    await expect(tool.getByText(/the difference isn't clear\.$|Not tested: .*\.$/)).toBeVisible();
+    await expect(tool.getByText(/^p = .* before correcting for the \d+ tests in this run$/)).toBeVisible();
+    await expect(tool.getByText(/^2 samples against 2\. The smallest p this test can reach is 0\.33/)).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Results" }).getByText("Comparing conditions")).toBeVisible();
+    // Plan sample size from the note opens the planner on the same panel.
+    await tool.getByRole("button", { name: "Plan sample size" }).click();
+    await expect(share.getByRole("region", { name: "Plan sample size" })).toBeVisible();
+    await share.getByRole("region", { name: "Plan sample size" }).getByRole("button", { name: "Close" }).click();
+    await expect(share.getByRole("region", { name: "Plan sample size" })).toHaveCount(0);
+  });
+
+  test("Plan sample size runs the power command on the per-sample table and reads its curve in place", async ({ page }) => {
+    test.setTimeout(120_000);
+    const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
+    const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+    await share.getByRole("button", { name: "Plan sample size" }).click();
+    const body = (await submitted).postDataJSON() as { kind: string; input_file: string; params: Record<string, unknown> };
+    expect(body.kind).toBe("power");
+    expect(body.input_file).toMatch(/domains_per_stack\.csv$/);
+    expect(body.params).toMatchObject({ group: "group", metrics: ["volume_fraction"], ns: "3,4,5,6,7,8,9,10,11,12", where: ["role=primary"] });
+    await expect(share.getByRole("img", { name: /^Chance of a clear result against samples per condition: 3: / })).toBeVisible({ timeout: 90_000 });
+    const tool = share.getByRole("region", { name: "Plan sample size" });
+    await expect(tool.getByText(/samples per condition would give (a|an) \d+\u202f% chance of a clear result|^Even 12 samples per condition/)).toBeVisible();
+    await expect(tool.getByRole("slider", { name: "Chance of a clear result" })).toHaveValue("80");
+  });
+
+  test("Make a figure opens a sheet with the exported figure live, and exports it with its caption", async ({ page }) => {
+    const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
+    await share.getByRole("button", { name: "Make a figure" }).click();
+    const sheet = page.getByRole("dialog", { name: "Make a figure" });
+    const figure = sheet.getByRole("img", { name: /^Share of gel volume\. Control: mean/ });
+    await expect(figure).toBeVisible();
+    const width = async () => Number(await figure.getAttribute("width"));
+    const narrow = await width();
+    await sheet.getByRole("combobox", { name: "Width" }).selectOption({ label: "1.5 columns, 114 mm" });
+    expect(await width()).toBeGreaterThan(narrow);
+    await sheet.getByRole("radio", { name: "SVG" }).click();
+    const downloads: string[] = [];
+    page.on("download", (d) => downloads.push(d.suggestedFilename()));
+    await sheet.getByRole("button", { name: "Export figure" }).click();
+    await expect.poll(() => downloads.sort()).toEqual(["share-of-gel-volume-caption.txt", "share-of-gel-volume.svg"]);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  });
+
+  test("a dot opens its stack in Explore", async ({ page }) => {
+    const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
+    await share.getByRole("button", { name: /^c1, Control: / }).click();
+    await share.getByRole("dialog", { name: "c1" }).getByRole("button", { name: "Open in Explore" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("contentinfo")).toContainText("c1.tif");
   });
 
   test("Tables lists the run's CSV files and sorts a column both ways", async ({ page }) => {
@@ -190,7 +261,7 @@ test.describe("a folder run that skipped a file", () => {
 
   test("compares every pair of conditions in the comparison table", async ({ page }) => {
     const panel = tabPanel(page);
-    await expect(panel.getByRole("heading", { name: "Comparison between conditions" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Every test in this run" })).toBeVisible();
     const tests = panel.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Conditions" }) });
     await expect(tests.getByRole("columnheader", { name: "Cliff's δ" })).toBeVisible();
     const volume = tests.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Volume fraction", exact: true }) });

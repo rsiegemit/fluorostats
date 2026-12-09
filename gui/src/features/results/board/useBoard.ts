@@ -1,0 +1,93 @@
+import { useState } from "react";
+import { useTable } from "@/api/hooks";
+import type { AnalysisId, Run, Table } from "@/api/types";
+import { chartableMetrics, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, summarySpec, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
+import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
+import { useChosenMetrics } from "./useChosenMetrics";
+import { testCount, testsOf } from "./words";
+
+/** A tool opened in place on one result's panel. */
+export type PanelTool = "compare" | "plan";
+
+export interface OpenTool {
+  column: string;
+  tool: PanelTool;
+}
+
+/** Everything the board and its index read: the measures, their samples and tests, and what is open. */
+export interface Board {
+  run: Run;
+  tool: AnalysisId;
+  spec: SummarySpec;
+  table: Table;
+  perSamplePath: string;
+  order: string[];
+  control: string | null;
+  stacks: Map<string, string>;
+  all: MetricSpec[];
+  shown: MetricSpec[];
+  toggle: (column: string, on: boolean) => void;
+  resetMeasures: () => void;
+  /** Every test of the run; `nTests` of them ran. */
+  tests: Contrast[];
+  nTests: number;
+  testsOf: (column: string) => Contrast[];
+  groupsOf: (column: string) => StripGroup[];
+  /** The fewest samples any condition has. */
+  minN: number;
+  open: OpenTool | null;
+  setOpen: (o: OpenTool | null) => void;
+  figure: string | null;
+  setFigure: (column: string | null) => void;
+}
+
+export type BoardState = { status: "none" } | { status: "loading" } | { status: "error"; message: string; file: string } | { status: "ready"; args: BoardTables };
+
+/** The board of a finished analysis run: loads its per-sample table and tests. */
+export function useBoard(run: Run, tool: AnalysisId | null): BoardState {
+  const spec = tool ? summarySpec(tool) : null;
+  const perSample = spec ? fileNamed(run.files, spec.perSample) : null;
+  const contrastsFile = spec ? fileNamed(run.files, spec.comparisons) : null;
+  const table = useTable(perSample?.path ?? null);
+  const contrasts = useTable(contrastsFile?.path ?? null);
+  if (!tool || !spec || !perSample) return { status: "none" };
+  if (table.isPending || (contrastsFile && contrasts.isPending)) return { status: "loading" };
+  if (table.isError) return { status: "error", message: table.error.message, file: spec.perSample };
+  const tests = contrasts.data ? parseContrasts(contrasts.data) : [];
+  return { status: "ready", args: { run, tool, spec, table: table.data, perSamplePath: perSample.path, tests } };
+}
+
+/** The loaded tables a board is built over. */
+export type BoardTables = Pick<Board, "run" | "tool" | "spec" | "table" | "perSamplePath" | "tests">;
+
+/** The board's measures and open tools, over its loaded tables (a hook: call once the tables are in). */
+export function useBoardState(args: BoardTables): Board {
+  const { run, tool, spec, table, tests } = args;
+  const order = conditionOrder(run.config);
+  const control = controlOf(run.config);
+  const all = chartableMetrics(tool, table);
+  const { shown, choose, toggle } = useChosenMetrics(tool, all, metricsFor(tool, table.columns));
+  const [open, setOpen] = useState<OpenTool | null>(null);
+  const [figure, setFigure] = useState<string | null>(null);
+  const recolour = controlColor(run.config);
+  const groupsOf = (column: string) => stripGroups(table, spec, column, order, control).map((g) => (recolour && g.name === control ? { ...g, color: recolour } : g));
+  const labelGroups = groupsOf(spec.labelColumn);
+  return {
+    ...args,
+    order,
+    control,
+    stacks: stackPaths(run.config),
+    all,
+    shown,
+    toggle,
+    resetMeasures: () => choose(null),
+    nTests: testCount(tests),
+    testsOf: (column) => testsOf(tests, column),
+    groupsOf,
+    minN: labelGroups.length ? smallestN(labelGroups) : Infinity,
+    open,
+    setOpen,
+    figure,
+    setFigure,
+  };
+}

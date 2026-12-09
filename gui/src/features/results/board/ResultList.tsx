@@ -1,0 +1,80 @@
+import { useState } from "react";
+import clsx from "clsx";
+import { Plus, X } from "lucide-react";
+import { IconButton } from "@/components";
+import type { MetricSpec } from "../summaryModel";
+import { gist } from "./findings";
+import { panelId } from "./ResultPanel";
+import type { Board, PanelTool } from "./useBoard";
+import s from "./ResultList.module.css";
+
+const OPEN_GIST: Record<PanelTool, string> = { compare: "Comparing conditions", plan: "Planning sample size" };
+
+/** Scroll the board to a measure's panel. */
+const reveal = (column: string) => requestAnimationFrame(() => document.getElementById(panelId(column))?.scrollIntoView({ block: "start", behavior: "smooth" }));
+
+/** The results on the board, each with its gist; the measures recorded but not on it fold below. */
+export function ResultList({ board, onShow }: { board: Board; onShow: () => void }) {
+  const [more, setMore] = useState(false);
+  const rest = board.all.filter((m) => !board.shown.includes(m));
+  const go = (column: string) => {
+    onShow();
+    reveal(column);
+  };
+  return (
+    <nav className={s.nav} aria-label="Results">
+      <ul className={s.list}>
+        {board.shown.map((m) => (
+          <ShownItem key={m.column} board={board} metric={m} onGo={() => go(m.column)} />
+        ))}
+      </ul>
+      {rest.length > 0 && (
+        <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? "Fewer measures" : `${rest.length} more measure${rest.length === 1 ? "" : "s"}`}
+        </button>
+      )}
+      {more && (
+        <ul className={s.list} aria-label="Measures to add">
+          {rest.map((m) => (
+            <li key={m.column} className={s.item}>
+              <button
+                type="button"
+                className={s.row}
+                title={m.help || undefined}
+                onClick={() => {
+                  board.toggle(m.column, true);
+                  go(m.column);
+                }}
+              >
+                <span className={s.name}>{m.label}</span>
+              </button>
+              <Plus size={14} strokeWidth={1.75} className={s.plus} aria-hidden="true" />
+            </li>
+          ))}
+          <li>
+            <button type="button" className={s.reset} onClick={board.resetMeasures}>
+              Usual measures
+            </button>
+          </li>
+        </ul>
+      )}
+    </nav>
+  );
+}
+
+function ShownItem({ board, metric: m, onGo }: { board: Board; metric: MetricSpec; onGo: () => void }) {
+  const open = board.open?.column === m.column ? board.open.tool : null;
+  const making = board.figure === m.column;
+  const words = open ? OPEN_GIST[open] : making ? "Making a figure" : gist(board.groupsOf(m.column), board.testsOf(m.column));
+  return (
+    <li className={s.item}>
+      <button type="button" className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} onClick={onGo}>
+        <span className={s.name}>{m.label}</span>
+        <span className={s.gist}>{words}</span>
+      </button>
+      <span className={s.remove}>
+        <IconButton size="sm" label={`Take ${m.label} off the board`} icon={<X size={13} strokeWidth={1.75} />} onClick={() => board.toggle(m.column, false)} />
+      </span>
+    </li>
+  );
+}

@@ -29,6 +29,16 @@ export const CONTROL_SERIES = SERIES_TOKENS.indexOf("--c-ctrl");
 /** The condition colour for index `i` (wrapping), as a CSS variable. */
 export const seriesVar = (i: number) => `var(${SERIES_TOKENS[i % SERIES_COUNT]})`;
 
+/**
+ * The colour index of each condition, in condition order: the control, when one is named,
+ * in the neutral grey and the others in turn from the first colour. With no control each
+ * condition keeps its place in the order.
+ */
+export function conditionSeries(names: readonly string[], control: string | null = null): number[] {
+  const at = control === null ? -1 : names.indexOf(control);
+  return names.map((_, i) => (i === at ? CONTROL_SERIES : at >= 0 && i > at ? i - 1 : i));
+}
+
 /** The condition colours' values, used only when the stylesheet cannot be read (tests). Keep in step with tokens.css. */
 const SERIES_FALLBACK = ["#62b6e8", "#2fb58a", "#eaa53a", "#3f8fd6", "#e3743c", "#e8dc5a", "#a39e95"];
 
