@@ -2,9 +2,11 @@
 // port and prints one line, `{"port": …, "token": …}`, when it is ready; the window
 // then opens `http://127.0.0.1:<port>/?token=…`, which sets the launch cookie and
 // redirects to the interface. A line "stop" on its stdin (or stdin closing) makes it
-// cancel running analyses and exit.
+// cancel running analyses and exit; so does SIGTERM or SIGHUP. It runs in its own
+// process group, which the shell stops whole on every way out: quitting, a failed
+// stop, and the app itself being terminated (`forward_termination`).
 
-use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU16, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
@@ -24,6 +26,13 @@ const ENGINE_BIN: &str = concat!(env!("ENGINE_DIR"), "/", env!("ENGINE_NAME"));
 /// The splash page's states, its URL fragment (desktop/shell.env, shared with splash.js).
 const SPLASH_STARTING: &str = env!("SPLASH_STARTING");
 const SPLASH_STOPPED: &str = env!("SPLASH_STOPPED");
+/// The engine's own folder for its jobs and remembered state, when set (the engine reads
+/// it); debug builds use the shell's app-data folder, so they never touch a user's session.
+const DATA_DIR_ENV: &str = "FLUOROSTATS_DATA_DIR";
+
+/// The running engine's process group (its pid), 0 when there is none: read by the
+/// signal handler, which may not take locks.
+static ENGINE_GROUP: AtomicI32 = AtomicI32::new(0);
 
 #[derive(Default)]
 pub struct Engine {
@@ -75,9 +84,14 @@ fn open_interface(app: &AppHandle, ready: &Ready) {
 fn engine_command(app: &AppHandle) -> Result<Command, String> {
     let name = if cfg!(windows) { format!("{ENGINE_BIN}.exe") } else { ENGINE_BIN.to_string() };
     let program = app.path().resolve(name, BaseDirectory::Resource).map_err(|e| e.to_string())?;
-    let mut command = app.shell().command(program);
+    let mut command = app.shell().command(program).set_process_group(true);
     if let Ok(cache) = app.path().app_cache_dir() {
         command = command.env("FLUOROSTATS_CACHE", cache);
+    }
+    if cfg!(debug_assertions) && std::env::var_os(DATA_DIR_ENV).is_none() {
+        if let Ok(data) = app.path().app_data_dir() {
+            command = command.env(DATA_DIR_ENV, data);
+        }
     }
     Ok(command)
 }
@@ -97,6 +111,7 @@ pub fn start(app: &AppHandle) {
             return;
         }
     };
+    ENGINE_GROUP.store(child.pid() as i32, Ordering::SeqCst);
     *engine.child.lock().unwrap() = Some(child);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -117,6 +132,7 @@ pub fn start(app: &AppHandle) {
                     *done.lock().unwrap() = true;
                     signal.notify_all();
                     engine.child.lock().unwrap().take();
+                    ENGINE_GROUP.store(0, Ordering::SeqCst);
                     if !engine.quitting.load(Ordering::SeqCst) {
                         show_splash(&app, SPLASH_STOPPED);
                     }
@@ -138,7 +154,33 @@ pub fn stop(app: &AppHandle) {
     let guard = done.lock().unwrap();
     let (guard, _) = signal.wait_timeout_while(guard, STOP_GRACE, |exited| !*exited).unwrap();
     if !*guard {
+        // the whole group (set_process_group): anything the engine started goes too
         let _ = child.kill();
+    }
+    ENGINE_GROUP.store(0, Ordering::SeqCst);
+}
+
+/// When the app itself is terminated (SIGTERM, SIGHUP, SIGINT), pass SIGTERM to the
+/// engine's process group, which cancels its analyses and exits, then end as the signal
+/// asks. Only async-signal-safe calls here.
+#[cfg(unix)]
+pub fn forward_termination() {
+    extern "C" fn on_signal(sig: libc::c_int) {
+        let group = ENGINE_GROUP.load(Ordering::SeqCst);
+        // SAFETY: kill, signal and raise are async-signal-safe.
+        unsafe {
+            if group > 0 {
+                libc::kill(-group, libc::SIGTERM);
+            }
+            libc::signal(sig, libc::SIG_DFL);
+            libc::raise(sig);
+        }
+    }
+    for sig in [libc::SIGTERM, libc::SIGHUP, libc::SIGINT] {
+        // SAFETY: installs a handler that only makes async-signal-safe calls.
+        unsafe {
+            libc::signal(sig, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
+        }
     }
 }
 

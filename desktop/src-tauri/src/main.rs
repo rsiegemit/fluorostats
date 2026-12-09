@@ -6,6 +6,7 @@
 
 mod close;
 mod engine;
+mod opened;
 mod save;
 #[cfg(all(feature = "snapshot", target_os = "macos"))]
 mod snapshot;
@@ -55,6 +56,11 @@ fn build_window(app: &tauri::AppHandle) -> tauri::Result<()> {
 
 fn main() {
     let app = tauri::Builder::default()
+        // first: a second launch hands its paths to this one, brings it forward and quits
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            opened::receive(app, opened::from_args(&args, &cwd));
+            close::show_window(app);
+        }))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -67,12 +73,16 @@ fn main() {
         // configured, never asked: no release endpoint exists yet (see desktop/README in the main README)
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(engine::Engine::default())
+        .manage(opened::Opened::default())
         .invoke_handler(tauri::generate_handler![
             save::save_file,
             close::set_busy,
-            engine::restart_engine
+            engine::restart_engine,
+            opened::take_opened
         ])
         .setup(|app| {
+            #[cfg(unix)]
+            engine::forward_termination();
             build_window(app.handle())?;
             engine::start(app.handle());
             #[cfg(all(feature = "snapshot", target_os = "macos"))]
@@ -92,6 +102,12 @@ fn main() {
         RunEvent::Exit => engine::stop(handle),
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => close::show_window(handle),
+        // Finder's Open With, a drop on the Dock icon, `open -a FluoroStats <path>`
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => {
+            opened::receive(handle, opened::from_urls(&urls));
+            close::show_window(handle);
+        }
         _ => {}
     });
 }

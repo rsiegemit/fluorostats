@@ -5,8 +5,9 @@
   "description": "The FluoroStats desktop app (Tauri shell over the Python engine)",
   "scripts": {
     "sidecar": "scripts/build-sidecar.sh",
-    "dev": "tauri dev",
-    "build": "tauri build"
+    "dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
+    "build": "tauri build",
+    "build:debug": "tauri build --debug --bundles app --config src-tauri/tauri.dev.conf.json"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0"

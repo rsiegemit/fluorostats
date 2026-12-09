@@ -16,6 +16,7 @@ fn shell_names() -> Vec<(String, String)> {
 fn main() {
     println!("cargo:rerun-if-changed=../shell.env");
     println!("cargo:rerun-if-changed=../../gui/src/styles/tokens.css");
+    println!("cargo:rerun-if-changed=../../gui/public/brand/logo-on-dark.svg");
     println!("cargo:rerun-if-changed=tauri.conf.json");
 
     let names = shell_names();
@@ -27,9 +28,11 @@ fn main() {
     let conf = fs::read_to_string("tauri.conf.json").expect("tauri.conf.json is missing");
     assert!(conf.contains(&format!("\"{}/\"", name("ENGINE_DIR"))), "tauri.conf.json bundle.resources must list {}/ (shell.env ENGINE_DIR)", name("ENGINE_DIR"));
 
-    // The splash page reads the interface's own tokens and the shell's state names
-    // (both git-ignored copies, written before Tauri embeds the page).
+    // The splash page reads the interface's own tokens, logo and the shell's state names
+    // (git-ignored copies, written before Tauri embeds the page).
     fs::copy("../../gui/src/styles/tokens.css", "../splash/tokens.css").expect("could not copy gui/src/styles/tokens.css to the splash page");
+    // the brand's lockup, the one Home shows
+    fs::copy("../../gui/public/brand/logo-on-dark.svg", "../splash/logo-on-dark.svg").expect("could not copy the brand's logo to the splash page");
     let states = format!(
         "// Written by src-tauri/build.rs from desktop/shell.env; do not edit.\nconst SPLASH = {{ starting: \"{}\", stopped: \"{}\" }};\n",
         name("SPLASH_STARTING"),
@@ -38,7 +41,7 @@ fn main() {
     fs::write("../splash/shell.js", states).expect("could not write splash/shell.js");
 
     // The app's own commands need a permission like any plugin's (capabilities/main.json).
-    let manifest = tauri_build::AppManifest::new().commands(&["save_file", "set_busy", "restart_engine"]);
+    let manifest = tauri_build::AppManifest::new().commands(&["save_file", "set_busy", "restart_engine", "take_opened"]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("the Tauri build script failed");
 }

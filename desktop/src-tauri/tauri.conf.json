@@ -37,6 +37,19 @@
       "icons/icon.ico"
     ],
     "resources": ["engine/"],
+    "fileAssociations": [
+      { "ext": ["tif", "tiff"], "name": "TIFF / OME-TIFF", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["png"], "name": "PNG", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["jpg", "jpeg"], "name": "JPEG", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["bmp"], "name": "BMP", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["npy"], "name": "NumPy array", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["oib"], "name": "Olympus FluoView (OIB)", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["oif"], "name": "Olympus FluoView (OIF)", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["czi"], "name": "Zeiss ZEN (CZI)", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["nd2"], "name": "Nikon NIS-Elements (ND2)", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["lif"], "name": "Leica LAS X (LIF)", "role": "Viewer", "rank": "Alternate" },
+      { "ext": [], "contentTypes": ["public.folder"], "name": "Folder", "role": "Viewer", "rank": "Alternate" }
+    ],
     "createUpdaterArtifacts": false,
     "macOS": {
       "minimumSystemVersion": "11.0"
