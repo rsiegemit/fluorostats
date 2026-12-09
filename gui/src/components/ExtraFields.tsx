@@ -51,11 +51,11 @@ function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "con
 function listOptions(p: Param, table: TableContext | undefined) {
   if (p.kind === "choices") return (p.choices ?? []).map((c) => ({ value: c, label: p.choice_labels?.[c] ?? c }));
   const cols = (p.kind === "metrics" ? table?.numeric : table?.columns) ?? [];
-  return cols.map((c) => ({ value: c, label: p.kind === "metrics" ? metricInfo(c).label : c, title: c }));
+  return cols.map((c) => ({ value: c, label: table?.columnLabels?.[c] ?? (p.kind === "metrics" ? metricInfo(c).label : c), title: c }));
 }
 
 /** One value from a list (a column, or a value of the group column), or none. */
-function Pick({ param: p, value, onChange, options }: Omit<FieldProps, "context"> & { options: string[] }) {
+function Pick({ param: p, value, onChange, options, labels }: Omit<FieldProps, "context"> & { options: string[]; labels?: Record<string, string> }) {
   const id = `setting-${p.name}`;
   return (
     <Field label={p.label} help={p.help} htmlFor={id}>
@@ -63,7 +63,7 @@ function Pick({ param: p, value, onChange, options }: Omit<FieldProps, "context"
         <option value="">{p.choice_labels?.[""] ?? "Not set"}</option>
         {options.map((o) => (
           <option key={o} value={o}>
-            {o}
+            {labels?.[o] ?? o}
           </option>
         ))}
       </Select>
@@ -147,16 +147,16 @@ function Numbers({ param: p, value, onChange }: Omit<FieldProps, "context">) {
 }
 
 /** One row filter: "Only rows where [column] is [value]", and a button that removes it. */
-function FilterRow({ label, filter, values, onChange, onRemove }: { label: string; filter: string; values: Record<string, string[]>; onChange: (f: string) => void; onRemove: () => void }) {
+function FilterRow({ label, filter, values, labels, onChange, onRemove }: { label: string; filter: string; values: Record<string, string[]>; labels?: Record<string, string>; onChange: (f: string) => void; onRemove: () => void }) {
   const { column, value } = splitFilter(filter);
   const options = values[column] ?? [];
   return (
     <div className={s.filter}>
       <Select aria-label={`${label}: column`} value={column} onChange={(e) => onChange(`${e.target.value}=${values[e.target.value]?.[0] ?? ""}`)}>
-        {!(column in values) && <option value={column}>{column}</option>}
+        {!(column in values) && <option value={column}>{labels?.[column] ?? column}</option>}
         {Object.keys(values).map((c) => (
           <option key={c} value={c}>
-            {c}
+            {labels?.[c] ?? c}
           </option>
         ))}
       </Select>
@@ -175,7 +175,7 @@ function FilterRow({ label, filter, values, onChange, onRemove }: { label: strin
 }
 
 /** Rows to keep, each a text column and one of its values ("COLUMN=VALUE"); every filter must hold. */
-function Filters({ param: p, value, onChange, values }: Omit<FieldProps, "context"> & { values: Record<string, string[]> }) {
+function Filters({ param: p, value, onChange, values, labels }: Omit<FieldProps, "context"> & { values: Record<string, string[]>; labels?: Record<string, string> }) {
   const filters = asList(value);
   const first = Object.keys(values)[0];
   return (
@@ -186,6 +186,7 @@ function Filters({ param: p, value, onChange, values }: Omit<FieldProps, "contex
           label={p.label}
           filter={f}
           values={values}
+          labels={labels}
           onChange={(next) => onChange(filters.map((g, j) => (j === i ? next : g)))}
           onRemove={() => onChange(filters.filter((_, j) => j !== i))}
         />
@@ -209,10 +210,10 @@ export const isExtra = (p: Param) =>
 export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   const table = context.table;
   if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table)} />;
-  if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={table?.columns ?? []} />;
+  if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={table?.columns ?? []} labels={table?.columnLabels} />;
   if (p.kind === "group") return <Pick param={p} value={value} onChange={onChange} options={table?.groups ?? []} />;
-  if (p.kind === "order") return <OrderField label={p.label} help={p.help} value={value} groups={table?.groups ?? []} onChange={onChange} />;
-  if (p.kind === "filters") return <Filters param={p} value={value} onChange={onChange} values={table?.values ?? {}} />;
+  if (p.kind === "order") return <OrderField label={p.label} help={p.help} value={value} groups={table?.groups ?? []} onChange={onChange} autoFocus={table?.focusOrder} />;
+  if (p.kind === "filters") return <Filters param={p} value={value} onChange={onChange} values={table?.values ?? {}} labels={table?.columnLabels} />;
   if (p.kind === "color")
     return (
       <Field label={p.label} help={p.help} inline={false}>
