@@ -5,6 +5,7 @@ import { IconButton, Tag } from "@/components";
 import { basename } from "@/lib/format";
 import { type DraftStack, stackName } from "./model";
 import type { Modifiers } from "./selection";
+import { SuggestionMark } from "./SuggestionMark";
 import { Thumb } from "./Thumb";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
@@ -28,13 +29,15 @@ interface StackTileProps {
   /** Alt + an arrow: move the stack (left / right within its condition, up / down to the next one). */
   onMove: (key: string) => void;
   onExtra: (extra: boolean) => void;
+  /** Keep a stack suggested as an extra field as a sample (drops the suggestion). */
+  onKeep: () => void;
   onLabel: (label: string) => void;
   /** Leave this stack out of the run, in one click (the sheet offers Undo). */
   onLeaveOut: () => void;
 }
 
 /** One stack: its thumbnail (click to select, drag to move), the quiet Extra field tag and its name. */
-export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, drag, onSelect, onMove, onExtra, onLabel, onLeaveOut }: StackTileProps) {
+export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const extra = usesExtras && stack.role === "aux";
@@ -68,6 +71,7 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
           </span>
         )}
       </div>
+      {usesExtras && stack.suggestion && <SuggestionMark name={name} suggestion={stack.suggestion} onMark={() => onExtra(true)} onKeep={onKeep} />}
       <IconButton size="sm" className={s.leaveOut} label={`Leave out ${name}`} icon={<X size={13} strokeWidth={2} />} onClick={onLeaveOut} />
       {usesExtras && (
         <span className={clsx(s.extra, extra && s.extraOn)}>

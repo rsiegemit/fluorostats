@@ -70,7 +70,8 @@ function SheetHeader({ ex, libraryToggle, refill, onToggleRefill, saveOpen, onTo
           <Button variant="quiet" disabled={!ex.counts.conditions} onClick={onToggleSave} aria-expanded={saveOpen}>
             Save experiment…
           </Button>
-          <Button icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => ex.dispatch({ type: "addCondition" })}>
+          {/* one quiet style for the whole bar: the emphasis is the inspector's Run the experiment */}
+          <Button variant="quiet" icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => ex.dispatch({ type: "addCondition" })}>
             New condition
           </Button>
         </div>

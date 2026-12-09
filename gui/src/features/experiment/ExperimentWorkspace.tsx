@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAnalyses, useJobs, useRoots } from "@/api/hooks";
-import { IconButton, Notice, Skeleton } from "@/components";
+import { Button, IconButton, Notice, Skeleton } from "@/components";
 import { isActive, resultsHref } from "@/features/jobs/jobModel";
 import { LibraryPanel } from "@/features/library/LibraryPanel";
 import { jumpToCondition } from "./ConditionSheet";
@@ -56,7 +56,11 @@ export function ExperimentWorkspace() {
         ex={ex}
         firstRoot={firstRoot}
         libraryToggle={
-          !libraryOpen && <IconButton label="Show the library, to drag stacks onto conditions" icon={<PanelLeftOpen size={16} strokeWidth={1.75} />} onClick={() => setLibraryOpen(true)} />
+          !libraryOpen && (
+            <Button variant="quiet" icon={<PanelLeftOpen size={14} strokeWidth={1.75} />} title="Show the library, to drag stacks onto conditions" onClick={() => setLibraryOpen(true)}>
+              Library
+            </Button>
+          )
         }
       />
       <aside className={s.side} aria-label="Analysis and run">
