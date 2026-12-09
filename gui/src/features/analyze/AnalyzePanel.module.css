@@ -16,7 +16,7 @@
 }
 
 .top {
-  border-bottom: 1px solid var(--line-seam);
+  border-bottom: 1px solid var(--line-soft);
 }
 .picker {
   padding: var(--space-3) var(--space-2) var(--space-2);
@@ -34,30 +34,30 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-2);
+  color: var(--ink-2);
   text-align: left;
   transition:
     background-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
 }
 .option:hover {
-  background: var(--surface-hover);
-  color: var(--text-1);
+  background: var(--raise);
+  color: var(--ink);
 }
 .option:active {
-  background: var(--surface-active);
+  background: var(--raise);
 }
 .optionOn,
 .optionOn:hover {
-  background: var(--accent-soft);
-  color: var(--text-1);
+  background: var(--accent-subtle);
+  color: var(--ink);
 }
 .radio {
   flex: none;
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  border: 1.5px solid var(--line-strong);
+  border: 1.5px solid var(--ink-off);
   transition:
     border-color var(--dur-fast) var(--ease-out),
     border-width var(--dur-fast) var(--ease-out);
@@ -75,7 +75,7 @@
 }
 .optionNote {
   flex: none;
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-xs);
 }
 .summaryRow {
@@ -87,7 +87,7 @@
 .summary {
   flex: 1;
   min-width: 0;
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: 1.45;
   /* one line, cut at a word by the mask rather than an ellipsis mid-word */
@@ -120,8 +120,8 @@
   position: sticky;
   top: 0;
   z-index: 5;
-  background: var(--surface-panel);
-  border-bottom: 1px solid var(--line-seam);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line-soft);
 }
 .status {
   position: relative;
@@ -133,7 +133,7 @@
   padding: 0 var(--space-2) 0 var(--space-4);
 }
 .statusText {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -162,7 +162,7 @@
   min-width: 0;
 }
 .liveLabel {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-xs);
   overflow: hidden;
   white-space: nowrap;
@@ -170,7 +170,7 @@
 }
 .liveValue {
   margin: 0;
-  color: var(--text-1);
+  color: var(--ink);
   font-size: var(--text-lg);
   font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
@@ -178,7 +178,7 @@
 }
 .liveUnit {
   margin-left: 3px;
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
   font-weight: var(--weight-regular);
 }
@@ -205,7 +205,7 @@
   gap: var(--space-2);
 }
 .methodsText {
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: 1.5;
   user-select: text;
@@ -216,7 +216,7 @@
   gap: var(--space-2);
 }
 .copyFail {
-  color: var(--error);
+  color: var(--err);
   font-size: var(--text-sm);
 }
 
@@ -228,14 +228,14 @@
   display: grid;
   gap: 6px;
   padding: var(--space-3) var(--space-4) var(--space-3);
-  background: var(--surface-panel);
-  border-top: 1px solid var(--line-seam);
+  background: var(--paper);
+  border-top: 1px solid var(--line-soft);
 }
 .run {
   width: 100%;
 }
 .footNote {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-xs);
   text-align: center;
 }

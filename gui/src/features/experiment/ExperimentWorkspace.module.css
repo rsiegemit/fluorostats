@@ -14,15 +14,15 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--surface-panel);
-  border-right: 1px solid var(--line-seam);
+  background: var(--paper);
+  border-right: 1px solid var(--line-soft);
 }
 .libraryRail {
   display: flex;
   justify-content: center;
   padding-top: var(--space-2);
-  background: var(--surface-panel);
-  border-right: 1px solid var(--line-seam);
+  background: var(--paper);
+  border-right: 1px solid var(--line-soft);
 }
 
 .sheet {
@@ -30,14 +30,14 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--surface-app);
+  background: var(--bg);
 }
 .side {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--surface-panel);
-  border-left: 1px solid var(--line-seam);
+  background: var(--paper);
+  border-left: 1px solid var(--line-soft);
 }
 
 .head {
@@ -46,8 +46,8 @@
   gap: var(--space-4);
   min-height: 64px;
   padding: var(--space-3) var(--space-4) var(--space-3) var(--space-5);
-  border-bottom: 1px solid var(--line-seam);
-  background: var(--surface-panel);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper);
   flex: none;
 }
 .titleBlock {
@@ -71,16 +71,16 @@
   transition: border-color var(--dur-fast) var(--ease-out);
 }
 .title:hover {
-  border-color: var(--line-border);
+  border-color: var(--line);
 }
 .title:focus {
   outline: none;
   border-color: var(--accent);
-  background: var(--surface-sunken);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  background: var(--sunk);
+  box-shadow: 0 0 0 3px var(--accent-subtle);
 }
 .sub {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
   overflow: hidden;
   white-space: nowrap;
@@ -98,44 +98,44 @@
   align-items: center;
   gap: var(--space-2) var(--space-3);
   padding: var(--space-3) var(--space-4) var(--space-3) var(--space-5);
-  border-bottom: 1px solid var(--line-seam);
-  background: var(--surface-panel);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper);
   flex: none;
 }
 .saveLabel {
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .savePath {
   height: 28px;
   padding: 0 var(--space-2);
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  font-family: var(--font-mono);
+  background: var(--sunk);
+  font-family: var(--font);
   font-size: var(--text-sm);
 }
 .savePath:hover {
-  border-color: var(--line-strong);
+  border-color: var(--ink-off);
 }
 .savePath:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-subtle);
 }
 .saveMsg {
   grid-column: 2 / -1;
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
 }
 .saveErr {
-  color: var(--error);
+  color: var(--err);
 }
 
 .body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: var(--space-10);
+  padding-bottom: var(--space-6);
 }
 .inset {
   padding: var(--space-3) var(--space-5) 0;
@@ -162,9 +162,8 @@
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  border: 1px solid rgb(232 173 67 / 0.3);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--warn-soft);
 }
 .suggestBanner > div {
   flex: 1;
@@ -173,7 +172,7 @@
   font-weight: var(--weight-medium);
 }
 .suggestBanner p {
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 
@@ -187,11 +186,11 @@
   padding: var(--space-5);
 }
 .loadingText {
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .ghost {
   display: grid;
   gap: var(--space-2);
   padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--line-seam);
+  border-bottom: 1px solid var(--line-soft);
 }

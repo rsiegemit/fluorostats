@@ -146,7 +146,7 @@ export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, form
 
 /** A legend key: the line's pattern in its colour when it has one, else a colour square; series −1 is a neutral (pattern-only) key. */
 function LegendKey({ series, dash }: { series: number; dash?: string }) {
-  const color = series < 0 ? "var(--text-2)" : seriesVar(series);
+  const color = series < 0 ? "var(--ink-2)" : seriesVar(series);
   if (dash === undefined) return <span className={s.key} style={{ background: color }} aria-hidden="true" />;
   return (
     <svg width={22} height={10} aria-hidden="true">

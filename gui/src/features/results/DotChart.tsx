@@ -99,7 +99,7 @@ export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]
 }
 
 function DotLine({ row: r, y, x, maxChars, noteX }: { row: DotRow; y: number; x: ScaleLinear<number, number>; maxChars: number; noteX: number | null }) {
-  const color = r.series === undefined ? "var(--text-1)" : seriesVar(r.series);
+  const color = r.series === undefined ? "var(--ink)" : seriesVar(r.series);
   const [x0] = x.range() as [number, number];
   const labelY = r.sub ? y - 6 : y;
   return (
@@ -146,11 +146,11 @@ export function KeyItem({ mark, children }: { mark: Mark | "interval" | "median"
     <li>
       <svg width={16} height={14} aria-hidden="true">
         {mark === "interval" ? (
-          <line className={s.whisker} x1={1} x2={15} y1={7} y2={7} style={{ stroke: "var(--text-2)" }} />
+          <line className={s.whisker} x1={1} x2={15} y1={7} y2={7} style={{ stroke: "var(--ink-2)" }} />
         ) : mark === "median" ? (
           <line className={s.median} x1={8} x2={8} y1={1} y2={13} />
         ) : (
-          <Marker mark={mark} cx={8} cy={7} color="var(--text-2)" />
+          <Marker mark={mark} cx={8} cy={7} color="var(--ink-2)" />
         )}
       </svg>
       {children}

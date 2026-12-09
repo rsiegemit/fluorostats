@@ -22,16 +22,16 @@
   font-variant-numeric: tabular-nums;
 }
 .pct {
-  color: var(--text-2);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 .timing {
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 .hint {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
 }
 .stopped {
@@ -42,7 +42,7 @@
 .error {
   display: block;
   margin-bottom: var(--space-1);
-  color: var(--text-1);
+  color: var(--ink);
   font-weight: var(--weight-medium);
 }
 .advice {
@@ -54,7 +54,7 @@
 }
 .logTitle {
   margin-bottom: calc(-1 * var(--space-2));
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   letter-spacing: 0;
@@ -70,22 +70,22 @@
   margin: 0;
   padding: var(--space-3) var(--space-4);
   overflow: auto;
-  border: 1px solid var(--line-seam);
+  border: 1px solid var(--line-soft);
   border-radius: var(--radius-md);
-  background: var(--surface-sunken);
-  color: var(--text-2);
+  background: var(--sunk);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .logEmpty {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-family: var(--font);
 }
 .jump {
   position: absolute;
   right: var(--space-4);
   bottom: var(--space-3);
-  box-shadow: var(--shadow-pop), var(--highlight);
+  box-shadow: var(--e2);
 }

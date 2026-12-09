@@ -6,9 +6,9 @@
   gap: var(--space-2);
   margin: 0;
   padding: var(--space-3) var(--space-4) var(--space-2);
-  border: 1px solid var(--line-seam);
-  border-radius: var(--radius-lg);
-  background: var(--surface-panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--paper);
 }
 .caption {
   display: grid;
@@ -18,11 +18,11 @@
   font-weight: var(--weight-medium);
 }
 .unit {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-weight: var(--weight-regular);
 }
 .help {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
 }
 .plot {
@@ -34,30 +34,30 @@
   overflow: visible;
 }
 .grid {
-  stroke: var(--line-seam);
+  stroke: var(--line-soft);
   stroke-width: 1;
   shape-rendering: crispEdges;
 }
 .axis {
-  stroke: var(--line-border);
+  stroke: var(--line);
   stroke-width: 1;
   shape-rendering: crispEdges;
 }
 .tick {
-  fill: var(--text-3);
+  fill: var(--ink-3);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 .axisLabel {
-  fill: var(--text-2);
+  fill: var(--ink-2);
   font-size: var(--text-xs);
 }
 .category {
-  fill: var(--text-1);
+  fill: var(--ink);
   font-size: var(--text-sm);
 }
 .n {
-  fill: var(--text-3);
+  fill: var(--ink-3);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -65,17 +65,17 @@
   stroke: none;
 }
 .mean {
-  stroke: var(--text-1);
+  stroke: var(--ink);
   stroke-width: 2;
   stroke-linecap: round;
 }
 .dot {
-  stroke: var(--surface-panel);
+  stroke: var(--paper);
   stroke-width: 2;
   paint-order: stroke;
 }
 .dotAux {
-  fill: var(--surface-panel);
+  fill: var(--paper);
   stroke-width: 1.75;
 }
 .hit {
@@ -92,16 +92,16 @@
   stroke-linecap: round;
 }
 .end {
-  stroke: var(--surface-panel);
+  stroke: var(--paper);
   stroke-width: 2;
   paint-order: stroke;
 }
 .endLabel {
-  fill: var(--text-2);
+  fill: var(--ink-2);
   font-size: var(--text-xs);
 }
 .crosshair {
-  stroke: var(--line-strong);
+  stroke: var(--ink-off);
   stroke-width: 1;
 }
 .overlay {
@@ -110,7 +110,7 @@
 }
 .noData {
   padding: var(--space-6) 0;
-  color: var(--text-3);
+  color: var(--ink-3);
   text-align: center;
 }
 
@@ -121,22 +121,22 @@
   gap: 2px;
   min-width: 140px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface-overlay);
-  box-shadow: var(--shadow-pop);
-  color: var(--text-2);
+  background: var(--raise);
+  box-shadow: var(--e2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   pointer-events: none;
   transform: translate(-50%, calc(-100% - 12px));
   white-space: nowrap;
 }
 .tooltip strong {
-  color: var(--text-1);
+  color: var(--ink);
   font-weight: var(--weight-medium);
 }
 .tipValue {
-  color: var(--text-1);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 .tipRow {
@@ -164,7 +164,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--text-1);
+  color: var(--ink);
   font-size: var(--text-sm);
 }
 .legend li {
@@ -179,11 +179,11 @@
   border-radius: 3px;
 }
 .legendN {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 .legendNote {
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 
 /* chart frame: title row with save and data buttons */
@@ -210,7 +210,7 @@
   justify-content: flex-end;
 }
 .actionError {
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .data {
@@ -222,11 +222,11 @@
 
 /* dot, interval and effect-size marks */
 .zone {
-  fill: var(--text-2);
+  fill: var(--ink-2);
   shape-rendering: crispEdges;
 }
 .reference {
-  stroke: var(--text-2);
+  stroke: var(--ink-2);
   stroke-width: 1.25;
 }
 .whisker {
@@ -234,40 +234,40 @@
   stroke-linecap: round;
 }
 .open {
-  fill: var(--surface-panel);
+  fill: var(--paper);
   stroke-width: 1.75;
 }
 .median {
-  stroke: var(--text-1);
+  stroke: var(--ink);
   stroke-width: 2;
 }
 .rowLabel {
-  fill: var(--text-1);
+  fill: var(--ink);
   font-size: var(--text-sm);
 }
 .rowSub {
-  fill: var(--text-3);
+  fill: var(--ink-3);
   font-size: var(--text-xs);
 }
 .rowNote {
-  fill: var(--text-2);
+  fill: var(--ink-2);
   font-size: var(--text-xs);
 }
 
 /* rose and scatter marks */
 .wedge {
   fill-opacity: 0.8;
-  stroke: var(--surface-panel);
+  stroke: var(--paper);
   stroke-width: 1;
 }
 .ring {
   fill: none;
-  stroke: var(--line-seam);
+  stroke: var(--line-soft);
   stroke-width: 1;
 }
 .symbol {
   fill-opacity: 0.8;
-  stroke: var(--surface-panel);
+  stroke: var(--paper);
   stroke-width: 0.75;
 }
 .keys {
@@ -277,7 +277,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .keys li {

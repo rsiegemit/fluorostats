@@ -7,13 +7,13 @@
 }
 .subhead {
   margin-top: var(--space-1);
-  color: var(--text-1);
+  color: var(--ink);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   letter-spacing: 0;
 }
 .note {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
   line-height: 1.45;
 }
@@ -34,9 +34,9 @@
 .tableScroll {
   max-height: 248px;
   overflow: auto;
-  border: 1px solid var(--line-seam);
+  border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
+  background: var(--sunk);
 }
 .table {
   width: 100%;
@@ -49,9 +49,9 @@
   top: 0;
   z-index: 1;
   padding: 0;
-  background: var(--surface-raised);
-  border-bottom: 1px solid var(--line-border);
-  color: var(--text-2);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
   font-weight: var(--weight-medium);
   text-align: right;
   white-space: nowrap;
@@ -61,8 +61,8 @@
 }
 .table td {
   padding: 4px 8px;
-  border-bottom: 1px solid var(--line-seam);
-  color: var(--text-1);
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink);
   text-align: right;
   white-space: nowrap;
 }
@@ -85,33 +85,33 @@
 }
 .sortBtn:hover,
 .sortOn {
-  color: var(--text-1);
+  color: var(--ink);
 }
 .thUnit {
-  color: var(--text-3);
+  color: var(--ink-3);
   font-weight: var(--weight-regular);
 }
 .row {
-  cursor: pointer;
+  cursor: default;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .row:hover {
-  background: var(--surface-hover);
+  background: var(--raise);
 }
 .row:active {
-  background: var(--surface-active);
+  background: var(--raise);
 }
 .row:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 .rowOn,
 .rowOn:hover {
-  background: var(--accent-soft);
+  background: var(--accent-subtle);
 }
 .partial {
   margin-right: 4px;
   vertical-align: -2px;
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 .tableFoot {
   display: flex;
@@ -124,7 +124,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-xs);
 }
 .linkBtn {
@@ -142,18 +142,6 @@
   text-underline-offset: 3px;
 }
 
-.details summary {
-  padding: 4px 0;
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-.details summary:hover {
-  color: var(--text-1);
-}
-.details[open] summary {
-  margin-bottom: 6px;
-}
 
 /* Depth chart */
 .chart {
@@ -164,7 +152,7 @@
 .legendRow {
   display: flex;
   gap: var(--space-3);
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-xs);
 }
 .key {
@@ -184,17 +172,17 @@
   touch-action: none;
 }
 .grid {
-  stroke: var(--line-seam);
+  stroke: var(--line-soft);
   stroke-width: 1;
 }
 .baseline {
-  stroke: var(--line-strong);
+  stroke: var(--ink-off);
   stroke-width: 1;
 }
 .tickX,
 .tickY,
 .axisTitle {
-  fill: var(--text-3);
+  fill: var(--ink-3);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -206,41 +194,41 @@
   dominant-baseline: middle;
 }
 .axisTitle {
-  fill: var(--text-2);
+  fill: var(--ink-2);
   text-anchor: middle;
 }
 .yUnit {
   margin-left: auto;
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 .measuredLine {
   fill: none;
-  stroke: var(--series-2);
+  stroke: var(--c-2);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .fitLine {
   fill: none;
-  stroke: var(--series-1);
+  stroke: var(--c-1);
   stroke-width: 2;
   stroke-dasharray: 5 4;
   stroke-linecap: round;
 }
 .crosshair {
-  stroke: var(--line-strong);
+  stroke: var(--ink-off);
   stroke-width: 1;
 }
 .dotMeasured,
 .dotFit {
-  stroke: var(--surface-panel);
+  stroke: var(--paper);
   stroke-width: 2;
 }
 .dotMeasured {
-  fill: var(--series-2);
+  fill: var(--c-2);
 }
 .dotFit {
-  fill: var(--series-1);
+  fill: var(--c-1);
 }
 .tip {
   position: absolute;
@@ -250,18 +238,18 @@
   gap: 2px;
   min-width: 108px;
   padding: 6px 8px;
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface-overlay);
-  box-shadow: var(--shadow-pop);
+  background: var(--raise);
+  box-shadow: var(--e2);
   font-size: var(--text-xs);
-  color: var(--text-2);
+  color: var(--ink-2);
   pointer-events: none;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .tipHead {
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 .tipRow {
   display: flex;
@@ -269,6 +257,6 @@
   gap: 5px;
 }
 .tipRow strong {
-  color: var(--text-1);
+  color: var(--ink);
   font-weight: var(--weight-medium);
 }

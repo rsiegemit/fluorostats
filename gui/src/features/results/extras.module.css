@@ -8,7 +8,7 @@
 }
 .note {
   max-width: 72ch;
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
 }
 .h3 {
@@ -20,20 +20,9 @@
 }
 
 /* measure picker */
-.picker {
-  border: 1px solid var(--line-seam);
-  border-radius: var(--radius-lg);
-  background: var(--surface-panel);
-}
-.pickerSummary {
-  padding: var(--space-2) var(--space-4);
-  color: var(--text-1);
-  cursor: pointer;
-}
 .pickerBody {
   display: grid;
   gap: var(--space-3);
-  padding: 0 var(--space-4) var(--space-3);
 }
 .pickerList {
   display: grid;
@@ -47,11 +36,11 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  color: var(--text-1);
+  color: var(--ink);
   font-size: var(--text-sm);
 }
 .unit {
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 .pickerActions {
   display: flex;
@@ -72,8 +61,8 @@
   gap: var(--space-3);
 }
 .file {
-  color: var(--text-1);
-  font-family: var(--font-mono);
+  color: var(--ink);
+  font-family: var(--font);
   font-size: var(--text-sm);
 }
 
@@ -88,26 +77,26 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
 }
 .pairKey svg:not(:first-child) {
   margin-left: var(--space-2);
 }
 .keyMark {
-  fill: var(--text-2);
+  fill: var(--ink-2);
 }
 .keyMarkOpen {
   fill: none;
-  stroke: var(--text-2);
+  stroke: var(--ink-2);
   stroke-width: 1.75;
 }
 .diamond {
-  fill: var(--surface-panel);
+  fill: var(--paper);
   stroke-width: 1.75;
 }
 .join {
-  stroke: var(--line-strong);
+  stroke: var(--ink-off);
   stroke-width: 1.5;
 }
 .regime {
@@ -120,7 +109,7 @@
   opacity: 0.85;
 }
 .threshold {
-  stroke: var(--text-1);
+  stroke: var(--ink);
   stroke-width: 1.25;
   stroke-dasharray: 4 3;
 }

@@ -11,7 +11,7 @@
 }
 .note {
   padding: var(--space-3);
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .list {
@@ -29,19 +29,19 @@
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--text-1);
+  color: var(--ink);
   text-align: left;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .run:hover {
-  background: var(--surface-hover);
+  background: var(--raise);
 }
 .run:active {
-  background: var(--surface-active);
+  background: var(--raise);
 }
 .on,
 .on:hover {
-  background: var(--accent-soft);
+  background: var(--accent-subtle);
 }
 .row {
   display: flex;
@@ -59,14 +59,14 @@
 }
 .meta {
   overflow: hidden;
-  color: var(--text-3);
+  color: var(--ink-3);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .on .meta {
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .bar {
   margin-top: 4px;
@@ -74,10 +74,10 @@
 .sectionHead {
   margin-top: var(--space-4);
   padding: var(--space-2) var(--space-3) var(--space-1);
-  border-top: 1px solid var(--line-seam);
+  border-top: 1px solid var(--line-soft);
 }
 .sectionTitle {
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   letter-spacing: 0;
@@ -90,7 +90,7 @@
 }
 .folderIcon {
   flex: none;
-  color: var(--text-3);
+  color: var(--ink-3);
 }
 .forget {
   position: absolute;
