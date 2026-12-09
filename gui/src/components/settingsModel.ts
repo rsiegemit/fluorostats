@@ -73,6 +73,8 @@ export interface TableContext {
   values?: Record<string, string[]>;
   /** What to call a column in the pickers ("group" → "Condition"); a column not named here shows as it is. */
   columnLabels?: Record<string, string>;
+  /** What to call a column's values in the filters, per column ("role": "primary" → "Sample"); a value not named shows as it is. */
+  valueLabels?: Record<string, Record<string, string>>;
   /** Put focus on the order list when the form opens (a trend asked for from a panel). */
   focusOrder?: boolean;
 }

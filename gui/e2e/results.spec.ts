@@ -63,6 +63,21 @@ test.describe("a finished domains run", () => {
     await expect(header).toContainText("Rounded structures");
   });
 
+  test("a tab opens at its top, not at the scroll the last tab left", async ({ page }) => {
+    const scrollTopOf = () =>
+      tabPanel(page).evaluate((el) => {
+        for (let n: HTMLElement | null = el as HTMLElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n.scrollTop;
+        return 0;
+      });
+    await tabPanel(page).evaluate((el) => {
+      for (let n: HTMLElement | null = el as HTMLElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) return void (n.scrollTop = 400);
+    });
+    expect(await scrollTopOf()).toBeGreaterThan(0);
+    await tab(page, /^Figures/).click();
+    await expect(tab(page, /^Figures/)).toHaveAttribute("aria-selected", "true");
+    await expect.poll(scrollTopOf).toBe(0);
+  });
+
   test("Summary is a board: a panel per measure with its finding, dots and caption, then the analysis's views and every test", async ({ page }) => {
     await expect(tab(page, /^Summary/)).toHaveAttribute("aria-selected", "true");
     const panel = tabPanel(page);

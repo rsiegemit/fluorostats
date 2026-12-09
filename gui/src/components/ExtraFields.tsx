@@ -148,9 +148,20 @@ function Numbers({ param: p, value, onChange }: Omit<FieldProps, "context">) {
 }
 
 /** One row filter: "Only rows where [column] is [value]", and a button that removes it. */
-function FilterRow({ label, filter, values, labels, onChange, onRemove }: { label: string; filter: string; values: Record<string, string[]>; labels?: Record<string, string>; onChange: (f: string) => void; onRemove: () => void }) {
+interface FilterRowProps {
+  label: string;
+  filter: string;
+  values: Record<string, string[]>;
+  labels?: Record<string, string>;
+  valueLabels?: Record<string, Record<string, string>>;
+  onChange: (f: string) => void;
+  onRemove: () => void;
+}
+
+function FilterRow({ label, filter, values, labels, valueLabels, onChange, onRemove }: FilterRowProps) {
   const { column, value } = splitFilter(filter);
   const options = values[column] ?? [];
+  const word = (v: string) => valueLabels?.[column]?.[v] ?? v;
   return (
     <div className={s.filter}>
       <Select aria-label={`${label}: column`} value={column} onChange={(e) => onChange(`${e.target.value}=${values[e.target.value]?.[0] ?? ""}`)}>
@@ -163,20 +174,20 @@ function FilterRow({ label, filter, values, labels, onChange, onRemove }: { labe
       </Select>
       <span>is</span>
       <Select aria-label={`${label}: ${column} is`} value={value} onChange={(e) => onChange(`${column}=${e.target.value}`)}>
-        {!options.includes(value) && <option value={value}>{value}</option>}
+        {!options.includes(value) && <option value={value}>{word(value)}</option>}
         {options.map((v) => (
           <option key={v} value={v}>
-            {v}
+            {word(v)}
           </option>
         ))}
       </Select>
-      <IconButton size="sm" label={`Remove the filter ${column} is ${value}`} icon={<X {...ICON} />} onClick={onRemove} />
+      <IconButton size="sm" label={`Remove the filter ${labels?.[column] ?? column} is ${word(value)}`} icon={<X {...ICON} />} onClick={onRemove} />
     </div>
   );
 }
 
 /** Rows to keep, each a text column and one of its values ("COLUMN=VALUE"); every filter must hold. */
-function Filters({ param: p, value, onChange, values, labels }: Omit<FieldProps, "context"> & { values: Record<string, string[]>; labels?: Record<string, string> }) {
+function Filters({ param: p, value, onChange, values, labels, valueLabels }: Omit<FieldProps, "context"> & Pick<FilterRowProps, "values" | "labels" | "valueLabels">) {
   const filters = asList(value);
   const first = Object.keys(values)[0];
   return (
@@ -188,6 +199,7 @@ function Filters({ param: p, value, onChange, values, labels }: Omit<FieldProps,
           filter={f}
           values={values}
           labels={labels}
+          valueLabels={valueLabels}
           onChange={(next) => onChange(filters.map((g, j) => (j === i ? next : g)))}
           onRemove={() => onChange(filters.filter((_, j) => j !== i))}
         />
@@ -214,7 +226,7 @@ export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={table?.columns ?? []} labels={table?.columnLabels} />;
   if (p.kind === "group") return <Pick param={p} value={value} onChange={onChange} options={table?.groups ?? []} />;
   if (p.kind === "order") return <OrderField label={p.label} help={p.help} value={value} groups={table?.groups ?? []} onChange={onChange} autoFocus={table?.focusOrder} />;
-  if (p.kind === "filters") return <Filters param={p} value={value} onChange={onChange} values={table?.values ?? {}} labels={table?.columnLabels} />;
+  if (p.kind === "filters") return <Filters param={p} value={value} onChange={onChange} values={table?.values ?? {}} labels={table?.columnLabels} valueLabels={table?.valueLabels} />;
   if (p.kind === "color")
     return (
       <Field label={p.label} help={p.help} inline={false}>

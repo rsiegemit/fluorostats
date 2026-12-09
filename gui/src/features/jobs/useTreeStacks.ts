@@ -25,7 +25,10 @@ export function useTreeStacks(): { root: string | null; paths: string[] } {
 }
 
 /** The stacks of one dataset folder: its own, and those of each condition folder in it. */
-export function useStacksUnder(root: string | null): { root: string | null; paths: string[] } {
+export function useStacksUnder(asked: string | null): { root: string | null; paths: string[] } {
+  // only a folder FluoroStats may read (a recent stack's dataset may lie above every allowed folder)
+  const allowed = useRoots().data?.roots ?? [];
+  const root = asked && allowed.some((r) => within(asked, r)) ? asked : null;
   const top = useFiles(root);
   const subs = (top.data?.entries ?? [])
     .filter((e) => e.kind === "folder")
