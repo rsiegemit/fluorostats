@@ -181,8 +181,33 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The index's fold button, only below 1280 px */
+.indexToggle {
+  display: none;
+}
+
+/* Below 1280 px the board takes the width in one column, and the index folds to its
+   button; opened, it lies over the board's left edge until a result is chosen. */
 @media (max-width: 1279px) {
   .view {
-    grid-template-columns: 232px minmax(0, 1fr);
+    position: relative;
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .main {
+    grid-column: 2;
+  }
+  .indexToggle {
+    display: flex;
+    padding: var(--space-2) var(--space-3);
+  }
+  .index:not(.indexOpen) > :not(.indexToggle) {
+    display: none;
+  }
+  .indexOpen {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 5;
+    width: 264px;
+    box-shadow: var(--e2);
   }
 }

@@ -39,6 +39,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
             <li key={m.column} className={s.item}>
               <button
                 type="button"
+                data-go
                 className={s.row}
                 title={m.help || undefined}
                 onClick={() => {
@@ -69,7 +70,7 @@ function ShownItem({ board, metric: m, onGo }: { board: Board; metric: MetricSpe
   const words = open ? OPEN_GIST[open] : making ? "Making a figure" : gist(board.groupsOf(m.column), board.testsOf(m.column));
   return (
     <li className={s.item}>
-      <button type="button" className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} onClick={onGo}>
+      <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} onClick={onGo}>
         <span className={s.name}>{m.label}</span>
         <span className={s.gist}>{words}</span>
       </button>
