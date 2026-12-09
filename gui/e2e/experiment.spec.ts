@@ -16,7 +16,7 @@ test("Run on experiment from Analyze fills two conditions from a folder, runs th
 
   // Tune on one stack of the experiment, then take the settings to Experiment.
   await openStack(page, ["experiment", "Control"], "c1.tif");
-  await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Run on experiment" }).click();
+  await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Run the experiment" }).click();
   await expect(page).toHaveURL(/\/experiment$/);
   await expect(page.getByText("Using the settings you tuned on c1.tif.")).toBeVisible();
   const analysis = page.getByRole("complementary", { name: "Analysis and run" }).getByRole("radio", { name: /Find rounded structures/ });

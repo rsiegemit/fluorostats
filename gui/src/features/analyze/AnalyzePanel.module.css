@@ -1,3 +1,4 @@
+/* The notebook: the analysis's name, what it found, what the last change did, then its settings. */
 .panel {
   display: flex;
   flex-direction: column;
@@ -16,175 +17,136 @@
 }
 
 .top {
-  border-bottom: 1px solid var(--line-soft);
-}
-.picker {
-  padding: var(--space-3) var(--space-2) var(--space-2);
-}
-.pickerList {
   display: grid;
-  gap: 1px;
-}
-.option {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
-  height: 30px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ink-2);
-  text-align: left;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-.option:hover {
-  background: var(--raise);
-  color: var(--ink);
-}
-.option:active {
-  background: var(--raise);
-}
-.optionOn,
-.optionOn:hover {
-  background: var(--accent-subtle);
-  color: var(--ink);
-}
-.radio {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 1.5px solid var(--ink-off);
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    border-width var(--dur-fast) var(--ease-out);
-}
-.optionOn .radio {
-  border: 4px solid var(--accent);
-}
-.optionTitle {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--weight-medium);
-}
-.optionNote {
-  flex: none;
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-}
-.summaryRow {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) 0;
-}
-.summary {
-  flex: 1;
-  min-width: 0;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-  /* one line, cut at a word by the mask rather than an ellipsis mid-word */
-  white-space: nowrap;
-  overflow: hidden;
-  mask-image: linear-gradient(to right, #000 85%, transparent);
-}
-.summaryOpen {
-  align-items: flex-end;
-}
-.summaryOpen .summary {
-  white-space: normal;
-  mask-image: none;
-}
-.summaryToggle {
-  flex: none;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-.summaryToggle:hover {
-  color: var(--accent-hover);
+  padding: var(--space-4) var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--line-soft);
 }
 
-/* The preview's state and its key numbers stay in view while the settings scroll */
-.pinned {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line-soft);
+/* Name, with "Change" at its right on the same baseline */
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
 }
+.titleTip {
+  min-width: 0;
+}
+.title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-xl);
+  letter-spacing: var(--tracking-title);
+}
+.change {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: var(--control-sm);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.change:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+.change:focus-within {
+  box-shadow: var(--focus-ring);
+}
+/* The native pop-up, invisible over the word: the platform's own menu opens */
+.changeSelect {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: default;
+}
+
+/* Context line: what the preview is doing */
 .status {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  height: 34px;
-  padding: 0 var(--space-2) 0 var(--space-4);
+  min-height: var(--control-sm);
+  margin-top: calc(-1 * var(--space-1));
 }
 .statusText {
-  color: var(--ink-3);
-  font-size: var(--text-sm);
+  color: var(--ink-2);
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
 }
-/* The thin progress line along the status row's foot while computing */
 .progress {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -1px;
+  bottom: -2px;
   height: 2px;
   border-radius: 0;
 }
 
-/* Live readout: two columns of label over value, tabular, quiet */
+/* Readout: two columns of a large number over its label */
 .live {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-  padding: 2px var(--space-4) var(--space-3);
+  gap: var(--space-4) var(--space-4);
+  margin: var(--space-2) 0 0;
   transition: opacity var(--dur) var(--ease-out);
 }
 .liveCell {
-  display: grid;
-  gap: 1px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
   min-width: 0;
 }
 .liveLabel {
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
 }
 .liveValue {
   margin: 0;
   color: var(--ink);
-  font-size: var(--text-lg);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
   font-weight: var(--weight-medium);
+  line-height: var(--leading-2xl);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .liveUnit {
-  margin-left: 3px;
-  color: var(--ink-3);
-  font-size: var(--text-sm);
+  margin-left: 2px;
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--text-md);
   font-weight: var(--weight-regular);
 }
 
+/* What the last change did: one sentence on a rule */
+.changeSentence {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
 .failure {
-  padding: var(--space-3) var(--space-4) 0;
+  margin-top: var(--space-2);
 }
 
 .blankSelect {
@@ -207,7 +169,7 @@
 .methodsText {
   color: var(--ink-2);
   font-size: var(--text-sm);
-  line-height: 1.5;
+  line-height: var(--leading-sm);
   user-select: text;
 }
 .methodsFoot {
@@ -220,27 +182,25 @@
   font-size: var(--text-sm);
 }
 
-/* The primary action at the dock's foot */
+/* The primary action at the dock's foot: what it covers, then the button */
 .foot {
   position: sticky;
   bottom: 0;
   margin-top: auto;
-  display: grid;
-  gap: 6px;
-  padding: var(--space-3) var(--space-4) var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   background: var(--paper);
   border-top: 1px solid var(--line-soft);
 }
-.run {
-  width: 100%;
-}
 .footNote {
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-  text-align: center;
+  max-width: 150px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
-.pickerSelect {
-  width: 100%;
-  height: 32px;
-  font-weight: var(--weight-medium);
+.run {
+  flex: none;
 }
