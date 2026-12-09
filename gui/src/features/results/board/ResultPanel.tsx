@@ -115,7 +115,8 @@ export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpe
   if (open === "plan") return <PlanPanel ctx={ctx} />;
   const caption = captionLine(tests, groups);
   return (
-    <section id={panelId(metric.column)} className={s.panel} aria-labelledby={headId}>
+    // with its samples shown it takes the whole row, rather than leaving a hole beside it
+    <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} aria-labelledby={headId}>
       <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
       <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
       {metric.circular ? (
