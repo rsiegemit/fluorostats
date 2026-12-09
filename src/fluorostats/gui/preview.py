@@ -144,6 +144,15 @@ def _run(fn, *args, notes: list[str] | None = None, **kw):
     return out
 
 
+def found_per_slice(found: np.ndarray) -> list[int]:
+    """How many structures each z slice of ``found`` (Z, Y, X) cuts through: the distinct
+    labels of an integer label volume, or the connected regions of a boolean mask (the
+    regions the overlay outlines on that plane)."""
+    if found.dtype == bool:
+        return [int(ndi.label(plane)[1]) for plane in found]
+    return [int(np.unique(plane[plane > 0]).size) for plane in found]
+
+
 class PreviewOut(BaseModel):
     id: str
     seconds: float
@@ -151,6 +160,7 @@ class PreviewOut(BaseModel):
     summary: dict[str, Any]
     table: list[dict[str, Any]] = []
     warnings: list[str] = []
+    per_slice: list[int] = []  # `found_per_slice` of a 3D preview, top slice first
 
 
 _Q3 = click_defaults("quant3d")  # the preview's defaults are the command's
@@ -194,7 +204,12 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
     vs = tuple(float(v) for v in st.meta["voxel_size_um"])
     key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), 1))
     return PreviewOut(
-        id=key, seconds=time.perf_counter() - t0, scale=1, summary=clean(metrics), warnings=notes
+        id=key,
+        seconds=time.perf_counter() - t0,
+        scale=1,
+        summary=clean(metrics),
+        warnings=notes,
+        per_slice=found_per_slice(mask),
     )
 
 
@@ -308,6 +323,7 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
         ),
         table=clean(rows),
         warnings=notes,
+        per_slice=found_per_slice(seg.labels),
     )
 
 
@@ -498,4 +514,4 @@ def get_mesh(request: Request, key: str, max_vertices: int = 400_000):
     )
 
 
-__all__ = ["Memo", "PreviewStore", "Result", "clean", "router"]
+__all__ = ["Memo", "PreviewStore", "Result", "clean", "found_per_slice", "router"]

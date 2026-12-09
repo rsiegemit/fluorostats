@@ -20,7 +20,7 @@ export function useAnalysisPreview(request: PreviewRequest | null, scope: string
       // re-previews; a new analysis or stack clears the overlay first, so they reset.
       const prev = useApp.getState().overlay;
       const same = prev?.analysis === r.kind ? prev : null;
-      setOverlay({ previewId: r.out.id, analysis: r.kind, scale: r.out.scale, visible: same?.visible ?? true, ...(same?.opacity !== undefined && { opacity: same.opacity }), label: overlayLabel(req, params) ?? undefined });
+      setOverlay({ previewId: r.out.id, analysis: r.kind, scale: r.out.scale, visible: same?.visible ?? true, ...(same?.opacity !== undefined && { opacity: same.opacity }), label: overlayLabel(req, params) ?? undefined, perSlice: r.out.per_slice });
     },
     [setOverlay, params],
   );
