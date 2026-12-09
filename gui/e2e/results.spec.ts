@@ -173,6 +173,15 @@ test.describe("a finished domains run", () => {
     await expect(page.getByRole("heading", { level: 1, name: "c1", exact: true })).toBeVisible();
   });
 
+  test("⌘E opens the run's Export menu and closes it again", async ({ page }) => {
+    const index = page.getByRole("complementary", { name: "Run index" });
+    await expect(index.getByRole("button", { name: "Export" })).toHaveAttribute("aria-expanded", "false");
+    await page.locator("body").press("ControlOrMeta+e");
+    await expect(index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "domains_per_stack.csv" })).toBeVisible();
+    await page.locator("body").press("ControlOrMeta+e");
+    await expect(index.getByRole("menu", { name: "Export" })).toHaveCount(0);
+  });
+
   test("Tables lists the run's CSV files and sorts a column both ways", async ({ page }) => {
     await tab(page, /^Tables/).click();
     await expect(page).toHaveURL(/tab=tables/);

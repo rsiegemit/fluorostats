@@ -1,11 +1,11 @@
 import clsx from "clsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { LayoutGrid } from "lucide-react";
 import { api } from "@/api/client";
 import { useFiles, useRoots } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { Tooltip } from "@/components";
-import { useApp } from "@/app/store";
+import { toggleCompared, useApp } from "@/app/store";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { requestThumb, useThumbPending, useThumbs } from "@/lib/thumbs";
 import { isBlankName, rootOf } from "./libraryModel";
@@ -61,12 +61,30 @@ function useThumbWhenSeen(entry: Entry, has: boolean) {
   return tile;
 }
 
-function StackTile({ entry, label, current, thumb, onOpen }: { entry: Entry; label: string; current: boolean; thumb?: string; onOpen: () => void }) {
+interface TileProps {
+  entry: Entry;
+  label: string;
+  current: boolean;
+  /** Shown side by side with the open stack. */
+  compared: boolean;
+  thumb?: string;
+  onOpen: (ev: MouseEvent) => void;
+}
+
+function StackTile({ entry, label, current, compared, thumb, onOpen }: TileProps) {
   const tile = useThumbWhenSeen(entry, !!thumb);
   const loading = useThumbPending(entry.path);
   return (
     <li>
-      <button ref={tile} type="button" className={clsx(s.tile, current && s.current)} aria-current={current || undefined} title={entry.name} onClick={onOpen}>
+      <button
+        ref={tile}
+        type="button"
+        className={clsx(s.tile, current && s.current, compared && s.compared)}
+        aria-current={current || undefined}
+        data-compared={compared || undefined}
+        title={entry.name}
+        onClick={onOpen}
+      >
         <span className={clsx(s.thumb, loading && s.loading)}>{thumb && <img src={thumb} alt="" draggable={false} />}</span>
         <span className={s.label}>{label}</span>
       </button>
@@ -78,6 +96,10 @@ function StackTile({ entry, label, current, thumb, onOpen }: { entry: Entry; lab
 export function StackRail({ onLibrary }: { onLibrary: () => void }) {
   const stackPath = useApp((st) => st.stackPath)!;
   const openStack = useApp((st) => st.openStack);
+  const compare = useApp((st) => st.compare);
+  const setCompare = useApp((st) => st.setCompare);
+  // ⌘-click (Ctrl elsewhere) adds a stack to the comparison, or takes it out
+  const open = (path: string) => (ev: MouseEvent) => (ev.metaKey || ev.ctrlKey ? setCompare(toggleCompared(compare, stackPath, path)) : openStack(path));
   const { folder, stacks, siblings, choose } = useRailFolder(stackPath);
   const thumbs = useThumbs();
   const paths = useMemo(() => stacks.map((e) => e.path), [stacks]);
@@ -101,7 +123,7 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
         </p>
         <ul className={s.stacks} aria-label={`Stacks in ${basename(folder)}`}>
           {stacks.map((e) => (
-            <StackTile key={e.path} entry={e} label={labelOf(e)} current={e.path === stackPath} thumb={thumbs[e.path]} onOpen={() => openStack(e.path)} />
+            <StackTile key={e.path} entry={e} label={labelOf(e)} current={e.path === stackPath} compared={compare.length > 1 && compare.includes(e.path)} thumb={thumbs[e.path]} onOpen={open(e.path)} />
           ))}
         </ul>
         {siblings.length > 0 && (

@@ -4,12 +4,14 @@ import { ChevronDown, Download } from "lucide-react";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Job, Run } from "@/api/types";
-import { Button, usePopoverDismissal } from "@/components";
+import { Button, Tooltip, usePopoverDismissal } from "@/components";
 import { durationText, fmtWhen, isActive, statusLabel, upsertJob } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
 import { useKindLabel } from "@/lib/kindLabel";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
+import { ariaKeys } from "@/lib/shortcuts";
+import { useModKey } from "@/lib/useModKey";
 import { conditionOrder, stackPaths } from "./board/runFacts";
 import s from "./RunView.module.css";
 
@@ -87,11 +89,14 @@ export function ExportMenu({ run, path }: { run: Run | null; path: string }) {
   const panel = useRef<HTMLDivElement>(null);
   const { copy, copied } = useCopy();
   const files = (run?.files ?? []).filter((f) => f.kind === "table" || f.kind === "record").slice(0, 8);
+  useModKey("e", () => setOpen((o) => !o));
   return (
     <span ref={anchor} className={s.exportWrap}>
-      <Button variant="secondary" icon={<Download size={14} strokeWidth={1.75} />} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Export
-      </Button>
+      <Tooltip content="Download the run's tables" shortcut="exportRun">
+        <Button variant="secondary" icon={<Download size={14} strokeWidth={1.75} />} aria-haspopup="menu" aria-expanded={open} aria-keyshortcuts={ariaKeys("exportRun")} onClick={() => setOpen(!open)}>
+          Export
+        </Button>
+      </Tooltip>
       {open && (
         <ExportPanel panel={panel} anchor={anchor} onClose={() => setOpen(false)}>
           {files.map((f) => (

@@ -18,6 +18,7 @@ import { previewErrorText } from "./errors";
 import { useAnalysisPreview } from "./useAnalysisPreview";
 import { useBlankChoice } from "./useBlankChoice";
 import { usePreviewChange } from "./usePreviewChange";
+import { usePreviewKey } from "./usePreviewKey";
 import "./devHooks";
 import s from "./AnalyzePanel.module.css";
 
@@ -68,6 +69,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const request = blankSettled ? buildPreviewRequest(analysis, values, stackPath, blank) : null;
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
+  usePreviewKey(preview.update, analysis.previewable);
 
   const channels = meta.data?.channels ?? [];
   const channelNames = Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");

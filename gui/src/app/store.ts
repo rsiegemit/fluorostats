@@ -55,9 +55,27 @@ export interface PendingRun {
   stackPath: string | null;
 }
 
+/** The most stacks shown side by side. */
+export const COMPARE_MAX = 4;
+
+/**
+ * The stacks compared side by side after `path` is ⌘-clicked: the open stack first, then
+ * the others in the order chosen; clicking one already there takes it out. Never more than
+ * COMPARE_MAX, and the open stack stays.
+ */
+export function toggleCompared(compare: readonly string[], open: string, path: string): string[] {
+  const current = compare.length ? [...compare] : [open];
+  if (path === open) return current;
+  if (current.includes(path)) return current.filter((p) => p !== path);
+  return current.length >= COMPARE_MAX ? current : [...current, path];
+}
+
 interface AppState {
   stackPath: string | null;
   openStack: (path: string | null) => void;
+  /** The stacks shown side by side, the open one first; fewer than two shows the open stack alone. */
+  compare: string[];
+  setCompare: (paths: string[]) => void;
   /** The folder the library is showing: the project context when no stack is open. */
   folderPath: string | null;
   setFolderPath: (path: string | null) => void;
@@ -105,7 +123,9 @@ export const useApp = create<AppState>((set) => ({
   stackPath: null,
   folderPath: null,
   setFolderPath: (folderPath) => set({ folderPath }),
-  openStack: (path) => set({ stackPath: path, overlay: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 }, camera3d: null }),
+  openStack: (path) => set({ stackPath: path, overlay: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 }, camera3d: null, compare: [] }),
+  compare: [],
+  setCompare: (compare) => set({ compare }),
 
   viewMode: "slice",
   setViewMode: (viewMode) => set({ viewMode }),

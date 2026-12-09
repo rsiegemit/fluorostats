@@ -48,7 +48,7 @@ export function PreviewStatus({ startedAt, expected, seconds, hasResult, failed,
       <span className={s.statusText} aria-live="polite">
         {text}
       </span>
-      <IconButton size="sm" label="Update preview" icon={<RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={onUpdate} disabled={!!paused} />
+      <IconButton size="sm" label="Update preview" shortcut="refreshPreview" icon={<RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={onUpdate} disabled={!!paused} />
       {startedAt !== null && <ProgressLine fraction={estimate(elapsed, expected).fraction} label="Computing the preview" className={s.progress} />}
     </div>
   );
