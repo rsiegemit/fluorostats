@@ -13,8 +13,8 @@ describe("top bar project", () => {
 
 describe("top bar document name", () => {
   it("is the open stack's experiment folder, else the library's folder", () => {
-    expect(documentName("/data/Marta i Ula Dextran/ALMA 1.5%/dextran 1_2.oib", null)).toBe("Marta i Ula Dextran");
-    expect(documentName(null, "/data/Marta i Ula Dextran")).toBe("Marta i Ula Dextran");
+    expect(documentName("/data/Lab Dextran 2026/ALMA 1.5%/dextran 1_2.oib", null)).toBe("Lab Dextran 2026");
+    expect(documentName(null, "/data/Lab Dextran 2026")).toBe("Lab Dextran 2026");
     expect(documentName(null, null)).toBe("");
   });
 });

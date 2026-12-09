@@ -22,7 +22,7 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
     <Section title="Results">
       {!analysis.previewable ? (
         <Notice tone="info" title="No live preview for this analysis yet">
-          It runs on a whole experiment: set it up here, then choose Run on experiment to assign stacks to conditions.
+          It runs on a whole experiment: set it up here, then choose Run the experiment to assign stacks to conditions.
         </Notice>
       ) : (
         <div className={clsx(s.results, preview.computing && preview.result && s.stale)} aria-busy={preview.computing}>
