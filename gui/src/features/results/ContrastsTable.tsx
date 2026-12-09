@@ -1,8 +1,9 @@
-import { formatNumber } from "./tableModel";
+import { deltaText, statText } from "./board/words";
 import { contrastLabel, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
 import s from "./ContrastsTable.module.css";
 
-export const fmtP = (p: number | null) => (p === null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p));
+/** p or q to two significant figures, "< 0.001" below that. */
+export const fmtP = statText;
 
 const REASONS: Record<string, string> = {
   "n<2": "not tested: a condition has fewer than two samples with a value",
@@ -21,7 +22,14 @@ export function ContrastsTable({ tests, metrics }: { tests: Contrast[]; metrics:
           <ContrastsHead pairs={pairs} />
           <tbody>
             {tests.map((t, i) => (
-              <ContrastRow key={`${t.metric}-${t.window}-${t.a}-${t.b}-${i}`} test={t} metrics={metrics} pairs={pairs} />
+              // the measure is printed once, at the head of its block of rows
+              <ContrastRow
+                key={`${t.metric}-${t.window}-${t.a}-${t.b}-${i}`}
+                test={t}
+                metrics={metrics}
+                pairs={pairs}
+                first={i === 0 || contrastLabel(tests[i - 1]!, metrics) !== contrastLabel(t, metrics)}
+              />
             ))}
           </tbody>
         </table>
@@ -55,10 +63,11 @@ function ContrastsHead({ pairs }: { pairs: boolean }) {
   );
 }
 
-function ContrastRow({ test: t, metrics, pairs }: { test: Contrast; metrics: readonly MetricSpec[]; pairs: boolean }) {
+function ContrastRow({ test: t, metrics, pairs, first }: { test: Contrast; metrics: readonly MetricSpec[]; pairs: boolean; first: boolean }) {
+  const label = contrastLabel(t, metrics);
   return (
-    <tr>
-      <th scope="row">{contrastLabel(t, metrics)}</th>
+    <tr className={first ? s.groupStart : undefined}>
+      <th scope="row">{first ? label : <span className="visually-hidden">{label}</span>}</th>
       {pairs && (
         <td>
           {t.a} vs {t.b}
@@ -69,16 +78,32 @@ function ContrastRow({ test: t, metrics, pairs }: { test: Contrast; metrics: rea
       </td>
       <td className={s.r}>{fmtP(t.p)}</td>
       <td className={s.r}>{fmtP(t.q)}</td>
-      <td className={s.r}>{t.delta === null ? "—" : `${t.delta > 0 ? "+" : ""}${formatNumber(t.delta)}`}</td>
+      <td className={s.r}>{deltaText(t.delta)}</td>
       <td className={s.words}>{t.p === null ? notTested(t) : deltaWords(t.delta, t.a, t.b)}</td>
     </tr>
   );
 }
 
-/** What each column means, and the smallest p the sample sizes allow. */
+/** The smallest p the sample sizes allow, when it cannot reach 0.05; what each column means, folded away. */
 function ContrastNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) {
   const sizes = tests.filter((t) => t.nA !== null && t.nB !== null && t.p !== null);
   const floor = sizes.length ? Math.min(...sizes.map((t) => minimumP(t.nA!, t.nB!))) : null;
+  return (
+    <>
+      {floor !== null && floor > 0.05 && (
+        <dl className={s.notes}>
+          <FloorNote floor={floor} />
+        </dl>
+      )}
+      <details className={s.more}>
+        <summary>What n, p, q and Cliff's δ mean</summary>
+        <ColumnNotes tests={tests} pairs={pairs} />
+      </details>
+    </>
+  );
+}
+
+function ColumnNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) {
   const first = tests[0]!;
   const [a, b] = pairs ? ["the first condition", "the second"] : [first.a, first.b];
   return (
@@ -112,7 +137,6 @@ function ContrastNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) 
           higher and ±1 means the two never overlap.
         </dd>
       </div>
-      {floor !== null && floor > 0.05 && <FloorNote floor={floor} />}
     </dl>
   );
 }
@@ -122,7 +146,7 @@ function FloorNote({ floor }: { floor: number }) {
     <div className={s.floor}>
       <dt>Limit</dt>
       <dd>
-        With these sample sizes the smallest p this test can give is {formatNumber(floor)}, so no difference can reach p &lt; 0.05, however
+        With these sample sizes the smallest p this test can give is {statText(floor)}, so no difference can reach p &lt; 0.05, however
         clear. Look at the effect size and the per-sample values, and add samples for a decisive test.
       </dd>
     </div>

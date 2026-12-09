@@ -5,7 +5,7 @@ import { useApp } from "@/app/store";
 import { RECENT_KEY } from "@/features/jobs/paletteModel";
 import { RecentScreen } from "./RecentScreen";
 
-const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn() } }));
+const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), jobs: vi.fn(), mipUrl: vi.fn(() => "/mip") } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 const entry = (dir: string, name: string, kind: EntryKind = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });
@@ -18,6 +18,7 @@ const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new Qu
 
 beforeEach(() => {
   api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
+  api.jobs.mockResolvedValue([]);
   api.files.mockImplementation((p: string) => Promise.resolve(LISTINGS[p] ?? { path: p, parent: null, entries: [] }));
   useApp.getState().openStack(null);
 });
@@ -32,25 +33,32 @@ describe("RecentScreen", () => {
     wrap(<RecentScreen onBrowse={() => {}} />);
     expect(screen.getByRole("heading", { name: "Recent" })).toBeInTheDocument();
     const folders = screen.getByRole("list", { name: "Folders" });
-    expect(await within(folders).findByText("3 stacks, 2 opened before.")).toBeInTheDocument();
+    expect(await within(folders).findByText("data · 3 stacks, 2 opened before")).toBeInTheDocument();
     fireEvent.click(within(folders).getByRole("button", { name: /Gels/ }));
     expect(useApp.getState().stackPath).toBe("/data/Gels/b.oib");
 
     const stacks = screen.getByRole("list", { name: "Stacks opened recently" });
-    fireEvent.click(within(stacks).getByRole("button", { name: /^a Gels$/ }));
+    fireEvent.click(within(stacks).getByRole("button", { name: /^a data › Gels$/ }));
     expect(useApp.getState().stackPath).toBe("/data/Gels/a.oib");
   });
 
-  it("on a first launch shows the allowed folder's own folders, never an empty page", async () => {
+  it("on a first launch lists nothing it was never asked about, only the way in", async () => {
     const onBrowse = vi.fn();
     wrap(<RecentScreen onBrowse={onBrowse} />);
-    expect(await screen.findByRole("heading", { name: "data" })).toBeInTheDocument();
-    const folders = screen.getByRole("list", { name: "Folders" });
-    expect(await within(folders).findByRole("button", { name: /Tubes/ })).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Stacks opened recently" })).not.toBeInTheDocument();
-    fireEvent.click(within(folders).getByRole("button", { name: /Gels/ }));
-    expect(onBrowse).toHaveBeenLastCalledWith("/data/Gels");
+    expect(screen.getByRole("heading", { name: "Recent" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing opened yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Folders" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Open a folder/ }));
     expect(onBrowse).toHaveBeenLastCalledWith(null);
+  });
+
+  it("lists the dataset a run read, and opens the library there", async () => {
+    api.jobs.mockResolvedValue([{ id: "r", kind: "domains", label: "", status: "succeeded", created: 0, started: 0, finished: 1, returncode: 0, output_dir: "/o", total: 3, done: 3, error: null, source: "/data/Gels" }]);
+    const onBrowse = vi.fn();
+    wrap(<RecentScreen onBrowse={onBrowse} />);
+    const folders = await screen.findByRole("list", { name: "Folders" });
+    expect(await within(folders).findByText("3 stacks")).toBeInTheDocument();
+    fireEvent.click(within(folders).getByRole("button", { name: /Gels/ }));
+    expect(onBrowse).toHaveBeenLastCalledWith("/data/Gels");
   });
 });

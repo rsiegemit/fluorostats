@@ -21,8 +21,8 @@ const describe = (rows: readonly DotRow[]) =>
 
 const SignificanceKey = () => (
   <ul className={s.keys} aria-label="Key">
-    <KeyItem mark="diamond">significant (q &lt; 0.05)</KeyItem>
-    <KeyItem mark="hollow">not significant</KeyItem>
+    <KeyItem mark="diamond">q &lt; 0.05</KeyItem>
+    <KeyItem mark="hollow">q ≥ 0.05</KeyItem>
   </ul>
 );
 
