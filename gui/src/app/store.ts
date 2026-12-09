@@ -81,6 +81,10 @@ interface AppState {
 
   pendingRun: PendingRun | null;
   setPendingRun: (r: PendingRun | null) => void;
+
+  /** The 3D view's camera as a 3D render takes it (degrees), once the view has moved. */
+  camera3d: { elev: number; azim: number } | null;
+  setCamera3d: (c: { elev: number; azim: number } | null) => void;
 }
 
 const DEFAULT_COLORS: ChannelColor[] = ["green", "cyan", "yellow", "blue", "red"];
@@ -99,7 +103,7 @@ export const useApp = create<AppState>((set) => ({
   stackPath: null,
   folderPath: null,
   setFolderPath: (folderPath) => set({ folderPath }),
-  openStack: (path) => set({ stackPath: path, overlay: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 } }),
+  openStack: (path) => set({ stackPath: path, overlay: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 }, camera3d: null }),
 
   viewMode: "slice",
   setViewMode: (viewMode) => set({ viewMode }),
@@ -121,4 +125,7 @@ export const useApp = create<AppState>((set) => ({
 
   pendingRun: null,
   setPendingRun: (pendingRun) => set({ pendingRun }),
+
+  camera3d: null,
+  setCamera3d: (camera3d) => set({ camera3d }),
 }));

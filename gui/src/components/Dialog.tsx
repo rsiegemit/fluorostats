@@ -1,0 +1,60 @@
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { X } from "lucide-react";
+import { IconButton } from "./Button";
+import s from "./Dialog.module.css";
+
+interface DialogProps {
+  title: string;
+  /** One sentence under the title. */
+  subtitle?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  /** The buttons at the bottom (e.g. Cancel and Run). */
+  footer?: ReactNode;
+  wide?: boolean;
+}
+
+/** A modal panel: opens when mounted, closes on Esc, the close button or a click on the backdrop. */
+export function Dialog({ title, subtitle, onClose, children, footer, wide }: DialogProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    return () => d?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className={wide ? `${s.dialog} ${s.wide}` : s.dialog}
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          onClose();
+        }
+      }}
+      onMouseDown={(e) => {
+        if (e.target === ref.current) onClose(); // a click on the backdrop
+      }}
+    >
+      <div className={s.panel}>
+        <header className={s.head}>
+          <div>
+            <h2 id={titleId} className={s.title}>
+              {title}
+            </h2>
+            {subtitle && <p className={s.subtitle}>{subtitle}</p>}
+          </div>
+          <IconButton size="sm" label="Close" icon={<X size={14} strokeWidth={1.75} />} onClick={onClose} />
+        </header>
+        <div className={s.body}>{children}</div>
+        {footer && <footer className={s.foot}>{footer}</footer>}
+      </div>
+    </dialog>
+  );
+}

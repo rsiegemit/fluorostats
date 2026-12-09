@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Skeleton } from "@/components";
+import { TableActions } from "@/features/commands/TableActions";
 import { ContrastsTable } from "./ContrastsTable";
 import { FitSection, ProfilesSection } from "./DepthSections";
 import { PartitionSection, SizesSection } from "./DomainsSections";
@@ -71,7 +72,11 @@ function SummaryBody({ run, tool, spec, table }: { run: Run; tool: AnalysisId; s
     <div className={s.page}>
       <SmallSamplesNotice minN={minN} />
       {spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} />}
-      <PerSampleSection strips={strips} picker={<MetricPicker all={all} chosen={chosen} onChoose={choose} />} />
+      <PerSampleSection
+        strips={strips}
+        picker={<MetricPicker all={all} chosen={chosen} onChoose={choose} />}
+        actions={<TableActions path={fileNamed(run.files, spec.perSample)!.path} />}
+      />
       <FitSection table={table} order={order} config={run.config} />
       <SizesSection run={run} spec={spec} order={order} />
       <PartitionSection run={run} spec={spec} order={order} />
@@ -109,7 +114,8 @@ function SmallSamplesNotice({ minN }: { minN: number }) {
   );
 }
 
-function PerSampleSection({ strips, picker }: { strips: { metric: MetricSpec; groups: StripGroup[] }[]; picker: ReactNode }) {
+/** The per-sample strips, the measure picker, and what can be run on the per-sample table. */
+function PerSampleSection({ strips, picker, actions }: { strips: { metric: MetricSpec; groups: StripGroup[] }[]; picker: ReactNode; actions: ReactNode }) {
   return (
     <section className={s.section} aria-labelledby="samples-title">
       <div className={s.sectionHead}>
@@ -123,6 +129,7 @@ function PerSampleSection({ strips, picker }: { strips: { metric: MetricSpec; gr
         </span>
       </div>
       {picker}
+      {actions}
       {strips.length === 0 ? (
         <p className={s.lede}>No measure is chosen, or the per-sample table has none of them; choose measures above, or see the Tables tab.</p>
       ) : (

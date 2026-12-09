@@ -1,10 +1,9 @@
-// An analysis's one name: the catalog's title, as the analysis picker shows it.
+// An analysis's or command's one name: the catalog's title, as the analysis picker shows it.
 
-import { useCallback } from "react";
-import { useAnalyses } from "@/api/hooks";
-import type { Analysis } from "@/api/types";
+import { useCallback, useMemo } from "react";
+import { useAnalyses, useCommandCatalog } from "@/api/hooks";
 
-type Titles = readonly Pick<Analysis, "id" | "title">[];
+type Titles = readonly { id: string; title: string }[];
 
 /** "Find rounded structures" for "domains"; the id itself until the catalog has loaded. */
 export function kindLabel(kind: string | null | undefined, catalog?: Titles): string {
@@ -12,8 +11,10 @@ export function kindLabel(kind: string | null | undefined, catalog?: Titles): st
   return catalog?.find((a) => a.id === kind)?.title ?? kind;
 }
 
-/** `kindLabel` bound to the analysis catalog. */
+/** `kindLabel` bound to the analysis and command catalogs. */
 export function useKindLabel(): (kind: string | null | undefined) => string {
-  const { data } = useAnalyses();
-  return useCallback((kind: string | null | undefined) => kindLabel(kind, data), [data]);
+  const { data: analyses } = useAnalyses();
+  const { data: commands } = useCommandCatalog();
+  const titles = useMemo(() => [...(analyses ?? []), ...(commands ?? [])], [analyses, commands]);
+  return useCallback((kind: string | null | undefined) => kindLabel(kind, titles), [titles]);
 }
