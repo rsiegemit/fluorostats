@@ -1,8 +1,9 @@
 """Live previews: one analysis on one stack, through the batch drivers' own code.
 
 Each preview runs the exact per-stack function its batch command runs
-(`cli_measure.measure_loaded_volume` for quant3d, `domains_batch.analyse_volume`,
-`depth_batch.analyse_volume`), so what the user tunes is what the run computes.
+(`cli_measure.measure_loaded_volume` for quant3d, `cli_measure.measure_image` for
+quant2d, `domains_batch.analyse_volume`, `depth_batch.analyse_volume`,
+`viability_batch.analyse_stack`), so what the user tunes is what the run computes.
 The stack comes from the viewer's `stacks.StackCache` (never read again per
 change), and blank levels / profiles are remembered per file, modification time
 and the settings they depend on. Results are kept in a small LRU so the viewer can
@@ -11,6 +12,7 @@ fetch overlay planes and a 3D mesh of what was found.
 
 from __future__ import annotations
 
+import inspect
 import math
 import struct
 import threading
@@ -27,7 +29,9 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from scipy import ndimage as ndi
 
-from .. import cli_measure, depth_batch, domains_batch
+from .. import cli_measure, cli_options, depth_batch, domains_batch, preprocess, segment
+from .. import viability as viab
+from .. import viability_batch
 from ..depth import parse_window, window_label, window_title
 from ..io import READ_ERRORS
 from ..manifest import depth_reducer_problems, window_problems
@@ -194,6 +198,65 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
     )
 
 
+_Q2 = click_defaults("quant2d")
+
+
+class Quant2DIn(BaseModel):
+    path: str
+    channel: int | str | None = _Q2["channel"]
+    threshold: str = _Q2["threshold"]
+    threshold_scale: float = Field(_Q2["threshold_scale"], gt=0)
+    min_size: int = Field(_Q2["min_size"], ge=0)
+    sigma: float = Field(_Q2["sigma"], ge=0)
+    bg_radius: int = Field(_Q2["bg_radius"], ge=0)
+    auto_crop: bool = _Q2["auto_crop"]
+    count_objects: bool = _Q2["count_objects"]
+    split_min_distance_um: float = Field(_Q2["split_min_distance_um"], ge=0)
+
+
+def _quant2d_mask(data: np.ndarray, meta: dict, body: Quant2DIn, seg: dict) -> np.ndarray:
+    """The mask quant2d measures, on the full image (the cropped borders empty), for
+    the overlay: the same crop, channel rule and segmentation as `measure_image`."""
+    arr = data[:, 0]
+    y0, y1, x0, x1 = 0, arr.shape[1], 0, arr.shape[2]
+    if body.auto_crop:
+        arr, (y0, y1, x0, x1) = preprocess.auto_crop(arr)
+    ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], body.channel)
+    full = np.zeros(data.shape[1:], bool)
+    full[0, y0:y1, x0:x1] = cli_measure.segment_with_options(arr[ch], **seg)[1]
+    return full
+
+
+@router.post("/quant2d", response_model=PreviewOut)
+def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
+    st = request_stack(request, body.path)
+    if st.data.shape[1] != 1:
+        n = st.data.shape[1]
+        raise HTTPException(422, f"{st.path.name} has {n} slices; 2D coverage measures 2D images")
+    t0 = time.perf_counter()
+    notes = list(st.warnings)
+    seg = body.model_dump(include=set(cli_options.SEGMENTATION_KEYWORDS))
+    metrics = _run(
+        cli_measure.measure_image,
+        st.path,
+        ch_override=body.channel,
+        auto_crop=body.auto_crop,
+        overlay_dir=None,
+        input_root=None,
+        # as `cli.quant2d`: a split distance counts objects
+        count_objects=body.count_objects or body.split_min_distance_um > 0,
+        split_min_distance_um=body.split_min_distance_um,
+        notes=notes,
+        **seg,
+    )
+    mask = _run(_quant2d_mask, st.data, st.meta, body, seg)
+    vs = tuple(float(v) for v in st.meta["voxel_size_um"])
+    key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), 1))
+    return PreviewOut(
+        id=key, seconds=time.perf_counter() - t0, scale=1, summary=clean(metrics), warnings=notes
+    )
+
+
 _DOM = domains_batch.DEFAULTS
 
 
@@ -259,6 +322,8 @@ class DepthIn(BaseModel):
     n_surface: int = Field(_DEPTH["n_surface"], ge=1)
     reducer: Literal["mean", "median"] = _DEPTH["reducer"]
     windows: list[list[float] | str] = GUI_AUC_WINDOWS  # the Experiment default
+    fit_offset: bool = _DEPTH["fit_offset"]
+    fit_r2_threshold: float = Field(_DEPTH["fit_r2_threshold"], ge=0, le=1)
 
 
 class Window(BaseModel):
@@ -285,10 +350,10 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
     st = request_stack(request, body.path)
     windows = [parse_window(w) for w in body.windows]
     cfg = {
-        **body.model_dump(include={"channel", "surface", "n_surface", "reducer"}),
+        **body.model_dump(
+            include={"channel", "surface", "n_surface", "reducer", "fit_offset", "fit_r2_threshold"}
+        ),
         "windows": windows,
-        "fit_offset": _DEPTH["fit_offset"],
-        "fit_r2_threshold": _DEPTH["fit_r2_threshold"],
     }
     blank_path = _path(request, body.blank)
     t0 = time.perf_counter()
@@ -322,6 +387,60 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         r2_threshold=cfg["fit_r2_threshold"],
         windows=[Window(label=window_label(w), title=window_title(w)) for w in windows],
         warnings=notes,
+    )
+
+
+_BIN = inspect.signature(segment.binarize).parameters
+
+
+class ViabilityIn(BaseModel):
+    path: str
+    live_channel: int | None = Field(None, ge=0)
+    dead_channel: int | None = Field(None, ge=0)
+    method: str = viab.DEFAULT_SEG_METHOD
+    count_method: str = viability_batch.DEFAULT_COUNT_METHOD
+    min_size: int = Field(viab.AREA_MIN_SIZE, ge=0)
+    threshold_scale: float = Field(_BIN["threshold_scale"].default, gt=0)
+    opening: str = _BIN["opening"].default
+
+
+def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> np.ndarray:
+    """Live (1) and dead (2) signal of the projections `analyse_stack` measures
+    coverage on, repeated down the stack for the overlay."""
+    li, di = viab.live_dead_channels(
+        meta["channel_names"], cfg["live_channel"], cfg["dead_channel"]
+    )
+    live, dead = (
+        segment.binarize(data[c].astype(np.float32).max(0), **cfg["seg"]) for c in (li, di)
+    )
+    labels = np.where(dead, 2, np.where(live, 1, 0)).astype(np.uint8)
+    return np.broadcast_to(labels, data.shape[1:])
+
+
+@router.post("/viability", response_model=PreviewOut)
+def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
+    problems = [
+        f"{name} must be one of {', '.join(map(str, allowed))}, got {value!r}"
+        for name, value, allowed in (
+            ("method", body.method, segment.METHODS),
+            ("count_method", body.count_method, viability_batch.COUNT_MODES),
+            ("opening", body.opening, segment.OPENINGS),
+        )
+        if value not in allowed
+    ]
+    if problems:
+        raise HTTPException(422, "; ".join(problems))
+    st = request_stack(request, body.path)
+    seg = body.model_dump(include={"method", "min_size", "threshold_scale", "opening"})
+    cfg = {**body.model_dump(include={"live_channel", "dead_channel", "count_method"}), "seg": seg}
+    t0 = time.perf_counter()
+    notes = list(st.warnings)
+    row = _run(viability_batch.analyse_stack, st.path, cfg, notes=notes)
+    found = _run(_viability_found, st.data, st.meta, cfg)
+    vs = tuple(float(v) for v in st.meta["voxel_size_um"])
+    key = request.app.state.previews.put(Result(found, (vs[0], vs[1], vs[2]), 1))
+    return PreviewOut(
+        id=key, seconds=time.perf_counter() - t0, scale=1, summary=clean(row), warnings=notes
     )
 
 
