@@ -1,0 +1,167 @@
+import { useState } from "react";
+import { useTable } from "@/api/hooks";
+import type { Run, Table } from "@/api/types";
+import { Notice, Segmented, Skeleton } from "@/components";
+import { asFinite, fmtNumber } from "@/lib/format";
+import { metricInfo, metricValue } from "@/lib/metrics";
+import { fitRows, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
+import { ProfileChart } from "./ProfileChart";
+import { dashFor, fileNamed, groupOrder, PROFILE_AXES, profileSeries, type ProfileMeasure, type SummarySpec } from "./summaryModel";
+import s from "./SummaryTab.module.css";
+import t from "./ContrastsTable.module.css";
+import x from "./extras.module.css";
+
+type View = "mean" | "stacks";
+
+/** Group mean ± SEM against depth, or every stack's own curve, in either measure. */
+export function ProfilesSection({ run, spec, order }: { run: Run; spec: SummarySpec; order: string[] }) {
+  const [measure, setMeasure] = useState<ProfileMeasure>("normalized");
+  const [view, setView] = useState<View>("mean");
+  const means = useTable(fileNamed(run.files, spec.profiles ?? "")?.path ?? null);
+  const stacksFile = spec.stackProfiles ? fileNamed(run.files, spec.stackProfiles) : null;
+  const stacks = useTable(view === "stacks" ? (stacksFile?.path ?? null) : null);
+  const source = view === "mean" ? means : stacks;
+  return (
+    <section className={s.section} aria-labelledby="profiles-title">
+      <div className={s.sectionHead}>
+        <h2 id="profiles-title" className={s.h2}>
+          Depth profiles
+        </h2>
+        <div className={x.controls}>
+          {stacksFile && (
+            <Segmented
+              label="Profiles shown"
+              size="sm"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "mean", label: "Condition means" },
+                { value: "stacks", label: "Each stack" },
+              ]}
+            />
+          )}
+          <Segmented
+            label="Profile measure"
+            size="sm"
+            value={measure}
+            onChange={setMeasure}
+            options={[
+              { value: "normalized", label: "Relative to surface" },
+              { value: "bg_subtracted", label: "Background-subtracted" },
+            ]}
+          />
+        </div>
+      </div>
+      <p className={s.lede}>
+        {view === "mean"
+          ? "Mean of each condition's primary stacks at every depth; the shaded band is ± one standard error."
+          : "One line per stack, coloured and patterned by condition, so a stack that behaves differently stands out."}
+      </p>
+      <div className={s.chartCard}>
+        {source.isPending ? (
+          <Skeleton height={300} />
+        ) : source.isError ? (
+          <p>{source.error.message}</p>
+        ) : (
+          <Profiles table={source.data} view={view} measure={measure} order={order} />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Profiles({ table, view, measure, order }: { table: Table; view: View; measure: ProfileMeasure; order: string[] }) {
+  const axis = PROFILE_AXES[measure];
+  if (view === "mean") return <ProfileChart series={profileSeries(table, measure, order)} axis={axis} />;
+  const curves = stackCurves(table, measure, order);
+  const groupCol = table.columns.indexOf("group");
+  const groups = groupOrder(
+    table.rows.map((r) => String(r[groupCol] ?? "")),
+    order,
+  );
+  const legend = groups.map((name, i) => ({ name, series: i, dash: dashFor(i), n: curves.filter((c) => c.series === i).length }));
+  return (
+    <>
+      <ProfileChart series={curves} axis={axis} legend={legend} />
+      {table.truncated && <p className={x.note}>Only the first {table.rows.length} rows of the per-stack profiles are drawn.</p>}
+    </>
+  );
+}
+
+/** Each stack's exponential fit (λ, R², accepted or not) and surface detection, flagging stacks whose fit failed. */
+export function FitSection({ table, order, config }: { table: Table; order: string[]; config: Run["config"] }) {
+  const rows = fitRows(table, order);
+  if (!rows.length || rows.every((r) => r.ok === null)) return null;
+  const failed = rows.filter((r) => r.ok === false);
+  const threshold = asFinite((config?.resolved as { fit_r2_threshold?: unknown } | undefined)?.fit_r2_threshold);
+  const surface = hasSurfaceDetail(rows);
+  return (
+    <section className={s.section} aria-labelledby="fit-title">
+      <h2 id="fit-title" className={s.h2}>
+        Fit quality per stack
+      </h2>
+      <p className={s.lede}>
+        λ comes from an exponential fitted to each stack's profile. A fit is accepted only when it follows the profile closely
+        {threshold !== null ? ` (R² at least ${fmtNumber(threshold)})` : ""} and gives a sensible λ; otherwise λ is left blank for that stack.
+      </p>
+      {failed.length > 0 && (
+        <Notice tone="warn" title={`The fit was not accepted for ${failed.length} of ${rows.length} stacks`}>
+          {failed.map((r) => r.stack).join(", ")}: no λ for these stacks, so λ is summarised from the other stacks only. Their AUC is unaffected.
+        </Notice>
+      )}
+      <div className={t.scroll}>
+        <table className={t.table}>
+          <FitHead surface={surface} />
+          <tbody>
+            {rows.map((r, i) => (
+              <FitTableRow key={`${r.group}-${r.stack}-${i}`} row={r} surface={surface} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function FitHead({ surface }: { surface: boolean }) {
+  const head = (column: string) => {
+    const info = metricInfo(column);
+    return (
+      <th scope="col" className={t.r} title={info.help}>
+        {info.label}
+        {info.unit ? ` (${info.unit})` : info.format === "percent" ? " (%)" : ""}
+      </th>
+    );
+  };
+  return (
+    <thead>
+      <tr>
+        <th scope="col">Sample</th>
+        <th scope="col">Condition</th>
+        {head("lambda_um")}
+        {head("lambda_r_squared")}
+        <th scope="col">{metricInfo("lambda_fit_ok").label}</th>
+        {surface && head("surface_offset_um")}
+        {surface && head("surface_censored_fraction")}
+      </tr>
+    </thead>
+  );
+}
+
+function FitTableRow({ row: r, surface }: { row: FitRow; surface: boolean }) {
+  const cell = (column: string, v: number | null) => <td className={t.r}>{metricValue(metricInfo(column), v).value}</td>;
+  return (
+    <tr>
+      <th scope="row">
+        {r.stack}
+        {r.aux ? " (extra field)" : ""}
+      </th>
+      <td>{r.group}</td>
+      {cell("lambda_um", r.lambda)}
+      {cell("lambda_r_squared", r.r2)}
+      <td className={r.ok === false ? x.flag : undefined}>{r.ok === null ? "—" : r.ok ? "Yes" : "No: λ left blank"}</td>
+      {surface && cell("surface_offset_um", r.surfaceOffset)}
+      {surface && cell("surface_censored_fraction", r.censored)}
+    </tr>
+  );
+}
