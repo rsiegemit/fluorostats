@@ -12,12 +12,18 @@ import s from "./SummaryTab.module.css";
 import t from "./ContrastsTable.module.css";
 import x from "./extras.module.css";
 
-type View = "mean" | "stacks";
+export type ProfileView = "mean" | "stacks";
+
+/** Profiles as condition means or each stack's own: the switch every profile chart shares. */
+export const PROFILE_VIEWS: { value: ProfileView; label: string }[] = [
+  { value: "mean", label: "Condition means" },
+  { value: "stacks", label: "Each stack" },
+];
 
 /** Group mean ± SEM against depth, or every stack's own curve, in either measure. */
 export function ProfilesSection({ run, spec, order, control }: { run: Run; spec: SummarySpec; order: string[]; control: string | null }) {
   const [measure, setMeasure] = useState<ProfileMeasure>("normalized");
-  const [view, setView] = useState<View>("mean");
+  const [view, setView] = useState<ProfileView>("mean");
   const means = useTable(fileNamed(run.files, spec.profiles ?? "")?.path ?? null);
   const stacksFile = spec.stackProfiles ? fileNamed(run.files, spec.stackProfiles) : null;
   const stacks = useTable(view === "stacks" ? (stacksFile?.path ?? null) : null);
@@ -35,10 +41,7 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
               size="sm"
               value={view}
               onChange={setView}
-              options={[
-                { value: "mean", label: "Condition means" },
-                { value: "stacks", label: "Each stack" },
-              ]}
+              options={PROFILE_VIEWS}
             />
           )}
           <Segmented
@@ -71,7 +74,7 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
   );
 }
 
-function Profiles({ table, view, measure, order, control }: { table: Table; view: View; measure: ProfileMeasure; order: string[]; control: string | null }) {
+function Profiles({ table, view, measure, order, control }: { table: Table; view: ProfileView; measure: ProfileMeasure; order: string[]; control: string | null }) {
   const axis = PROFILE_AXES[measure];
   if (view === "mean") return <ProfileChart series={profileSeries(table, measure, order, control)} axis={axis} />;
   return <StackProfiles table={table} measure={measure} order={order} control={control} axis={axis} />;

@@ -5,7 +5,7 @@ import { useRunLabel } from "./runLabel";
 import s from "./JobsIndicator.module.css";
 
 /** What opening a job's row does, in words. */
-const openWords = (job: Job) => (isActive(job.status) ? "Watch progress" : job.status === "succeeded" ? "Open results" : "See what happened");
+export const openWords = (job: Job) => (isActive(job.status) ? "Watch progress" : job.status === "succeeded" ? "Open results" : "See what happened");
 
 /** One job in the popover: the whole row opens it; a running one can also be cancelled. */
 export function JobRow({

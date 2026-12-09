@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Button, Popover } from "@/components";
+import { Button, Popover, WarnMark } from "@/components";
+import { ICON_SM } from "@/components/icon";
 import { EXTRA_FIELD_MEANING } from "./model";
 import s from "./ConditionRow.module.css";
 
@@ -26,11 +27,7 @@ export function SuggestionMark({ name, suggestion, onMark, onKeep, onLeaveOut }:
     <>
       <button ref={anchor} type="button" className={s.suggest} aria-label={question} aria-expanded={open} title={question} onClick={() => setOpen(!open)}>
         {/* the same filled mark as a Notice's warning */}
-        <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
-          <path d="M7 1.2 13.2 12.4H.8Z" fill="currentColor" />
-          <path d="M7 5.2v3.4" stroke="var(--bg)" strokeWidth="1.5" strokeLinecap="round" />
-          <circle cx="7" cy="10.4" r=".85" fill="var(--bg)" />
-        </svg>
+        <WarnMark size={ICON_SM.size} />
       </button>
       {open && (
         <Popover anchor={anchor} onClose={() => setOpen(false)} label={`Is ${name} an extra field?`} className={s.suggestPanel}>

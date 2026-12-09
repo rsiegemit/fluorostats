@@ -6,6 +6,7 @@ import { Button } from "@/components";
 import { sortJobs } from "@/features/jobs/jobModel";
 import { defaultRun } from "@/features/jobs/runLabel";
 import { readRecent, withRecent, writeRecent } from "@/features/jobs/paletteModel";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
 import { RunsRail } from "./RunsRail";
 import { RunView } from "./RunView";
@@ -131,7 +132,7 @@ function RunPane({ jobId, job, path, loading, rail, browsing, onOpenFolder }: Ru
             <h1 className={v.nothingTitle}>No runs yet</h1>
             <p>Run an experiment, or open a results folder from an earlier run.</p>
             <div className={v.nothingActions}>
-              <Button onClick={() => navigate("/experiment")}>Go to Experiment</Button>
+              <Button onClick={() => navigate("/experiment")}>{SHORTCUTS.goExperiment.label}</Button>
               <Button onClick={onOpenFolder}>Open a results folder…</Button>
             </div>
           </div>

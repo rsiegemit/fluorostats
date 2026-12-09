@@ -4,7 +4,7 @@ import type { AnalysisId, Run, Table } from "@/api/types";
 import { Segmented, Skeleton } from "@/components";
 import { fmtNumber, fmtPercent } from "@/lib/format";
 import { inProse, metricInfo, metricValue } from "@/lib/metrics";
-import { StackProfiles } from "./DepthSections";
+import { PROFILE_VIEWS, StackProfiles, type ProfileView } from "./DepthSections";
 import { PairedChart } from "./PairedChart";
 import { ProfileChart, type XAxis } from "./ProfileChart";
 import { columnSpec, fileNamed, profileSeries, type SummarySpec } from "./summaryModel";
@@ -63,7 +63,7 @@ const FROM_FIRST_SLICE: XAxis = { title: "Depth from the first slice (µm)", nou
 /** Live, dead and viability in every slice against depth: the condition means ± SEM, or every stack's own line. */
 export function ViabilityDepthSection({ run, spec, order, control }: { run: Run; spec: SummarySpec; order: string[]; control: string | null }) {
   const [measure, setMeasure] = useState<DepthMeasure>("viability_by_z");
-  const [view, setView] = useState<"mean" | "stacks">("mean");
+  const [view, setView] = useState<ProfileView>("mean");
   const meansFile = spec.depthProfiles ? fileNamed(run.files, spec.depthProfiles) : null;
   const stacksFile = spec.stackDepthProfiles ? fileNamed(run.files, spec.stackDepthProfiles) : null;
   const means = useTable(meansFile?.path ?? null);
@@ -84,10 +84,7 @@ export function ViabilityDepthSection({ run, spec, order, control }: { run: Run;
               size="sm"
               value={view}
               onChange={setView}
-              options={[
-                { value: "mean", label: "Condition means" },
-                { value: "stacks", label: "Each stack" },
-              ]}
+              options={PROFILE_VIEWS}
             />
           )}
           <Segmented label="Depth measure" size="sm" value={measure} onChange={setMeasure} options={DEPTH_MEASURES.map((m) => ({ value: m, label: metricInfo(m).label }))} />

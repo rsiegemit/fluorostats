@@ -9,6 +9,7 @@ import { durationText, failureAdvice, isActive, progress, progressText, remainin
 import { useNow } from "@/features/jobs/useNow";
 import { useJobStream } from "@/features/jobs/useJobStream";
 import { isAnalysisId } from "@/lib/analyses";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import s from "./JobPanels.module.css";
 
 /** A queued or running job: progress and its console output as it arrives. */
@@ -63,7 +64,7 @@ export function StoppedPanel({ job }: { job: Job }) {
           {isAnalysisId(job.kind) && (
             // only an analysis is set up in Experiment; a table or stack command is not
             <Button variant="secondary" size="sm" onClick={() => navigate("/experiment")}>
-              Go to Experiment
+              {SHORTCUTS.goExperiment.label}
             </Button>
           )}
         </div>

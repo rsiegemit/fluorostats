@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
+import { ICON, type IconSize } from "./icon";
 import s from "./Feedback.module.css";
 
 export type Tone = "neutral" | "accent" | "ok" | "warn" | "error" | "found";
@@ -38,10 +39,10 @@ export function Tag({ children, on = true, onClick, className, label, title }: T
   );
 }
 
-/** The small warning triangle that leads a problem sentence. */
-function WarnMark() {
+/** The small warning triangle that leads a problem sentence (and marks a question on a tile). */
+export function WarnMark({ size = ICON.size, className }: { size?: IconSize; className?: string }) {
   return (
-    <svg className={s.warnMark} width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+    <svg className={className} width={size} height={size} viewBox="0 0 14 14" aria-hidden="true">
       <path d="M7 1.2 13.2 12.4H.8Z" fill="currentColor" />
       <path d="M7 5.2v3.4" stroke="var(--bg)" strokeWidth="1.5" strokeLinecap="round" />
       <circle cx="7" cy="10.4" r=".85" fill="var(--bg)" />
@@ -65,7 +66,7 @@ interface NoticeProps {
 export function Notice({ tone = "warn", title, children }: NoticeProps) {
   return (
     <div className={s.notice} role={tone === "error" ? "alert" : "status"}>
-      {tone === "warn" ? <WarnMark /> : <DotMark tone={tone} />}
+      {tone === "warn" ? <WarnMark className={s.warnMark} /> : <DotMark tone={tone} />}
       <div className={s.noticeBody}>
         {title && <strong className={s.noticeTitle}>{title}</strong>} {children}
       </div>
