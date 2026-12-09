@@ -162,6 +162,28 @@
   padding: var(--space-4);
   color: var(--ink-2);
 }
+/* nothing to show: one centred block, a title, a line and two buttons */
+.nothing {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  min-height: 60%;
+  padding: var(--space-6) var(--space-4);
+  color: var(--ink-2);
+  text-align: center;
+}
+.nothingTitle {
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
+}
+.nothingActions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
 .tabBody {
   flex: 1;
   min-height: 0;

@@ -25,9 +25,6 @@
   width: auto;
   margin-bottom: var(--space-6);
 }
-.empty {
-  color: var(--ink-2);
-}
 .subtitle {
   margin: var(--space-6) 0 var(--space-3);
   color: var(--ink);

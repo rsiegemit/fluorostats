@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { FolderOpen, FolderSearch, X } from "lucide-react";
 import type { Job } from "@/api/types";
-import { Badge, Button, EmptyState, IconButton, PanelHeader, Skeleton, ProgressLine } from "@/components";
+import { Badge, IconButton, PanelHeader, Skeleton, ProgressLine } from "@/components";
 import { fmtWhen, isActive, progress, progressText, statusLabel, statusTone } from "@/features/jobs/jobModel";
 import { groupRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { basename, dirname } from "@/lib/format";
@@ -41,22 +41,17 @@ export function RunsRail({ jobs, loading, failed, folders, selectedJob, selected
       <div className={s.scroll}>
         <RunList jobs={jobs} loading={loading} failed={failed} selectedJob={selectedJob} onSelect={onSelect} />
 
-        <div className={s.sectionHead}>
-          <h3 className={s.sectionTitle}>Opened folders</h3>
-        </div>
         {folders.length > 0 && (
-          <ul className={s.list} aria-label="Opened results folders">
-            {folders.map((path) => (
-              <FolderItem key={path} path={path} selected={path === selectedPath} onSelect={onSelect} onForget={onForget} />
-            ))}
-          </ul>
-        )}
-        {!browsing && (
-          <div className={s.openRow}>
-            <Button variant="quiet" size="sm" icon={<FolderSearch size={14} strokeWidth={1.75} />} onClick={() => onBrowse(true)}>
-              Open a results folder…
-            </Button>
-          </div>
+          <>
+            <div className={s.sectionHead}>
+              <h3 className={s.sectionTitle}>Opened folders</h3>
+            </div>
+            <ul className={s.list} aria-label="Opened results folders">
+              {folders.map((path) => (
+                <FolderItem key={path} path={path} selected={path === selectedPath} onSelect={onSelect} onForget={onForget} />
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </>
@@ -81,7 +76,7 @@ function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps)
     return <p className={s.note}>The list of runs could not be loaded. Check that FluoroStats is still running, then reload the page.</p>;
   }
   if (jobs.length === 0) {
-    return <EmptyState title="No runs in this session">Start one from Experiment, or open a results folder below.</EmptyState>;
+    return <p className={s.note}>No runs yet</p>;
   }
   return (
     <ul className={s.list} aria-label="Analyses run here">

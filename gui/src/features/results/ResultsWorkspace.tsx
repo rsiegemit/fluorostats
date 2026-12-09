@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useJobs, useRun } from "@/api/hooks";
 import type { Job } from "@/api/types";
 import { Button } from "@/components";
@@ -109,6 +109,7 @@ interface RunPaneProps {
 
 /** What the run pane shows: the chosen job or folder, or one line on why there is nothing to show. */
 function RunPane({ jobId, job, path, loading, rail, browsing, onOpenFolder }: RunPaneProps) {
+  const navigate = useNavigate();
   const runs = <RunsToggle open={browsing}>{rail}</RunsToggle>;
   if (jobId && job) return <RunView key={job.id} job={job} path={job.output_dir} runs={runs} />;
   if (path && !jobId) return <RunView key={path} job={null} path={path} runs={runs} />;
@@ -122,11 +123,13 @@ function RunPane({ jobId, job, path, loading, rail, browsing, onOpenFolder }: Ru
         {jobId ? (
           <p className={v.oneLine}>This session does not know the run “{jobId}”; open its output folder from the list instead.</p>
         ) : (
-          <div className={v.oneLine}>
-            <Button variant="primary" onClick={onOpenFolder}>
-              Open a results folder…
-            </Button>{" "}
-            Runs started from Experiment appear here as they run.
+          <div className={v.nothing}>
+            <h2 className={v.nothingTitle}>No runs yet</h2>
+            <p>Run an experiment, or open a results folder from an earlier run.</p>
+            <div className={v.nothingActions}>
+              <Button onClick={() => navigate("/experiment")}>Go to Experiment</Button>
+              <Button onClick={onOpenFolder}>Open a results folder…</Button>
+            </div>
           </div>
         )}
       </div>

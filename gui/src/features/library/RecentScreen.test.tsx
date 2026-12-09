@@ -42,12 +42,14 @@ describe("RecentScreen", () => {
     expect(useApp.getState().stackPath).toBe("/data/Gels/a.oib");
   });
 
-  it("on a first launch lists nothing it was never asked about, only the way in", async () => {
+  it("on a first launch offers the folders it may read, with what they hold, and the way in", async () => {
     const onBrowse = vi.fn();
     wrap(<RecentScreen onBrowse={onBrowse} />);
     expect(screen.getByRole("heading", { name: "Recent" })).toBeInTheDocument();
-    expect(screen.getByText("Nothing opened yet.")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Folders" })).not.toBeInTheDocument();
+    const roots = await screen.findByRole("list", { name: "Folders FluoroStats may read" });
+    expect(await within(roots).findByText("2 folders")).toBeInTheDocument();
+    fireEvent.click(within(roots).getByRole("button", { name: /data/ }));
+    expect(onBrowse).toHaveBeenLastCalledWith("/data");
     fireEvent.click(screen.getByRole("button", { name: /Open a folder/ }));
     expect(onBrowse).toHaveBeenLastCalledWith(null);
   });
