@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import stat
 import sys
+import zipfile
 
 import pandas as pd
 import pytest
@@ -248,6 +250,25 @@ def test_results_tables_and_raw_files(env):
     assert raw.status_code == 200 and "attachment" in raw.headers["content-disposition"]
     assert c.get("/api/raw", params={"path": run}).status_code == 404
     assert len(c.get("/api/analyses").json()) == 5
+
+
+def test_a_run_downloads_whole_as_one_zip(env):
+    c, run = env["client"], env["paths"]["run"]
+    r = c.get("/api/run/zip", params={"path": run})
+    name = os.path.basename(run)
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert r.headers["content-disposition"] == f'attachment; filename="{name}.zip"'
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert sorted(z.namelist()) == [
+            f"{name}/fig.png",
+            f"{name}/run_config.json",
+            f"{name}/table.csv",
+        ]
+        with open(os.path.join(run, "table.csv"), "rb") as f:
+            assert z.read(f"{name}/table.csv") == f.read()
+    # only run folders, and only inside the roots
+    assert c.get("/api/run/zip", params={"path": str(env["root"])}).status_code == 404
+    assert c.get("/api/run/zip", params={"path": "/"}).status_code in (400, 403)
 
 
 def test_progress_never_counts_past_the_total(env):

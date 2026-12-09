@@ -170,4 +170,6 @@ export const api = {
   run: (path: string) => get<Run>("/run", { path }),
   table: (path: string, maxRows = 5000) => get<Table>("/run/table", { path, max_rows: maxRows }),
   rawUrl: (path: string, download = false) => imageUrl("/raw", { path, download }),
+  /** Every file of a run folder as one .zip download. */
+  runZipUrl: (path: string) => imageUrl("/run/zip", { path }),
 };

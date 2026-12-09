@@ -142,6 +142,11 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.menuRule {
+  height: 1px;
+  margin: var(--space-1) 6px;
+  background: var(--line-soft);
+}
 .menuItem:hover,
 .menuItem:focus-visible {
   background: var(--raise);
