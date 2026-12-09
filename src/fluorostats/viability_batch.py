@@ -47,6 +47,11 @@ Manifest schema (all fields except groups/stacks optional)::
                                   # min_size, threshold_scale, opening (see
                                   # "Segmentation").
       "count_method": "all",      # live_dead_by_count method: all | cc | watershed | maxima | auto
+      "depth_profile": false,     # true: also write the per-depth viability tables (below)
+      "attenuation_correction": null,  # "max" | "first" | "mean": scale every z slice of
+                                  # both channels to that reference slice's mean
+                                  # (viability.attenuation_correct) before ANY readout
+                                  # is measured (CHANGES RESULTS); null = off
       "output_dir": "viability_out",
       "groups": [
         {"name": "Day 1", "stacks": [{"label": "Day1 #1", "path": "/abs/f.oib"}, ...]},
@@ -59,10 +64,26 @@ apart, whose only value is "primary") is refused, a group ``background`` include
 (viability runs subtract none), and stack labels must be unique within a group.
 
 Outputs: ``viability_per_stack.csv``, ``viability_group_summary.csv`` (mean and SEM
-per group), ``contrasts.csv`` (the printed two-group statistics, in the columns of
-`depth_batch`'s contrasts.csv) and, written last, ``run_config.json`` (the manifest
-with its paths resolved, plus ``files_read``: the absolute paths of every stack read
-and of the output folder). The output folder is created only once every stack has
+per group), ``contrasts.csv`` (the printed statistics of every pair of groups, in
+the columns of `depth_batch`'s contrasts.csv; BH-FDR across the metrics, or with
+more than two groups across the metric × pair grid) and, written last,
+``run_config.json`` (the manifest with its paths resolved, plus ``files_read``: the absolute paths of every stack read
+and of the output folder). With ``"depth_profile": true`` two more tables are
+written (`viability.viability_depth_profile`: each z slice of the 3D live and dead
+masks, thresholded as the 2D-vs-3D bias is, ``seg`` settings):
+
+  - ``viability_depth_per_stack.csv``: one row per stack and z slice — ``group``,
+    ``stack``, ``z_index``, ``depth_um`` (z_index × the z-step, from slice 0),
+    ``live_by_z`` and ``dead_by_z`` (area fraction of the slice, in [0, 1]) and
+    ``viability_by_z`` (live / (live + dead) area; NaN on a slice with neither);
+  - ``viability_depth_group.csv``: per group and depth — ``group``, ``n_stacks``,
+    ``depth_um``, and ``<column>_mean`` / ``<column>_sem`` of the three columns
+    above over the group's stacks (`stats.describe`; NaN ignored; SEM NaN below two
+    values), each stack interpolated onto the grid `depth_tables.common_grid`
+    gives (the median z-step, down to the shallowest stack's depth).
+
+Both options are recorded in ``run_config.json``'s resolved manifest when given;
+absent, a run is the same as before they existed. The output folder is created only once every stack has
 been analysed, with an "incomplete" ``run_config.json`` marker that the full record
 replaces. Text files are UTF-8. A run
 first removes those files left by an earlier viability run in the output folder; it
@@ -101,6 +122,7 @@ import numpy as np
 from .io import load_volume
 from . import stats
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
+from .depth_tables import common_grid
 from .manifest import (
     check_groups,
     is_int,
@@ -131,7 +153,10 @@ MIP_COLUMNS = {
 # Viability runs analyse every stack; there is no auxiliary stack role.
 _ROLES = ("primary",)
 # Every field a manifest, group, stack and seg block may have (anything else is refused).
-FIELDS = ("title", "live_channel", "dead_channel", "seg", "count_method", "output_dir", "groups")
+FIELDS = (
+    "title", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
+    "attenuation_correction", "output_dir", "groups",
+)  # fmt: skip
 GROUP_FIELDS = ("name", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 _SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
@@ -142,8 +167,14 @@ _OUTPUTS = (
     "viability_per_stack.csv",
     "viability_group_summary.csv",
     "contrasts.csv",
+    "viability_depth_per_stack.csv",
+    "viability_depth_group.csv",
     "run_config.json",
 )
+# The per-depth columns of `viability.viability_depth_profile` (depth_profile tables).
+DEPTH_COLUMNS = ("live_by_z", "dead_by_z", "viability_by_z")
+# The key of `analyse_stack`'s result holding the per-depth profile (depth_profile).
+DEPTH_PROFILE = "depth_profile"
 
 
 def load_manifest(path: Path) -> dict:
@@ -172,12 +203,27 @@ def _validate(m: dict) -> None:
         problems.append(f"live_channel and dead_channel are both {m['live_channel']}")
     if m["count_method"] not in COUNT_MODES:
         problems.append(f"count_method must be one of {COUNT_MODES}, got {m['count_method']!r}")
-    problems += _check_seg(m["seg"])
+    problems += _check_seg(m["seg"]) + _option_problems(m)
     problems += check_groups(
         m["groups"], roles=_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
     )
     if problems:
         raise ValueError("invalid viability manifest:\n  - " + "\n  - ".join(problems))
+
+
+def _option_problems(m: dict) -> list[str]:
+    """Problems with the optional ``depth_profile`` / ``attenuation_correction`` fields."""
+    problems = []
+    dp = m.get("depth_profile", False)
+    if not isinstance(dp, bool):
+        problems.append(f"depth_profile must be true or false, got {dp!r}")
+    ac = m.get("attenuation_correction")
+    if ac is not None and ac not in viab.ATTENUATION_REFERENCES:
+        problems.append(
+            f"attenuation_correction must be null or one of {viab.ATTENUATION_REFERENCES}, "
+            f"got {ac!r}"
+        )
+    return problems
 
 
 def _check_seg(seg) -> list[str]:
@@ -212,15 +258,23 @@ _COUNT_COLUMNS = {
 }
 
 
+def _channel(plane: np.ndarray, reference: str | None) -> np.ndarray:
+    """One (Z, Y, X) channel as float32, attenuation-corrected to ``reference`` when given."""
+    ch = plane.astype(np.float32)
+    return ch if reference is None else viab.attenuation_correct(ch, reference=reference)
+
+
 def analyse_stack(path: Path, cfg: dict) -> dict:
-    """All viability readouts for one two-channel stack."""
+    """All viability readouts for one two-channel stack; with ``cfg["depth_profile"]``
+    also its per-depth profile under `DEPTH_PROFILE` (``depth_um`` and the
+    `DEPTH_COLUMNS` arrays), and with ``cfg["attenuation_correction"]`` (a
+    `viability.ATTENUATION_REFERENCES` name) both channels attenuation-corrected first."""
     vol, meta = load_volume(Path(path))  # (C, Z, Y, X)
     if vol.ndim != 4:  # pragma: no cover — load_volume always canonicalises to (C,Z,Y,X)
         raise ValueError(f"{path.name}: expected 4D (C,Z,Y,X), got shape {vol.shape}")
     names = meta["channel_names"]
     li, di = viab.live_dead_channels(names, cfg["live_channel"], cfg["dead_channel"])
-    live = vol[li].astype(np.float32)  # (Z, Y, X)
-    dead = vol[di].astype(np.float32)
+    live, dead = (_channel(vol[i], cfg.get("attenuation_correction")) for i in (li, di))
     seg = cfg["seg"]
 
     # surface culture -> analyse the maximum-intensity projection (quasi-monolayer)
@@ -267,6 +321,10 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     # density from the single count, or (method "all": no single count) the CC count
     n_live_ref = counts["n_live"] if counts["n_live"] == counts["n_live"] else counts["n_live_cc"]
     row["live_density_permm2"] = n_live_ref / fov_mm2 if fov_mm2 > 0 else float("nan")
+    if cfg.get("depth_profile"):
+        vz = float(meta.get("voxel_size_um", (1.0, 1.0, 1.0))[0])
+        prof = viab.viability_depth_profile(live, dead, **seg)
+        row[DEPTH_PROFILE] = {"depth_um": np.arange(nz) * vz, **prof}
     return row
 
 
@@ -291,6 +349,8 @@ def run(
     # writes every name again, so none is ever stale (no report.stale_notices)
     report.claim_output_dir(out, "viability", [out / n for n in _OUTPUTS], overwrite)
     cfg = {k: m[k] for k in ("live_channel", "dead_channel", "seg", "count_method")}
+    cfg["depth_profile"] = m.get("depth_profile", False)
+    cfg["attenuation_correction"] = m.get("attenuation_correction")
 
     jobs = [(grp["name"], st) for grp in m["groups"] for st in grp["stacks"]]
     n_workers = parallel.resolve_workers(workers, [st["path"] for _, st in jobs])
@@ -300,7 +360,10 @@ def run(
         n_workers,
         lambda i: report.print_stack_line(jobs[i][0], jobs[i][1]["label"]),
     )
-    rows = [{"group": g, "stack": st["label"], **r} for (g, st), r in zip(jobs, results)]
+    rows = [
+        {"group": g, "stack": st["label"], **{k: v for k, v in r.items() if k != DEPTH_PROFILE}}
+        for (g, st), r in zip(jobs, results)
+    ]
     report.mark_output_dir(out, "viability")  # only now: a failed run leaves no new folder
 
     # per-stack CSV (load_manifest guarantees every group has stacks)
@@ -316,6 +379,9 @@ def run(
     )
     tests = contrasts(rows, groups)
     write_contrasts_csv(out / "contrasts.csv", tests)
+    if cfg["depth_profile"]:
+        profiles = [(g, st["label"], r[DEPTH_PROFILE]) for (g, st), r in zip(jobs, results)]
+        write_depth_tables(out, profiles, groups)
 
     _print_summary(rows, groups, tests)
     count_seg = m["seg"].get("method", viab.DEFAULT_SEG_METHOD)  # counts use seg.method too
@@ -327,6 +393,32 @@ def run(
     )
     print(f"\nOutputs written to {out}/")
     return out
+
+
+def write_depth_tables(out: Path, profiles: list[tuple[str, str, dict]], groups: list[str]) -> None:
+    """``viability_depth_per_stack.csv`` and ``viability_depth_group.csv`` (module
+    docstring) from ``(group, stack, profile)`` triples, ``profile`` being
+    `analyse_stack`'s `DEPTH_PROFILE` value."""
+    with open(out / "viability_depth_per_stack.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["group", "stack", "z_index", "depth_um", *DEPTH_COLUMNS])
+        for g, label, p in profiles:
+            for i, z in enumerate(p["depth_um"]):
+                w.writerow([g, label, i, f"{z:.4g}", *(f"{p[c][i]:.6g}" for c in DEPTH_COLUMNS)])
+    stat_cols = [f"{c}_{s}" for c in DEPTH_COLUMNS for s in ("mean", "sem")]
+    with open(out / "viability_depth_group.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["group", "n_stacks", "depth_um", *stat_cols])
+        for g in groups:
+            mine = [p for pg, _, p in profiles if pg == g]
+            grid = common_grid([{**p, "max_depth_um": float(p["depth_um"][-1])} for p in mine])
+            d = {
+                c: stats.describe([np.interp(grid, p["depth_um"], p[c]) for p in mine], axis=0)
+                for c in DEPTH_COLUMNS
+            }
+            for i, z in enumerate(grid):
+                vals = [f"{d[c][s][i]:.6g}" for c in DEPTH_COLUMNS for s in ("mean", "sem")]
+                w.writerow([g, len(mine), f"{z:.4g}", *vals])
 
 
 def _files_read(m: dict, out: Path) -> dict:
@@ -345,11 +437,12 @@ def _describe(rows: list[dict], group: str, metrics: list[str]) -> dict:
 
 
 def contrasts(rows: list[dict], groups: list[str]) -> list[dict]:
-    """The two-group statistics of a run, as `depth_contrasts.mann_whitney_contrasts`
+    """The group statistics of a run, as `depth_contrasts.mann_whitney_contrasts`
     rows (the contrasts.csv columns; ``window`` empty): two-sided Mann-Whitney with
-    Cliff's delta on each of `CONTRAST_METRICS` (NaN stacks dropped; a metric with an
-    empty group is skipped), BH-FDR across those metrics. None unless there are
-    exactly two groups (`depth_contrasts.metric_contrasts`)."""
+    Cliff's delta on each of `CONTRAST_METRICS` for every pair of groups (NaN stacks
+    dropped; a pair with an empty group is skipped), BH-FDR across the metric × pair
+    grid (two groups: across the metrics). None with fewer than two groups
+    (`depth_contrasts.metric_contrasts`)."""
     return metric_contrasts(rows, groups, CONTRAST_METRICS)
 
 
@@ -375,15 +468,15 @@ def _print_summary(rows: list[dict], groups: list[str], tests: list[dict]) -> No
 
 def _print_contrast(rows: list[dict], groups: list[str], tests: list[dict]) -> None:
     """Print the `contrasts` rows (the same rows contrasts.csv holds)."""
-    if len(groups) != 2:
-        print(f"\n(two-group contrast skipped: {len(groups)} group(s); it compares exactly two)")
+    if len(groups) < 2:
+        print(f"\n(group contrast skipped: {len(groups)} group(s); it needs at least two)")
         return
+    title = "Two-group contrast" if len(groups) == 2 else "Contrasts of every pair of groups"
     print(
-        "\n=== Two-group contrast (Mann-Whitney U, two-sided; Cliff's delta; "
-        "BH-FDR q across these tests) ==="
+        f"\n=== {title} (Mann-Whitney U, two-sided; Cliff's delta; BH-FDR q across these tests) ==="
     )
     for c in tests:
-        a, b = by_group(rows, groups, c["metric"]).values()
+        a, b = by_group(rows, [c["group_a"], c["group_b"]], c["metric"]).values()
         fold = float(np.mean(b) / np.mean(a)) if np.mean(a) else float("nan")
         print(
             f"  {c['metric']:<26} {c['group_a']} vs {c['group_b']}: U={c['U']:.0f}, "

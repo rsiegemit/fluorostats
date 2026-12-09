@@ -237,6 +237,8 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @cli_measure.object_options
 @cli_objects.options(3)
 @cli_field.options(3)
+@cli_options.coverage_tiling_options
+@cli_options.densities_option
 @_overwrite_option
 @cli_measure.workers_option
 def quant3d(
@@ -263,6 +265,9 @@ def quant3d(
     associate_channel,
     texture,
     intensity_morphometry,
+    tile_grid,
+    tile_reducer,
+    densities,
     overwrite,
     workers,
 ):
@@ -302,6 +307,9 @@ def quant3d(
         count_objects=cli_objects.counts_objects(config),
         split_min_distance_um=split_min_distance_um,
         analyses=_analyses(config),
+        tile_grid=cli_options.parse_tile_grid(tile_grid),
+        tile_reducer=tile_reducer,
+        densities=densities,
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
@@ -384,6 +392,7 @@ def quant3d(
 @cli_measure.object_options
 @cli_objects.options(2)
 @cli_field.options(2)
+@cli_options.coverage_tiling_options
 @_overwrite_option
 @cli_measure.workers_option
 def quant2d(
@@ -408,6 +417,8 @@ def quant2d(
     associate_channel,
     texture,
     ring,
+    tile_grid,
+    tile_reducer,
     overwrite,
     workers,
 ):
@@ -442,6 +453,8 @@ def quant2d(
         count_objects=cli_objects.counts_objects(config),
         split_min_distance_um=split_min_distance_um,
         analyses=_analyses(config),
+        tile_grid=cli_options.parse_tile_grid(tile_grid),
+        tile_reducer=tile_reducer,
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )

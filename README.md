@@ -355,7 +355,7 @@ part = domains.depth_resolved_partition(seg, vol, surface_z_index=smap.z_index)
 
 Finds regions brighter (or darker) than the matrix *around them* in a depth-attenuated tracer volume — e.g. dextran-enriched droplets in a GelMA/ALMA blend — where a global threshold fails. The local matrix level is estimated per slice while ignoring both phases (works when the bright phase is the majority); each domain's edge is drawn at half its own local contrast, so measured size does not depend on how bright it is or on depth; touching domains are split with an anisotropy-aware watershed. Per domain: volume, equivalent diameter, elongation, sphericity, depth below the local surface, a truncation flag, and the inside / surrounding-matrix intensity ratio (enrichment). A homogeneous control returns ~no domains; report a sweep of `enrich` with any result.
 
-For many stacks grouped by condition, `fluorostats domains manifest.json` runs the whole pipeline (blank subtraction, surface detection, segmentation) and writes per-stack, per-domain and depth-partition tables, a group summary, two-group contrasts, QC overlays and 3D renders. See [`fluorostats.domains_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/domains_batch.py) for the schema.
+For many stacks grouped by condition, `fluorostats domains manifest.json` runs the whole pipeline (blank subtraction, surface detection, segmentation) and writes per-stack, per-domain and depth-partition tables, a group summary, contrasts between every pair of groups, QC overlays and 3D renders. See [`fluorostats.domains_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/domains_batch.py) for the schema.
 
 A parallel manifest-driven driver quantifies **Live/Dead viability** across many two-channel stacks grouped by condition (area/count consensus, regime detection, per-FOV density, 2D-vs-3D bias → tidy CSVs):
 
@@ -363,7 +363,7 @@ A parallel manifest-driven driver quantifies **Live/Dead viability** across many
 fluorostats viability manifest.json   # or: from fluorostats.viability_batch import run
 ```
 
-See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
+With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
 
 ### Per-object measurements
 
@@ -671,6 +671,9 @@ plots and lollipops from a results table (All CLI Options).
 | `--associate-channel` | none | Channel index of a second structure, segmented with the same options: adds `assoc_median_distance_um`, `assoc_mean_distance_um`, `assoc_fraction_within_voxel` (`objects.object_mask_association`); implies `--count-objects` |
 | `--texture` | off | Adds `texture_coherence` and `texture_orientation_deg` of the preprocessed channel's maximum projection (`texture.orientation_anisotropy`) and the mask's `mesh_size_um` (`texture.mesh_size`) |
 | `--intensity-morphometry` | off | Adds `lateral_intensity_gini`, `lateral_intensity_cv` (`morphometry.lateral_homogeneity`), `depth_span_um` (`morphometry.depth_span`) and `depth_centroid_um`, `depth_p25_um`, `depth_p50_um`, `depth_p75_um` (`morphometry.depth_centroid`) of the preprocessed channel, no mask involved |
+| `--tile-grid` | `5,5` | Tiles (`ROWS,COLUMNS`) the field is cut into for coverage uniformity (`coverage_tile_cv`, `coverage_morans_i`); changes those two columns |
+| `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
+| `--densities` | off | Zoom-safe densities over the imaged volume: adds `fov_volume_mm3`, `length_density_um_per_mm3`, `junction_density_per_mm3` and `branch_density_per_mm3` (`metrics_3d.normalise_skeleton_metrics`; NaN with `--no-skeleton`) to `per_file.csv` and `per_condition.csv`, after every other column |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
@@ -701,6 +704,8 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--object-spacing`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |
 | `--texture` | off | As quant3d, on the image itself |
 | `--ring` | off | Each image is one tube cross-section, its mask the wall (`ring.ring_morphometry`): adds `ring_outer_area_um2`, `ring_lumen_area_um2`, `ring_wall_area_um2`, `ring_wall_coverage_fraction`, `ring_outer_diameter_um`, `ring_inner_diameter_um`, `ring_wall_thickness_mean_um`, `ring_wall_thickness_cv`, `ring_lumen_circularity`, `ring_concentricity`, `ring_lumen_present` (1/0) |
+| `--tile-grid` | `5,5` | Tiles (`ROWS,COLUMNS`) the field is cut into for coverage uniformity (`coverage_tile_cv`, `coverage_morans_i`); changes those two columns |
+| `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
@@ -722,9 +727,12 @@ As in quant3d, the options from `--object-shape` on only add columns, except
 
 Manifests are checked before any image is loaded: an unknown field, a typo in a
 channel index, a role, an AUC window or a file path is reported at once, all
-problems together. Both commands write their two-group statistics to
-`contrasts.csv` (Mann-Whitney, Cliff's δ, BH q) and, last, `run_config.json` with
-the fully resolved manifest. Depth manifests take `"parametric": true` to also print
+problems together. The depth, viability and domains commands write their group
+statistics to `contrasts.csv` (Mann-Whitney, Cliff's δ, BH q; one row per metric and
+pair of groups, `group_a` and `group_b` naming the pair) and, last, `run_config.json`
+with the fully resolved manifest. With more than two groups every pair is compared and
+the BH family is the whole metric × pair grid (`correction` names it); two-group
+tables are unchanged. Depth manifests take `"parametric": true` to also print
 a Welch t-test and `fit_r2_threshold` (default `depth.FIT_R2_THRESHOLD`, 0.85) for the
 λ fit; λ is reported only when it lies between the z-step and the imaged depth.
 `contrasts.csv` flags windows a stack covers only partly (`n_partial`) and gives a

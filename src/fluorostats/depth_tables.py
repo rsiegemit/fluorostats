@@ -17,8 +17,9 @@ import numpy as np
 from . import depth, stats
 
 
-def _common_grid(profiles: list[dict]) -> np.ndarray:
-    """Shared depth axis for group aggregation.
+def common_grid(profiles: list[dict]) -> np.ndarray:
+    """Shared depth axis for group aggregation (``profiles``: dicts with ``depth_um``
+    and ``max_depth_um``; also `viability_batch`'s per-depth group table).
 
     The step is the median of the stacks' (median) z-steps. The grid starts at 0 and
     stops at the last whole step within the shallowest stack's max depth, so every
@@ -36,7 +37,7 @@ def aggregate_group(primary: list[dict]) -> dict | None:
     """Mean ± SEM of bg-subtracted and normalised curves over primary stacks."""
     if not primary:
         return None
-    grid = _common_grid(primary)
+    grid = common_grid(primary)
     # per depth over the stacks; SEM NaN for one stack (no measured spread)
     sub = stats.describe(
         [np.interp(grid, p["depth_um"], p["bg_subtracted"]) for p in primary], axis=0
@@ -186,4 +187,10 @@ def write_group_summary_csv(out: Path, aggregates: dict) -> None:
                 )
 
 
-__all__ = ["aggregate_group", "write_profiles_csv", "write_auc_csv", "write_group_summary_csv"]
+__all__ = [
+    "common_grid",
+    "aggregate_group",
+    "write_profiles_csv",
+    "write_auc_csv",
+    "write_group_summary_csv",
+]
