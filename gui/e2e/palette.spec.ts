@@ -1,7 +1,7 @@
 // The command palette: ⌘K / Ctrl+K from anywhere, type to filter, Enter to go, Esc to close.
 
 import type { Page } from "@playwright/test";
-import { expect, login, test } from "./fixtures";
+import { expect, login, openStack, test } from "./fixtures";
 
 const palette = (page: Page) => page.getByRole("dialog", { name: "Command palette" });
 const search = (page: Page) => palette(page).getByRole("combobox");
@@ -45,4 +45,20 @@ test("Esc closes it without going anywhere, and it opens again fresh", async ({ 
   await expect(search(page)).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(palette(page)).toBeHidden();
+});
+
+test("the top bar's search button opens it, and it finds any stack of the open dataset by name", async ({ page }) => {
+  await openStack(page, ["B"], "b1.tif");
+  await page.getByRole("banner").getByRole("button", { name: "Search" }).click();
+  await expect(palette(page)).toBeVisible();
+  await search(page).fill("b2");
+  await palette(page).getByRole("option").filter({ hasText: "b2.tif" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "b2", exact: true })).toBeVisible();
+});
+
+test("the jobs list is one click away even when nothing runs", async ({ page }) => {
+  await page.getByRole("banner").getByRole("button", { name: /^Jobs/ }).click();
+  await expect(page.getByRole("dialog", { name: "Jobs" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Jobs" })).toHaveCount(0);
 });

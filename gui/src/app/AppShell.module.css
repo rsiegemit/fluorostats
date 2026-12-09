@@ -83,3 +83,19 @@
 .mode:focus-visible {
   box-shadow: var(--focus-ring);
 }
+/* The palette, one click away: a quiet icon beside the jobs entry */
+.search {
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+}
+.search:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
