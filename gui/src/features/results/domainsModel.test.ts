@@ -1,0 +1,97 @@
+import type { Table } from "@/api/types";
+import { binCounts, binEdges, largeThreshold, partitionCompartments, partitionSeries, sizeGroups } from "./domainsModel";
+import { DASHES } from "./summaryModel";
+
+describe("sizeGroups", () => {
+  const perDomain: Table = {
+    columns: ["group", "stack", "role", "label", "eq_diameter_um", "truncated"],
+    rows: [
+      ["Treated", "t1", "primary", 1, 58.9, "False"],
+      ["Treated", "t1", "primary", 2, 12, "True"],
+      ["Treated", "t1b", "aux", 1, 40, "False"],
+      ["Control", "c1", "primary", 1, 20, "False"],
+      ["Control", "c1", "primary", 2, null, "False"],
+    ],
+    truncated: false,
+  };
+
+  it("keeps structures fully inside primary stacks, per condition in manifest order, counting the rest", () => {
+    expect(sizeGroups(perDomain, ["Control", "Treated"])).toEqual([
+      { name: "Control", series: 0, values: [20], excluded: 1 },
+      { name: "Treated", series: 1, values: [58.9], excluded: 2 },
+    ]);
+  });
+
+  it("keeps a condition with no structure, so it shows as none found", () => {
+    expect(sizeGroups(perDomain, ["Empty", "Control", "Treated"])[0]).toEqual({ name: "Empty", series: 0, values: [], excluded: 0 });
+  });
+
+  it("gives nothing without a diameter column", () => {
+    expect(sizeGroups({ ...perDomain, columns: ["group", "stack"] })).toEqual([]);
+  });
+});
+
+describe("histogram bins", () => {
+  const groups = [
+    { name: "A", series: 0, values: [5, 12, 18, 50], excluded: 0 },
+    { name: "B", series: 1, values: [], excluded: 0 },
+  ];
+
+  it("shares round-number bins from 0 that cover every value and the threshold", () => {
+    const edges = binEdges(groups, 50, 5);
+    expect(edges[0]).toBe(0);
+    expect(edges[edges.length - 1]).toBeGreaterThanOrEqual(50);
+    expect(binEdges(groups, 80, 5).at(-1)).toBeGreaterThanOrEqual(80);
+    expect(binEdges([{ ...groups[1]! }], null)).toEqual([]);
+  });
+
+  it("counts values per bin, the top edge in the last bin", () => {
+    expect(binCounts([5, 12, 18, 50], [0, 10, 20, 30, 40, 50])).toEqual([1, 2, 0, 0, 1]);
+    expect(binCounts([], [0, 10])).toEqual([0]);
+  });
+
+  it("reads the run's large-structure size from its record", () => {
+    expect(largeThreshold({ resolved: { large_diameter_um: 50 } })).toBe(50);
+    expect(largeThreshold({ resolved: {} })).toBeNull();
+    expect(largeThreshold(null)).toBeNull();
+  });
+});
+
+describe("partitionSeries", () => {
+  const part: Table = {
+    columns: ["group", "stack", "role", "depth_um", "mean_domain", "mean_matrix", "mean_depleted", "n_domain", "n_matrix", "n_depleted"],
+    rows: [
+      ["Control", "c1", "primary", 0, null, 1000, null, 0, 10, 0],
+      ["Control", "c2", "primary", 0, null, 900, null, 0, 10, 0],
+      ["Control", "c3", "aux", 0, null, 5000, null, 0, 10, 0],
+      ["Treated", "t1", "primary", 0, 2000, 700, null, 5, 10, 0],
+      ["Treated", "t1", "primary", 4.8, 1800, 650, null, 5, 10, 0],
+    ],
+    truncated: false,
+  };
+  const words = (c: string) => ({ mean_domain: "inside", mean_matrix: "gel", mean_depleted: "darker" })[c]!;
+
+  it("keeps only compartments with a value somewhere, each with its own line pattern", () => {
+    expect(partitionCompartments(part)).toEqual([
+      { column: "mean_domain", dash: DASHES[0] },
+      { column: "mean_matrix", dash: DASHES[1] },
+    ]);
+  });
+
+  it("averages a condition's primary stacks at each depth, with the standard error", () => {
+    const series = partitionSeries(part, words, ["Control", "Treated"]);
+    expect(series.map((sr) => [sr.name, sr.series, sr.n, sr.dash])).toEqual([
+      ["Control, gel", 0, 2, DASHES[1]],
+      ["Treated, inside", 1, 1, DASHES[0]],
+      ["Treated, gel", 1, 1, DASHES[1]],
+    ]);
+    const control = series[0]!.points[0]!;
+    expect(control.depth).toBe(0);
+    expect(control.mean).toBe(950);
+    expect(control.sem).toBeCloseTo(50);
+    expect(series[1]!.points).toEqual([
+      { depth: 0, mean: 2000, sem: null },
+      { depth: 4.8, mean: 1800, sem: null },
+    ]);
+  });
+});
