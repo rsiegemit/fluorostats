@@ -89,6 +89,8 @@ test.describe("a finished domains run", () => {
     await expect(panel.getByText(/^Large: ≥ 50 µm$/)).toBeVisible();
     await expect(panel.getByRole("heading", { name: "Inside structures and surrounding gel, by depth" })).toBeVisible();
     await expect(panel.getByRole("heading", { name: "Every test in this run" })).toBeVisible();
+    // every test charted as well as listed: Cliff's δ per measure and pair
+    await expect(panel.getByRole("region", { name: "Every test in this run" }).getByRole("img", { name: /^Cliff's δ per measure\. / })).toBeVisible();
   });
 
   test("the results list adds and takes off measures, named from the metric dictionary", async ({ page }) => {
@@ -195,6 +197,22 @@ test.describe("a finished domains run", () => {
     await expect(list).toBeVisible();
     await list.getByRole("button", { name: /^Share of gel volume/ }).click();
     await expect(list).toBeHidden();
+  });
+
+  test("Tables runs Compare groups on the open table of structures, and on the per-sample table while the tests are open", async ({ page }) => {
+    await tab(page, /^Tables/).click();
+    const files = tabPanel(page).getByRole("navigation", { name: "Tables" });
+    const compareOn = async (name: string) => {
+      await tabPanel(page).getByRole("button", { name: "Compare groups…" }).click();
+      const dialog = page.getByRole("dialog", { name: "Compare groups" });
+      await expect(dialog.getByText(new RegExp(`On ${name.replace(".", "\\.")}\\.$`))).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    };
+    await files.getByRole("button", { name: /^domains_per_domain\.csv/ }).click();
+    await compareOn("domains_per_domain.csv");
+    await files.getByRole("button", { name: /^contrasts\.csv/ }).click();
+    await compareOn("domains_per_stack.csv");
   });
 
   test("Tables lists the run's CSV files and sorts a column both ways", async ({ page }) => {
