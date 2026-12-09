@@ -145,9 +145,16 @@ const viabilitySentences: SentenceFn = (r, m, analysis) => {
     opening && opening !== "none" ? `, cleaned by morphological opening (${inProse(choiceWord(analysis, "opening", opening))})` : "",
     minSize !== null ? `, removing objects below ${minSize} pixels` : "",
   ].join("");
+  const attenuation = str(m.attenuation_correction);
   return [
     `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis${live !== null && dead !== null ? ` (live channel ${live}, dead channel ${dead})` : ""}.`,
+    attenuation
+      ? `Before any measurement, every z slice of both channels was scaled so that its mean intensity matched a reference slice (${inProse(choiceWord(analysis, "attenuation_correction", attenuation))}), to correct for signal lost with depth.`
+      : "",
     `Each channel was maximum-projected over depth and segmented${segmented}, giving live and dead coverage and area-based viability; cells were counted on the projections${count ? ` (counting method: ${inProse(choiceWord(analysis, "count_method", count))})` : ""} and expressed per mm² using each stack's pixel calibration.`,
+    m.depth_profile === true
+      ? "Live and dead area fractions and viability were also measured in every z slice of the thresholded stack, and averaged per condition (mean ± SEM) against depth from the first slice."
+      : "",
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures"),
   ];

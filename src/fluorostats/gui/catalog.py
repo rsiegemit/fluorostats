@@ -449,6 +449,39 @@ COUNT_LABELS = {
     "watershed": "Split touching cells",
     "maxima": "Brightness peaks (crowded cells)",
 }
+# "off" stands for the manifest's null (no correction): a choice needs a name.
+ATTENUATION_LABELS = {
+    "off": "Off",
+    "max": "To the brightest slice",
+    "first": "To the first slice",
+    "mean": "To the average slice",
+}
+
+
+def _viability_depth_params() -> list[Param]:
+    """The viability manifest's depth settings; absent from a manifest, both are off."""
+    return [
+        Param(
+            name="depth_profile",
+            label="Live and dead by depth",
+            help="Also measures live, dead and viability in every slice, to show whether "
+            "cells die deeper in the gel.",
+            kind="boolean",
+            default=False,
+            advanced=True,
+        ),
+        Param(
+            name="attenuation_correction",
+            label="Correct for dimming with depth",
+            help="Brightens deeper slices to match a reference slice before anything is "
+            "measured, so a drop with depth is biology, not optics. Changes results.",
+            kind="choice",
+            default="off",
+            choices=["off", *viab.ATTENUATION_REFERENCES],
+            choice_labels=ATTENUATION_LABELS,
+            advanced=True,
+        ),
+    ]
 
 
 def _viability_analysis() -> Analysis:
@@ -524,6 +557,7 @@ def _viability_analysis() -> Analysis:
                 choice_labels=OPENING_LABELS,
                 advanced=True,
             ),
+            *_viability_depth_params(),
         ],
         previewable=True,
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
