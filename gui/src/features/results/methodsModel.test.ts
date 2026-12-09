@@ -23,7 +23,7 @@ describe("agreement", () => {
 
   it("charts each subset's bias with its limits of agreement as the whisker, and both correlations", () => {
     const bias = biasRows(agreementRows(AGREEMENT));
-    expect(bias[0]).toMatchObject({ label: "all rows", value: -0.25, low: -1.58, high: 1.08, note: "bias -0.25, limits -1.58 to 1.08" });
+    expect(bias[0]).toMatchObject({ label: "all rows", value: -0.25, low: -1.58, high: 1.08, note: "bias −0.25, limits −1.58 to 1.08" });
     expect(bias[1]).toMatchObject({ value: 0.2, low: null, high: null, note: "bias 0.2, too few samples for limits" });
     const r = correlationRows(agreementRows(AGREEMENT));
     expect(r.map((x) => [x.label, x.sub, x.value])).toEqual([

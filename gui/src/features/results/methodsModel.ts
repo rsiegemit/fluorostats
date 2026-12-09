@@ -10,6 +10,9 @@ import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
 
+/** A number as `fmtNumber` gives it, with the real minus: "−0.079". */
+export const signed = (v: number | null | undefined): string => fmtNumber(v).replace(/^-/, "−");
+
 const col = (t: Table, name: string) => t.columns.indexOf(name);
 const num = (t: Table, r: Scalar[], name: string) => (col(t, name) < 0 ? null : asFinite(r[col(t, name)]));
 const str = (t: Table, r: Scalar[], name: string) => {
@@ -62,8 +65,8 @@ export function biasRows(rows: readonly Agreement[]): DotRow[] {
   return rows.map((r) => {
     const { value } = r.bias;
     const [low, high] = [r.lower.value, r.upper.value];
-    const limits = low !== null && high !== null ? `limits ${fmtNumber(low)} to ${fmtNumber(high)}` : "too few samples for limits";
-    return { key: `bias-${r.subset}`, label: r.subset, value, low, high, note: value === null ? "too few samples" : `bias ${fmtNumber(value)}, ${limits}` };
+    const limits = low !== null && high !== null ? `limits ${signed(low)} to ${signed(high)}` : "too few samples for limits";
+    return { key: `bias-${r.subset}`, label: r.subset, value, low, high, note: value === null ? "too few samples" : `bias ${signed(value)}, ${limits}` };
   });
 }
 
@@ -75,7 +78,7 @@ export function correlationRows(rows: readonly Agreement[]): DotRow[] {
       label: r.subset,
       sub,
       value,
-      note: value === null ? "too few samples" : fmtNumber(value),
+      note: value === null ? "too few samples" : signed(value),
     })),
   );
 }
@@ -83,8 +86,8 @@ export function correlationRows(rows: readonly Agreement[]): DotRow[] {
 /** "0.12 (0.03 to 0.21)": an estimate and its interval in words. */
 export function estimateText(e: Estimate): string {
   if (e.value === null) return "—";
-  const ci = e.low !== null && e.high !== null ? ` (${fmtNumber(e.low)} to ${fmtNumber(e.high)})` : "";
-  return `${fmtNumber(e.value)}${ci}`;
+  const ci = e.low !== null && e.high !== null ? ` (${signed(e.low)} to ${signed(e.high)})` : "";
+  return `${signed(e.value)}${ci}`;
 }
 
 /** agreement_points.csv as one scatter group per subset: x the mean of the two methods, y their difference. */
@@ -129,7 +132,7 @@ export function scoreRows(t: Table): DotRow[] {
   if (!r) return [];
   return SCORES.map((s) => {
     const value = num(t, r, s.column);
-    return { key: s.column, label: s.label, value, note: value === null ? "not measured" : fmtNumber(value) };
+    return { key: s.column, label: s.label, value, note: value === null ? "not measured" : signed(value) };
   });
 }
 
@@ -144,7 +147,7 @@ export function apRows(t: Table): DotRow[] {
   return t.rows.map((r, i) => {
     const iou = num(t, r, "iou_threshold");
     const value = num(t, r, "ap");
-    return { key: `ap-${i}`, label: `IoU ${iou === null ? "—" : iou.toFixed(2)}`, value, note: value === null ? "—" : fmtNumber(value) };
+    return { key: `ap-${i}`, label: `IoU ${iou === null ? "—" : iou.toFixed(2)}`, value, note: value === null ? "—" : signed(value) };
   });
 }
 
@@ -180,8 +183,8 @@ export function trends(t: Table): Trend[] {
 /** "ρ 0.91, p 0.0001; J 120 (z 3.2), p 0.001; n 20" for a trend. */
 export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";
-  const rho = `Spearman ρ ${fmtNumber(tr.rho)}, p ${fmtP(tr.rhoP)}`;
-  const jt = `Jonckheere-Terpstra J ${fmtNumber(tr.j)} (z ${fmtNumber(tr.z)}), p ${fmtP(tr.jtP)}`;
+  const rho = `Spearman ρ ${signed(tr.rho)}, p ${fmtP(tr.rhoP)}`;
+  const jt = `Jonckheere-Terpstra J ${signed(tr.j)} (z ${signed(tr.z)}), p ${fmtP(tr.jtP)}`;
   return `${rho}; ${jt}; n ${tr.n ?? "—"}`;
 }
 

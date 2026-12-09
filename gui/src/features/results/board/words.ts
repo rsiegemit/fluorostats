@@ -17,6 +17,9 @@ export function sigText(v: number): string {
   return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 10000 }).format(v));
 }
 
+/** `sigText`, or "—" for a missing value. */
+export const numText = (v: number | null | undefined): string => (isFiniteNumber(v) ? sigText(v) : "—");
+
 /** A measured value in its measure's format: "309", "15.0 %", "1.68 ×", "36.5 µm". */
 export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">): string {
   if (!isFiniteNumber(v)) return "—";

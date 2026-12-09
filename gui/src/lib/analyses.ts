@@ -231,9 +231,14 @@ export const isAnalysisId = (t: unknown): t is AnalysisId => typeof t === "strin
 export function tableTool(config: Record<string, unknown> | null | undefined): AnalysisId | null {
   const read = config?.files_read;
   const table = (read && typeof read === "object" && "table" in read ? (read as { table?: unknown }).table : undefined) ?? config?.table;
-  if (typeof table !== "string") return null;
-  const name = table.split(/[\\/]/).pop();
-  return (Object.keys(ANALYSES) as AnalysisId[]).find((id) => ANALYSES[id].summary.perSample === name) ?? null;
+  return typeof table === "string" ? toolOfTable(table) : null;
+}
+
+/** The analysis whose per-sample table `path` is, by its file name; null for any other table, or one two analyses write (per_file.csv). */
+export function toolOfTable(path: string): AnalysisId | null {
+  const name = path.split(/[\\/]/).pop();
+  const ids = (Object.keys(ANALYSES) as AnalysisId[]).filter((id) => ANALYSES[id].summary.perSample === name);
+  return ids.length === 1 ? ids[0]! : null;
 }
 
 /** A Methods paragraph built only from what a run record (run_config.json, or the Analyze panel's equivalent) states. */
