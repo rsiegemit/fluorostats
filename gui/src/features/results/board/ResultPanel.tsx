@@ -171,7 +171,7 @@ export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpe
       ) : (
         <JournalDots metric={metric} groups={groups} control={board.control} height={220} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       )}
-      <p className={s.caption} title={caption}>
+      <p className={`${s.caption} ${s.whole}`}>
         {caption}
       </p>
       {shownSamples}
