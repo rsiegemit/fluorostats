@@ -1,0 +1,152 @@
+import type { Run, Table } from "@/api/types";
+import { EmptyState } from "@/components";
+import { fmtNumber } from "@/lib/format";
+import { ChartFrame } from "./ChartFrame";
+import { PlainTable, WithTable, tableData } from "./CommandTables";
+import { DotChart, KeyItem } from "./DotChart";
+import { ScatterChart, type ReferenceLine } from "./ScatterChart";
+import { agreementRows, apRows, blandAltmanGroups, concordanceRows, estimateText, objectCounts, scoreRows, type Agreement } from "./methodsModel";
+import { fileNamed } from "./summaryModel";
+import st from "./SummaryTab.module.css";
+import ct from "./ContrastsTable.module.css";
+import s from "./charts.module.css";
+
+const IntervalKey = ({ value }: { value: string }) => (
+  <ul className={s.keys} aria-label="Key">
+    <KeyItem mark="filled">{value}</KeyItem>
+    <KeyItem mark="interval">95% confidence interval</KeyItem>
+  </ul>
+);
+
+/** The bias and limits of agreement of every row together, as lines across the Bland-Altman plot. */
+function limitLines(all: Agreement | undefined): ReferenceLine[] {
+  if (!all || all.bias.value === null) return [];
+  const lines: ReferenceLine[] = [{ y: all.bias.value, label: `bias ${fmtNumber(all.bias.value)}` }];
+  if (all.lower.value !== null) lines.push({ y: all.lower.value, label: `−1.96 SD ${fmtNumber(all.lower.value)}`, dashed: true });
+  if (all.upper.value !== null) lines.push({ y: all.upper.value, label: `+1.96 SD ${fmtNumber(all.upper.value)}`, dashed: true });
+  return lines;
+}
+
+/** Every subset's statistics, each estimate with its interval in brackets. */
+function AgreementTable({ rows }: { rows: Agreement[] }) {
+  const heads = ["Samples", "n", "Bias", "Lower limit", "Upper limit", "Lin's CCC", "ICC(A,1)"];
+  return (
+    <div className={ct.scroll}>
+      <table className={ct.table} aria-label="Agreement, with 95% confidence intervals">
+        <thead>
+          <tr>
+            {heads.map((h, i) => (
+              <th key={h} scope="col" className={i > 0 ? ct.r : undefined}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.subset}>
+              <th scope="row">{r.subset}</th>
+              {[String(r.n ?? "—"), ...[r.bias, r.lower, r.upper, r.ccc, r.icc].map(estimateText)].map((v, i) => (
+                <td key={i} className={ct.r}>
+                  {v}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function AgreementCharts({ summary, points }: { summary: Table; points: Table | null }) {
+  const rows = agreementRows(summary);
+  const all = rows[0];
+  const [a, b] = [all?.a ?? "a", all?.b ?? "b"];
+  return (
+    <>
+      {points && (
+        <ScatterChart
+          title="Bland-Altman plot"
+          help={`Each sample's difference (${a} − ${b}) against the mean of the two; the lines are the bias and the 95% limits of agreement of every sample together.`}
+          groups={blandAltmanGroups(points)}
+          x={{ label: `Mean of ${a} and ${b}`, format: "number" }}
+          y={{ label: `${a} − ${b}`, format: "number" }}
+          references={limitLines(all)}
+        />
+      )}
+      <AgreementTable rows={rows} />
+      {(["ccc", "icc"] as const).map((which) => {
+        const title = which === "ccc" ? "Concordance (Lin's CCC)" : "Intraclass correlation, ICC(A,1)";
+        const dots = concordanceRows(rows, which);
+        return (
+          <ChartFrame key={which} title={title} help="1 is perfect agreement; the line through each dot is its 95% confidence interval." data={tableData(summary)} legend={<IntervalKey value={which === "ccc" ? "CCC" : "ICC"} />}>
+            <DotChart rows={dots} axis={{ title, format: "number", reference: 1 }} ariaLabel={`${title}. ${dots.map((d) => `${d.label}: ${d.note}`).join("; ")}`} />
+          </ChartFrame>
+        );
+      })}
+    </>
+  );
+}
+
+/** The Summary of an agreement run: the Bland-Altman plot, the numbers, and CCC and ICC as charts. */
+export function AgreementSummary({ run }: { run: Run }) {
+  const summary = fileNamed(run.files, "agreement.csv");
+  const points = fileNamed(run.files, "agreement_points.csv");
+  if (!summary) return <EmptyState title="No agreement table here">This run wrote no agreement.csv.</EmptyState>;
+  return (
+    <div className={st.page}>
+      <section className={st.section} aria-label="Agreement of two methods">
+        <h2 className={st.h2}>Agreement of two methods</h2>
+        <p className={st.lede}>Bland-Altman bias and 95% limits of agreement, Lin's concordance correlation and the intraclass correlation, each with its 95% confidence interval.</p>
+        <WithTable file={summary}>{(t) => (points ? <WithTable file={points}>{(p) => <AgreementCharts summary={t} points={p} />}</WithTable> : <AgreementCharts summary={t} points={null} />)}</WithTable>
+      </section>
+    </div>
+  );
+}
+
+function Scores({ table }: { table: Table }) {
+  const rows = scoreRows(table);
+  const c = objectCounts(table);
+  const title = "Segmentation scores";
+  const truth = c.tp !== null && c.fn !== null ? c.tp + c.fn : null;
+  const help = `1 is a perfect match. At an overlap of ${c.iou ?? "—"}: found ${c.tp ?? "—"} of ${truth ?? "—"} true objects, with ${c.fp ?? "—"} extra.`;
+  return (
+    <ChartFrame title={title} help={help} data={tableData(table)}>
+      <DotChart rows={rows} axis={{ title: "Score", format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
+    </ChartFrame>
+  );
+}
+
+function ApChart({ table }: { table: Table }) {
+  const rows = apRows(table);
+  const title = "Average precision by overlap";
+  return (
+    <ChartFrame title={title} help="Found objects over found, missed and extra ones, when a match needs at least this overlap (IoU)." data={tableData(table)}>
+      <DotChart rows={rows} axis={{ title: "Average precision", format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
+    </ChartFrame>
+  );
+}
+
+/** The Summary of a validate run: its scores and the average precision at each overlap. */
+export function ValidateSummary({ run }: { run: Run }) {
+  const scores = fileNamed(run.files, "validation.csv");
+  const ap = fileNamed(run.files, "validation_ap.csv");
+  if (!scores) return <EmptyState title="No scores here">This run wrote no validation.csv.</EmptyState>;
+  return (
+    <div className={st.page}>
+      <section className={st.section} aria-label="Segmentation against the ground truth">
+        <h2 className={st.h2}>Segmentation against the ground truth</h2>
+        <WithTable file={scores}>
+          {(t) => (
+            <>
+              <Scores table={t} />
+              <PlainTable table={t} />
+            </>
+          )}
+        </WithTable>
+        {ap && <WithTable file={ap}>{(t) => <ApChart table={t} />}</WithTable>}
+      </section>
+    </div>
+  );
+}

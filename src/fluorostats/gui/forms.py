@@ -29,6 +29,8 @@ ParamKind = Literal[
     "group",  # one value of the group column
     "color",  # a colour, as #rrggbb
     "filters",  # rows to keep, each "COLUMN=VALUE" of the input table
+    "order",  # groups of the group column in an order, comma-separated
+    "file",  # a second input file, chosen in the library
 ]
 
 
@@ -38,8 +40,13 @@ class Param(BaseModel):
     help: str
     kind: ParamKind
     default: Any = None
+    # the slider's range: a convenience, which may be narrower than what is accepted
     min: float | None = None
     max: float | None = None
+    # the lowest and highest values the command accepts (None: no bound); a typed
+    # value may be anything between them, whatever the slider's range
+    lowest: float | None = None
+    highest: float | None = None
     step: float | None = None
     unit: str | None = None
     choices: list[str] | None = None
@@ -109,6 +116,17 @@ SEGMENTATION_TEXT: dict[str, Text] = {
 }
 
 
+# ``--workers``, which every analysis command takes (`cli_measure.workers_option`).
+WORKERS_TEXT = Text(
+    "Stacks at once",
+    "How many stacks are analysed at the same time, each in its own process: auto lets "
+    "the processors, the number of stacks and the memory decide; 1 runs them one after "
+    "another. Results do not depend on it.",
+    True,
+    kind="text",
+)
+
+
 def option_default(p: click.Parameter) -> Any:
     """An option's default as the GUI shows it: a list for a repeatable option, None
     when it has none (click's unset marker)."""
@@ -122,11 +140,20 @@ def option_default(p: click.Parameter) -> Any:
 
 def _number(p: click.Parameter, t: Text, common: dict[str, Any]) -> Param:
     integer = isinstance(p.type, click.types.IntParamType)
-    lo, hi, step = t.range or (getattr(p.type, "min", None), getattr(p.type, "max", None), None)
+    lowest, highest = getattr(p.type, "min", None), getattr(p.type, "max", None)
+    lo, hi, step = t.range or (lowest, highest, None)
     kind: ParamKind = "numbers" if p.nargs > 1 else ("integer" if integer else "number")
     count = p.nargs if p.nargs > 1 else None
     return Param(
-        kind=kind, default=option_default(p), min=lo, max=hi, step=step, count=count, **common
+        kind=kind,
+        default=option_default(p),
+        min=lo,
+        max=hi,
+        lowest=lowest,
+        highest=highest,
+        step=step,
+        count=count,
+        **common,
     )
 
 
@@ -171,6 +198,7 @@ __all__ = [
     "OPENING_LABELS",
     "SEGMENTATION_TEXT",
     "THRESHOLD_LABELS",
+    "WORKERS_TEXT",
     "Param",
     "ParamKind",
     "Text",

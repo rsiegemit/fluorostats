@@ -260,6 +260,7 @@ def quant3d(
     count_objects,
     split_min_distance_um,
     object_spacing,
+    object_homogeneity,
     radial_centre,
     exclude_border_objects,
     associate_channel,
@@ -412,6 +413,7 @@ def quant2d(
     split_min_distance_um,
     object_shape,
     object_spacing,
+    object_homogeneity,
     radial_centre,
     exclude_border_objects,
     associate_channel,
@@ -580,3 +582,8 @@ from .cli_render import render  # noqa: E402
 cli.add_command(figure)
 cli.add_command(project)
 cli.add_command(render)
+
+from .cli_methods import agreement_cmd, validate_cmd  # noqa: E402
+
+cli.add_command(agreement_cmd)
+cli.add_command(validate_cmd)

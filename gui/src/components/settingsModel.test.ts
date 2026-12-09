@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import { needsMet, shownParams, splitFilter, valuesToSend } from "./settingsModel";
+import { limitsOf, needsMet, shownParams, splitFilter, valuesToSend } from "./settingsModel";
 
 const param = (name: string, needs: string | null = null): Param => ({
   name,
@@ -36,6 +36,15 @@ describe("valuesToSend", () => {
     expect(shownParams(params, values).map((p) => p.name)).toEqual(["group", "metrics", "analyses", "seed"]);
     expect(valuesToSend(params, values)).toEqual({ analyses: ["pairs"], seed: 0 });
     expect(valuesToSend(params, { ...values, analyses: ["stratified"], group: "" })).toEqual({ strata: ["day"], analyses: ["stratified"], seed: 0 });
+  });
+});
+
+describe("limitsOf", () => {
+  it("takes the command's own limits, not the slider's range, and the range only when none are stated", () => {
+    const slider = { min: 0, max: 30 };
+    expect(limitsOf({ ...slider, lowest: 0, highest: null })).toEqual([0, null]);
+    expect(limitsOf({ ...slider, lowest: null, highest: 1 })).toEqual([null, 1]);
+    expect(limitsOf(slider)).toEqual([0, 30]);
   });
 });
 

@@ -15,6 +15,16 @@ export function needsMet(p: Pick<Param, "needs">, values: SettingValues): boolea
   return Array.isArray(v) ? v.map(String).includes(want) : String(v) === want;
 }
 
+/**
+ * The lowest and highest values a number setting accepts (null: no bound): the
+ * command's own limits, which a typed value may reach whatever the slider's range;
+ * the slider's range only when the catalog does not state them.
+ */
+export const limitsOf = (p: Pick<Param, "min" | "max" | "lowest" | "highest">): [number | null, number | null] => [
+  p.lowest === undefined ? p.min : p.lowest,
+  p.highest === undefined ? p.max : p.highest,
+];
+
 /** The settings a form shows for these values. */
 export const shownParams = (params: readonly Param[], values: SettingValues): Param[] => params.filter((p) => needsMet(p, values));
 

@@ -16,13 +16,21 @@ const TABLE_ROWS = 1000;
 
 type Axis = Pick<MetricSpec, "label" | "unit" | "format">;
 
+/** A horizontal line across the plot at `y`, named at its right end (a Bland-Altman bias and limits). */
+export interface ReferenceLine {
+  y: number;
+  label: string;
+  /** Drawn dashed (a limit) rather than solid (the bias). */
+  dashed?: boolean;
+}
+
 /** Each group's marker shape (circle, cross, diamond, square, star, triangle, wye), by index: shape and colour both name the group. */
 export const shapePath = (series: number, size = 64) => symbol(symbolsFill[series % symbolsFill.length]!, size)() ?? "";
 
 const axisTitle = (a: Axis) => (a.format === "percent" ? `${a.label} (%)` : a.unit && a.format === "number" ? `${a.label} (${a.unit})` : a.label);
 
 /** One measure against another, a point per row, coloured and shaped by group. */
-export function ScatterChart({ groups, x, y, title, help, things = "samples", controls }: { groups: ScatterGroup[]; x: Axis; y: Axis; title: string; help?: string; things?: string; controls?: ReactNode }) {
+export function ScatterChart({ groups, x, y, title, help, things = "samples", controls, references = [] }: { groups: ScatterGroup[]; x: Axis; y: Axis; title: string; help?: string; things?: string; controls?: ReactNode; references?: ReferenceLine[] }) {
   const points = groups.flatMap((g) => g.points);
   const data = {
     columns: ["Group", "Row", x.label, y.label],
@@ -47,18 +55,18 @@ export function ScatterChart({ groups, x, y, title, help, things = "samples", co
       {points.length === 0 ? (
         <p className={s.noData}>No row has a value for both measures.</p>
       ) : (
-        <ScatterPlot groups={groups} x={x} y={y} label={`${axisTitle(y)} against ${axisTitle(x)}, one point per ${things.replace(/s$/, "")}. ${groups.map((g) => `${g.name}: ${g.points.length} ${things}`).join("; ")}`} />
+        <ScatterPlot groups={groups} x={x} y={y} references={references} label={`${axisTitle(y)} against ${axisTitle(x)}, one point per ${things.replace(/s$/, "")}. ${groups.map((g) => `${g.name}: ${g.points.length} ${things}`).join("; ")}`} />
       )}
     </ChartFrame>
   );
 }
 
-function ScatterPlot({ groups, x: xa, y: ya, label }: { groups: ScatterGroup[]; x: Axis; y: Axis; label: string }) {
+function ScatterPlot({ groups, x: xa, y: ya, label, references }: { groups: ScatterGroup[]; x: Axis; y: Axis; label: string; references: ReferenceLine[] }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const w = Math.max(width, 300);
   const points = groups.flatMap((g) => g.points);
   const x = scaleLinear().domain(paddedDomain(points.map((p) => p.x))).range([M.left, w - M.right]);
-  const y = scaleLinear().domain(paddedDomain(points.map((p) => p.y))).range([H - M.bottom, M.top]);
+  const y = scaleLinear().domain(paddedDomain([...points.map((p) => p.y), ...references.map((r) => r.y)])).range([H - M.bottom, M.top]);
   const [xt, yt] = [x.ticks(6), y.ticks(5)];
   const [xd, yd] = [tickDecimals(xt, xa.format === "percent" ? 100 : 1), tickDecimals(yt, ya.format === "percent" ? 100 : 1)];
   return (
@@ -86,6 +94,14 @@ function ScatterPlot({ groups, x: xa, y: ya, label }: { groups: ScatterGroup[]; 
         <text className={s.axisLabel} transform={`translate(14 ${(M.top + H - M.bottom) / 2}) rotate(-90)`} textAnchor="middle">
           {axisTitle(ya)}
         </text>
+        {references.map((r) => (
+          <g key={r.label}>
+            <line className={s.reference} x1={M.left} x2={w - M.right} y1={y(r.y)} y2={y(r.y)} strokeDasharray={r.dashed ? "4 3" : undefined} />
+            <text className={s.tick} x={w - M.right - 4} y={y(r.y) - 4} textAnchor="end">
+              {r.label}
+            </text>
+          </g>
+        ))}
         {groups.map((g) => (
           <g key={g.name} style={{ fill: seriesVar(g.series) }}>
             {g.points.map((p, i) => (

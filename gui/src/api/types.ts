@@ -90,7 +90,11 @@ export type ParamKind =
   /** a colour, as #rrggbb */
   | "color"
   /** rows to keep, each "COLUMN=VALUE" of the input table */
-  | "filters";
+  | "filters"
+  /** groups of the group column in an order, comma-separated */
+  | "order"
+  /** a second input file, chosen in the library */
+  | "file";
 
 export interface Param {
   name: string;
@@ -98,8 +102,12 @@ export interface Param {
   help: string;
   kind: ParamKind;
   default: unknown;
+  /** The slider's range: a convenience, which may be narrower than what is accepted. */
   min: number | null;
   max: number | null;
+  /** The lowest and highest values the command accepts (null: no bound). */
+  lowest?: number | null;
+  highest?: number | null;
   step: number | null;
   unit: string | null;
   choices: string[] | null;
@@ -169,7 +177,7 @@ export interface Mesh {
   indices: Uint32Array;
 }
 
-export type CommandId = "stats" | "power" | "figure" | "project" | "render";
+export type CommandId = "stats" | "power" | "figure" | "project" | "render" | "agreement" | "validate";
 
 /** One kind of a command (a figure kind): the settings it takes and their defaults. */
 export interface Variant {
@@ -185,7 +193,7 @@ export interface Command {
   id: CommandId;
   title: string;
   summary: string;
-  input: "table" | "stack";
+  input: "table" | "stack" | "labels";
   params: Param[];
   variants: Variant[];
   /** The columns a column setting left empty falls back on, first present first. */

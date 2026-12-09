@@ -1,32 +1,19 @@
-import type { ReactNode } from "react";
 import { Download } from "lucide-react";
 import { api } from "@/api/client";
-import { useTable } from "@/api/hooks";
 import type { CommandId, Run, RunFile, Table } from "@/api/types";
-import { EmptyState, Notice, Skeleton } from "@/components";
+import { EmptyState } from "@/components";
+import { PlainTable, WithTable } from "./CommandTables";
+import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
+import { TrendSection } from "./TrendSection";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
 import { FoldChart, MeanForests, NeededChart, StatisticChart } from "./StatsCharts";
 import { figureGroups, formatName, powerSeries, samplesNeeded, stratifiedContrasts } from "./commandModel";
 import { PowerChart, seriesName } from "./PowerChart";
 import { fileNamed, parseContrasts } from "./summaryModel";
-import { formatCell, typeColumns } from "./tableModel";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
-
-/** A table a section reads, with its loading and error states. */
-function WithTable({ file, children }: { file: RunFile; children: (t: Table) => ReactNode }) {
-  const table = useTable(file.path);
-  if (table.isPending) return <Skeleton height={120} />;
-  if (table.isError)
-    return (
-      <Notice tone="error" title={`${file.name} could not be read`}>
-        {table.error.message}
-      </Notice>
-    );
-  return <>{children(table.data)}</>;
-}
 
 type StatsView = "contrasts" | "stratified" | "stouffer" | "srh" | "fold" | "mean";
 // What `fluorostats stats` writes, in reading order, and how each is shown (a chart, then the table).
@@ -59,42 +46,6 @@ function StatsView({ table: t, view }: { table: Table; view: StatsView }) {
   );
 }
 
-/** A results table as written, without the columns that repeat one fact on every row (named below it). */
-function PlainTable({ table }: { table: Table }) {
-  const repeated = ["test", "correction", "method", "agg", "ci", "seed", "n_boot"].filter((c) => table.columns.includes(c));
-  const cols = typeColumns(table).filter((c) => !repeated.includes(c.name));
-  const facts = repeated.map((c) => `${c}: ${table.rows[0]?.[table.columns.indexOf(c)] ?? "—"}`);
-  return (
-    <div className={ct.wrap}>
-      <div className={ct.scroll}>
-        <table className={ct.table}>
-          <thead>
-            <tr>
-              {cols.map((c) => (
-                <th key={c.name} scope="col" className={c.type === "number" ? ct.r : undefined}>
-                  {c.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((r, i) => (
-              <tr key={i}>
-                {cols.map((c) => (
-                  <td key={c.name} className={c.type === "number" ? ct.r : undefined}>
-                    {formatCell(r[c.index], c)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {facts.length > 0 && <p className={s.facts}>{facts.join("; ")}</p>}
-    </div>
-  );
-}
-
 function StatsSection({ file, title, view, note }: { file: RunFile; title: string; view: StatsView; note?: string }) {
   return (
     <section className={st.section} aria-label={title}>
@@ -112,12 +63,14 @@ function StatsSummary({ run }: { run: Run }) {
     const file = fileNamed(run.files, x.file);
     return file ? [{ ...x, file }] : [];
   });
-  if (present.length === 0) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
+  const trend = fileNamed(run.files, "trend.csv");
+  if (present.length === 0 && !trend) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
   return (
     <div className={st.page}>
       {present.map((x) => (
         <StatsSection key={x.file.path} {...x} />
       ))}
+      {trend && <TrendSection tests={trend} means={fileNamed(run.files, "trend_means.csv")} />}
     </div>
   );
 }
@@ -226,5 +179,7 @@ function FigureSummary({ run }: { run: Run }) {
 export function CommandSummary({ run, tool }: { run: Run; tool: CommandId }) {
   if (tool === "stats") return <StatsSummary run={run} />;
   if (tool === "power") return <PowerSummary run={run} />;
+  if (tool === "agreement") return <AgreementSummary run={run} />;
+  if (tool === "validate") return <ValidateSummary run={run} />;
   return <FigureSummary run={run} />;
 }

@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from ..colors import OKABE
 from ..manifest import resolve_paths
 from .catalog import Analysis, catalog
-from .commands import COMMAND_KINDS, Command, commands, variant_problem
+from .commands import COMMAND_KINDS, SECOND_INPUTS, Command, commands, variant_problem
 from .jobs import FINAL, MANIFEST_KINDS, Job, Kind, option_args
 from .security import confine
 
@@ -155,14 +155,29 @@ def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
     source = confine(body.input_file, request.app.state.settings.readable)
     if not source.exists():
         raise HTTPException(404, f"{source} does not exist")
+    params = {**body.params, **_second_inputs(request, body)}
     problem = variant_problem(body.kind, body.variant)
     try:
         if problem:
             raise ValueError(problem)
-        option_args(body.kind, body.params)
+        option_args(body.kind, params)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    return {"input": str(source), "variant": body.variant, "params": body.params}
+    return {"input": str(source), "variant": body.variant, "params": params}
+
+
+def _second_inputs(request: Request, body: JobIn) -> dict[str, str]:
+    """A command's second input files (`SECOND_INPUTS`), each confined to the roots."""
+    out = {}
+    for name in SECOND_INPUTS.get(body.kind, ()):
+        value = body.params.get(name)
+        if not isinstance(value, str) or not value:
+            raise HTTPException(400, f"a {body.kind} job needs {name}, a file")
+        path = confine(value, request.app.state.settings.readable)
+        if not path.exists():
+            raise HTTPException(404, f"{path} does not exist")
+        out[name] = str(path)
+    return out
 
 
 @router.post("/jobs", response_model=Job, status_code=201)
@@ -178,7 +193,11 @@ def submit_job(request: Request, body: JobIn) -> Job:
         if loaded is None:
             raise HTTPException(422, {"problems": problems})
         confine_manifest(loaded, s.readable)
-        spec = {"manifest": body.manifest}
+        try:
+            option_args(body.kind, body.params)  # the job options, e.g. --workers
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        spec = {"manifest": body.manifest, "params": body.params}
     else:
         if not body.input_dir:
             raise HTTPException(400, f"a {body.kind} job needs an input folder")

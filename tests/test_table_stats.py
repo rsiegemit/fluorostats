@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fluorostats import stats, table_stats
+from fluorostats import stats, stats_trend, table_stats
 from fluorostats.table_stats import Design
 
 
@@ -258,8 +258,64 @@ def test_bootstrap_mean_of_a_group_without_values_is_nan():
     assert row["n"] == 0 and np.isnan(row["mean"]) and np.isnan(row["ci_low"])
 
 
+def test_trend_equals_the_library_in_order_with_bh_per_test():
+    df = _table()
+    d = _design(df, order=("C", "A", "B"))
+    out = table_stats.trend(d)
+    tab, means = out["trend.csv"], out["trend_means.csv"]
+    assert list(tab["test"]) == [table_stats.SPEARMAN_TREND_TEST] * 2 + [table_stats.JT_TEST] * 2
+    assert set(tab["order"]) == {"C < A < B"}
+    samples = [df.loc[df.group == g, "m1"].to_numpy() for g in ("C", "A", "B")]
+    rho = stats_trend.spearman_trend(samples)
+    jt = stats_trend.jonckheere_terpstra(samples)
+    m1 = tab[tab.metric == "m1"].set_index("test")
+    assert m1.loc[table_stats.SPEARMAN_TREND_TEST, "statistic"] == rho["rho"]
+    assert np.isnan(m1.loc[table_stats.SPEARMAN_TREND_TEST, "z"])
+    assert (
+        m1.loc[table_stats.JT_TEST, ["statistic", "z", "p"]] == [jt["J"], jt["z"], jt["p"]]
+    ).all()
+    assert m1.loc[table_stats.JT_TEST, "n"] == 24 and m1.loc[table_stats.JT_TEST, "n_groups"] == 3
+    jt_rows = tab[tab.test == table_stats.JT_TEST]
+    assert list(jt_rows.q) == pytest.approx(list(stats.bh_fdr(jt_rows.p)))
+    assert set(tab.correction) == {"Benjamini-Hochberg FDR across 2 metrics"}
+    c = means[(means.metric == "m1") & (means.group == "C")].iloc[0]
+    assert (c.position, c.n) == (1, 8)
+    assert c["mean"] == pytest.approx(samples[0].mean())
+    assert c["sem"] == pytest.approx(samples[0].std(ddof=1) / np.sqrt(8))
+
+
+def test_trend_of_a_group_without_values():
+    df = _table()
+    df.loc[df.group != "A", "m2"] = np.nan
+    out = table_stats.trend(_design(df, order=("A", "B")))
+    row = out["trend.csv"].query("metric == 'm2'").iloc[0]
+    assert np.isnan(row.p) and "fewer than 2 conditions" in row.reason
+    b = out["trend_means.csv"].query("metric == 'm2' and group == 'B'").iloc[0]
+    assert b.n == 0 and np.isnan(b["mean"]) and np.isnan(b["sem"])
+
+
+@pytest.mark.parametrize(
+    "order, analyses, message",
+    [
+        (None, ["trend"], "--analysis trend needs --order"),
+        ("A,B", ["pairs"], "--order is used only by --analysis trend"),
+        ("A,Z", ["trend"], "--order Z: no such group"),
+        ("A,A", ["trend"], "names a group twice"),
+        ("A", ["trend"], "at least 2 groups"),
+    ],
+)
+def test_resolve_order_refusals(order, analyses, message):
+    with pytest.raises(ValueError, match=message):
+        table_stats.resolve_order(order, analyses, ["A", "B", "C"])
+
+
+def test_resolve_order():
+    assert table_stats.resolve_order(" C, A ,", ["trend"], ["A", "B", "C"]) == ["C", "A"]
+    assert table_stats.resolve_order(None, ["pairs"], ["A", "B"]) == []
+
+
 def test_every_analysis_writes_the_files_it_registers():
-    d = _design(strata=("day",), factor="day", n_boot=20)
+    d = _design(strata=("day",), factor="day", n_boot=20, order=("A", "B"))
     for func, files in table_stats.ANALYSES.values():
         assert tuple(func(d)) == files
 

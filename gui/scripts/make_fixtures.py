@@ -17,6 +17,12 @@ and a per-sample results table for the table commands (statistics, figures)::
 
     tables/samples.csv: group (Control, Treated), sample, area_fraction, n_components
 
+and, for agreement, trend and segmentation scores, counts by two methods over a
+time course and a label image with its ground truth::
+
+    tables/counts.csv: day (d1, d3, d7), sample, auto_count, manual_count
+    labels/{pred,truth}.tif
+
 and a two-condition Live/Dead folder, two-channel stacks (live 0, dead 1) whose
 dead cells grow with depth and with the culture day::
 
@@ -89,6 +95,30 @@ def make_table(root: Path) -> dict[str, str]:
     return {"tables/samples": str(table)}
 
 
+def make_methods(root: Path) -> dict[str, str]:
+    """Counts by two methods over a time course (day 1 < 3 < 7, rising), and a label
+    image scored against its ground truth: one object matched, one missed."""
+    rng = np.random.default_rng(3)
+    rows = ["day,sample,auto_count,manual_count"]
+    for d, day in enumerate(("d1", "d3", "d7")):
+        for i in range(5):
+            truth = 20 + 15 * d + rng.normal(0, 3)
+            auto, manual = truth + rng.normal(1, 1.5), truth + rng.normal(0, 1.5)
+            rows.append(f"{day},{day}_{i + 1},{auto:.1f},{manual:.1f}")
+    table = root / "tables" / "counts.csv"
+    table.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    folder = root / "labels"
+    folder.mkdir()
+    truth_labels = np.zeros((64, 64), np.uint16)
+    truth_labels[8:24, 8:24] = 1
+    truth_labels[36:56, 36:56] = 2
+    pred = truth_labels.copy()
+    pred[36:56, 36:56] = 0
+    tifffile.imwrite(folder / "truth.tif", truth_labels)
+    tifffile.imwrite(folder / "pred.tif", pred)
+    return {"tables/counts": str(table), "labels/pred": str(folder / "pred.tif")}
+
+
 LIVEDEAD = {"Day1": 0.15, "Day5": 0.5}  # share of cells that are dead, at the bottom slice
 
 
@@ -138,7 +168,9 @@ def ellipses(seed: int, ratio: float, direction: float | None) -> np.ndarray:
     y, x = np.indices(img.shape)
     for k in range(16):
         cy, cx = 20 + 40 * (k // 4), 20 + 40 * (k % 4)
-        angle = np.radians((direction if direction is not None else rng.uniform(0, 180)) + rng.normal(0, 8))
+        angle = np.radians(
+            (direction if direction is not None else rng.uniform(0, 180)) + rng.normal(0, 8)
+        )
         u = (x - cx) * np.cos(angle) + (y - cy) * np.sin(angle)
         v = -(x - cx) * np.sin(angle) + (y - cy) * np.cos(angle)
         b = 3.5 + rng.uniform(0, 1.5)
@@ -156,7 +188,9 @@ def make_cells2d(root: Path) -> dict[str, str]:
         for j in range(3):
             path = folder / f"{condition.lower()}{j + 1}.tif"
             img = ellipses(60 + 10 * i + j, ratio, direction)
-            tifffile.imwrite(path, img, resolution=(1 / XY_UM, 1 / XY_UM), metadata={"unit": "um"}, imagej=True)
+            tifffile.imwrite(
+                path, img, resolution=(1 / XY_UM, 1 / XY_UM), metadata={"unit": "um"}, imagej=True
+            )
             paths[f"cells2d/{condition}/{path.stem}"] = str(path)
     return paths
 
@@ -165,7 +199,8 @@ def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
-    parts = (make_tree, make_experiment, make_quant, make_table, make_livedead, make_cells2d)
+    parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
+    parts += (make_cells2d,)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 
