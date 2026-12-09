@@ -100,7 +100,7 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
     now (`report.mark_output_dir`), not only when it already exists.
 
     Only names this tool writes are touched (``per_file.csv``, ``per_condition.csv``,
-    ``failures.csv``,
+    ``failures.csv``, ``objects.csv``,
     any reported metric's ``_bar``/``_box`` PNG, the summary panel, ``pvalues.csv``,
     ``*_overlay.png`` under ``overlays/``, ``run_config.json``), so an earlier run's
     results never sit next to this run's and nothing else in the folder is removed.
@@ -115,6 +115,7 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
         output_path / "per_file.csv",
         output_path / "per_condition.csv",
         output_path / "failures.csv",
+        output_path / "objects.csv",
         plot_dir / "summary_panel.png",
         plot_dir / "pvalues.csv",
         output_path / "run_config.json",

@@ -173,6 +173,14 @@ Your browser opens on the interface. In it you can:
 - read the results: tables, figures and a record of the parameters and version for the
   methods section
 
+The settings are the command-line options and manifest fields, with the same defaults,
+with one exception: a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
+full depth unless you type other ranges (for example `0-100, 0-384, full`). Live/Dead
+runs also take the counting method and, under "More settings", the threshold
+sensitivity and speck removal of the manifest's `seg` block. The 3D and 2D analyses can
+count objects such as nuclei (`--count-objects`, `--split-min-distance-um`); the Results
+then chart their number, density and typical diameter.
+
 The interface does not have its own analysis code. Previews call the same library
 functions as the command-line tool, and runs use the same command-line drivers, so
 results match the CLI exactly and every run writes the same `run_config.json`.
@@ -222,6 +230,10 @@ fluorostats formats   # check availability on the current system
 | `.nd2` | Nikon NIS-Elements | `pip install nd2` (extra `nikon`) |
 | `.lif` | Leica LAS X | `pip install readlif` (extra `leica`) |
 | `*_CHF*.ome.tif` folder + `.gci` | Keyence BZ-X (per-slice z-stack export) | included |
+
+`quant2d` reads every format above except Keyence folders: a vendor file
+(`.oib`, `.oif`, `.czi`, `.nd2`, `.lif`) must hold a single z plane, and a z-stack is
+reported as a failed file (measure stacks with `quant3d`).
 
 Keyence BZ-X exports a z-stack as one OME-TIFF per slice (all channels inside each file) plus an `Image .gci` metadata archive. Load the whole stack — pixel size, z-step, and channel names read from the `.gci` — in one call:
 
@@ -633,6 +645,8 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 | `--no-skeleton` | off | Skip skeleton analysis (faster); skeleton columns are left blank (cannot be combined with `--prune`) |
 | `--prune/--no-prune` | off | Prune skeleton spurs shorter than `--min-branch-length` |
 | `--min-branch-length` | `5.0` | Spur-pruning length in µm (with `--prune`) |
+| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
+| `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
@@ -644,7 +658,7 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--input` | required | Folder containing image files |
+| `--input` | required | Folder containing 2D images (single-plane vendor files included; z-stacks are refused) |
 | `--output` | required | Output folder for results |
 | `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` |
 | `--channel` | auto | Force channel by index or name |
@@ -654,6 +668,8 @@ modality_panel(df, metrics=["volume_fraction", "length_density_um_per_mm3"],
 | `--sigma` | `1.0` | Gaussian blur sigma |
 | `--bg-radius` | `15` | Background subtraction radius (0 = off) |
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
+| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
+| `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |

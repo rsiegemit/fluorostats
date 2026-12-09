@@ -25,6 +25,34 @@ _overwrite_option = click.option(
     help="Replace files in the output folder that another tool or the user wrote "
     "(default: refuse; an earlier run of the same command is always replaced)",
 )
+# The manifest commands' --output, and the options quant2d and quant3d share.
+_manifest_output_option = click.option(
+    "--output",
+    "output_dir",
+    default=None,
+    type=click.Path(),
+    help="Output folder; default: the manifest's output_dir",
+)
+_quant_output_option = click.option(
+    "--output",
+    "output_dir",
+    required=True,
+    type=click.Path(),
+    help="Output folder for results (not inside --input)",
+)
+_condition_option = click.option(
+    "--condition-from",
+    "condition_from",
+    type=click.Choice(list(CONDITION_FROM)),
+    default="parent",
+    show_default=True,
+    help="How to assign condition labels",
+)
+_channel_option = click.option(
+    "--channel",
+    default=None,
+    help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
+)
 
 # The manifest commands' --output (the quant commands require theirs).
 _manifest_output_option = click.option(
@@ -197,26 +225,9 @@ def _run_driver(run, manifest: str, *args) -> Path:
     type=click.Path(exists=True),
     help="Folder with .oib/.oif/.tif volumes",
 )
-@click.option(
-    "--output",
-    "output_dir",
-    required=True,
-    type=click.Path(),
-    help="Output folder for results (not inside --input)",
-)
-@click.option(
-    "--condition-from",
-    "condition_from",
-    type=click.Choice(list(CONDITION_FROM)),
-    default="parent",
-    show_default=True,
-    help="How to assign condition labels",
-)
-@click.option(
-    "--channel",
-    default=None,
-    help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
-)
+@_quant_output_option
+@_condition_option
+@_channel_option
 @click.option(
     "--threshold",
     type=click.Choice(segment.METHODS),
@@ -281,6 +292,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
     show_default=True,
     help="Minimum branch length in µm for spur pruning when --prune is set (CAN AFFECT RESULTS)",
 )
+@cli_measure.object_options
 @_overwrite_option
 @cli_measure.workers_option
 def quant3d(
@@ -299,6 +311,8 @@ def quant3d(
     no_skeleton,
     prune,
     min_branch_length,
+    count_objects,
+    split_min_distance_um,
     overwrite,
     workers,
 ):
@@ -335,6 +349,8 @@ def quant3d(
         no_skeleton=no_skeleton,
         prune=prune,
         min_branch_length=min_branch_length,
+        count_objects=count_objects or split_min_distance_um > 0,
+        split_min_distance_um=split_min_distance_um,
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
@@ -366,28 +382,11 @@ def quant3d(
     "input_dir",
     required=True,
     type=click.Path(exists=True),
-    help="Folder with .png/.tif images",
+    help="Folder with 2D images (.png/.tif, or single-plane .oib/.czi/.nd2/.lif; z-stacks are refused)",
 )
-@click.option(
-    "--output",
-    "output_dir",
-    required=True,
-    type=click.Path(),
-    help="Output folder for results (not inside --input)",
-)
-@click.option(
-    "--condition-from",
-    "condition_from",
-    type=click.Choice(list(CONDITION_FROM)),
-    default="parent",
-    show_default=True,
-    help="How to assign condition labels",
-)
-@click.option(
-    "--channel",
-    default=None,
-    help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
-)
+@_quant_output_option
+@_condition_option
+@_channel_option
 @click.option(
     "--threshold",
     type=click.Choice(segment.METHODS),
@@ -431,6 +430,7 @@ def quant3d(
 )
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
+@cli_measure.object_options
 @_overwrite_option
 @cli_measure.workers_option
 def quant2d(
@@ -446,6 +446,8 @@ def quant2d(
     auto_crop,
     no_overlays,
     no_plots,
+    count_objects,
+    split_min_distance_um,
     overwrite,
     workers,
 ):
@@ -460,9 +462,7 @@ def quant2d(
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
-            f"(quant2d matches {sorted(iq_io.IMAGE_SUFFIXES)}). "
-            "Vendor volume formats (.oib/.czi/.nd2/.lif) are handled by "
-            "`quant3d`."
+            f"(quant2d matches {sorted(iq_io.IMAGE_SUFFIXES)})."
         )
     workers = parallel.resolve_workers(workers, files)
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
@@ -479,6 +479,8 @@ def quant2d(
         threshold_scale=threshold_scale,
         min_size=min_size,
         auto_crop=auto_crop,
+        count_objects=count_objects or split_min_distance_um > 0,
+        split_min_distance_um=split_min_distance_um,
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
@@ -503,6 +505,8 @@ def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title) 
     df = report.write_per_file_csv(rows, output_path / "per_file.csv", mode=mode)
     summary = report.write_per_condition_csv(df, output_path / "per_condition.csv", mode=mode)
 
+    if any(report.OBJECT_DIAMETERS in r for r in rows):  # --count-objects
+        report.write_objects_csv(rows, output_path / "objects.csv")
     click.echo(f"\nPer-file results: {output_path / 'per_file.csv'}")
     click.echo(f"Per-condition summary: {output_path / 'per_condition.csv'}")
 

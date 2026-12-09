@@ -67,7 +67,7 @@ export interface VolumeData {
   spacing_um: [number, number, number];
 }
 
-export type ParamKind = "number" | "integer" | "choice" | "boolean" | "text" | "channel";
+export type ParamKind = "number" | "integer" | "choice" | "boolean" | "text" | "channel" | "windows";
 
 export interface Param {
   name: string;
