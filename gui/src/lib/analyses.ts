@@ -30,6 +30,11 @@ export interface SummarySpec {
   perObject?: string;
   /** Domains: mean intensity inside structures and in the surrounding gel against depth. */
   partition?: string;
+  /** Quant runs that counted objects: one row per object (objects.csv). */
+  objects?: string;
+  /** Viability with depth_profile: the group mean ± SEM against depth, and every stack's own. */
+  depthProfiles?: string;
+  stackDepthProfiles?: string;
 }
 
 export interface AnalysisUi {
@@ -125,6 +130,7 @@ const folderSummary = (metrics: readonly string[]): SummarySpec => ({
   metrics,
   comparisons: "plots/pvalues.csv",
   failures: "failures.csv",
+  objects: "objects.csv",
 });
 
 export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
@@ -172,6 +178,8 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
       labelColumn: "stack",
       metrics: ["viability_area", "live_cov_frac", "live_density_permm2"],
       comparisons: "contrasts.csv",
+      depthProfiles: "viability_depth_group.csv",
+      stackDepthProfiles: "viability_depth_per_stack.csv",
     },
     readout: ["viability_area", "live_cov_frac", "live_density_permm2"],
     // the per-depth tables are the run's alone; the attenuation correction changes what the preview measures too

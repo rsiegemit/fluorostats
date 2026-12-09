@@ -5,7 +5,7 @@
 import { scaleLinear } from "d3-scale";
 import type { Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
-import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
+import { dashFor, groupOrder, meanSem, type ProfileSeries } from "./summaryModel";
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
 const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
@@ -24,13 +24,14 @@ export interface SizeGroup {
 }
 
 /**
- * Equivalent diameters per condition, as the per-stack medians count them: structures
- * cut by the stack's edge (`truncated`) and extra fields are left out and counted.
- * Every condition of `order` (the manifest's) is kept, one with no structure too.
+ * One value of every structure or object per condition (default: domains' equivalent
+ * diameters), as the per-stack medians count them: those cut by the stack's edge
+ * (`truncated`), in extra fields, or with no value are left out and counted. Every
+ * condition of `order` (the manifest's) is kept, one with none too.
  */
-export function sizeGroups(table: Table, order: readonly string[] = []): SizeGroup[] {
-  const gi = col(table, "group");
-  const di = col(table, "eq_diameter_um");
+export function sizeGroups(table: Table, order: readonly string[] = [], columns = { group: "group", value: "eq_diameter_um" }): SizeGroup[] {
+  const gi = col(table, columns.group);
+  const di = col(table, columns.value);
   const ti = col(table, "truncated");
   if (gi < 0 || di < 0) return [];
   const names = groupOrder([...order, ...table.rows.map((r) => text(r[gi]))], order);
@@ -42,15 +43,19 @@ export function sizeGroups(table: Table, order: readonly string[] = []): SizeGro
   });
 }
 
-/** Shared histogram bin edges for every group, on round numbers, starting at 0; the threshold widens the range to show its line. */
-export function binEdges(groups: readonly SizeGroup[], threshold: number | null, target = 16): number[] {
+/**
+ * Shared histogram bin edges for every group, on round numbers, from `start` (0 for
+ * sizes; 1 for elongation, which is never below it); the threshold widens the range to show its line.
+ */
+export function binEdges(groups: readonly SizeGroup[], threshold: number | null, target = 16, start = 0): number[] {
   const all = groups.flatMap((g) => g.values);
-  const hi = Math.max(threshold ?? 0, ...all);
-  if (!(hi > 0)) return [];
-  const t = scaleLinear().domain([0, hi]).ticks(target);
-  const step = t.length > 1 ? t[1]! - t[0]! : hi;
+  const hi = Math.max(threshold ?? start, ...all);
+  if (!(hi > start)) return [];
+  const t = scaleLinear().domain([start, hi]).ticks(target);
+  const step = t.length > 1 ? t[1]! - t[0]! : hi - start;
+  const first = t[0]! > start ? [t[0]! - step] : [];
   const last = t[t.length - 1]!;
-  return last >= hi ? t : [...t, last + step];
+  return [...first, ...(last >= hi ? t : [...t, last + step])];
 }
 
 /** How many values fall in each bin [edge i, edge i+1); the last bin includes its upper edge. */
@@ -86,11 +91,7 @@ function partitionPoints(table: Table, rows: Scalar[][], column: PartitionColumn
   }
   return [...byDepth.entries()]
     .sort((a, b) => a[0] - b[0])
-    .map(([depth, vs]) => {
-      const mean = vs.reduce((a, v) => a + v, 0) / vs.length;
-      const sd = vs.length > 1 ? Math.sqrt(vs.reduce((a, v) => a + (v - mean) ** 2, 0) / (vs.length - 1)) : null;
-      return { depth, mean, sem: sd === null ? null : sd / Math.sqrt(vs.length) };
-    });
+    .map(([depth, vs]) => ({ depth, ...meanSem(vs) }));
 }
 
 /** The compartments with a value somewhere in the table, each with its line pattern. */

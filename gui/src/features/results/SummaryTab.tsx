@@ -8,7 +8,8 @@ import { FitSection, ProfilesSection } from "./DepthSections";
 import { PartitionSection, SizesSection } from "./DomainsSections";
 import { MetricPicker, useChosenMetrics } from "./MetricPicker";
 import { StripPlot } from "./StripPlot";
-import { ViabilitySection } from "./ViabilitySections";
+import { ObjectsSection, RingsSection } from "./ObjectsSections";
+import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import {
   chartableMetrics,
   fileNamed,
@@ -81,6 +82,9 @@ function SummaryBody({ run, tool, spec, table }: { run: Run; tool: AnalysisId; s
       <SizesSection run={run} spec={spec} order={order} />
       <PartitionSection run={run} spec={spec} order={order} />
       <ViabilitySection table={table} tool={tool} order={order} />
+      <ViabilityDepthSection run={run} spec={spec} order={order} />
+      <ObjectsSection run={run} tool={tool} spec={spec} order={order} />
+      <RingsSection table={table} spec={spec} order={order} />
       <ComparisonSection run={run} spec={spec} metrics={all} nGroups={groups.length} />
     </div>
   );

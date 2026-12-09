@@ -1,4 +1,4 @@
-import { columnMetric, humanise, inProse, metricInfo, metricValue } from "./metrics";
+import { columnMetric, humanise, inProse, metricInfo, metricValue, shellNumber } from "./metrics";
 
 describe("the metric dictionary", () => {
   it("gives one wording per column, wherever it is shown", () => {
@@ -38,6 +38,37 @@ describe("the metric dictionary", () => {
     expect(metricInfo("px_um").bookkeeping).toBe(true);
     expect(columnMetric("window_complete_0_100um").info.bookkeeping).toBe(true);
     expect(metricInfo("viability_area").bookkeeping).toBeUndefined();
+  });
+
+  it("words the quant commands' opt-in measures and per-object columns", () => {
+    // object spacing, with what Clark–Evans R means
+    expect(metricInfo("clark_evans_r", "quant3d")).toMatchObject({ label: "Spacing pattern (Clark–Evans R)", digits: 2 });
+    expect(metricInfo("clark_evans_r").help).toMatch(/below 1 .* cluster.* about 1 is random, above 1 .* evenly spaced/);
+    expect(metricInfo("nn_mean_distance_um")).toMatchObject({ label: "Nearest-neighbour distance", unit: "µm" });
+    // shape: quant2d's elongation is of objects, domains' of structures
+    expect(metricInfo("median_elongation", "quant2d").label).toBe("Object elongation");
+    expect(metricInfo("median_elongation", "domains").help).toContain("structure");
+    // radial and angular, association, texture, intensity morphometry, ring, quant3d densities
+    expect(metricInfo("radial_mean_norm_radius").label).toBe("Distance from the centre");
+    expect(metricInfo("angular_resultant_length").label).toBe("Lopsidedness");
+    expect(metricInfo("assoc_fraction_within_voxel")).toMatchObject({ label: "Objects on the second channel", format: "percent" });
+    expect(metricInfo("mesh_size_um")).toMatchObject({ label: "Mesh size", unit: "µm" });
+    expect(metricInfo("depth_p50_um").label).toBe("Depth of half the signal");
+    expect(metricInfo("ring_wall_coverage_fraction").format).toBe("percent");
+    expect(metricInfo("ring_lumen_present").bookkeeping).toBe(true);
+    expect(metricInfo("fov_volume_mm3").bookkeeping).toBe(true);
+    expect(metricInfo("length_density_um_per_mm3")).toMatchObject({ label: "Network length per mm³", unit: "µm/mm³" });
+    // objects.csv: a circle's diameter in 2D, a sphere's in 3D
+    expect(metricInfo("eq_diameter_um", "quant2d").help).toContain("circle");
+    expect(metricInfo("eq_diameter_um", "quant3d").help).toContain("sphere");
+    expect(metricInfo("elongation").label).toBe("Elongation");
+  });
+
+  it("words every ring of the position around a centre, however many the run wrote", () => {
+    expect(shellNumber("radial_fraction_shell_3")).toBe(3);
+    expect(shellNumber("radial_fraction_shell_x")).toBeNull();
+    expect(metricInfo("radial_fraction_shell_1")).toMatchObject({ label: "Objects in ring 1", format: "percent" });
+    expect(columnMetric("radial_fraction_shell_12", "quant2d").info.label).toBe("Objects in ring 12");
   });
 
   it("puts labels inside a sentence, keeping acronyms", () => {

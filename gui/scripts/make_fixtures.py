@@ -16,6 +16,11 @@ and a three-condition folder for the folder analyses, one file of it not an imag
 and a per-sample results table for the table commands (statistics, figures)::
 
     tables/samples.csv: group (Control, Treated), sample, area_fraction, n_components
+
+and a two-condition Live/Dead folder, two-channel stacks (live 0, dead 1) whose
+dead cells grow with depth and with the culture day::
+
+    livedead/{Day1,Day5}/{d1,d5}_{1,2}.tif
 """
 
 from __future__ import annotations
@@ -27,7 +32,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tests"))
 
 import numpy as np  # noqa: E402
-from gui_data import SHAPE, droplets, make_tree, write_stack  # noqa: E402
+import tifffile  # noqa: E402
+from gui_data import SHAPE, XY_UM, Z_UM, droplets, make_tree, write_stack  # noqa: E402
 
 EXPERIMENT = {"Control": ("c1", "c2"), "Treated": ("t1", "t2")}
 
@@ -78,11 +84,50 @@ def make_table(root: Path) -> dict[str, str]:
     return {"tables/samples": str(table)}
 
 
+LIVEDEAD = {"Day1": 0.15, "Day5": 0.5}  # share of cells that are dead, at the bottom slice
+
+
+def cells(seed: int, dead_share: float) -> np.ndarray:
+    """(Z, 2, Y, X): round cells on a dim background, live in channel 0 and dead in 1;
+    deeper cells are more often dead (up to ``dead_share`` at the last slice)."""
+    rng = np.random.default_rng(seed)
+    nz, ny, nx = SHAPE
+    vol = rng.normal(20.0, 2.0, (nz, 2, ny, nx)).clip(0)
+    y, x = np.indices((ny, nx))
+    for _ in range(60):
+        cz, cy, cx = rng.integers(1, nz - 1), rng.integers(6, ny - 6), rng.integers(6, nx - 6)
+        dead = rng.random() < dead_share * cz / (nz - 1)
+        disc = (y - cy) ** 2 + (x - cx) ** 2 <= 9
+        for z in range(cz - 1, cz + 2):
+            vol[z, int(dead)][disc] = 400.0
+    return vol.astype(np.float32)
+
+
+def make_livedead(root: Path) -> dict[str, str]:
+    """Two culture days, two two-channel stacks each."""
+    paths: dict[str, str] = {}
+    for i, (day, share) in enumerate(LIVEDEAD.items()):
+        folder = root / "livedead" / day
+        folder.mkdir(parents=True)
+        for j in range(2):
+            path = folder / f"d{day.removeprefix('Day')}_{j + 1}.tif"
+            tifffile.imwrite(
+                path,
+                cells(40 + 10 * i + j, share),
+                imagej=True,
+                resolution=(1 / XY_UM, 1 / XY_UM),
+                metadata={"spacing": Z_UM, "unit": "um", "axes": "ZCYX"},
+            )
+            paths[f"livedead/{day}/{path.stem}"] = str(path)
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
-    return {**make_tree(dest), **make_experiment(dest), **make_quant(dest), **make_table(dest)}
+    parts = (make_tree, make_experiment, make_quant, make_table, make_livedead)
+    return {k: v for make in parts for k, v in make(dest).items()}
 
 
 if __name__ == "__main__":

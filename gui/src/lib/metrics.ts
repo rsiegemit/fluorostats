@@ -25,6 +25,89 @@ export interface MetricInfo {
 const count = (label: string, help: string): MetricInfo => ({ label, format: "number", digits: 0, help });
 const record = (label: string, help: string, unit?: string): MetricInfo => ({ label, unit, format: "number", help, bookkeeping: true });
 const share = (label: string, help: string): MetricInfo => ({ label, format: "percent", help });
+const num = (label: string, help: string, unit?: string, digits?: number): MetricInfo => ({ label, unit, format: "number", help, digits });
+const ratio = (label: string, help: string): MetricInfo => num(label, help, undefined, 2);
+
+// The quant commands' opt-in per-file columns (report.OPTIONAL_METRICS, quant3d
+// --densities) and objects.csv's per-object columns.
+const QUANT_OPTIONAL: Record<string, MetricInfo> = {
+  // Measure object shape (2D)
+  "quant2d:median_elongation": ratio("Object elongation", "Median ratio of each object's longest to shortest axis: 1 is round, higher is stretched."),
+  median_solidity: ratio(
+    "Object solidity",
+    "Median share of its outline each object fills (its area over that of a band stretched round it): 1 is smooth-edged, lower is ragged or notched.",
+  ),
+  median_major_axis_um: num("Object long axis", "Median length of the objects' longest axis.", "µm"),
+  median_minor_axis_um: num("Object short axis", "Median length of the objects' shortest axis.", "µm"),
+  object_orientation_order: ratio("Object alignment", "How much the objects point the same way: 0 is every direction, 1 all parallel."),
+  object_mean_orientation_deg: num("Main object direction", "The direction the objects' long axes point on average, from 0 to 180 degrees.", "°", 0),
+  // Measure object spacing
+  nn_mean_distance_um: num("Nearest-neighbour distance", "Mean centre-to-centre distance from each object to the closest other object.", "µm"),
+  nn_median_distance_um: num("Nearest-neighbour distance (median)", "Median centre-to-centre distance from each object to the closest other object.", "µm"),
+  clark_evans_r: ratio(
+    "Spacing pattern (Clark–Evans R)",
+    "Nearest-neighbour distance divided by what randomly placed objects would give: below 1 the objects cluster together, about 1 is random, above 1 they are evenly spaced.",
+  ),
+  // Position around a centre
+  radial_mean_norm_radius: ratio("Distance from the centre", "Mean distance of the objects from the centre, as a share of the farthest object's: 0 is at the centre, 1 at the edge."),
+  radial_r_max_um: num("Farthest object from the centre", "Distance from the centre to the farthest object: the radius the positions are measured against.", "µm"),
+  angular_gini: ratio("Unevenness around the centre", "How unevenly the objects are spread by direction round the centre: 0 is evenly all round, towards 1 bunched in one arc."),
+  angular_resultant_length: ratio("Lopsidedness", "How much the objects lean to one side of the centre: 0 is balanced, 1 all in one direction."),
+  angular_dominant_deg: num("Direction objects lean", "The direction, seen from the centre, the objects lean towards, from 0 to 360 degrees; it means little when lopsidedness is low.", "°", 0),
+  // Distance to a second channel
+  assoc_median_distance_um: num("Distance to the second channel", "Median distance from each object's centre to the nearest signal of the second channel.", "µm"),
+  assoc_mean_distance_um: num("Distance to the second channel (mean)", "Mean distance from each object's centre to the nearest signal of the second channel.", "µm"),
+  assoc_fraction_within_voxel: share("Objects on the second channel", "Share of the objects whose centre lies on, or within one voxel of, the second channel's signal."),
+  // Measure network texture
+  texture_coherence: ratio("Signal alignment", "How much the signal runs in one direction: 0 is no preferred direction, 1 fully aligned."),
+  texture_orientation_deg: num("Main signal direction", "The direction the signal mostly runs, from 0 to 180 degrees.", "°", 0),
+  mesh_size_um: num("Mesh size", "Typical gap between strands of the network: twice the mean distance from a point in a gap to the nearest strand.", "µm"),
+  // Signal spread without a threshold (3D)
+  lateral_intensity_gini: ratio(
+    "Signal unevenness across the field",
+    "How unevenly the signal is spread over an 8 × 8 grid of tiles, without a threshold: 0 is even, towards 1 concentrated in a few tiles.",
+  ),
+  lateral_intensity_cv: ratio("Signal variation across the field", "Tile-to-tile coefficient of variation (CV) of the signal over an 8 × 8 grid, without a threshold: 0 is even."),
+  depth_span_um: num("Depth with signal", "Depth range in which a slice's mean signal is at least 10 % of the brightest slice's.", "µm"),
+  depth_centroid_um: num("Signal centre depth", "Average depth of the signal below the first slice, each slice weighted by its signal.", "µm"),
+  depth_p25_um: num("Depth of the first quarter of signal", "Depth below the first slice above which a quarter of the signal lies.", "µm"),
+  depth_p50_um: num("Depth of half the signal", "Depth below the first slice above which half of the signal lies.", "µm"),
+  depth_p75_um: num("Depth of three quarters of signal", "Depth below the first slice above which three quarters of the signal lie.", "µm"),
+  // Tube cross-sections (2D)
+  ring_outer_area_um2: num("Tube area", "Area inside the tube's outer edge, wall and lumen together.", "µm²"),
+  ring_lumen_area_um2: num("Lumen area", "Area of the open space inside the tube.", "µm²"),
+  ring_wall_area_um2: num("Wall area", "Area of wall material.", "µm²"),
+  ring_wall_coverage_fraction: share("Wall filled", "Share of the band between the lumen and the outer edge that wall material fills."),
+  ring_outer_diameter_um: num("Outer diameter", "Diameter of a circle with the tube's outer area.", "µm"),
+  ring_inner_diameter_um: num("Lumen diameter", "Diameter of a circle with the lumen's area.", "µm"),
+  ring_wall_thickness_mean_um: num("Wall thickness", "Mean local thickness of the wall.", "µm"),
+  ring_wall_thickness_cv: ratio("Wall thickness variation", "Coefficient of variation (CV) of the wall's local thickness: 0 is even all round, higher is uneven."),
+  ring_lumen_circularity: ratio("Lumen roundness", "4π × area ÷ perimeter² of the lumen: 1 is a perfect circle."),
+  ring_concentricity: ratio("Lumen centring", "How well the lumen is centred in the tube: 1 is exactly centred, lower is off-centre."),
+  ring_lumen_present: record("Lumen found", "1 when a lumen was found in the cross-section, 0 when not."),
+  // Densities per mm³ (3D)
+  fov_volume_mm3: record("Imaged volume", "Volume of the imaged field; the densities are per this volume.", "mm³"),
+  length_density_um_per_mm3: num("Network length per mm³", "Skeleton length per cubic millimetre of imaged volume, comparable across zoom levels.", "µm/mm³"),
+  junction_density_per_mm3: num("Junctions per mm³", "Branch points per cubic millimetre of imaged volume, comparable across zoom levels."),
+  branch_density_per_mm3: num("Branches per mm³", "Skeleton branches per cubic millimetre of imaged volume, comparable across zoom levels."),
+  // one row per object (objects.csv)
+  "quant3d:eq_diameter_um": num("Diameter", "Diameter of a sphere with the object's volume.", "µm"),
+  "quant2d:eq_diameter_um": num("Diameter", "Diameter of a circle with the object's area.", "µm"),
+  elongation: ratio("Elongation", "Ratio of the longest to the shortest axis: 1 is round, higher is stretched."),
+  solidity: ratio("Solidity", "Share of its outline the object fills: 1 is smooth-edged, lower is ragged or notched."),
+  orientation_deg: num("Direction", "The direction of the object's long axis, from 0 to 180 degrees.", "°", 0),
+  major_axis_um: num("Long axis", "Length of the object's longest axis.", "µm"),
+  minor_axis_um: num("Short axis", "Length of the object's shortest axis.", "µm"),
+};
+
+/** The ring a share-per-ring column names (radial_fraction_shell_<k>, 1 = innermost), or null: as many rings as the run wrote. */
+export function shellNumber(column: string): number | null {
+  const m = /^radial_fraction_shell_(\d+)$/.exec(column);
+  return m ? Number(m[1]) : null;
+}
+
+const shellInfo = (k: number): MetricInfo =>
+  share(`Objects in ring ${k}`, `Share of the objects in ring ${k} round the centre; the rings are of equal width, from the centre (ring 1) out to the farthest object.`);
 
 // "<analysis>:<column>" only where an analysis writes a column under a name
 // another analysis uses for something else (domains' volume_fraction).
@@ -170,6 +253,10 @@ const METRICS: Record<string, MetricInfo> = {
     help: "Estimated signal-to-noise of the image; the counting method is picked from this and the crowding.",
   },
   regime_crowding: { label: "Crowding", format: "number", digits: 2, help: "Brightness peaks per connected blob: well above 1 means cells touch and merge into blobs." },
+  // one row per stack and slice (viability_depth_per_stack.csv), and their condition means (viability_depth_group.csv)
+  live_by_z: share("Live coverage", "Share of the slice's area covered by live signal."),
+  dead_by_z: share("Dead coverage", "Share of the slice's area covered by dead signal."),
+  viability_by_z: share("Viability", "Live area as a share of live plus dead area in the slice; blank where a slice has neither."),
   px_um: record("Pixel size", "Width of one pixel.", "µm"),
   n_z: record("Slices", "Number of z slices in the stack."),
   n_xy: record("Image width", "Width of the image in pixels.", "px"),
@@ -218,6 +305,7 @@ const METRICS: Record<string, MetricInfo> = {
     format: "number",
     help: "Median diameter of a circle with each object's area.",
   },
+  ...QUANT_OPTIONAL,
   median_cluster_area_um2: { label: "Median cluster area", unit: "µm²", format: "number", help: "Middle value of the cluster areas." },
   mean_cluster_area_px: { label: "Mean cluster area", unit: "px", format: "number", help: "Average area of one cluster, in pixels." },
   median_cluster_area_px: { label: "Median cluster area", unit: "px", format: "number", help: "Middle value of the cluster areas, in pixels." },
@@ -238,7 +326,8 @@ export function humanise(key: string): string {
 /** A column in words: the analysis's own meaning first, then the shared one, else humanised. */
 export function metricInfo(column: string, analysis?: AnalysisId | null): MetricInfo {
   const known = (analysis && METRICS[`${analysis}:${column}`]) || METRICS[column];
-  return known ?? { label: humanise(column), format: "number", help: "" };
+  const shell = shellNumber(column);
+  return known ?? (shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" });
 }
 
 /** A per-sample column's metric; a per-window column ("auc_absolute_0_100um") is read as its metric and window label. */

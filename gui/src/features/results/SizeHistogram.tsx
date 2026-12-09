@@ -18,6 +18,25 @@ const median = (vs: readonly number[]) => {
 
 const large = (g: SizeGroup, threshold: number | null) => (threshold === null ? null : g.values.filter((v) => v >= threshold).length);
 
+/** What a histogram counts, in words. */
+export interface HistogramWords {
+  /** The chart's name, e.g. "Structure diameters". */
+  title: string;
+  /** What each bar counts, plural ("structures"). */
+  things: string;
+  /** The measure on the axis ("Diameter"). */
+  measure: string;
+  /** Said when there is nothing to draw. */
+  empty: string;
+}
+
+const DOMAIN_WORDS: HistogramWords = {
+  title: "Structure diameters",
+  things: "structures",
+  measure: "Diameter",
+  empty: "No structure lies fully inside a stack, so there are no sizes to show.",
+};
+
 /** One condition's row: its name and counts at the left, its bars on the shared axis. */
 function HistogramRow({ g, i, edges, xs, threshold }: { g: SizeGroup; i: number; edges: number[]; xs: ScaleLinear<number, number>; threshold: number | null }) {
   const counts = binCounts(g.values, edges);
@@ -55,20 +74,31 @@ function HistogramRow({ g, i, edges, xs, threshold }: { g: SizeGroup; i: number;
   );
 }
 
-/** Structure diameters per condition as small-multiple histograms on one axis, the large-structure size marked. */
-export function SizeHistogram({ groups, threshold, unit }: { groups: SizeGroup[]; threshold: number | null; unit: string }) {
+interface SizeHistogramProps {
+  groups: SizeGroup[];
+  /** Marks the large-structure size (domains), or null. */
+  threshold: number | null;
+  unit: string;
+  words?: HistogramWords;
+  /** Where the bins start (0 for sizes, 1 for elongation). */
+  start?: number;
+}
+
+/** One value per structure or object, per condition, as small-multiple histograms on one axis; a large size marked when given. */
+export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, start = 0 }: SizeHistogramProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const w = Math.max(width, 320);
-  const edges = binEdges(groups, threshold);
-  if (edges.length < 2) return <p className={s.noData}>No structure lies fully inside a stack, so there are no sizes to show.</p>;
+  const edges = binEdges(groups, threshold, 16, start);
+  if (edges.length < 2) return <p className={s.noData}>{words.empty}</p>;
   const h = M.top + groups.length * ROW_H + M.bottom;
   const xs = scaleLinear()
-    .domain([0, edges[edges.length - 1]!])
+    .domain([edges[0]!, edges[edges.length - 1]!])
     .range([M.left, w - M.right]);
-  const describe = groups.map((g) => `${g.name}: ${g.values.length} structures, median ${fmtNumber(median(g.values))} ${unit}`).join("; ");
+  const withUnit = (v: number | null) => (unit ? `${fmtNumber(v)} ${unit}` : fmtNumber(v));
+  const describe = groups.map((g) => `${g.name}: ${g.values.length} ${words.things}, median ${withUnit(median(g.values))}`).join("; ");
   return (
     <div ref={ref} className={s.plot}>
-      <svg width={w} height={h} role="img" aria-label={`Structure diameters. ${describe}`}>
+      <svg width={w} height={h} role="img" aria-label={`${words.title}. ${describe}`}>
         {xs.ticks(6).map((t) => (
           <g key={t}>
             <line className={s.grid} x1={xs(t)} x2={xs(t)} y1={M.top} y2={h - M.bottom} />
@@ -89,24 +119,28 @@ export function SizeHistogram({ groups, threshold, unit }: { groups: SizeGroup[]
           </g>
         )}
         <text className={s.axisLabel} x={(M.left + w - M.right) / 2} y={h - 4} textAnchor="middle">
-          Diameter ({unit})
+          {unit ? `${words.measure} (${unit})` : words.measure}
         </text>
       </svg>
-      <SizeTable groups={groups} threshold={threshold} unit={unit} />
+      <SizeTable groups={groups} threshold={threshold} unit={unit} words={words} />
     </div>
   );
 }
 
 /** The counts and medians per condition, for screen readers. */
-function SizeTable({ groups, threshold, unit }: { groups: SizeGroup[]; threshold: number | null; unit: string }) {
+function SizeTable({ groups, threshold, unit, words }: { groups: SizeGroup[]; threshold: number | null; unit: string; words: HistogramWords }) {
+  const things = words.things.charAt(0).toUpperCase() + words.things.slice(1);
   return (
     <table className="visually-hidden">
-      <caption>Structure diameters per condition</caption>
+      <caption>{words.title} per condition</caption>
       <thead>
         <tr>
           <th>Condition</th>
-          <th>Structures</th>
-          <th>Median diameter ({unit})</th>
+          <th>{things}</th>
+          <th>
+            Median {words.measure.toLowerCase()}
+            {unit ? ` (${unit})` : ""}
+          </th>
           {threshold !== null && <th>Large (≥ {fmtNumber(threshold)} {unit})</th>}
         </tr>
       </thead>
