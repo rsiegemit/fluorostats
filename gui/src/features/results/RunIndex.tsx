@@ -15,6 +15,7 @@ import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import { conditionOrder, stackPaths } from "./board/runFacts";
+import { fileLabel } from "./columnNames";
 import s from "./RunView.module.css";
 
 /** Cancel a job, keeping the jobs list current with the server's answer. */
@@ -97,8 +98,8 @@ export function ExportMenu({ run, path }: { run: Run | null; path: string }) {
       {open && (
         <ExportPanel panel={panel} anchor={anchor} onClose={() => setOpen(false)}>
           {files.map((f) => (
-            <a key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} download={f.name}>
-              {f.name}
+            <a key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} download={f.name} title={f.name}>
+              {fileLabel(f.name)}
             </a>
           ))}
           <button type="button" role="menuitem" className={s.menuItem} onClick={() => void copy(path)}>

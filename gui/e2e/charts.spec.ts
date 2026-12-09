@@ -51,7 +51,7 @@ test.describe("a 2D run that measured every object's shape", () => {
 
   test("charts any table from the Tables tab, the kind of chart following the data", async ({ page }) => {
     await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Tables/ }).click();
-    await page.getByRole("navigation", { name: "Tables" }).getByRole("button", { name: /^objects\.csv/ }).click();
+    await page.getByRole("navigation", { name: "Tables" }).getByRole("button", { name: /^Per object \(CSV\)/ }).click();
     await page.getByRole("button", { name: "Chart this table" }).click();
     const chart = page.getByRole("region", { name: "Chart of objects.csv" });
     // a per-object table opens as every object's diameter per condition
@@ -78,7 +78,7 @@ test.describe("a statistics run", () => {
     const pairs = summary(page).getByRole("region", { name: "Every pair of groups" });
     // Treated always covers more than Control: δ = −1, large
     await expect(pairs.getByRole("img", { name: /^Cliff's δ per measure\. Area fraction: δ -1, Treated tends higher \(large\); q / })).toBeVisible();
-    await expect(pairs.getByRole("list", { name: "Key" })).toContainText("significant (q < 0.05)");
+    await expect(pairs.getByRole("list", { name: "Key" })).toContainText("q < 0.05");
     await pairs.getByRole("button", { name: "Show data" }).click();
     await expect(pairs.locator("figure").getByRole("table")).toContainText("large");
     await expect(pairs.getByRole("table").last()).toContainText("Treated tends higher (large)");

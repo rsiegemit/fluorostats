@@ -7,7 +7,8 @@ import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { fmtBytes } from "@/lib/format";
 import { TableActions } from "@/features/commands/TableActions";
-import { commandTarget, formatCell, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
+import { commandTarget, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
+import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { fileNamed, summarySpec } from "./summaryModel";
 import s from "./TablesTab.module.css";
@@ -31,8 +32,9 @@ export function TablesTab({ files, tool = null }: { files: RunFile[]; tool?: Ana
             className={clsx(s.file, f.path === file.path && s.fileOn)}
             aria-current={f.path === file.path ? "true" : undefined}
             onClick={() => setChosen(f.path)}
+            title={f.name}
           >
-            <span className={s.fileName}>{f.name}</span>
+            <span className={s.fileName}>{fileLabel(f.name)}</span>
             <span className={s.fileSize}>{fmtBytes(f.size)}</span>
           </button>
         ))}
@@ -45,16 +47,18 @@ export function TablesTab({ files, tool = null }: { files: RunFile[]; tool?: Ana
 function DataTable({ file, tool, perSample }: { file: RunFile; tool: AnalysisId | null; perSample: string | null }) {
   const table = useTable(file.path);
   const [sort, setSort] = useState<Sort | null>(null);
-  const [hidden, setHidden] = useState<Set<number>>(new Set());
+  // until the user chooses, columns with no value at all start hidden
+  const [chosenHidden, setHidden] = useState<Set<number> | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [charting, setCharting] = useState(false);
   const columns = useMemo(() => (table.data ? typeColumns(table.data) : []), [table.data]);
   const rows = useMemo(() => (table.data ? sortRows(table.data.rows, sort) : []), [table.data, sort]);
+  const hidden = useMemo(() => chosenHidden ?? emptyColumns(columns, table.data?.rows ?? []), [chosenHidden, columns, table.data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
 
   return (
     <div className={s.main}>
-      <TableToolbar file={file} perSample={perSample} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
+      <TableToolbar file={file} tool={tool} perSample={perSample} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
       {charting && table.data && (
         <div className={s.chart} role="region" aria-label={`Chart of ${file.name}`}>
           <TableChart table={table.data} tool={tool} />
@@ -82,6 +86,7 @@ function DataTable({ file, tool, perSample }: { file: RunFile; tool: AnalysisId 
       ) : (
         <TableGrid
           file={file}
+          tool={tool}
           visible={visible}
           rows={rows}
           shown={shown}
@@ -96,6 +101,7 @@ function DataTable({ file, tool, perSample }: { file: RunFile; tool: AnalysisId 
 
 interface ToolbarProps {
   file: RunFile;
+  tool: AnalysisId | null;
   /** The run's per-sample table: what the commands run on when the open table is not one to compare. */
   perSample: string | null;
   data: Table | undefined;
@@ -107,12 +113,14 @@ interface ToolbarProps {
 }
 
 /** The file name and shape, the chart switch, the column picker and the download link. */
-function TableToolbar({ file, perSample, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
+function TableToolbar({ file, tool, perSample, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
   const target = data ? commandTarget(file, data, perSample) : null;
   return (
     <div className={s.toolbar}>
       <div className={s.what}>
-        <span className={s.name}>{file.name}</span>
+        <span className={s.name} title={file.name}>
+          {fileLabel(file.name)}
+        </span>
         {data && (
           <span className={s.dims}>
             {data.rows.length.toLocaleString("en-US")} rows, {columns.length} columns
@@ -125,7 +133,7 @@ function TableToolbar({ file, perSample, data, columns, hidden, onHide, charting
           {charting ? "Hide chart" : "Chart this table"}
         </Button>
       )}
-      {data && <ColumnPicker columns={columns} hidden={hidden} onChange={onHide} />}
+      {data && <ColumnPicker columns={columns.map((c) => ({ ...c, label: columnLabel(c.name, tool) }))} hidden={hidden} onChange={onHide} />}
       <a className={s.download} href={api.rawUrl(file.path, true)} download={file.name}>
         <Download size={14} strokeWidth={1.75} aria-hidden="true" />
         Download CSV
@@ -135,6 +143,7 @@ function TableToolbar({ file, perSample, data, columns, hidden, onHide, charting
 }
 
 interface GridProps {
+  tool: AnalysisId | null;
   file: RunFile;
   visible: Column[];
   rows: Scalar[][];
@@ -145,16 +154,16 @@ interface GridProps {
 }
 
 /** The sortable table of the first `shown` rows, with a button for more. */
-function TableGrid({ file, visible, rows, shown, sort, onSort, onShowMore }: GridProps) {
+function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore }: GridProps) {
   return (
     <div className={s.scroll} tabIndex={0} aria-label={`${file.name} table`}>
       <table className={s.table}>
-        <TableHead visible={visible} sort={sort} onSort={onSort} />
+        <TableHead visible={visible} tool={tool} sort={sort} onSort={onSort} />
         <tbody>
           {rows.slice(0, shown).map((row, i) => (
             <tr key={i}>
               {visible.map((c) => {
-                const text = formatCell(row[c.index], c);
+                const text = cellText(row[c.index], c, tool);
                 return (
                   <td key={c.index} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text)}>
                     {text}
@@ -177,7 +186,7 @@ function TableGrid({ file, visible, rows, shown, sort, onSort, onShowMore }: Gri
   );
 }
 
-function TableHead({ visible, sort, onSort }: { visible: Column[]; sort: Sort | null; onSort: (sort: Sort | null) => void }) {
+function TableHead({ visible, tool, sort, onSort }: { visible: Column[]; tool: AnalysisId | null; sort: Sort | null; onSort: (sort: Sort | null) => void }) {
   return (
     <thead>
       <tr>
@@ -190,8 +199,8 @@ function TableHead({ visible, sort, onSort }: { visible: Column[]; sort: Sort | 
               className={clsx(c.type === "number" && s.num)}
               aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
             >
-              <button type="button" className={s.sortButton} onClick={() => onSort(nextSort(sort, c.index))}>
-                <span>{c.name}</span>
+              <button type="button" className={s.sortButton} title={c.name} onClick={() => onSort(nextSort(sort, c.index))}>
+                <span>{columnLabel(c.name, tool)}</span>
                 {on &&
                   (sort!.dir === "asc" ? (
                     <ArrowUp size={12} strokeWidth={2} aria-hidden="true" />
@@ -211,7 +220,7 @@ function TableHead({ visible, sort, onSort }: { visible: Column[]; sort: Sort | 
 const titleOf = (v: unknown, text: string) => (typeof v === "number" && String(v) !== text ? String(v) : undefined);
 
 interface ColumnsProps {
-  columns: Column[];
+  columns: (Column & { label: string })[];
   hidden: Set<number>;
   onChange: (h: Set<number>) => void;
 }
@@ -264,7 +273,7 @@ function ColumnPanel({ anchor, onClose, columns, hidden, onChange }: ColumnsProp
           <li key={c.index}>
             <label className={s.check}>
               <input type="checkbox" checked={!hidden.has(c.index)} onChange={() => toggle(c.index)} />
-              <span>{c.name}</span>
+              <span title={c.name}>{c.label}</span>
             </label>
           </li>
         ))}

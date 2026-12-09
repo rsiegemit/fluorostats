@@ -1,122 +1,106 @@
-import { useState } from "react";
-import { Folder, FolderOpen } from "lucide-react";
-import { useFiles, useRoots } from "@/api/hooks";
-import { Button, Keys, Tooltip } from "@/components";
+import { useEffect, useState } from "react";
+import { FolderOpen } from "lucide-react";
+import { api } from "@/api/client";
+import { useFiles, useJobs } from "@/api/hooks";
+import { Button, Tooltip } from "@/components";
 import { useApp } from "@/app/store";
 import { readRecent } from "@/features/jobs/paletteModel";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
-import { useThumbs } from "@/lib/thumbs";
-import { contentsText, folderStacks, recentFolders } from "./stackModel";
+import { requestThumb, useThumbs } from "@/lib/thumbs";
+import { datasetName } from "@/lib/runName";
+import { contentsText, folderStacks } from "./stackModel";
+import { recentCards, type RecentCard } from "./recentModel";
 import s from "./RecentScreen.module.css";
 
-const FOLDERS_SHOWN = 6;
 const STACKS_SHOWN = 6;
 
-interface Card {
-  path: string;
-  name: string;
-  /** Stacks opened from it before, newest first. */
-  opened: string[];
+/** Ask for the pictures of `paths` not drawn yet (one stack read each, at most once). */
+function useThumbsOf(paths: readonly string[]) {
+  const wanted = paths.join("\n");
+  useEffect(() => wanted.split("\n").filter(Boolean).forEach((p) => requestThumb(p, api.mipUrl(p, 0, "z"))), [wanted]);
 }
 
-/** Four pictures of a folder's stacks, one, or a folder mark when none was opened here yet. */
+/** Four pictures of a folder's stacks, or the newest alone when fewer; a plain tile before any is drawn. */
 function Mosaic({ paths }: { paths: string[] }) {
   const thumbs = useThumbs();
   const pictures = [...new Set(paths)].map((p) => thumbs[p]).filter((t): t is string => !!t).slice(0, 4);
-  if (!pictures.length)
-    return (
-      <span className={s.mark}>
-        <Folder size={28} strokeWidth={1.25} aria-hidden="true" />
-      </span>
-    );
-  // four make a mosaic; fewer, the newest alone
-  if (pictures.length < 4) return <img className={s.mark} src={pictures[0]} alt="" draggable={false} />;
+  if (pictures.length < 4) return <span className={s.mark}>{pictures[0] && <img src={pictures[0]} alt="" draggable={false} />}</span>;
   return (
     <span className={s.mosaic}>
-      {[0, 1, 2, 3].map((i) => (pictures[i] ? <img key={i} src={pictures[i]} alt="" draggable={false} /> : <span key={i} />))}
+      {pictures.map((src, i) => (
+        <img key={i} src={src} alt="" draggable={false} />
+      ))}
     </span>
   );
 }
 
 /** One folder: its pictures, its name and what it holds. Opens its last stack, or the library there. */
-function FolderCard({ card, onBrowse }: { card: Card; onBrowse: (path: string) => void }) {
+function FolderCard({ card, onBrowse }: { card: RecentCard; onBrowse: (path: string) => void }) {
   const openStack = useApp((st) => st.openStack);
+  const thumbs = useThumbs();
   const { data } = useFiles(card.path);
   const stacks = data ? folderStacks(data.entries) : [];
+  // a dataset folder holds condition folders: its pictures are those of any stack inside it
+  const inside = Object.keys(thumbs).filter((p) => p.startsWith(`${card.path}/`));
+  const first = stacks.slice(0, 4).map((e) => e.path);
+  useThumbsOf(first);
   const opened = card.opened.length ? `, ${card.opened.length} opened before` : "";
   return (
     <li>
       <button type="button" className={s.card} title={card.path} onClick={() => (card.opened[0] ? openStack(card.opened[0]) : onBrowse(card.path))}>
-        <Mosaic paths={[...card.opened, ...stacks.map((e) => e.path)]} />
+        <Mosaic paths={[...card.opened, ...first, ...inside]} />
         <span className={s.cardText}>
           <span className={s.cardName}>{card.name}</span>
-          <span className={s.cardDetail}>{data ? `${contentsText(data.entries)}${opened}.` : " "}</span>
+          <span className={s.cardDetail}>{[card.context, data ? `${contentsText(data.entries)}${opened}` : null].filter(Boolean).join(" · ") || " "}</span>
         </span>
       </button>
     </li>
   );
 }
 
-/** The folders to show: those of the stacks opened before, else (a first launch) the allowed folder's own. */
-function useCards(recent: string[]): { title: string; cards: Card[] } {
-  const roots = useRoots();
-  const root = roots.data?.roots[0] ?? null;
-  const fromHistory = recentFolders(recent).slice(0, FOLDERS_SHOWN);
-  const listing = useFiles(fromHistory.length ? null : root);
-  if (fromHistory.length) return { title: "Recent", cards: fromHistory.map((f) => ({ path: f.path, name: f.name, opened: f.stacks })) };
-  // the folders changed last first: the work in hand, not the alphabet's first
-  const folders = (listing.data?.entries ?? [])
-    .filter((e) => e.kind === "folder")
-    .sort((a, b) => b.modified - a.modified)
-    .slice(0, FOLDERS_SHOWN);
-  return { title: root ? basename(root) : "Recent", cards: folders.map((f) => ({ path: f.path, name: f.name, opened: [] })) };
-}
-
-/** Explore with nothing open: the folders and stacks opened before, and a way to open another. */
+/** Explore with nothing open: the datasets and stacks worked on last, newest first, and a way to open another. */
 export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => void }) {
   const [recent] = useState(() => readRecent(safeLocalStorage()));
-  const { title, cards } = useCards(recent);
+  const { data: jobs } = useJobs();
+  const cards = recentCards(recent, jobs ?? []);
   const thumbs = useThumbs();
   const openStack = useApp((st) => st.openStack);
   const stacks = recent.slice(0, STACKS_SHOWN);
+  useThumbsOf(stacks);
   return (
     <div className={s.screen}>
-      <div className={s.main}>
-        <h1 className={s.title}>{title}</h1>
+      <h1 className={s.title}>Recent</h1>
+      <Tooltip content={SHORTCUTS.openFolder.label} shortcut="openFolder" className={s.openTip}>
+        <Button icon={<FolderOpen size={15} strokeWidth={1.75} aria-hidden="true" />} onClick={() => onBrowse(null)}>
+          Open a folder…
+        </Button>
+      </Tooltip>
+      {cards.length === 0 && <p className={s.empty}>Nothing opened yet.</p>}
+      {cards.length > 0 && (
         <ul className={s.cards} aria-label="Folders">
           {cards.map((c) => (
             <FolderCard key={c.path} card={c} onBrowse={onBrowse} />
           ))}
         </ul>
-        {stacks.length > 0 && (
-          <>
-            <h2 className={s.subtitle}>Stacks opened recently</h2>
-            <ul className={s.stacks} aria-label="Stacks opened recently">
-              {stacks.map((p) => (
-                <li key={p}>
-                  <button type="button" className={s.stack} title={p} onClick={() => openStack(p)}>
-                    <span className={s.stackThumb}>{thumbs[p] && <img src={thumbs[p]} alt="" draggable={false} />}</span>
-                    <span className={s.stackName}>{fileStem(basename(p))}</span>
-                    <span className={s.stackFolder}>{basename(dirname(p))}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
-      <div className={s.side}>
-        <Tooltip content={SHORTCUTS.openFolder.label} shortcut="openFolder" className={s.openTip}>
-          <Button variant="primary" className={s.open} icon={<FolderOpen size={16} strokeWidth={1.75} aria-hidden="true" />} onClick={() => onBrowse(null)}>
-            Open a folder…
-          </Button>
-        </Tooltip>
-        <p className={s.hint}>
-          Or find any stack by name with <Keys keys={SHORTCUTS.palette.keys} />
-        </p>
-      </div>
+      )}
+      {stacks.length > 0 && (
+        <>
+          <h2 className={s.subtitle}>Stacks</h2>
+          <ul className={s.stacks} aria-label="Stacks opened recently">
+            {stacks.map((p) => (
+              <li key={p}>
+                <button type="button" className={s.stack} title={p} onClick={() => openStack(p)}>
+                  <span className={s.stackThumb}>{thumbs[p] && <img src={thumbs[p]} alt="" draggable={false} />}</span>
+                  <span className={s.stackName}>{fileStem(basename(p))}</span>
+                  <span className={s.stackFolder}>{`${datasetName(dirname(dirname(p)))} › ${basename(dirname(p))}`}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

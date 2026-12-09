@@ -31,9 +31,9 @@ describe("TablesTab", () => {
   it("runs them on the open table when it has a row per sample or object and groups to compare", async () => {
     render(<TablesTab files={[file("domains_per_stack.csv"), file("domains_per_domain.csv"), file("domains_group_summary.csv")]} tool="domains" />);
     expect(screen.getByTestId("actions")).toHaveTextContent("/run/domains_per_stack.csv");
-    await open(/^domains_per_domain\.csv/);
+    await open(/^Per structure \(CSV\)/);
     expect(screen.getByTestId("actions")).toHaveTextContent("/run/domains_per_domain.csv");
-    await open(/^domains_group_summary\.csv/);
+    await open(/^Per condition \(CSV\)/);
     expect(screen.getByTestId("actions")).toHaveTextContent("/run/domains_per_stack.csv");
   });
 

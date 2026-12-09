@@ -177,7 +177,7 @@ test.describe("a finished domains run", () => {
     const index = page.getByRole("complementary", { name: "Run index" });
     await expect(index.getByRole("button", { name: "Export" })).toHaveAttribute("aria-expanded", "false");
     await page.locator("body").press("ControlOrMeta+e");
-    await expect(index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "domains_per_stack.csv" })).toBeVisible();
+    await expect(index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "Per stack (CSV)" })).toBeVisible();
     await page.locator("body").press("ControlOrMeta+e");
     await expect(index.getByRole("menu", { name: "Export" })).toHaveCount(0);
   });
@@ -207,9 +207,9 @@ test.describe("a finished domains run", () => {
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     };
-    await files.getByRole("button", { name: /^domains_per_domain\.csv/ }).click();
+    await files.getByRole("button", { name: /^Per structure \(CSV\)/ }).click();
     await compareOn("domains_per_domain.csv");
-    await files.getByRole("button", { name: /^contrasts\.csv/ }).click();
+    await files.getByRole("button", { name: /^Comparisons \(CSV\)/ }).click();
     await compareOn("domains_per_stack.csv");
   });
 
@@ -217,17 +217,23 @@ test.describe("a finished domains run", () => {
     await tab(page, /^Tables/).click();
     await expect(page).toHaveURL(/tab=tables/);
     const files = tabPanel(page).getByRole("navigation", { name: "Tables" });
-    for (const name of ["domains_per_stack.csv", "domains_per_domain.csv", "domains_group_summary.csv", "contrasts.csv"]) {
-      await expect(files.getByRole("button", { name: new RegExp(`^${name.replace(".", "\\.")}`) })).toBeVisible();
+    // each file named in words, its file name on hover
+    for (const [words, name] of [
+      ["Per stack (CSV)", "domains_per_stack.csv"],
+      ["Per structure (CSV)", "domains_per_domain.csv"],
+      ["Per condition (CSV)", "domains_group_summary.csv"],
+      ["Comparisons (CSV)", "contrasts.csv"],
+    ] as const) {
+      await expect(files.getByRole("button", { name: new RegExp(`^${words.replace(/[()]/g, "\\$&")}`) })).toHaveAttribute("title", name);
     }
 
-    await files.getByRole("button", { name: /^domains_per_stack\.csv/ }).click();
+    await files.getByRole("button", { name: /^Per stack \(CSV\)/ }).click();
     const table = tabPanel(page).getByRole("table");
     await expect(tabPanel(page).getByText(/^4 rows, \d+ columns$/)).toBeVisible();
-    const header = table.getByRole("columnheader", { name: "stack", exact: true });
+    const header = table.getByRole("columnheader", { name: "Stack", exact: true });
     const firstStack = async () => {
       const col = await table.getByRole("columnheader").allInnerTexts();
-      const index = col.findIndex((c) => c.trim() === "stack");
+      const index = col.findIndex((c) => c.trim() === "Stack");
       return table.getByRole("row").nth(1).getByRole("cell").nth(index);
     };
     await expect(header).toHaveAttribute("aria-sort", "none");

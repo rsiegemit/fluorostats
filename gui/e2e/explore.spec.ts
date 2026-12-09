@@ -18,21 +18,17 @@ async function openDisplay(page: Page) {
 
 test.beforeEach(async ({ page }) => login(page));
 
-test("a first launch lists the allowed folder's folders and opens the library from Open a folder…", async ({ page }) => {
-  await expect(page.getByRole("heading", { level: 1, name: "data" })).toBeVisible();
-  const folders = page.getByRole("list", { name: "Folders" });
-  await expect(folders.getByRole("button", { name: /^B\b/ })).toBeVisible();
-  // every rule is drawn by its own row, so it is as wide as that row's column, never the whole list
-  await expect(folders).toHaveCSS("border-top-width", "0px");
-  await expect(folders.getByRole("listitem").first()).toHaveCSS("border-top-width", "1px");
-  // one line of guidance, no empty-state paragraph, no status bar
-  await expect(page.getByText("Or find any stack by name with")).toBeVisible();
+test("a first launch is Recent with nothing in it yet, and Open a folder… opens the library", async ({ page }) => {
+  // runs other specs started may already list their datasets; a fresh browser has opened no stack
+  await expect(page.getByRole("heading", { level: 1, name: "Recent" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Stacks opened recently" })).toHaveCount(0);
+  // no folders it was never asked about, no paragraph of guidance, no status bar
+  await expect(page.getByRole("list", { name: "Folders" }).getByRole("button", { name: /^B\b/ })).toHaveCount(0);
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
 
-  // A folder never opened opens the library there; Escape puts it away.
-  await folders.getByRole("button", { name: /^B\b/ }).click();
+  await page.getByRole("button", { name: "Open a folder…" }).click();
   const sheet = page.getByRole("dialog", { name: "Library" });
-  await expect(sheet.getByRole("listbox", { name: "Files in B" })).toBeVisible();
+  await expect(sheet.getByRole("listbox", { name: "Files in data" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 });
@@ -174,7 +170,7 @@ test("after a reload, Recent lists the folder of the stacks opened and opens the
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Recent" })).toBeVisible();
   const card = page.getByRole("list", { name: "Folders" }).getByRole("button", { name: /^B\b/ });
-  await expect(card).toContainText("2 stacks, 1 opened before.");
+  await expect(card).toContainText("2 stacks, 1 opened before");
   await card.click();
   await expect(title(page)).toHaveText("b1");
 });
