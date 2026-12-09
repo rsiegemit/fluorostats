@@ -8,6 +8,9 @@ export { nextColor };
 
 export type Role = "primary" | "aux";
 
+/** What marking a stack as an extra field does, in one sentence (its tag's tooltip, the suggestion's answer). */
+export const EXTRA_FIELD_MEANING = "An extra field is another view of a sample: it is measured and shown as a hollow dot, but left out of the means and tests.";
+
 export interface DraftStack {
   id: string;
   path: string;

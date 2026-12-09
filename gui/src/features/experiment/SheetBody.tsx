@@ -1,5 +1,6 @@
 import type { Analysis } from "@/api/types";
 import { Button, Notice, Skeleton } from "@/components";
+import { useApp } from "@/app/store";
 import { basename } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { FillCount } from "./FillCount";
@@ -78,6 +79,8 @@ function KindChoiceNotice({ choice, analyses, onChoose }: { choice: KindChoice; 
 /** The folder analysis's input, the loading skeleton, the start panel, or the conditions. */
 function SheetContent({ ex }: { ex: Experiment }) {
   const { manifestKind, analysis, loading, showSheet } = ex;
+  // the stack open in Explore names its dataset, so its Fill is offered however Experiment was reached
+  const openStack = useApp((st) => st.stackPath);
   if (!manifestKind && analysis)
     return (
       <FolderInput
@@ -93,7 +96,7 @@ function SheetContent({ ex }: { ex: Experiment }) {
     return (
       <StartPanel
         startFolder={ex.startFolder}
-        tunedOn={ex.tunedOn}
+        tunedOn={ex.tunedOn ?? openStack}
         onFill={(p) => void ex.fill(p)}
         onEmpty={() => {
           ex.dispatch({ type: "addCondition" });

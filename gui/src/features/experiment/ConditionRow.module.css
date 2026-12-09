@@ -242,8 +242,8 @@
   bottom: 28px;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: var(--hit-min);
+  height: var(--hit-min);
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -257,6 +257,12 @@
 .suggestPanel {
   width: 240px;
   padding: var(--space-3);
+}
+.suggestHint {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 .suggestText {
   margin: 0 0 var(--space-2);
@@ -326,35 +332,23 @@
   color: var(--accent-ink);
 }
 /* Leave out, in one click: on the tile's corner while it is pointed at or focused */
+/* a tile's actions are always there (never hover-only), on quiet plates over the picture */
 .leaveOut {
   position: absolute;
   top: 4px;
   right: 4px;
   background: var(--tile-scrim);
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-out);
-}
-.tile:hover .leaveOut,
-.leaveOut:focus-visible {
-  opacity: 1;
 }
 .extra {
   position: absolute;
   right: 6px;
   bottom: 28px;
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-out);
 }
 .extra > button {
   background: var(--tile-scrim);
 }
 .extraOn > button {
   background: var(--tile-scrim-strong);
-}
-.tile:hover .extra,
-.tile:focus-within .extra,
-.extraOn {
-  opacity: 1;
 }
 /* the name may use the gap beside its tile, so "dextran 3 better" fits whole */
 .tileName {
