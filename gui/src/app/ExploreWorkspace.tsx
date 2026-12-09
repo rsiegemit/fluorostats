@@ -28,10 +28,10 @@ export function ExploreWorkspace() {
       {sheet}
       {stackPath ? (
         <>
-          <aside className={s.rail} aria-label="Stacks">
+          <aside className={s.rail} aria-label="Stacks" data-single-keys>
             <StackRail onLibrary={browse} />
           </aside>
-          <section className={s.center} aria-label="Viewer">
+          <section className={s.center} aria-label="Viewer" data-single-keys>
             {comparing ? <CompareView /> : <Viewer />}
           </section>
           <aside className={s.inspector} aria-label="Inspector">

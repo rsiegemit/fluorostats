@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Dialog, Keys, Tooltip } from "@/components";
-import { SHORTCUTS, SHORTCUT_GROUPS, type Shortcut } from "@/lib/shortcuts";
+import { Dialog, Keys, Switch, Tooltip } from "@/components";
+import { SHORTCUTS, SHORTCUT_GROUPS, setSingleKeys, singleKeysOn, type Shortcut } from "@/lib/shortcuts";
 import s from "./ShortcutsSheet.module.css";
 
 const typing = (el: Element | null) =>
@@ -10,7 +10,7 @@ const typing = (el: Element | null) =>
 export function useShortcutsKey(open: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(document.activeElement)) return;
+      if (e.key !== "?" || !singleKeysOn() || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(document.activeElement)) return;
       e.preventDefault();
       open();
     };
@@ -48,8 +48,23 @@ function Row({ shortcut }: { shortcut: Shortcut }) {
 
 /** The keyboard shortcuts, listed from the one registry tooltips also read. */
 export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
+  const [single, setSingle] = useState(singleKeysOn);
+  const footer = (
+    <span className={s.single}>
+      <Switch
+        checked={single}
+        showLabel
+        label="Single-key shortcuts"
+        onChange={(on) => {
+          setSingleKeys(on);
+          setSingle(on);
+        }}
+      />
+      <span className={s.singleHint}>Letters and digits act only in the viewer and the stack rail.</span>
+    </span>
+  );
   return (
-    <Dialog title="Keyboard" onClose={onClose} wide>
+    <Dialog title="Keyboard" onClose={onClose} wide scrollLabel="Shortcuts" footer={footer}>
       <div className={s.groups}>
         {SHORTCUT_GROUPS.map((g, i) => (
           <section key={g.title} aria-labelledby={`keys-group-${i}`}>

@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
+import { singleKeysOn } from "@/lib/shortcuts";
 import { GO } from "./paletteCommands";
 
 const typing = (el: Element | null) =>
@@ -28,7 +29,7 @@ export function usePaletteShortcuts(dialog: RefObject<HTMLDialogElement>, show: 
         else show();
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || dialog.current?.open || typing(document.activeElement)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || dialog.current?.open || typing(document.activeElement) || !singleKeysOn()) return;
       const key = e.key.toLowerCase();
       if (goPending && Date.now() - goPending < 1200) {
         const target = GO.find((g) => g.key === key);
