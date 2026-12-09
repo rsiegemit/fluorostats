@@ -34,7 +34,7 @@ test.describe("a 3D network run with the per-object and texture measures", () =>
     // a record of the run is not a measure
     await expect(list.getByRole("button", { name: /^Imaged volume/ })).toHaveCount(0);
     await list.getByRole("button", { name: "Spacing pattern (Clark–Evans R)" }).click();
-    await expect(panel.getByRole("img", { name: /^Spacing pattern \(Clark–Evans R\)\. Day1: mean .*; Day5: mean/ })).toBeVisible();
+    await expect(panel.getByRole("group", { name: /^Spacing pattern \(Clark–Evans R\)\. Day1: mean .*; Day5: mean/ })).toBeVisible();
   });
 
   test("shows every object's diameter per condition, and where the objects sit ring by ring", async ({ page }) => {
@@ -67,6 +67,6 @@ test.describe("a Live/Dead run with live and dead by depth", () => {
     await expect(section.getByRole("img", { name: "Dead coverage against depth for Day1, Day5" })).toBeVisible();
     await section.getByRole("radio", { name: "Each stack" }).click();
     await expect(section.getByRole("img", { name: /^Dead coverage against depth for d1_1 \(Day1\), d1_2 \(Day1\), d5_1 \(Day5\), d5_2 \(Day5\)$/ })).toBeVisible();
-    await expect(section.getByRole("list", { name: "Legend" }).getByRole("listitem").filter({ hasText: "Day5" })).toContainText("n = 2");
+    await expect(section.getByRole("list", { name: "Legend" }).getByRole("listitem").filter({ hasText: "Day5" })).toContainText("2 samples");
   });
 });

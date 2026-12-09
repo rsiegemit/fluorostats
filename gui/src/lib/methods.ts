@@ -11,7 +11,7 @@ import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type 
 import { windowLabelOf, windowTitle } from "./windows";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
-export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined) => string[];
+export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
 
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 /** A count that starts a sentence ("Two", "12"). */
@@ -42,13 +42,40 @@ function testedMetrics(analysis: Analysis | undefined): string {
   );
 }
 
-function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string): string {
+/** The test and correction a run's comparisons table records (its `test` and `correction` columns). */
+export interface Tested {
+  test: string;
+  correction: string;
+}
+
+/** The recorded test in prose: "two-sided Mann–Whitney U" for the commands' "Mann-Whitney U, two-sided"; any other as written. */
+function testWords(test: string): string {
+  const m = /^(.*?),\s*(two-sided|one-sided)$/.exec(test.trim());
+  return (m ? `${m[2]} ${m[1]}` : test.trim()).replace("Mann-Whitney", "Mann–Whitney");
+}
+
+/** The recorded correction in prose, or null when the run corrected nothing. */
+function correctionWords(correction: string): string | null {
+  if (/^none/i.test(correction.trim())) return null;
+  const n = /across (\d+)/.exec(correction)?.[1];
+  const across = n ? `across the ${n} tests` : /all tested rows/.test(correction) ? "across every test" : "";
+  return `Benjamini–Hochberg false-discovery-rate correction${across ? ` ${across}` : ""}`;
+}
+
+/** The comparison sentence: the run's recorded test and correction when given (`tested`), else what the analysis runs by default. */
+function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null): string {
   if (conditions.length === 0) return "";
   const base = "Values are reported per stack and as the mean ± SEM of each condition.";
   if (conditions.length < 2) return base;
   const measures = testedMetrics(analysis);
   const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
-  return `${base} ${who} compared with two-sided Mann–Whitney U tests${measures ? ` on ${measures}` : ""} (Benjamini–Hochberg false-discovery-rate correction ${across}); effect sizes are given as Cliff's δ.`;
+  const on = measures ? ` on ${measures}` : "";
+  const delta = "effect sizes are given as Cliff's δ.";
+  if (!tested) return `${base} ${who} compared with two-sided Mann–Whitney U tests${on} (Benjamini–Hochberg false-discovery-rate correction ${across}); ${delta}`;
+  const fix = correctionWords(tested.correction);
+  const test = testWords(tested.test);
+  if (!fix) return `${base} ${who} compared with a ${test} test${on} (a single test, not corrected); ${delta}`;
+  return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}`;
 }
 
 const versionPhrase = (r: RecordView) =>
@@ -93,7 +120,7 @@ function settingsWords(params: unknown, analysis: Analysis | undefined): string 
   );
 }
 
-const depthSentences: SentenceFn = (r, m, analysis) => {
+const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const { ch, name } = channelOf(r, m);
   const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
   const surface =
@@ -108,11 +135,11 @@ const depthSentences: SentenceFn = (r, m, analysis) => {
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
     conditionsSentence(r.conditions),
-    statsSentence(r.conditions, analysis, "across windows"),
+    statsSentence(r.conditions, analysis, "across windows", tested),
   ];
 };
 
-const domainsSentences: SentenceFn = (r, m, analysis) => {
+const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
   const { ch, name } = channelOf(r, m);
   const surface =
     m.surface === "detect" ? ", its surface detected per column so that depth is measured below the local surface" : m.surface === "first_slice" ? ", with the first slice taken as the surface" : "";
@@ -127,11 +154,11 @@ const domainsSentences: SentenceFn = (r, m, analysis) => {
     large !== null ? `Domains of ${large} µm or more in equivalent diameter were counted as large.` : "",
     "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and tracer enrichment inside domains relative to the surrounding gel were measured.",
     conditionsSentence(r.conditions),
-    statsSentence(r.conditions, analysis, "across these measures"),
+    statsSentence(r.conditions, analysis, "across these measures", tested),
   ];
 };
 
-const viabilitySentences: SentenceFn = (r, m, analysis) => {
+const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const seg = isObj(m.seg) ? m.seg : {};
   const live = asFinite(m.live_channel);
   const dead = asFinite(m.dead_channel);
@@ -157,7 +184,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis) => {
       ? "Live and dead area fractions and viability were also measured in every z slice of the thresholded stack, and averaged per condition (mean ± SEM) against depth from the first slice."
       : "",
     conditionsSentence(r.conditions),
-    statsSentence(r.conditions, analysis, "across these measures"),
+    statsSentence(r.conditions, analysis, "across these measures", tested),
   ];
 };
 

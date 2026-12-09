@@ -67,7 +67,7 @@ test.describe("a finished domains run", () => {
     await expect(tab(page, /^Summary/)).toHaveAttribute("aria-selected", "true");
     const panel = tabPanel(page);
     const share = panel.getByRole("region", { name: /Share of gel volume/ });
-    await expect(share.getByRole("img", { name: /^Share of gel volume\. Control: mean .*, n = 2; Treated: mean .*, n = 2$/ })).toBeVisible();
+    await expect(share.getByRole("group", { name: /^Share of gel volume\. Control: mean .*, 2 samples; Treated: mean .*, 2 samples$/ })).toBeVisible();
     // The finding reads the run's own numbers; with two samples each no q can be below 0.05, so it never claims a difference.
     const finding = share.getByText(/^Higher mean in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)\./);
     await expect(finding).toBeVisible();
@@ -105,14 +105,14 @@ test.describe("a finished domains run", () => {
     expect(download.suggestedFilename()).toBe("inside-structures-and-surrounding-gel-by-depth.svg");
     const svg = readFileSync((await download.path())!, "utf8");
     expect(svg.match(/<\?xml/g)).toHaveLength(1);
-    for (const name of ["Control", "Treated"]) expect(svg).toMatch(new RegExp(`>${name}(, n = \\d+)?</text><svg x="`));
+    for (const name of ["Control", "Treated"]) expect(svg).toMatch(new RegExp(`>${name}(, \\d+ samples?)?</text><svg x="`));
     expect(svg.match(/<svg x="/g)).toHaveLength(2);
   });
 
   test("the results list adds and takes off measures, named from the metric dictionary", async ({ page }) => {
     const panel = tabPanel(page);
     const list = page.getByRole("navigation", { name: "Results" });
-    const chart = (name: string) => panel.getByRole("img", { name: new RegExp(`^${name}\\. Control: mean`) });
+    const chart = (name: string) => panel.getByRole("group", { name: new RegExp(`^${name}\\. Control: mean`) });
     await expect(chart("Share of gel volume")).toBeVisible();
     await expect(chart("Structures found")).toHaveCount(0);
 
@@ -240,14 +240,14 @@ test.describe("a finished domains run", () => {
       await tabPanel(page).getByRole("button", { name: "Analyse" }).click();
       await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Compare groups…" }).click();
       const dialog = page.getByRole("dialog", { name: "Compare groups" });
-      await expect(dialog.getByText(new RegExp(`On ${name.replace(".", "\\.")}\\.$`))).toBeVisible();
+      await expect(dialog.getByText(new RegExp(`On ${name}\\.$`))).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     };
     await files.getByRole("button", { name: /^Per structure/ }).click();
-    await compareOn("domains_per_domain.csv");
+    await compareOn("the per structure table");
     await files.getByRole("button", { name: /^Comparisons/ }).click();
-    await compareOn("domains_per_stack.csv");
+    await compareOn("the per stack table");
   });
 
   test("Tables lists the run's CSV files and sorts a column both ways", async ({ page }) => {

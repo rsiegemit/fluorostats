@@ -42,10 +42,20 @@ export function conditionSeries(names: readonly string[], control: string | null
 /** The condition colours' values, used only when the stylesheet cannot be read (tests). Keep in step with tokens.css. */
 const SERIES_FALLBACK = ["#62b6e8", "#2fb58a", "#eaa53a", "#e3743c", "#d58cb8", "#e8dc5a", "#c9c4bb"];
 
-/** The hex value of every condition colour, read from the live stylesheet (matplotlib cannot read CSS variables). */
-export function seriesHex(root: Element | null = documentRoot()): string[] {
-  return SERIES_FALLBACK.map((fallback, i) => {
-    const v = cssVar(SERIES_TOKENS[i]!, root).toLowerCase();
+/** The hex values of `tokens`, read from the live stylesheet (matplotlib cannot read CSS variables), each else its fallback. */
+const hexOf = (tokens: readonly string[], fallbacks: readonly string[], root: Element | null) =>
+  fallbacks.map((fallback, i) => {
+    const v = cssVar(tokens[i]!, root).toLowerCase();
     return /^#[0-9a-f]{6}$/.test(v) ? v : fallback;
   });
-}
+
+/** The hex value of every condition colour on screen (lifted for the dark surface). */
+export const seriesHex = (root: Element | null = documentRoot()): string[] => hexOf(SERIES_TOKENS, SERIES_FALLBACK, root);
+
+/** The figure palette in tokens.css, in the same order: Okabe–Ito for white paper, the control's darker grey. */
+const FIGURE_TOKENS = ["--fig-c-1", "--fig-c-2", "--fig-c-3", "--fig-c-4", "--fig-c-5", "--fig-c-6", "--fig-c-ctrl"] as const;
+/** Their values when the stylesheet cannot be read (tests). Keep in step with tokens.css. */
+const FIGURE_FALLBACK = ["#3d9bd1", "#009e73", "#e69f00", "#d55e00", "#cc79a7", "#f0e442", "#5e5a54"];
+
+/** The hex value of every condition colour on paper: what a run's manifest gives matplotlib, whose figures are white. */
+export const figureSeriesHex = (root: Element | null = documentRoot()): string[] => hexOf(FIGURE_TOKENS, FIGURE_FALLBACK, root);

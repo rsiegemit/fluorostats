@@ -38,6 +38,7 @@ describe("the run's conditions", () => {
     expect(controlColor(record({ control: true }))).toBeNull();
     expect(controlColor(record({ control: true, color: "#c9c4bb" }))).toBeNull();
     expect(controlColor(record({ control: true, color: "#a39e95" }))).toBeNull(); // the grey of runs before the palette changed
+    expect(controlColor(record({ control: true, color: "#5e5a54" }))).toBeNull(); // the paper grey runs now write (--fig-c-ctrl)
     expect(controlColor(record({ control: true, color: "#E3743C" }))).toBe("#E3743C");
     expect(controlColor(record({ color: "#e3743c" }))).toBeNull();
     const table = { columns: ["group", "stack", "x"], rows: [["GelMA", "g1", 1], ["ALMA 1%", "a1", 2]], truncated: false };

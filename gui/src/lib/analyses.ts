@@ -6,7 +6,7 @@
 
 import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber } from "./format";
-import { depthSentences, domainsSentences, fallbackSentence, quantSentences, viabilitySentences, type SentenceFn } from "./methods";
+import { depthSentences, domainsSentences, fallbackSentence, quantSentences, viabilitySentences, type SentenceFn, type Tested } from "./methods";
 import { isObj, readRecord } from "./record";
 
 type Settings = Record<string, unknown>;
@@ -232,11 +232,11 @@ export function tableTool(config: Record<string, unknown> | null | undefined): A
 }
 
 /** A Methods paragraph built only from what a run record (run_config.json, or the Analyze panel's equivalent) states. */
-export function methodsParagraph(config: Record<string, unknown> | null | undefined, catalog?: readonly Analysis[]): string {
+export function methodsParagraph(config: Record<string, unknown> | null | undefined, catalog?: readonly Analysis[], tested?: Tested | null): string {
   const r = readRecord(config, catalog);
   if (!r || !isObj(config)) return "";
   const m = isObj(config.resolved) ? config.resolved : config;
-  const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool)) : [fallbackSentence(r)];
+  const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : [fallbackSentence(r)];
   if (r.commit) sentences.push(`Library source revision ${r.commit}.`);
   return sentences.filter(Boolean).join(" ");
 }

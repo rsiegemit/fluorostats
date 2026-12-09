@@ -26,8 +26,7 @@ function TrendChart({ means, metric, trend, tool }: { means: Table; metric: stri
 }
 
 /** trend.csv and trend_means.csv: per measure, the means against the order and the two trend tests. */
-export function TrendSection({ tests, means, tool = null }: { tests: RunFile; means: RunFile | null; tool?: AnalysisId | null }) {
-  const title = "Trend across the ordered groups";
+export function TrendSection({ title, tests, means, tool = null }: { title: string; tests: RunFile; means: RunFile | null; tool?: AnalysisId | null }) {
   return (
     <section className={st.section} aria-label={title}>
       <h2 className={st.h2}>{title}</h2>

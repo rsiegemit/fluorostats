@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CONTROL_SERIES, conditionSeries, cssVar, hexToRgb, seriesHex, seriesVar } from "./color";
+import { CONTROL_SERIES, conditionSeries, cssVar, figureSeriesHex, hexToRgb, seriesHex, seriesVar } from "./color";
 
 const tokens = readFileSync(join(process.cwd(), "src/styles/tokens.css"), "utf8");
 const token = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-f]{6})`).exec(tokens)?.[1];
@@ -17,6 +17,8 @@ describe("hexToRgb", () => {
 describe("colors", () => {
   it("falls back to the token hex values and names the CSS variable", () => {
     expect(seriesHex(null)).toEqual(["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl"].map(token));
+    // a manifest gives matplotlib the paper palette, never the colours lifted for the dark screen
+    expect(figureSeriesHex(null)).toEqual(["--fig-c-1", "--fig-c-2", "--fig-c-3", "--fig-c-4", "--fig-c-5", "--fig-c-6", "--fig-c-ctrl"].map(token));
     expect(seriesVar(7)).toBe("var(--c-1)");
     expect(seriesVar(CONTROL_SERIES)).toBe("var(--c-ctrl)");
   });

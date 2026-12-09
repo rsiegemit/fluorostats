@@ -29,6 +29,7 @@ const figure: Command = {
     { id: "heatmap", label: "Effect-size heatmap", help: "", takes: ["rows", "style"], defaults: { rows: "metric" } },
   ],
   column_defaults: { group: ["group", "condition"] },
+  outputs: [],
 };
 
 const table: Table = {

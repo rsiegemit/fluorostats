@@ -1,22 +1,30 @@
 import { Fragment, type ReactNode } from "react";
 import { Check, Copy, Download } from "lucide-react";
 import { api } from "@/api/client";
-import { useAnalyses, useJobs } from "@/api/hooks";
+import { useAnalyses, useJobs, useTable } from "@/api/hooks";
 import type { Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState } from "@/components";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
-import { methodsParagraph } from "@/lib/analyses";
+import { ANALYSES, isAnalysisId, methodsParagraph } from "@/lib/analyses";
+import type { Tested } from "@/lib/methods";
 import { readRecord, type RecordView } from "@/lib/record";
-import { fileNamed } from "./summaryModel";
+import { fileNamed, parseContrasts } from "./summaryModel";
 import { stackNotes } from "./board/runFacts";
 import s from "./RecordTab.module.css";
+
+/** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without one. */
+function useRecordedTest(run: Run): Tested | null {
+  const file = isAnalysisId(run.tool) ? fileNamed(run.files, ANALYSES[run.tool].summary.comparisons) : null;
+  const first = parseContrasts(useTable(file?.path ?? null).data ?? { columns: [], rows: [], truncated: false }).find((t) => t.test);
+  return first ? { test: first.test, correction: first.correction } : null;
+}
 
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
 export function RecordTab({ run }: { run: Run }) {
   const { data: catalog } = useAnalyses();
   const record = readRecord(run.config, catalog);
-  const methods = methodsParagraph(run.config, catalog);
+  const methods = methodsParagraph(run.config, catalog, useRecordedTest(run));
   const job = useJobs().data?.find((j) => j.output_dir === run.path);
   const notes = job ? stackNotes(job) : [];
   const { copy, copied, failed } = useCopy();
