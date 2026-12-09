@@ -38,7 +38,7 @@ pub fn watch(app: &AppHandle) {
 }
 
 fn capture(app: &AppHandle, out: PathBuf) {
-    let Some(window) = app.get_webview_window("main") else { return };
+    let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) else { return };
     let _ = window.with_webview(move |webview| {
         // SAFETY: on macOS these are the window's live NSWindow and WKWebView; with_webview
         // runs on the main thread, where AppKit may be used.

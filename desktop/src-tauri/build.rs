@@ -1,4 +1,42 @@
+use std::fs;
+
+/// The names the shell's parts share (desktop/shell.env), as `KEY=value` pairs.
+fn shell_names() -> Vec<(String, String)> {
+    let text = fs::read_to_string("../shell.env").expect("desktop/shell.env is missing");
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let (k, v) = l.split_once('=').expect("shell.env: write each name as KEY=value");
+            (k.to_string(), v.to_string())
+        })
+        .collect()
+}
+
 fn main() {
+    println!("cargo:rerun-if-changed=../shell.env");
+    println!("cargo:rerun-if-changed=../../gui/src/styles/tokens.css");
+    println!("cargo:rerun-if-changed=tauri.conf.json");
+
+    let names = shell_names();
+    let name = |key: &str| names.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).unwrap_or_else(|| panic!("shell.env has no {key}"));
+    for (k, v) in &names {
+        println!("cargo:rustc-env={k}={v}");
+    }
+    // the engine's folder must be the one the bundle carries
+    let conf = fs::read_to_string("tauri.conf.json").expect("tauri.conf.json is missing");
+    assert!(conf.contains(&format!("\"{}/\"", name("ENGINE_DIR"))), "tauri.conf.json bundle.resources must list {}/ (shell.env ENGINE_DIR)", name("ENGINE_DIR"));
+
+    // The splash page reads the interface's own tokens and the shell's state names
+    // (both git-ignored copies, written before Tauri embeds the page).
+    fs::copy("../../gui/src/styles/tokens.css", "../splash/tokens.css").expect("could not copy gui/src/styles/tokens.css to the splash page");
+    let states = format!(
+        "// Written by src-tauri/build.rs from desktop/shell.env; do not edit.\nconst SPLASH = {{ starting: \"{}\", stopped: \"{}\" }};\n",
+        name("SPLASH_STARTING"),
+        name("SPLASH_STOPPED")
+    );
+    fs::write("../splash/shell.js", states).expect("could not write splash/shell.js");
+
     // The app's own commands need a permission like any plugin's (capabilities/main.json).
     let manifest = tauri_build::AppManifest::new().commands(&["save_file", "set_busy", "restart_engine"]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))

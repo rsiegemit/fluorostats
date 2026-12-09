@@ -17,6 +17,13 @@ use tauri_plugin_shell::ShellExt;
 
 /// How long a stopping engine may take to cancel its analyses before it is killed.
 const STOP_GRACE: Duration = Duration::from_secs(5);
+/// The only host the engine binds and the window may load it from.
+const LOOPBACK: &str = "127.0.0.1";
+/// The engine's executable among the app's resources (desktop/shell.env, read by build.rs).
+const ENGINE_BIN: &str = concat!(env!("ENGINE_DIR"), "/", env!("ENGINE_NAME"));
+/// The splash page's states, its URL fragment (desktop/shell.env, shared with splash.js).
+const SPLASH_STARTING: &str = env!("SPLASH_STARTING");
+const SPLASH_STOPPED: &str = env!("SPLASH_STOPPED");
 
 #[derive(Default)]
 pub struct Engine {
@@ -38,8 +45,8 @@ struct Ready {
 
 /// The splash page, showing why the engine is not there (`#stopped`) or that it is starting.
 fn splash_url(app: &AppHandle, state: &str) -> Option<Url> {
-    let base = app.get_webview_window("main")?.url().ok()?;
-    let mut url = if base.scheme() == "http" && base.host_str() == Some("127.0.0.1") {
+    let base = app.get_webview_window(crate::MAIN_WINDOW)?.url().ok()?;
+    let mut url = if base.scheme() == "http" && base.host_str() == Some(LOOPBACK) {
         // tauri://localhost on macOS and Linux, http://tauri.localhost on Windows
         let origin = if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" };
         Url::parse(&format!("{origin}/index.html")).ok()?
@@ -51,14 +58,14 @@ fn splash_url(app: &AppHandle, state: &str) -> Option<Url> {
 }
 
 fn show_splash(app: &AppHandle, state: &str) {
-    if let (Some(window), Some(url)) = (app.get_webview_window("main"), splash_url(app, state)) {
+    if let (Some(window), Some(url)) = (app.get_webview_window(crate::MAIN_WINDOW), splash_url(app, state)) {
         let _ = window.navigate(url);
     }
 }
 
 fn open_interface(app: &AppHandle, ready: &Ready) {
-    let Some(window) = app.get_webview_window("main") else { return };
-    if let Ok(url) = Url::parse(&format!("http://127.0.0.1:{}/?token={}", ready.port, ready.token)) {
+    let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) else { return };
+    if let Ok(url) = Url::parse(&format!("http://{LOOPBACK}:{}/?token={}", ready.port, ready.token)) {
         let _ = window.navigate(url);
     }
 }
@@ -66,7 +73,7 @@ fn open_interface(app: &AppHandle, ready: &Ready) {
 /// The bundled engine (`engine/` among the app's resources, see build-sidecar.sh), told
 /// where to keep caches that should outlive one launch.
 fn engine_command(app: &AppHandle) -> Result<Command, String> {
-    let name = if cfg!(windows) { "engine/fluorostats-server.exe" } else { "engine/fluorostats-server" };
+    let name = if cfg!(windows) { format!("{ENGINE_BIN}.exe") } else { ENGINE_BIN.to_string() };
     let program = app.path().resolve(name, BaseDirectory::Resource).map_err(|e| e.to_string())?;
     let mut command = app.shell().command(program);
     if let Ok(cache) = app.path().app_cache_dir() {
@@ -86,7 +93,7 @@ pub fn start(app: &AppHandle) {
         Ok(pair) => pair,
         Err(e) => {
             eprintln!("FluoroStats: the engine could not start: {e}");
-            show_splash(app, "stopped");
+            show_splash(app, SPLASH_STOPPED);
             return;
         }
     };
@@ -111,7 +118,7 @@ pub fn start(app: &AppHandle) {
                     signal.notify_all();
                     engine.child.lock().unwrap().take();
                     if !engine.quitting.load(Ordering::SeqCst) {
-                        show_splash(&app, "stopped");
+                        show_splash(&app, SPLASH_STOPPED);
                     }
                     break;
                 }
@@ -140,7 +147,7 @@ pub fn stop(app: &AppHandle) {
 pub async fn restart_engine(app: AppHandle) {
     stop(&app);
     app.state::<Engine>().quitting.store(false, Ordering::SeqCst);
-    show_splash(&app, "starting");
+    show_splash(&app, SPLASH_STARTING);
     start(&app);
 }
 
@@ -150,7 +157,7 @@ pub fn allow_navigation(app: &AppHandle, url: &Url) -> bool {
     let own = matches!(url.scheme(), "tauri") || url.host_str() == Some("tauri.localhost");
     let port = app.state::<Engine>().port.load(Ordering::SeqCst);
     let engine = url.scheme() == "http"
-        && url.host_str() == Some("127.0.0.1")
+        && url.host_str() == Some(LOOPBACK)
         && port != 0
         && url.port() == Some(port);
     if own || engine {

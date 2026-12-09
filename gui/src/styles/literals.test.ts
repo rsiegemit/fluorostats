@@ -28,7 +28,10 @@ function offenders(paths: string[], bad: RegExp): string[] {
   );
 }
 
-const stylesheets = files(SRC, /\.css$/).filter((p) => p !== TOKENS);
+/** The desktop app's splash page: the window's first frame, drawn with a copy of tokens.css (src-tauri/build.rs writes it, so it is not checked). */
+const SPLASH = join(process.cwd(), "..", "desktop", "splash");
+const splashSheets = files(SPLASH, /\.css$/).filter((p) => basename(p) !== basename(TOKENS));
+const stylesheets = [...files(SRC, /\.css$/).filter((p) => p !== TOKENS), ...splashSheets];
 const code = files(SRC, /\.tsx?$/).filter((p) => !/\.test\.tsx?$/.test(p) && !p.endsWith("test-setup.ts") && !p.includes(`${join("src", "test")}`));
 const tokens = readFileSync(TOKENS, "utf8");
 
@@ -42,6 +45,9 @@ const DIMENSIONS = [...tokens.matchAll(/--(control(?:-\w+)?|row(?:-\w+)?|tile|ra
 const PX = String.raw`(?<![\w.-])-?(\d*\.\d+|[2-9]|\d{2,})px`;
 
 describe("stylesheets use the tokens", () => {
+  it("include the desktop splash page's", () => {
+    expect(splashSheets.map((p) => basename(p))).toEqual(["splash.css"]);
+  });
   it("write no colour literal outside tokens.css", () => {
     expect(offenders(stylesheets, /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i)).toEqual([]);
   });
@@ -110,5 +116,8 @@ describe("code reads values from the tokens or named constants", () => {
       return tags.length ? offenders([p], new RegExp(String.raw`<(${tags.join("|")})\b[^>]*\b(size|strokeWidth)=\{[\d.]`)) : [];
     });
     expect(bad).toEqual([]);
+  });
+  it("sizes icon-like wrappers and thumbnails by name too (an icon-scale size, a layout token), never a bare number", () => {
+    expect(offenders(code, /<(\w*(Icon|Mark|Spinner)|Thumb)\b[^>]*\bsize=\{[\d.]/)).toEqual([]);
   });
 });

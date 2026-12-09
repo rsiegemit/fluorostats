@@ -178,6 +178,7 @@
 
   /* Layout */
   --topbar-h: 44px;
+  --traffic-lights-w: 84px; /* the desktop app on macOS: the top bar's start past the window's three buttons (main.rs TRAFFIC_LIGHTS) */
   --dock-left-w: 320px; /* the library */
   --dock-right-w: 320px; /* the inspector */
   --rail-w: 88px; /* Explore's stack rail, the Running table's thumbnail column */

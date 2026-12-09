@@ -29,7 +29,7 @@ pub async fn save_file(app: AppHandle, request: Request<'_>) -> Result<Option<St
     if let Some(ext) = Path::new(&name).extension().and_then(|e| e.to_str()) {
         dialog = dialog.add_filter(ext.to_uppercase(), &[ext]);
     }
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
         dialog = dialog.set_parent(&window);
     }
     let Some(chosen) = dialog.blocking_save_file() else { return Ok(None) };

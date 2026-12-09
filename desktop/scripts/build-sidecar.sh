@@ -17,6 +17,8 @@ set -euo pipefail
 desktop="$(cd "$(dirname "$0")/.." && pwd)"
 repo="$(dirname "$desktop")"
 work="$desktop/sidecar"
+# ENGINE_DIR and ENGINE_NAME, shared with engine.rs and tauri.conf.json
+source "$desktop/shell.env"
 
 if [[ -z "${SKIP_UI:-}" ]]; then
   (cd "$repo/gui" && npm ci && npm run build)
@@ -32,7 +34,7 @@ fi
 # what the server imports.
 uvx --python 3.13 --with-editable "$repo[gui,all]" pyinstaller \
   --noconfirm --clean --onedir --log-level WARN \
-  --name fluorostats-server \
+  --name "$ENGINE_NAME" \
   --distpath "$work/dist" --workpath "$work/build" --specpath "$work/build" \
   --collect-submodules fluorostats --collect-data fluorostats \
   --collect-submodules uvicorn \
@@ -43,10 +45,10 @@ uvx --python 3.13 --with-editable "$repo[gui,all]" pyinstaller \
 
 # the frozen interface must be this checkout's build, not a cached wheel's
 cmp -s "$repo/src/fluorostats/gui/static/index.html" \
-  "$work/dist/fluorostats-server/_internal/fluorostats/gui/static/index.html" || {
+  "$work/dist/$ENGINE_NAME/_internal/fluorostats/gui/static/index.html" || {
   echo "the frozen engine holds a different interface build" >&2
   exit 1
 }
-rm -rf "$desktop/src-tauri/engine"
-cp -R "$work/dist/fluorostats-server" "$desktop/src-tauri/engine"
-echo "built $desktop/src-tauri/engine"
+rm -rf "$desktop/src-tauri/$ENGINE_DIR"
+cp -R "$work/dist/$ENGINE_NAME" "$desktop/src-tauri/$ENGINE_DIR"
+echo "built $desktop/src-tauri/$ENGINE_DIR"
