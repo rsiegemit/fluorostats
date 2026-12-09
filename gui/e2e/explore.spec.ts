@@ -167,3 +167,12 @@ test("after a reload, Recent lists the folder of the stacks opened and opens the
   await card.click();
   await expect(title(page)).toHaveText("b1");
 });
+
+test("the library names the allowed folder once, and that name goes back to it", async ({ page }) => {
+  const sheet = await showLibrary(page);
+  await sheet.getByRole("listbox", { name: "Files in data" }).getByRole("option").filter({ has: page.getByText("B", { exact: true }) }).dblclick();
+  await expect(sheet.getByRole("listbox", { name: "Files in B" })).toBeVisible();
+  await expect(sheet.getByRole("navigation", { name: "Folder path" })).toHaveText("B");
+  await sheet.getByRole("button", { name: "data", exact: true }).click();
+  await expect(sheet.getByRole("listbox", { name: "Files in data" })).toBeVisible();
+});

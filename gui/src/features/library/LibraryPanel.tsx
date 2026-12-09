@@ -61,7 +61,8 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
   return (
     <div className={s.panel}>
       <LibraryHead library={library} headAction={headAction} />
-      {crumbs.length > 1 && <LibraryCrumbs crumbs={crumbs} onGo={go} />}
+      {/* the allowed folder is named once, in the header: the path starts below it */}
+      {crumbs.length > 1 && <LibraryCrumbs crumbs={crumbs.slice(1)} onGo={go} />}
       <FilterBox filter={filter} onFilter={setFilter} inputRef={filterRef} />
       <LibraryBody library={library} filterRef={filterRef} selectedPath={stackPath} onOpen={open} actions={(e) => entryActions(e, navigate, open)} />
       {table && <TableDialog path={table} onClose={() => setTable(null)} />}
@@ -77,7 +78,7 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
 }
 
 /** The allowed folder (a picker when there are several), the up button and the host's action. */
-function LibraryHead({ library: { rootList, root, files, go, up }, headAction }: { library: LibraryFolder; headAction: ReactNode }) {
+function LibraryHead({ library: { rootList, root, folder, files, go, up }, headAction }: { library: LibraryFolder; headAction: ReactNode }) {
   return (
     <div className={s.head}>
       {rootList.length > 1 ? (
@@ -89,10 +90,10 @@ function LibraryHead({ library: { rootList, root, files, go, up }, headAction }:
           ))}
         </Select>
       ) : (
-        <span className={s.rootName}>
+        <button type="button" className={s.rootName} disabled={!root || folder === root} onClick={() => root && go(root)}>
           <HardDrive size={14} strokeWidth={1.75} aria-hidden="true" />
           {root ? basename(root) : "Library"}
-        </span>
+        </button>
       )}
       <IconButton size="sm" label="Up one folder (Backspace)" icon={<CornerLeftUp size={14} strokeWidth={1.75} />} disabled={!files.data?.parent} onClick={up} />
       {headAction}
