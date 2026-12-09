@@ -51,18 +51,18 @@ const correctsBh = (correction: string) => /benjamini|\bBH\b/i.test(correction) 
  * test; or BH across the `nMeasures` measures tested, for this pair only.
  */
 export function planCorrections(nTests: number, correction: string, nMeasures: number): PlanCorrection[] {
-  const single: PlanCorrection = { id: "single", label: "None: a single test", alpha: PLAN_ALPHA, fdr: false, meaning: `p < ${PLAN_ALPHA} in a single test` };
+  const single: PlanCorrection = { id: "single", label: "None (a single test)", alpha: PLAN_ALPHA, fdr: false, meaning: `p < ${PLAN_ALPHA} in a single test` };
   const strict = PLAN_ALPHA / nTests;
   const run: PlanCorrection = {
     id: "run",
-    label: `As in this run: Benjamini–Hochberg across its ${nTests} tests`,
+    label: `As in this run (BH, ${nTests} tests)`,
     alpha: strict,
     fdr: false,
     meaning: `q < ${PLAN_ALPHA} among this run's ${nTests} tests, taken at its strictest: p < ${statText(strict)}`,
   };
   const measures: PlanCorrection = {
     id: "measures",
-    label: `Benjamini–Hochberg across the ${nMeasures} measures tested, this pair only`,
+    label: `BH across ${nMeasures} measures, this pair`,
     alpha: PLAN_ALPHA,
     fdr: true,
     meaning: `q < ${PLAN_ALPHA} across the ${nMeasures} measures tested, for this pair alone`,

@@ -51,7 +51,6 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
     <WidePanel ctx={ctx} tool="Plan sample size" left={left} onCopy={() => void copy(sentence)} copyState={copied ? "Copied" : failed ? "Could not copy" : "Copy as a sentence"}>
       {pair && <PairPicker lead="Plan for" join="against" names={names} pair={pair} onChange={setPair} />}
       <p className={s.verdict}>{said ?? (plan.status === "failed" ? "The simulation could not run." : "Simulating experiments of each size…")}</p>
-      {said && <p className={s.note}>A clear result here means {correction.meaning}.</p>}
       <Facts facts={facts} />
       <div className={s.settings}>
         <Slider label="Chance of a clear result" heading="Chance of a clear result" value={Math.round(target * 100)} onChange={(v) => setTarget(v / 100)} min={50} max={99} integer unit="%" />
