@@ -42,5 +42,8 @@ export function groupRuns(jobs: readonly Job[]): RunGroup[] {
   return jobs.filter((j) => !under(j)).map((run) => ({ run, side: jobs.filter((j) => under(j) && j.parent === run.id) }));
 }
 
+/** The runs, newest first, without the side runs listed under them (`groupRuns`). */
+export const topRuns = (jobs: readonly Job[]): Job[] => groupRuns(jobs).map((g) => g.run);
+
 /** The run Results opens on when none is chosen: the newest analysis run, never a side run. */
 export const defaultRun = (jobs: readonly Job[]): Job | undefined => jobs.find((j) => !isSideRun(j));

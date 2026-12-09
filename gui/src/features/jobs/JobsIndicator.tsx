@@ -17,6 +17,7 @@ import {
   statusTone,
 } from "./jobModel";
 import { JobsList } from "./JobsList";
+import { topRuns } from "./runLabel";
 import { JobToasts } from "./JobToasts";
 import { useCancelJob } from "./useCancelJob";
 import { useFinishToasts } from "./useFinishToasts";
@@ -95,8 +96,8 @@ export function JobsIndicator() {
         <JobsPopover
           anchor={button}
           all={sorted}
-          jobs={sorted.slice(0, RECENT)}
-          total={sorted.length}
+          jobs={topRuns(sorted).slice(0, RECENT)}
+          total={topRuns(sorted).length}
           loading={isPending}
           failed={isError}
           onClose={() => setOpen(false)}

@@ -22,6 +22,8 @@ export function powerJob(board: Board, metric: MetricSpec, pair: Pair, fdr: bool
     kind: "power",
     label: `Plan sample size: ${metric.label}, ${pair.a} against ${pair.b}`,
     input_file: board.perSamplePath,
+    // opened again (or after a restart), the plan reads the simulation already run
+    reuse: true,
     params: { group: board.spec.groupColumn, metrics, reference: pair.b, ns: PLAN_NS, fdr, ...(where.length && { where }) },
   };
 }

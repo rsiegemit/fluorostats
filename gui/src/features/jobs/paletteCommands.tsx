@@ -10,7 +10,7 @@ import { fmtWhen, resultsHref, sortJobs, statusLabel, statusTone } from "./jobMo
 import { readRecent, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
 import { safeLocalStorage } from "@/lib/storage";
 import { datasetName } from "@/lib/runName";
-import { useRunLabel, type RunLabel } from "./runLabel";
+import { topRuns, useRunLabel, type RunLabel } from "./runLabel";
 import { useTreeStacks } from "./useTreeStacks";
 
 export interface Command extends PaletteItem {
@@ -75,7 +75,8 @@ const stackCommands = (paths: string[], group: string, openStack: (path: string)
   }));
 
 const runCommands = (jobs: Job[], go: Go, label: (job: Job) => RunLabel): Command[] =>
-  sortJobs(jobs)
+  // a plan or other side run is reached from its run, never listed beside it
+  sortJobs(topRuns(jobs))
     .slice(0, 12)
     .map((job) => ({
       id: `job:${job.id}`,

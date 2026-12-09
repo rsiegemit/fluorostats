@@ -145,6 +145,9 @@ class JobIn(BaseModel):
     input_file: str | None = None  # the table or stack of a table or stack command
     variant: str | None = None  # the figure kind of ``figure``
     params: dict[str, Any] = {}
+    # give back an earlier job with the same kind, input, settings and output folder
+    # (queued, running or finished), e.g. a sample-size plan opened again
+    reuse: bool = False
 
 
 def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
@@ -210,7 +213,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
             raise HTTPException(422, str(e)) from e
         spec = {"input_dir": str(folder), "params": body.params}
     label = body.label or body.kind
-    return request.app.state.jobs.submit(body.kind, spec, out, label)
+    return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse)
 
 
 @router.get("/jobs", response_model=list[Job])
