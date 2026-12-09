@@ -24,17 +24,17 @@ describe("agreement", () => {
   it("answers in words: a bias is clear only when its interval leaves out 0", () => {
     const [all] = agreementRows(AGREEMENT);
     expect(agreementVerdict(all, "Auto count", "Manual count")).toBe(
-      "No clear bias between auto count and manual count (bias −0.25, 95% CI −0.5 to 0.004). One sample's two values differ by −1.58 to 1.08 (95% limits of agreement, n = 30).",
+      "No clear bias between auto count and manual count (bias −0.250, 95% CI −0.500 to 0.004). For about 95% of samples, the two values differ by −1.58 to 1.08 (limits of agreement, n = 30).",
     );
     const shifted = { ...all!, bias: { value: -0.25, low: -0.5, high: -0.01 } };
-    expect(agreementVerdict(shifted, "Auto count", "Manual count")).toMatch(/^Auto count reads lower than Manual count on average \(bias −0\.25, 95% CI −0\.5 to −0\.01\)\./);
+    expect(agreementVerdict(shifted, "Auto count", "Manual count")).toMatch(/^Auto count reads lower than Manual count on average \(bias −0\.250, 95% CI −0\.500 to −0\.010\)\./);
     expect(agreementVerdict(undefined, "a", "b")).toBe("Too few samples to measure how the two methods agree.");
   });
 
   it("charts each subset's bias with its limits of agreement as the whisker, and both correlations", () => {
     const bias = biasRows(agreementRows(AGREEMENT));
-    expect(bias[0]).toMatchObject({ label: "all rows", value: -0.25, low: -1.58, high: 1.08, note: "bias −0.25, limits −1.58 to 1.08" });
-    expect(bias[1]).toMatchObject({ value: 0.2, low: null, high: null, note: "bias 0.2, too few samples for limits" });
+    expect(bias[0]).toMatchObject({ label: "all rows", value: -0.25, low: -1.58, high: 1.08, note: "bias −0.250, limits −1.58 to 1.08" });
+    expect(bias[1]).toMatchObject({ value: 0.2, low: null, high: null, note: "bias 0.200, too few samples for limits" });
     const r = correlationRows(agreementRows(AGREEMENT));
     expect(r.map((x) => [x.label, x.sub, x.value])).toEqual([
       ["all rows", "Pearson r", 0.93],
@@ -46,8 +46,8 @@ describe("agreement", () => {
   });
 
   it("writes an estimate with its interval, or a dash", () => {
-    expect(estimateText({ value: 0.91, low: 0.82, high: 0.95 })).toBe("0.91 (0.82 to 0.95)");
-    expect(estimateText({ value: 0.2, low: null, high: null })).toBe("0.2");
+    expect(estimateText({ value: 0.91, low: 0.82, high: 0.95 })).toBe("0.910 (0.820 to 0.950)");
+    expect(estimateText({ value: 0.2, low: null, high: null })).toBe("0.200");
     expect(estimateText({ value: null, low: null, high: null })).toBe("—");
     expect(estimateText({ value: 0, low: -0.0001, high: 0.0001 })).toBe("0 (0 to 0)");
   });
@@ -76,7 +76,7 @@ describe("validation", () => {
   it("lists every score from 0 to 1 and the object counts", () => {
     const rows = scoreRows(scores);
     expect(rows.map((r) => r.key)).toEqual(["dice", "f1", "precision", "recall", "mean_iou", "mAP"]);
-    expect(rows[1]).toMatchObject({ label: "F1 (objects found)", value: 0.8, note: "0.8" });
+    expect(rows[1]).toMatchObject({ label: "F1 (objects found)", value: 0.8, note: "0.800" });
     expect(objectCounts(scores)).toEqual({ tp: 2, fp: 0, fn: 1, iou: 0.5 });
     expect(scoreRows(table(scores.columns, []))).toEqual([]);
     expect(objectCounts(table(scores.columns, []))).toEqual({ tp: null, fp: null, fn: null, iou: null });
@@ -102,7 +102,7 @@ describe("trend", () => {
     ]);
     const [auc, flat] = trends(t);
     expect(auc).toMatchObject({ metric: "auc", order: "4h < 12h", n: 20, rho: 0.91, rhoP: 0.0001, rhoQ: 0.0002, j: 120, z: 3.2, jtP: 0.0012, jtQ: 0.0024 });
-    expect(trendText(auc!)).toBe("Spearman ρ 0.91, p < 0.001; Jonckheere-Terpstra J 120 (z 3.2), p 0.0012; n 20");
+    expect(trendText(auc!)).toBe("Spearman ρ 0.910, p < 0.001; Jonckheere-Terpstra J 120 (z 3.20), p 0.0012; n 20");
     expect(trendText(flat!)).toBe("Not tested: every value is the same");
     expect(trendText({ ...flat!, reason: "" })).toBe("Not tested");
   });

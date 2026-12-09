@@ -4,7 +4,7 @@
 // contrasts and the Methods prose all read their wording here.
 
 import type { AnalysisId, Scalar } from "@/api/types";
-import { asFinite, fmtFold, fmtNumber, fmtPercent } from "./format";
+import { asFinite, fmtFold, fmtPercent, fmtValue } from "./format";
 
 export type ValueFormat = "number" | "percent" | "fold";
 
@@ -369,9 +369,9 @@ export const validityFilters = (metrics: readonly string[], columns: readonly st
 /** A value in its metric's format: the number, and the unit to show beside it ("%" for a share). */
 export function metricValue(info: MetricInfo, v: Scalar | undefined): { value: string; unit?: string } {
   const x = asFinite(v);
-  if (info.format === "percent") return { value: fmtPercent(x, info.digits).replace(" %", ""), unit: "%" };
-  if (info.format === "fold") return { value: fmtFold(x, info.digits), unit: info.unit };
-  return { value: fmtNumber(x, info.digits), unit: info.unit };
+  if (info.format === "percent") return { value: fmtPercent(x, info.digits, true).replace(" %", ""), unit: "%" };
+  if (info.format === "fold") return { value: fmtFold(x, info.digits, true), unit: info.unit };
+  return { value: fmtValue(x, info.digits), unit: info.unit };
 }
 
 /** A label inside a sentence: "Penetration constant λ" → "penetration constant λ"; acronyms stay ("AUC"). */
