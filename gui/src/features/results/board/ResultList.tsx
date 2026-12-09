@@ -10,8 +10,12 @@ import s from "./ResultList.module.css";
 
 const OPEN_GIST: Record<PanelTool, string> = { compare: "Comparing conditions", plan: "Planning sample size" };
 
+/** What "|δ|" in each gist means, said once above the list. */
+const EFFECT_KEY = "|δ| is the effect size (Cliff's δ): 0 when neither condition tends higher, 1 when they never overlap.";
+
 /** Scroll the board to a measure's panel. */
-const reveal = (column: string) => requestAnimationFrame(() => document.getElementById(panelId(column))?.scrollIntoView({ block: "start", behavior: "smooth" }));
+const reveal = (column: string) =>
+  requestAnimationFrame(() => document.getElementById(panelId(column))?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
 
 /** The results on the board, each with its gist; the measures recorded but not on it fold below. */
 export function ResultList({ board, onShow }: { board: Board; onShow: () => void }) {
@@ -25,6 +29,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   return (
     <nav className={s.nav} aria-label="Results">
       <p className={s.order}>Strongest first</p>
+      {board.shown.some((m) => effectText(board.testsOf(m.column))) && <p className={s.order}>{EFFECT_KEY}</p>}
       <ul className={s.list}>
         {strongestMeasures(board.shown, board.testsOf).map((m) => (
           <ShownItem key={m.column} board={board} metric={m} onGo={() => go(m.column)} />

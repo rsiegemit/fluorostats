@@ -10,6 +10,7 @@ import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, planCorrections, planFacts, planVerd
 import { WidePanel, type PanelContext } from "./ResultPanel";
 import { testedColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
 import { samplesText } from "./words";
+import { COPY_SENTENCE, TOOLS } from "./tools";
 import s from "./Board.module.css";
 
 const PLAN_SIZES = PLAN_NS.split(",").map(Number);
@@ -31,7 +32,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   const [target, setTarget] = useState(PLAN_TARGET);
   const [options, correction, choose] = useCorrection(ctx);
   const plan = usePowerPlan(board, metric, pair, correction);
-  const { copy, copied, failed } = useCopy();
+  const { copy, label } = useCopy();
   const a = groups.find((g) => g.name === pair?.a);
   const b = groups.find((g) => g.name === pair?.b);
   const said = plan.status === "ready" ? planVerdict(plan.points, target) : null;
@@ -48,7 +49,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
     </>
   );
   return (
-    <WidePanel ctx={ctx} tool="Plan sample size" left={left} onCopy={() => void copy(sentence)} copyState={copied ? "Copied" : failed ? "Could not copy" : "Copy as a sentence"}>
+    <WidePanel ctx={ctx} tool={TOOLS.plan.name} left={left} onCopy={() => void copy(sentence)} copyState={label(COPY_SENTENCE)}>
       {pair && <PairPicker lead="Plan for" join="against" names={names} pair={pair} onChange={setPair} />}
       <p className={s.verdict}>{said ?? (plan.status === "failed" ? "The simulation could not run." : "Simulating experiments of each size…")}</p>
       <Facts facts={facts} />

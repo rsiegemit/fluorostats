@@ -9,6 +9,7 @@ import { figureCaption, FIGURE_WIDTHS, figureSize, type FigureOptions } from "./
 import { JournalDots } from "./JournalDots";
 import type { Board } from "./useBoard";
 import { qText, runTest, strongestFirst } from "./words";
+import { TOOLS } from "./tools";
 import s from "./FigureSheet.module.css";
 
 const pairKey = (p: Pair | null) => (p ? `${p.a}\u0000${p.b}` : "");
@@ -61,7 +62,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
   );
   if (pdf) return <CommandDialog command="figure" input={board.perSamplePath} run={{ path: board.run.path, control: board.control }} given={{ group: board.spec.groupColumn, metric: [metric.column] }} onClose={onClose} />;
   return (
-    <Dialog sheet title="Make a figure" subtitle={`from ${metric.label}`} onClose={onClose} footer={footer}>
+    <Dialog sheet title={TOOLS.figure.name} subtitle={`from ${metric.label}`} onClose={onClose} footer={footer}>
       <Segmented label="Kind of figure" value={o.kind} onChange={(v) => set("kind", v)} options={[{ value: "dots", label: "Dots and means" }, { value: "box", label: "Box and dots" }]} />
       <div className={s.artboard}>
         <div ref={art} className={s.paper} aria-label={title}>
