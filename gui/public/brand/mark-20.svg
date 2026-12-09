@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20" role="img" aria-label="FluoroStats">
+  <title>FluoroStats</title>
+  <ellipse cx="3.2" cy="14.6" rx="3.2" ry="2.7" fill="#00d673" fill-opacity="0.95"/>
+  <ellipse cx="5.6" cy="5.6" rx="2.6" ry="2.2" fill="#00ff88" fill-opacity="0.8"/>
+  <ellipse cx="1.6" cy="8.8" rx="1.4" ry="1.2" fill="#03a35a" fill-opacity="0.9"/>
+  <rect x="6" y="10" width="4" height="9" rx="1" fill="#4286c8"/>
+  <rect x="11" y="1" width="4" height="18" rx="1" fill="#3c9d58"/>
+  <rect x="16" y="15" width="4" height="4" rx="1" fill="#c65051"/>
+</svg>

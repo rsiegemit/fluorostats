@@ -1,6 +1,6 @@
-import { RotateCw, Unplug } from "lucide-react";
-import { ICON, ICON_XL } from "@/components/icon";
-import { Button } from "@/components";
+import { RotateCw } from "lucide-react";
+import { ICON } from "@/components/icon";
+import { BrandLockup, Button } from "@/components";
 import { host } from "@/lib/host";
 import s from "./SignedOut.module.css";
 
@@ -12,7 +12,7 @@ export function SignedOut() {
     return (
       <main className={s.page}>
         <div className={s.box}>
-          <Unplug {...ICON_XL} className={s.icon} aria-hidden="true" />
+          <BrandLockup className={s.logo} />
           <h1 className={s.title}>FluoroStats’ engine stopped</h1>
           <p className={s.body}>Your runs and results are kept. Restart the engine to carry on where you were.</p>
           <Button icon={<RotateCw {...ICON} />} onClick={() => host.reconnect()}>
@@ -25,7 +25,7 @@ export function SignedOut() {
   return (
     <main className={s.page}>
       <div className={s.box}>
-        <Unplug {...ICON_XL} className={s.icon} aria-hidden="true" />
+        <BrandLockup className={s.logo} />
         <h1 className={s.title}>This window is not connected to FluoroStats</h1>
         <p className={s.body}>
           Each time FluoroStats starts it prints a new link. Open the link shown in the window where you ran{" "}

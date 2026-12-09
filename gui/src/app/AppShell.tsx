@@ -5,7 +5,7 @@ import { useFiles } from "@/api/hooks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { openPalette } from "@/features/jobs/usePaletteShortcuts";
-import { Announcer, Tooltip } from "@/components";
+import { Announcer, BrandMark, Tooltip } from "@/components";
 import { ariaKeys, SHORTCUTS } from "@/lib/shortcuts";
 import { Search } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
@@ -61,10 +61,7 @@ function Document() {
   const name = documentName(stack, folder);
   return (
     <div className={s.doc}>
-      <svg className={s.mark} width="20" height="20" viewBox="0 0 22 22" aria-hidden="true">
-        <circle cx="11" cy="11" r="9" fill="none" stroke="var(--ink)" strokeWidth="1.5" />
-        <circle cx="11" cy="11" r="3.4" fill="var(--found)" />
-      </svg>
+      <BrandMark size={16} className={s.mark} />
       <span className={s.docName} title={stack ? dirname(stack) : (folder ?? undefined)}>
         {name || "FluoroStats"}
       </span>
