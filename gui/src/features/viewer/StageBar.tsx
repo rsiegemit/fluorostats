@@ -29,7 +29,7 @@ export interface StageBarProps {
   saving: boolean;
 }
 
-type Export = "project" | "render";
+type Export = "project" | "render" | "validate";
 
 /** "ALMA 1.5%, second of five stacks": the folder and where the stack sits in it; and the stack after it (else before), to compare with. */
 function usePlace(path: string): { place: string; neighbour: string | null } {
@@ -89,6 +89,7 @@ function moreItems(p: StageBarProps, onExport: (command: Export) => void, compar
   const exports: ActionItem[] = [
     { key: "project", label: "Export panels…", onSelect: () => onExport("project"), group: twoD || !!compare },
     ...(p.flat ? [] : [{ key: "render", label: "3D render…", onSelect: () => onExport("render") }]),
+    { key: "validate", label: "Score against a ground truth…", onSelect: () => onExport("validate") },
   ];
   return [...plane, ...view, ...(compare ? [compare] : []), ...exports];
 }

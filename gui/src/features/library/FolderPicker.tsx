@@ -12,6 +12,8 @@ type Mode =
   | { kind: "folder"; onPick: (path: string) => void; action?: string }
   | { kind: "stacks"; onPick: (paths: string[]) => void }
   | { kind: "stack"; onPick: (path: string) => void }
+  /** One image or stack, 2D images included (e.g. a label image). */
+  | { kind: "file"; onPick: (path: string) => void }
   /** A run folder (one holding run_config.json); the GUI's work folder is browsable too. */
   | { kind: "run"; onPick: (path: string) => void };
 
@@ -32,6 +34,7 @@ const LISTED: Record<Mode["kind"], EntryKind[]> = {
   folder: ["folder"],
   stacks: ["folder", "volume"],
   stack: ["folder", "volume"],
+  file: ["folder", "volume", "image"],
   run: ["folder", "run"],
 };
 
@@ -98,7 +101,7 @@ export function FolderPicker({ title, mode, start, onCancel, tall, children }: F
 
   const open = (e: Entry) => {
     if (e.kind === "folder") return go(e.path);
-    if (mode.kind === "stack" || mode.kind === "run") return mode.onPick(e.path);
+    if (mode.kind === "stack" || mode.kind === "file" || mode.kind === "run") return mode.onPick(e.path);
     if (mode.kind === "stacks") setTicked((t) => (t.includes(e.path) ? t.filter((p) => p !== e.path) : [...t, e.path]));
   };
 
@@ -157,10 +160,11 @@ const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]
   folder: { title: "No folders inside", body: () => "This folder has no sub-folders. You can still use it." },
   stacks: noStacks,
   stack: noStacks,
+  file: noStacks,
   run: { title: "No folders here", body: () => "A results folder holds the run_config.json a run wrote." },
 };
 
-const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", run: "Folders and results" };
+const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", file: "Folders and images", run: "Folders and results" };
 
 /** The folder's listing: loading, failed, empty or the keyboard-driven list. */
 function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOpen: (e: Entry) => void }) {
@@ -221,6 +225,7 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCa
         </>
       )}
       {mode.kind === "stack" && <span className={s.hint}>Click a stack to choose it.</span>}
+      {mode.kind === "file" && <span className={s.hint}>Click an image or stack to choose it.</span>}
       {mode.kind === "run" && <span className={s.hint}>Click a results folder to open it.</span>}
       <Button variant="quiet" size="sm" onClick={onCancel}>
         Cancel

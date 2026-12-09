@@ -1,4 +1,4 @@
-// The table and stack commands (stats, power, figure, project, render) as the
+// The table and stack commands (stats, power, figure, agreement, validate, project, render) as the
 // dialogs that run them see them: which settings a command or figure kind shows,
 // what they start at, what a table offers its column settings, and where the
 // outputs go. Pure functions; the catalog (`GET /api/commands`) owns every fact.
@@ -8,7 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { typeColumns } from "@/features/results/tableModel";
 import { basename, dirname } from "@/lib/format";
 
-const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render"] satisfies CommandId[];
+const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate"] satisfies CommandId[];
 
 export const isCommandId = (t: unknown): t is CommandId => typeof t === "string" && COMMAND_IDS.includes(t);
 
@@ -25,12 +25,16 @@ function columnStart(cmd: Command, variant: Variant | null, name: string, column
   return firstPresent([variant?.defaults[name], ...(cmd.column_defaults[name] ?? [])], columns);
 }
 
-/** A form's first values: the catalog defaults, column settings preset to the column the command would use. */
-export function initialValues(cmd: Command, variant: Variant | null, columns: readonly string[], given: SettingValues = {}): SettingValues {
+/** An order setting's start: every group, in the order they first appear in the table. */
+export const orderStart = (cmd: Command, groups: readonly string[]): SettingValues =>
+  Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, groups.join(", ")]));
+
+/** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups. */
+export function initialValues(cmd: Command, variant: Variant | null, columns: readonly string[], given: SettingValues = {}, groups: readonly string[] = []): SettingValues {
   const params = formParams(cmd, variant);
   const values = defaultValues(params);
   for (const p of params) if (p.kind === "column") values[p.name] = columnStart(cmd, variant, p.name, columns);
-  return { ...values, ...given };
+  return { ...values, ...orderStart(cmd, groups), ...given };
 }
 
 /** The distinct non-empty values of column `i`, as text, in order of first appearance. */
@@ -72,6 +76,8 @@ export function defaultOutput(id: CommandId, input: string, variant: string | nu
     figure: `${stem(input)} ${variant ?? "figure"}`,
     project: `${stem(input)} panels`,
     render: `${stem(input)} 3D`,
+    agreement: `${stem(input)} agreement`,
+    validate: `${stem(input)} scores`,
   };
   return `${dirname(input)}/${names[id]}`;
 }

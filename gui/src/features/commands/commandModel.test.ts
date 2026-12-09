@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { defaultOutput, firstPresent, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, tableContext } from "./commandModel";
+import { defaultOutput, firstPresent, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, orderStart, tableContext } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -69,5 +69,16 @@ describe("command forms", () => {
     expect(jobLabel(figure, "/d/t.csv", figure.variants[0]!)).toBe("Make a figure (Box plot): t.csv");
     expect(jobLabel({ title: "Compare groups" }, "/d/t.csv")).toBe("Compare groups: t.csv");
     expect(isCommandId("power") && !isCommandId("quant3d")).toBe(true);
+    expect(isCommandId("agreement") && isCommandId("validate")).toBe(true);
+    expect(defaultOutput("agreement", "/d/counts.csv", null)).toBe("/d/counts agreement");
+    expect(defaultOutput("validate", "/d/A/pred.tif", null)).toBe("/d/A/pred scores");
+  });
+
+  it("starts a trend's order at the table's groups, in the order they first appear", () => {
+    const stats: Command = { ...figure, id: "stats", variants: [], params: [param("group", "column"), param("order", "order")] };
+    expect(orderStart(stats, ["B", "A"])).toEqual({ order: "B, A" });
+    expect(orderStart(figure, ["B", "A"])).toEqual({});
+    expect(initialValues(stats, null, table.columns, {}, ["B", "A"])).toEqual({ group: "group", order: "B, A" });
+    expect(initialValues(stats, null, table.columns, { order: "A" }, ["B", "A"]).order).toBe("A");
   });
 });

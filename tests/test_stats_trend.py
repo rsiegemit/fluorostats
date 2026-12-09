@@ -1,0 +1,99 @@
+"""Tests for fluorostats.stats_trend against brute force, exhaustive permutation
+null distributions and hand-computed values."""
+
+from __future__ import annotations
+
+from itertools import permutations
+
+import numpy as np
+import pytest
+from scipy import stats as sps
+
+from fluorostats import stats_trend
+
+
+def _j_by_counting(groups):
+    """J by looping over every pair of values, one at a time."""
+    j = 0.0
+    for i in range(len(groups)):
+        for k in range(i + 1, len(groups)):
+            for x in groups[i]:
+                for y in groups[k]:
+                    j += 1.0 if y > x else 0.5 if y == x else 0.0
+    return j
+
+
+def test_jt_statistic_by_hand():
+    # (1, 2) < (2, 4) < (3, 5): pairs 1-2: 1<2 ✓, 1<4 ✓, 2=2 ½, 2<4 ✓ -> 3.5;
+    # 1-3: all four ✓ -> 4; 2-3: 2<3 ✓, 2<5 ✓, 4>3 ✗, 4<5 ✓ -> 3. J = 10.5
+    r = stats_trend.jonckheere_terpstra([[1, 2], [2, 4], [3, 5]])
+    assert r["J"] == 10.5
+    assert r["mean"] == (36 - 12) / 4 == 6.0
+    assert (r["n"], r["n_groups"], r["reason"]) == (6, 3, "")
+
+
+def test_jt_matches_counting_and_the_exact_null_moments():
+    # ties within and across groups, unequal sizes
+    groups = [[1.0, 2.0], [2.0, 3.0, 3.0], [3.0, 4.0]]
+    values = [v for g in groups for v in g]
+    sizes = [len(g) for g in groups]
+    r = stats_trend.jonckheere_terpstra(groups)
+    assert r["J"] == _j_by_counting(groups)
+    # every assignment of the 7 values to the groups (7! orderings), equally likely
+    null = []
+    for perm in permutations(values):
+        cut = np.cumsum([0, *sizes])
+        null.append(_j_by_counting([perm[cut[i] : cut[i + 1]] for i in range(3)]))
+    null = np.array(null)
+    assert r["mean"] == pytest.approx(null.mean(), rel=1e-12)
+    assert r["var"] == pytest.approx(null.var(), rel=1e-12)
+    assert r["z"] == pytest.approx((r["J"] - null.mean()) / null.std(), rel=1e-12)
+    assert r["p"] == pytest.approx(2 * sps.norm.sf(abs(r["z"])), rel=1e-12)
+
+
+def test_jt_without_ties_has_the_textbook_variance():
+    groups = [[1.1, 2.3, 0.4], [3.5, 2.9, 5.0, 4.2], [6.1, 5.5, 7.7]]
+    n, sizes = 10, np.array([3, 4, 3])
+    var = (n * (n - 1) * (2 * n + 5) - (sizes * (sizes - 1) * (2 * sizes + 5)).sum()) / 72
+    r = stats_trend.jonckheere_terpstra(groups)
+    assert r["var"] == pytest.approx(var, rel=1e-12)
+    assert r["J"] == 3 * 4 + 3 * 3 + 4 * 3  # every later value larger
+    assert r["z"] > 0 and r["p"] < 0.01
+    falling = stats_trend.jonckheere_terpstra(groups[::-1])
+    assert falling["z"] == pytest.approx(-r["z"]) and falling["p"] == pytest.approx(r["p"])
+
+
+def test_jt_two_groups_is_mann_whitney():
+    a, b = [1.0, 4, 2, 8], [3.0, 9, 7, 5, 6]
+    r = stats_trend.jonckheere_terpstra([a, b])
+    mw = sps.mannwhitneyu(b, a, method="asymptotic", use_continuity=False)
+    assert r["J"] == mw.statistic
+    assert r["p"] == pytest.approx(mw.pvalue, rel=1e-12)
+
+
+def test_spearman_trend_equals_rho_on_any_increasing_coding():
+    # the methods paper coded its time course in hours (4, 12, 24, 72)
+    rng = np.random.default_rng(3)
+    hours = (4, 12, 24, 72)
+    groups = [rng.normal(h / 24, 0.4, 5) for h in hours]
+    r = stats_trend.spearman_trend(groups)
+    on_hours = sps.spearmanr(np.repeat(hours, 5), np.concatenate(groups))
+    assert r["rho"] == pytest.approx(on_hours.statistic, rel=1e-12)
+    assert r["p"] == pytest.approx(on_hours.pvalue, rel=1e-12)
+    # and Pearson's r of the average ranks, by hand
+    ranks_x = sps.rankdata(np.repeat([1, 2, 3, 4], 5))
+    ranks_y = sps.rankdata(np.concatenate(groups))
+    assert r["rho"] == pytest.approx(np.corrcoef(ranks_x, ranks_y)[0, 1], rel=1e-12)
+    assert (r["n"], r["n_groups"]) == (20, 4)
+
+
+def test_nan_values_are_left_out_and_degenerate_samples_refused():
+    r = stats_trend.spearman_trend([[1.0, np.nan], [2.0, 3.0]])
+    assert r["n"] == 3 and r["rho"] == pytest.approx(sps.spearmanr([1, 2, 2], [1, 2, 3])[0])
+    for test in (stats_trend.spearman_trend, stats_trend.jonckheere_terpstra):
+        one = test([[1.0, 2.0], [np.nan], []])
+        assert np.isnan(one["p"]) and "fewer than 2 conditions" in one["reason"]
+        flat = test([[2.0, 2.0], [2.0]])
+        assert np.isnan(flat["p"]) and flat["reason"] == "every value is the same"
+    two = stats_trend.jonckheere_terpstra([[1.0], [2.0]])
+    assert two["var"] == pytest.approx(0.25) and two["J"] == 1.0

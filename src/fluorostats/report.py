@@ -114,6 +114,7 @@ OPTIONAL_METRICS = {
         "object_mean_orientation_deg",
     ],
     "object_spacing": ["nn_mean_distance_um", "nn_median_distance_um", "clark_evans_r"],
+    "object_homogeneity": ["object_centroid_gini", "object_centroid_cv"],
     "radial_centre": [
         "radial_mean_norm_radius",
         "radial_r_max_um",

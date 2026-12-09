@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Calculator, ChartColumn, Users } from "lucide-react";
+import { Calculator, ChartColumn, Scale, Users } from "lucide-react";
 import type { CommandId } from "@/api/types";
 import { Button, Dialog } from "@/components";
 import { basename } from "@/lib/format";
@@ -10,6 +10,7 @@ const ACTIONS: { id: CommandId; text: string; icon: ReactNode }[] = [
   { id: "stats", text: "Compare groups…", icon: <Calculator size={14} strokeWidth={1.75} /> },
   { id: "power", text: "Plan sample size…", icon: <Users size={14} strokeWidth={1.75} /> },
   { id: "figure", text: "Make a figure…", icon: <ChartColumn size={14} strokeWidth={1.75} /> },
+  { id: "agreement", text: "Agreement of two methods…", icon: <Scale size={14} strokeWidth={1.75} /> },
 ];
 
 function ActionButtons({ size, onChoose }: { size: "sm" | "md"; onChoose: (id: CommandId) => void }) {
@@ -24,7 +25,7 @@ function ActionButtons({ size, onChoose }: { size: "sm" | "md"; onChoose: (id: C
   );
 }
 
-/** What can be run on a results table: statistics, sample-size planning, a figure. */
+/** What can be run on a results table: statistics, sample-size planning, a figure, the agreement of two methods. */
 export function TableActions({ path, size = "sm" }: { path: string; size?: "sm" | "md" }) {
   const [open, setOpen] = useState<CommandId | null>(null);
   return (

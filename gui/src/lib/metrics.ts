@@ -51,6 +51,9 @@ const QUANT_OPTIONAL: Record<string, MetricInfo> = {
     "Spacing pattern (Clark–Evans R)",
     "Nearest-neighbour distance divided by what randomly placed objects would give: below 1 the objects cluster together, about 1 is random, above 1 they are evenly spaced.",
   ),
+  // Measure object spread
+  object_centroid_gini: ratio("Unevenness of object spread (Gini)", "How unevenly the objects' centres fall over an 8 × 8 grid of tiles: 0 is the same number in every tile, towards 1 all in a few."),
+  object_centroid_cv: ratio("Variation of object spread", "Tile-to-tile coefficient of variation (CV) of the number of object centres over an 8 × 8 grid: 0 is even."),
   // Position around a centre
   radial_mean_norm_radius: ratio("Distance from the centre", "Mean distance of the objects from the centre, as a share of the farthest object's: 0 is at the centre, 1 at the edge."),
   radial_r_max_um: num("Farthest object from the centre", "Distance from the centre to the farthest object: the radius the positions are measured against.", "µm"),
