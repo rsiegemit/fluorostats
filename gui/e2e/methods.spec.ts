@@ -103,3 +103,21 @@ test("an analysis run takes its process count from More settings", async ({ page
   await page.getByRole("button", { name: /more settings/ }).click();
   await expect(page.getByRole("textbox", { name: "Stacks at once" })).toHaveValue("auto");
 });
+
+test("2D coverage warns before reading a folder of z-stacks, and a run refuses a process count the command would refuse", async ({ page }) => {
+  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
+  await page.getByRole("button", { name: /^Analysis: / }).click();
+  await page.getByRole("menuitemradio", { name: "2D coverage" }).click();
+  await expect(page.getByText(/\w+\.tif is a z-stack of \d+ planes, and 2D coverage reads single-plane images: choose 3D network and coverage for z-stacks\.$/)).toBeVisible();
+  const run = page.getByRole("button", { name: "Run the analysis" });
+  await expect(run).toBeEnabled();
+
+  await page.getByRole("button", { name: /more settings/ }).click();
+  await page.getByRole("textbox", { name: "Stacks at once" }).fill("0");
+  const problem = "Stacks at once: type auto, or a whole number of 1 or more.";
+  await expect(page.getByRole("alert").filter({ hasText: problem })).toBeVisible();
+  await expect(page.locator("#run-blocked")).toHaveText(problem);
+  await expect(run).toBeDisabled();
+  await page.getByRole("textbox", { name: "Stacks at once" }).fill("2");
+  await expect(run).toBeEnabled();
+});

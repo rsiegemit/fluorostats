@@ -149,6 +149,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         ) : (
           <span>{runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
+        {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}
