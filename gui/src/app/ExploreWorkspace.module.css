@@ -1,25 +1,18 @@
+/* Rail, stage and notebook, docked edge to edge on hairlines. */
 .workspace {
+  position: relative;
   display: grid;
-  /* Full dock widths from ~1360 px; below that the docks give way so the stack keeps
-     at least ~half the window (960 px: 208 + 472 + 280). */
-  grid-template-columns:
-    clamp(208px, 20vw, var(--dock-left-w))
-    minmax(0, 1fr)
-    clamp(280px, 25.6vw, var(--dock-right-w));
+  grid-template-columns: 88px minmax(0, 1fr) var(--dock-right-w);
   height: 100%;
 }
-.left,
-.right {
-  display: flex;
-  flex-direction: column;
+.recent {
+  position: relative;
+  height: 100%;
+}
+.rail {
   min-height: 0;
-  background: var(--paper);
-}
-.left {
+  background: var(--chrome);
   border-right: 1px solid var(--line-soft);
-}
-.right {
-  border-left: 1px solid var(--line-soft);
 }
 .center {
   position: relative;
@@ -28,10 +21,8 @@
   background: var(--sunk);
 }
 .inspector {
-  flex: 1;
   min-height: 0;
   overflow-y: auto;
-}
-.inspector[hidden] {
-  display: none;
+  background: var(--paper);
+  border-left: 1px solid var(--line-soft);
 }

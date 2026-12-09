@@ -67,18 +67,27 @@ export const libraryList = (page: Page, folder: string) => page.getByRole("listb
 export const fileRow = (list: Locator, name: string) =>
   list.getByRole("option").filter({ has: list.page().getByText(name, { exact: true }) });
 
+/** In Explore, slide the library in: "Open a folder…" with nothing open, "All stacks" from the rail with a stack open. */
+export async function showLibrary(page: Page): Promise<Locator> {
+  const sheet = page.getByRole("dialog", { name: "Library" });
+  if (!(await sheet.isVisible())) await page.getByRole("button", { name: "Open a folder…" }).or(page.getByRole("button", { name: "All stacks" })).click();
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
 /**
- * In Explore, browse from the allowed folder ("data") into `folders` and open the stack `file`;
- * resolves once the status bar names it.
+ * In Explore, open the library, browse from the allowed folder ("data") into `folders` and open the
+ * stack `file`; resolves once the stage names it. (The library opens on a fresh session's first folder.)
  */
 export async function openStack(page: Page, folders: string[], file: string): Promise<void> {
+  await showLibrary(page);
   let here = "data";
   for (const folder of folders) {
     await fileRow(libraryList(page, here), folder).dblclick();
     here = folder;
   }
   await fileRow(libraryList(page, here), file).click();
-  await expect(page.getByRole("contentinfo")).toContainText(file);
+  await expect(page.getByRole("heading", { level: 1, name: file.replace(/\.[^.]+$/, ""), exact: true })).toBeVisible();
 }
 
 /** An API client signed in with the token header (for set-up outside the page). */

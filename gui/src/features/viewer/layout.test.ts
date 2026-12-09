@@ -1,4 +1,12 @@
-import { crosshair, hitTest, orthoLayout, sliceLayout, toStack } from "./layout";
+import { crosshair, fittedBox, hitTest, orthoLayout, sliceLayout, toStack } from "./layout";
+
+describe("fittedBox", () => {
+  it("frames the layout at its own aspect in the room given, in whole pixels", () => {
+    expect(fittedBox({ width: 20, height: 10 }, 400, 400)).toEqual({ width: 400, height: 200 });
+    expect(fittedBox({ width: 10, height: 10 }, 700, 333.6)).toEqual({ width: 333, height: 333 });
+    expect(fittedBox({ width: 10, height: 10 }, -5, 100)).toEqual({ width: 0, height: 0 });
+  });
+});
 
 const shape: [number, number, number, number] = [1, 10, 20, 40];
 const voxel: [number, number, number] = [3, 0.5, 0.5];

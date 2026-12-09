@@ -1,0 +1,109 @@
+/* The depth column: 140 px beside the image, a two-line heading over the plot. */
+.column {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 140px;
+  height: 100%;
+  min-height: 0;
+}
+.head {
+  flex: none;
+  height: 32px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.plot {
+  position: relative;
+  flex: 1;
+  min-height: 48px;
+  margin-bottom: 8px;
+  border-left: 1px solid var(--line);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.plot:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.area {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 64px;
+  height: 100%;
+  overflow: visible;
+}
+.area path {
+  fill: var(--found-area);
+  stroke: var(--found);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.tick {
+  position: absolute;
+  left: 76px;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The plane on screen: a brass rule out from the axis, its depth to the right */
+.marker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  pointer-events: none;
+}
+.markerLine {
+  position: absolute;
+  left: 0;
+  width: 68px;
+  top: 0;
+  height: 1px;
+  background: var(--accent);
+}
+.markerLine::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-round);
+  background: var(--accent);
+}
+.markerText {
+  position: absolute;
+  left: 76px;
+  top: -9px;
+  display: grid;
+  white-space: nowrap;
+}
+.markerValue {
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-md);
+  font-variant-numeric: tabular-nums;
+}
+.markerPlane {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-variant-numeric: tabular-nums;
+}
+.plot:hover .markerLine,
+.plot:focus-visible .markerLine {
+  background: var(--accent-hover);
+}

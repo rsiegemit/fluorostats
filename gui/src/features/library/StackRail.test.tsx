@@ -1,0 +1,91 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import type { Entry, EntryKind, Listing } from "@/api/types";
+import { useApp } from "@/app/store";
+import { LibrarySheet } from "./LibrarySheet";
+import { StackRail } from "./StackRail";
+
+const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), formats: vi.fn(), mipUrl: (p: string) => `mip:${p}` } }));
+vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
+
+const entry = (dir: string, name: string, kind: EntryKind = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });
+const ALMA = "/data/Exp/ALMA 1.5%";
+const LISTINGS: Record<string, Listing> = {
+  [ALMA]: { path: ALMA, parent: "/data/Exp", entries: ["dextran 1_2.oib", "control.oib", "dextran 1.oib", "dextran 2.oib"].map((n) => entry(ALMA, n)) },
+  "/data/Exp": { path: "/data/Exp", parent: "/data", entries: [entry("/data/Exp", "ALMA 1.5%", "folder"), entry("/data/Exp", "GelMA", "folder")] },
+  "/data/Exp/GelMA": { path: "/data/Exp/GelMA", parent: "/data/Exp", entries: [entry("/data/Exp/GelMA", "g1.oib")] },
+  "/data": { path: "/data", parent: null, entries: [entry("/data", "Exp", "folder")] },
+};
+
+const wrap = (ui: React.ReactNode) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+// jsdom lays nothing out, so it has no scrolling into view (the file list keeps its cursor in view)
+beforeAll(() => {
+  Element.prototype.scrollIntoView = () => {};
+});
+
+beforeEach(() => {
+  api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
+  api.files.mockImplementation((p: string) => Promise.resolve(LISTINGS[p] ?? { path: p, parent: null, entries: [] }));
+  api.formats.mockResolvedValue([]);
+  useApp.getState().openStack(`${ALMA}/dextran 1.oib`);
+});
+afterEach(() => vi.clearAllMocks());
+
+describe("StackRail", () => {
+  it("lists the folder's stacks, blank first, by their short names, and marks the open one", async () => {
+    wrap(<StackRail onLibrary={() => {}} />);
+    const list = await screen.findByRole("list", { name: "Stacks in ALMA 1.5%" });
+    await waitFor(() => expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual(["control", "1", "1_2", "2"]));
+    expect(within(list).getByRole("button", { current: true })).toHaveTextContent("1");
+  });
+
+  it("opens a stack on a click, and the next or previous one with K and J", async () => {
+    wrap(<StackRail onLibrary={() => {}} />);
+    const list = await screen.findByRole("list", { name: "Stacks in ALMA 1.5%" });
+    fireEvent.click(await within(list).findByRole("button", { name: "2" }));
+    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
+    fireEvent.keyDown(window, { key: "j" });
+    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 1_2.oib`);
+    fireEvent.keyDown(window, { key: "k" });
+    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
+    fireEvent.keyDown(window, { key: "k" }); // the last: nothing after it
+    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
+  });
+
+  it("shows another condition's stacks in place, and opens the library from All stacks", async () => {
+    const onLibrary = vi.fn();
+    wrap(<StackRail onLibrary={onLibrary} />);
+    fireEvent.click(await screen.findByRole("button", { name: "GelMA" }));
+    const list = await screen.findByRole("list", { name: "Stacks in GelMA" });
+    expect(await within(list).findByRole("button", { name: "g1" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "All stacks" }));
+    expect(onLibrary).toHaveBeenCalled();
+  });
+});
+
+describe("LibrarySheet", () => {
+  it("opens on its folder and goes away on Escape", async () => {
+    const onClose = vi.fn();
+    wrap(<LibrarySheet start={ALMA} onClose={onClose} />);
+    const sheet = screen.getByRole("dialog", { name: "Library" });
+    expect(await within(sheet).findByRole("listbox", { name: "Files in ALMA 1.5%" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes away once a stack is opened from it", async () => {
+    const onClose = vi.fn();
+    wrap(<LibrarySheet start={ALMA} onClose={onClose} />);
+    const list = await screen.findByRole("listbox", { name: "Files in ALMA 1.5%" });
+    fireEvent.click(await within(list).findByText("dextran 2.oib"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
+  });
+});
