@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Param } from "@/api/types";
 import { Button, Field } from "@/components";
 import { FolderPicker } from "@/features/library/FolderPicker";
-import { basename } from "@/lib/format";
+import { basename, dirname } from "@/lib/format";
 import s from "./Commands.module.css";
 
 /** A command's second input file (a ground truth image, another table), chosen in the library's browser. */
@@ -24,7 +24,7 @@ export function FileSetting({ param: p, value, onChange, start }: { param: Param
       {picking && (
         <FolderPicker
           title={p.label}
-          start={chosen ?? start}
+          start={chosen ? dirname(chosen) : start}
           mode={{
             kind: p.kind === "table" ? "table" : "file",
             onPick: (path: string) => {
