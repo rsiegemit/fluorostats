@@ -20,12 +20,12 @@ const metric = (over: Partial<MetricSpec>): MetricSpec => ({ column: "m", label:
 
 describe("a board panel", () => {
   it("draws an angle measure as a rose, so 178° sits beside 2°", () => {
-    render(<ResultPanel board={board()} metric={metric({ column: "texture_orientation_deg", label: "Texture direction", unit: "°", circular: 180 })} number={1} />, { wrapper: MemoryRouter });
+    render(<ResultPanel board={board()} metric={metric({ column: "texture_orientation_deg", label: "Texture direction", unit: "°", circular: 180 })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("img", { name: /^Texture direction\. Control: 3 samples, most between/ })).toBeInTheDocument();
   });
 
   it("draws any other measure as dots per condition", () => {
-    render(<ResultPanel board={board()} metric={metric({ column: "volume_fraction", label: "Share of gel volume" })} number={1} />, { wrapper: MemoryRouter });
+    render(<ResultPanel board={board()} metric={metric({ column: "volume_fraction", label: "Share of gel volume" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("img", { name: "Dots per condition" })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /most between/ })).toBeNull();
   });

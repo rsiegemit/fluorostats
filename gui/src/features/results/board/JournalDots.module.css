@@ -32,14 +32,17 @@
 }
 .tick,
 .count {
-  fill: var(--ink-3);
+  fill: var(--ink-2);
 }
 .meanValue {
   fill: var(--ink);
 }
 .name {
+  fill: var(--ink);
   font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
+}
+.nameDot {
+  font-size: 0.62em;
 }
 .axisTitle {
   fill: var(--ink);
@@ -141,6 +144,7 @@
 /* An exported figure on light paper: black ink, the figure palette, text in em of the chosen size. */
 .figure {
   --ink: var(--fig-ink);
+  --ink-2: var(--fig-muted);
   --ink-3: var(--fig-muted);
   --line-soft: var(--fig-grid);
   --paper: var(--fig-paper);

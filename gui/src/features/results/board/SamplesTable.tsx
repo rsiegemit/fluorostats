@@ -1,5 +1,5 @@
 import type { MetricSpec, StripGroup } from "../summaryModel";
-import { valueText } from "./words";
+import { sampleName, valueText } from "./words";
 import s from "./Board.module.css";
 
 const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
@@ -29,8 +29,8 @@ export function SamplesTable({ metric, groups }: { metric: MetricSpec; groups: S
           {groups.flatMap((g) =>
             g.points.map((p, i) => (
               <tr key={`${g.name}-${i}`}>
-                <th scope="row">
-                  {p.label}
+                <th scope="row" title={p.label}>
+                  {sampleName(p.label, g.name)}
                   {p.aux && <span className={s.muted}>, extra field</span>}
                 </th>
                 <td>{g.name}</td>

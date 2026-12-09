@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { circularBins, groupSummaries, paddedDomain, scatterGroups } from "./chartModel";
+import { circularBins, groupSummaries, paddedDomain, scatterGroups, smallSampleSpread } from "./chartModel";
 import { binEdges } from "./domainsModel";
 
 describe("round bins for angles", () => {
@@ -72,6 +72,23 @@ describe("scatter", () => {
     expect(paddedDomain([0.1, 10])[0]).toBe(0);
     expect(paddedDomain([-5, 5])[0]).toBeLessThan(-5);
     expect(paddedDomain([])).toEqual([0, 1]);
+  });
+});
+
+describe("the spread of a few samples", () => {
+  const point = (n: number | null, spread: number | null) => ({ group: "A", series: 0, n, mean: 1, spread, median: null });
+  it("reads as SD (the run's SEM × √n) when every condition has fewer than ten samples", () => {
+    const got = smallSampleSpread({ metric: "m", spread: "SEM", points: [point(4, 0.5), point(9, null)] });
+    expect(got.spread).toBe("SD");
+    expect(got.points.map((p) => p.spread)).toEqual([1, null]);
+  });
+  it("stays as written for large samples, an unknown n, or a table that gives SD already", () => {
+    const big = { metric: "m", spread: "SEM" as const, points: [point(4, 0.5), point(12, 0.2)] };
+    expect(smallSampleSpread(big)).toBe(big);
+    const unknown = { metric: "m", spread: "SEM" as const, points: [point(null, 0.5)] };
+    expect(smallSampleSpread(unknown)).toBe(unknown);
+    const sd = { metric: "m", spread: "SD" as const, points: [point(3, 0.5)] };
+    expect(smallSampleSpread(sd)).toBe(sd);
   });
 });
 
