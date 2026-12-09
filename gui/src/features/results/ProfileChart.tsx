@@ -1,3 +1,4 @@
+import { samplesText } from "./board/words";
 import { useState, type PointerEvent } from "react";
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { area, line, type Area, type Line } from "d3-shape";
@@ -136,7 +137,7 @@ export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, form
   const banded = !domains && pts.some((p) => p.sem !== null);
   const items = legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n }));
   // a small multiple is saved with its set (its section's SVG / PNG), named by its legend
-  const multiple = domains ? items.map((it) => (it.n === undefined ? it.name : `${it.name}, n = ${it.n}`)).join("; ") : undefined;
+  const multiple = domains ? items.map((it) => (it.n === undefined ? it.name : `${it.name}, ${samplesText(it.n)}`)).join("; ") : undefined;
 
   return (
     <div className={s.profile} data-chart="" data-multiple={multiple}>
@@ -183,7 +184,7 @@ function ProfileLegend({ items, banded }: { items: LegendItem[]; banded: boolean
         <li key={it.name}>
           <LegendKey series={it.series} dash={it.dash} />
           {it.name}
-          {it.n !== undefined && <span className={s.legendN}>n = {it.n}</span>}
+          {it.n !== undefined && <span className={s.legendN}>{samplesText(it.n)}</span>}
         </li>
       ))}
       {banded && <li className={s.legendNote}>Shaded: ± SEM</li>}

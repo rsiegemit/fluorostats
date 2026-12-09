@@ -115,7 +115,7 @@ export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpe
   const ctx: PanelContext = { board, metric, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null) };
   if (open === "compare") return <ComparePanel ctx={ctx} />;
   if (open === "plan") return <PlanPanel ctx={ctx} />;
-  const caption = captionLine(tests, groups);
+  const caption = captionLine(tests, groups, board.testedNames);
   return (
     // with its samples shown it takes the whole row, rather than leaving a hole beside it
     <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} aria-labelledby={headId}>

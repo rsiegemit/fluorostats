@@ -66,11 +66,22 @@ export function boxOf(values: readonly number[]): { q1: number; median: number; 
   return { q1, median, q3, low: v.find((x) => x >= q1 - reach)!, high: [...v].reverse().find((x) => x <= q3 + reach)! };
 }
 
-/** The samples line under a condition's name: "control, 3 samples", "4 samples and 1 extra". */
-export function countText(g: StripGroup, control: boolean, noun = "samples"): string {
-  const n = `${g.n} ${g.n === 1 ? noun.replace(/s$/, "") : noun}`;
-  const extra = g.nAux ? ` and ${g.nAux} extra` : "";
-  return `${control ? "control, " : ""}${n}${extra}`;
+const plural = (n: number, noun: string) => `${n} ${n === 1 ? noun.replace(/s$/, "") : noun}`;
+
+/** Why a sample has no value, in the few words under its condition (the chart's key says it in full). */
+export const NO_VALUE = "no value";
+
+/**
+ * The count under a condition's name, one short fact per line so that neighbouring
+ * conditions never collide: "control"; the samples counted ("3 samples", or "4 of 5
+ * samples" when some have no value); the extra fields drawn but not counted ("+1
+ * extra"); the samples without a value and why ("1 no value", "2 no accepted fit").
+ * The chart's key says what an extra field and a missing value are.
+ */
+export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun = "samples"): string[] {
+  const lacking = Math.max(0, g.nPrimary - g.n); // samples counted that have no value
+  const counted = lacking ? `${g.n} of ${plural(g.nPrimary, noun)}` : plural(g.n, noun);
+  return [control ? "control" : "", counted, g.nAux ? `+${g.nAux} extra` : "", lacking ? `${lacking} ${why}` : ""].filter(Boolean);
 }
 
 /** A condition's colour: the one the user chose, else its place among the condition colours. */

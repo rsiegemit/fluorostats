@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import type { MetricSpec, StripGroup } from "../summaryModel";
 import { JournalDots } from "./JournalDots";
 
@@ -25,5 +25,27 @@ describe("the journal dot chart's condition names", () => {
   it("are plain on an exported figure, where the column's place says the condition", () => {
     const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} figure={{ axisTitle: "Structures per mm³", fontPx: 9 }} />);
     expect(names(container)).toEqual(["GelMA"]);
+  });
+});
+
+describe("the journal dot chart by keyboard and screen reader", () => {
+  it("is a group with one tab stop, its samples named without repeating the condition, the arrows moving between them", () => {
+    const { container, getByRole } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} />);
+    expect(getByRole("group", { name: /^Structures per mm³\. GelMA: mean 12\.0, 3 samples/ })).toBeTruthy();
+    const dots = [...container.querySelectorAll<SVGElement>("[data-dot]")];
+    expect(dots.map((d) => d.getAttribute("tabindex"))).toEqual(["0", "-1", "-1", "-1", "-1", "-1"]);
+    expect(dots[0]!.getAttribute("aria-label")).toBe("1, GelMA: 10.0 per mm³");
+    dots[0]!.focus();
+    fireEvent.keyDown(dots[0]!, { key: "ArrowRight" });
+    expect(dots[1]!.getAttribute("tabindex")).toBe("0");
+    fireEvent.keyDown(dots[1]!, { key: "End" });
+    expect(dots[5]!.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("keys a hollow dot when it draws an extra field, and counts on short lines", () => {
+    const extra: StripGroup = { ...groups[0]!, points: [...groups[0]!.points, { label: "GelMA 1b", value: 30, aux: true }], nAux: 1 };
+    const { container } = render(<JournalDots metric={metric} groups={[extra, groups[1]!]} control={null} height={300} width={400} />);
+    expect(container.textContent).toContain("extra field: drawn, not in the means or tests");
+    expect([...container.querySelectorAll("tspan")].map((t) => t.textContent)).toEqual(expect.arrayContaining(["3 samples", "+1 extra"]));
   });
 });

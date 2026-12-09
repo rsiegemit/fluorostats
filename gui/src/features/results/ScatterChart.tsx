@@ -45,7 +45,9 @@ export function ScatterChart({ groups, x, y, title, help, things = "samples", co
             <path className={s.symbol} transform="translate(7 7)" d={shapePath(g.series, 60)} style={{ fill: seriesVar(g.series) }} />
           </svg>
           {g.name}
-          <span className={s.legendN}>n = {g.points.length}</span>
+          <span className={s.legendN}>
+            {g.points.length} {g.points.length === 1 ? things.replace(/s$/, "") : things}
+          </span>
         </li>
       ))}
     </ul>

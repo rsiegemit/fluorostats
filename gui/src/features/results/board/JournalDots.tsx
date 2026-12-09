@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import clsx from "clsx";
 import type { ScaleLinear } from "d3-scale";
 
 import { useWidth } from "../hooks";
 import { jitter, type MetricSpec, type StripGroup, type StripPoint } from "../summaryModel";
 import type { Pair } from "./compare";
-import { bareValue, boxOf, colorOf, countText, dotScales, tickText, type Margins } from "./dotScales";
+import { bareValue, boxOf, colorOf, countLines, dotScales, tickText, type Margins } from "./dotScales";
 import { DotTip, type Tip } from "./DotTip";
-import { valueText } from "./words";
+import { samplesText, sampleName, valueText, valueWithUnit } from "./words";
 import s from "./JournalDots.module.css";
 
 export interface DotOptions {
@@ -19,6 +19,17 @@ export interface DotOptions {
 
 const SCREEN: DotOptions = { kind: "dots", dots: true, values: true, counts: true };
 const R = 4.6;
+/** In ems: one line of the count under a condition, the key line, and the room below the plot before either (two lines). */
+const LINE = 1.4;
+const KEY = 1.6;
+const BASE_BOTTOM = 4;
+
+/** Where a chart's single tab stop is among its samples, and how the arrows move it. */
+interface Roving {
+  start: number;
+  focus: number;
+  move: (to: number) => void;
+}
 
 interface Props {
   metric: MetricSpec;
@@ -40,24 +51,53 @@ interface Props {
 
 /** The journal dot chart: one column per condition, every sample a dot, the mean a bar with its value, direct labels under the axis. */
 export function JournalDots(props: Props) {
-  const { metric, groups, height, pair = null, bracket = null, options = SCREEN, figure = null } = props;
+  const { metric, groups, pair = null, bracket = null, options = SCREEN, figure = null } = props;
   const [ref, measured] = useWidth<HTMLDivElement>();
+  const svg = useRef<SVGSVGElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
+  const [focus, setFocus] = useState(0);
   const w = props.width ?? Math.max(measured, 260);
   const em = figure ? figure.fontPx : 11; // label spacing follows the text size
-  const m: Margins = { top: pair ? 3 * em : 14, right: 12, bottom: (options.counts ? 4 : 2.6) * em, left: figure ? 5.2 * em + 4 : 44 };
+  const lines = options.counts ? Math.max(1, ...groups.map((g) => countLines(g, g.name === props.control, metric.missingWhy).length)) : 0;
+  const keyed = groups.some((g) => g.nAux > 0);
+  const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em;
+  // the plot keeps its height; the counts and the key take the room they need below it
+  const height = props.height + Math.max(0, bottom - BASE_BOTTOM * em);
+  const m: Margins = { top: pair ? 3 * em : 14, right: 12, bottom, left: figure ? 5.2 * em + 4 : 44 };
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
   const sc = dotScales(groups, metric.format, w, height, m);
-  const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, n = ${g.n}`).join("; ");
+  const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, ${samplesText(g.n)}`).join("; ");
   const faded = (name: string) => !!pair && name !== pair.a && name !== pair.b;
+  const starts = groups.map((_, i) => groups.slice(0, i).reduce((a, g) => a + g.points.length, 0));
+  // one tab stop per chart: the arrows, Home and End move between its samples
+  const move = (to: number) => {
+    const next = Math.max(0, Math.min(all.length - 1, to));
+    setFocus(next);
+    svg.current?.querySelector<SVGElement>(`[data-dot="${next}"]`)?.focus();
+  };
   return (
     <div ref={ref} className={clsx(s.wrap, figure && s.figure)} style={figure ? { fontSize: figure.fontPx } : undefined} onMouseLeave={() => setTip((t) => (t?.pinned ? t : null))}>
-      <svg width={w} height={height} role="img" aria-label={`${metric.label}. ${describe}`} onClick={(e) => e.target === e.currentTarget && setTip(null)}>
+      <svg ref={svg} width={w} height={height} role={figure ? "img" : "group"} aria-label={`${metric.label}. ${describe}`} onClick={(e) => e.target === e.currentTarget && setTip(null)}>
         <Axis sc={sc} w={w} m={m} format={metric.format} figure={figure} height={height} />
-        {groups.map((g) => (
-          <Column key={g.name} g={g} sc={sc} m={m} em={em} h={height} metric={metric} options={options} control={g.name === props.control} faded={faded(g.name)} pointer={!figure} onTip={setTip} />
+        {groups.map((g, i) => (
+          <Column
+            key={g.name}
+            g={g}
+            sc={sc}
+            m={m}
+            em={em}
+            h={height}
+            metric={metric}
+            options={options}
+            control={g.name === props.control}
+            faded={faded(g.name)}
+            pointer={!figure}
+            onTip={setTip}
+            roving={{ start: starts[i]!, focus, move }}
+          />
         ))}
+        {keyed && <Key x={m.left} y={height - 0.6 * em} />}
         {pair && bracket !== null && <Bracket pair={pair} sc={sc} label={bracket} />}
       </svg>
       {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
@@ -115,7 +155,7 @@ interface ColumnProps {
 }
 
 /** One condition: its dots (or box and dots), the mean bar and value, its name and count. */
-function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onTip }: ColumnProps) {
+function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onTip, roving }: ColumnProps & { roving: Roving }) {
   const band = sc.x.bandwidth();
   const cx = (sc.x(g.name) ?? 0) + band * 0.45;
   const color = colorOf(g);
@@ -129,7 +169,9 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
       <g className={clsx(faded && s.faded)}>
         {options.kind === "box" && <Box g={g} cx={cx} y={sc.y} color={color} />}
         {options.dots &&
-          g.points.map((p, i) => <Dot key={`${p.label}-${i}`} p={p} x={cx + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} group={g.name} metric={metric} pointer={pointer} onTip={onTip} />)}
+          g.points.map((p, i) => (
+            <Dot key={`${p.label}-${i}`} p={p} x={cx + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} group={g.name} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
+          ))}
         {options.kind === "dots" && g.mean !== null && <MeanBar mean={g.mean} cx={cx} y={sc.y} format={metric.format} written={options.values} />}
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
@@ -144,8 +186,12 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
           <tspan dx={pointer ? "0.35em" : undefined}>{g.name}</tspan>
         </text>
         {options.counts && (
-          <text className={s.count} x={cx} y={h - m.bottom + 3.2 * em} textAnchor="middle">
-            {countText(g, control)}
+          <text className={s.count} x={cx} y={h - m.bottom + (3.2 - LINE) * em} textAnchor="middle">
+            {countLines(g, control, metric.missingWhy).map((line) => (
+              <tspan key={line} x={cx} dy={`${LINE}em`}>
+                {line}
+              </tspan>
+            ))}
           </text>
         )}
       </g>
@@ -188,10 +234,22 @@ interface DotProps {
   metric: MetricSpec;
   pointer: boolean;
   onTip: (t: Tip | null) => void;
+  /** Its place among the chart's samples, for the chart's one tab stop. */
+  index: number;
+  roving: Roving;
 }
 
-/** A sample: filled, or open for an extra field; on screen a focusable target that opens its tooltip. */
-function Dot({ p, x, y, color, group, metric, pointer, onTip }: DotProps) {
+/** Where a key moves the chart's tab stop from sample `i` (null: not a moving key). */
+function moveTo(key: string, i: number): number | null {
+  if (key === "ArrowRight" || key === "ArrowDown") return i + 1;
+  if (key === "ArrowLeft" || key === "ArrowUp") return i - 1;
+  if (key === "Home") return 0;
+  if (key === "End") return Number.MAX_SAFE_INTEGER;
+  return null;
+}
+
+/** A sample: filled, or open for an extra field; on screen a target that opens its tooltip, one tab stop per chart. */
+function Dot({ p, x, y, color, group, metric, pointer, onTip, index, roving }: DotProps) {
   const tip = (pinned: boolean) => onTip({ x, y, group, point: p, pinned });
   return (
     <g>
@@ -203,13 +261,18 @@ function Dot({ p, x, y, color, group, metric, pointer, onTip }: DotProps) {
           cy={y}
           r={9}
           role="button"
-          tabIndex={0}
-          aria-label={`${p.label}, ${group}${p.aux ? ", extra field" : ""}: ${valueText(p.value, metric)}`}
+          tabIndex={index === roving.focus ? 0 : -1}
+          data-dot={index}
+          aria-label={`${sampleName(p.label, group)}, ${group}${p.aux ? ", extra field, not counted" : ""}: ${valueWithUnit(p.value, metric)}`}
           onMouseEnter={() => tip(false)}
           onFocus={() => tip(false)}
           onClick={() => tip(true)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
+            const to = moveTo(e.key, index);
+            if (to !== null) {
+              e.preventDefault();
+              roving.move(to);
+            } else if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
               tip(true);
             }
@@ -217,6 +280,18 @@ function Dot({ p, x, y, color, group, metric, pointer, onTip }: DotProps) {
           data-export="skip"
         />
       )}
+    </g>
+  );
+}
+
+/** The key under the chart when it draws extra fields: what a hollow dot is. */
+function Key({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <circle className={s.keyDot} cx={x + R} cy={y - R + 1} r={R - 0.5} />
+      <text className={s.key} x={x + 2 * R + 6} y={y}>
+        extra field: drawn, not in the means or tests
+      </text>
     </g>
   );
 }
