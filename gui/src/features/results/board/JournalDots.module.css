@@ -189,8 +189,9 @@
   font-size: 1.08em;
 }
 .figure .dot {
-  stroke: var(--fig-paper);
-  stroke-width: 0.8;
+  /* a hairline of ink: the light palette colours (orange, yellow) keep an edge on white paper */
+  stroke: var(--fig-ink);
+  stroke-width: 0.5;
 }
 .figure .bracket path {
   stroke-width: 1;

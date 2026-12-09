@@ -193,7 +193,7 @@ test.describe("a finished domains run", () => {
   });
 
   test("⌘E opens the run's Export menu and closes it again", async ({ page }) => {
-    const index = page.getByRole("complementary", { name: "Run index" });
+    const index = page.getByRole("group", { name: "Run index" });
     await expect(index.getByRole("button", { name: "Export" })).toHaveAttribute("aria-expanded", "false");
     await page.locator("body").press("ControlOrMeta+e");
     await expect(index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "Per stack" })).toBeVisible();
@@ -202,7 +202,7 @@ test.describe("a finished domains run", () => {
   });
 
   test("Export gives the whole run as one .zip", async ({ page }) => {
-    const index = page.getByRole("complementary", { name: "Run index" });
+    const index = page.getByRole("group", { name: "Run index" });
     await index.getByRole("button", { name: "Export" }).click();
     const saved = page.waitForEvent("download");
     await index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "Everything, as a .zip" }).click();
@@ -216,7 +216,7 @@ test.describe("a finished domains run", () => {
 
   test("below 1280 px the board takes the width in one column and the index folds to its button", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
-    const index = page.getByRole("complementary", { name: "Run index" });
+    const index = page.getByRole("group", { name: "Run index" });
     const list = page.getByRole("navigation", { name: "Results" });
     await expect(list).toBeHidden();
     const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
