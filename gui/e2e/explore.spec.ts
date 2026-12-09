@@ -1,10 +1,9 @@
 // Explore: the Recent screen, the library sliding in, the rail of the folder's stacks,
 // stepping through depth in the column beside the image, the view keys and the display.
 
-import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, login, openStack, showLibrary, test, image } from "./fixtures";
+import { dataRoot, expect, fileRow, login, openStack, showLibrary, test, image } from "./fixtures";
 
 const viewer = (page: Page) => page.getByRole("region", { name: "Viewer" });
 const depthSlider = (page: Page) => viewer(page).getByRole("slider", { name: "Depth", exact: true });
@@ -197,25 +196,20 @@ test.describe("a stack gone since it was opened", () => {
   test.use({ expectedConsoleErrors: [/status of 404/] });
 
   test("says so by name and place, never as a path, with a way on", async ({ page }) => {
-    // a folder of its own, made and removed here, so no other test lists it
-    const folder = `Gone ${Date.now()}`;
-    const dir = path.join(dataRoot(), folder);
-    mkdirSync(dir);
-    copyFileSync(path.join(dataRoot(), "A", "a1.tif"), path.join(dir, "g1.tif"));
-    try {
-      await openStack(page, [folder], "g1.tif");
-      await page.waitForLoadState("networkidle");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-    await page.reload();
-    await page.getByRole("list", { name: "Folders" }).getByRole("button", { name: new RegExp(`^${folder}`) }).click();
+    // gone, as the server reports it: the shared fixtures are left alone for the other tests
+    const gone = path.join(dataRoot(), "B", "b2.tif");
+    await page.route(/\/api\/stack\/meta\?/, (route) =>
+      new URL(route.request().url()).searchParams.get("path") === gone ? route.fulfill({ status: 404, json: { detail: `${gone} does not exist` } }) : route.continue(),
+    );
+    const sheet = await showLibrary(page);
+    await fileRow(sheet.getByRole("listbox", { name: "Files in data" }), "B").dblclick();
+    await fileRow(sheet.getByRole("listbox", { name: "Files in B" }), "b2.tif").click();
     const view = viewer(page);
-    await expect(view.getByText("g1 is missing")).toBeVisible();
-    await expect(view.getByText(`Last seen in data › ${folder}.`, { exact: false })).toBeVisible();
+    await expect(view.getByText("b2 is missing")).toBeVisible();
+    await expect(view.getByText(/Last seen in .*data › B\./)).toBeVisible();
     await expect(view).not.toContainText(dataRoot());
     await expect(view).not.toContainText("supported microscope format");
-    await view.getByRole("button", { name: "Close g1" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Datasets" })).toBeVisible();
+    await view.getByRole("button", { name: "Close b2" }).click();
+    await expect(view).toHaveCount(0);
   });
 });
