@@ -30,10 +30,11 @@ import click
 from pydantic import BaseModel
 
 from ..report import STACK_LINE
-from .commands import COMMAND_KINDS
+from .commands import COMMAND_KINDS, SECOND_INPUTS
 
 Kind = Literal[
-    "quant3d", "quant2d", "depth", "viability", "domains", "stats", "power", "figure", "project", "render"
+    "quant3d", "quant2d", "depth", "viability", "domains",
+    "stats", "power", "figure", "project", "render", "agreement", "validate",
 ]  # fmt: skip
 Status = Literal["queued", "running", "succeeded", "failed", "cancelled", "interrupted"]
 FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
@@ -61,13 +62,15 @@ class Job(BaseModel):
 
 def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) -> list[str]:
     """The command-line arguments of a job (after ``fluorostats``)."""
-    if kind in MANIFEST_KINDS:
+    params = spec.get("params", {})
+    if kind in MANIFEST_KINDS:  # the manifest, and the job options (--workers)
         manifest = job_dir / "manifest.json"
         manifest.write_text(json.dumps(spec["manifest"], indent=2), encoding="utf-8")
-        return [kind, str(manifest), "--output", str(output_dir)]
-    if kind in COMMAND_KINDS:  # [figure KIND] INPUT: a table or a stack
+        return [kind, str(manifest), "--output", str(output_dir), *option_args(kind, params)]
+    if kind in COMMAND_KINDS:  # [figure KIND] INPUT [SECOND INPUT]: a table, stack or labels
         args = [kind, *([spec["variant"]] if spec.get("variant") else []), str(spec["input"])]
-        return [*args, "--output", str(output_dir), *option_args(kind, spec.get("params", {}))]
+        args += [str(params[name]) for name in SECOND_INPUTS.get(kind, ())]
+        return [*args, "--output", str(output_dir), *option_args(kind, params)]
     args = [kind, "--input", str(spec["input_dir"]), "--output", str(output_dir)]
     return args + option_args(kind, spec.get("params", {}))
 

@@ -6,8 +6,10 @@ from __future__ import annotations
 import os
 
 import click
+import numpy as np
 import pandas as pd
 import pytest
+import tifffile
 
 pytest.importorskip("fastapi")
 
@@ -69,7 +71,7 @@ def test_every_choice_and_kind_has_words():
 
 def test_command_settings_come_from_the_click_options():
     by_id = {c.id: c for c in commands()}
-    assert list(by_id) == ["stats", "power", "figure", "project", "render"]
+    assert list(by_id) == ["stats", "power", "figure", "agreement", "validate", "project", "render"]
     stats = {p.name: p for p in by_id["stats"].params}
     assert stats["analyses"].kind == "choices" and stats["analyses"].default == ["pairs"]
     assert stats["metrics"].kind == "metrics" and stats["metrics"].default == []
@@ -190,3 +192,120 @@ def test_command_jobs_refuse_bad_input(env, tmp_path):
     assert r.status_code == 422 and "needs a kind" in r.json()["detail"]
     r = c.post("/api/jobs", json={"kind": "stats", "input_file": table, "params": {"nope": 1}})
     assert r.status_code == 422 and "nope" in r.json()["detail"]
+
+
+def test_agreement_validate_and_trend_settings():
+    by_id = {c.id: c for c in commands()}
+    agreement = {p.name: p for p in by_id["agreement"].params}
+    assert [agreement[n].kind for n in ("method_a", "method_b", "by")] == ["column"] * 3
+    assert agreement["where"].kind == "filters" and by_id["agreement"].input == "table"
+    validate = {p.name: p for p in by_id["validate"].params}
+    assert validate["truth"].kind == "file" and by_id["validate"].input == "labels"
+    assert (validate["iou"].default, validate["iou"].lowest, validate["iou"].highest) == (0.5, 0, 1)
+    stats = {p.name: p for p in by_id["stats"].params}
+    assert stats["order"].kind == "order" and stats["order"].needs == "analyses=trend"
+    assert "trend" in stats["analyses"].choices
+
+
+def test_cli_args_put_the_second_input_after_the_first(tmp_path):
+    spec = {"input": "/p.tif", "params": {"truth": "/t.tif", "iou": 0.7}}
+    args = cli_args("validate", tmp_path, tmp_path / "o", spec)
+    assert args == ["validate", "/p.tif", "/t.tif", "--output", str(tmp_path / "o"), "--iou", "0.7"]  # fmt: skip
+    spec = {"manifest": {"groups": []}, "params": {"workers": "2"}}
+    assert cli_args("depth", tmp_path, tmp_path / "o", spec)[-2:] == ["--workers", "2"]
+
+
+def test_agreement_validate_and_trend_jobs(env):
+    c, root, table = env["client"], env["root"], env["table"]
+    params = {"method_a": "area", "method_b": "count", "by": "group", "where": ["day=1"]}
+    job = _run(c, {"kind": "agreement", "input_file": str(table), "params": params})
+    assert job["status"] == "succeeded", c.get(f"/api/jobs/{job['id']}/log").json()["text"]
+    summary = pd.read_csv(os.path.join(job["output_dir"], "agreement.csv"))
+    assert list(summary["subset"]) == ["all rows", "A", "B"] and list(summary["n"]) == [4, 2, 2]
+    run = c.get("/api/run", params={"path": job["output_dir"]}).json()
+    assert run["tool"] == "agreement"
+    trend = {"analyses": ["trend"], "order": "B, A", "metrics": ["area"]}
+    job = _run(c, {"kind": "stats", "input_file": str(table), "params": trend})
+    assert job["status"] == "succeeded", c.get(f"/api/jobs/{job['id']}/log").json()["text"]
+    assert set(pd.read_csv(os.path.join(job["output_dir"], "trend.csv"))["order"]) == {"B < A"}
+    labels = root / "labels.tif"
+    tifffile.imwrite(labels, np.pad(np.ones((4, 4), np.uint8), 4))
+    body = {"kind": "validate", "input_file": str(labels), "params": {"truth": str(labels)}}
+    job = _run(c, body)
+    assert job["status"] == "succeeded", c.get(f"/api/jobs/{job['id']}/log").json()["text"]
+    assert pd.read_csv(os.path.join(job["output_dir"], "validation.csv")).loc[0, "f1"] == 1.0
+
+
+def test_a_second_input_must_be_given_and_lie_in_the_roots(env, tmp_path):
+    c, root = env["client"], env["root"]
+    labels = root / "labels.tif"
+    tifffile.imwrite(labels, np.zeros((8, 8), np.uint8))
+    job = {"kind": "validate", "input_file": str(labels)}
+    assert c.post("/api/jobs", json=job).status_code == 400
+    outside = tmp_path / "outside.tif"
+    tifffile.imwrite(outside, np.zeros((8, 8), np.uint8))
+    r = c.post("/api/jobs", json={**job, "params": {"truth": str(outside)}})
+    assert r.status_code == 403
+    r = c.post("/api/jobs", json={**job, "params": {"truth": str(root / "none.tif")}})
+    assert r.status_code == 404
+
+
+def test_manifest_jobs_refuse_an_unknown_job_option(env):
+    groups = [{"name": "A", "stacks": [{"path": env["paths"]["b1"], "label": "b1"}]}]
+    r = env["client"].post(
+        "/api/jobs", json={"kind": "depth", "manifest": {"groups": groups}, "params": {"x": 1}}
+    )
+    assert r.status_code == 422 and "x" in r.json()["detail"]
+
+
+def _click_limits(p: click.Parameter) -> tuple:
+    return getattr(p.type, "min", None), getattr(p.type, "max", None)
+
+
+def test_every_setting_accepts_what_the_command_line_accepts():
+    """A slider's range is a convenience: a typed value may be anything the command
+    accepts, so each numeric setting's limits are the click option's own."""
+    from fluorostats.gui.catalog import catalog
+
+    every = [(a.id, a.params) for a in catalog()] + [(c.id, c.params) for c in commands()]
+    checked = 0
+    for kind, params in every:
+        options = {p.name: p for p in cli.commands[kind].params}
+        for p in params:
+            if p.kind in ("number", "integer", "numbers") and p.name in options:
+                assert (p.lowest, p.highest) == _click_limits(options[p.name]), (kind, p.name)
+                checked += 1
+    assert checked > 40
+    split = next(p for p in catalog()[3].params if p.name == "split_min_distance_um")
+    assert (split.max, split.highest) == (30.0, None)  # the slider stops; the value need not
+
+
+def test_manifest_settings_accept_what_the_manifest_accepts():
+    """The manifest analyses' numbers are checked by their drivers, not click: each
+    setting's limits are those of the driver's check (`manifest`, `domains_batch`,
+    `viability_batch`)."""
+    from fluorostats.gui.catalog import catalog
+
+    expected = {
+        ("domains", "enrich"): (0, None),  # every segment_domains number: positive
+        ("domains", "min_diameter_um"): (0, None),
+        ("domains", "min_signal_fraction"): (0, None),
+        ("domains", "n_sigma"): (0, None),
+        ("domains", "background_sigma_um"): (0, None),
+        ("domains", "split_min_distance_um"): (0, None),
+        ("domains", "large_diameter_um"): (0, None),
+        ("domains", "downsample_xy"): (1, None),
+        ("domains", "smooth_sigma_um"): (0, None),
+        ("depth", "n_surface"): (1, None),
+        ("depth", "fit_r2_threshold"): (0, 1),
+        ("viability", "min_size"): (0, None),
+        ("viability", "threshold_scale"): (0, None),
+    }
+    got = {
+        (a.id, p.name): (p.lowest, p.highest)
+        for a in catalog()
+        if a.input == "manifest"
+        for p in a.params
+        if p.kind in ("number", "integer", "numbers")
+    }
+    assert got == expected

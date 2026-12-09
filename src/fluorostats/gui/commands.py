@@ -20,8 +20,19 @@ from .. import cli_figures, table_stats
 from ..cli import cli as _cli
 from .forms import SEGMENTATION_TEXT, Param, Text, click_params
 
-CommandId = Literal["stats", "power", "figure", "project", "render"]
-COMMAND_KINDS: tuple[str, ...] = ("stats", "power", "figure", "project", "render")
+CommandId = Literal["stats", "power", "figure", "project", "render", "agreement", "validate"]
+COMMAND_KINDS: tuple[str, ...] = (
+    "stats",
+    "power",
+    "figure",
+    "project",
+    "render",
+    "agreement",
+    "validate",
+)
+# The settings that are a command's second input file, by command: a path the job
+# passes after the first input, confined to the library's roots like the first.
+SECOND_INPUTS: dict[str, tuple[str, ...]] = {"validate": ("truth",)}
 
 
 class Variant(BaseModel):
@@ -38,7 +49,7 @@ class Command(BaseModel):
     id: CommandId
     title: str
     summary: str
-    input: Literal["table", "stack"]
+    input: Literal["table", "stack", "labels"]
     params: list[Param]
     variants: list[Variant] = []
     # the columns a column setting left empty falls back on, first present first
@@ -51,6 +62,7 @@ ANALYSIS_LABELS = {
     "stratified": "Within each stratum, pooled (Stouffer)",
     "srh": "Two factors (Scheirer-Ray-Hare)",
     "bootstrap": "Bootstrap 95% intervals (fold change and means)",
+    "trend": "Trend across ordered groups (Spearman ρ and Jonckheere-Terpstra)",
 }
 
 _GROUP = Text("Groups come from", "The column naming each sample's group.", kind="column")
@@ -87,6 +99,13 @@ STATS_TEXT = {
         "The column of the second factor (e.g. time point).",
         kind="column",
         needs="analyses=srh",
+    ),
+    "order": Text(
+        "Groups, in order",
+        "The order a trend runs in, e.g. a time course from earliest to latest, separated "
+        "by commas; groups left out are not used by the trend.",
+        kind="order",
+        needs="analyses=trend",
     ),
     "n_boot": Text(
         "Resamples",
@@ -131,6 +150,36 @@ POWER_TEXT = {
         "Simulated experiments", "Per group size; more is steadier.", True, range=(100, 10000, 100)
     ),
     "seed": _SEED,
+}
+
+AGREEMENT_TEXT = {
+    "method_a": Text("First method", "The column of one method's value per sample.", kind="column"),
+    "method_b": Text(
+        "Second method",
+        "The column of the other method's value, often the reference; differences are first "
+        "minus second.",
+        kind="column",
+    ),
+    "by": Text(
+        "Also within each",
+        "A column to report agreement within each of its values as well, e.g. condition.",
+        kind="column",
+        labels={"": "Every row together only"},
+    ),
+    "where": _WHERE,
+}
+
+VALIDATE_TEXT = {
+    "truth": Text(
+        "Ground truth",
+        "A label image or stack of the true objects, the same size as the segmentation.",
+        kind="file",
+    ),
+    "iou": Text(
+        "Match at overlap",
+        "How much a found object must overlap a true one (intersection over union) to "
+        "count as finding it. Changes results.",
+    ),
 }
 
 STYLE_TEXT = {
@@ -305,6 +354,22 @@ def commands() -> list[Command]:
             params=_params("figure", FIGURE_TEXT),
             variants=_figure_variants(),
             column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
+        ),
+        Command(
+            id="agreement",
+            title="Agreement of two methods",
+            summary="Whether two methods measure the same samples alike: Bland-Altman bias "
+            "and limits of agreement, concordance (Lin's CCC) and ICC, with 95% intervals.",
+            input="table",
+            params=_params("agreement", AGREEMENT_TEXT),
+        ),
+        Command(
+            id="validate",
+            title="Score a segmentation",
+            summary="How well a segmentation finds the objects of a ground truth: Dice, "
+            "F1, precision, recall and average precision.",
+            input="labels",
+            params=_params("validate", VALIDATE_TEXT),
         ),
         Command(
             id="project",

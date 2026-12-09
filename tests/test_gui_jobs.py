@@ -45,6 +45,7 @@ def test_domains_job_runs_the_cli_and_streams(env):
             "manifest": domains_manifest(p),
             "output_dir": str(out),
             "label": "ALMA",
+            "params": {"workers": "1"},  # a job option beside the manifest
         },
     )
     assert r.status_code == 201, r.text
