@@ -86,6 +86,8 @@ test.describe("a finished domains run", () => {
     await expect(panel.getByRole("img", { name: /^Structure diameters\. Control: 0 structures.*; Treated: \d+ structures/ })).toBeVisible();
     await expect(panel.getByText(/^Large: ≥ 50 µm$/)).toBeVisible();
     await expect(panel.getByRole("heading", { name: "Inside structures and surrounding gel, by depth" })).toBeVisible();
+    // small multiples: one depth profile per condition, on one shared scale
+    await expect(panel.getByRole("img", { name: /^Mean intensity against depth for / })).toHaveCount(2);
     await expect(panel.getByRole("heading", { name: "Every test in this run" })).toBeVisible();
     // every test charted as well as listed: Cliff's δ per measure and pair
     await expect(panel.getByRole("region", { name: "Every test in this run" }).getByRole("img", { name: /^Cliff's δ per measure\. / })).toBeVisible();
