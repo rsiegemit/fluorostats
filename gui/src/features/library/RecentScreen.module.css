@@ -12,6 +12,11 @@
   width: 100%;
   max-width: 960px;
 }
+/* the designed lock-up, small, above the way in: the one place the app introduces itself */
+.screen > .brand {
+  width: 104px;
+  margin-bottom: var(--space-6);
+}
 .title {
   margin: 0 0 var(--space-3);
   color: var(--ink);

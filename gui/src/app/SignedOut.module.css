@@ -10,8 +10,10 @@
   gap: var(--space-3);
   max-width: 460px;
 }
-.icon {
-  color: var(--ink-2);
+/* the designed lock-up, small: this window is FluoroStats, just not connected */
+.logo {
+  width: 112px;
+  margin-bottom: var(--space-3);
 }
 .title {
   font-size: var(--text-xl);

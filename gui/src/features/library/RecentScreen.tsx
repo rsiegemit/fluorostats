@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { FolderOpen } from "lucide-react";
 import { api } from "@/api/client";
 import { useFiles, useJobs, useRoots } from "@/api/hooks";
-import { Button, Tooltip } from "@/components";
+import { BrandLockup, Button, Tooltip } from "@/components";
 import { useApp } from "@/app/store";
 import { readRecent } from "@/features/jobs/paletteModel";
 import { basename, dirname, fileStem } from "@/lib/format";
@@ -91,6 +91,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
   useThumbsOf(stacks);
   return (
     <div className={s.screen}>
+      <BrandLockup className={s.brand} />
       {/* "Recent" only once something was opened here: a run's dataset or a root is not recent to this reader */}
       <h1 className={s.title}>{recent.length > 0 ? "Recent" : cards.length > 0 ? "Datasets" : "Folders"}</h1>
       <Tooltip content={SHORTCUTS.openFolder.label} shortcut="openFolder" className={s.openTip}>
