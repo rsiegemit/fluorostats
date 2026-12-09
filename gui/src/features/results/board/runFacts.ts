@@ -27,8 +27,8 @@ export function controlOf(config: Config): string | null {
   return typeof marked?.name === "string" ? marked.name : null;
 }
 
-/** The control's default grey, as Experiment writes it when the user keeps it (tokens.css --c-ctrl). */
-const CONTROL_GREY = "#a39e95";
+/** The control's default grey as Experiment writes it when the user keeps it (tokens.css --c-ctrl), now and before 2026-12. */
+const CONTROL_GREYS = ["#c9c4bb", "#a39e95"];
 
 /**
  * The colour the user chose for the control, when it is not the default grey; null
@@ -37,7 +37,7 @@ const CONTROL_GREY = "#a39e95";
 export function controlColor(config: Config): string | null {
   const control = controlOf(config);
   const color = groupsOf(config).find((g) => g.name === control)?.color;
-  return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) && color.toLowerCase() !== CONTROL_GREY ? color : null;
+  return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) && !CONTROL_GREYS.includes(color.toLowerCase()) ? color : null;
 }
 
 /** Each sample's stack file by its label, for "Open in Explore". */

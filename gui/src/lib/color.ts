@@ -40,7 +40,7 @@ export function conditionSeries(names: readonly string[], control: string | null
 }
 
 /** The condition colours' values, used only when the stylesheet cannot be read (tests). Keep in step with tokens.css. */
-const SERIES_FALLBACK = ["#62b6e8", "#2fb58a", "#eaa53a", "#3f8fd6", "#e3743c", "#e8dc5a", "#a39e95"];
+const SERIES_FALLBACK = ["#62b6e8", "#2fb58a", "#eaa53a", "#e3743c", "#d58cb8", "#e8dc5a", "#c9c4bb"];
 
 /** The hex value of every condition colour, read from the live stylesheet (matplotlib cannot read CSS variables). */
 export function seriesHex(root: Element | null = documentRoot()): string[] {

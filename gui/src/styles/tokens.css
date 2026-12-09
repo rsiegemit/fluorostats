@@ -51,14 +51,18 @@
   --warn: #e0b066;
   --err: #e58a7a;
 
-  /* Conditions: the control is always neutral grey; the rest Okabe–Ito, lifted for dark.
-     (Reddish purple is left out: too close to --found.) */
-  --c-ctrl: #a39e95;
+  /* Conditions: the control is always neutral grey; the rest Okabe–Ito, lifted for dark:
+     sky blue, bluish green, orange, vermillion, reddish purple, yellow. Okabe–Ito's blue is
+     left out (beside sky blue it reads as the same colour). Every pair, the grey included,
+     stays apart under deuteranopia and protanopia (CIELAB ΔE ≥ 12 simulated); the grey is
+     light because a mid grey and the bluish green look alike to deuteranopes. The reddish
+     purple never meets --found: conditions are charted where no analysis outline is. */
+  --c-ctrl: #c9c4bb;
   --c-1: #62b6e8;
   --c-2: #2fb58a;
   --c-3: #eaa53a;
-  --c-4: #3f8fd6;
-  --c-5: #e3743c;
+  --c-4: #e3743c;
+  --c-5: #d58cb8;
   --c-6: #e8dc5a;
 
   /* Exported figures: light paper. Dots, then text labels per condition. */
@@ -66,20 +70,20 @@
   --fig-ink: #111111;
   --fig-grid: #e3e1dc;
   --fig-muted: #555555;
-  --fig-c-ctrl: #7c776f;
+  --fig-c-ctrl: #5e5a54;
   --fig-c-1: #3d9bd1;
   --fig-c-2: #009e73;
   --fig-c-3: #e69f00;
-  --fig-c-4: #0072b2;
-  --fig-c-5: #d55e00;
+  --fig-c-4: #d55e00;
+  --fig-c-5: #cc79a7;
   --fig-c-6: #f0e442;
   --fig-c-6-stroke: #8a7f00;
   --fig-label-ctrl: #5e5a54;
   --fig-label-1: #1f6f9e;
   --fig-label-2: #00704f;
   --fig-label-3: #9a6400;
-  --fig-label-4: #0072b2;
-  --fig-label-5: #a94a00;
+  --fig-label-4: #a94a00;
+  --fig-label-5: #9a4a7c;
   --fig-label-6: #7a7000;
 
   /* Type: the platform's own UI face (SF Pro on macOS, Segoe UI Variable on Windows).
