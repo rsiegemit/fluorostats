@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { GripVertical, Plus } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import { dirname } from "@/lib/format";
@@ -102,6 +102,8 @@ export function ConditionRow(p: ConditionRowProps) {
 
 function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
+  const addRef = useRef<HTMLDivElement>(null);
+  const alone = useAloneOnRow(addRef);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
   const move = (stackId: string, key: string) => {
     const action = keyboardMove(draft, stackId, key);
@@ -134,7 +136,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
           />
         </div>
       ))}
-      <div className={clsx(s.tile, slot !== null && slot >= c.stacks.length && s.slotBefore)}>
+      <div ref={addRef} className={clsx(s.tile, alone && s.addRow, slot !== null && slot >= c.stacks.length && s.slotBefore)}>
         <button type="button" className={s.add} aria-expanded={adding} aria-label={`Add stacks to ${c.name || "this condition"}`} onClick={onAdd}>
           <Plus {...ICON_LG} aria-hidden="true" />
         </button>
@@ -142,6 +144,32 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
       </div>
     </div>
   );
+}
+
+/**
+ * Whether the element under `ref` wrapped onto a row of its own after the tiles: the Add
+ * stacks tile then becomes a one-line action under them rather than an orphan square.
+ */
+function useAloneOnRow(ref: RefObject<HTMLElement | null>): boolean {
+  const [alone, setAlone] = useState(false);
+  useLayoutEffect(() => {
+    const row = ref.current?.parentElement;
+    if (!row) return;
+    const check = () => {
+      const tiles = row.querySelectorAll<HTMLElement>("[data-tile]");
+      const last = tiles[tiles.length - 1];
+      // whether a square (a tile's width, after the gap) would fit beside the last tile: asked of
+      // the square, not of the one-line form, so the two never flip back and forth
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const box = last?.getBoundingClientRect();
+      setAlone(!!box && row.getBoundingClientRect().right - box.right < gap + box.width);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(row);
+    return () => ro.disconnect();
+  });
+  return alone;
 }
 
 interface PickerProps {

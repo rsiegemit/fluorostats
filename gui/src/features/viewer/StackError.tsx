@@ -16,7 +16,7 @@ export function StackError({ path, error }: { path: string; error: Error }) {
   const where = lastSeen(path);
   const actions = (
     <div className={s.errorActions}>
-      <Button onClick={() => navigate("/", { state: { library: isMissing(error) ? null : dirname(path) } })}>Show the Library</Button>
+      <Button onClick={() => navigate("/", { state: { library: isMissing(error) ? null : dirname(path) } })}>Show Library</Button>
       <Button variant="quiet" onClick={close}>
         Close {shownName(path)}
       </Button>

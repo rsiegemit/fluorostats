@@ -2,11 +2,29 @@
 // when the shared depth runs past a shorter stack. Pure functions.
 
 import { basename, dirname, fileStem } from "@/lib/format";
+import { naturalCompare } from "@/features/library/libraryModel";
 
-/** Columns and rows of the compare grid: two or three in a row, four as two by two. */
-export function compareGrid(n: number): { columns: number; rows: number } {
-  return n === 4 ? { columns: 2, rows: 2 } : { columns: Math.max(1, n), rows: 1 };
+/**
+ * Columns and rows of the compare grid. With the room and the image's width / height
+ * known, the arrangement that draws each pane largest (least black bar round it): four
+ * square stacks in a wide window go in a row, four wide ones two by two. Before the room is
+ * measured, two or three in a row and four as two by two.
+ */
+export function compareGrid(n: number, room?: { width: number; height: number } | null, aspect?: number): { columns: number; rows: number } {
+  const fallback = n === 4 ? { columns: 2, rows: 2 } : { columns: Math.max(1, n), rows: 1 };
+  if (!room || !aspect || room.width <= 0 || room.height <= 0) return fallback;
+  const scaleOf = (columns: number) => {
+    const rows = Math.ceil(n / columns);
+    return Math.min(room.width / columns / aspect, room.height / rows);
+  };
+  let columns = 1;
+  for (let c = 2; c <= n; c += 1) if (scaleOf(c) > scaleOf(columns)) columns = c;
+  return { columns, rows: Math.ceil(n / columns) };
 }
+
+/** The compared stacks in the rail's order (folder, then name, naturally), whichever was opened first. */
+export const railOrder = (paths: readonly string[]): string[] =>
+  [...paths].sort((a, b) => naturalCompare(dirname(a), dirname(b)) || naturalCompare(fileStem(basename(a)), fileStem(basename(b))));
 
 /** The plane a stack of `length` planes shows at the shared plane `index`: its last one past its end. */
 export const planeOf = (index: number, length: number) => Math.max(0, Math.min(index, length - 1));

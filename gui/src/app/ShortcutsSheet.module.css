@@ -19,8 +19,10 @@
   color: var(--ink);
 }
 
+/* as many columns as fit a card's width each (three in a wide window, two at 1280): every
+   group shows at once rather than the last one cut at the sheet's foot */
 .groups {
-  columns: 2;
+  columns: var(--card-w) 3;
   column-gap: var(--space-6);
 }
 .groups section {
