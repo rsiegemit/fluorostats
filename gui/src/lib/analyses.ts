@@ -20,6 +20,16 @@ export interface SummarySpec {
   metrics: readonly string[];
   /** Depth: the group mean ± SEM profile table. */
   profiles?: string;
+  /** Depth: every stack's profile, one row per stack and depth. */
+  stackProfiles?: string;
+  /** The tests between conditions (contrasts.csv columns, or the quant commands' pvalues.csv). */
+  comparisons: string;
+  /** The files the run could not measure (file, condition, error). */
+  failures?: string;
+  /** Domains: one row per structure. */
+  perObject?: string;
+  /** Domains: mean intensity inside structures and in the surrounding gel against depth. */
+  partition?: string;
 }
 
 export interface AnalysisUi {
@@ -82,7 +92,14 @@ const present = (m: Settings, names: readonly string[]): Settings =>
 
 const QUANT3D_BODY = ["channel", "threshold", "threshold_scale", "min_size", "sigma", "bg_radius", "opening", "prune", "min_branch_length"];
 
-const folderSummary = (metrics: readonly string[]): SummarySpec => ({ perSample: "per_file.csv", groupColumn: "condition", labelColumn: "file", metrics });
+const folderSummary = (metrics: readonly string[]): SummarySpec => ({
+  perSample: "per_file.csv",
+  groupColumn: "condition",
+  labelColumn: "file",
+  metrics,
+  comparisons: "plots/pvalues.csv",
+  failures: "failures.csv",
+});
 
 export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
   domains: {
@@ -91,6 +108,9 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
       groupColumn: "group",
       labelColumn: "stack",
       metrics: ["density_per_mm3", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
+      comparisons: "contrasts.csv",
+      perObject: "domains_per_domain.csv",
+      partition: "domains_depth_partition.csv",
     },
     readout: ["n_domains", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
     previewBody: domainsSettings,
@@ -102,7 +122,15 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     methods: domainsSentences,
   },
   depth: {
-    summary: { perSample: "auc_per_stack.csv", groupColumn: "group", labelColumn: "stack", metrics: ["auc_normalized", "lambda_um"], profiles: "group_depth_summary.csv" },
+    summary: {
+      perSample: "auc_per_stack.csv",
+      groupColumn: "group",
+      labelColumn: "stack",
+      metrics: ["auc_normalized", "auc_absolute", "lambda_um"],
+      profiles: "group_depth_summary.csv",
+      stackProfiles: "depth_profiles_long.csv",
+      comparisons: "contrasts.csv",
+    },
     readout: ["lambda_um", "auc_normalized"],
     previewBody: depthSettings,
     manifest: depthSettings,
@@ -114,7 +142,13 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     methods: depthSentences,
   },
   viability: {
-    summary: { perSample: "viability_per_stack.csv", groupColumn: "group", labelColumn: "stack", metrics: ["viability_area", "live_cov_frac", "live_density_permm2"] },
+    summary: {
+      perSample: "viability_per_stack.csv",
+      groupColumn: "group",
+      labelColumn: "stack",
+      metrics: ["viability_area", "live_cov_frac", "live_density_permm2"],
+      comparisons: "contrasts.csv",
+    },
     readout: [],
     manifest: (s) => ({ ...pick(s, ["live_channel", "dead_channel"]), seg: pick(s, ["method", "min_size"]) }),
     manifestKeys: ["live_channel", "dead_channel", "seg"],
