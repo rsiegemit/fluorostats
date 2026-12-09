@@ -8,7 +8,7 @@ import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
 import { fillFromFolder } from "./fillFromFolder";
 import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
-import type { ExperimentSetup } from "./useExperimentSetup";
+import { exploreTune, tuneKey, type ExperimentSetup } from "./useExperimentSetup";
 
 /** Fill the experiment from a data folder: one condition per sub-folder. */
 export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup) {
@@ -40,7 +40,7 @@ export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, 
 
 /** Open a saved experiment (`open`); one that would run as several analyses waits for a pick, which `apply` takes. */
 export function useOpenManifest(setup: ExperimentSetup) {
-  const { dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted, setLoading, setStartError } = setup;
+  const { dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted, setLoading, setStartError, setTunedOn, setTuned, setTuneSeen } = setup;
 
   const queryClient = useQueryClient();
   const apply = useCallback(
@@ -49,13 +49,17 @@ export function useOpenManifest(setup: ExperimentSetup) {
       dispatch({ type: "load", draft: loaded.draft });
       setAnalysisId(loaded.kind);
       setOverrides((o) => ({ ...o, [loaded.kind]: loaded.settings }));
+      // a saved experiment's settings are its own: Explore's current tune is passed over, a newer one is taken
+      setTunedOn(null);
+      setTuned(null);
+      setTuneSeen(tuneKey(exploreTune(useApp.getState().stackPath)));
       setExtras(loaded.extras);
       setTitleEdit(loaded.title);
       setNotes([]);
       setKindChoice(null);
       setStarted(true);
     },
-    [queryClient, dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted],
+    [queryClient, dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted, setTunedOn, setTuned, setTuneSeen],
   );
 
   const open = useCallback(

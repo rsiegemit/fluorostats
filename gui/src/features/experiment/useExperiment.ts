@@ -7,7 +7,7 @@ import { dataFolder, joinPath, outputFolderName } from "./naming";
 import { describeRun } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import { useExperimentManifest } from "./useExperimentManifest";
-import { useExperimentSetup } from "./useExperimentSetup";
+import { tuneHolds, useExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
 
@@ -45,6 +45,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
     analyses, fill, apply, meta, outputBase, setOutputBase, effectiveInput,
+    tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,
     showSheet: !!manifestKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,

@@ -25,6 +25,10 @@ interface Kept {
   extras: Record<string, unknown>;
   inputDir: string | null;
   tunedOn: string | null;
+  /** The Explore tune last taken (or passed over for a saved experiment), so only a newer one is taken. */
+  tuneSeen: string | null;
+  /** The settings that tune gave, to tell whether they still hold. */
+  tuned: SettingValues | null;
   notes: string[];
 }
 /** Kept in the window's session storage too, so a reload (or the app's webview reloading) keeps the
@@ -57,11 +61,23 @@ let recalled = false;
 /** Start the next Experiment from nothing (tests; closing the window does the same). */
 export const forgetKeptExperiment = () => writeKept(null);
 
-/** Explore's tune, as a pending run, for an Experiment reached by its tab rather than Set up the experiment. */
-function exploreTune(stackPath: string | null): PendingRun | null {
+/** Explore's tune, as a pending run, for an Experiment reached by its tab rather than Set up the experiment:
+    the analysis chosen there, or the one whose settings were moved while the first was shown. */
+export function exploreTune(stackPath: string | null): PendingRun | null {
   const { analysis, values } = useAnalyze.getState();
-  if (!stackPath || !analysis) return null;
-  return { analysis, settings: { ...(values[analysis] ?? {}) }, stackPath };
+  const id = analysis ?? (Object.keys(values)[0] as AnalysisId | undefined);
+  if (!stackPath || !id) return null;
+  return { analysis: id, settings: { ...(values[id] ?? {}) }, stackPath };
+}
+
+/** One string per tune: equal strings, the same tune. */
+export const tuneKey = (t: PendingRun | null) => (t ? JSON.stringify([t.analysis, t.stackPath, t.settings]) : null);
+
+/** Whether the settings still are what a tune gave (the preview's blank aside, which is not a setting). */
+export function tuneHolds(settings: SettingValues | undefined, tuned: SettingValues | null): boolean {
+  if (!tuned) return false;
+  const names = new Set([...Object.keys(settings ?? {}), ...Object.keys(tuned)].filter((n) => n !== "blank"));
+  return [...names].every((n) => JSON.stringify(settings?.[n]) === JSON.stringify(tuned[n]));
 }
 
 /** The experiment being set up: its conditions and everything chosen or loaded so far, kept when Explore or Results is shown. */
@@ -81,21 +97,22 @@ export function useExperimentSetup() {
   const [extras, setExtras] = useState<Record<string, unknown>>(kept?.extras ?? {});
   const [inputDir, setInputDir] = useState<string | null>(kept?.inputDir ?? null);
   const [tunedOn, setTunedOn] = useState<string | null>(kept?.tunedOn ?? null);
+  const [tuneSeen, setTuneSeen] = useState<string | null>(kept?.tuneSeen ?? null);
+  const [tuned, setTuned] = useState<SettingValues | null>(kept?.tuned ?? null);
   const [notes, setNotes] = useState<string[]>(kept?.notes ?? []);
   useEffect(() => {
-    writeKept({ draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, notes });
-    rememberExperiment({ draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, notes });
-  }, [draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, notes]);
+    const next = { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes };
+    writeKept(next);
+    rememberExperiment(next);
+  }, [draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes]);
   const [loading, setLoading] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [kindChoice, setKindChoice] = useState<KindChoice | null>(null);
 
-  // Arriving by the tab before anything is set up: take what Explore has tuned, as its button would.
+  // Shown by the tab: take what Explore has tuned since the last tune taken, as its button would.
   useEffect(() => {
-    if (!useApp.getState().pendingRun && !kept?.started && !kept?.tunedOn) {
-      const tune = exploreTune(useApp.getState().stackPath);
-      if (tune) setPendingRun(tune);
-    }
+    const tune = exploreTune(useApp.getState().stackPath);
+    if (!useApp.getState().pendingRun && tune && tuneKey(tune) !== kept?.tuneSeen) setPendingRun(tune);
   }, [setPendingRun]);
 
   // Arriving from Analyze: take its analysis and the settings tuned there, once.
@@ -104,12 +121,14 @@ export function useExperimentSetup() {
     setAnalysisId(pendingRun.analysis);
     setOverrides((o) => ({ ...o, [pendingRun.analysis]: { ...pendingRun.settings } }));
     setTunedOn(pendingRun.stackPath);
+    setTuned({ ...pendingRun.settings });
+    setTuneSeen(tuneKey(exploreTune(pendingRun.stackPath)));
     setPendingRun(null);
   }, [pendingRun, setPendingRun]);
 
   return {
     draft, dispatch, started, setStarted, analysisId, setAnalysisId, overrides, setOverrides, titleEdit, setTitleEdit,
-    extras, setExtras, inputDir, setInputDir, tunedOn, setTunedOn, notes, setNotes, loading, setLoading, startError, setStartError, kindChoice, setKindChoice,
+    extras, setExtras, inputDir, setInputDir, tunedOn, setTunedOn, setTuneSeen, tuned, setTuned, notes, setNotes, loading, setLoading, startError, setStartError, kindChoice, setKindChoice,
   };
 }
 
