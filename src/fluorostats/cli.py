@@ -1,4 +1,5 @@
-"""CLI entry point: fluorostats quant3d / quant2d / depth / viability / domains / gui / formats."""
+"""CLI entry point: fluorostats quant3d / quant2d / depth / viability / domains / gui / formats
+(stats and power: `cli_stats`)."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import click
 import matplotlib
 import pandas as pd
 
-from . import cli_measure, cli_paths
+from . import cli_measure, cli_paths, cli_stats
 from . import io as iq_io
 from . import (
     plots,
@@ -25,13 +26,7 @@ from .cli_paths import CONDITION_FROM  # the --condition-from registry, importab
 # open item): quant3d --threshold-scale 0.9, quant2d --threshold li and --bg-radius 15
 # (--min-branch-length is skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM, documented there).
 
-# Every command that writes an output folder takes the same --overwrite (CFG-1).
-_overwrite_option = click.option(
-    "--overwrite",
-    is_flag=True,
-    help="Replace files in the output folder that another tool or the user wrote "
-    "(default: refuse; an earlier run of the same command is always replaced)",
-)
+_overwrite_option = cli_paths.OVERWRITE_OPTION
 
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
 # metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
@@ -596,3 +591,7 @@ def _parse_channel(channel: str | None) -> int | str | None:
         return int(channel)
     except ValueError:
         return channel
+
+
+cli.add_command(cli_stats.stats_cmd)
+cli.add_command(cli_stats.power_cmd)

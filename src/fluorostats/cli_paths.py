@@ -23,6 +23,14 @@ def _stem(path: Path) -> str:
     return stem[: -len(".ome")] if stem.lower().endswith(".ome") else stem
 
 
+# Every command that writes an output folder takes the same --overwrite (CFG-1).
+OVERWRITE_OPTION = click.option(
+    "--overwrite",
+    is_flag=True,
+    help="Replace files in the output folder that another tool or the user wrote "
+    "(default: refuse; an earlier run of the same command is always replaced)",
+)
+
 # How a file's condition label is derived from its path (--condition-from), by name.
 CONDITION_FROM = {
     "parent": lambda path: path.parent.name,
