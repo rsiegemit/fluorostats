@@ -87,6 +87,29 @@ export function experimentManifest(): Record<string, unknown> {
   return { figures: true, groups: [group("Control", ["c1", "c2"]), group("Treated", ["t1", "t2"])] };
 }
 
+/** Submit a job through the API and wait until it ends; returns how it ended and where it wrote. */
+export async function runJob(data: Record<string, unknown>, timeoutMs = 120_000): Promise<{ id: string; status: string; output_dir: string }> {
+  const api = await apiClient();
+  try {
+    const res = await api.post("/api/jobs", { data });
+    expect(res.status(), await res.text()).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    let job = { id, status: "", output_dir: "" };
+    await expect
+      .poll(
+        async () => {
+          job = (await (await api.get(`/api/jobs/${id}`)).json()) as typeof job;
+          return ["succeeded", "failed", "cancelled", "interrupted"].includes(job.status);
+        },
+        { timeout: timeoutMs },
+      )
+      .toBe(true);
+    return job;
+  } finally {
+    await api.dispose();
+  }
+}
+
 /** Submit the fixture experiment through the API and wait until it ends; returns the job id. */
 export async function runExperimentJob(label: string, timeoutMs = 120_000): Promise<string> {
   const api = await apiClient();

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { useTable } from "@/api/hooks";
 import type { Run, Table } from "@/api/types";
 import { Notice, Segmented, Skeleton } from "@/components";
@@ -73,6 +73,11 @@ export function ProfilesSection({ run, spec, order }: { run: Run; spec: SummaryS
 function Profiles({ table, view, measure, order }: { table: Table; view: View; measure: ProfileMeasure; order: string[] }) {
   const axis = PROFILE_AXES[measure];
   if (view === "mean") return <ProfileChart series={profileSeries(table, measure, order)} axis={axis} />;
+  return <StackProfiles table={table} measure={measure} order={order} axis={axis} />;
+}
+
+/** One line per stack of a per-stack, per-depth table, coloured and patterned by condition, with one legend entry per condition. */
+export function StackProfiles({ table, measure, order, ...chart }: { table: Table; measure: string; order: string[] } & Omit<ComponentProps<typeof ProfileChart>, "series" | "legend">) {
   const curves = stackCurves(table, measure, order);
   const groupCol = table.columns.indexOf("group");
   const groups = groupOrder(
@@ -82,7 +87,7 @@ function Profiles({ table, view, measure, order }: { table: Table; view: View; m
   const legend = groups.map((name, i) => ({ name, series: i, dash: dashFor(i), n: curves.filter((c) => c.series === i).length }));
   return (
     <>
-      <ProfileChart series={curves} axis={axis} legend={legend} />
+      <ProfileChart series={curves} legend={legend} {...chart} />
       {table.truncated && <p className={x.note}>Only the first {table.rows.length} rows of the per-stack profiles are drawn.</p>}
     </>
   );

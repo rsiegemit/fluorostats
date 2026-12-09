@@ -45,6 +45,16 @@ describe("histogram bins", () => {
     expect(binEdges([{ ...groups[1]! }], null)).toEqual([]);
   });
 
+  it("starts the bins where the measure starts (elongation from 1), below the first value", () => {
+    const edges = binEdges([{ name: "A", series: 0, values: [1.05, 1.4, 2.9], excluded: 0 }], null, 8, 1);
+    expect(edges[0]).toBeLessThanOrEqual(1);
+    expect(edges[0]).toBeGreaterThan(0);
+    expect(edges.at(-1)).toBeGreaterThanOrEqual(2.9);
+    expect(binEdges([{ name: "A", series: 0, values: [1], excluded: 0 }], null, 8, 1)).toEqual([]);
+    // a step that skips the start: the first edge is one step below the first tick
+    expect(binEdges([{ name: "A", series: 0, values: [3, 19], excluded: 0 }], null, 4, 3)[0]).toBe(0);
+  });
+
   it("counts values per bin, the top edge in the last bin", () => {
     expect(binCounts([5, 12, 18, 50], [0, 10, 20, 30, 40, 50])).toEqual([1, 2, 0, 0, 1]);
     expect(binCounts([], [0, 10])).toEqual([0]);

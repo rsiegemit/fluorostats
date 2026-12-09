@@ -2,9 +2,9 @@ import { useState, type PointerEvent } from "react";
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { area, line, type Area, type Line } from "d3-shape";
 import { seriesVar } from "@/lib/color";
-import { fmtNumber } from "@/lib/format";
+import { fmtNumber, fmtPercent } from "@/lib/format";
 import { useWidth } from "./hooks";
-import { formatTick, nearestPoints, tickDecimals, type ProfileSeries } from "./summaryModel";
+import { formatTick, nearestPoints, tickDecimals, type ProfileSeries, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
 
 const H = 300;
@@ -13,6 +13,18 @@ const M = { top: 14, right: 16, bottom: 40, left: 60 };
 
 type Pt = ProfileSeries["points"][number];
 type Reading = ReturnType<typeof nearestPoints>;
+
+/** What the horizontal axis holds: its title, and a position on it in words (the read-out's heading). */
+export interface XAxis {
+  title: string;
+  /** What the axis measures, inside a sentence ("depth"). */
+  noun: string;
+  read: (x: number) => string;
+  /** Tick positions to label (default: about six round numbers). */
+  ticks?: number[];
+}
+
+const DEPTH_AXIS: XAxis = { title: "Depth below the surface (µm)", noun: "depth", read: (d) => `${fmtNumber(d)} µm deep` };
 
 /** A legend entry: a colour (condition) and, when lines differ by pattern, the pattern. */
 export interface LegendItem {
@@ -34,16 +46,17 @@ interface ProfileGeometry {
   labelsFit: boolean;
   path: Line<Pt>;
   band: Area<Pt>;
+  format: ValueFormat;
 }
 
 /** The scales, ticks and path generators for a plot `w` px wide. */
-function profileGeometry(series: ProfileSeries[], pts: Pt[], w: number): ProfileGeometry {
+function profileGeometry(series: ProfileSeries[], pts: Pt[], w: number, format: ValueFormat): ProfileGeometry {
   const y = scaleLinear()
     .domain([Math.min(0, ...pts.map((p) => p.mean - (p.sem ?? 0))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))])
     .range([H - M.bottom, M.top])
     .nice();
   const yTicks = y.ticks(5);
-  const yDecimals = tickDecimals(yTicks);
+  const yDecimals = tickDecimals(yTicks, format === "percent" ? 100 : 1);
   // Direct end labels (up to four lines), kept only if they do not collide.
   const ends = series
     .map((sr) => ({ sr, last: sr.points[sr.points.length - 1] }))
@@ -64,21 +77,36 @@ function profileGeometry(series: ProfileSeries[], pts: Pt[], w: number): Profile
     .x((p) => x(p.depth))
     .y0((p) => y(p.mean - (p.sem ?? 0)))
     .y1((p) => y(p.mean + (p.sem ?? 0)));
-  return { x, y, right, yTicks, yDecimals, ends, labelsFit, path, band };
+  return { x, y, right, yTicks, yDecimals, ends, labelsFit, path, band, format };
 }
 
+interface ProfileChartProps {
+  series: ProfileSeries[];
+  /** The vertical axis's title. */
+  axis: string;
+  /** Replaces the one-entry-per-line legend (e.g. one per condition). */
+  legend?: LegendItem[];
+  /** The horizontal axis (default: depth below the surface). */
+  x?: XAxis;
+  /** How the values read ("percent" for shares). */
+  format?: ValueFormat;
+}
+
+/** A value on the vertical axis in words, in the chart's format. */
+const readValue = (v: number, format: ValueFormat) => (format === "percent" ? fmtPercent(v) : fmtNumber(v));
+
 /**
- * Lines against depth (a condition's mean ± SEM, or one stack each), with a crosshair
- * read-out. `legend` replaces the one-entry-per-line legend (e.g. one per condition).
+ * Lines against depth, or another ordered axis (a condition's mean ± SEM, or one stack
+ * each), with a crosshair read-out.
  */
-export function ProfileChart({ series, axis, legend }: { series: ProfileSeries[]; axis: string; legend?: LegendItem[] }) {
+export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, format = "number" }: ProfileChartProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [depth, setDepth] = useState<number | null>(null);
   const w = Math.max(width, 320);
   const pts = series.flatMap((sr) => sr.points);
-  if (pts.length === 0) return <p className={s.noData}>The depth profiles have no values to draw.</p>;
+  if (pts.length === 0) return <p className={s.noData}>The profiles have no values to draw.</p>;
 
-  const geo = profileGeometry(series, pts, w);
+  const geo = profileGeometry(series, pts, w, format);
   const { x, right } = geo;
   const onMove = (e: PointerEvent<SVGRectElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -92,8 +120,8 @@ export function ProfileChart({ series, axis, legend }: { series: ProfileSeries[]
     <div className={s.profile}>
       <ProfileLegend items={legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n }))} banded={banded} />
       <div ref={ref} className={s.plot}>
-        <svg width={w} height={H} role="img" aria-label={`${axis} against depth for ${series.map((sr) => sr.name).join(", ")}`}>
-          <ProfileAxes geo={geo} w={w} axis={axis} />
+        <svg width={w} height={H} role="img" aria-label={`${axis} against ${xAxis.noun} for ${series.map((sr) => sr.name).join(", ")}`}>
+          <ProfileAxes geo={geo} w={w} axis={axis} xAxis={xAxis} />
           <ProfileLines series={series} geo={geo} />
           {at !== null && <ProfileCrosshair geo={geo} at={at} read={read} />}
           <rect
@@ -106,7 +134,7 @@ export function ProfileChart({ series, axis, legend }: { series: ProfileSeries[]
             onPointerLeave={() => setDepth(null)}
           />
         </svg>
-        {at !== null && <ProfileTooltip left={x(at)} at={at} read={read} />}
+        {at !== null && <ProfileTooltip left={x(at)} heading={xAxis.read(at)} read={read} format={format} />}
       </div>
     </div>
   );
@@ -139,26 +167,26 @@ function ProfileLegend({ items, banded }: { items: LegendItem[]; banded: boolean
 }
 
 /** Gridlines, tick labels, the x axis line and both axis titles. */
-function ProfileAxes({ geo, w, axis }: { geo: ProfileGeometry; w: number; axis: string }) {
-  const { x, y, right, yTicks, yDecimals } = geo;
+function ProfileAxes({ geo, w, axis, xAxis }: { geo: ProfileGeometry; w: number; axis: string; xAxis: XAxis }) {
+  const { x, y, right, yTicks, yDecimals, format } = geo;
   return (
     <>
       {yTicks.map((t) => (
         <g key={`y${t}`}>
           <line className={s.grid} x1={M.left} x2={w - right} y1={y(t)} y2={y(t)} />
           <text className={s.tick} x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end">
-            {formatTick(t, "number", yDecimals)}
+            {formatTick(t, format, yDecimals)}
           </text>
         </g>
       ))}
-      {x.ticks(6).map((t) => (
+      {(xAxis.ticks ?? x.ticks(6)).map((t) => (
         <text key={`x${t}`} className={s.tick} x={x(t)} y={H - M.bottom + 16} textAnchor="middle">
           {fmtNumber(t)}
         </text>
       ))}
       <line className={s.axis} x1={M.left} x2={w - right} y1={H - M.bottom} y2={H - M.bottom} />
       <text className={s.axisLabel} x={(M.left + w - right) / 2} y={H - 6} textAnchor="middle">
-        Depth below the surface (µm)
+        {xAxis.title}
       </text>
       <text className={s.axisLabel} transform={`translate(14 ${(M.top + H - M.bottom) / 2}) rotate(-90)`} textAnchor="middle">
         {axis}
@@ -215,10 +243,10 @@ function ProfileCrosshair({ geo, at, read }: { geo: ProfileGeometry; at: number;
   );
 }
 
-function ProfileTooltip({ left, at, read }: { left: number; at: number; read: Reading }) {
+function ProfileTooltip({ left, heading, read, format }: { left: number; heading: string; read: Reading; format: ValueFormat }) {
   return (
     <div className={s.tooltip} style={{ left, top: M.top + 8 }} role="presentation">
-      <strong>{fmtNumber(at)} µm deep</strong>
+      <strong>{heading}</strong>
       {read.map(
         (r) =>
           r.point && (
@@ -226,8 +254,8 @@ function ProfileTooltip({ left, at, read }: { left: number; at: number; read: Re
               <span className={s.key} style={{ background: seriesVar(r.series) }} />
               <span className={s.tipName}>{r.name}</span>
               <span className={s.tipValue}>
-                {fmtNumber(r.point.mean)}
-                {r.point.sem !== null ? ` ± ${fmtNumber(r.point.sem)}` : ""}
+                {readValue(r.point.mean, format)}
+                {r.point.sem !== null ? ` ± ${readValue(r.point.sem, format)}` : ""}
               </span>
             </span>
           ),

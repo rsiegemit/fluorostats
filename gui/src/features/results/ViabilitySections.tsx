@@ -1,8 +1,13 @@
-import type { AnalysisId, Table } from "@/api/types";
+import { useState } from "react";
+import { useTable } from "@/api/hooks";
+import type { AnalysisId, Run, Table } from "@/api/types";
+import { Segmented, Skeleton } from "@/components";
 import { fmtNumber, fmtPercent } from "@/lib/format";
 import { inProse, metricInfo, metricValue } from "@/lib/metrics";
+import { StackProfiles } from "./DepthSections";
 import { PairedChart } from "./PairedChart";
-import { columnSpec } from "./summaryModel";
+import { ProfileChart, type XAxis } from "./ProfileChart";
+import { columnSpec, fileNamed, profileSeries, type SummarySpec } from "./summaryModel";
 import { meanDifference, methodWords, pairedRows, regimeRows, type RegimeRow } from "./viabilityModel";
 import s from "./SummaryTab.module.css";
 import t from "./ContrastsTable.module.css";
@@ -46,6 +51,64 @@ export function ViabilitySection({ table, tool, order }: { table: Table; tool: A
         <Pair table={table} tool={tool} columns={["live_frac_3d", "live_frac_mip"]} title="Live signal: in 3D and flattened" order={order} />
       </div>
       {regimes.length > 0 && <RegimeTable rows={regimes} />}
+    </section>
+  );
+}
+
+const DEPTH_MEASURES = ["viability_by_z", "live_by_z", "dead_by_z"] as const;
+type DepthMeasure = (typeof DEPTH_MEASURES)[number];
+/** The per-depth tables count depth from the first slice (z index × slice spacing), not from a detected surface. */
+const FROM_FIRST_SLICE: XAxis = { title: "Depth from the first slice (µm)", noun: "depth", read: (d) => `${fmtNumber(d)} µm deep` };
+
+/** Live, dead and viability in every slice against depth: the condition means ± SEM, or every stack's own line. */
+export function ViabilityDepthSection({ run, spec, order }: { run: Run; spec: SummarySpec; order: string[] }) {
+  const [measure, setMeasure] = useState<DepthMeasure>("viability_by_z");
+  const [view, setView] = useState<"mean" | "stacks">("mean");
+  const meansFile = spec.depthProfiles ? fileNamed(run.files, spec.depthProfiles) : null;
+  const stacksFile = spec.stackDepthProfiles ? fileNamed(run.files, spec.stackDepthProfiles) : null;
+  const means = useTable(meansFile?.path ?? null);
+  const stacks = useTable(view === "stacks" ? (stacksFile?.path ?? null) : null);
+  if (!meansFile) return null;
+  const source = view === "mean" ? means : stacks;
+  const axis = metricInfo(measure).label;
+  return (
+    <section className={s.section} aria-labelledby="viability-depth-title">
+      <div className={s.sectionHead}>
+        <h2 id="viability-depth-title" className={s.h2}>
+          Live and dead by depth
+        </h2>
+        <div className={x.controls}>
+          {stacksFile && (
+            <Segmented
+              label="Depth profiles shown"
+              size="sm"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "mean", label: "Condition means" },
+                { value: "stacks", label: "Each stack" },
+              ]}
+            />
+          )}
+          <Segmented label="Depth measure" size="sm" value={measure} onChange={setMeasure} options={DEPTH_MEASURES.map((m) => ({ value: m, label: metricInfo(m).label }))} />
+        </div>
+      </div>
+      <p className={s.lede}>
+        {metricInfo(measure).help} Measured in every slice of the thresholded stack.{" "}
+        {view === "mean" ? "Each line is a condition's mean over its stacks; shaded: ± one standard error." : "One line per stack, coloured and patterned by condition."}{" "}
+        A fall with depth can be optics (deeper slices are dimmer) unless the run corrected for dimming with depth.
+      </p>
+      <div className={s.chartCard}>
+        {source.isPending ? (
+          <Skeleton height={300} />
+        ) : source.isError ? (
+          <p>{source.error.message}</p>
+        ) : view === "mean" ? (
+          <ProfileChart series={profileSeries(source.data, measure, order)} axis={axis} x={FROM_FIRST_SLICE} format="percent" />
+        ) : (
+          <StackProfiles table={source.data} measure={measure} order={order} axis={axis} x={FROM_FIRST_SLICE} format="percent" />
+        )}
+      </div>
     </section>
   );
 }

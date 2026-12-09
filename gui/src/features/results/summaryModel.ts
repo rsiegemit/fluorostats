@@ -166,6 +166,13 @@ export function jitter(ys: readonly number[], radius: number, maxOffset: number)
   });
 }
 
+/** The mean of some values and its standard error (null with fewer than two values). */
+export function meanSem(values: readonly number[]): { mean: number; sem: number | null } {
+  const mean = values.reduce((a, v) => a + v, 0) / values.length;
+  const sd = values.length > 1 ? Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / (values.length - 1)) : null;
+  return { mean, sem: sd === null ? null : sd / Math.sqrt(values.length) };
+}
+
 /** The fewest primary samples any condition has (drives the small-n caveat). */
 export const smallestN = (groups: readonly StripGroup[]) =>
   groups.length ? Math.min(...groups.map((g) => g.nPrimary)) : 0;
@@ -193,13 +200,17 @@ export const PROFILE_AXES: Record<ProfileMeasure, string> = {
   bg_subtracted: "Background-subtracted intensity",
 };
 
-/** group_depth_summary.csv as one mean ± SEM series per condition. */
-export function profileSeries(table: Table, measure: ProfileMeasure, order: readonly string[] = []): ProfileSeries[] {
+/**
+ * A per-depth group table as one mean ± SEM series per condition: `<measure>_mean` and
+ * `_sem` against depth_um (group_depth_summary.csv, viability_depth_group.csv), each
+ * condition's n from n_primary_stacks or n_stacks.
+ */
+export function profileSeries(table: Table, measure: string, order: readonly string[] = []): ProfileSeries[] {
   const gi = col(table, "group");
   const di = col(table, "depth_um");
   const mi = col(table, `${measure}_mean`);
   const si = col(table, `${measure}_sem`);
-  const ni = col(table, "n_primary_stacks");
+  const ni = Math.max(col(table, "n_primary_stacks"), col(table, "n_stacks"));
   if (gi < 0 || di < 0 || mi < 0) return [];
   const names = groupOrder(
     table.rows.map((r) => String(r[gi] ?? "")),

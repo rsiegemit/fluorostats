@@ -8,6 +8,7 @@ import {
   formatTick,
   groupOrder,
   jitter,
+  meanSem,
   metricsFor,
   minimumP,
   nearestPoints,
@@ -167,6 +168,28 @@ describe("depth profiles", () => {
     expect(series[0]!.points.map((p) => p.depth)).toEqual([0, 4.8]);
     expect(series[1]!.points[0]!.sem).toBeNull();
     expect(profileSeries(summary, "bg_subtracted")).toEqual([]);
+  });
+
+  it("reads viability's per-depth group table, its n from n_stacks", () => {
+    const viability: Table = {
+      columns: ["group", "n_stacks", "depth_um", "viability_by_z_mean", "viability_by_z_sem"],
+      rows: [
+        ["Day 1", 2, 0, 0.9, 0.02],
+        ["Day 1", 2, 5, 0.8, 0.05],
+        ["Day 5", 3, 0, 0.6, 0.1],
+      ],
+      truncated: false,
+    };
+    const series = profileSeries(viability, "viability_by_z", ["Day 5", "Day 1"]);
+    expect(series.map((s) => [s.name, s.series, s.n, s.points.length])).toEqual([
+      ["Day 5", 0, 3, 1],
+      ["Day 1", 1, 2, 2],
+    ]);
+  });
+
+  it("gives a mean and its standard error, none from one value", () => {
+    expect(meanSem([2, 4])).toEqual({ mean: 3, sem: 1 });
+    expect(meanSem([5])).toEqual({ mean: 5, sem: null });
   });
 
   it("reads the nearest point of each series", () => {

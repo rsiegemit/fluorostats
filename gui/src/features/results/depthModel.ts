@@ -3,16 +3,17 @@
 
 import type { Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
-import { dashFor, groupOrder, type ProfileMeasure, type ProfileSeries } from "./summaryModel";
+import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
 const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
 
 /**
- * depth_profiles_long.csv as one line per stack: colour and line pattern from its
+ * A per-stack, per-depth table (depth_profiles_long.csv, viability_depth_per_stack.csv)
+ * as one line per stack of its `measure` column: colour and line pattern from its
  * condition (manifest order), named "<stack> (<condition>)"; extra fields say so.
  */
-export function stackCurves(table: Table, measure: ProfileMeasure, order: readonly string[] = []): ProfileSeries[] {
+export function stackCurves(table: Table, measure: string, order: readonly string[] = []): ProfileSeries[] {
   const [gi, si, ri, di, mi] = ["group", "stack", "role", "depth_um", measure].map((n) => col(table, n));
   if (gi! < 0 || si! < 0 || di! < 0 || mi! < 0) return [];
   const groups = groupOrder(
