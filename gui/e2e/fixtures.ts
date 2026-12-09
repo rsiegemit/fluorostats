@@ -78,8 +78,11 @@ export async function showOtherFiles(page: Page): Promise<void> {
 /** In Explore, slide the library in: "Open a folder…" with nothing open, "Library" from the rail with a stack open. */
 export async function showLibrary(page: Page): Promise<Locator> {
   const sheet = page.getByRole("dialog", { name: "Library" });
-  if (!(await sheet.isVisible())) await page.getByRole("button", { name: "Open a folder…" }).or(page.getByRole("button", { name: "Library" })).click();
-  await expect(sheet).toBeVisible();
+  // asked again if a click lands while the screen is still settling (a busy server can delay it)
+  await expect(async () => {
+    if (!(await sheet.isVisible())) await page.getByRole("button", { name: "Open a folder…" }).or(page.getByRole("button", { name: "Library" })).click();
+    await expect(sheet).toBeVisible({ timeout: 2000 });
+  }).toPass();
   return sheet;
 }
 
