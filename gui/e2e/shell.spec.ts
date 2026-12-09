@@ -81,14 +81,25 @@ test.describe("shell", () => {
     }
   });
 
-  test("the status bar says no stack is open", async ({ page }) => {
-    await expect(page.getByRole("contentinfo")).toHaveText("No stack open");
+  test("with no stack open there is no status bar, in any workspace", async ({ page }) => {
+    for (const ws of WORKSPACES) {
+      await workspaceLink(page, ws.name).click();
+      await expect(page).toHaveURL(ws.url);
+      await expect(page.getByRole("contentinfo")).toHaveCount(0);
+    }
   });
 
-  test("the command bar button is present", async ({ page }) => {
-    const button = page.getByRole("button", { name: /Open a stack, run an analysis/ });
-    await expect(button).toBeVisible();
-    await expect(button).toBeEnabled();
+  test('"?" and the top bar\'s button open the keyboard shortcuts; Escape closes them', async ({ page }) => {
+    const sheet = page.getByRole("dialog", { name: "Keyboard" });
+    await page.getByRole("banner").getByRole("button", { name: "Keyboard shortcuts" }).click();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByText("Open a stack, run an analysis")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await page.locator("body").press("?");
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
   });
 
   test("an unknown route goes back to Explore", async ({ page }) => {

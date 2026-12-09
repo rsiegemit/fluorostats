@@ -13,7 +13,7 @@ export function StatusBar() {
   const axis = useApp((st) => st.axis);
   const viewMode = useApp((st) => st.viewMode);
   const { data: meta } = useMeta(path);
-  if (!meta) return <footer className={s.bar}><span className={s.muted}>No stack open</span></footer>;
+  if (!meta) return null;
   const [, nz, ny, nx] = meta.shape;
   const [vz, vy, vx] = meta.voxel_size_um;
   return (

@@ -1,16 +1,17 @@
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowRight, ListChecks } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
-import { Badge, Button, usePopoverDismissal, usePopoverPosition, ProgressLine } from "@/components";
+import { Badge, Button, ProgressRing, usePopoverDismissal, usePopoverPosition } from "@/components";
 import {
   isActive,
   lastEnded,
   lastRunText,
   progress,
   progressText,
+  remainingText,
   runsToday,
   sortJobs,
   statusTone,
@@ -25,50 +26,64 @@ import s from "./JobsIndicator.module.css";
 
 const RECENT = 8;
 
-/** The top bar's jobs button: quiet when idle, progress while analyses run, a
- * popover of recent jobs, and a notice when one finishes. */
+/** How long the pill stays after the last run ends. */
+const LINGER_MS = 4000;
+
+/** Whether anything ran within the last LINGER_MS (the pill lingers, then goes). */
+function useLingering(busy: boolean): boolean {
+  const [linger, setLinger] = useState(false);
+  const was = useRef(busy);
+  useEffect(() => {
+    if (was.current && !busy) {
+      setLinger(true);
+      const t = window.setTimeout(() => setLinger(false), LINGER_MS);
+      was.current = busy;
+      return () => window.clearTimeout(t);
+    }
+    was.current = busy;
+  }, [busy]);
+  return busy || linger;
+}
+
+/** The top bar's jobs pill: shown only while analyses run (and briefly after), with a
+ * brass ring and the time left; it opens the list of runs. A notice says when one finishes. */
 export function JobsIndicator() {
   const { data: jobs, isPending, isError } = useJobs();
   useLiveJobs(jobs);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const { toasts, dismiss } = useFinishToasts(jobs);
+  const now = useNow(1000);
 
   const sorted = sortJobs(jobs ?? []);
   const running = sorted.filter((j) => j.status === "running");
   const queued = sorted.filter((j) => j.status === "queued");
   const lead = running[0];
   const busy = running.length + queued.length > 0;
-  const last = lastEnded(sorted);
-  const idleText = last ? lastRunText(last) : undefined;
+  const shown = useLingering(busy) || open;
 
   return (
     <>
-      <button
-        ref={button}
-        type="button"
-        className={clsx(s.trigger, busy && s.busy, open && s.open)}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-label={busy ? `Jobs: ${summary(running, queued)}` : idleText ? `Jobs: ${idleText}` : "Jobs"}
-        title={busy ? undefined : idleText}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <ListChecks size={15} strokeWidth={1.75} aria-hidden="true" />
-        {busy ? (
-          <span className={s.live}>
-            <span className={s.liveText}>{lead ? progressText(lead) : `${queued.length} queued`}</span>
-            <ProgressLine fraction={lead ? progress(lead).fraction : null} active={!!lead} className={s.liveBar} />
-          </span>
-        ) : (
-          <span>Jobs</span>
-        )}
-        {running.length + queued.length > 1 && (
-          <span className={s.more} aria-hidden="true">
-            +{running.length + queued.length - 1}
-          </span>
-        )}
-      </button>
+      {shown && (
+        <button
+          ref={button}
+          type="button"
+          className={clsx(s.trigger, open && s.open)}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-label={busy ? `Jobs: ${summary(running, queued)}` : "Jobs: finished"}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <ProgressRing fraction={lead ? progress(lead).fraction : busy ? null : 1} />
+          <span>{busy ? (lead ? "Running" : "Waiting") : "Finished"}</span>
+          {lead && <span className={s.left}>{remainingText(lead, now) || progressText(lead)}</span>}
+          {running.length + queued.length > 1 && (
+            <span className={s.more} aria-hidden="true">
+              and {running.length + queued.length - 1} more
+            </span>
+          )}
+        </button>
+      )}
       {open && (
         <JobsPopover
           anchor={button}
@@ -141,7 +156,7 @@ function JobsPopover({ anchor, all, jobs, total, loading, failed, onClose }: Job
       )}
       <JobsList jobs={jobs} loading={loading} failed={failed} now={now} cancelling={cancelling} cancelError={cancelError} onCancel={cancel} onOpen={open} />
       <div className={s.foot}>
-        <Button variant="ghost" size="sm" icon={<ArrowRight size={14} strokeWidth={1.75} />} onClick={() => open("/results")}>
+        <Button variant="quiet" size="sm" icon={<ArrowRight size={14} strokeWidth={1.75} />} onClick={() => open("/results")}>
           {total > RECENT ? `All ${total} runs in Results` : "Open Results"}
         </Button>
       </div>

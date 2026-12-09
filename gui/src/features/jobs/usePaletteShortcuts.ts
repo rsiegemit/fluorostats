@@ -2,8 +2,6 @@ import { useEffect, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { GO } from "./paletteCommands";
 
-export const OPEN_EVENT = "fluorostats:command-palette";
-
 const typing = (el: Element | null) =>
   !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
 
@@ -33,12 +31,7 @@ export function usePaletteShortcuts(dialog: RefObject<HTMLDialogElement>, show: 
       }
       if (key === "g") goPending = Date.now();
     };
-    const onOpen = () => show();
     window.addEventListener("keydown", onKey);
-    window.addEventListener(OPEN_EVENT, onOpen);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener(OPEN_EVENT, onOpen);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [dialog, show, close, navigate]);
 }

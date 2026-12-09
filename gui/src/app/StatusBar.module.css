@@ -1,24 +1,20 @@
+/* Live facts about the open stack (Explore only): its size, calibration, depth and the pointer. */
 .bar {
   display: flex;
   align-items: center;
   gap: var(--space-5);
   padding: 0 var(--space-4);
-  background: var(--surface-panel);
-  border-top: 1px solid var(--line-seam);
-  color: var(--text-3);
-  font-size: var(--text-xs);
+  background: var(--chrome);
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
 }
 .name {
-  color: var(--text-2);
-  font-weight: var(--weight-medium);
+  color: var(--ink);
 }
 .cursor {
   margin-left: auto;
-  color: var(--text-2);
-}
-.muted {
-  color: var(--text-3);
 }

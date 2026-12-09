@@ -61,7 +61,7 @@ test("Run on experiment from Analyze fills two conditions from a folder, runs th
   await expect(page.getByRole("tablist", { name: "Result views" })).toBeVisible();
 });
 
-test("the Jobs control shows progress while a run is going, and lists it as finished afterwards", async ({ page }) => {
+test("the jobs pill shows progress while a run is going, and lists it as finished afterwards", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   const label = `E2E jobs ${Date.now()}`;
   // Start from the experiment folder through the library's "Use as experiment" link (?folder=).
