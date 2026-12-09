@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { emptyDraft, reducer } from "./model";
-import { commonFolder, dataFolder, defaultSavePath, defaultTitle, isoDate, outputFolderName, shortSuffix } from "./naming";
+import { commonFolder, dataFolder, defaultSavePath, isoDate, outputFolderName, shortSuffix } from "./naming";
 
 const day = new Date(2026, 11, 8, 9, 5);
 
 describe("naming", () => {
   it("dates and titles", () => {
     expect(isoDate(day)).toBe("2026-12-08");
-    expect(defaultTitle("Dye penetration with depth", day)).toBe("Dye penetration with depth, 2026-12-08");
     expect(outputFolderName("depth", new Date(2026, 11, 8, 9, 5, 7), "k3f9")).toBe("FluoroStats depth 2026-12-08 090507 k3f9");
   });
 

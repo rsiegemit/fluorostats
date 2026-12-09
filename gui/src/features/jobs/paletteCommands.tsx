@@ -9,7 +9,8 @@ import { basename, dirname } from "@/lib/format";
 import { fmtWhen, resultsHref, sortJobs, statusLabel, statusTone } from "./jobModel";
 import { readRecent, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
 import { safeLocalStorage } from "@/lib/storage";
-import { useKindLabel } from "@/lib/kindLabel";
+import { datasetName } from "@/lib/runName";
+import { useRunLabel, type RunLabel } from "./runLabel";
 
 export interface Command extends PaletteItem {
   icon: ReactNode;
@@ -64,7 +65,7 @@ const stackCommands = (recent: string[], openStack: (path: string) => void, navi
     id: `stack:${path}`,
     group: "Recent stacks",
     title: basename(path),
-    detail: dirname(path),
+    detail: `${datasetName(dirname(dirname(path)))} › ${basename(dirname(path))}`,
     icon: <FileStack {...ICON} />,
     run: () => {
       openStack(path);
@@ -72,14 +73,14 @@ const stackCommands = (recent: string[], openStack: (path: string) => void, navi
     },
   }));
 
-const runCommands = (jobs: Job[], go: Go, kindLabel: (kind: string | null | undefined) => string): Command[] =>
+const runCommands = (jobs: Job[], go: Go, label: (job: Job) => RunLabel): Command[] =>
   sortJobs(jobs)
     .slice(0, 12)
     .map((job) => ({
       id: `job:${job.id}`,
       group: "Recent runs",
-      title: job.label || kindLabel(job.kind),
-      detail: `${kindLabel(job.kind)}, ${fmtWhen(job.created)}`,
+      title: label(job).title,
+      detail: [label(job).detail, fmtWhen(job.created)].filter(Boolean).join(" · "),
       keywords: `${statusLabel(job.status)} ${job.kind}`,
       icon: <FlaskConical {...ICON} />,
       badge: job.status === "succeeded" ? null : <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>,
@@ -92,12 +93,12 @@ export function useCommands(): Command[] {
   const recent = useRecentStacks();
   const openStack = useApp((st) => st.openStack);
   const { data: jobs } = useJobs();
-  const kindLabel = useKindLabel();
+  const label = useRunLabel();
 
   return useMemo<Command[]>(() => {
     const go: Go = (to) => () => navigate(to);
-    return [...actionCommands(go), ...stackCommands(recent, openStack, navigate), ...runCommands(jobs ?? [], go, kindLabel)];
-  }, [recent, jobs, navigate, openStack, kindLabel]);
+    return [...actionCommands(go), ...stackCommands(recent, openStack, navigate), ...runCommands(jobs ?? [], go, label)];
+  }, [recent, jobs, navigate, openStack, label]);
 }
 
 /** Recent stacks, kept in localStorage and updated whenever a stack is opened. */

@@ -4,6 +4,7 @@ import { useJobs, useRun } from "@/api/hooks";
 import type { Job } from "@/api/types";
 import { Button } from "@/components";
 import { sortJobs } from "@/features/jobs/jobModel";
+import { defaultRun } from "@/features/jobs/runLabel";
 import { readRecent, withRecent, writeRecent } from "@/features/jobs/paletteModel";
 import { safeLocalStorage } from "@/lib/storage";
 import { RunsRail } from "./RunsRail";
@@ -29,8 +30,8 @@ export function ResultsWorkspace() {
   const sorted = sortJobs(jobs ?? []);
   const job = jobId ? (sorted.find((j) => j.id === jobId) ?? null) : null;
 
-  // Nothing chosen: show the newest run.
-  const fallback = !jobId && !path ? sorted[0] : undefined;
+  // Nothing chosen: show the newest analysis run (never a side run such as a plan).
+  const fallback = !jobId && !path ? defaultRun(sorted) : undefined;
   useEffect(() => {
     if (fallback) setParams({ job: fallback.id }, { replace: true });
   }, [fallback, setParams]);

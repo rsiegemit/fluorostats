@@ -16,5 +16,10 @@ describe("top bar document name", () => {
     expect(documentName("/data/Lab Dextran 2026/ALMA 1.5%/dextran 1_2.oib", null)).toBe("Lab Dextran 2026");
     expect(documentName(null, "/data/Lab Dextran 2026")).toBe("Lab Dextran 2026");
     expect(documentName(null, null)).toBe("");
+    expect(documentName("/Exp/s1.tif", null)).toBe("Exp");
+  });
+  it("drops the date a folder name ends in, since the date shows beside it", () => {
+    expect(documentName("/data/Lab Dextran 19.11.2026/ALMA 1%/dextran 1.oib", null)).toBe("Lab Dextran");
+    expect(documentName(null, "/data/Lab Dextran 19.11.2026")).toBe("Lab Dextran");
   });
 });

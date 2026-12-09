@@ -1,0 +1,82 @@
+// What a run and its data are called, and when things happened, in one style everywhere:
+// a run is named by its dataset ("Lab Dextran — rounded structures"), dates read
+// "19 Nov 2026", and anything in the last week reads "today 00:14", "yesterday 22:58"
+// or "Mon 14:02". ISO dates belong in file names only.
+
+import type { Job } from "@/api/types";
+import { basename, isFiniteNumber } from "./format";
+
+/** Each analysis as a noun, for a run's name: "rounded structures". */
+const GIST: Record<string, string> = {
+  domains: "rounded structures",
+  depth: "dye penetration",
+  viability: "live/dead",
+  quant3d: "3D network",
+  quant2d: "2D coverage",
+};
+
+/** The analysis as a lower-case noun ("rounded structures"); its title for anything else. */
+export const analysisGist = (kind: string, title: string) => GIST[kind] ?? title.charAt(0).toLowerCase() + title.slice(1);
+
+/** An analysis run (of stacks), not a table or stack command. */
+export const isAnalysisKind = (kind: string) => Object.hasOwn(GIST, kind);
+
+const capital =(s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A date at the end of a folder name: "19.11.2026", "2026-11-19", "20261119". */
+const TRAILING_DATE = /[\s_-]+(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-?\d{2}-?\d{2})$/;
+
+/** A folder's name without a trailing date ("Lab Dextran 19.11.2026" → "Lab Dextran"). */
+export function datasetName(folder: string): string {
+  const name = basename(folder);
+  const stripped = name.replace(TRAILING_DATE, "");
+  return stripped || name;
+}
+
+/** A new run's default name: its dataset and analysis, "Lab Dextran — rounded structures". */
+export function defaultRunTitle(kind: string, title: string, folder: string | null): string {
+  const gist = analysisGist(kind, title);
+  return folder ? `${datasetName(folder)} — ${gist}` : capital(gist);
+}
+
+/** The default name runs had before 2026-12-09: "<analysis title>, 2026-12-08". */
+const LEGACY = /^(.*), \d{4}-\d{2}-\d{2}$/;
+
+/** A run's name: its label, or (for a run named by the old default) its dataset and analysis. */
+export function runTitle(job: Pick<Job, "kind" | "label" | "source" | "parent">, kindTitle: string): string {
+  const legacy = LEGACY.exec(job.label)?.[1] === kindTitle;
+  if (job.label && job.label !== job.kind && !legacy) return job.label;
+  return job.source && GIST[job.kind] ? defaultRunTitle(job.kind, kindTitle, job.source) : kindTitle;
+}
+
+/** A side run's name and detail: "Plan sample size" and "Structures per mm³, ALMA 0.5% against ALMA 1%". */
+export function sideRunParts(label: string, kindTitle: string): { title: string; detail: string } {
+  const at = label.indexOf(": ");
+  return at > 0 ? { title: label.slice(0, at), detail: label.slice(at + 2) } : { title: label || kindTitle, detail: "" };
+}
+
+/** The analysis to name beside a run's title, unless the title already says it: "Rounded structures". */
+export function runGist(title: string, kind: string, kindTitle: string): string | null {
+  const gist = analysisGist(kind, kindTitle);
+  return title.toLowerCase().includes(gist.toLowerCase()) ? null : capital(gist);
+}
+
+const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+/** "19 Nov 2026". */
+export const fmtDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+const DAY = 86_400_000;
+
+/** A timestamp (seconds) as "today 00:14", "yesterday 22:58", "Mon 14:02" within a week, else "19 Nov 2026". */
+export function fmtWhen(seconds: number | null | undefined, now: Date = new Date()): string {
+  if (!isFiniteNumber(seconds)) return "—";
+  const d = new Date(seconds * 1000);
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (sameDay(d, now)) return `today ${time}`;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (sameDay(d, yesterday)) return `yesterday ${time}`;
+  const age = now.getTime() - d.getTime();
+  if (age > 0 && age < 7 * DAY) return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${time}`;
+  return fmtDate(d);
+}

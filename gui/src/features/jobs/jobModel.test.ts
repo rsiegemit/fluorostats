@@ -65,7 +65,7 @@ describe("the last run, when nothing runs", () => {
   it("says how and when it ended, in words", () => {
     expect(lastRunText(job({ status: "succeeded", finished: at(11, 49) }), now)).toBe("Last run finished 11:49");
     expect(lastRunText(job({ status: "failed", finished: at(14, 2, -1) }), now)).toBe("Last run failed yesterday 14:02");
-    expect(lastRunText(job({ status: "cancelled", finished: at(9, 5, -5) }), now)).toBe("Last run was cancelled 3 Dec 2026, 09:05");
+    expect(lastRunText(job({ status: "cancelled", finished: at(9, 5, -5) }), now)).toBe("Last run was cancelled Thu 09:05");
   });
 
   it("counts the runs started today", () => {
@@ -96,6 +96,13 @@ describe("progress", () => {
     expect(progressText(job({ status: "queued" }))).toBe("Waiting to start");
   });
 
+  it("counts no stacks for a table or stack command", () => {
+    expect(progressText({ ...job({ total: null, done: 30 }), kind: "power" })).toBe("Simulating");
+    expect(progressText({ ...job({ total: null, done: 3 }), kind: "stats" })).toBe("Working");
+    expect(progressText({ ...job({ total: null, done: 30, status: "succeeded" }), kind: "power" })).toBe("");
+    expect(progressText({ ...job({ total: 2, done: 1 }), kind: "domains" })).toBe("1 of 2 stacks");
+  });
+
   it("uses the singular for one stack", () => {
     expect(progressText(job({ total: 1, done: 0 }))).toBe("0 of 1 stack");
   });
@@ -111,9 +118,9 @@ describe("durations and times", () => {
   it("formats timestamps relative to today", () => {
     const now = new Date(2026, 11, 8, 15, 0);
     const at = (d: Date) => d.getTime() / 1000;
-    expect(fmtWhen(at(new Date(2026, 11, 8, 11, 29)), now)).toBe("Today 11:29");
-    expect(fmtWhen(at(new Date(2026, 11, 7, 9, 5)), now)).toBe("Yesterday 09:05");
-    expect(fmtWhen(at(new Date(2026, 10, 3, 14, 2)), now)).toBe("3 Nov 2026, 14:02");
+    expect(fmtWhen(at(new Date(2026, 11, 8, 11, 29)), now)).toBe("today 11:29");
+    expect(fmtWhen(at(new Date(2026, 11, 7, 9, 5)), now)).toBe("yesterday 09:05");
+    expect(fmtWhen(at(new Date(2026, 10, 3, 14, 2)), now)).toBe("3 Nov 2026");
     expect(fmtWhen(null, now)).toBe("—");
   });
 });

@@ -5,6 +5,7 @@ import clsx from "clsx";
 import type { Job } from "@/api/types";
 import { IconButton } from "@/components";
 import { resultsHref } from "./jobModel";
+import { useRunLabel } from "./runLabel";
 import s from "./JobToasts.module.css";
 
 export interface Toast {
@@ -52,6 +53,7 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
   }, [paused, failed]);
 
   const Icon = failed ? CircleAlert : CircleCheck;
+  const title = useRunLabel()(job).title;
   const verb = ok ? "finished" : failed ? "failed" : job.status === "cancelled" ? "was cancelled" : "stopped";
   return (
     <div
@@ -64,7 +66,7 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
       <Icon size={16} strokeWidth={1.75} className={clsx(s.icon, ok && s.iconOk, failed && s.iconError)} aria-hidden="true" />
       <div className={s.body}>
         <p className={s.line}>
-          <strong>{job.label}</strong> {verb}
+          <strong>{title}</strong> {verb}
         </p>
         {failed && job.error && <p className={s.error}>{job.error}</p>}
         <button

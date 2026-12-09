@@ -8,8 +8,6 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** "2026-12-08": unambiguous in every lab's locale. */
 export const isoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-/** "Dye penetration with depth, 2026-12-08". */
-export const defaultTitle = (analysisTitle: string, d: Date) => `${analysisTitle}, ${isoDate(d)}`;
 
 /** Four lower-case letters or digits, so two runs started in the same second still differ. */
 export const shortSuffix = (random: () => number = Math.random) =>

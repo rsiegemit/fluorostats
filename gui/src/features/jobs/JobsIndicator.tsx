@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, History } from "lucide-react";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
-import { Badge, Button, ProgressRing, usePopoverDismissal, usePopoverPosition } from "@/components";
+import { Badge, Button, ProgressRing, Tooltip, usePopoverDismissal, usePopoverPosition } from "@/components";
 import {
   isActive,
   lastEnded,
@@ -64,6 +64,13 @@ export function JobsIndicator() {
 
   return (
     <>
+      {!shown && (
+        <Tooltip content="Jobs: the runs so far">
+          <button ref={button} type="button" className={s.quietTrigger} aria-expanded={open} aria-haspopup="dialog" aria-label="Jobs" onClick={() => setOpen((o) => !o)}>
+            <History size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      )}
       {shown && (
         <button
           ref={button}

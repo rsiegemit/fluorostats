@@ -361,6 +361,41 @@ def test_jobs_to_one_output_folder_get_distinct_folders(tmp_path, sleeper):
     assert jm.submit("quant3d", spec, out, "g").output_dir == str(out)
 
 
+def test_jobs_name_their_source_and_side_runs_their_parent(tmp_path, sleeper):
+    jm = JobManager(tmp_path / "w", max_jobs=0, python=sleeper)  # nothing starts
+    data = tmp_path / "Lab Dextran 2026"
+    manifest = {
+        "groups": [
+            {"name": "A", "background": str(data / "A" / "blank.tif"), "stacks": [{"path": str(data / "A" / "a1.tif")}]},
+            {"name": "B", "background": [str(data / "B" / "blank.tif")], "stacks": [{"path": str(data / "B" / "b1.tif")}]},
+        ]
+    }  # fmt: skip
+    run = jm.submit("domains", {"manifest": manifest, "params": {}}, tmp_path / "out", "r")
+    assert run.source == str(data) and run.parent is None
+    folder = jm.submit("quant3d", {"input_dir": str(data)}, None, "q")
+    assert folder.source == str(data) and folder.parent is None
+    table = str(tmp_path / "out" / "domains_per_stack.csv")
+    side = jm.submit("power", {"input": table, "params": {}}, None, "p")
+    assert side.source == table and side.parent == run.id
+    lone = jm.submit("power", {"input": str(tmp_path / "x.csv"), "params": {}}, None, "p")
+    assert lone.parent is None
+    assert (
+        jm.submit("domains", {"manifest": {"groups": []}, "params": {}}, None, "e").source is None
+    )
+    # a run saved before jobs named their source gets it from the manifest it kept
+    saved = jm.dir(run.id) / "job.json"
+    saved.write_text(run.model_copy(update={"source": None}).model_dump_json())
+    (jm.dir(folder.id) / "manifest.json").write_text("{}")  # not a manifest run: ignored
+    broken = jm.submit("domains", {"manifest": manifest, "params": {}}, None, "b")
+    (jm.dir(broken.id) / "manifest.json").write_text("[not a manifest")
+    jm.dir(broken.id).joinpath("job.json").write_text(
+        broken.model_copy(update={"source": None}).model_dump_json()
+    )
+    again = JobManager(tmp_path / "w", max_jobs=0, python=sleeper)
+    assert again.get(run.id).source == str(data)
+    assert again.get(broken.id).source is None and again.get(folder.id).source == str(data)
+
+
 def test_two_gui_runs_to_one_folder_keep_both_results(env):
     c, p = env["client"], env["paths"]
     out = env["root"] / "results"

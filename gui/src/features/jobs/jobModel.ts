@@ -5,7 +5,8 @@
 import type { Job, JobStatus } from "@/api/types";
 import { fmtRemaining, projectRemaining } from "@/lib/eta";
 import type { Tone } from "@/components";
-import { fmtDuration, isFiniteNumber } from "@/lib/format";
+import { fmtDuration } from "@/lib/format";
+import { fmtWhen, isAnalysisKind } from "@/lib/runName";
 
 export const FINAL_STATUSES: readonly JobStatus[] = ["succeeded", "failed", "cancelled", "interrupted"];
 
@@ -31,9 +32,11 @@ export function progress(job: Pick<Job, "done" | "total">): { done: number; tota
   return { done, total, fraction: total === null ? null : done / total };
 }
 
-/** "2 of 12 stacks", "1 stack analysed", "Waiting to start". */
-export function progressText(job: Pick<Job, "done" | "total" | "status">): string {
+/** "2 of 12 stacks", "1 stack analysed", "Waiting to start"; a table or stack command
+    (`kind` not an analysis) counts no stacks: "Simulating" for a plan, else "Working". */
+export function progressText(job: Pick<Job, "done" | "total" | "status"> & { kind?: string }): string {
   if (job.status === "queued") return "Waiting to start";
+  if (job.kind && !isAnalysisKind(job.kind)) return job.status !== "running" ? "" : job.kind === "power" ? "Simulating" : "Working";
   const { done, total } = progress(job);
   if (total !== null) {
     if (job.status === "running" && done >= total) return "Writing tables and figures";
@@ -65,18 +68,7 @@ export const durationText = (job: Pick<Job, "started" | "finished">, nowSeconds:
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-/** A timestamp (seconds) as "Today 11:29", "Yesterday 14:02" or "3 Dec 2026, 11:29". */
-export function fmtWhen(seconds: number | null | undefined, now: Date = new Date()): string {
-  if (!isFiniteNumber(seconds)) return "—";
-  const d = new Date(seconds * 1000);
-  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  if (sameDay(d, now)) return `Today ${time}`;
-  const y = new Date(now);
-  y.setDate(now.getDate() - 1);
-  if (sameDay(d, y)) return `Yesterday ${time}`;
-  const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  return `${date}, ${time}`;
-}
+export { fmtWhen };
 
 /** The run that ended most recently, or null when none has. */
 export function lastEnded(jobs: readonly Job[]): Job | null {
@@ -100,11 +92,10 @@ const ENDED: Record<JobStatus, string> = {
   interrupted: "stopped part-way",
 };
 
-/** "Last run finished 11:49" (today), "… failed yesterday 14:02", "… finished 3 Dec 2026, 11:29". */
+/** "Last run finished 11:49" (today), "… failed yesterday 14:02", "… finished 3 Dec 2026". */
 export function lastRunText(job: Pick<Job, "status" | "finished" | "created">, now: Date = new Date()): string {
-  const when = fmtWhen(job.finished ?? job.created, now);
-  const time = when.startsWith("Today ") ? when.slice(6) : when.startsWith("Yesterday ") ? `yesterday ${when.slice(10)}` : when;
-  return `Last run ${ENDED[job.status]} ${time}`;
+  const when = fmtWhen(job.finished ?? job.created, now).replace(/^today /, "");
+  return `Last run ${ENDED[job.status]} ${when}`;
 }
 
 /** Newest first. */

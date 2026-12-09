@@ -3,7 +3,7 @@ import { FolderOpen, FolderSearch, X } from "lucide-react";
 import type { Job } from "@/api/types";
 import { Badge, Button, EmptyState, IconButton, PanelHeader, Skeleton, ProgressLine } from "@/components";
 import { fmtWhen, isActive, progress, progressText, statusLabel, statusTone } from "@/features/jobs/jobModel";
-import { useKindLabel } from "@/lib/kindLabel";
+import { groupRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { basename, dirname } from "@/lib/format";
 import { OpenRunFolder } from "./OpenRunFolder";
 import s from "./RunsRail.module.css";
@@ -67,7 +67,7 @@ type RunListProps = Pick<Props, "jobs" | "loading" | "failed" | "selectedJob" | 
 
 /** This session's jobs, or the skeleton, error or empty state standing in for them. */
 function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps) {
-  const kindLabel = useKindLabel();
+  const label = useRunLabel();
   if (loading) {
     return (
       <div className={s.skeletons}>
@@ -85,43 +85,37 @@ function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps)
   }
   return (
     <ul className={s.list} aria-label="Analyses run here">
-      {jobs.map((job) => (
-        <JobItem key={job.id} job={job} selected={job.id === selectedJob} kindLabel={kindLabel} onSelect={onSelect} />
+      {groupRuns(jobs).map(({ run, side }) => (
+        <li key={run.id}>
+          <JobItem job={run} selected={run.id === selectedJob} label={label} onSelect={onSelect} />
+          {side.length > 0 && (
+            <ul className={s.side} aria-label={`Side runs of ${label(run).title}`}>
+              {side.map((j) => (
+                <li key={j.id}>
+                  <JobItem job={j} selected={j.id === selectedJob} label={label} onSelect={onSelect} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
       ))}
     </ul>
   );
 }
 
-function JobItem({
-  job,
-  selected: on,
-  kindLabel,
-  onSelect,
-}: {
-  job: Job;
-  selected: boolean;
-  kindLabel: ReturnType<typeof useKindLabel>;
-  onSelect: Props["onSelect"];
-}) {
+function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: boolean; label: ReturnType<typeof useRunLabel>; onSelect: Props["onSelect"] }) {
   const p = progress(job);
+  const { title, detail } = label(job);
+  const meta = [detail, isActive(job.status) ? progressText(job) : fmtWhen(job.created)].filter(Boolean).join(" · ");
   return (
-    <li>
-      <button
-        type="button"
-        className={clsx(s.run, on && s.on)}
-        aria-current={on ? "true" : undefined}
-        onClick={() => onSelect({ job: job.id })}
-      >
-        <span className={s.row}>
-          <span className={s.name}>{job.label || kindLabel(job.kind)}</span>
-          {job.status !== "succeeded" && <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>}
-        </span>
-        <span className={s.meta}>
-          {kindLabel(job.kind)}, {isActive(job.status) ? progressText(job) : fmtWhen(job.created)}
-        </span>
-        {job.status === "running" && <ProgressLine fraction={p.fraction} className={s.bar} />}
-      </button>
-    </li>
+    <button type="button" className={clsx(s.run, on && s.on)} aria-current={on ? "true" : undefined} title={job.label} onClick={() => onSelect({ job: job.id })}>
+      <span className={s.row}>
+        <span className={s.name}>{title}</span>
+        {job.status !== "succeeded" && <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>}
+      </span>
+      <span className={s.meta}>{meta}</span>
+      {job.status === "running" && <ProgressLine fraction={p.fraction} className={s.bar} />}
+    </button>
   );
 }
 

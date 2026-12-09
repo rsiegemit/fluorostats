@@ -58,6 +58,10 @@ class Job(BaseModel):
     error: str | None = None
     # the run recorded itself (run_config.json): a failed one may still have results
     record: bool = False
+    # what it read: a manifest's data folder, a folder analysis's folder, a command's file
+    source: str | None = None
+    # the run whose outputs a table or stack command read (a side run of that run)
+    parent: str | None = None
 
 
 def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) -> list[str]:
@@ -138,6 +142,21 @@ def _single(v: Any) -> bool:
     return isinstance(v, (str, int, float)) and not isinstance(v, bool)
 
 
+def job_source(kind: Kind, spec: dict[str, Any]) -> str | None:
+    """What a job reads, for naming it: the deepest folder holding every stack and
+    blank of a manifest, a folder analysis's folder, or a command's input file."""
+    if kind in COMMAND_KINDS:
+        return str(spec["input"])
+    if kind not in MANIFEST_KINDS:
+        return str(spec["input_dir"])
+    paths: list[str] = []
+    for g in spec["manifest"].get("groups", []):
+        paths += [str(st["path"]) for st in g.get("stacks", []) if "path" in st]
+        blank = g.get("background")
+        paths += [str(b) for b in (blank if isinstance(blank, list) else [blank]) if b]
+    return os.path.commonpath([os.path.dirname(p) for p in paths]) if paths else None
+
+
 def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
     if kind in MANIFEST_KINDS:
         return sum(len(g.get("stacks", [])) for g in spec["manifest"].get("groups", []))
@@ -168,6 +187,8 @@ class JobManager:
             if job.status not in FINAL:
                 job = job.model_copy(update={"status": "interrupted", "finished": time.time()})
                 f.write_text(job.model_dump_json(indent=2), encoding="utf-8")
+            if job.source is None:  # a run from before jobs named their source
+                job = job.model_copy(update={"source": _manifest_source(job, f.parent)})
             self._jobs[job.id] = job
 
     def dir(self, job_id: str) -> Path:
@@ -185,6 +206,7 @@ class JobManager:
             else:
                 pending = {j.output_dir for j in self._jobs.values() if j.status not in FINAL}
                 out = unique_output_dir(output_dir, pending)
+            source = job_source(kind, spec)
             job = Job(
                 id=job_id,
                 kind=kind,
@@ -192,11 +214,22 @@ class JobManager:
                 created=time.time(),
                 output_dir=str(out),
                 total=count_stacks(kind, spec),
+                source=source,
+                parent=self._parent_of(source) if kind in COMMAND_KINDS else None,
             )
             self._args[job_id] = cli_args(kind, job_dir, out, spec)
             self._save(job)
         self._schedule()
         return self._jobs[job_id]
+
+    def _parent_of(self, source: str | None) -> str | None:
+        """The newest run whose output folder holds ``source``, if any."""
+        holders = [
+            j
+            for j in self._jobs.values()
+            if source and Path(source).is_relative_to(Path(j.output_dir))
+        ]
+        return max(holders, key=lambda j: j.created).id if holders else None
 
     def list(self) -> list[Job]:
         with self._lock:
@@ -343,6 +376,18 @@ class JobManager:
             )
             self._procs.pop(job_id, None)
         self._schedule()
+
+
+def _manifest_source(job: Job, job_dir: Path) -> str | None:
+    """The source of an earlier manifest run, from the manifest it kept; None for
+    any other run or a manifest that cannot be read."""
+    f = job_dir / "manifest.json"
+    if job.kind not in MANIFEST_KINDS or not f.is_file():
+        return None
+    try:
+        return job_source(job.kind, {"manifest": json.loads(f.read_text(encoding="utf-8"))})
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return None
 
 
 # each job leads its own process group, so cancelling stops everything it started

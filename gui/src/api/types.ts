@@ -224,6 +224,10 @@ export interface Job {
   error: string | null;
   /** The run recorded itself (run_config.json): a failed one may still have results. */
   record?: boolean;
+  /** What it read: an experiment's data folder, a folder analysis's folder, a command's file. */
+  source?: string | null;
+  /** The run whose outputs a table or stack command read: this is a side run of it. */
+  parent?: string | null;
 }
 
 export interface JobIn {
