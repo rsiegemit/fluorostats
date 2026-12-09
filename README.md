@@ -300,6 +300,12 @@ app's data folder: `~/Library/Application Support/FluoroStats` on macOS,
 `%APPDATA%\FluoroStats` on Windows. Closing the window while an analysis runs asks
 whether to keep it running in the background or to stop it.
 
+Only one FluoroStats runs at a time: opening it again brings the window forward. Stacks and
+dataset folders open from Finder's Open With, from a drop on the Dock icon, or with
+`open -a FluoroStats <path>`. A debug build (`npm run build:debug` in `desktop/`) is a
+separate app, "FluoroStats Dev", with its own identity and data folder, so trying it never
+touches your own session; `FLUOROSTATS_DATA_DIR` names another data folder for any build.
+
 ## Tuning
 
 Defaults are optimized for typical fluorescence microscopy, but two parameters are worth adjusting for specific datasets:

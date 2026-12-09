@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import signal
 import sys
 import threading
 import time
@@ -231,3 +232,65 @@ def test_snapshot_hook_is_never_in_a_release_build():
     assert f"{gate}\nmod snapshot;" in main
     assert main.count(gate) == 2 and main.count("snapshot::") == 1
     assert "\ndefault =" not in cargo
+
+
+def test_app_data_dir_honours_its_override(tmp_path):
+    env = {desktop.DATA_DIR_ENV: str(tmp_path / "dev")}
+    assert desktop.app_data_dir("darwin", env, tmp_path) == tmp_path / "dev"
+    unset = desktop.app_data_dir("darwin", {desktop.DATA_DIR_ENV: ""}, tmp_path)
+    assert unset.name == "FluoroStats"
+
+
+def test_a_terminating_signal_cancels_the_analyses_and_stops_the_engine(settings):
+    app = create_app(settings)
+    jobs = FakeJobs(["running", "succeeded"])
+    app.state.jobs = jobs
+    server = desktop.engine_server(app)
+    assert server.config.timeout_graceful_shutdown == desktop.SHUTDOWN_GRACE
+    server.handle_exit(signal.SIGTERM, None)
+    assert jobs.cancelled == ["0"] and server.should_exit
+
+
+def test_serve_desktop_stops_on_a_hangup(settings, monkeypatch):
+    """Served from the main thread, SIGHUP stops the engine as SIGTERM does."""
+    import uvicorn
+
+    installed = {}
+    served = {}
+    monkeypatch.setattr(desktop.signal, "signal", lambda sig, h: installed.update({sig: h}))
+    monkeypatch.setattr(desktop, "watch_stdin", lambda stdin, stop: None)
+
+    def run(self, sockets):
+        installed[signal.SIGHUP](signal.SIGHUP, None)
+        served["exit"] = self.should_exit
+        sockets[0].close()
+
+    monkeypatch.setattr(uvicorn.Server, "run", run)
+    desktop.serve_desktop(GuiSettings(**{**settings.__dict__, "desktop": True}), Out(), [])
+    assert served == {"exit": True}
+
+
+def test_desktop_associations_follow_the_readable_formats():
+    """Finder's Open With and the Dock offer every format FluoroStats reads, and folders."""
+    from fluorostats import io as fio
+
+    conf = json.loads((REPO / "desktop" / "src-tauri" / "tauri.conf.json").read_text())
+    assoc = conf["bundle"]["fileAssociations"]
+    assert {e for a in assoc for e in a["ext"]} == {ext.lstrip(".") for ext in fio.FORMATS}
+    names = {a["name"] for a in assoc if a["ext"]}
+    assert names == {f.description for f in fio.FORMATS.values()}
+    assert any(a.get("contentTypes") == ["public.folder"] for a in assoc)
+    # never the default app for a type: other apps keep opening .tif and .png
+    assert {a["rank"] for a in assoc} == {"Alternate"}
+
+
+def test_debug_builds_have_their_own_identity():
+    shell = REPO / "desktop"
+    conf = json.loads((shell / "src-tauri" / "tauri.conf.json").read_text())
+    dev = json.loads((shell / "src-tauri" / "tauri.dev.conf.json").read_text())
+    assert dev["identifier"] != conf["identifier"]
+    assert dev["identifier"].startswith(conf["identifier"])
+    scripts = json.loads((shell / "package.json").read_text())["scripts"]
+    assert "tauri.dev.conf.json" in scripts["dev"] and "--debug" in scripts["build:debug"]
+    engine = (shell / "src-tauri" / "src" / "engine.rs").read_text()
+    assert f'"{desktop.DATA_DIR_ENV}"' in engine and "cfg!(debug_assertions)" in engine

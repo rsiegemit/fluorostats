@@ -5,7 +5,9 @@ one line from its stdout, ``{"port": …, "token": …}``; it then opens the int
 ``http://127.0.0.1:<port>/?token=…``. The engine listens on 127.0.0.1 only, keeps its
 jobs and remembered state in the platform's app-data folder, and may read the user's
 home folder. A line ``stop`` on stdin, or stdin closing (the app quit or died), cancels
-running analyses and stops the server.
+running analyses and stops the server; so do SIGTERM, SIGINT and SIGHUP, at once (open
+connections get `SHUTDOWN_GRACE` seconds). ``FLUOROSTATS_DATA_DIR`` names another
+folder for its jobs and state (the app's debug builds and tests use their own).
 
 ``fluorostats gui`` is unchanged; this is a second entry point for the bundled binary,
 which also stands in for ``python -c`` so that analyses (run as ``<python> -c …`` by
@@ -17,19 +19,27 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import socket
 import sys
 import threading
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
-from typing import TextIO
+from types import FrameType
+from typing import TYPE_CHECKING, TextIO
 
 from .app import create_app
 from .jobs import FINAL, JobManager
 from .settings import LOOPBACK, GuiSettings
 
+if TYPE_CHECKING:
+    import uvicorn
+    from fastapi import FastAPI
+
 APP_NAME = "FluoroStats"
 STOP_LINE = "stop"
+DATA_DIR_ENV = "FLUOROSTATS_DATA_DIR"
+SHUTDOWN_GRACE = 1  # seconds open connections (a run's progress stream) get once stopping
 # interpreter options a launcher may put before ``-c`` (multiprocessing does): ignored
 _INTERPRETER_FLAG = re.compile(r"^-([BsEIOqu]+|W.+|X.+)$")
 
@@ -37,9 +47,12 @@ _INTERPRETER_FLAG = re.compile(r"^-([BsEIOqu]+|W.+|X.+)$")
 def app_data_dir(
     platform: str = sys.platform, env: Mapping[str, str] = os.environ, home: Path | None = None
 ) -> Path:
-    """Where the app keeps its jobs and remembered state: ``~/Library/Application
-    Support/FluoroStats`` on macOS, ``%APPDATA%\\FluoroStats`` on Windows, else
-    ``$XDG_DATA_HOME/FluoroStats`` (``~/.local/share`` by default)."""
+    """Where the app keeps its jobs and remembered state: ``$FLUOROSTATS_DATA_DIR`` when
+    set, else ``~/Library/Application Support/FluoroStats`` on macOS,
+    ``%APPDATA%\\FluoroStats`` on Windows, else ``$XDG_DATA_HOME/FluoroStats``
+    (``~/.local/share`` by default)."""
+    if env.get(DATA_DIR_ENV):
+        return Path(env[DATA_DIR_ENV]).expanduser()
     home = home if home is not None else Path.home()
     if platform == "darwin":
         return home / "Library" / "Application Support" / APP_NAME
@@ -83,17 +96,36 @@ def listening_socket() -> socket.socket:
     return sock
 
 
-def serve_desktop(settings: GuiSettings, out: TextIO, stdin: Iterable[str]) -> None:
-    """Serve the interface until stdin says stop; announce the port and token on ``out``."""
+def engine_server(app: FastAPI) -> uvicorn.Server:
+    """The engine's server: a terminating signal (SIGTERM, SIGINT, which it catches
+    while serving; SIGHUP, see `serve_desktop`) cancels the analyses and stops it,
+    giving open connections `SHUTDOWN_GRACE` seconds."""
     import uvicorn
 
+    class Server(uvicorn.Server):
+        def handle_exit(self, sig: int, frame: FrameType | None) -> None:
+            stop_jobs(app.state.jobs)
+            super().handle_exit(sig, frame)
+
+    config = uvicorn.Config(
+        app, log_level="warning", ws="none", timeout_graceful_shutdown=SHUTDOWN_GRACE
+    )
+    return Server(config)
+
+
+def serve_desktop(settings: GuiSettings, out: TextIO, stdin: Iterable[str]) -> None:
+    """Serve the interface until stdin says stop or a signal ends it; announce the port
+    and token on ``out``."""
     app = create_app(settings)
-    server = uvicorn.Server(uvicorn.Config(app, log_level="warning", ws="none"))
+    server = engine_server(app)
 
     def stop() -> None:
         stop_jobs(app.state.jobs)
         server.should_exit = True
 
+    hangup = getattr(signal, "SIGHUP", None)  # none on Windows
+    if hangup is not None and threading.current_thread() is threading.main_thread():
+        signal.signal(hangup, server.handle_exit)
     sock = listening_socket()
     watch_stdin(stdin, stop)
     print(ready_line(sock.getsockname()[1], settings.token), file=out, flush=True)
@@ -126,8 +158,11 @@ def run(argv: list[str]) -> int:
 
 __all__ = [
     "APP_NAME",
+    "DATA_DIR_ENV",
+    "SHUTDOWN_GRACE",
     "STOP_LINE",
     "app_data_dir",
+    "engine_server",
     "python_c",
     "ready_line",
     "run",
