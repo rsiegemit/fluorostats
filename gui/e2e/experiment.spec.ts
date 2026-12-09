@@ -71,6 +71,40 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
   await expect(page).toHaveURL(new RegExp(`/results\\?job=${jobId}`), { timeout: JOB_TIMEOUT });
 });
 
+test("the Experiment tab takes Explore's latest tune every time it is shown, and says so only while it holds", async ({ page }) => {
+  const workspace = (name: string) => page.getByRole("navigation", { name: "Workspaces" }).getByRole("link", { name, exact: true });
+  const tuneSmallest = async (value: string) => {
+    const box = page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Smallest structure value" });
+    await box.fill(value);
+    await box.press("Enter");
+  };
+  const smallest = () => side(page).getByRole("textbox", { name: "Smallest structure value" });
+  await login(page);
+  await openStack(page, ["experiment", "Control"], "c1.tif");
+
+  // The first visit by the tab carries the tune, as the button would.
+  await tuneSmallest("21");
+  await workspace("Experiment").click();
+  await expect(side(page).getByText("As tuned on c1.tif in Explore")).toBeVisible();
+  await expect(smallest()).toHaveValue("21");
+
+  // A later tune in Explore is taken when Experiment is shown again.
+  await workspace("Explore").click();
+  await tuneSmallest("23");
+  await workspace("Experiment").click();
+  await expect(smallest()).toHaveValue("23");
+  await expect(side(page).getByText("As tuned on c1.tif in Explore")).toBeVisible();
+
+  // Changed here, the settings no longer claim to be the tune; coming back without a new tune keeps them.
+  await smallest().fill("30");
+  await smallest().press("Enter");
+  await expect(side(page).getByText("As tuned on c1.tif in Explore")).toHaveCount(0);
+  await expect(side(page).getByText("Tuned on c1.tif in Explore, then changed here")).toBeVisible();
+  await workspace("Explore").click();
+  await workspace("Experiment").click();
+  await expect(smallest()).toHaveValue("30");
+});
+
 test("the jobs pill shows progress while a run is going, and lists it as finished afterwards", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   const label = `E2E jobs ${Date.now()}`;

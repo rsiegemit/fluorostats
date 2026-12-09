@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { dropIndex } from "./useConditionDrag";
-import { forgetKeptExperiment, useExperimentSetup } from "./useExperimentSetup";
+import { forgetKeptExperiment, tuneHolds, useExperimentSetup } from "./useExperimentSetup";
 
 afterEach(forgetKeptExperiment);
 
@@ -31,6 +31,15 @@ describe("the experiment being set up", () => {
     const fresh = renderHook(() => useExperimentSetup());
     expect(fresh.result.current.draft.conditions).toEqual([]);
     expect(fresh.result.current.started).toBe(false);
+  });
+});
+
+describe("whether settings are still a tune", () => {
+  it("holds while every setting is the tune's, the preview's blank aside", () => {
+    expect(tuneHolds({ enrich: 1.5, blank: "/b" }, { enrich: 1.5 })).toBe(true);
+    expect(tuneHolds({ enrich: 1.6 }, { enrich: 1.5 })).toBe(false);
+    expect(tuneHolds({ enrich: 1.5, n_sigma: 3 }, { enrich: 1.5 })).toBe(false);
+    expect(tuneHolds({ enrich: 1.5 }, null)).toBe(false);
   });
 });
 

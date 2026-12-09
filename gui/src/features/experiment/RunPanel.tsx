@@ -19,7 +19,11 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             <h3 id="exp-settings" className={s.h}>
               Settings
             </h3>
-            {ex.tunedOn && <p className={s.context}>As tuned on {basename(ex.tunedOn)} in Explore</p>}
+            {ex.tunedOn && (
+              <p className={s.context}>
+                {ex.tuneHolds ? `As tuned on ${basename(ex.tunedOn)} in Explore` : `Tuned on ${basename(ex.tunedOn)} in Explore, then changed here`}
+              </p>
+            )}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.meta.data?.channels ?? []} />
             {ex.manifestKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
           </section>
