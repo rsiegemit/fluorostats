@@ -24,9 +24,18 @@ function place(anchor: DOMRect, tip: DOMRect, placement: Placement): { top: numb
   return { top, left: clampX(anchor.left + anchor.width / 2 - tip.width / 2) };
 }
 
+/** Keys that move focus on purpose; focus that arrives after any other key (Escape closing a
+    sheet hands focus back to its button) is not the user asking about that control. */
+const NAV_KEYS = new Set(["Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
+let navigating = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", (e) => (navigating = NAV_KEYS.has(e.key)), true);
+  window.addEventListener("pointerdown", () => (navigating = false), true);
+}
+
 /**
  * A tooltip's state, for any anchor: `hover()` shows it after a rest, `focus(el)` at once
- * when the focus came from the keyboard, `hide()` or Escape take it away. Render `node`.
+ * when the keyboard moved the focus there (Tab, arrows), `hide()` or Escape take it away. Render `node`.
  */
 export function useTooltip(anchor: RefObject<HTMLElement>, content: ReactNode, placement: Placement = "bottom") {
   const [open, setOpen] = useState(false);
@@ -45,7 +54,7 @@ export function useTooltip(anchor: RefObject<HTMLElement>, content: ReactNode, p
     timer.current = window.setTimeout(() => setOpen(true), reducedMotion() ? 0 : HINT_DELAY_MS);
   }, []);
   const focus = useCallback((el: Element) => {
-    if (el.matches(":focus-visible")) setOpen(true);
+    if (navigating && el.matches(":focus-visible")) setOpen(true);
   }, []);
 
   useLayoutEffect(() => {

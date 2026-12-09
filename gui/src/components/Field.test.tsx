@@ -71,6 +71,16 @@ describe("an icon button", () => {
   });
 });
 
+describe("focus handed back", () => {
+  it("shows no tooltip when focus returns after Escape (a sheet closing), only when the keyboard moves it", async () => {
+    const user = userEvent.setup();
+    render(<IconButton label="Fit to window" shortcut="fit" icon={<svg />} />);
+    await user.keyboard("{Escape}");
+    act(() => screen.getByRole("button", { name: "Fit to window" }).focus());
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+});
+
 describe("the folded settings' line", () => {
   const p = (name: string, def: unknown) => ({ name, default: def }) as Param;
   it("says how many there are and how many changed", () => {
