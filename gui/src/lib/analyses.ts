@@ -53,19 +53,25 @@ export interface AnalysisUi {
 }
 
 /** The domains segmentation settings, nested under `params` in DomainsIn and the manifest. */
-export const DOMAIN_PARAMS = ["enrich", "n_sigma", "min_signal_fraction", "min_diameter_um", "background_sigma_um", "split_min_distance_um"] as const;
+export const DOMAIN_PARAMS = ["enrich", "n_sigma", "min_signal_fraction", "min_diameter_um", "background_sigma_um", "split_min_distance_um", "smooth_sigma_um"] as const;
+/** The domains settings at the top of DomainsIn and the manifest. */
+const DOMAIN_TOP = ["channel", "surface", "downsample_xy", "large_diameter_um"];
 
 const isSet = (v: unknown) => (typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean" || (typeof v === "string" && v !== "") || Array.isArray(v);
 
 /** The named settings that have a value (unset ones are left to the server's defaults). */
 const pick = (s: Settings, names: readonly string[]): Settings => Object.fromEntries(names.filter((n) => isSet(s[n])).map((n) => [n, s[n]]));
 
-const domainsSettings = (s: Settings): Settings => ({ ...pick(s, ["channel", "surface"]), params: pick(s, DOMAIN_PARAMS) });
-const DEPTH_KEYS = ["channel", "surface", "n_surface", "reducer", "auc_windows_um"];
+const domainsPreview = (s: Settings): Settings => ({ ...pick(s, DOMAIN_TOP), params: pick(s, DOMAIN_PARAMS) });
+/** The manifest also says whether to draw figures (a run's choice, not the preview's). */
+const domainsSettings = (s: Settings): Settings => ({ ...domainsPreview(s), ...pick(s, ["figures"]) });
+/** The depth settings DepthIn takes; the manifest adds the figure label and the requested parametric tests. */
+const DEPTH_PREVIEW = ["channel", "surface", "n_surface", "reducer", "auc_windows_um", "fit_offset", "fit_r2_threshold"];
+const DEPTH_KEYS = [...DEPTH_PREVIEW, "signal_label", "parametric"];
 const depthSettings = (s: Settings): Settings => pick(s, DEPTH_KEYS);
 /** DepthIn calls the AUC windows `windows`. */
 const depthPreview = (s: Settings): Settings => {
-  const { auc_windows_um: windows, ...rest } = depthSettings(s);
+  const { auc_windows_um: windows, ...rest } = pick(s, DEPTH_PREVIEW);
   return windows === undefined ? rest : { ...rest, windows };
 };
 const VIABILITY_SEG = ["method", "min_size", "threshold_scale", "opening"];
@@ -96,6 +102,8 @@ const present = (m: Settings, names: readonly string[]): Settings =>
   Object.fromEntries(names.filter((n) => m[n] !== undefined).map((n) => [n, m[n]]));
 
 const QUANT3D_BODY = ["channel", "threshold", "threshold_scale", "min_size", "sigma", "bg_radius", "opening", "prune", "min_branch_length"];
+/** Quant2DIn's fields (the overlay and plot switches are the run's alone). */
+const QUANT2D_BODY = ["channel", "threshold", "threshold_scale", "min_size", "sigma", "bg_radius", "auto_crop", "count_objects", "split_min_distance_um"];
 
 /** The per-file columns of a quant run with Count objects (report.OBJECT_METRICS). */
 const objectColumns = (dims: 2 | 3) => ["n_objects", `object_density_per_mm${dims}`, "median_eq_diameter_um"];
@@ -121,11 +129,11 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
       partition: "domains_depth_partition.csv",
     },
     readout: ["n_domains", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
-    previewBody: domainsSettings,
+    previewBody: domainsPreview,
     overlay: domainsOverlay,
     manifest: domainsSettings,
-    manifestKeys: ["channel", "surface", "params"],
-    loadSettings: (m) => ({ ...present(m, ["channel", "surface"]), ...present(isObj(m.params) ? m.params : {}, DOMAIN_PARAMS) }),
+    manifestKeys: [...DOMAIN_TOP, "figures", "params"],
+    loadSettings: (m) => ({ ...present(m, [...DOMAIN_TOP, "figures"]), ...present(isObj(m.params) ? m.params : {}, DOMAIN_PARAMS) }),
     extras: true,
     methods: domainsSentences,
   },
@@ -155,7 +163,9 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
       metrics: ["viability_area", "live_cov_frac", "live_density_permm2"],
       comparisons: "contrasts.csv",
     },
-    readout: [],
+    readout: ["viability_area", "live_cov_frac", "live_density_permm2"],
+    previewBody: (s) => pick(s, ["live_channel", "dead_channel", "count_method", ...VIABILITY_SEG]),
+    overlay: () => "Live and dead cells (maximum projection)",
     manifest: (s) => ({ ...pick(s, ["live_channel", "dead_channel", "count_method"]), seg: pick(s, VIABILITY_SEG) }),
     manifestKeys: ["live_channel", "dead_channel", "count_method", "seg"],
     loadSettings: (m) => ({ ...present(m, ["live_channel", "dead_channel", "count_method"]), ...present(isObj(m.seg) ? m.seg : {}, VIABILITY_SEG) }),
@@ -174,7 +184,9 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
   },
   quant2d: {
     summary: folderSummary(["area_fraction", "n_components", "mean_cluster_area_um2", "coverage_tile_cv", ...objectColumns(2)]),
-    readout: [],
+    readout: ["area_fraction", "n_components"],
+    previewBody: (s) => pick(s, QUANT2D_BODY),
+    overlay: signalOverlay,
     extras: false,
     methods: quantSentences(false),
   },

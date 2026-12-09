@@ -1,0 +1,33 @@
+// Which settings a form shows and what it sends: pure rules shared by every
+// catalog-driven form (SettingsForm), tested on their own.
+
+import type { Param } from "@/api/types";
+
+export type SettingValues = Record<string, unknown>;
+
+/** Whether a setting's `needs` ("<setting>=<value>") holds: the named setting is, or (a list) holds, the value. */
+export function needsMet(p: Pick<Param, "needs">, values: SettingValues): boolean {
+  if (!p.needs) return true;
+  const at = p.needs.indexOf("=");
+  const name = p.needs.slice(0, at);
+  const want = p.needs.slice(at + 1);
+  const v = values[name];
+  return Array.isArray(v) ? v.map(String).includes(want) : String(v) === want;
+}
+
+/** The settings a form shows for these values. */
+export const shownParams = (params: readonly Param[], values: SettingValues): Param[] => params.filter((p) => needsMet(p, values));
+
+const unset = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+
+/** The values to send: those of the settings shown that are set (unset ones are left to the command's defaults). */
+export function valuesToSend(params: readonly Param[], values: SettingValues): SettingValues {
+  return Object.fromEntries(shownParams(params, values).flatMap((p) => (unset(values[p.name]) ? [] : [[p.name, values[p.name]]])));
+}
+
+/** What a table offers the column settings: its columns, the numeric ones, and the values of its group column. */
+export interface TableContext {
+  columns: string[];
+  numeric: string[];
+  groups: string[];
+}

@@ -89,10 +89,16 @@ describe("buildPreviewRequest", () => {
     });
   });
 
-  it("has no preview where the catalog says none, or the interface has no request for it", () => {
+  it("has no preview where the catalog says none", () => {
     expect(buildPreviewRequest(analysis("viability", false, false), {}, "/s", null)).toBeNull();
-    expect(buildPreviewRequest(analysis("quant2d", false, true), {}, "/s", null)).toBeNull();
     expect(buildPreviewRequest(analysis("quant3d", false, false), {}, "/s", null)).toBeNull();
+  });
+
+  it("sends 2D coverage and Live/Dead previews only the fields their models take", () => {
+    const quant2d = buildPreviewRequest(analysis("quant2d", false, true), { threshold: "li", no_overlays: true, auto_crop: false }, "/s", null);
+    expect(quant2d).toEqual({ kind: "quant2d", body: { path: "/s", threshold: "li", auto_crop: false } });
+    const viability = buildPreviewRequest(analysis("viability", false, true), { live_channel: 0, dead_channel: null, method: "li", count_method: "all" }, "/s", null);
+    expect(viability).toEqual({ kind: "viability", body: { path: "/s", live_channel: 0, method: "li", count_method: "all" } });
   });
 
   it("gives equal keys for equal requests only", () => {

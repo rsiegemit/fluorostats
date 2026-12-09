@@ -67,7 +67,28 @@ export interface VolumeData {
   spacing_um: [number, number, number];
 }
 
-export type ParamKind = "number" | "integer" | "choice" | "boolean" | "text" | "channel" | "windows";
+export type ParamKind =
+  | "number"
+  | "integer"
+  | "choice"
+  | "boolean"
+  | "text"
+  | "channel"
+  | "windows"
+  /** several of the choices */
+  | "choices"
+  /** a fixed count (`count`) of numbers */
+  | "numbers"
+  /** one column of the input table */
+  | "column"
+  /** several columns of the input table */
+  | "columns"
+  /** several numeric columns of the input table */
+  | "metrics"
+  /** one value of the group column */
+  | "group"
+  /** a colour, as #rrggbb */
+  | "color";
 
 export interface Param {
   name: string;
@@ -83,6 +104,10 @@ export interface Param {
   choice_labels: Record<string, string> | null;
   advanced: boolean;
   invert: boolean;
+  /** "numbers": how many. */
+  count?: number | null;
+  /** Shown only when another setting holds a value: "<setting>=<value>". */
+  needs?: string | null;
 }
 
 export type AnalysisId = "domains" | "depth" | "viability" | "quant3d" | "quant2d";
@@ -140,7 +165,36 @@ export interface Mesh {
   indices: Uint32Array;
 }
 
-export type JobKind = AnalysisId;
+export type CommandId = "stats" | "power" | "figure" | "project" | "render";
+
+/** One kind of a command (a figure kind): the settings it takes and their defaults. */
+export interface Variant {
+  id: string;
+  label: string;
+  help: string;
+  takes: string[];
+  defaults: Record<string, unknown>;
+}
+
+/** A table or stack command the GUI runs as a job (src/fluorostats/gui/commands.py). */
+export interface Command {
+  id: CommandId;
+  title: string;
+  summary: string;
+  input: "table" | "stack";
+  params: Param[];
+  variants: Variant[];
+  /** The columns a column setting left empty falls back on, first present first. */
+  column_defaults: Record<string, string[]>;
+}
+
+/** A colour a condition can take (Okabe-Ito). */
+export interface Swatch {
+  name: string;
+  hex: string;
+}
+
+export type JobKind = AnalysisId | CommandId;
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "interrupted";
 
 export interface Job {
@@ -156,6 +210,8 @@ export interface Job {
   total: number | null;
   done: number;
   error: string | null;
+  /** The run recorded itself (run_config.json): a failed one may still have results. */
+  record?: boolean;
 }
 
 export interface JobIn {
@@ -164,6 +220,10 @@ export interface JobIn {
   output_dir?: string | null;
   manifest?: Manifest | null;
   input_dir?: string | null;
+  /** The table or stack of a table or stack command. */
+  input_file?: string | null;
+  /** The figure kind of `figure`. */
+  variant?: string | null;
   params?: Record<string, unknown>;
 }
 
@@ -195,7 +255,7 @@ export interface Problems {
 export interface RunFile {
   name: string;
   path: string;
-  kind: "table" | "image" | "pdf" | "record" | "text" | "other";
+  kind: "table" | "image" | "pdf" | "vector" | "mesh" | "record" | "text" | "other";
   size: number;
 }
 

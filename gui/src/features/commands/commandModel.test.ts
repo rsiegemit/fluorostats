@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import type { Command, Param, Table } from "@/api/types";
+import { defaultOutput, firstPresent, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, tableContext } from "./commandModel";
+
+const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
+  name,
+  label: name,
+  help: "",
+  kind,
+  default: value,
+  min: null,
+  max: null,
+  step: null,
+  unit: null,
+  choices: null,
+  choice_labels: null,
+  advanced: false,
+  invert: false,
+});
+
+const figure: Command = {
+  id: "figure",
+  title: "Make a figure",
+  summary: "",
+  input: "table",
+  params: [param("group", "column"), param("metric", "metrics", []), param("rows", "column"), param("style", "choice", "house")],
+  variants: [
+    { id: "box", label: "Box plot", help: "", takes: ["group", "metric", "style"], defaults: { group: "condition" } },
+    { id: "heatmap", label: "Effect-size heatmap", help: "", takes: ["rows", "style"], defaults: { rows: "metric" } },
+  ],
+  column_defaults: { group: ["group", "condition"] },
+};
+
+const table: Table = {
+  columns: ["group", "file", "area", "count", "flag"],
+  rows: [
+    ["B", "b1", 1.5, 3, "yes"],
+    ["A", "a1", 2, null, "no"],
+    ["B", "b2", 1, 4, "yes"],
+  ],
+  truncated: false,
+};
+
+describe("command forms", () => {
+  it("shows a figure kind's own settings, its column settings preset to the column the command would use", () => {
+    const box = figure.variants[0]!;
+    expect(formParams(figure, box).map((p) => p.name)).toEqual(["group", "metric", "style"]);
+    expect(formParams(figure, null)).toHaveLength(4);
+    // the kind's default "condition" is absent: the command's fallback "group" is present
+    expect(initialValues(figure, box, table.columns)).toEqual({ group: "group", metric: [], style: "house" });
+    expect(initialValues(figure, figure.variants[1]!, ["metric", "x"], { style: "compact" })).toEqual({ rows: "metric", style: "compact" });
+    expect(firstPresent([undefined, 3, "x"], ["x"])).toBe("x");
+  });
+
+  it("offers a table's columns, numeric columns and groups", () => {
+    expect(tableContext(table, "group")).toEqual({ columns: table.columns, numeric: ["area", "count"], groups: ["B", "A"] });
+    expect(tableContext(table, null).groups).toEqual([]);
+    expect(groupColumnOf(figure, { group: "file" }, table.columns)).toBe("file");
+    expect(groupColumnOf(figure, { group: null }, table.columns)).toBe("group");
+  });
+
+  it("names a run's folder beside its input and its label by what it did", () => {
+    expect(defaultOutput("stats", "/d/run/per_file.csv", null)).toBe("/d/run/per_file statistics");
+    expect(defaultOutput("figure", "/d/run/per_file.csv", "box")).toBe("/d/run/per_file box");
+    expect(defaultOutput("render", "/d/A/s1.tif", null)).toBe("/d/A/s1 3D");
+    expect(jobLabel(figure, "/d/t.csv", figure.variants[0]!)).toBe("Make a figure (Box plot): t.csv");
+    expect(jobLabel({ title: "Compare groups" }, "/d/t.csv")).toBe("Compare groups: t.csv");
+    expect(isCommandId("power") && !isCommandId("quant3d")).toBe(true);
+  });
+});
