@@ -23,7 +23,7 @@
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .dense .row {
-  height: 26px;
+  height: var(--row-dense);
 }
 .row:hover {
   background: var(--raise);

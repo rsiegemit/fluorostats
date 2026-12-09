@@ -59,7 +59,7 @@
   align-items: center;
   gap: 6px;
   flex: 1;
-  height: 36px;
+  height: var(--control-lg);
   padding: 0 var(--space-4);
   border: 0;
   background: transparent;
