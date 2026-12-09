@@ -141,7 +141,7 @@ export const panelId = (column: string) => `result-${column}`;
 /** A panel opened in place: the result on the left, the tool on the right. */
 export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ctx: PanelContext; tool: string; left: ReactNode; onCopy: () => void; copyState: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
-  // It moves to the top of the board when it opens: bring it into view there.
+  // It may take a new row when it opens: keep it in view there.
   useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), []);
   const { onClose } = ctx;
   return (
