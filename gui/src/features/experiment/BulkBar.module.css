@@ -1,19 +1,17 @@
-/* Floats over the bottom of the conditions while stacks are selected. */
+/* Docked to the bottom edge of the sheet while stacks are selected, edge to edge on a
+   hairline like a native action bar, never a card floating over the rows; at the end of
+   the list it sits under the last row (its negative margins take the sheet's padding). */
 .bar {
   position: sticky;
   z-index: 10;
-  bottom: var(--space-5);
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: max-content;
-  max-width: 100%;
-  margin: var(--space-4) auto 0;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--tooltip);
-  box-shadow: var(--e3);
+  margin: var(--space-4) calc(-1 * var(--space-8)) calc(-1 * var(--space-8));
+  padding: var(--space-2) var(--space-8);
+  border-top: 1px solid var(--line-soft);
+  background: var(--paper);
 }
 .count {
   margin-right: var(--space-2);
