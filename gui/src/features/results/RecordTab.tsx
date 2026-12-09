@@ -8,16 +8,18 @@ import type { Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState } from "@/components";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
-import { ANALYSES, isAnalysisId, methodsParagraph } from "@/lib/analyses";
+import { RUN_RECORD, isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { testedOf, type Tested } from "@/lib/methods";
 import { readRecord, type RecordView } from "@/lib/record";
 import { fileNamed, parseContrasts } from "./summaryModel";
+import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
 import s from "./RecordTab.module.css";
 
 /** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without one. */
 function useRecordedTest(run: Run): Tested | null {
-  const file = isAnalysisId(run.tool) ? fileNamed(run.files, ANALYSES[run.tool].summary.comparisons) : null;
+  const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
+  const file = spec ? fileNamed(run.files, spec.comparisons) : null;
   return testedOf(parseContrasts(useTable(file?.path ?? null).data ?? { columns: [], rows: [], truncated: false }));
 }
 
@@ -41,7 +43,7 @@ export function RecordTab({ run }: { run: Run }) {
   if (!record) {
     return (
       <EmptyState title="No record in this folder">
-        There is no run_config.json here, so the settings and version that made these results are unknown. Results from FluoroStats
+        There is no {RUN_RECORD} here, so the settings and version that made these results are unknown. Results from FluoroStats
         always write one; this folder may have been made by hand or copied without it.
       </EmptyState>
     );
@@ -99,7 +101,7 @@ function MethodsSection({ methods, copied, failed, onCopy }: { methods: string; 
 }
 
 function RunSection({ run, record }: { run: Run; record: RecordView }) {
-  const recordFile = fileNamed(run.files, "run_config.json");
+  const recordFile = fileNamed(run.files, RUN_RECORD);
   return (
     <section aria-labelledby="run-title" className={s.block}>
       <h2 id="run-title" className={s.h2}>
@@ -126,7 +128,7 @@ function RunSection({ run, record }: { run: Run; record: RecordView }) {
         </Fact>
       </dl>
       {recordFile && (
-        <SaveLink className={s.download} href={api.rawUrl(recordFile.path, true)} filename="run_config.json">
+        <SaveLink className={s.download} href={api.rawUrl(recordFile.path, true)} filename={RUN_RECORD}>
           <Download size={14} strokeWidth={1.75} aria-hidden="true" />
           {SAVE_VERB} record (JSON)
         </SaveLink>

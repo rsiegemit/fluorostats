@@ -3,6 +3,7 @@
 // stay in the files and show on hover; only what the screen prints changes.
 
 import type { AnalysisId, Scalar } from "@/api/types";
+import { RUN_RECORD } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
 import { deltaText, statText } from "./board/words";
 import { formatCell, type Column } from "./tableModel";
@@ -82,7 +83,7 @@ export const emptyColumns = (columns: readonly Column[], rows: readonly Scalar[]
 
 /** A run file in words: "Per stack", "Run settings"; the file name when it is none of these. */
 export function fileLabel(name: string): string {
-  if (name === "run_config.json") return "Run settings";
+  if (name === RUN_RECORD) return "Run settings";
   const rules: [RegExp, string][] = [
     [/_per_domain\.csv$/, "Per structure"],
     [/^objects\.csv$/, "Per object"],

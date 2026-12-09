@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toolOfTable } from "@/lib/analyses";
+import { TEST_CATALOG } from "@/lib/testCatalog";
 import { cellText, columnLabel, emptyColumns, fileLabel, pickerLabels } from "./columnNames";
 import type { Column } from "./tableModel";
 
@@ -32,12 +33,12 @@ describe("a run's tables in words", () => {
 
   it("names the pickers' columns in the analysis's words, keeping a column it does not know as it is", () => {
     const columns = ["group", "stack", "role", "volume_fraction", "median_enrichment", "my_counts"];
-    const labels = pickerLabels(columns, toolOfTable("/runs/R/domains_per_stack.csv"));
+    const labels = pickerLabels(columns, toolOfTable("/runs/R/domains_per_stack.csv", TEST_CATALOG));
     expect(labels).toMatchObject({ group: "Condition", role: "Sample or extra field", volume_fraction: "Share of gel volume" });
     expect(labels.median_enrichment).not.toBe("median_enrichment");
     expect(labels).not.toHaveProperty("my_counts");
     // per_file.csv is written by both quant commands: no single analysis's names
-    expect(toolOfTable("/r/per_file.csv")).toBeNull();
+    expect(toolOfTable("/r/per_file.csv", TEST_CATALOG)).toBeNull();
     expect(cellText("aux", col("role", "text"), null)).toBe("Extra field");
     expect(cellText("primary", col("role", "text"), null)).toBe("Sample");
   });
