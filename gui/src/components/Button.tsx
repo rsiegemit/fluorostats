@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { ariaKeys, type ShortcutId } from "@/lib/shortcuts";
+import { ICON } from "./icon";
 import { Spinner } from "./Spinner";
 import { Tooltip, type Placement } from "./Tooltip";
 import s from "./Button.module.css";
@@ -29,7 +30,7 @@ export function Button({ variant = "secondary", size = "md", icon, loading, chil
       aria-busy={loading || undefined}
       {...rest}
     >
-      {loading ? <Spinner size={14} /> : icon}
+      {loading ? <Spinner size={ICON.size} /> : icon}
       {children && <span>{children}</span>}
     </button>
   );

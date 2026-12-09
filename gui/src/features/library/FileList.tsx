@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ChartColumn, File, FileJson, Folder, Image, Layers } from "lucide-react";
-import { ICON } from "@/components/icon";
+import { ICON, type IconSize } from "@/components/icon";
 import type { Entry, EntryKind } from "@/api/types";
 import { Badge } from "@/components";
 import { useFormats } from "@/api/hooks";
@@ -30,7 +30,7 @@ const KIND_LABEL: Record<EntryKind, string> = {
 /** How long typed letters keep adding to one type-ahead search in a list. */
 const TYPEAHEAD_MS = 500;
 
-export function KindIcon({ kind, size = 15 }: { kind: EntryKind; size?: number }) {
+export function KindIcon({ kind, size = ICON.size }: { kind: EntryKind; size?: IconSize }) {
   const Icon = ICONS[kind];
   return <Icon {...ICON} size={size} aria-hidden="true" className={clsx(s.icon, s[`k_${kind}`])} />;
 }

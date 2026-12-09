@@ -1,4 +1,5 @@
 import { Notice, Spinner } from "@/components";
+import { ICON } from "@/components/icon";
 import type { Axis } from "@/api/types";
 import { useApp } from "@/app/store";
 import { niceScaleBar } from "./maths";
@@ -18,7 +19,7 @@ export function StackFoot({ view, loading, zoom = null }: { view: View | null; l
   const bar = view ? niceScaleBar(1 / view.zoom, 120) : null;
   return (
     <div className={s.foot}>
-      {loading && <Spinner size={14} className={s.footSpin} />}
+      {loading && <Spinner size={ICON.size} className={s.footSpin} />}
       {zoom !== null && (
         <span className={s.zoom} aria-label={`Zoom ${zoom} %`}>
           {zoom} %

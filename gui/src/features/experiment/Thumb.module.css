@@ -14,3 +14,11 @@
 .waiting {
   background: var(--raise);
 }
+.tile {
+  width: var(--tile);
+  height: var(--tile);
+}
+.row {
+  width: var(--control-sm);
+  height: var(--control-sm);
+}

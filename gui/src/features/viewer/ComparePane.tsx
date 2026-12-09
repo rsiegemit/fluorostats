@@ -5,6 +5,7 @@ import { useMeta } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Spinner } from "@/components";
+import { ICON } from "@/components/icon";
 import { planeOf } from "./compareModel";
 import { sliceLayout } from "./layout";
 import { PlaneCanvas } from "./PlaneCanvas";
@@ -50,7 +51,7 @@ export function ComparePane({ path, name, view, onView, space, frame, open, scal
         {meta.isError ? (
           <p className={c.error}>{meta.error.message}</p>
         ) : !meta.data || !view ? (
-          <Spinner size={14} className={c.spin} />
+          <Spinner size={ICON.size} className={c.spin} />
         ) : (
           <PaneStage meta={meta.data} view={view} onView={onView} space={space} scale={scale} />
         )}

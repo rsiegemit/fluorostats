@@ -130,7 +130,7 @@ function SubFolder({ entry, color }: { entry: Entry; color: number | null }) {
         <ul className={s.files}>
           {inputs.map((e) => (
             <li key={e.path} className={s.file}>
-              <KindIcon kind={e.kind} size={13} />
+              <KindIcon kind={e.kind} />
               {e.name}
             </li>
           ))}

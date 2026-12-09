@@ -1,5 +1,5 @@
 import { ChevronDown, Download, RotateCcw, SlidersHorizontal } from "lucide-react";
-import { ICON } from "@/components/icon";
+import { ICON, ICON_SM } from "@/components/icon";
 import { Button, IconButton, Kbd, Segmented, Slider, Spinner, Tooltip } from "@/components";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { DepthRange } from "./DepthRange";
@@ -105,7 +105,7 @@ function FoundBlock({ settings: st, onChange, found }: FoundProps) {
       )}
       {found.state === "loading" && (
         <p className={s.note}>
-          <Spinner size={12} /> Building the surface…
+          <Spinner size={ICON_SM.size} /> Building the surface…
         </p>
       )}
       {found.state === "empty" && <p className={s.note}>The analysis found nothing to draw with these settings.</p>}
