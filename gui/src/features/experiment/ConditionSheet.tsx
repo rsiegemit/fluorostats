@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Notice } from "@/components";
 import { BulkBar } from "./BulkBar";
+import { UndoBar, useLeaveOut } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
 import { type ManifestKind, usesExtras } from "./manifest";
 import { useSelection } from "./selection";
@@ -29,6 +30,11 @@ export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestK
   const move = useConditionDrag(dispatch);
   const [said, announce] = useState("");
   const { clear } = selection;
+  const out = useLeaveOut(draft, dispatch);
+  const leaveOut = (ids: string[]) => {
+    out.leaveOut(ids);
+    clear();
+  };
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && clear();
@@ -57,13 +63,15 @@ export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestK
             move={move}
             startFolder={startFolder}
             announce={announce}
+            onLeaveOut={leaveOut}
           />
         ))}
       </div>
       <p className="visually-hidden" aria-live="polite">
         {said}
       </p>
-      {selection.ids.length > 0 && <BulkBar draft={draft} ids={selection.ids} usesExtras={extras} dispatch={dispatch} onClear={clear} />}
+      {selection.ids.length > 0 && <BulkBar draft={draft} ids={selection.ids} usesExtras={extras} dispatch={dispatch} onClear={clear} onLeaveOut={leaveOut} />}
+      {selection.ids.length === 0 && out.undo && <UndoBar text={out.undo} onUndo={out.restore} onDismiss={out.dismiss} />}
     </>
   );
 }

@@ -288,6 +288,19 @@
   background: var(--accent);
   color: var(--accent-ink);
 }
+/* Leave out, in one click: on the tile's corner while it is pointed at or focused */
+.leaveOut {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgb(20 19 17 / 0.6);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.tile:hover .leaveOut,
+.leaveOut:focus-visible {
+  opacity: 1;
+}
 .extra {
   position: absolute;
   right: 6px;

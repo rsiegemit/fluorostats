@@ -10,10 +10,11 @@ interface BulkBarProps {
   usesExtras: boolean;
   dispatch: (a: Action) => void;
   onClear: () => void;
+  onLeaveOut: (ids: string[]) => void;
 }
 
 /** What to do with the selected stacks: move them, mark them as extra fields, or leave them out. */
-export function BulkBar({ draft, ids, usesExtras, dispatch, onClear }: BulkBarProps) {
+export function BulkBar({ draft, ids, usesExtras, dispatch, onClear, onLeaveOut }: BulkBarProps) {
   const chosen = flatStacks(draft).filter(({ stack }) => ids.includes(stack.id));
   const allExtra = chosen.every(({ stack }) => stack.role === "aux");
   const n = ids.length;
@@ -38,13 +39,7 @@ export function BulkBar({ draft, ids, usesExtras, dispatch, onClear }: BulkBarPr
           {allExtra ? "Count as stacks" : "Mark as extra field"}
         </Button>
       )}
-      <Button
-        variant="quiet"
-        onClick={() => {
-          dispatch({ type: "removeStacks", stackIds: ids });
-          onClear();
-        }}
-      >
+      <Button variant="quiet" onClick={() => onLeaveOut(ids)}>
         Leave out of the run
       </Button>
       <IconButton size="sm" label="Clear the selection" icon={<X size={14} strokeWidth={1.75} />} onClick={onClear} />

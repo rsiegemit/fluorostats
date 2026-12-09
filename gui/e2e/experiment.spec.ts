@@ -147,6 +147,12 @@ test("stacks move with the keyboard, by dragging and from the bulk bar, and the 
   await tile(page, "Control", "t2").click();
   await page.getByRole("toolbar", { name: "Selected stacks" }).getByRole("button", { name: "Leave out of the run" }).click();
   await expect(tile(page, "Control", "t2")).toHaveCount(0);
+  // Undo brings it back; a stack's own corner button leaves it out in one click.
+  await page.getByRole("status").filter({ hasText: "t2 left out" }).getByRole("button", { name: "Undo" }).click();
+  await expect(tile(page, "Control", "t2")).toBeVisible();
+  await tile(page, "Control", "t2").hover();
+  await page.getByRole("button", { name: "Leave out t2" }).click();
+  await expect(tile(page, "Control", "t2")).toHaveCount(0);
 
   // The quiet tag toggles one stack back into the statistics.
   await page.getByRole("button", { name: "Extra field: t1" }).click();

@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import type { KeyboardEvent, MouseEvent } from "react";
-import { Check } from "lucide-react";
-import { Tag } from "@/components";
+import { Check, X } from "lucide-react";
+import { IconButton, Tag } from "@/components";
 import { basename } from "@/lib/format";
 import { type DraftStack, stackName } from "./model";
 import type { Modifiers } from "./selection";
@@ -29,10 +29,12 @@ interface StackTileProps {
   onMove: (key: string) => void;
   onExtra: (extra: boolean) => void;
   onLabel: (label: string) => void;
+  /** Leave this stack out of the run, in one click (the sheet offers Undo). */
+  onLeaveOut: () => void;
 }
 
 /** One stack: its thumbnail (click to select, drag to move), the quiet Extra field tag and its name. */
-export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, drag, onSelect, onMove, onExtra, onLabel }: StackTileProps) {
+export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, drag, onSelect, onMove, onExtra, onLabel, onLeaveOut }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const extra = usesExtras && stack.role === "aux";
@@ -66,6 +68,7 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
           </span>
         )}
       </div>
+      <IconButton size="sm" className={s.leaveOut} label={`Leave out ${name}`} icon={<X size={13} strokeWidth={2} />} onClick={onLeaveOut} />
       {usesExtras && (
         <span className={clsx(s.extra, extra && s.extraOn)}>
           <Tag on={extra} onClick={() => onExtra(!extra)} label={`Extra field: ${name}`}>
