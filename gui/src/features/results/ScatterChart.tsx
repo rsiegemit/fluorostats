@@ -63,7 +63,7 @@ export function ScatterChart({ groups, x, y, title, help, things = "samples", co
 
 function ScatterPlot({ groups, x: xa, y: ya, label, references }: { groups: ScatterGroup[]; x: Axis; y: Axis; label: string; references: ReferenceLine[] }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const w = Math.max(width, 300);
+  const w = Math.max(width, 240); // narrow enough for the inspector
   const points = groups.flatMap((g) => g.points);
   const x = scaleLinear().domain(paddedDomain(points.map((p) => p.x))).range([M.left, w - M.right]);
   const y = scaleLinear().domain(paddedDomain([...points.map((p) => p.y), ...references.map((r) => r.y)])).range([H - M.bottom, M.top]);
