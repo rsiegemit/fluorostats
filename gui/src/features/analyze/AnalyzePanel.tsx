@@ -80,7 +80,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const record = analyzeRecord(analysis, values, { channelNames, blank, version: health.data?.version ?? null, result: preview.result });
   const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings);
-  const error = preview.error ? previewErrorText(preview.error, analysis.params) : null;
+  const error = preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null;
   const paused = !request ? "Waiting for the folder listing" : null;
 
   const runOnExperiment = () => {

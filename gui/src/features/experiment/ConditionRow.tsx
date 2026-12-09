@@ -100,8 +100,9 @@ export function ConditionRow(p: ConditionRowProps) {
   );
 }
 
-function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
+function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
+  const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
   const move = (stackId: string, key: string) => {
     const action = keyboardMove(draft, stackId, key);
     if (!action || action.type !== "moveStacks") return;
@@ -122,6 +123,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
             lifted={!!drag.dragging?.includes(st.id)}
             slotBefore={slot === i}
             usesExtras={usesExtras}
+            missing={missing.has(st.id)}
             drag={drag}
             onSelect={(mods) => selection.click(st.id, mods)}
             onMove={(key) => move(st.id, key)}

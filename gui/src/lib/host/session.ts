@@ -7,7 +7,11 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "@/app/store";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { newId, type Draft } from "@/features/experiment/model";
+import { api } from "@/api/client";
+import { dirname } from "../format";
+import { isMissing } from "../missing";
 import { host } from "./index";
+import { announceMissing } from "./MissingNotice";
 
 export const SESSION_KEY = "fluorostats.session.v1";
 
@@ -53,6 +57,23 @@ export function rememberExperiment<T extends { draft: Draft }>(kept: T, storage:
   writeSession(storage, { experiment: kept as unknown as Session["experiment"] });
 }
 
+/** Whether `path` (a folder when `folder`) is still there: its folder lists it. */
+async function stillThere(path: string, folder: boolean): Promise<boolean> {
+  try {
+    const listing = await api.files(folder ? path : dirname(path));
+    return folder || listing.entries.some((e) => e.path === path);
+  } catch (e) {
+    // only a folder that is gone means gone; any other failure reopens it and lets its screen say why
+    return !isMissing(e);
+  }
+}
+
+/** Reopen `path` with `open` when it is still there; else say it is missing. */
+async function restoreIfThere(path: string, folder: boolean, open: (path: string) => void): Promise<void> {
+  if (await stillThere(path, folder)) open(path);
+  else announceMissing(path);
+}
+
 /** Restore the last session once, then keep it up to date (desktop app only). */
 export function useSession(): void {
   const navigate = useNavigate();
@@ -64,8 +85,9 @@ export function useSession(): void {
     if (!storage || restored.current) return;
     restored.current = true;
     const s = readSession(storage);
-    if (s.stackPath) useApp.getState().openStack(s.stackPath);
-    if (s.folderPath) useApp.getState().setFolderPath(s.folderPath);
+    // what is gone since is not reopened into an error: the screen it was on comes back without it, and a notice says so
+    if (s.stackPath) void restoreIfThere(s.stackPath, false, (p) => useApp.getState().openStack(p));
+    if (s.folderPath) void restoreIfThere(s.folderPath, true, (p) => useApp.getState().setFolderPath(p));
     if (s.analyze) useAnalyze.setState(s.analyze);
     if (s.route && s.route !== "/") navigate(s.route, { replace: true });
   }, [navigate]);

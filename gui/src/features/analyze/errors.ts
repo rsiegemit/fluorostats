@@ -2,6 +2,7 @@
 
 import { ApiError } from "@/api/client";
 import type { Param } from "@/api/types";
+import { missingText, withNames } from "@/lib/missing";
 import { windowProblem } from "@/lib/windows";
 
 /** A server message as a sentence: capitalised, ending in a full stop. */
@@ -33,14 +34,19 @@ export function plainSettingNames(message: string, params: readonly Param[]): st
 
 const FIXES: Record<number, string> = {
   422: "Change the settings or the blank stack, then update the preview.",
-  404: "The file may have moved or been renamed. Open it again from the library.",
+  404: "Find it again in the library, or open another stack.",
   403: "This folder is not one FluoroStats was allowed to read. Restart it with this folder allowed.",
 };
 
-/** What went wrong with a preview, and what to do about it. */
-export function previewErrorText(err: unknown, params: readonly Param[] = []): { message: string; fix: string } {
+/** "/a/Gels/t1.tif does not exist" → "t1 is missing (last seen in a › Gels)": a missing file by name, never its path. */
+const GONE = /^(.+) does not exist$/;
+
+/** What went wrong with a preview, and what to do about it; `paths` (the stack, its blank) are said by name. */
+export function previewErrorText(err: unknown, params: readonly Param[] = [], paths: readonly string[] = []): { message: string; fix: string } {
   if (err instanceof ApiError) {
-    return { message: sentence(windowProblem(err.message) ?? plainSettingNames(err.message, params)), fix: FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more." };
+    const gone = err.status === 404 ? GONE.exec(err.message.trim())?.[1] : undefined;
+    const said = gone ? missingText(gone) : withNames(windowProblem(err.message) ?? plainSettingNames(err.message, params), paths);
+    return { message: sentence(said), fix: FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more." };
   }
   return { message: "The FluoroStats server did not answer.", fix: "Check that FluoroStats is still running, then update the preview." };
 }

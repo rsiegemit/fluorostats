@@ -1,7 +1,7 @@
 // The server's manifest problems, pinned to the condition or stack they name and
 // reworded for a biologist. Unknown messages pass through unchanged.
 
-import { basename } from "@/lib/format";
+import { lastSeen, missingText, shownName } from "@/lib/missing";
 import { windowProblem } from "@/lib/windows";
 import { type Draft, stackLabel } from "./model";
 
@@ -15,6 +15,8 @@ export interface MappedProblem {
   stackIds: string[];
   /** True when it is about the condition's blank. */
   blank: boolean;
+  /** The files it says are missing (their full paths, for the tooltip), when that is what it is about. */
+  missing?: string[];
 }
 
 const GROUP_PREFIX = /^group '((?:[^']|'(?!:))*)': /;
@@ -40,10 +42,12 @@ export function mapProblem(raw: string, draft: Draft): MappedProblem {
   if ((m = /^stack (.+) does not exist$/.exec(rest))) {
     const path = m[1]!;
     if (condition) out.stackIds = condition.stacks.filter((s) => s.path === path).map((s) => s.id);
-    out.text = `${basename(path)} was not found. It may have been moved or renamed; remove it and add it again.`;
+    out.missing = [path];
+    out.text = `${missingText(path)}. Remove it, or add it again from where it is now.`;
   } else if ((m = /^background (.+) does not exist$/.exec(rest))) {
     out.blank = true;
-    out.text = `The blank ${basename(m[1]!)} was not found. Choose the blank again.`;
+    out.missing = [m[1]!];
+    out.text = `The blank ${missingText(m[1]!)}. Choose the blank again.`;
   } else if ((m = /^stack label '(.*)' is used by more than one stack/.exec(rest))) {
     const label = m[1]!;
     if (condition) out.stackIds = condition.stacks.filter((s) => stackLabel(condition, s) === label).map((s) => s.id);
@@ -68,7 +72,34 @@ export function mapProblem(raw: string, draft: Draft): MappedProblem {
   return out;
 }
 
-export const mapProblems = (problems: string[], draft: Draft) => problems.map((p) => mapProblem(p, draft));
+/**
+ * Several missing files of one condition as one problem: "3 files are missing: c1, c2 and
+ * blank (last seen in Gels › Control)", not a sentence each.
+ */
+function groupMissing(problems: MappedProblem[]): MappedProblem[] {
+  const out: MappedProblem[] = [];
+  for (const p of problems) {
+    const same = p.missing && out.find((q) => q.missing && q.conditionIds.join() === p.conditionIds.join());
+    if (!same) {
+      out.push(p);
+      continue;
+    }
+    const missing = [...same.missing!, ...p.missing!];
+    const names = missing.map(shownName);
+    const where = lastSeen(missing[0]!);
+    const listed = `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+    out[out.indexOf(same)] = {
+      ...same,
+      stackIds: [...same.stackIds, ...p.stackIds],
+      blank: same.blank || p.blank,
+      missing,
+      text: `${missing.length} files are missing: ${listed}${where ? ` (last seen in ${where})` : ""}. Remove them, or add them again from where they are now.`,
+    };
+  }
+  return out;
+}
+
+export const mapProblems = (problems: string[], draft: Draft) => groupMissing(problems.map((p) => mapProblem(p, draft)));
 
 /** Problems the page can state before asking the server (no stacks, empty names). */
 export function localProblems(draft: Draft): string[] {

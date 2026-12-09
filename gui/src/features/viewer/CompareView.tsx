@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef } from "react";
 import { useMeta } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { defaultChannels, useApp } from "@/app/store";
-import { Button, EmptyState, Tooltip } from "@/components";
-import { basename, fmtNumber } from "@/lib/format";
+import { Button, Tooltip } from "@/components";
+import { fmtNumber } from "@/lib/format";
 import { SHORTCUTS, typingIn } from "@/lib/shortcuts";
 import { compareFolders, compareGrid, paneName } from "./compareModel";
 import { ComparePane } from "./ComparePane";
 import { sliceLayout } from "./layout";
+import { StackError } from "./StackError";
 import { StackLoading } from "./StackLoading";
 import { DisplayButton, FitButton } from "./StageBar";
 import { useChannelShortcuts } from "./useChannelShortcuts";
@@ -34,10 +35,7 @@ export function CompareView() {
   const paths = useApp((st) => st.compare);
   const meta = useMeta(paths[0] ?? null);
   if (meta.isPending) return <StackLoading path={paths[0] ?? ""} />;
-  if (meta.isError)
-    return (
-      <EmptyState title={`${basename(paths[0] ?? "")} could not be opened`}>{meta.error.message}. Open it again from the rail.</EmptyState>
-    );
+  if (meta.isError) return <StackError path={paths[0] ?? ""} error={meta.error} />;
   return <Comparison key={meta.data.path} meta={meta.data} paths={paths} />;
 }
 

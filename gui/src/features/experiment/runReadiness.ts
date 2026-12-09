@@ -32,7 +32,7 @@ export interface RunState {
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** The one-line summary of what a run would read, and why it cannot start yet (null when it can). */
-function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, folderInputs, effectiveInput, settingProblems }: RunState, counts: Counts) {
+function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, mapped, folderInputs, effectiveInput, settingProblems }: RunState, counts: Counts) {
   let blocked: string | null = null;
   let summary = "";
   if (!analysis) blocked = "Loading the analyses…";
@@ -40,7 +40,8 @@ function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, fo
     summary = readiness(draft, { blanks: blanksUsed, extras: usesExtras(manifestKind) });
     if (!counts.conditions) blocked = "Add a condition with stacks first.";
     else if (validation.state === "problems")
-      blocked = `Fix the ${validation.problems.length === 1 ? "problem" : `${validation.problems.length} problems`} marked beside the conditions to run.`;
+      // as many as the conditions show: missing files of one condition are one problem there
+      blocked = `Fix the ${mapped.length === 1 ? "problem" : `${mapped.length} problems`} marked beside the conditions to run.`;
     else if (validation.state === "error") blocked = `The experiment could not be checked: ${validation.message}`;
   } else {
     summary = folderInputs.pending ? "Counting stacks…" : `${plural(folderInputs.stacks, "stack")} in ${plural(folderInputs.conditions, "folder")}`;

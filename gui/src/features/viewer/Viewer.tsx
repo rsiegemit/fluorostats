@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from "react";
-import { EmptyState } from "@/components";
 import { useMeta } from "@/api/hooks";
 import type { Axis, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -22,6 +21,7 @@ import { useChannelShortcuts } from "./useChannelShortcuts";
 import { useViewerKeys } from "./useViewerKeys";
 import s from "./Viewer.module.css";
 import { StackLoading, useListedSize, useReadSpeed } from "./StackLoading";
+import { StackError } from "./StackError";
 
 /** The depth column's width and its gap from the image. */
 const DEPTH_ROOM = 140 + 20;
@@ -41,12 +41,7 @@ export function Viewer() {
   useReadSpeed(meta.isPending && !!path, meta.isSuccess, useListedSize(path ?? ""));
   if (!path) return null;
   if (meta.isPending) return <StackLoading path={path} />;
-  if (meta.isError)
-    return (
-      <EmptyState title={`${basename(path)} could not be opened`}>
-        {meta.error.message}. Check that the file is a supported microscope format and has finished copying, then open it again.
-      </EmptyState>
-    );
+  if (meta.isError) return <StackError path={path} error={meta.error} />;
   return <StackView key={meta.data.path} meta={meta.data} />;
 }
 

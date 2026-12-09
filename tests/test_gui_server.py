@@ -171,7 +171,10 @@ def test_files_lists_and_classifies(env, monkeypatch):
     assert names.index("run1") < names.index("blank.tif")  # folders first
     sub = c.get("/api/files", params={"path": str(root / "A")}).json()
     assert sub["parent"] == str(root)
-    assert c.get("/api/files", params={"path": env["paths"]["a1"]}).status_code == 404
+    not_folder = c.get("/api/files", params={"path": env["paths"]["a1"]})
+    assert not_folder.status_code == 404 and "is not a folder" in not_folder.json()["detail"]
+    gone = c.get("/api/files", params={"path": str(root / "gone")})
+    assert gone.status_code == 404 and gone.json()["detail"].endswith("gone does not exist")
     assert c.get("/api/roots").json()["roots"] == [str(root)]
     assert c.get("/api/roots").json()["start"] == str(root)
     assert listing["in_run"] is False

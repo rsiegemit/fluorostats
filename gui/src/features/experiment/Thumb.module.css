@@ -22,3 +22,15 @@
   width: var(--control-sm);
   height: var(--control-sm);
 }
+.missing {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  border: 1px dashed var(--line);
+  background: none;
+  color: var(--ink-2);
+}
+.missingWord {
+  font-size: var(--text-xs);
+}
