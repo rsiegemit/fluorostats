@@ -78,6 +78,30 @@ def test_physical_memory_is_reported_or_none(monkeypatch):
         raise ValueError(name)
 
     monkeypatch.setattr(os, "sysconf", unsupported)
+    assert parallel.physical_memory_bytes() is None  # no sysconf and no Windows API
+
+
+def test_windows_memory_comes_from_global_memory_status(monkeypatch):
+    """Windows has no sysconf: its total memory comes from GlobalMemoryStatusEx, so
+    lab PCs still run several stacks at once."""
+    import ctypes
+    from types import SimpleNamespace
+
+    def unsupported(name):
+        raise ValueError(name)
+
+    class Kernel32:
+        ok = 1
+
+        def GlobalMemoryStatusEx(self, ref):
+            ref._obj.total = 16 << 30
+            return self.ok
+
+    kernel = Kernel32()
+    monkeypatch.setattr(os, "sysconf", unsupported)
+    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(kernel32=kernel), raising=False)
+    assert parallel.physical_memory_bytes() == 16 << 30
+    kernel.ok = 0  # the call failed
     assert parallel.physical_memory_bytes() is None
 
 

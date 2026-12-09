@@ -71,7 +71,36 @@ def physical_memory_bytes() -> int | None:
     try:
         return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
     except (AttributeError, ValueError, OSError):  # no sysconf (Windows) or no such name
+        return _windows_memory_bytes()
+
+
+def _windows_memory_bytes() -> int | None:
+    """Total physical memory on Windows (GlobalMemoryStatusEx), else None: most lab PCs
+    run Windows, where an unknown memory would leave every run on one worker."""
+    import ctypes  # Windows only; imported here so other platforms never load it
+
+    class _MemoryStatus(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+            (name, ctypes.c_ulonglong)
+            for name in (
+                "total",
+                "avail",
+                "page_total",
+                "page_avail",
+                "virt_total",
+                "virt_avail",
+                "ext",
+            )
+        ]
+
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
         return None
+    status = _MemoryStatus()
+    status.length = ctypes.sizeof(_MemoryStatus)
+    if not windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        return None
+    return int(status.total)
 
 
 def map_stacks(

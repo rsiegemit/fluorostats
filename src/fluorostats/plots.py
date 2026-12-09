@@ -556,3 +556,22 @@ def modality_panel(
     if out_path is not None:
         save_figure(fig, {out_path: 200}, bbox_inches="tight")
     return fig
+
+
+def power_curve_plot(curve: pd.DataFrame, out_path: Path, target: float) -> plt.Figure:
+    """Power against planned group size, one line per comparison and metric (a
+    `table_power.power_curves` table: ``group_a``, ``group_b``, ``metric``, ``n``,
+    ``power``), with the ``target`` power dashed; saved to ``out_path``."""
+    fig, ax = plt.subplots(figsize=(6, 4))
+    several = curve[["group_a", "group_b"]].drop_duplicates().shape[0] > 1
+    for (a, b, m), sub in curve.groupby(["group_a", "group_b", "metric"], sort=False):
+        label = f"{_label_for(m)} ({b} vs {a})" if several else _label_for(m)
+        ax.plot(sub["n"], sub["power"], marker="o", label=label)
+    ax.axhline(target, color="black", lw=0.7, ls="--")
+    ax.set_ylim(0, 1.02)
+    ax.set_xlabel("n per group")
+    ax.set_ylabel("power")
+    ax.legend()
+    fig.tight_layout()
+    save_figure(fig, {out_path: 200}, bbox_inches="tight")
+    return fig
