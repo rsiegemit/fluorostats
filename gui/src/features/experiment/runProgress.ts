@@ -19,6 +19,22 @@ export function announced(log: string): { tag: string; label: string }[] {
   });
 }
 
+/**
+ * The log for reading: each stack line ("  [GelMA/primary] GelMA d1") as "Measured GelMA d1
+ * (GelMA)", an extra field said so; every other line as written. The raw log is copied whole.
+ */
+export function readableLog(log: string): string {
+  return log
+    .split("\n")
+    .map((line) => {
+      const m = STACK_LINE.exec(line.replace(/\r$/, ""));
+      if (!m) return line;
+      const [group, role] = m[1]!.split("/");
+      return `Measured ${m[2]!.trim()} (${group}${role === "aux" ? ", extra field" : ""})`;
+    })
+    .join("\n");
+}
+
 /** Whether the log has named this stack (its tag is its group, or "group/role"). */
 const named = (lines: { tag: string; label: string }[], st: PlannedStack) =>
   lines.some((l) => l.label === st.label && (l.tag === st.group || l.tag.startsWith(`${st.group}/`)));

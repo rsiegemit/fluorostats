@@ -4,7 +4,8 @@ import { Check } from "lucide-react";
 import { Button, Disclosure, Notice, ProgressLine } from "@/components";
 import { seriesVar } from "@/lib/color";
 import { failureAdvice } from "@/features/jobs/jobModel";
-import { runTitle, type StackState, stackStates } from "./runProgress";
+import { readableLog, runTitle, type StackState, stackStates } from "./runProgress";
+import { useCopy } from "@/lib/useCopy";
 import type { PlannedStack } from "./runPlan";
 import { Thumb } from "./Thumb";
 import type { RunningJob } from "./useRunningJob";
@@ -65,13 +66,26 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
             perStack={run.progress.done ? (run.now - (job.started ?? run.now)) / run.progress.done : null}
           />
         )}
-        <Disclosure summary="Show log" className={s.log}>
-          <pre className={s.logText} aria-label="Log">
-            {log || "Nothing written yet."}
-          </pre>
-        </Disclosure>
+        <RunLog log={log} />
       </div>
     </section>
+  );
+}
+
+/** The log, folded away: readable lines, and the raw log one click from the clipboard. */
+function RunLog({ log }: { log: string }) {
+  const { copy, copied, failed } = useCopy();
+  return (
+    <Disclosure summary="Show log" openSummary="Hide log" className={s.log}>
+      <pre className={s.logText} aria-label="Log">
+        {log ? readableLog(log) : "Nothing written yet."}
+      </pre>
+      {log && (
+        <Button variant="quiet" size="sm" onClick={() => void copy(log)}>
+          {copied ? "Copied" : failed ? "Could not copy" : "Copy raw log"}
+        </Button>
+      )}
+    </Disclosure>
   );
 }
 
@@ -124,9 +138,9 @@ function StackTable({ stacks, states, started, now, channel, perStack }: StackTa
   return (
     <table className={s.table} aria-label="Stacks">
       <colgroup>
-        <col />
+        <col className={s.colStack} />
         <col className={s.colCondition} />
-        <col className={s.colState} />
+        <col />
         <col className={s.colTime} />
       </colgroup>
       <thead>

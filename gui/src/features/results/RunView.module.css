@@ -99,6 +99,9 @@
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
+.fact {
+  display: block;
+}
 .cancel {
   justify-self: start;
   margin-top: var(--space-2);

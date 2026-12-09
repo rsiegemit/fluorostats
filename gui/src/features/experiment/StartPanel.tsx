@@ -25,8 +25,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty }: StartPanel
   const experimentFolder = tunedOn ? dirname(dirname(tunedOn)) : null;
   return (
     <div className={s.start}>
-      <h2 className={s.h}>No conditions yet</h2>
-      <p className={s.lead}>Pick a folder with one sub-folder per condition, e.g. GelMA, ALMA 0.5 %, ALMA 1 %.</p>
+      <p className={s.lead}>Choose a folder that holds one sub-folder per condition.</p>
       <div className={s.actions}>
         <Tooltip content={FILL_RULES}>
           <Button icon={<FolderInput size={15} strokeWidth={1.75} />} onClick={() => setPicking(!picking)} aria-expanded={picking}>
