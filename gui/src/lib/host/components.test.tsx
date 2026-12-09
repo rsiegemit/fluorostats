@@ -117,9 +117,9 @@ describe("saving in the desktop app", () => {
   it("names a saved file in words, its middle left out when long", () => {
     expect(savedName("/r/ALMA_0.5_dextran_1_qc.png")).toBe("ALMA 0.5 dextran 1 qc");
     expect(savedName("/r/.png")).toBe(".png");
-    const long = savedName("/r/Marta_i_Ula_Dextran_rounded_structures_2026-12-09_all_tables.zip");
+    const long = savedName("/r/Lab_Gel_Dextran_Series_rounded_structures_2026-12-09_all_tables.zip");
     expect(long).toHaveLength(36);
-    expect(long).toBe("Marta i Ula Dextra…-12-09 all tables");
+    expect(long).toBe("Lab Gel Dextran Se…-12-09 all tables");
     expect(middleTruncate("short", 10)).toBe("short");
   });
 });
