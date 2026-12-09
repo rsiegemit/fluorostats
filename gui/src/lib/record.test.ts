@@ -234,6 +234,9 @@ describe("methodsParagraph", () => {
     const text = methodsParagraph(depth);
     expect(text).toContain("fluorostats 0.9.1 (Python 3.13.5)");
     expect(text).toContain("(FITC-dextran, channel 0)");
+    // the channel's own name, as the run recorded it, over the figures' default "Signal"
+    const named = { ...depth, resolved: { ...depth.resolved, signal_label: "Signal", channel_names: ["Alexa Fluor 488"] } };
+    expect(methodsParagraph(named)).toContain("(Alexa Fluor 488, channel 0)");
     expect(text).toContain("surface detected locally");
     expect(text).toContain("first 3 slices");
     expect(text).toContain("0–100 µm, 0–200 µm and full depth");
