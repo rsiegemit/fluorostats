@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
-import { Skeleton, Switch } from "@/components";
+import { Notice, Skeleton, Switch } from "@/components";
 import { conditionSeries } from "@/lib/color";
-import { largeThreshold, partitionCompartments, partitionSeries, sizeGroups, type PartitionColumn, type SizeGroup } from "./domainsModel";
+import { largeThreshold, leftOut, partitionCompartments, partitionSeries, sizeGroups, type PartitionColumn, type SizeGroup } from "./domainsModel";
 import { ObjectsView } from "./ObjectsView";
 import { controlColor } from "./board/runFacts";
 import { ChartActions } from "./ChartFrame";
@@ -12,10 +12,18 @@ import { fileNamed, groupOrder, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import x from "./extras.module.css";
 
-const excludedNote = (groups: readonly SizeGroup[]) => {
-  const n = groups.reduce((a, g) => a + g.excluded, 0);
-  return n ? ` ${n} structure${n === 1 ? "" : "s"} cut by the edge of a stack, or in an extra field, are left out, as in the medians.` : "";
-};
+/** The structures the charts leave out, as how many of how many and why; a warning when they are most of them. */
+function LeftOutNote({ groups }: { groups: readonly SizeGroup[] }) {
+  const note = leftOut(groups, "structures");
+  if (!note) return null;
+  return note.most ? (
+    <Notice tone="warn" title="Most structures are left out">
+      {note.text}
+    </Notice>
+  ) : (
+    <p className={s.lede}>{note.text}</p>
+  );
+}
 
 /** Every structure's measures (diameter first, with the run's large-structure size marked), per condition. */
 export function SizesSection({ run, tool, spec, order, control }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[]; control: string | null }) {
@@ -28,7 +36,7 @@ export function SizesSection({ run, tool, spec, order, control }: { run: Run; to
       <h2 id="sizes-title" className={s.h2}>
         Structures
       </h2>
-      {excludedNote(groups) && <p className={s.lede}>{excludedNote(groups).trim()}</p>}
+      <LeftOutNote groups={groups} />
       {table.isPending ? (
         <Skeleton height={200} />
       ) : table.isError ? (

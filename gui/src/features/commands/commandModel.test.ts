@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { defaultOutput, firstPresent, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, missingColumns, orderStart, sharedColumns, tableContext } from "./commandModel";
+import { defaultOutput, firstPresent, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -80,6 +80,40 @@ describe("command forms", () => {
     expect(orderStart(figure, ["B", "A"])).toEqual({});
     expect(initialValues(stats, null, table.columns, {}, ["B", "A"])).toEqual({ group: "group", order: "B, A" });
     expect(initialValues(stats, null, table.columns, { order: "A" }, ["B", "A"]).order).toBe("A");
+  });
+
+  it("starts a trend at the control, then the groups in their numbers' order, never the base gel last", () => {
+    const series = ["ALMA 0.5%", "ALMA 1%", "ALMA 1.5%", "GelMA"];
+    expect(trendOrder(series, null)).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"]);
+    expect(trendOrder(["ALMA 1.5%", "GelMA", "ALMA 1%", "ALMA 0.5%"], null)).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"]);
+    expect(trendOrder(["Day 14", "Day 2", "Day 7"], null)).toEqual(["Day 2", "Day 7", "Day 14"]);
+    expect(trendOrder(["10 kDa", "2 kDa", "Blank"], "2 kDa")).toEqual(["2 kDa", "Blank", "10 kDa"]);
+    expect(trendOrder(["B", "A"], null)).toEqual(["B", "A"]);
+    const stats: Command = { ...figure, id: "stats", variants: [], params: [param("order", "order")] };
+    expect(orderStart(stats, series, "GelMA")).toEqual({ order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%" });
+  });
+
+  it("leaves extra fields out of every test unless the user takes the filter away", () => {
+    const stats: Command = { ...figure, id: "stats", variants: [], params: [param("group", "column"), param("where", "filters", [])] };
+    const withRoles: Table = { columns: ["group", "role", "area"], rows: [["A", "primary", 1], ["A", "aux", 2]], truncated: false };
+    expect(rowFilterStart(stats, withRoles)).toEqual({ where: ["role=primary"] });
+    expect(initialValues(stats, null, withRoles.columns, {}, [], rowFilterStart(stats, withRoles)).where).toEqual(["role=primary"]);
+    // no extra field in the table, or a command without row filters: nothing to leave out
+    expect(rowFilterStart(stats, { ...withRoles, rows: [["A", "primary", 1]] })).toEqual({});
+    expect(rowFilterStart(figure, withRoles)).toEqual({});
+    expect(rowFilterStart(stats, table)).toEqual({});
+  });
+
+  it("writes a side run of a run beside that run, never inside it", () => {
+    expect(defaultOutput("stats", "/d/runs/Dextran 2026-12-09/domains_per_stack.csv", null, "/d/runs/Dextran 2026-12-09")).toBe("/d/runs/Dextran 2026-12-09 statistics");
+    expect(defaultOutput("figure", "/d/runs/R/per_file.csv", "box", "/d/runs/R")).toBe("/d/runs/R box");
+  });
+
+  it("names a side run by the table in words", () => {
+    expect(jobLabel({ title: "Compare groups" }, "/d/run/domains_per_stack.csv")).toBe("Compare groups: Per stack");
+    expect(tableName("/d/run/domains_per_stack.csv")).toBe("the per stack table");
+    expect(tableName("/d/counts.csv")).toBe("counts.csv");
+    expect(leavesExtraOut({ where: ["role=primary"] }) && !leavesExtraOut({ where: [] })).toBe(true);
   });
 });
 

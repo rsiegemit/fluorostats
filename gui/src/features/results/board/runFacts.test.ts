@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { stripGroups } from "../summaryModel";
-import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
+import { conditionOrder, controlColor, controlOf, stackNotes, stackPaths } from "./runFacts";
+
+describe("what a run says about the stacks it counted and left out", () => {
+  it("names the possible extra fields counted as samples, and the stacks left out", () => {
+    expect(stackNotes({ flagged: ["ALMA 1% dextran 3 better", "ALMA 1.5% dextran 1_2"], left_out: ["/d/ALMA 1.5%/dextran 2_2.oib"] })).toEqual([
+      "2 samples looked like extra fields but were counted as samples: ALMA 1% dextran 3 better, ALMA 1.5% dextran 1_2.",
+      "1 stack was left out: ALMA 1.5%/dextran 2_2.",
+    ]);
+    expect(stackNotes({ flagged: ["A a1"], left_out: ["/x/a.tif", "/x/b.tif"] })).toEqual(["1 sample looked like an extra field but was counted as a sample: A a1.", "2 stacks were left out: x/a, x/b."]);
+    expect(stackNotes({})).toEqual([]);
+  });
+});
 
 const stack = (label: string) => ({ label, path: `/d/${label}.tif`, role: "primary" });
 const record = (control: Record<string, unknown> = {}) => ({

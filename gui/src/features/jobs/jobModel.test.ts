@@ -69,7 +69,8 @@ describe("the last run, when nothing runs", () => {
   });
 
   it("counts the runs started today", () => {
-    expect(runsToday([job({ created: at(8, 0) }), job({ created: at(11, 0) }), job({ created: at(23, 0, -1) })], now)).toBe(2);
+    // dated by when each started; one queued yesterday that started after midnight counts today
+    expect(runsToday([job({ started: at(8, 0) }), job({ created: at(23, 0, -1), started: at(0, 5) }), job({ started: at(23, 0, -1) })], now)).toBe(2);
   });
 });
 

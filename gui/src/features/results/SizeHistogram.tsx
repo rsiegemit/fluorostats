@@ -3,7 +3,7 @@ import { seriesVar } from "@/lib/color";
 import { fmtNumber } from "@/lib/format";
 import { useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
-import { binCounts, binEdges, type SizeGroup } from "./domainsModel";
+import { binCounts, binEdges, histogramCount, type SizeGroup } from "./domainsModel";
 import s from "./charts.module.css";
 import x from "./extras.module.css";
 
@@ -39,7 +39,7 @@ const DOMAIN_WORDS: HistogramWords = {
 };
 
 /** One condition's row: its name and counts at the left, its bars on the shared axis. */
-function HistogramRow({ g, i, edges, xs, threshold }: { g: SizeGroup; i: number; edges: number[]; xs: ScaleLinear<number, number>; threshold: number | null }) {
+function HistogramRow({ g, i, edges, xs, threshold, things }: { g: SizeGroup; i: number; edges: number[]; xs: ScaleLinear<number, number>; threshold: number | null; things: string }) {
   const counts = binCounts(g.values, edges);
   const top = M.top + i * ROW_H;
   const ys = scaleLinear()
@@ -53,8 +53,7 @@ function HistogramRow({ g, i, edges, xs, threshold }: { g: SizeGroup; i: number;
         {g.name.length > 20 ? `${g.name.slice(0, 19)}…` : g.name}
       </text>
       <text className={s.n} x={20} y={top + 38} dy="0.32em">
-        n = {g.values.length}
-        {nLarge !== null ? `, ${nLarge} large` : ""}
+        {histogramCount(g.values.length, nLarge, things)}
       </text>
       <line className={s.axis} x1={M.left} x2={xs(edges[edges.length - 1]!)} y1={top + ROW_H - 8} y2={top + ROW_H - 8} />
       {counts.map(
@@ -112,7 +111,7 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
           </g>
         ))}
         {groups.map((g, i) => (
-          <HistogramRow key={g.name} g={g} i={i} edges={edges} xs={xs} threshold={threshold} />
+          <HistogramRow key={g.name} g={g} i={i} edges={edges} xs={xs} threshold={threshold} things={words.things} />
         ))}
         {threshold !== null && (
           <g>

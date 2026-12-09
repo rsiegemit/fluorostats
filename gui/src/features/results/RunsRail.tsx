@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { FolderOpen, FolderSearch, X } from "lucide-react";
 import type { Job } from "@/api/types";
 import { Badge, IconButton, PanelHeader, Skeleton, ProgressLine } from "@/components";
-import { fmtWhen, isActive, progress, progressText, statusLabel, statusTone } from "@/features/jobs/jobModel";
+import { fmtWhen, isActive, progress, progressText, runStart, statusLabel, statusTone } from "@/features/jobs/jobModel";
 import { groupRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { basename, dirname } from "@/lib/format";
 import { OpenRunFolder } from "./OpenRunFolder";
@@ -109,7 +109,7 @@ function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: b
         <span className={s.name}>{title}</span>
         {job.status !== "succeeded" && <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>}
         {/* on the title line, so two runs of one name are told apart even when the detail is cut */}
-        {!active && <span className={s.when}>{fmtWhen(job.created)}</span>}
+        {!active && <span className={s.when}>{fmtWhen(runStart(job))}</span>}
       </span>
       <span className={s.meta}>{meta}</span>
       {job.status === "running" && <ProgressLine fraction={p.fraction} className={s.bar} />}

@@ -5,7 +5,7 @@ import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Job, Run } from "@/api/types";
 import { Button, Tooltip, usePopoverDismissal } from "@/components";
-import { durationText, fmtWhen, isActive, statusLabel, upsertJob } from "@/features/jobs/jobModel";
+import { durationText, fmtWhen, isActive, runStart, statusLabel, upsertJob } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
 import { useKindLabel } from "@/lib/kindLabel";
 import { isAnalysisKind, runGist } from "@/lib/runName";
@@ -14,7 +14,7 @@ import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
-import { conditionOrder, stackPaths } from "./board/runFacts";
+import { conditionOrder, stackNotes, stackPaths } from "./board/runFacts";
 import { fileLabel } from "./columnNames";
 import s from "./RunView.module.css";
 
@@ -59,12 +59,13 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // a side run (a plan, a comparison) is titled with what it ran on, in full; a run by its dataset
   const title = job ? (isAnalysisKind(job.kind) ? runLabel(job, kindLabel(job.kind)).title : job.label || kindLabel(job.kind)) : (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
   const gist = tool && isAnalysisKind(tool) ? runGist(title, tool, kindLabel(tool)) : tool && !title.startsWith(kindLabel(tool)) ? kindLabel(tool) : null;
-  const when = job ? fmtWhen(job.finished ?? job.started ?? job.created) : null;
+  const when = job ? fmtWhen(runStart(job)) : null;
   const took = job && job.started !== null ? durationText(job, now) : null;
   const status = job && job.status !== "succeeded" ? statusLabel(job.status) : null;
   // one fact per line, so a narrow rail never leaves a separator dangling at a line end
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   const facts = [gist, runSize(run), status, timing].filter((f): f is string => !!f);
+  const notes = job ? stackNotes(job) : [];
   return (
     <header className={s.header} data-status={job?.status}>
       <h1 className={s.title}>{title}</h1>
@@ -75,6 +76,11 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
           </span>
         ))}
       </p>
+      {notes.map((n) => (
+        <p key={n} className={s.stackNote}>
+          {n}
+        </p>
+      ))}
       {job && isActive(job.status) && (
         <Button variant="secondary" size="sm" loading={cancelling} onClick={() => void cancel()} className={s.cancel}>
           Cancel run

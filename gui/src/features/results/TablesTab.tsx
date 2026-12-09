@@ -10,13 +10,15 @@ import { commandTarget, nextSort, sortRows, typeColumns, type Column, type Sort 
 import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
+import type { ParentRun } from "@/features/commands/CommandDialog";
 import { fileNamed, summarySpec } from "./summaryModel";
 import s from "./TablesTab.module.css";
 
 const PAGE = 300;
 
 /** Every CSV of the run: pick one, sort, choose columns, chart it, download. */
-export function TablesTab({ files, tool = null }: { files: RunFile[]; tool?: AnalysisId | null }) {
+/** `run`: the run these tables are of, for the side runs the Analyse menu starts. */
+export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?: AnalysisId | null; run?: ParentRun }) {
   const [chosen, setChosen] = useState<string | null>(files[0]?.path ?? null);
   const file = files.find((f) => f.path === chosen) ?? files[0] ?? null;
   // A table of test results (contrasts.csv) cannot be compared again: the commands then run on the per-sample table.
@@ -39,12 +41,12 @@ export function TablesTab({ files, tool = null }: { files: RunFile[]; tool?: Ana
           </button>
         ))}
       </nav>
-      <DataTable key={file.path} file={file} tool={tool} perSample={perSample} />
+      <DataTable key={file.path} file={file} tool={tool} perSample={perSample} run={run} />
     </div>
   );
 }
 
-function DataTable({ file, tool, perSample }: { file: RunFile; tool: AnalysisId | null; perSample: string | null }) {
+function DataTable({ file, tool, perSample, run }: { file: RunFile; tool: AnalysisId | null; perSample: string | null; run?: ParentRun }) {
   const table = useTable(file.path);
   const [sort, setSort] = useState<Sort | null>(null);
   // until the user chooses, columns with no value at all start hidden
@@ -58,7 +60,7 @@ function DataTable({ file, tool, perSample }: { file: RunFile; tool: AnalysisId 
 
   return (
     <div className={s.main}>
-      <TableToolbar file={file} tool={tool} perSample={perSample} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
+      <TableToolbar file={file} tool={tool} perSample={perSample} run={run} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
       {charting && table.data && (
         <div className={s.chart} role="region" aria-label={`Chart of ${file.name}`}>
           <TableChart table={table.data} tool={tool} />
@@ -102,6 +104,7 @@ function DataTable({ file, tool, perSample }: { file: RunFile; tool: AnalysisId 
 interface ToolbarProps {
   file: RunFile;
   tool: AnalysisId | null;
+  run?: ParentRun;
   /** The run's per-sample table: what the commands run on when the open table is not one to compare. */
   perSample: string | null;
   data: Table | undefined;
@@ -113,7 +116,7 @@ interface ToolbarProps {
 }
 
 /** One row: the file name and shape, then the Analyse menu, the column picker and the download link. */
-function TableToolbar({ file, tool, perSample, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
+function TableToolbar({ file, tool, perSample, run, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
   return (
     <div className={s.toolbar}>
       <div className={s.what}>
@@ -126,7 +129,7 @@ function TableToolbar({ file, tool, perSample, data, columns, hidden, onHide, ch
           </span>
         )}
       </div>
-      {data && <AnalyseMenu file={file} table={data} target={commandTarget(file, data, perSample)} charting={charting} onChart={onChart} />}
+      {data && <AnalyseMenu file={file} table={data} run={run} target={commandTarget(file, data, perSample)} charting={charting} onChart={onChart} />}
       {data && <ColumnPicker columns={columns.map((c) => ({ ...c, label: columnLabel(c.name, tool) }))} hidden={hidden} onChange={onHide} />}
       <a className={s.download} href={api.rawUrl(file.path, true)} download={file.name}>
         <Download size={14} strokeWidth={1.75} aria-hidden="true" />

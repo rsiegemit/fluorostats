@@ -5,6 +5,7 @@ import { useCallback } from "react";
 import type { Job } from "@/api/types";
 import { useKindLabel } from "@/lib/kindLabel";
 import { isAnalysisKind, runGist, runTitle, sideRunParts } from "@/lib/runName";
+import { runStart, runsToday } from "./jobModel";
 
 export interface RunLabel {
   title: string;
@@ -44,6 +45,17 @@ export function groupRuns(jobs: readonly Job[]): RunGroup[] {
 
 /** The runs, newest first, without the side runs listed under them (`groupRuns`). */
 export const topRuns = (jobs: readonly Job[]): Job[] => groupRuns(jobs).map((g) => g.run);
+
+export { runStart };
+
+/** The day's count as the jobs list shows it: its runs, and the side analyses under them apart ("" when none started today). */
+export function todayText(jobs: readonly Job[], now: Date = new Date()): string {
+  const runs = runsToday(topRuns(jobs), now);
+  const side = runsToday(jobs, now) - runs;
+  if (runs + side === 0) return "";
+  const head = `${runs} run${runs === 1 ? "" : "s"}`;
+  return side ? `${head} and ${side} side ${side === 1 ? "analysis" : "analyses"} today` : `${head} today`;
+}
 
 /** The run Results opens on when none is chosen: the newest analysis run, never a side run. */
 export const defaultRun = (jobs: readonly Job[]): Job | undefined => jobs.find((j) => !isSideRun(j));

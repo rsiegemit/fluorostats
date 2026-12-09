@@ -9,7 +9,7 @@
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { minimumP } from "../summaryModel";
-import { above, deltaOf, deltaText, higherOf, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
+import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
 
@@ -82,7 +82,7 @@ const rangeText = (ns: number[]) => (Math.min(...ns) === Math.max(...ns) ? `${ns
 export function runCaveat(tests: readonly Contrast[]): string | null {
   const ran = tests.filter((t) => t.q !== null);
   if (ran.length === 0 || ran.some((t) => isClear(t.q))) return null;
-  const head = "No difference in this run is clear (every q ≥ 0.05).";
+  const head = `No difference in this run is clear (every q ≥ ${SIGNIFICANT}).`;
   const sized = ran.filter((t) => t.nA !== null && t.nB !== null);
   const ns = sized.flatMap((t) => [t.nA!, t.nB!]);
   if (ns.length === 0 || Math.min(...ns) >= 5) return head;

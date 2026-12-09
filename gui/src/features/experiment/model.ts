@@ -33,9 +33,22 @@ export interface Draft {
   folder: string | null;
   /** The id of the control condition (the reference the others are read against), or null. */
   control: string | null;
+  /** The stacks the user left out of the run, by path, for the run's record. */
+  leftOut?: string[];
 }
 
 export const emptyDraft = (): Draft => ({ conditions: [], folder: null, control: null });
+
+/** What a run records about its stacks beyond the manifest: possible extra fields still counted as samples (by label), and the stacks left out (by path). */
+export interface RunNotes {
+  flagged: string[];
+  left_out: string[];
+}
+
+export function runNotes(d: Draft): RunNotes {
+  const flagged = d.conditions.flatMap((c) => c.stacks.filter((s) => s.suggestion && s.role === "primary").map((s) => stackLabel(c, s)));
+  return { flagged, left_out: [...(d.leftOut ?? [])] };
+}
 
 let seq = 0;
 /** A unique id for a condition or stack within this page. */

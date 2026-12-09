@@ -235,6 +235,10 @@ export interface Job {
   source?: string | null;
   /** The run whose outputs a table or stack command read: this is a side run of it. */
   parent?: string | null;
+  /** Possible extra fields the experiment still counted as samples (by label). */
+  flagged?: string[];
+  /** Stacks the user left out of the experiment (by path). */
+  left_out?: string[];
 }
 
 export interface JobIn {
@@ -249,6 +253,9 @@ export interface JobIn {
   variant?: string | null;
   /** Give back an earlier job with the same kind, input, settings and output (running or finished) rather than run it again. */
   reuse?: boolean;
+  /** What an experiment records beyond its manifest (`runNotes`). */
+  flagged?: string[];
+  left_out?: string[];
   params?: Record<string, unknown>;
 }
 

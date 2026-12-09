@@ -40,6 +40,30 @@ export function controlColor(config: Config): string | null {
   return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) && !CONTROL_GREYS.includes(color.toLowerCase()) ? color : null;
 }
 
+/** A stack file as its folder and name: "/d/ALMA 1.5%/dextran 2_2.oib" → "ALMA 1.5%/dextran 2_2". */
+const shortStack = (path: string) =>
+  path
+    .split(/[\\/]/)
+    .filter(Boolean)
+    .slice(-2)
+    .join("/")
+    .replace(/\.[^./]+$/, "");
+
+/**
+ * What the run records about its stacks beyond the manifest (the job's `flagged` and
+ * `left_out`), as sentences for the run's header and record: possible extra fields it
+ * still counted as samples, and stacks the user left out.
+ */
+export function stackNotes(job: { flagged?: readonly string[]; left_out?: readonly string[] }): string[] {
+  const flagged = job.flagged ?? [];
+  const gone = job.left_out ?? [];
+  const one = flagged.length === 1;
+  return [
+    ...(flagged.length ? [`${flagged.length} ${one ? "sample looked like an extra field but was counted as a sample" : "samples looked like extra fields but were counted as samples"}: ${flagged.join(", ")}.`] : []),
+    ...(gone.length ? [`${gone.length} ${gone.length === 1 ? "stack was" : "stacks were"} left out: ${gone.map(shortStack).join(", ")}.`] : []),
+  ];
+}
+
 /** Each sample's stack file by its label, for "Open in Explore". */
 export function stackPaths(config: Config): Map<string, string> {
   const stacks = groupsOf(config).flatMap((g) => (Array.isArray(g.stacks) ? g.stacks.filter(isObj) : []));

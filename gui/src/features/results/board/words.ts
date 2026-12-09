@@ -56,7 +56,10 @@ export function deltaText(d: number | null): string {
 }
 
 /** Whether `q` is a clear result: q < 0.05 and nothing else. */
-export const isClear = (q: number | null): boolean => isFiniteNumber(q) && q < 0.05;
+/** The one level below which a q (or p) is a clear result, everywhere a result is called clear. */
+export const SIGNIFICANT = 0.05;
+
+export const isClear = (q: number | null): boolean => isFiniteNumber(q) && q < SIGNIFICANT;
 
 /** A condition's samples that count (extra fields left out). */
 export const primaryValues = (g: StripGroup): number[] => g.points.filter((p) => !p.aux).map((p) => p.value);

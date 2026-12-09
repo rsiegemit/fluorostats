@@ -31,6 +31,8 @@ export interface Board {
   /** Every test of the run; `nTests` of them ran. */
   tests: Contrast[];
   nTests: number;
+  /** How the run corrected its tests, as its comparisons table says ("" when it does not). */
+  correction: string;
   testsOf: (column: string) => Contrast[];
   groupsOf: (column: string) => StripGroup[];
   /** The fewest samples any condition has. */
@@ -82,6 +84,7 @@ export function useBoardState(args: BoardTables): Board {
     toggle,
     resetMeasures: () => choose(null),
     nTests: testCount(tests),
+    correction: tests.find((t) => t.correction)?.correction ?? "",
     testsOf: (column) => testsOf(tests, column),
     groupsOf,
     minN: labelGroups.length ? smallestN(labelGroups) : Infinity,

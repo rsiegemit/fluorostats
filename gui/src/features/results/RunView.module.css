@@ -235,3 +235,9 @@
     box-shadow: var(--e2);
   }
 }
+/* what the run counted or left out beyond its manifest: said where the run is named */
+.stackNote {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}

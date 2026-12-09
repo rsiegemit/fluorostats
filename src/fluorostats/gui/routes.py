@@ -8,10 +8,14 @@ import importlib
 import csv
 import json
 import os
+import re
+import time
+import unicodedata
 import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
@@ -149,6 +153,9 @@ class JobIn(BaseModel):
     # give back an earlier job with the same kind, input, settings and output folder
     # (queued, running or finished), e.g. a sample-size plan opened again
     reuse: bool = False
+    # an experiment's possible extra fields counted as samples, and its left-out stacks
+    flagged: list[str] = []
+    left_out: list[str] = []
 
 
 def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
@@ -214,7 +221,8 @@ def submit_job(request: Request, body: JobIn) -> Job:
             raise HTTPException(422, str(e)) from e
         spec = {"input_dir": str(folder), "params": body.params}
     label = body.label or body.kind
-    return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse)
+    notes = {"flagged": body.flagged, "left_out": body.left_out}
+    return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)
 
 
 @router.get("/jobs", response_model=list[Job])
@@ -309,6 +317,7 @@ class Run(BaseModel):
     warning: str | None = None  # run_config.json could not be read
 
 
+RECORD = "run_config.json"  # what makes a folder a run
 RUN_MAX_DEPTH = 3  # sub-folder levels listed below a run folder
 RUN_MAX_FILES = 2000
 
@@ -320,7 +329,11 @@ def run_files(folder: Path) -> tuple[list[RunFile], bool]:
     truncated = False
     for here, dirs, names in os.walk(folder):
         rel = Path(here).relative_to(folder)
-        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        # a sub-folder holding its own record is another run (a side run written inside
+        # this one): never part of this run's files
+        dirs[:] = sorted(
+            d for d in dirs if not d.startswith(".") and not (Path(here) / d / RECORD).is_file()
+        )
         if dirs and len(rel.parts) >= RUN_MAX_DEPTH:
             truncated, dirs[:] = True, []
         for name in sorted(n for n in names if not n.startswith(".")):
@@ -341,7 +354,7 @@ def get_run(request: Request, path: str) -> Run:
     """A finished run: its ``run_config.json`` and files. 404 for a folder that is not
     a run; a record that cannot be read gives ``config: null`` and a ``warning``."""
     folder = confine(path, request.app.state.settings.readable)
-    record = folder / "run_config.json"
+    record = folder / RECORD
     if not record.is_file():
         raise HTTPException(404, f"{folder} is not a run folder (no run_config.json)")
     config, warning = None, None
@@ -380,8 +393,33 @@ def get_run_zip(request: Request, path: str) -> StreamingResponse:
             while block := spool.read(2**20):
                 yield block
 
-    headers = {"Content-Disposition": f'attachment; filename="{folder.name}.zip"'}
+    name = zip_name(folder, request.app.state.jobs.list())
+    headers = {"Content-Disposition": attachment(f"{name}.zip")}
     return StreamingResponse(chunks(), media_type="application/zip", headers=headers)
+
+
+# characters no file system takes in a name; ": " reads as " - " in a file name
+_UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+
+
+def zip_name(folder: Path, jobs: list[Job]) -> str:
+    """A run's .zip name: the job's own name and the day it ran ("Compare groups - Per
+    stack 2026-12-09"), or the folder's name for a run no job here wrote."""
+    job = next((j for j in jobs if Path(j.output_dir) == folder), None)
+    if job is None:
+        return folder.name
+    day = time.strftime("%Y-%m-%d", time.localtime(job.created))
+    label = _UNSAFE.sub("-", job.label.strip().replace(": ", " - ").replace(" / ", " - "))
+    return f"{label} {day}"
+
+
+def attachment(filename: str) -> str:
+    """A Content-Disposition naming a download: plain for an ASCII name, else an ASCII
+    stand-in and the real name (RFC 6266), which every browser and webview prefers."""
+    plain = filename.replace("–", "-").replace("—", "-")
+    ascii_ = unicodedata.normalize("NFKD", plain).encode("ascii", "ignore").decode("ascii")
+    head = f'attachment; filename="{ascii_}"'
+    return head if ascii_ == filename else f"{head}; filename*=UTF-8''{quote(filename)}"
 
 
 class Table(BaseModel):

@@ -6,7 +6,7 @@ import type { Job } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Badge } from "@/components";
 import { basename, dirname } from "@/lib/format";
-import { fmtWhen, resultsHref, sortJobs, statusLabel, statusTone } from "./jobModel";
+import { fmtWhen, resultsHref, runStart, sortJobs, statusLabel, statusTone } from "./jobModel";
 import { readRecent, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
 import { safeLocalStorage } from "@/lib/storage";
 import { datasetName } from "@/lib/runName";
@@ -80,7 +80,7 @@ const runCommands = (jobs: Job[], go: Go, label: (job: Job) => RunLabel): Comman
       id: `job:${job.id}`,
       group: "Recent runs",
       title: label(job).title,
-      detail: [label(job).detail, fmtWhen(job.created)].filter(Boolean).join(" · "),
+      detail: [label(job).detail, fmtWhen(runStart(job))].filter(Boolean).join(" · "),
       keywords: `${statusLabel(job.status)} ${job.kind}`,
       icon: <FlaskConical {...ICON} />,
       badge: job.status === "succeeded" ? null : <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>,

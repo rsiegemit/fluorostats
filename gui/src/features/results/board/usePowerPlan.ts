@@ -8,23 +8,51 @@ import { markInPlace } from "@/features/jobs/inPlaceJobs";
 import { powerSeries } from "../commandModel";
 import { fileNamed, type MetricSpec } from "../summaryModel";
 import type { Pair } from "./compare";
-import { PLAN_NS, type CurvePoint } from "./plan";
+import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, type CurvePoint, type PlanCorrection } from "./plan";
+import { columnMetric } from "@/lib/metrics";
 import type { Board } from "./useBoard";
 
 export type PlanState = { status: "running"; job: Job | null } | { status: "failed"; message: string } | { status: "ready"; points: CurvePoint[] };
 
-/** The power command's job for one measure and pair: the pair's second condition is the reference. */
-export function powerJob(board: Board, metric: MetricSpec, pair: Pair, fdr: boolean): JobIn {
-  const tested = [...new Set(board.tests.filter((t) => t.p !== null).map((t) => (t.window ? `${t.metric}_${t.window}` : t.metric)))].filter((c) => board.table.columns.includes(c));
-  const metrics = fdr && tested.includes(metric.column) ? tested : [metric.column];
-  const where = board.table.columns.includes("role") ? ["role=primary"] : [];
+/** The measures of the run that have a test with a p, as per-sample columns. */
+export const testedColumns = (board: Pick<Board, "tests" | "table">): string[] =>
+  [...new Set(board.tests.filter((t) => t.p !== null).map((t) => (t.window ? `${t.metric}_${t.window}` : t.metric)))].filter((c) => board.table.columns.includes(c));
+
+/** A pair in the run's condition order, so that either way round it is one simulation (the same resamples, the same answer). */
+export function canonicalPair(order: readonly string[], pair: Pair): Pair {
+  const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
+  const first = rank(pair.a) - rank(pair.b) || pair.a.localeCompare(pair.b);
+  return first <= 0 ? pair : { a: pair.b, b: pair.a };
+}
+
+/**
+ * The power command's job for one measure and pair: the rows the run's tests count
+ * (no extra field, no value its validity column rejects), the pair in the run's order
+ * with its first condition the reference, and the correction's level and switch.
+ */
+export function powerJob(board: Pick<Board, "tests" | "table" | "order" | "perSamplePath" | "spec">, metric: MetricSpec, pair: Pair, correction: PlanCorrection): JobIn {
+  const tested = testedColumns(board);
+  const metrics = correction.fdr && tested.includes(metric.column) ? tested : [metric.column];
+  const valid = metrics.flatMap((m) => columnMetric(m).info.validWhen ?? []).filter((c) => board.table.columns.includes(c));
+  const where = [...(board.table.columns.includes("role") ? ["role=primary"] : []), ...[...new Set(valid)].map((c) => `${c}=1`)];
+  const { a, b } = canonicalPair(board.order, pair);
   return {
     kind: "power",
-    label: `Plan sample size: ${metric.label}, ${pair.a} against ${pair.b}`,
+    label: `Plan sample size: ${metric.label}, ${a} against ${b}`,
     input_file: board.perSamplePath,
     // opened again (or after a restart), the plan reads the simulation already run
     reuse: true,
-    params: { group: board.spec.groupColumn, metrics, reference: pair.b, ns: PLAN_NS, fdr, ...(where.length && { where }) },
+    params: {
+      group: board.spec.groupColumn,
+      metrics,
+      reference: a,
+      ns: PLAN_NS,
+      fdr: correction.fdr,
+      alpha: correction.alpha,
+      n_boot: PLAN_N_BOOT,
+      target: PLAN_TARGET,
+      ...(where.length && { where }),
+    },
   };
 }
 
@@ -38,9 +66,10 @@ function pairCurve(table: Parameters<typeof powerSeries>[0], metric: string, pai
  * Plan sample size by running the power command (bootstrap resamples of this run's
  * samples) once per pair and correction, and reading its curve when it finishes.
  */
-export function usePowerPlan(board: Board, metric: MetricSpec, pair: Pair | null, fdr: boolean): PlanState {
+export function usePowerPlan(board: Board, metric: MetricSpec, pair: Pair | null, correction: PlanCorrection): PlanState {
   const queryClient = useQueryClient();
-  const key = pair ? `${metric.column}\u0000${pair.a}\u0000${pair.b}\u0000${fdr}` : null;
+  const job0 = pair ? powerJob(board, metric, pair, correction) : null;
+  const key = job0 ? JSON.stringify(job0.params) : null;
   const [jobs, setJobs] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -48,7 +77,7 @@ export function usePowerPlan(board: Board, metric: MetricSpec, pair: Pair | null
     let live = true;
     setError(null);
     api
-      .submitJob(powerJob(board, metric, pair, fdr))
+      .submitJob(job0!)
       .then((job) => {
         markInPlace(job.id);
         if (live) setJobs((j) => ({ ...j, [key]: job.id }));

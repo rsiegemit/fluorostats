@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import type { Contrast, MetricSpec } from "../summaryModel";
+import { summarySpec } from "../summaryModel";
+import { planCorrections } from "./plan";
+import { canonicalPair, powerJob } from "./usePowerPlan";
+
+const contrast = (metric: string, a: string, b: string): Contrast => ({ metric, window: "", a, b, nA: 3, nB: 3, p: 0.1, q: 0.2, delta: 1, test: "", correction: "Benjamini-Hochberg FDR across all tested rows", reason: "" });
+
+const board = {
+  tests: [contrast("lambda_um", "GelMA", "ALMA 1%"), contrast("auc_normalized_0_100um", "GelMA", "ALMA 1%")],
+  table: { columns: ["group", "stack", "role", "lambda_um", "lambda_fit_ok", "auc_normalized_0_100um"], rows: [], truncated: false },
+  order: ["GelMA", "ALMA 0.5%", "ALMA 1%"],
+  perSamplePath: "/runs/R/auc_per_stack.csv",
+  spec: summarySpec("depth"),
+};
+const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", format: "number", unit: "µm", help: "" };
+const [run, single, measures] = planCorrections(2, board.tests[0]!.correction, 2);
+
+describe("the power job Plan runs", () => {
+  it("is one simulation whichever way round the pair is chosen", () => {
+    expect(canonicalPair(board.order, { a: "ALMA 1%", b: "GelMA" })).toEqual({ a: "GelMA", b: "ALMA 1%" });
+    expect(canonicalPair(board.order, { a: "GelMA", b: "ALMA 1%" })).toEqual({ a: "GelMA", b: "ALMA 1%" });
+    expect(canonicalPair([], { a: "B", b: "A" })).toEqual({ a: "A", b: "B" });
+    const one = powerJob(board, lambda, { a: "ALMA 1%", b: "GelMA" }, single!);
+    const other = powerJob(board, lambda, { a: "GelMA", b: "ALMA 1%" }, single!);
+    expect(one).toEqual(other);
+    expect(one.params).toMatchObject({ reference: "GelMA" });
+  });
+
+  it("resamples only what the run's tests count: no extra field, no λ from a rejected fit", () => {
+    expect(powerJob(board, lambda, { a: "GelMA", b: "ALMA 1%" }, single!).params!.where).toEqual(["role=primary", "lambda_fit_ok=1"]);
+  });
+
+  it("sends the correction's level and switch, and every setting it states, from named constants", () => {
+    expect(powerJob(board, lambda, { a: "GelMA", b: "ALMA 1%" }, run!).params).toMatchObject({ alpha: 0.025, fdr: false, metrics: ["lambda_um"], n_boot: 1000, target: 0.8 });
+    expect(powerJob(board, lambda, { a: "GelMA", b: "ALMA 1%" }, measures!).params).toMatchObject({ alpha: 0.05, fdr: true, metrics: ["lambda_um", "auc_normalized_0_100um"] });
+  });
+});

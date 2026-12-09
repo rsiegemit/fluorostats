@@ -3,7 +3,7 @@ import { metricInfo } from "@/lib/metrics";
 import { ChartFrame, type ChartData } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
 import type { SamplesNeeded } from "./commandModel";
-import { foldRows, meanForests, neededRows, statisticRows } from "./statsRows";
+import { SIGNIFICANT, foldRows, meanForests, neededRows, statisticRows } from "./statsRows";
 import { formatCell, typeColumns } from "./tableModel";
 import s from "./charts.module.css";
 
@@ -21,8 +21,8 @@ const describe = (rows: readonly DotRow[]) =>
 
 const SignificanceKey = () => (
   <ul className={s.keys} aria-label="Key">
-    <KeyItem mark="filled">q &lt; 0.05</KeyItem>
-    <KeyItem mark="hollow">q ≥ 0.05</KeyItem>
+    <KeyItem mark="filled">{`q < ${SIGNIFICANT}`}</KeyItem>
+    <KeyItem mark="hollow">{`q ≥ ${SIGNIFICANT}`}</KeyItem>
   </ul>
 );
 

@@ -12,12 +12,11 @@ import {
   progress,
   progressText,
   remainingText,
-  runsToday,
   sortJobs,
   statusTone,
 } from "./jobModel";
 import { JobsList } from "./JobsList";
-import { topRuns } from "./runLabel";
+import { todayText, topRuns } from "./runLabel";
 import { JobToasts } from "./JobToasts";
 import { useCancelJob } from "./useCancelJob";
 import { useFinishToasts } from "./useFinishToasts";
@@ -140,8 +139,8 @@ function JobsPopover({ anchor, all, jobs, total, loading, failed, onClose }: Job
     navigate(path);
   };
   const active = jobs.filter((j) => isActive(j.status)).length;
-  const last = lastEnded(all);
-  const today = runsToday(all);
+  const last = lastEnded(topRuns(all));
+  const today = todayText(all);
 
   return (
     <div
@@ -160,7 +159,7 @@ function JobsPopover({ anchor, all, jobs, total, loading, failed, onClose }: Job
         <p className={s.idle}>
           <span className={clsx(s.dot, s[statusTone(last.status)])} aria-hidden="true" />
           <span>{lastRunText(last)}</span>
-          {today > 0 && <span className={s.today}>{today === 1 ? "1 run today" : `${today} runs today`}</span>}
+          {today && <span className={s.today}>{today}</span>}
         </p>
       )}
       <JobsList jobs={jobs} loading={loading} failed={failed} now={now} cancelling={cancelling} cancelError={cancelError} onCancel={cancel} onOpen={open} />

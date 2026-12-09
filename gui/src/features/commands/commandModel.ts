@@ -6,6 +6,7 @@
 import type { Command, CommandId, Param, Table, Variant } from "@/api/types";
 import { defaultValues, type SettingValues, type TableContext } from "@/components";
 import { typeColumns } from "@/features/results/tableModel";
+import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
@@ -25,16 +26,46 @@ function columnStart(cmd: Command, variant: Variant | null, name: string, column
   return firstPresent([variant?.defaults[name], ...(cmd.column_defaults[name] ?? [])], columns);
 }
 
-/** An order setting's start: every group, in the order they first appear in the table. */
-export const orderStart = (cmd: Command, groups: readonly string[]): SettingValues =>
-  Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, groups.join(", ")]));
+/** The first number in a group's name ("ALMA 1.5%" → 1.5); none for a name without one (a base gel, a blank). */
+const numberIn = (name: string): number | null => {
+  const m = /\d+(?:\.\d+)?/.exec(name);
+  return m ? Number(m[0]) : null;
+};
 
-/** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups. */
-export function initialValues(cmd: Command, variant: Variant | null, columns: readonly string[], given: SettingValues = {}, groups: readonly string[] = []): SettingValues {
+/**
+ * The order a trend starts in, for the user to check: the control first, then the groups
+ * named without a number (a base gel, at zero), then by the number in their names
+ * ("Day 2" before "Day 14"); groups that tie keep the table's order.
+ */
+export function trendOrder(groups: readonly string[], control: string | null): string[] {
+  const rank = (g: string) => (g === control ? -Infinity : (numberIn(g) ?? -Number.MAX_VALUE));
+  return groups
+    .map((g, i) => ({ g, i }))
+    .sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i)
+    .map(({ g }) => g);
+}
+
+/** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */
+export const orderStart = (cmd: Command, groups: readonly string[], control: string | null = null): SettingValues =>
+  Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, trendOrder(groups, control).join(", ")]));
+
+/** The role column of a run's per-sample tables: its extra fields, and the samples its tests count. */
+const ROLE = { column: "role", extra: "aux", counted: "primary" } as const;
+
+/** A row filter's start: a table with extra fields keeps only the counted samples, as the run's own tests do. */
+export function rowFilterStart(cmd: Command, table: Table): SettingValues {
+  const filter = cmd.params.find((p) => p.kind === "filters");
+  const i = table.columns.indexOf(ROLE.column);
+  if (!filter || i < 0 || !table.rows.some((r) => r[i] === ROLE.extra)) return {};
+  return { [filter.name]: [`${ROLE.column}=${ROLE.counted}`] };
+}
+
+/** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups, then `starts` (e.g. `rowFilterStart`) and what the caller gives. */
+export function initialValues(cmd: Command, variant: Variant | null, columns: readonly string[], given: SettingValues = {}, groups: readonly string[] = [], starts: SettingValues = {}): SettingValues {
   const params = formParams(cmd, variant);
   const values = defaultValues(params);
   for (const p of params) if (p.kind === "column") values[p.name] = columnStart(cmd, variant, p.name, columns);
-  return { ...values, ...orderStart(cmd, groups), ...given };
+  return { ...values, ...orderStart(cmd, groups), ...starts, ...given };
 }
 
 /** The distinct non-empty values of column `i`, as text, in order of first appearance. */
@@ -68,19 +99,25 @@ export const groupColumnOf = (cmd: Command, values: SettingValues, columns: read
 
 const stem = (path: string) => basename(path).replace(/\.[^.]+$/, "");
 
-/** The folder a run writes, beside its input (the server picks "<name> 2", … when it is taken). */
-export function defaultOutput(id: CommandId, input: string, variant: string | null): string {
-  const names: Record<CommandId, string> = {
-    stats: `${stem(input)} statistics`,
-    power: `${stem(input)} sample size`,
-    figure: `${stem(input)} ${variant ?? "figure"}`,
-    project: `${stem(input)} panels`,
-    render: `${stem(input)} 3D`,
-    agreement: `${stem(input)} agreement`,
-    validate: `${stem(input)} scores`,
-    join: `${stem(input)} joined`,
-  };
-  return `${dirname(input)}/${names[id]}`;
+/** What a command's folder is called after its input's name: "statistics", "box", "3D". */
+const OUTPUT_SUFFIX: Record<Exclude<CommandId, "figure">, string> = {
+  stats: "statistics",
+  power: "sample size",
+  project: "panels",
+  render: "3D",
+  agreement: "agreement",
+  validate: "scores",
+  join: "joined",
+};
+
+/**
+ * The folder a run writes (the server picks "<name> 2", … when it is taken): beside its
+ * input, or for a table of a run (`runFolder`) beside that run, so that a side run never
+ * changes the run's own files.
+ */
+export function defaultOutput(id: CommandId, input: string, variant: string | null, runFolder: string | null = null): string {
+  const suffix = id === "figure" ? (variant ?? "figure") : OUTPUT_SUFFIX[id];
+  return runFolder ? `${dirname(runFolder)}/${basename(runFolder)} ${suffix}` : `${dirname(input)}/${stem(input)} ${suffix}`;
 }
 
 /** The column settings a figure kind cannot draw without that name no column of the table, as what to do. */
@@ -103,6 +140,16 @@ export function joinKeys(shared: readonly string[]): string[] {
   return key ? [key] : [];
 }
 
-/** A run's name in Jobs and Results: what it did, to what. */
+/** A table as a sentence names it: "the per stack table" for a run's table, else its file name. */
+export function tableName(path: string): string {
+  const name = basename(path);
+  const words = fileLabel(name);
+  return words === name ? name : `the ${words.toLowerCase()} table`;
+}
+
+/** Whether a form's row filters leave a run's extra fields out (`rowFilterStart`), for the dialog to say so. */
+export const leavesExtraOut = (values: SettingValues): boolean => Object.values(values).some((v) => Array.isArray(v) && v.includes(`${ROLE.column}=${ROLE.counted}`));
+
+/** A run's name in Jobs and Results: what it did, to what (a run's table by its name in words: "Per stack"). */
 export const jobLabel = (cmd: Pick<Command, "title">, input: string, variant: Pick<Variant, "label"> | null = null) =>
-  `${variant ? `${cmd.title} (${variant.label})` : cmd.title}: ${basename(input)}`;
+  `${variant ? `${cmd.title} (${variant.label})` : cmd.title}: ${fileLabel(basename(input))}`;

@@ -55,3 +55,9 @@
   flex: 1;
   min-width: 0;
 }
+/* what the dialog does for the user unasked, e.g. extra fields left out */
+.note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}

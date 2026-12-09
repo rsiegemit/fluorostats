@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Draft, emptyDraft, reducer } from "./model";
+import { type Draft, emptyDraft, reducer, runNotes } from "./model";
 import { flatStacks, keyboardMove } from "./stackEdits";
 import { slotAt } from "./useTileDrag";
 
@@ -41,6 +41,21 @@ describe("moving stacks", () => {
     const extra = reducer(d, { type: "setRoles", stackIds: ids, role: "aux" });
     expect(flatStacks(extra).map(({ stack }) => stack.role)).toEqual(["aux", "primary", "primary", "aux"]);
     expect(paths(reducer(d, { type: "removeStacks", stackIds: ids }))).toEqual(["a2 a3", ""]);
+  });
+});
+
+describe("what the run records about its stacks", () => {
+  it("keeps the stacks left out, and the possible extra fields still counted as samples, for the run's record", () => {
+    let d = draft();
+    d = reducer(d, { type: "removeStacks", stackIds: [id(d, "a2")] });
+    d = reducer(d, { type: "removeStacks", stackIds: [id(d, "b1")] });
+    expect(d.leftOut).toEqual(["/a2.oib", "/b1.oib"]);
+    const flagged = { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: c.stacks.map((s) => (s.path === "/a3.oib" ? { ...s, suggestion: "second field of a1?" } : s)) })) };
+    expect(runNotes(flagged)).toEqual({ flagged: ["A a3"], left_out: ["/a2.oib", "/b1.oib"] });
+    // a suggestion the user accepted is an extra field, not a flagged sample
+    const accepted = reducer(flagged, { type: "setRoles", stackIds: [id(flagged, "a3")], role: "aux" });
+    expect(runNotes(accepted).flagged).toEqual([]);
+    expect(runNotes(emptyDraft())).toEqual({ flagged: [], left_out: [] });
   });
 });
 

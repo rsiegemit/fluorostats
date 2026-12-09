@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { captionLine, findingSentence, gist, runCaveat } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
-import { planFacts, planVerdict } from "./plan";
+import { planCorrections, planFacts, planVerdict } from "./plan";
 import { deltaText, qText, statText, testsOf, valueText } from "./words";
 
 const metric: MetricSpec = { column: "density_per_mm3", label: "Structures per mm³", format: "number", help: "" };
@@ -162,12 +162,37 @@ describe("Plan sample size", () => {
   it("reads the samples needed off the command's curve", () => {
     expect(planVerdict(curve, 0.8)).toBe("Six samples per condition would give an 80\u202f% chance of a clear result, if the difference is as large as the one measured.");
     expect(planVerdict(curve, 0.99)).toBe("Even 8 samples per condition would give only a 96\u202f% chance of a clear result, if the difference is as large as the one measured.");
-    expect(planFacts(curve, 0.8, 5, 3)).toEqual([
+    expect(planFacts(curve, 0.8, 4, 4)).toEqual([
       { value: "6", label: "samples per condition for 80\u202f%" },
       { value: "8", label: "samples per condition for 95\u202f%" },
-      { value: "5\u202f%", label: "chance now, with 5 and 3 samples" },
+      { value: "20\u202f%", label: "chance now, with 4 samples each" },
     ]);
     expect(planFacts(curve, 0.99, 4, 4)[0]!.value).toBe("over 8");
+  });
+
+  it("gives the chance now only for the sizes there are: none the exact test can't reach, none read at other sizes", () => {
+    // 3 against 4: the exact test's smallest p is 0.057, so no clear result is possible now (as Compare says)
+    expect(planFacts(curve, 0.8, 3, 4, 0.05)[2]).toEqual({ value: "0\u202f%", label: "chance now: with 3 and 4 samples no test can reach p < 0.05" });
+    // 5 against 6 could reach it, but the curve has no point at unequal sizes: nothing is claimed
+    expect(planFacts(curve, 0.8, 5, 6, 0.05)).toHaveLength(2);
+    // under this run's correction the bar is lower than any 4-against-4 p
+    expect(planFacts(curve, 0.8, 4, 4, 0.05 / 18)[2]!.value).toBe("0\u202f%");
+  });
+
+  it("starts at the run's own correction, across the run's own tests, and says what each choice corrects for", () => {
+    const options = planCorrections(18, "Benjamini-Hochberg FDR", 3);
+    expect(options.map((o) => [o.id, o.label])).toEqual([
+      ["run", "As in this run: Benjamini\u2013Hochberg across its 18 tests"],
+      ["single", "None: a single test"],
+      ["measures", "Benjamini\u2013Hochberg across the 3 measures tested, this pair only"],
+    ]);
+    expect(options[0]).toMatchObject({ alpha: 0.05 / 18, fdr: false });
+    expect(options[0]!.meaning).toBe("q < 0.05 among this run's 18 tests, taken at its strictest: p < 0.0028");
+    expect(options[1]).toMatchObject({ alpha: 0.05, fdr: false, meaning: "p < 0.05 in a single test" });
+    expect(options[2]).toMatchObject({ alpha: 0.05, fdr: true });
+    // a run of one test, or one that corrected nothing, starts at a single test
+    expect(planCorrections(1, "Benjamini-Hochberg FDR", 1).map((o) => o.id)).toEqual(["single"]);
+    expect(planCorrections(6, "none", 3)[0]!.id).toBe("single");
   });
 });
 

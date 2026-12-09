@@ -7,12 +7,12 @@ import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
-import { qText } from "./board/words";
+import { SIGNIFICANT, qText } from "./board/words";
 import type { SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 
 /** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
-export const SIGNIFICANT = 0.05;
+export { SIGNIFICANT };
 export const significant = (q: number | null) => q !== null && q < SIGNIFICANT;
 
 const col = (t: Table, name: string) => t.columns.indexOf(name);

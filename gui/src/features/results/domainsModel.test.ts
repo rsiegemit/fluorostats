@@ -1,6 +1,24 @@
 import type { Table } from "@/api/types";
-import { binCounts, binEdges, largeThreshold, partitionCompartments, partitionSeries, sizeGroups } from "./domainsModel";
+import { binCounts, binEdges, histogramCount, largeThreshold, leftOut, partitionCompartments, partitionSeries, sizeGroups } from "./domainsModel";
 import { DASHES } from "./summaryModel";
+
+describe("what each structure count counts", () => {
+  it("names the things a histogram row counts, never a bare n", () => {
+    expect(histogramCount(30, 14, "structures")).toBe("30 structures (14 large)");
+    expect(histogramCount(1, null, "objects")).toBe("1 object");
+    expect(histogramCount(0, 0, "structures")).toBe("0 structures (0 large)");
+  });
+
+  it("says how many of how many are left out and why, and flags it when more than half are", () => {
+    const g = (values: number, excluded: number) => ({ name: "A", series: 0, values: Array<number>(values).fill(1), excluded });
+    expect(leftOut([g(374, 0)], "structures")).toBeNull();
+    const many = leftOut([g(200, 400), g(174, 293)], "structures")!;
+    expect(many.text).toBe("693 of 1,067 structures are left out, as in the per-stack medians: cut by the edge of a stack, in an extra field, or without a value.");
+    expect(many.most).toBe(true);
+    expect(leftOut([g(10, 3)], "structures")!.most).toBe(false);
+    expect(leftOut([g(1, 1)], "structures")!.text).toMatch(/^1 of 2 structures is left out/);
+  });
+});
 
 describe("sizeGroups", () => {
   const perDomain: Table = {
