@@ -21,7 +21,11 @@ pub fn receive(app: &AppHandle, paths: Vec<PathBuf>) {
     if paths.is_empty() {
         return;
     }
-    app.state::<Opened>().0.lock().unwrap().extend(paths.iter().map(|p| p.display().to_string()));
+    app.state::<Opened>()
+        .0
+        .lock()
+        .unwrap()
+        .extend(paths.iter().map(|p| p.display().to_string()));
     if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
         let _ = window.emit(OPEN_PATHS_EVENT, ());
     }
@@ -29,7 +33,10 @@ pub fn receive(app: &AppHandle, paths: Vec<PathBuf>) {
 
 /// The files and folders among macOS's opened URLs (a folder's URL ends in "/"; its path does not).
 pub fn from_urls(urls: &[Url]) -> Vec<PathBuf> {
-    urls.iter().filter_map(|u| u.to_file_path().ok()).map(|p| p.components().collect()).collect()
+    urls.iter()
+        .filter_map(|u| u.to_file_path().ok())
+        .map(|p| p.components().collect())
+        .collect()
 }
 
 /// The paths among a second launch's arguments (not its program, not options), made
@@ -57,14 +64,26 @@ mod tests {
     fn args_keep_existing_paths_only() {
         let dir = std::env::temp_dir();
         let cwd = dir.display().to_string();
-        let args = vec!["fluorostats".to_string(), "--flag".to_string(), ".".to_string(), "no-such-file-here".to_string()];
+        let args = vec![
+            "fluorostats".to_string(),
+            "--flag".to_string(),
+            ".".to_string(),
+            "no-such-file-here".to_string(),
+        ];
         assert_eq!(from_args(&args, &cwd), vec![dir.join(".")]);
     }
 
     #[test]
     fn urls_keep_files_only() {
-        let urls = vec![Url::parse("file:///tmp/a%20b.oib").unwrap(), Url::parse("https://example.org/x").unwrap(), Url::parse("file:///tmp/Gels/").unwrap()];
-        assert_eq!(from_urls(&urls), vec![PathBuf::from("/tmp/a b.oib"), PathBuf::from("/tmp/Gels")]);
+        let urls = vec![
+            Url::parse("file:///tmp/a%20b.oib").unwrap(),
+            Url::parse("https://example.org/x").unwrap(),
+            Url::parse("file:///tmp/Gels/").unwrap(),
+        ];
+        assert_eq!(
+            from_urls(&urls),
+            vec![PathBuf::from("/tmp/a b.oib"), PathBuf::from("/tmp/Gels")]
+        );
         assert_eq!(from_urls(&urls)[1].display().to_string(), "/tmp/Gels");
     }
 }

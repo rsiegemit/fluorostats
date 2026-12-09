@@ -6,7 +6,9 @@
 use std::sync::atomic::Ordering;
 
 use tauri::{AppHandle, CloseRequestApi, ExitRequestApi, Manager, State};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
+use tauri_plugin_dialog::{
+    DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
+};
 
 use crate::engine::Engine;
 
@@ -31,7 +33,11 @@ pub fn show_window(app: &AppHandle) {
 /// minimised elsewhere (where a hidden window could not be found again).
 fn to_background(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
-        let _ = if cfg!(target_os = "macos") { window.hide() } else { window.minimize() };
+        let _ = if cfg!(target_os = "macos") {
+            window.hide()
+        } else {
+            window.minimize()
+        };
     }
 }
 
@@ -49,7 +55,9 @@ fn ask(app: &AppHandle) {
     dialog.show_with_result(move |choice| match choice {
         MessageDialogResult::Custom(c) if c == KEEP => to_background(&next),
         MessageDialogResult::Custom(c) if c == STOP => {
-            next.state::<Engine>().quitting.store(true, Ordering::SeqCst);
+            next.state::<Engine>()
+                .quitting
+                .store(true, Ordering::SeqCst);
             next.exit(0);
         }
         _ => {}
