@@ -39,7 +39,10 @@ fn build_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(TRAFFIC_LIGHTS.0, TRAFFIC_LIGHTS.1));
+        .traffic_light_position(tauri::LogicalPosition::new(
+            TRAFFIC_LIGHTS.0,
+            TRAFFIC_LIGHTS.1,
+        ));
     let window = builder.build()?;
     #[cfg(target_os = "macos")]
     window.with_webview(|webview| {
@@ -95,11 +98,11 @@ fn main() {
         .expect("FluoroStats could not start");
 
     app.run(|handle, event| match event {
-        RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { api, .. }, .. }
-            if label == MAIN_WINDOW =>
-        {
-            close::on_close_requested(handle, &api)
-        }
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::CloseRequested { api, .. },
+            ..
+        } if label == MAIN_WINDOW => close::on_close_requested(handle, &api),
         RunEvent::ExitRequested { api, .. } => close::on_exit_requested(handle, &api),
         RunEvent::Exit => engine::stop(handle),
         #[cfg(target_os = "macos")]

@@ -32,7 +32,9 @@ pub async fn save_file(app: AppHandle, request: Request<'_>) -> Result<Option<St
     if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
         dialog = dialog.set_parent(&window);
     }
-    let Some(chosen) = dialog.blocking_save_file() else { return Ok(None) };
+    let Some(chosen) = dialog.blocking_save_file() else {
+        return Ok(None);
+    };
     let path = chosen.into_path().map_err(|e| e.to_string())?;
     std::fs::write(&path, bytes).map_err(|e| format!("could not save {}: {e}", path.display()))?;
     Ok(Some(path.display().to_string()))

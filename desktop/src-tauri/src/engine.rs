@@ -55,7 +55,8 @@ struct Ready {
 /// Why the engine stopped, when the splash can say more than that it did: it never started,
 /// or it stopped before it was ready (so pressing Restart engine again may not help).
 const WHY_NOT_STARTED: &str = "It could not be started. Quit FluoroStats and open it again.";
-const WHY_NOT_READY: &str = "It stopped while starting. If it does so again, quit FluoroStats and open it again.";
+const WHY_NOT_READY: &str =
+    "It stopped while starting. If it does so again, quit FluoroStats and open it again.";
 
 /// The splash page, showing why the engine is not there (`#stopped`, with `why` when known)
 /// or that it is starting.
@@ -63,7 +64,11 @@ fn splash_url(app: &AppHandle, state: &str, why: Option<&str>) -> Option<Url> {
     let base = app.get_webview_window(crate::MAIN_WINDOW)?.url().ok()?;
     let mut url = if base.scheme() == "http" && base.host_str() == Some(LOOPBACK) {
         // tauri://localhost on macOS and Linux, http://tauri.localhost on Windows
-        let origin = if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" };
+        let origin = if cfg!(windows) {
+            "http://tauri.localhost"
+        } else {
+            "tauri://localhost"
+        };
         Url::parse(&format!("{origin}/index.html")).ok()?
     } else {
         base
@@ -92,7 +97,10 @@ fn end_sheet(window: &tauri::WebviewWindow) {
 }
 
 fn show_splash(app: &AppHandle, state: &str, why: Option<&str>) {
-    if let (Some(window), Some(url)) = (app.get_webview_window(crate::MAIN_WINDOW), splash_url(app, state, why)) {
+    if let (Some(window), Some(url)) = (
+        app.get_webview_window(crate::MAIN_WINDOW),
+        splash_url(app, state, why),
+    ) {
         // the splash names no document
         let _ = window.set_title(crate::APP_TITLE);
         #[cfg(target_os = "macos")]
@@ -102,8 +110,13 @@ fn show_splash(app: &AppHandle, state: &str, why: Option<&str>) {
 }
 
 fn open_interface(app: &AppHandle, ready: &Ready) {
-    let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) else { return };
-    if let Ok(url) = Url::parse(&format!("http://{LOOPBACK}:{}/?token={}", ready.port, ready.token)) {
+    let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) else {
+        return;
+    };
+    if let Ok(url) = Url::parse(&format!(
+        "http://{LOOPBACK}:{}/?token={}",
+        ready.port, ready.token
+    )) {
         let _ = window.navigate(url);
     }
 }
@@ -111,8 +124,15 @@ fn open_interface(app: &AppHandle, ready: &Ready) {
 /// The bundled engine (`engine/` among the app's resources, see build-sidecar.sh), told
 /// where to keep caches that should outlive one launch.
 fn engine_command(app: &AppHandle) -> Result<Command, String> {
-    let name = if cfg!(windows) { format!("{ENGINE_BIN}.exe") } else { ENGINE_BIN.to_string() };
-    let program = app.path().resolve(name, BaseDirectory::Resource).map_err(|e| e.to_string())?;
+    let name = if cfg!(windows) {
+        format!("{ENGINE_BIN}.exe")
+    } else {
+        ENGINE_BIN.to_string()
+    };
+    let program = app
+        .path()
+        .resolve(name, BaseDirectory::Resource)
+        .map_err(|e| e.to_string())?;
     let mut command = app.shell().command(program).set_process_group(true);
     if let Ok(cache) = app.path().app_cache_dir() {
         command = command.env("FLUOROSTATS_CACHE", cache);
@@ -154,7 +174,9 @@ pub fn start(app: &AppHandle) {
                         open_interface(&app, &r);
                     }
                 }
-                CommandEvent::Stderr(line) => eprintln!("{}", String::from_utf8_lossy(&line).trim_end()),
+                CommandEvent::Stderr(line) => {
+                    eprintln!("{}", String::from_utf8_lossy(&line).trim_end())
+                }
                 CommandEvent::Terminated(_) => {
                     let engine = app.state::<Engine>();
                     let (done, signal) = &*engine.exited;
@@ -177,11 +199,15 @@ pub fn start(app: &AppHandle) {
 pub fn stop(app: &AppHandle) {
     let engine = app.state::<Engine>();
     engine.quitting.store(true, Ordering::SeqCst);
-    let Some(mut child) = engine.child.lock().unwrap().take() else { return };
+    let Some(mut child) = engine.child.lock().unwrap().take() else {
+        return;
+    };
     let _ = child.write(b"stop\n");
     let (done, signal) = &*engine.exited;
     let guard = done.lock().unwrap();
-    let (guard, _) = signal.wait_timeout_while(guard, STOP_GRACE, |exited| !*exited).unwrap();
+    let (guard, _) = signal
+        .wait_timeout_while(guard, STOP_GRACE, |exited| !*exited)
+        .unwrap();
     if !*guard {
         // the whole group (set_process_group): anything the engine started goes too
         let _ = child.kill();
@@ -208,7 +234,10 @@ pub fn forward_termination() {
     for sig in [libc::SIGTERM, libc::SIGHUP, libc::SIGINT] {
         // SAFETY: installs a handler that only makes async-signal-safe calls.
         unsafe {
-            libc::signal(sig, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
+            libc::signal(
+                sig,
+                on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t,
+            );
         }
     }
 }
@@ -217,7 +246,9 @@ pub fn forward_termination() {
 #[tauri::command]
 pub async fn restart_engine(app: AppHandle) {
     stop(&app);
-    app.state::<Engine>().quitting.store(false, Ordering::SeqCst);
+    app.state::<Engine>()
+        .quitting
+        .store(false, Ordering::SeqCst);
     show_splash(&app, SPLASH_STARTING, None);
     start(&app);
 }
