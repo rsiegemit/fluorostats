@@ -206,7 +206,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
       onOpen={onOpen}
       onBack={canUp ? up : undefined}
       autoFocus={tookFocus}
-      actions={(e) => (mode.kind === "stacks" && ticked.includes(e.path) ? <Check size={14} strokeWidth={2} className={s.tick} aria-label="Chosen" /> : null)}
+      mark={(e) => (mode.kind === "stacks" && ticked.includes(e.path) ? <Check size={14} strokeWidth={2} className={s.tick} aria-label="Chosen" /> : null)}
     />
   );
 }

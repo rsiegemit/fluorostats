@@ -7,7 +7,7 @@ import { expect, login, openStack, test, image } from "./fixtures";
 const viewer = (page: Page) => page.getByRole("region", { name: "Viewer" });
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 const stacks = (page: Page) => page.getByRole("navigation", { name: "Stacks" });
-const plane = (page: Page) => viewer(page).getByRole("slider", { name: "Plane" });
+const plane = (page: Page) => viewer(page).getByRole("slider", { name: "Slice" });
 
 /** The display popover, opened, run, then closed. */
 async function inDisplay(page: Page, check: (display: ReturnType<Page["getByRole"]>) => Promise<void>) {
@@ -101,11 +101,11 @@ test("⌘-click in the rail compares stacks side by side at one depth and zoom; 
   await expect(inspector(page).getByText("On b1, the first pane", { exact: true })).toBeVisible();
 
   // One depth for both: the keys move it once a click on a pane gives the view the keys.
-  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Plane 13 of 24");
+  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Slice 13 of 24");
   const first = (await panes[0]!.locator("canvas").boundingBox())!;
   await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
   await page.keyboard.press("ArrowDown");
-  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Plane 14 of 24");
+  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Slice 14 of 24");
 
   // One zoom for both: the wheel over either pane scales them alike.
   const width = (i: number) => panes[i]!.locator("canvas").evaluate((c) => (c as HTMLElement).style.width);

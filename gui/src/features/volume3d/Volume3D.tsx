@@ -54,7 +54,7 @@ export function Volume3D({ adaptive = true }: { adaptive?: boolean }) {
     );
   } else if (meta.data.shape[1] < 2) {
     body = (
-      <EmptyState title="This image has a single plane">
+      <EmptyState title="This image has a single slice">
         3D needs a z-stack: several slices taken at different depths. Use the Slice view for single images.
       </EmptyState>
     );

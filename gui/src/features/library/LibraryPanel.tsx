@@ -7,7 +7,7 @@ import { EmptyState, IconButton, Notice, Select, Skeleton } from "@/components";
 import { useApp } from "@/app/store";
 import { basename } from "@/lib/format";
 import { TableDialog } from "@/features/commands/TableActions";
-import { FileList } from "./FileList";
+import { FileList, type RowAction } from "./FileList";
 import { formatsText, isStack, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
@@ -15,26 +15,13 @@ import s from "./LibraryPanel.module.css";
 /** A results table (CSV): statistics, sample-size planning and figures run on it. */
 const isTable = (e: Entry) => e.kind !== "folder" && e.name.toLowerCase().endsWith(".csv");
 
-/** The row buttons: a folder becomes an experiment, results and experiments open, a table offers its commands. */
-function entryActions(e: Entry, navigate: NavigateFunction, open: (e: Entry) => void) {
-  if (e.kind === "folder")
-    return (
-      <IconButton
-        size="sm"
-        label="Use as experiment"
-        icon={<FlaskConical size={14} strokeWidth={1.75} />}
-        onClick={(ev) => {
-          ev.stopPropagation();
-          navigate(`/experiment?folder=${encodeURIComponent(e.path)}`);
-        }}
-      />
-    );
-  if (e.kind === "run")
-    return <IconButton size="sm" label="Open results" icon={<ChartColumn size={14} strokeWidth={1.75} />} onClick={(ev) => (ev.stopPropagation(), open(e))} />;
-  if (e.kind === "manifest")
-    return <IconButton size="sm" label="Open experiment" icon={<FlaskConical size={14} strokeWidth={1.75} />} onClick={(ev) => (ev.stopPropagation(), open(e))} />;
-  if (isTable(e))
-    return <IconButton size="sm" label="Compare groups, plan sample size or make a figure" icon={<Calculator size={14} strokeWidth={1.75} />} onClick={(ev) => (ev.stopPropagation(), open(e))} />;
+/** The row's action: a folder becomes an experiment, results and experiments open, a table offers its commands. */
+function entryAction(e: Entry, navigate: NavigateFunction, open: (e: Entry) => void): RowAction | null {
+  const icon = (I: typeof FlaskConical) => <I size={14} strokeWidth={1.75} aria-hidden="true" />;
+  if (e.kind === "folder") return { label: "Use as experiment", icon: icon(FlaskConical), run: () => navigate(`/experiment?folder=${encodeURIComponent(e.path)}`) };
+  if (e.kind === "run") return { label: "Open results", icon: icon(ChartColumn), run: () => open(e) };
+  if (e.kind === "manifest") return { label: "Open experiment", icon: icon(FlaskConical), run: () => open(e) };
+  if (isTable(e)) return { label: "Compare groups, plan sample size or make a figure", icon: icon(Calculator), run: () => open(e) };
   return null;
 }
 
@@ -64,7 +51,7 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
       {/* the header names the folder in view; the path to it, from the allowed folder, sits below */}
       {crumbs.length > 1 && <LibraryCrumbs crumbs={crumbs.slice(0, -1)} onGo={go} />}
       <FilterBox filter={filter} onFilter={setFilter} inputRef={filterRef} />
-      <LibraryBody library={library} filterRef={filterRef} selectedPath={stackPath} onOpen={open} actions={(e) => entryActions(e, navigate, open)} />
+      <LibraryBody library={library} filterRef={filterRef} selectedPath={stackPath} onOpen={open} action={(e) => entryAction(e, navigate, open)} />
       {table && <TableDialog path={table} onClose={() => setTable(null)} />}
       {missing && (
         <div className={s.pad}>
@@ -152,10 +139,10 @@ interface LibraryBodyProps {
   /** The open stack, shown as selected. */
   selectedPath: string | null;
   onOpen: (e: Entry) => void;
-  actions: (e: Entry) => ReactNode;
+  action: (e: Entry) => RowAction | null;
 }
 
-function LibraryBody({ library, filterRef, selectedPath, onOpen, actions }: LibraryBodyProps) {
+function LibraryBody({ library, filterRef, selectedPath, onOpen, action }: LibraryBodyProps) {
   const { roots, folder, files, entries, filter, setFilter, keepFocus, up, bodyRef, allFiles, setAllFiles, otherFiles } = library;
   const { data: formats } = useFormats();
   return (
@@ -194,7 +181,7 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, actions }: Libr
             setFilter((f) => f + ch);
             filterRef.current?.focus();
           }}
-          actions={actions}
+          action={action}
           draggable
           autoFocus={keepFocus}
         />

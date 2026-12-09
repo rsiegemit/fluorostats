@@ -30,7 +30,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--ink-off);
+  color: var(--ink-2);
   cursor: grab;
 }
 .grip:hover,
@@ -64,8 +64,18 @@
   flex: none;
 }
 .dotButton {
+  position: relative;
   padding: 0;
   border: 0;
+}
+/* drawn 10 px, pressed anywhere in 24 (WCAG 2.5.8) */
+.dotButton::before {
+  content: "";
+  position: absolute;
+  inset: calc((10px - var(--hit-min)) / 2);
+}
+.swatch::before {
+  inset: calc((16px - var(--hit-min)) / 2);
 }
 .dotButton:focus-visible,
 .swatchOn {

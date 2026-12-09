@@ -44,7 +44,7 @@ export function ComparePane({ path, name, view, onView, space, frame, open, scal
         <h2 className={clsx(c.name, open && c.open)} title={path}>
           {name}
         </h2>
-        {clamped && <span className={c.note}>Ends at plane {nz}</span>}
+        {clamped && <span className={c.note}>Ends at slice {nz}</span>}
       </header>
       <div ref={frame} className={c.frame}>
         {meta.isError ? (
@@ -86,7 +86,7 @@ function PaneStage({ meta, view, onView, space, scale }: StageProps) {
     <div ref={root} className={clsx(s.stage, panning && s.panning)} {...handlers}>
       <PlaneCanvas pane={0} planes={planes} looks={looks} cols={pane.geo.cols} rows={pane.geo.rows} className={clsx(s.plane, !smooth && s.pixelated)} style={paneStyle(view, pane)} />
       <StackFoot view={scale ? view : null} loading={loading && !error} />
-      {error && <p className={c.error}>This plane could not be shown: {error.message}</p>}
+      {error && <p className={c.error}>This slice could not be shown: {error.message}</p>}
     </div>
   );
 }

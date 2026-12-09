@@ -108,7 +108,7 @@ test("2D coverage warns before reading a folder of z-stacks, and a run refuses a
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await page.getByRole("menuitemradio", { name: "2D coverage" }).click();
-  await expect(page.getByText(/\w+\.tif is a z-stack of \d+ planes, and 2D coverage reads single-plane images: choose 3D network and coverage for z-stacks\.$/)).toBeVisible();
+  await expect(page.getByText(/\w+\.tif is a z-stack of \d+ slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks\.$/)).toBeVisible();
   const run = page.getByRole("button", { name: "Run the analysis" });
   await expect(run).toBeEnabled();
 

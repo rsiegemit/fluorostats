@@ -80,21 +80,34 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-/* the action slot is kept on every row and only shown on the hovered or chosen one, so
-   the sizes beside it share one right edge */
-.actions {
+/* a row's action: always shown (never hover-only), in the secondary ink */
+.action {
   flex: none;
-  display: inline-flex;
-  gap: var(--space-half);
-  visibility: hidden;
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
 }
-.row:hover .actions,
-.cursor .actions,
-.selected .actions,
-.actions:focus-within {
-  visibility: visible;
+.action:hover {
+  background: var(--press);
+  color: var(--ink);
 }
-.row:not(:has(.actions)) .meta,
-.row:has(.actions:empty) .meta {
-  display: inline;
+.dense .action {
+  width: var(--row-dense);
+  height: var(--row-dense);
+}
+/* what a dragged stack carries: its name on a quiet plate */
+.dragImage {
+  position: fixed;
+  top: calc(-1 * var(--tile));
+  left: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--tooltip);
+  color: var(--ink);
+  font: var(--text-md) / var(--leading-md) var(--font);
+  white-space: nowrap;
 }
