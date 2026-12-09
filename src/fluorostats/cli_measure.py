@@ -3,7 +3,8 @@
 `measure_volume` (quant3d) and `measure_image` (quant2d) load a file, segment the
 measured channel with the command's options and return its row; `quantify_files`
 runs one of them over the input files, tagging each row with its condition and
-replicate. The commands themselves (options, output folder, reports) are in `cli`.
+replicate. The commands themselves (options, output folder, reports) are in `cli`;
+`workers_option` is the ``--workers`` every analysis command shares.
 """
 
 from __future__ import annotations
@@ -11,38 +12,69 @@ from __future__ import annotations
 import click
 import numpy as np
 
-from . import cli_paths
+from . import cli_paths, parallel
 from . import io as iq_io
 from . import metrics_2d, metrics_3d, preprocess, qc, segment, skeleton, spatial
 
 
-def quantify_files(files, condition_from, label, measure) -> tuple[list[dict], list[dict]]:
+def _workers(ctx, param, value: str) -> int | str:
+    """``--workers``: ``"auto"`` or a positive integer."""
+    if value == parallel.AUTO:
+        return value
+    if value.isdigit() and int(value) >= 1:
+        return int(value)
+    raise click.BadParameter(f"must be a positive integer or {parallel.AUTO!r}, got {value!r}")
+
+
+# Every analysis command takes the same --workers (resolved by parallel.resolve_workers).
+workers_option = click.option(
+    "--workers",
+    default=parallel.AUTO,
+    show_default=True,
+    callback=_workers,
+    help="Stacks analysed at once, each in its own process: a number, or auto (the CPU "
+    "count, the number of stacks and the memory decide); 1 = one after another. "
+    "Results do not depend on it",
+)
+
+
+def quantify_files(
+    files, condition_from, label, measure, workers: int = 1
+) -> tuple[list[dict], list[dict]]:
     """Run ``measure(path) -> dict`` over files, tagging condition + replicate.
 
-    Returns ``(rows, failures)``. A file that cannot be loaded or measured does not
-    stop the batch: it becomes a failure ``{"file", "condition", "error"}`` (the
-    exception's type and message) and takes no replicate number.
+    Returns ``(rows, failures)``, in file order. A file that cannot be loaded or
+    measured does not stop the batch: it becomes a failure ``{"file", "condition",
+    "error"}`` (the exception's type and message) and takes no replicate number.
+    ``workers`` files are measured at once (`parallel.map_stacks`; ``measure`` must
+    then be picklable, e.g. a `functools.partial` of a module-level function).
     """
     rows: list[dict] = []
     failures: list[dict] = []
     rep_counter = _ReplicateCounter()
-    with click.progressbar(files, label=label) as bar:
-        for fpath in bar:
-            condition = cli_paths.get_condition(fpath, condition_from)
-            try:
-                metrics = measure(fpath)
-            # exception ERR-1: one unreadable file must not abort the batch; every
-            # failure is named on the console and in failures.csv, and the command
-            # exits 1 (cli._finish).
-            except Exception as e:
-                error = f"{type(e).__name__}: {e}"
-                failures.append({"file": fpath.name, "condition": condition, "error": error})
-                continue
-            replicate = rep_counter.next(condition)
-            rows.append(
-                {"file": fpath.name, "condition": condition, "replicate": replicate, **metrics}
-            )
+    with click.progressbar(length=len(files), label=label) as bar:
+        results = parallel.map_stacks(
+            measure_or_error, [(measure, f) for f in files], workers, lambda i: bar.update(1)
+        )
+    for fpath, (metrics, error) in zip(files, results):
+        condition = cli_paths.get_condition(fpath, condition_from)
+        if error is not None:
+            failures.append({"file": fpath.name, "condition": condition, "error": error})
+            continue
+        replicate = rep_counter.next(condition)
+        rows.append({"file": fpath.name, "condition": condition, "replicate": replicate, **metrics})
     return rows, failures
+
+
+def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
+    """``(measure(fpath), None)``, or ``(None, "<type>: <message>")`` when it raises."""
+    try:
+        return measure(fpath), None
+    # exception ERR-1: one unreadable file must not abort the batch; every
+    # failure is named on the console and in failures.csv, and the command
+    # exits 1 (cli._finish).
+    except Exception as e:
+        return None, f"{type(e).__name__}: {e}"
 
 
 def _segment(img, *, sigma, bg_radius, threshold, threshold_scale, min_size, opening="ball"):
