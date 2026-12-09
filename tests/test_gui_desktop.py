@@ -1,0 +1,229 @@
+"""The desktop app's engine (gui.desktop) and the interface's remembered state (gui.prefs)."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("fastapi")
+
+import httpx  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from fluorostats import __version__  # noqa: E402
+from fluorostats.gui import create_app, desktop, prefs  # noqa: E402
+from fluorostats.gui.app import DESKTOP_CSP  # noqa: E402
+from fluorostats.gui.jobs import Job  # noqa: E402
+from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
+from fluorostats.gui.settings import GuiSettings  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def client_for(settings: GuiSettings) -> TestClient:
+    client = TestClient(create_app(settings), base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    return client
+
+
+@pytest.fixture
+def settings(tmp_path):
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "index.html").write_text("<!doctype html><title>t</title>")
+    return GuiSettings.create([tmp_path], tmp_path / "work", static_dir=static)
+
+
+def test_app_data_dir_per_platform(tmp_path):
+    home = tmp_path
+    mac = desktop.app_data_dir("darwin", {}, home)
+    assert mac == home / "Library" / "Application Support" / "FluoroStats"
+    assert desktop.app_data_dir("win32", {"APPDATA": "C:/AppData"}, home) == Path(
+        "C:/AppData/FluoroStats"
+    )
+    assert desktop.app_data_dir("win32", {}, home) == home / "AppData" / "Roaming" / "FluoroStats"
+    linux = desktop.app_data_dir("linux", {}, home)
+    assert linux == home / ".local" / "share" / "FluoroStats"
+    assert desktop.app_data_dir("linux", {"XDG_DATA_HOME": "/x"}) == Path("/x/FluoroStats")
+    assert desktop.app_data_dir().name == "FluoroStats"
+
+
+def test_ready_line_is_one_json_object():
+    line = desktop.ready_line(5123, "tok")
+    assert "\n" not in line and json.loads(line) == {"port": 5123, "token": "tok"}
+
+
+def test_python_c_reads_what_a_launcher_passes():
+    assert desktop.python_c(["-c", "print(1)", "a", "b"]) == ["print(1)", "a", "b"]
+    assert desktop.python_c(["-B", "-s", "-Wignore", "-c", "x"]) == ["x"]
+    assert desktop.python_c([]) is None
+    assert desktop.python_c(["-c"]) is None
+    assert desktop.python_c(["--port", "1"]) is None
+
+
+def test_run_stands_in_for_python_c(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["fluorostats-server"])
+    code = "import sys; print('ran', __name__, sys.argv)"
+    assert desktop.run(["-c", code, "x"]) == 0
+    assert capsys.readouterr().out.strip() == "ran __main__ ['-c', 'x']"
+
+
+def test_run_serves_the_app_from_app_data(monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setattr(desktop, "app_data_dir", lambda: tmp_path / "data")
+    monkeypatch.setattr(desktop, "serve_desktop", lambda s, out, stdin: seen.update(s=s))
+    assert desktop.run([]) == 0
+    s = seen["s"]
+    assert s.desktop and s.workdir == tmp_path / "data" and s.roots == (Path.home().resolve(),)
+
+
+class FakeJobs:
+    def __init__(self, statuses):
+        self.jobs = [
+            Job(id=str(i), kind="domains", label="", created=0.0, output_dir="o", status=st)
+            for i, st in enumerate(statuses)
+        ]
+        self.cancelled: list[str] = []
+
+    def list(self):
+        return self.jobs
+
+    def cancel(self, job_id):
+        self.cancelled.append(job_id)
+
+
+def test_stop_jobs_cancels_only_unfinished():
+    jobs = FakeJobs(["queued", "running", "succeeded", "failed"])
+    desktop.stop_jobs(jobs)  # type: ignore[arg-type]
+    assert jobs.cancelled == ["0", "1"]
+
+
+@pytest.mark.parametrize("lines", [["hello\n", "stop\n", "after\n"], ["hello\n"]])
+def test_watch_stdin_stops_on_stop_or_end(lines):
+    stopped = threading.Event()
+    desktop.watch_stdin(iter(lines), stopped.set).join(5)
+    assert stopped.is_set()
+
+
+def test_listening_socket_is_local_and_accepts():
+    sock = desktop.listening_socket()
+    try:
+        host, port = sock.getsockname()
+        assert host == "127.0.0.1" and port > 0
+    finally:
+        sock.close()
+
+
+class Lines:
+    """stdin that says "stop" once released."""
+
+    def __init__(self):
+        self.release = threading.Event()
+
+    def __iter__(self):
+        self.release.wait(30)
+        yield "stop\n"
+
+
+class Out:
+    def __init__(self):
+        self.text = ""
+
+    def write(self, s):
+        self.text += s
+
+    def flush(self):
+        pass
+
+
+def test_serve_desktop_announces_serves_and_stops(settings):
+    out, stdin = Out(), Lines()
+    s = GuiSettings(**{**settings.__dict__, "desktop": True})
+    thread = threading.Thread(target=desktop.serve_desktop, args=(s, out, stdin))
+    thread.start()
+    try:
+        end = time.time() + 20
+        while "\n" not in out.text and time.time() < end:
+            time.sleep(0.02)
+        ready = json.loads(out.text)
+        assert ready["token"] == s.token
+        url = f"http://127.0.0.1:{ready['port']}"
+        r = httpx.get(f"{url}/api/health", headers={TOKEN_HEADER: s.token}, timeout=10)
+        assert r.json()["status"] == "ok"
+        page = httpx.get(f"{url}/", timeout=10)
+        assert page.headers["content-security-policy"] == DESKTOP_CSP
+    finally:
+        stdin.release.set()
+        thread.join(20)
+    assert not thread.is_alive()
+
+
+def test_desktop_csp_allows_only_the_engine(settings):
+    browser = client_for(settings).get("/")
+    assert "content-security-policy" not in browser.headers
+    app = client_for(GuiSettings(**{**settings.__dict__, "desktop": True}))
+    csp = app.get("/").headers["content-security-policy"]
+    assert "default-src 'self'" in csp and "connect-src 'self' ipc: http://ipc.localhost" in csp
+    assert not re.search(r"https?://(?!ipc\.localhost)", csp)
+
+
+def test_prefs_round_trip_and_survive_a_restart(settings):
+    c = client_for(settings)
+    assert c.get("/api/prefs").json() == {}
+    assert c.post("/api/prefs", json={"a": "1", "b": "2"}).json() == {"a": "1", "b": "2"}
+    assert c.post("/api/prefs", json={"a": None, "c": "3"}).json() == {"b": "2", "c": "3"}
+    assert client_for(settings).get("/api/prefs").json() == {"b": "2", "c": "3"}
+    assert not (settings.workdir / "prefs.tmp").exists()
+    assert c.post("/api/prefs", json={"n": 1}).status_code == 422
+
+
+def test_prefs_refuse_too_much(settings, monkeypatch):
+    monkeypatch.setattr(prefs, "MAX_BYTES", 10)
+    c = client_for(settings)
+    assert c.post("/api/prefs", json={"a": "x" * 20}).status_code == 413
+    assert c.get("/api/prefs").json() == {}
+
+
+def test_read_prefs_ignores_bad_files(tmp_path):
+    f = tmp_path / "prefs.json"
+    assert prefs.read_prefs(f) == {}
+    f.write_text("{not json")
+    assert prefs.read_prefs(f) == {}
+    f.write_text("[1, 2]")
+    assert prefs.read_prefs(f) == {}
+    f.write_text('{"a": "1", "b": 2}')
+    assert prefs.read_prefs(f) == {"a": "1"}
+
+
+def test_prefs_need_the_token(settings):
+    anon = TestClient(create_app(settings), base_url="http://localhost")
+    assert anon.get("/api/prefs").status_code == 401
+    assert anon.post("/api/prefs", json={}).status_code == 401
+
+
+def test_desktop_app_versions_follow_the_package():
+    conf = json.loads((REPO / "desktop" / "src-tauri" / "tauri.conf.json").read_text())
+    cargo = (REPO / "desktop" / "src-tauri" / "Cargo.toml").read_text()
+    package = json.loads((REPO / "desktop" / "package.json").read_text())
+    assert conf["version"] == package["version"] == __version__
+    assert f'\nversion = "{__version__}"\n' in cargo
+
+
+def test_snapshot_hook_is_never_in_a_release_build():
+    shell = REPO / "desktop" / "src-tauri"
+    snapshot = (shell / "src" / "snapshot.rs").read_text()
+    main = (shell / "src" / "main.rs").read_text()
+    cargo = (shell / "Cargo.toml").read_text()
+    # a release build with the feature does not compile
+    assert "#[cfg(not(debug_assertions))]\ncompile_error!(" in snapshot
+    # the module and its start are behind the feature, which no build turns on by default
+    gate = '#[cfg(all(feature = "snapshot", target_os = "macos"))]'
+    assert f"{gate}\nmod snapshot;" in main
+    assert main.count(gate) == 2 and main.count("snapshot::") == 1
+    assert "\ndefault =" not in cargo

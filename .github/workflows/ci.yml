@@ -90,3 +90,26 @@ jobs:
             gui/playwright-report/
             gui/test-results/
           retention-days: 14
+
+  desktop-host:
+    # The interface as the desktop app loads it. The Tauri host (gui/src/lib/host/tauri.ts)
+    # is compiled into every build and chosen at runtime; its tests mock the Tauri APIs.
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Build with the desktop host
+        run: |
+          npm run build
+          grep -lq "save_file" ../src/fluorostats/gui/static/assets/*.js
+      - name: Host tests (browser and desktop)
+        run: npx vitest run src/lib/host src/app/SignedOut.test.tsx

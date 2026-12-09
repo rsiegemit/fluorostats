@@ -1,0 +1,29 @@
+name: Desktop app
+
+# The macOS app, built on demand (no releases are published yet): the interface, the
+# frozen engine (desktop/scripts/build-sidecar.sh), then the Tauri bundle. Unsigned.
+on:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: astral-sh/setup-uv@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Freeze the engine
+        run: desktop/scripts/build-sidecar.sh
+      - name: Build the app
+        working-directory: desktop
+        run: |
+          npm ci
+          npx tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FluoroStats-macos
+          path: desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          retention-days: 14

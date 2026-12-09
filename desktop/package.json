@@ -1,0 +1,14 @@
+{
+  "name": "fluorostats-desktop",
+  "private": true,
+  "version": "0.9.1",
+  "description": "The FluoroStats desktop app (Tauri shell over the Python engine)",
+  "scripts": {
+    "sidecar": "scripts/build-sidecar.sh",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

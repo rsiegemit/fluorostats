@@ -1,0 +1,70 @@
+/* The window's own page while the engine starts, or after it stopped. Colours follow
+   gui/src/styles/tokens.css (--bg, --chrome, --ink, --ink-2, --accent). */
+:root {
+  color-scheme: dark;
+  --bg: #171614;
+  --chrome: #141311;
+  --ink: #ece9e4;
+  --ink-2: #a8a39b;
+  --accent: #dcc89c;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+.bar {
+  height: 44px;
+  background: var(--chrome);
+  border-bottom: 1px solid #2a2825;
+}
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: calc(100% - 45px);
+}
+.mark {
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.line {
+  margin: 0;
+  color: var(--ink-2);
+}
+.stopped {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.stopped[hidden] {
+  display: none;
+}
+button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
