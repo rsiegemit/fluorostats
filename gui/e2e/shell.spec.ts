@@ -68,9 +68,9 @@ test.describe("sign-in", () => {
 test.describe("shell", () => {
   test.beforeEach(async ({ page }) => login(page));
 
-  test("/api/health from the page reports the package version", async ({ page }) => {
+  test("/api/health from the page reports the package version and where its help is", async ({ page }) => {
     const body = await page.evaluate(() => fetch("/api/health").then((r) => r.json()));
-    expect(body).toEqual({ status: "ok", version: VERSION });
+    expect(body).toEqual({ status: "ok", version: VERSION, help: expect.stringMatching(/^https:\/\//) });
   });
 
   test("the top-bar links reach each workspace and mark only it as current", async ({ page }) => {
