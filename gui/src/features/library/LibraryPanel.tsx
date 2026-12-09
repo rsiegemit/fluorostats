@@ -61,8 +61,8 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
   return (
     <div className={s.panel}>
       <LibraryHead library={library} headAction={headAction} />
-      {/* the allowed folder is named once, in the header: the path starts below it */}
-      {crumbs.length > 1 && <LibraryCrumbs crumbs={crumbs.slice(1)} onGo={go} />}
+      {/* the header names the folder in view; the path to it, from the allowed folder, sits below */}
+      {crumbs.length > 1 && <LibraryCrumbs crumbs={crumbs.slice(0, -1)} onGo={go} />}
       <FilterBox filter={filter} onFilter={setFilter} inputRef={filterRef} />
       <LibraryBody library={library} filterRef={filterRef} selectedPath={stackPath} onOpen={open} actions={(e) => entryActions(e, navigate, open)} />
       {table && <TableDialog path={table} onClose={() => setTable(null)} />}
@@ -90,10 +90,11 @@ function LibraryHead({ library: { rootList, root, folder, files, go, up }, headA
           ))}
         </Select>
       ) : (
-        <button type="button" className={s.rootName} disabled={!root || folder === root} onClick={() => root && go(root)}>
-          <HardDrive size={14} strokeWidth={1.75} aria-hidden="true" />
-          {root ? basename(root) : "Library"}
-        </button>
+        // the folder in view names the sheet; its ancestors are the path below
+        <h2 className={s.rootName}>
+          {folder === root && <HardDrive size={14} strokeWidth={1.75} aria-hidden="true" />}
+          <span className={s.headName}>{folder ? basename(folder) : root ? basename(root) : "Library"}</span>
+        </h2>
       )}
       <IconButton size="sm" label="Up one folder (Backspace)" icon={<CornerLeftUp size={14} strokeWidth={1.75} />} disabled={!files.data?.parent} onClick={up} />
       {headAction}
@@ -107,15 +108,9 @@ function LibraryCrumbs({ crumbs, onGo }: { crumbs: LibraryFolder["crumbs"]; onGo
       {crumbs.map((c, i) => (
         <span key={c.path} className={s.crumb}>
           {i > 0 && <span className={s.sep} aria-hidden="true">/</span>}
-          {i === crumbs.length - 1 ? (
-            <span aria-current="page" className={s.here}>
-              {c.name}
-            </span>
-          ) : (
-            <button type="button" className={s.crumbBtn} onClick={() => onGo(c.path)}>
-              {c.name}
-            </button>
-          )}
+          <button type="button" className={s.crumbBtn} onClick={() => onGo(c.path)}>
+            {c.name}
+          </button>
         </span>
       ))}
     </nav>
@@ -161,7 +156,7 @@ interface LibraryBodyProps {
 }
 
 function LibraryBody({ library, filterRef, selectedPath, onOpen, actions }: LibraryBodyProps) {
-  const { roots, folder, files, entries, filter, setFilter, keepFocus, up, bodyRef } = library;
+  const { roots, folder, files, entries, filter, setFilter, keepFocus, up, bodyRef, allFiles, setAllFiles, otherFiles } = library;
   const { data: formats } = useFormats();
   return (
     <div className={s.body} ref={bodyRef}>
@@ -203,6 +198,11 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, actions }: Libr
           draggable
           autoFocus={keepFocus}
         />
+      )}
+      {otherFiles > 0 && (
+        <button type="button" className={s.others} onClick={() => setAllFiles(!allFiles)}>
+          {allFiles ? "Hide the other files" : `Show ${otherFiles === 1 ? "1 other file" : `${otherFiles} other files`}`}
+        </button>
       )}
     </div>
   );

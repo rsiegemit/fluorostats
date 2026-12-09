@@ -169,3 +169,20 @@
 .link:hover {
   color: var(--accent-hover);
 }
+.headName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* PDFs, slides and movies stay out of the list until asked for */
+.others {
+  margin: var(--space-2) var(--space-4) var(--space-4);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.others:hover {
+  color: var(--ink);
+}
