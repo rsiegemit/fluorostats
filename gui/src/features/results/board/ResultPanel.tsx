@@ -17,7 +17,8 @@ import { SamplesTable, samplesCsv } from "./SamplesTable";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
-const angleGroups = (groups: StripGroup[]): AngleGroup[] => groups.map((g) => ({ name: g.name, series: g.series, values: g.points.filter((p) => !p.aux).map((p) => p.value) }));
+const angleGroups = (groups: StripGroup[]): AngleGroup[] =>
+  groups.map((g) => ({ name: g.name, series: g.series, color: g.color, values: g.points.filter((p) => !p.aux).map((p) => p.value) }));
 
 /** Open a sample's stack in Explore. */
 export function useOpenInExplore() {

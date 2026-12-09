@@ -10,6 +10,8 @@ export interface AngleGroup {
   name: string;
   series: number;
   values: number[];
+  /** A colour the user chose (the control's), in place of its series colour. */
+  color?: string;
 }
 
 const R = 84;
@@ -96,7 +98,7 @@ function Rose({ group: g, cx, cy, period, rings, radius }: RoseProps) {
   const top = cy - R - 34;
   return (
     <g>
-      <circle className={s.swatch} cx={cx - 40} cy={top} r={4} style={{ fill: seriesVar(g.series) }} />
+      <circle className={s.swatch} cx={cx - 40} cy={top} r={4} style={{ fill: (g.color ?? seriesVar(g.series)) }} />
       <text className={s.category} x={cx - 32} y={top} dy="0.32em">
         {g.name.length > 14 ? `${g.name.slice(0, 13)}…` : g.name}
         <tspan className={s.n}> n = {g.values.length}</tspan>
@@ -116,7 +118,7 @@ function Rose({ group: g, cx, cy, period, rings, radius }: RoseProps) {
           </g>
         );
       })}
-      {g.bins.map((b) => b.count > 0 && <path key={b.start} className={s.wedge} d={wedge(cx, cy, radius(b.count), b)} style={{ fill: seriesVar(g.series) }} />)}
+      {g.bins.map((b) => b.count > 0 && <path key={b.start} className={s.wedge} d={wedge(cx, cy, radius(b.count), b)} style={{ fill: (g.color ?? seriesVar(g.series)) }} />)}
       {rings.map((t) => (
         <text key={t} className={s.tick} x={cx + radius(t)} y={cy + 12} textAnchor="middle">
           {t}
