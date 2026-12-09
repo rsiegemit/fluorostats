@@ -49,6 +49,13 @@ describe("reducer", () => {
     expect(d.conditions[0]!.blanks).toEqual([]);
   });
 
+  it("gives a condition the colour chosen for it, leaving the others", () => {
+    const d = withTwo();
+    const [a, b] = d.conditions;
+    const next = reducer(d, { type: "setColor", id: a!.id, color: 5 });
+    expect(next.conditions.map((c) => c.color)).toEqual([5, b!.color]);
+  });
+
   it("labels default to condition + stem and follow a rename until edited", () => {
     let d = withTwo();
     const id = d.conditions[0]!.id;

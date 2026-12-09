@@ -52,6 +52,12 @@ export function StoppedPanel({ job }: { job: Job }) {
           <span className={s.advice}>{failureAdvice(job)}</span>
         </Notice>
         <div className={s.actions}>
+          {failed && job.record && (
+            // a run that skipped some files fails, but recorded what it measured
+            <Button variant="primary" size="sm" onClick={() => navigate(`/results?path=${encodeURIComponent(job.output_dir)}`)}>
+              Show the results it wrote
+            </Button>
+          )}
           <Button variant="secondary" size="sm" onClick={() => navigate("/experiment")}>
             Go to Experiment
           </Button>

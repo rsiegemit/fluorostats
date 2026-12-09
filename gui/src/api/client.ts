@@ -4,6 +4,7 @@
 import type {
   Analysis,
   AnalysisId,
+  Command,
   DepthOut,
   FileFormat,
   Histogram,
@@ -17,6 +18,7 @@ import type {
   Roots,
   Run,
   StackMeta,
+  Swatch,
   Table,
   VolumeData,
   Axis,
@@ -132,6 +134,8 @@ export const api = {
   },
 
   analyses: () => get<Analysis[]>("/analyses"),
+  commands: () => get<Command[]>("/commands"),
+  palette: () => get<Swatch[]>("/palette"),
   /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */
   preview: (id: AnalysisId, body: Record<string, unknown>) => post<PreviewOut | DepthOut>(`/preview/${id}`, body),
   overlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/overlay`, { axis, index }),

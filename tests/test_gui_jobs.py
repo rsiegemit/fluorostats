@@ -91,6 +91,7 @@ def test_quant3d_job_and_failures(env):
     bad = c.post("/api/jobs", json={"kind": "quant3d", "input_dir": str(root / "empty")}).json()
     failed = env["client"].app.state.jobs.wait(bad["id"], timeout=120)
     assert failed.status == "failed" and "No volume files" in failed.error
+    assert job.record and not failed.record  # only a run that recorded itself wrote results
     log = c.get(f"/api/jobs/{failed.id}/log").json()["text"]
     assert "-c quant3d" not in log  # the CLI names itself, not the interpreter flag
     assert c.post("/api/jobs", json={"kind": "quant3d"}).status_code == 400
@@ -104,6 +105,18 @@ def test_quant3d_job_and_failures(env):
     )
     assert invalid.status_code == 422
     assert c.get("/api/jobs/nope").status_code == 404
+
+
+def test_a_run_that_skipped_files_failed_but_kept_its_record(env):
+    c, root = env["client"], env["root"]
+    (root / "B" / "broken.tif").write_bytes(b"not a TIFF")
+    params = {"no_overlays": True, "no_plots": True, "no_skeleton": True}
+    r = c.post(
+        "/api/jobs", json={"kind": "quant3d", "input_dir": str(root / "B"), "params": params}
+    )
+    job = c.app.state.jobs.wait(r.json()["id"], timeout=300)
+    assert job.status == "failed" and job.record
+    assert c.get("/api/run", params={"path": job.output_dir}).json()["tool"] == "quant3d"
 
 
 def test_option_args_maps_gui_switches_to_cli_flags():

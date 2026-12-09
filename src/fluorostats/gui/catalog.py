@@ -8,10 +8,11 @@ command line runs. Only the labels and explanations are authored here.
 
 from __future__ import annotations
 
+import click
+
 import inspect
 from typing import Any, Literal
 
-import click
 from pydantic import BaseModel
 
 from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment
@@ -21,24 +22,7 @@ from ..cli import QUANT3D_TESTED
 from ..cli import cli as _cli
 from ..manifest import DEPTH_FIELDS, DEPTH_GROUP_FIELDS, SURFACE_MODES
 from ..report import METRICS_2D
-
-ParamKind = Literal["number", "integer", "choice", "boolean", "text", "channel", "windows"]
-
-
-class Param(BaseModel):
-    name: str
-    label: str
-    help: str
-    kind: ParamKind
-    default: Any = None
-    min: float | None = None
-    max: float | None = None
-    step: float | None = None
-    unit: str | None = None
-    choices: list[str] | None = None
-    choice_labels: dict[str, str] | None = None
-    advanced: bool = False
-    invert: bool = False  # the CLI flag is the opposite of this switch (e.g. --no-overlays)
+from .forms import OPENING_LABELS, SEGMENTATION_TEXT, THRESHOLD_LABELS, Param, Text, click_params
 
 
 class Analysis(BaseModel):
@@ -55,236 +39,117 @@ class Analysis(BaseModel):
     group_fields: list[str] = []  # the keys each manifest group accepts
 
 
-THRESHOLD_LABELS = {
-    "otsu": "Otsu (most stacks)",
-    "li": "Li (fainter structures)",
-    "isodata": "IsoData",
-    "triangle": "Triangle (sparse signal)",
-    "yen": "Yen",
-    "mean": "Mean",
-    "auto": "Choose automatically",
-    "consensus": "Consensus of methods",
-}
-OPENING_LABELS = {
-    "ball": "3D (removes structures thinner than 3 slices)",
-    "disk": "Per slice",
-    "none": "Off",
-}
 CONDITION_LABELS = {
     "parent": "Folder the file is in",
     "grandparent": "Folder above that",
     "filename": "File name",
 }
 
-# label, help, advanced, invert, unit for every CLI option the GUI shows
-_QUANT_TEXT: dict[str, tuple[str, str, bool, bool, str | None]] = {
-    "condition_from": (
-        "Condition comes from",
-        "How samples are grouped into conditions.",
-        False,
-        False,
-        None,
+# The words of every quant command option the GUI shows (`forms.click_params`).
+QUANT_TEXT: dict[str, Text] = {
+    "condition_from": Text(
+        "Condition comes from", "How samples are grouped into conditions.", labels=CONDITION_LABELS
     ),
-    "channel": (
-        "Channel to measure",
-        "Leave empty to use the green or F-actin channel.",
-        False,
-        False,
-        None,
+    **SEGMENTATION_TEXT,
+    "auto_crop": Text(
+        "Crop microscope borders", "Removes black frame borders before measuring.", True
     ),
-    "threshold": ("Signal threshold", "How bright counts as signal.", False, False, None),
-    "threshold_scale": (
-        "Sensitivity",
-        "Multiplies the automatic threshold: below 1 counts fainter voxels as signal.",
-        False,
-        False,
-        None,
+    "no_overlays": Text(
+        "Save overlay images", "Writes a QC image of each segmentation.", True, invert=True
     ),
-    "min_size": (
-        "Ignore specks smaller than",
-        "Objects with fewer voxels are removed as noise.",
-        False,
-        False,
-        "voxels",
+    "no_plots": Text(
+        "Save comparison plots", "Writes condition comparison figures.", True, invert=True
     ),
-    "sigma": ("Smoothing", "Gaussian blur before thresholding, in pixels.", True, False, "px"),
-    "bg_radius": (
-        "Uneven background correction",
-        "Rolling radius in pixels; 0 turns it off. Recommended for confocal.",
-        True,
-        False,
-        "px",
-    ),
-    "opening": ("Speck removal", "Clean-up after thresholding.", True, False, None),
-    "auto_crop": (
-        "Crop microscope borders",
-        "Removes black frame borders before measuring.",
-        True,
-        False,
-        None,
-    ),
-    "no_overlays": (
-        "Save overlay images",
-        "Writes a QC image of each segmentation.",
-        True,
-        True,
-        None,
-    ),
-    "no_plots": ("Save comparison plots", "Writes condition comparison figures.", True, True, None),
-    "no_skeleton": (
+    "no_skeleton": Text(
         "Measure network branches",
         "Skeleton analysis of the segmented network (slower).",
-        False,
-        True,
-        None,
+        invert=True,
     ),
-    "prune": (
-        "Prune short spurs",
-        "Field-standard branch counts, as Fiji AnalyzeSkeleton.",
-        True,
-        False,
-        None,
+    "prune": Text(
+        "Prune short spurs", "Field-standard branch counts, as Fiji AnalyzeSkeleton.", True
     ),
-    "min_branch_length": (
-        "Shortest branch kept",
-        "Spurs shorter than this are pruned.",
-        True,
-        False,
-        "µm",
+    "min_branch_length": Text(
+        "Shortest branch kept", "Spurs shorter than this are pruned.", True, unit="µm"
     ),
-    "count_objects": (
+    "count_objects": Text(
         "Count objects (for example nuclei)",
         "Adds the number of objects, their density and typical diameter, and a table of "
         "every object.",
-        False,
-        False,
-        None,
     ),
-    "split_min_distance_um": (
+    "split_min_distance_um": Text(
         "Split touching objects",
         "About the smallest object radius; 0 keeps touching objects together. Changes the "
         "counts, and counts objects even when that is off.",
         True,
-        False,
-        "µm",
+        unit="µm",
+        range=(0.0, 30.0, 0.5),
     ),
-    "object_shape": (
+    "object_shape": Text(
         "Measure object shape",
         "How elongated, how smooth-edged and which way each object points, and whether "
         "the objects line up. Counts objects.",
-        False,
-        False,
-        None,
     ),
-    "object_spacing": (
+    "object_spacing": Text(
         "Measure object spacing",
         "Distance from each object to its nearest neighbour, and whether objects are "
         "clustered, random or evenly spread. Counts objects.",
-        False,
-        False,
-        None,
     ),
-    "radial_centre": (
+    "radial_centre": Text(
         "Position around a centre",
-        "Whether objects sit near the middle or the edge, and evenly all around: about the "
-        "image centre or the objects' own centre. Counts objects.",
+        "Whether objects sit near the middle or the edge, and evenly all around. Counts objects.",
         True,
-        False,
-        None,
+        labels={"off": "Off", "image": "Field centre", "objects": "Objects' own centre"},
     ),
-    "exclude_border_objects": (
+    "exclude_border_objects": Text(
         "Leave out objects cut by the edge",
         "Objects touching the image edge are not counted or measured. Changes the counts.",
         True,
-        False,
-        None,
     ),
-    "associate_channel": (
+    "associate_channel": Text(
         "Distance to a second channel",
-        "Channel number of a second structure, such as vessels: how far each object sits "
-        "from it. Leave empty to skip. Counts objects.",
+        "A second structure, such as vessels: how far each object sits from it. Counts objects.",
         True,
-        False,
-        None,
+        kind="channel",
     ),
-    "texture": (
+    "texture": Text(
         "Measure network texture",
         "Whether the signal is aligned in one direction, and the typical gap between strands.",
-        False,
-        False,
-        None,
     ),
-    "intensity_morphometry": (
+    "intensity_morphometry": Text(
         "Signal spread without a threshold",
         "How evenly the signal covers the field, and how deep into the stack it reaches.",
-        False,
-        False,
-        None,
     ),
-    "ring": (
+    "ring": Text(
         "Tube cross-sections",
         "Each image is one tube cut across: lumen and wall size, wall thickness and how "
         "round and centred the lumen is.",
-        False,
-        False,
-        None,
+    ),
+    "tile_grid": Text(
+        "Tiles for coverage uniformity",
+        "Rows and columns the field is cut into to judge how evenly it is covered, e.g. 5,5. "
+        "Changes the uniformity measures.",
+        True,
+    ),
+    "tile_reducer": Text(
+        "Coverage per tile",
+        "How each tile's coverage is summarised. Changes the uniformity measures.",
+        True,
+        labels={"mean": "Mean", "median": "Median"},
+    ),
+    "densities": Text(
+        "Densities per mm³",
+        "Network length, junctions and branches per cubic millimetre, comparable across "
+        "zoom levels.",
     ),
 }
-# The slider range of a quant setting whose CLI option has no upper bound.
-_QUANT_RANGES: dict[str, tuple[float, float, float]] = {"split_min_distance_um": (0.0, 30.0, 0.5)}
-
-
-def _option_default(command: click.Command, p: click.Parameter) -> Any:
-    """An option's default as click resolves it (a flag given no default reads as an
-    unset sentinel in newer click, not False)."""
-    return p.get_default(click.Context(command), call=False)
 
 
 def click_defaults(command: str) -> dict[str, Any]:
-    """The default of every option of a CLI command, by parameter name."""
+    """The default of every option of a CLI command, by parameter name, as click
+    resolves it (a flag given no default reads as an unset marker in newer click)."""
     cmd = _cli.commands[command]
-    return {p.name: _option_default(cmd, p) for p in cmd.params if p.name}
-
-
-def _from_click(command: str) -> list[Param]:
-    """The GUI form for a quant command, from its click options."""
-    out = []
-    cmd = _cli.commands[command]
-    for p in cmd.params:
-        if p.name not in _QUANT_TEXT:
-            continue  # input/output folders and --overwrite are set by the GUI itself
-        label, help_, advanced, invert, unit = _QUANT_TEXT[p.name]
-        t, value = p.type, _option_default(cmd, p)
-        common: dict[str, Any] = {
-            "name": p.name,
-            "label": label,
-            "help": help_,
-            "advanced": advanced,
-            "unit": unit,
-        }
-        if p.name == "channel":
-            out.append(Param(kind="channel", default=None, **common))
-        elif isinstance(t, click.Choice):
-            labels = {"threshold": THRESHOLD_LABELS, "opening": OPENING_LABELS}.get(
-                p.name, CONDITION_LABELS
-            )
-            out.append(
-                Param(
-                    kind="choice",
-                    default=value,
-                    choices=list(t.choices),
-                    choice_labels=labels,
-                    **common,
-                )
-            )
-        elif isinstance(t, (click.FloatRange, click.IntRange)):
-            kind: ParamKind = "integer" if isinstance(t, click.IntRange) else "number"
-            lo, hi, step = _QUANT_RANGES.get(p.name, (t.min, t.max, None))
-            out.append(Param(kind=kind, default=value, min=lo, max=hi, step=step, **common))
-        else:
-            default = (not value) if invert else bool(value)
-            out.append(Param(kind="boolean", default=default, invert=invert, **common))
-    return out
+    ctx = click.Context(cmd)
+    return {p.name: p.get_default(ctx, call=False) for p in cmd.params if p.name}
 
 
 # The domains settings the GUI shows: label, help, advanced, unit, min, max, step.
@@ -372,6 +237,60 @@ SURFACE_LABELS = {
 }
 
 
+_DOM = domains_batch.DEFAULTS
+
+
+def _domains_run_params() -> list[Param]:
+    """The domains settings besides the segmentation thresholds: pooling, the large
+    size, smoothing and whether to draw figures."""
+    smooth = inspect.signature(domains.segment_domains).parameters["smooth_sigma_um"].default
+    return [
+        Param(
+            name="large_diameter_um",
+            label="Count as large from",
+            help="Structures at least this wide are also counted as large.",
+            kind="number",
+            default=_DOM["large_diameter_um"],
+            unit="µm",
+            min=5.0,
+            max=500.0,
+            step=5.0,
+            advanced=True,
+        ),
+        Param(
+            name="downsample_xy",
+            label="Pool pixels across",
+            help="Averages this many pixels across before finding structures: faster, "
+            "coarser. 1 keeps every pixel.",
+            kind="integer",
+            default=_DOM["downsample_xy"],
+            min=1,
+            max=8,
+            advanced=True,
+        ),
+        Param(
+            name="smooth_sigma_um",
+            label="Smoothing (depth, height, width)",
+            help="How much the tracer is blurred before structures are found, in µm along "
+            "depth, then across.",
+            kind="numbers",
+            count=3,
+            default=list(smooth),
+            unit="µm",
+            min=0.1,
+            advanced=True,
+        ),
+        Param(
+            name="figures",
+            label="Save figures",
+            help="Writes overlay slices and a 3D render of every stack (slower).",
+            kind="boolean",
+            default=_DOM["figures"],
+            advanced=True,
+        ),
+    ]
+
+
 def _domains_analysis() -> Analysis:
     return Analysis(
         id="domains",
@@ -397,6 +316,7 @@ def _domains_analysis() -> Analysis:
                 choice_labels=SURFACE_LABELS,
             ),
             *_domain_params(),
+            *_domains_run_params(),
         ],
         uses_blank=True,
         previewable=True,
@@ -411,6 +331,51 @@ _DEPTH = depth_batch.DEFAULTS
 # the driver's one, so near-surface and whole-depth uptake both show. A GUI choice,
 # not the driver's default; the live preview's default too.
 GUI_AUC_WINDOWS: list[list[float] | str] = [[0, 100], [0, 200], "full"]
+
+
+def _depth_run_params() -> list[Param]:
+    """The depth settings besides how the profile is read: the curve fit, the label
+    on figures and the requested parametric tests."""
+    return [
+        Param(
+            name="signal_label",
+            label="Dye name on figures",
+            help="Names the signal on figure axes and titles, e.g. FITC-dextran.",
+            kind="text",
+            default=_DEPTH["signal_label"],
+            advanced=True,
+        ),
+        Param(
+            name="fit_offset",
+            label="Fit a background floor",
+            help="Fits the decay with a constant floor it levels off at (needs 3 or more "
+            "depths). Changes λ.",
+            kind="boolean",
+            default=_DEPTH["fit_offset"],
+            advanced=True,
+        ),
+        Param(
+            name="fit_r2_threshold",
+            label="Accept a fit from R²",
+            help="λ is reported as reliable only when the fit explains at least this share "
+            "of the profile.",
+            kind="number",
+            default=_DEPTH["fit_r2_threshold"],
+            min=0.0,
+            max=1.0,
+            step=0.01,
+            advanced=True,
+        ),
+        Param(
+            name="parametric",
+            label="Also run Welch t-tests (parametric)",
+            help="Adds Welch t-tests to the log beside the Mann-Whitney tests. These assume "
+            "normally distributed values; the Mann-Whitney tests stay the reported ones.",
+            kind="boolean",
+            default=_DEPTH["parametric"],
+            advanced=True,
+        ),
+    ]
 
 
 def _depth_analysis() -> Analysis:
@@ -465,6 +430,7 @@ def _depth_analysis() -> Analysis:
                 choices=list(depth.REDUCERS),
                 advanced=True,
             ),
+            *_depth_run_params(),
         ],
         uses_blank=True,
         previewable=True,
@@ -559,6 +525,7 @@ def _viability_analysis() -> Analysis:
                 advanced=True,
             ),
         ],
+        previewable=True,
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
         manifest_fields=list(viability_batch.FIELDS),
         group_fields=list(viability_batch.GROUP_FIELDS),
@@ -577,7 +544,7 @@ def catalog() -> list[Analysis]:
             summary="Volume fraction, connectivity, network branches and how evenly the signal fills each stack, for every stack in a folder.",
             input="folder",
             needs="A folder of stacks, one sub-folder per condition.",
-            params=_from_click("quant3d"),
+            params=click_params(_cli.commands["quant3d"], QUANT_TEXT),
             previewable=True,
             tested_metrics=list(QUANT3D_TESTED),
         ),
@@ -587,7 +554,8 @@ def catalog() -> list[Analysis]:
             summary="Area fraction, clusters and coverage uniformity for every 2D image in a folder.",
             input="folder",
             needs="A folder of images, one sub-folder per condition.",
-            params=_from_click("quant2d"),
+            params=click_params(_cli.commands["quant2d"], QUANT_TEXT),
+            previewable=True,
             tested_metrics=list(METRICS_2D),
         ),
     ]

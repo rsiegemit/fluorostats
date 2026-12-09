@@ -3,7 +3,7 @@ import type { AnalysisId, DepthOut, PreviewOut, StackMeta } from "@/api/types";
 import { fmtNumber } from "@/lib/format";
 import { DepthChart } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
-import { aucRows, domainStats, lambdaText, quant3dView, surfaceRows, toStructures } from "./labels";
+import { aucRows, domainStats, lambdaText, measuredRows, quant3dView, surfaceRows, toStructures } from "./labels";
 import { StatList } from "./StatList";
 import { StructureTable } from "./StructureTable";
 import { isProfile, type PreviewResult } from "./usePreview";
@@ -51,6 +51,30 @@ function Quant3DResults({ out }: { out: PreviewOut }) {
         </div>
       )}
       {v.channel && <p className={s.note}>Measured on channel {v.channel}.</p>}
+    </>
+  );
+}
+
+function Quant2DResults({ out }: { out: PreviewOut }) {
+  const channel = out.summary.channel_used;
+  return (
+    <>
+      <StatList rows={measuredRows(out.summary, "quant2d")} label="Coverage" />
+      {typeof channel === "string" && <p className={s.note}>Measured on channel {channel}.</p>}
+    </>
+  );
+}
+
+function ViabilityResults({ out }: { out: PreviewOut }) {
+  const { live_channel_name: live, dead_channel_name: dead } = out.summary;
+  return (
+    <>
+      <StatList rows={measuredRows(out.summary, "viability")} label="Live and dead" />
+      {typeof live === "string" && typeof dead === "string" && (
+        <p className={s.note}>
+          Live channel {live}, dead channel {dead}. Coverage is measured on the maximum projection, as the run does.
+        </p>
+      )}
     </>
   );
 }
@@ -115,4 +139,4 @@ function DepthResults({ out }: { out: DepthOut }) {
 }
 
 /** How each analysis shows what its preview found. */
-const FOUND_VIEWS: Partial<Record<AnalysisId, FoundView>> = { domains: DomainsResults, quant3d: Quant3DResults };
+const FOUND_VIEWS: Partial<Record<AnalysisId, FoundView>> = { domains: DomainsResults, quant3d: Quant3DResults, quant2d: Quant2DResults, viability: ViabilityResults };

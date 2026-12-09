@@ -6,6 +6,7 @@ import { useTable } from "@/api/hooks";
 import type { RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { fmtBytes } from "@/lib/format";
+import { TableActions } from "@/features/commands/TableActions";
 import { formatCell, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import s from "./TablesTab.module.css";
 
@@ -103,6 +104,7 @@ function TableToolbar({ file, data, columns, hidden, onHide }: ToolbarProps) {
           </span>
         )}
       </div>
+      {data && <TableActions path={file.path} />}
       {data && <ColumnPicker columns={columns} hidden={hidden} onChange={onHide} />}
       <a className={s.download} href={api.rawUrl(file.path, true)} download={file.name}>
         <Download size={14} strokeWidth={1.75} aria-hidden="true" />

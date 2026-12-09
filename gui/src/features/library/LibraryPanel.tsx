@@ -1,17 +1,21 @@
-import { useRef, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate, type NavigateFunction } from "react-router-dom";
-import { ChartColumn, CornerLeftUp, FlaskConical, FolderOpen, HardDrive, Search, X } from "lucide-react";
+import { Calculator, ChartColumn, CornerLeftUp, FlaskConical, FolderOpen, HardDrive, Search, X } from "lucide-react";
 import { useFormats } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { EmptyState, IconButton, Notice, Select, Skeleton } from "@/components";
 import { useApp } from "@/app/store";
 import { basename } from "@/lib/format";
+import { TableDialog } from "@/features/commands/TableActions";
 import { FileList } from "./FileList";
 import { formatsText, isStack, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
 
-/** The row buttons: a folder becomes an experiment, results and experiments open. */
+/** A results table (CSV): statistics, sample-size planning and figures run on it. */
+const isTable = (e: Entry) => e.kind !== "folder" && e.name.toLowerCase().endsWith(".csv");
+
+/** The row buttons: a folder becomes an experiment, results and experiments open, a table offers its commands. */
 function entryActions(e: Entry, navigate: NavigateFunction, open: (e: Entry) => void) {
   if (e.kind === "folder")
     return (
@@ -29,6 +33,8 @@ function entryActions(e: Entry, navigate: NavigateFunction, open: (e: Entry) => 
     return <IconButton size="sm" label="Open results" icon={<ChartColumn size={14} strokeWidth={1.75} />} onClick={(ev) => (ev.stopPropagation(), open(e))} />;
   if (e.kind === "manifest")
     return <IconButton size="sm" label="Open experiment" icon={<FlaskConical size={14} strokeWidth={1.75} />} onClick={(ev) => (ev.stopPropagation(), open(e))} />;
+  if (isTable(e))
+    return <IconButton size="sm" label="Compare groups, plan sample size or make a figure" icon={<Calculator size={14} strokeWidth={1.75} />} onClick={(ev) => (ev.stopPropagation(), open(e))} />;
   return null;
 }
 
@@ -42,12 +48,14 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
   const navigate = useNavigate();
   const stackPath = useApp((st) => st.stackPath);
   const openStack = useApp((st) => st.openStack);
+  const [table, setTable] = useState<string | null>(null);
 
   const open = (e: Entry) => {
     if (e.kind === "folder") go(e.path);
     else if (isStack(e)) openStack(e.path);
     else if (e.kind === "run") navigate(`/results?path=${encodeURIComponent(e.path)}`);
     else if (e.kind === "manifest") navigate(`/experiment?manifest=${encodeURIComponent(e.path)}`);
+    else if (isTable(e)) setTable(e.path);
   };
 
   return (
@@ -56,6 +64,7 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
       {crumbs.length > 1 && <LibraryCrumbs crumbs={crumbs} onGo={go} />}
       <FilterBox filter={filter} onFilter={setFilter} inputRef={filterRef} />
       <LibraryBody library={library} filterRef={filterRef} selectedPath={stackPath} onOpen={open} actions={(e) => entryActions(e, navigate, open)} />
+      {table && <TableDialog path={table} onClose={() => setTable(null)} />}
       {missing && (
         <div className={s.pad}>
           <Notice tone="warn" title="Some files need a reader">

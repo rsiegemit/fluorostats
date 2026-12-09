@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
 import { api, ApiError } from "@/api/client";
 import { keys, useRun } from "@/api/hooks";
-import type { AnalysisId, Job, Run } from "@/api/types";
+import type { AnalysisId, CommandId, Job, Run } from "@/api/types";
 import { Badge, Button, EmptyState, IconButton, Notice, Skeleton, Tabs } from "@/components";
 import { durationText, fmtWhen, isActive, statusLabel, statusTone, upsertJob } from "@/features/jobs/jobModel";
 import { useKindLabel } from "@/lib/kindLabel";
@@ -20,6 +20,8 @@ import { sampleNames } from "./figures";
 import { RecordTab } from "./RecordTab";
 import { FailuresNotice } from "./FailuresNotice";
 import { isAnalysisId } from "@/lib/analyses";
+import { isCommandId } from "@/features/commands/commandModel";
+import { CommandSummary } from "./CommandSummary";
 import s from "./RunView.module.css";
 
 type Tab = "summary" | "tables" | "figures" | "record";
@@ -67,7 +69,7 @@ export function RunView({ job, path }: { job: Job | null; path: string }) {
             )}
           </div>
         ) : run.data ? (
-          <Finished run={run.data} tool={isAnalysisId(tool) ? tool : null} />
+          <Finished run={run.data} tool={isAnalysisId(tool) ? tool : null} command={isCommandId(tool) ? tool : null} />
         ) : null}
       </div>
     </div>
@@ -192,7 +194,7 @@ function useResultTab(): [Tab, (t: Tab) => void] {
   return [tab, setTab];
 }
 
-function Finished({ run, tool }: { run: Run; tool: AnalysisId | null }) {
+function Finished({ run, tool, command }: { run: Run; tool: AnalysisId | null; command: CommandId | null }) {
   const [tab, setTab] = useResultTab();
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
@@ -217,7 +219,7 @@ function Finished({ run, tool }: { run: Run; tool: AnalysisId | null }) {
         ]}
       />
       <div className={s.tabBody} role="tabpanel" aria-label={tab}>
-        {tab === "summary" && <SummaryTab run={run} tool={tool} onShowTables={() => setTab("tables")} />}
+        {tab === "summary" && (command ? <CommandSummary run={run} tool={command} /> : <SummaryTab run={run} tool={tool} onShowTables={() => setTab("tables")} />)}
         {tab === "tables" && <TablesTab files={tables} />}
         {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
         {tab === "record" && <RecordTab run={run} />}

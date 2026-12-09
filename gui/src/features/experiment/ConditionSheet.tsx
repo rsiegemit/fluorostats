@@ -15,7 +15,9 @@ export function jumpToCondition(id: string) {
 
 /** The conditions, each with its blank and stacks, under the notes about how they were filled. */
 export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestKind: ManifestKind }) {
-  const { draft, dispatch, mapped, blanksUsed, startFolder } = ex;
+  const { draft, dispatch, mapped, blanksUsed, startFolder, analysis } = ex;
+  // the colour is written to the manifest only where the driver takes a group colour
+  const colorable = !!analysis?.group_fields.includes("color");
   return (
     <>
       <SheetNotices ex={ex} manifestKind={manifestKind} />
@@ -29,6 +31,7 @@ export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestK
             problems={mapped.filter((p) => p.conditionIds.includes(c.id))}
             usesBlanks={blanksUsed}
             usesExtras={usesExtras(manifestKind)}
+            colorable={colorable}
             startFolder={startFolder}
           />
         </div>

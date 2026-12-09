@@ -56,6 +56,17 @@ export function presetDirection(preset: ViewPreset): Vec3 {
   return [d[0] / n, d[1] / n, d[2] / n];
 }
 
+/** The camera of a 3D render (`fluorostats render --elev --azim`, degrees) looking
+    from ``dir`` (box centre towards the camera, world space). The render's axes are
+    image x, image y and slice number, so world y (image −y) and z (towards the first
+    slice) flip: the same angles, seen from the render's side of the stack. */
+export function renderCamera(dir: Vec3): { elev: number; azim: number } {
+  const n = Math.hypot(...dir) || 1;
+  const [x, y, z] = [dir[0] / n, -dir[1] / n, -dir[2] / n];
+  const deg = (r: number) => Math.round((r * 180) / Math.PI) + 0; // + 0: no −0
+  return { elev: deg(Math.asin(Math.max(-1, Math.min(1, z)))), azim: deg(Math.atan2(y, x)) };
+}
+
 /** Texture-depth range [w0, w1] for an inclusive slice range on an ``nz``-slice grid. */
 export function clipRange(first: number, last: number, nz: number): [number, number] {
   if (nz <= 0) return [0, 1];
