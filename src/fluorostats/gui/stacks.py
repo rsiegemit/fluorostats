@@ -223,9 +223,17 @@ def get_plane(request: Request, path: str, channel: int = 0, axis: Axis = "z", i
 
 
 @router.get("/mip")
-def get_mip(request: Request, path: str, channel: int = 0, axis: Axis = "z"):
+def get_mip(
+    request: Request, path: str, channel: int = 0, axis: Axis = "z", max_dim: int | None = None
+):
+    """The channel's maximum projection along ``axis``; with ``max_dim`` (a thumbnail),
+    strided so neither side exceeds it."""
     st = request_stack(request, path)
-    return png(st.channel8(_channel(st, channel)).max(axis="zyx".index(axis)))
+    mip = st.channel8(_channel(st, channel)).max(axis="zyx".index(axis))
+    if max_dim is not None:
+        step = max(1, -(-max(mip.shape) // max(8, max_dim)))
+        mip = mip[::step, ::step]
+    return png(mip)
 
 
 @router.get("/volume")

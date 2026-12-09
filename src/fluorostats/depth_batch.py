@@ -45,6 +45,7 @@ Manifest schema (all fields except groups/stacks are optional)::
           "name": "Control",
           "color": "#3F6AB3",              # optional; else fluorostats palette
           "background": "/path/blank.oib",  # optional no-fluo control
+          "control": true,                  # optional; the reference condition (recorded only)
           "stacks": [
             {"label": "Control 1", "path": "/path/a.oib"},
             {"label": "Control 2", "path": "/path/b.oib"},

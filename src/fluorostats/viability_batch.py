@@ -54,7 +54,8 @@ Manifest schema (all fields except groups/stacks optional)::
                                   # is measured (CHANGES RESULTS); null = off
       "output_dir": "viability_out",
       "groups": [
-        {"name": "Day 1", "stacks": [{"label": "Day1 #1", "path": "/abs/f.oib"}, ...]},
+        {"name": "Day 1", "control": true,  # optional; the reference condition (recorded only)
+         "stacks": [{"label": "Day1 #1", "path": "/abs/f.oib"}, ...]},
         {"name": "Day 5", "stacks": [...]}
       ]
     }
@@ -157,7 +158,7 @@ FIELDS = (
     "title", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
     "attenuation_correction", "output_dir", "groups",
 )  # fmt: skip
-GROUP_FIELDS = ("name", "stacks")
+GROUP_FIELDS = ("name", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 _SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
 # The metrics of the two-group contrast (console and contrasts.csv).

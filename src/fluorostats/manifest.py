@@ -149,8 +149,10 @@ def check_groups(
 ) -> list[str]:
     """Problems with a manifest's groups: each an object, names (non-empty strings,
     unique), stacks (a non-empty list of objects; labels unique within the group,
-    paths present), background paths, and (when given) each stack's role and
-    unknown group / stack fields. Empty when all is well. Paths are checked as given
+    paths present), background paths, the optional ``control`` flag (true or false,
+    on at most one group: the reference condition, recorded for whoever reads the
+    run), and (when given) each stack's role and unknown group / stack fields.
+    Empty when all is well. Paths are checked as given
     (relative ones against the working directory); the batch loaders resolve a
     manifest file's paths first (`resolve_paths`)."""
     objects = [grp for grp in groups if isinstance(grp, dict)]
@@ -158,11 +160,25 @@ def check_groups(
         f"group name {name!r} is used by more than one group; names must be unique"
         for name in _repeated([grp.get("name") for grp in objects])
     ]
+    problems += _control_problems(objects)
     for gi, grp in enumerate(groups):
         if not isinstance(grp, dict):
             problems.append(f"group {gi} must be an object with 'name' and 'stacks', got {grp!r}")
             continue
         problems += _group_problems(gi, grp, roles, group_keys, stack_keys)
+    return problems
+
+
+def _control_problems(groups: list[dict]) -> list[str]:
+    """Problems with the groups' ``control`` flags: each true or false, at most one true."""
+    problems = [
+        f"group {grp.get('name')!r}: control must be true or false, got {grp['control']!r}"
+        for grp in groups
+        if "control" in grp and not isinstance(grp["control"], bool)
+    ]
+    controls = [grp.get("name") for grp in groups if grp.get("control") is True]
+    if len(controls) > 1:
+        problems.append(f"only one group can be the control, got {controls!r}")
     return problems
 
 
@@ -249,7 +265,7 @@ DEPTH_FIELDS = (
     "groups",
 )
 SURFACE_MODES = ("first_slice", "detect")
-DEPTH_GROUP_FIELDS = ("name", "color", "background", "stacks")
+DEPTH_GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
 _DEPTH_STACK_FIELDS = ("label", "path", "role")
 
 

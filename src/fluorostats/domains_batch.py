@@ -32,6 +32,7 @@ Manifest schema (all fields except groups/stacks optional)::
       "output_dir": "domains_out",
       "groups": [
         {"name": "Control", "background": "/abs/blank.oib",
+         "control": true,           # optional; the reference condition (recorded only)
          "stacks": [{"label": "Control 1", "path": "/abs/a.oib"},
                     {"label": "Control 1b", "path": "/abs/b.oib", "role": "aux"}]}
       ]
@@ -91,7 +92,7 @@ FIELDS = (
     "title", "channel", "surface", "downsample_xy", "params", "large_diameter_um",
     "figures", "output_dir", "groups",
 )  # fmt: skip
-GROUP_FIELDS = ("name", "color", "background", "stacks")
+GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 _ROLES = ("primary", "aux")
 _NUMBER_PARAMS = (
