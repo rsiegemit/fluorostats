@@ -50,6 +50,12 @@ test("Find rounded structures previews on b1: 2 structures, their share of the g
   await expect(methods).toContainText("channel 0)");
   await expect(methods).toContainText("enrichment threshold 1.5×");
   await expect(panel.getByRole("button", { name: "Copy methods" })).toBeVisible();
+
+  // The foot with Run the experiment stays above the structure table's sticky header as it scrolls under it.
+  const foot = panel.getByRole("button", { name: "Run the experiment" }).locator("xpath=..");
+  const header = panel.getByRole("columnheader").first();
+  const [footZ, headerZ] = [Number(await foot.evaluate((el) => getComputedStyle(el).zIndex)), Number(await header.evaluate((el) => getComputedStyle(el).zIndex))];
+  expect(footZ).toBeGreaterThan(headerZ);
 });
 
 test("changing Brighter than surroundings by re-runs the preview with the new value", async ({ page }) => {

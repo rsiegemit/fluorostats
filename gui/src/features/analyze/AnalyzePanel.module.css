@@ -189,6 +189,8 @@
 .foot {
   position: sticky;
   bottom: 0;
+  /* above the results' sticky table headers and chart tips scrolling under it */
+  z-index: 4;
   margin-top: auto;
   display: flex;
   align-items: center;
