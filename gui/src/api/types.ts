@@ -148,6 +148,8 @@ export interface Analysis {
   group_fields: string[];
   /** The settings its live preview takes (the preview request model's fields). */
   preview_fields?: string[];
+  /** The tables a run writes, by what each holds ("per_sample", "comparisons", …), as its driver names them. */
+  outputs: Record<string, string>;
 }
 
 export type Scalar = number | string | boolean | null;

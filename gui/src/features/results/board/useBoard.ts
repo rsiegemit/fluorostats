@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useTable } from "@/api/hooks";
+import { useAnalyses, useTable } from "@/api/hooks";
+import { summarySpec } from "@/lib/analyses";
 import type { AnalysisId, Run, Table } from "@/api/types";
-import { chartableMetrics, contrastLabel, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, summarySpec, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
+import { chartableMetrics, contrastLabel, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
-import { testCount, testsOf } from "./words";
+import { familyOf, testsOf, type TestFamily } from "./words";
 
 /** A tool opened in place on one result's panel. */
 export type PanelTool = "compare" | "plan";
@@ -29,11 +30,10 @@ export interface Board {
   shown: MetricSpec[];
   toggle: (column: string, on: boolean) => void;
   resetMeasures: () => void;
-  /** Every test of the run; `nTests` of them ran. */
+  /** Every test of the run. */
   tests: Contrast[];
-  nTests: number;
-  /** How the run corrected its tests, as its comparisons table says ("" when it does not). */
-  correction: string;
+  /** The tests a measure's q values were corrected across (its correction family). */
+  familyOf: (column: string) => TestFamily;
   /** The names of the measures the run tested, for a panel that has no test. */
   testedNames: string[];
   testsOf: (column: string) => Contrast[];
@@ -53,11 +53,13 @@ export type BoardState = { status: "none" } | { status: "loading" } | { status: 
 
 /** The board of a finished analysis run: loads its per-sample table and tests. */
 export function useBoard(run: Run, tool: AnalysisId | null): BoardState {
-  const spec = tool ? summarySpec(tool) : null;
+  const catalog = useAnalyses();
+  const spec = tool ? summarySpec(tool, catalog.data) : null;
   const perSample = spec ? fileNamed(run.files, spec.perSample) : null;
   const contrastsFile = spec ? fileNamed(run.files, spec.comparisons) : null;
   const table = useTable(perSample?.path ?? null);
   const contrasts = useTable(contrastsFile?.path ?? null);
+  if (tool && catalog.isPending) return { status: "loading" };
   if (!tool || !spec || !perSample) return { status: "none" };
   if (table.isPending || (contrastsFile && contrasts.isPending)) return { status: "loading" };
   if (table.isError) return { status: "error", message: table.error.message, file: spec.perSample };
@@ -92,8 +94,7 @@ export function useBoardState(args: BoardTables): Board {
     shown,
     toggle,
     resetMeasures: () => choose(null),
-    nTests: testCount(tests),
-    correction: tests.find((t) => t.correction)?.correction ?? "",
+    familyOf: (column) => familyOf(tests, column),
     testedNames: [...new Set(tests.filter((t) => t.p !== null).map((t) => contrastLabel(t, all)))],
     testsOf: (column) => testsOf(tests, column),
     groupsOf,

@@ -19,7 +19,7 @@ export function useCopy() {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setState("idle"), COPIED_MS);
   }, []);
-  /** The button's words: `idle` until pressed, then what happened, for a moment. */
+  /** The copy button's words: `idle` until a copy, then "Copied" or "Could not copy" for a moment. */
   const label = (idle: string) => (state === "copied" ? "Copied" : state === "failed" ? "Could not copy" : idle);
   return { copy, copied: state === "copied", failed: state === "failed", label };
 }

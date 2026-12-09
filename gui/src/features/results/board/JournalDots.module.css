@@ -174,7 +174,8 @@
   --c-5: var(--fig-c-5);
   --c-6: var(--fig-c-6);
   background: var(--fig-paper);
-  font-family: Helvetica, Arial, sans-serif;
+  /* --fig-font: the exported figure's typeface (tokens.css), this fallback until it is defined */
+  font-family: var(--fig-font, Helvetica, Arial, sans-serif);
 }
 .figure .tick,
 .figure .count,
@@ -188,8 +189,9 @@
   font-size: 1.08em;
 }
 .figure .dot {
-  stroke: var(--fig-paper);
-  stroke-width: 0.8;
+  /* a hairline of ink: the light palette colours (orange, yellow) keep an edge on white paper */
+  stroke: var(--fig-ink);
+  stroke-width: 0.5;
 }
 .figure .bracket path {
   stroke-width: 1;

@@ -163,15 +163,16 @@ _STACK_FIELDS = ("label", "path", "role")
 SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
 # The metrics of the two-group contrast (console and contrasts.csv).
 CONTRAST_METRICS = ("live_cov_frac", "live_density_permm2", "viability_area")
+# Every table a run writes, by what it holds (the GUI reads them by role).
+OUTPUT_FILES = {
+    "per_sample": "viability_per_stack.csv",
+    "group_summary": "viability_group_summary.csv",
+    "comparisons": "contrasts.csv",
+    "stack_depth_profiles": "viability_depth_per_stack.csv",
+    "depth_profiles": "viability_depth_group.csv",
+}
 # Every file a run writes; an earlier run's copies are removed when a run starts.
-_OUTPUTS = (
-    "viability_per_stack.csv",
-    "viability_group_summary.csv",
-    "contrasts.csv",
-    "viability_depth_per_stack.csv",
-    "viability_depth_group.csv",
-    "run_config.json",
-)
+_OUTPUTS = (*OUTPUT_FILES.values(), report.RUN_RECORD)
 # The per-depth columns of `viability.viability_depth_profile` (depth_profile tables).
 DEPTH_COLUMNS = ("live_by_z", "dead_by_z", "viability_by_z")
 # The key of `analyse_stack`'s result holding the per-depth profile (depth_profile).

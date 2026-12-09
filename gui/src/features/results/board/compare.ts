@@ -4,7 +4,7 @@
 
 import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
 import { eachText, notTestedText, whyUntested } from "./findings";
-import { above, deltaOf, deltaText, higherOf, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
+import { above, deltaOf, deltaText, higherOf, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText, type TestFamily } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
 
@@ -46,13 +46,13 @@ function deltaLabel(t: Contrast): string {
   return `${deltaOf(t)}: ${deltaWords(t.delta, t.a, t.b)}`;
 }
 
-/** The three facts: the means, Cliff's δ and q (with p before correction). */
-export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[], nTests: number): Fact[] {
+/** The three facts: the means, Cliff's δ and q (with p before correcting across the measure's `family`). */
+export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[], family: TestFamily): Fact[] {
   const t = pairTest(tests, a.name, b.name);
   const facts: Fact[] = [{ value: valueText(a.mean, metric), label: `mean in ${a.name}, against ${valueText(b.mean, metric)} in ${b.name}` }];
   if (!t) return facts;
   facts.push({ value: deltaText(t.delta), label: deltaLabel(t) });
-  const before = nTests > 1 ? `before correcting for the ${nTests} tests in this run` : "from a single test";
+  const before = family.n > 1 ? `before correcting for the ${family.n} tests ${family.ofRun ? "in this run" : "corrected with it"}` : "from a single test";
   facts.push({ value: qText(t.q), label: t.p === null ? `not tested${t.reason ? `: ${t.reason}` : ""}` : `${qText(t.p, "p")} ${before}` });
   return facts;
 }

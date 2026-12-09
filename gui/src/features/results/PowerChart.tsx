@@ -8,9 +8,10 @@ import { shapePath } from "./ScatterChart";
 import type { PowerSeries } from "./commandModel";
 import { dashFor } from "./summaryModel";
 import s from "./charts.module.css";
+import { frame } from "./chartMargins";
 
 const H = 240;
-const M = { top: 12, right: 16, bottom: 40, left: 52 };
+const M = frame(52);
 const TITLE = "Chance of detecting the pilot's difference";
 
 /** A power curve's name: the measure in words, and the pair when several pairs were planned. */

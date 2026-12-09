@@ -81,13 +81,15 @@ function SheetContent({ ex }: { ex: Experiment }) {
   const { manifestKind, analysis, loading, showSheet } = ex;
   // the stack open in Explore names its dataset, so its Fill is offered however Experiment was reached
   const openStack = useApp((st) => st.stackPath);
+  const conditionParam = ex.params.find((p) => p.name === "condition_from");
   if (!manifestKind && analysis)
     return (
       <FolderInput
         folder={ex.effectiveInput}
         onFolder={ex.setInputDir}
-        conditionParam={ex.params.find((p) => p.name === "condition_from")}
-        conditionFrom={String(ex.settings.condition_from ?? ex.params.find((p) => p.name === "condition_from")?.default ?? "")}
+        conditionParam={conditionParam}
+        // the setting, else the command's own default as the catalog serves it
+        conditionFrom={String(ex.settings.condition_from ?? conditionParam?.default ?? "")}
         onConditionFrom={(v) => ex.setSetting("condition_from", v)}
       />
     );

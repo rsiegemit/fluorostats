@@ -1,12 +1,13 @@
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
 import { Notice } from "@/components";
-import { fileNamed, parseFailures, summarySpec } from "./summaryModel";
+import { fileNamed, parseFailures } from "./summaryModel";
+import { useSummarySpec } from "./hooks";
 import x from "./extras.module.css";
 
 /** A run that skipped files says so above every view, naming each file and why (failures.csv). */
 export function FailuresNotice({ run, tool, className }: { run: Run; tool: AnalysisId | null; className?: string }) {
-  const name = tool ? summarySpec(tool).failures : undefined;
+  const name = useSummarySpec(tool)?.failures;
   const file = name ? fileNamed(run.files, name) : null;
   const table = useTable(file?.path ?? null);
   if (!file) return null;

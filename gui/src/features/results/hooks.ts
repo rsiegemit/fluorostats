@@ -1,4 +1,13 @@
 import { useCallback, useRef, useState, type RefCallback } from "react";
+import { useAnalyses } from "@/api/hooks";
+import type { AnalysisId } from "@/api/types";
+import { summarySpec, type SummarySpec } from "@/lib/analyses";
+
+/** An analysis's Summary, its file names as the catalog serves them (null until the catalog is read, or for no analysis). */
+export function useSummarySpec(tool: AnalysisId | null): SummarySpec | null {
+  const { data: catalog } = useAnalyses();
+  return tool ? summarySpec(tool, catalog) : null;
+}
 
 /** The content width of an element, kept current as it resizes (charts). */
 export function useWidth<T extends HTMLElement>(): [RefCallback<T>, number] {

@@ -117,15 +117,18 @@ function RunPane({ jobId, job, path, loading, rail, browsing, onOpenFolder }: Ru
   if (loading) return null;
   return (
     <div className={v.view}>
-      <aside className={v.index} aria-label="Runs">
+      <div className={v.index} role="group" aria-label="Runs">
         {rail}
-      </aside>
+      </div>
       <div className={v.main}>
         {jobId ? (
-          <p className={v.oneLine}>This run is no longer listed. Open its folder again from All runs.</p>
+          <>
+            <h1 className="visually-hidden">Results</h1>
+            <p className={v.oneLine}>This run is no longer listed. Open its folder again from All runs.</p>
+          </>
         ) : (
           <div className={v.nothing}>
-            <h2 className={v.nothingTitle}>No runs yet</h2>
+            <h1 className={v.nothingTitle}>No runs yet</h1>
             <p>Run an experiment, or open a results folder from an earlier run.</p>
             <div className={v.nothingActions}>
               <Button onClick={() => navigate("/experiment")}>Go to Experiment</Button>

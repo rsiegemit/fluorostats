@@ -17,9 +17,10 @@ import {
   profileSeries,
   smallestN,
   stripGroups,
-  summarySpec,
   tickDecimals,
 } from "./summaryModel";
+import { summarySpec } from "@/lib/analyses";
+import { TEST_CATALOG } from "@/lib/testCatalog";
 
 const perStack: Table = {
   columns: ["group", "stack", "role", "density_per_mm3"],
@@ -35,8 +36,8 @@ const perStack: Table = {
 
 describe("summary specs", () => {
   it("reads each analysis's table from the registry", () => {
-    expect(summarySpec("quant3d").groupColumn).toBe("condition");
-    expect(summarySpec("depth").profiles).toBe("group_depth_summary.csv");
+    expect(summarySpec("quant3d", TEST_CATALOG)!.groupColumn).toBe("condition");
+    expect(summarySpec("depth", TEST_CATALOG)!.profiles).toBe("group_depth_summary.csv");
   });
 
   it("keeps only metrics present in the table", () => {
@@ -60,8 +61,8 @@ describe("summary specs", () => {
   });
 
   it("reads quant runs' tests from plots/pvalues.csv and their skipped files from failures.csv", () => {
-    expect(summarySpec("quant2d")).toMatchObject({ comparisons: "plots/pvalues.csv", failures: "failures.csv" });
-    expect(summarySpec("domains").comparisons).toBe("contrasts.csv");
+    expect(summarySpec("quant2d", TEST_CATALOG)!).toMatchObject({ comparisons: "plots/pvalues.csv", failures: "failures.csv" });
+    expect(summarySpec("domains", TEST_CATALOG)!.comparisons).toBe("contrasts.csv");
   });
 });
 
@@ -86,7 +87,7 @@ describe("chartable metrics", () => {
 });
 
 describe("stripGroups", () => {
-  const spec = summarySpec("domains");
+  const spec = summarySpec("domains", TEST_CATALOG)!;
 
   it("groups samples by condition, in manifest order when given", () => {
     const groups = stripGroups(perStack, spec, "density_per_mm3", ["ALMA", "GelMA"]);
@@ -117,14 +118,14 @@ describe("stripGroups", () => {
       ],
       truncated: false,
     };
-    const [alma, gel] = stripGroups(auc, summarySpec("depth"), "lambda_um");
+    const [alma, gel] = stripGroups(auc, summarySpec("depth", TEST_CATALOG)!, "lambda_um");
     // n_lambda_ok and lambda_mean_um of the run's group summary: 1 and 124; 2 and 137
     expect(alma).toMatchObject({ n: 1, mean: 124, missing: 2, nPrimary: 3 });
     expect(alma!.points.map((p) => p.value)).toEqual([124]);
     expect(gel).toMatchObject({ n: 2, mean: 137, missing: 0 });
     // without the validity column (an older run), every value counts
     const old = { ...auc, columns: auc.columns.slice(0, 4), rows: auc.rows.map((r) => r.slice(0, 4)) };
-    expect(stripGroups(old, summarySpec("depth"), "lambda_um")[0]).toMatchObject({ n: 2 });
+    expect(stripGroups(old, summarySpec("depth", TEST_CATALOG)!, "lambda_um")[0]).toMatchObject({ n: 2 });
   });
 
   it("returns nothing for a missing column", () => {

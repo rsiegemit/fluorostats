@@ -1,12 +1,22 @@
 import type { AnalysisId } from "@/api/types";
-import { ANALYSES, isAnalysisId, methodsParagraph, tableTool } from "./analyses";
+import { ANALYSES, isAnalysisId, methodsParagraph, summarySpec, tableTool } from "./analyses";
+import { TEST_CATALOG } from "./testCatalog";
 
 describe("the analysis a side run's table came from", () => {
   it("is read from the table the run recorded, so its measures keep that analysis's names", () => {
-    expect(tableTool({ tool: "stats", files_read: { table: "/r/Dextran/domains_per_stack.csv" } })).toBe("domains");
-    expect(tableTool({ tool: "agreement", table: "/r/auc_per_stack.csv" })).toBe("depth");
-    expect(tableTool({ tool: "stats", files_read: { table: "/t/samples.csv" } })).toBeNull();
-    expect(tableTool(null)).toBeNull();
+    expect(tableTool({ tool: "stats", files_read: { table: "/r/Dextran/domains_per_stack.csv" } }, TEST_CATALOG)).toBe("domains");
+    expect(tableTool({ tool: "agreement", table: "/r/auc_per_stack.csv" }, TEST_CATALOG)).toBe("depth");
+    expect(tableTool({ tool: "stats", files_read: { table: "/t/samples.csv" } }, TEST_CATALOG)).toBeNull();
+    expect(tableTool(null, TEST_CATALOG)).toBeNull();
+  });
+});
+
+describe("a run's Summary files", () => {
+  it("are the catalog's, by role; none until the catalog names the per-sample and comparisons tables", () => {
+    expect(summarySpec("depth", TEST_CATALOG)).toMatchObject({ perSample: "auc_per_stack.csv", profiles: "group_depth_summary.csv", groupColumn: "group" });
+    expect(summarySpec("quant2d", TEST_CATALOG)).toMatchObject({ comparisons: "plots/pvalues.csv", failures: "failures.csv", labelColumn: "file" });
+    expect(summarySpec("domains", undefined)).toBeNull();
+    expect(summarySpec("domains", [{ ...TEST_CATALOG[0]!, outputs: { per_sample: "x.csv" } }])).toBeNull();
   });
 });
 import { metricInfo } from "./metrics";

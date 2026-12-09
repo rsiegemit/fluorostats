@@ -1,6 +1,7 @@
 // CSV tables: column typing, cell formatting and sorting.
 
 import type { Scalar, Table } from "@/api/types";
+import { sigText } from "./board/words";
 
 export type ColumnType = "number" | "boolean" | "text";
 
@@ -40,14 +41,13 @@ export function formatCell(v: Scalar | undefined, column: Pick<Column, "type" | 
   return v;
 }
 
-/** A measured value to about four significant figures; scientific only when tiny or huge.
-    Deliberately finer than fmtNumber (123.456 → "123.46", not "123.5"): a table shows the data itself. */
+/** A measured value in the one number style every view uses (`sigText`: three significant figures,
+    trailing zeros kept, so 39.0 sits beside 48.1); scientific only when tiny or huge; the real minus. */
 export function formatNumber(v: number): string {
   if (v === 0) return "0";
   const a = Math.abs(v);
-  if (a < 1e-3 || a >= 1e7) return v.toExponential(2).replace("e+", "e"); // spreadsheet style, 6.70e-5
-  const digits = a >= 1000 ? 1 : a >= 100 ? 2 : a >= 1 ? 3 : Math.min(6, 3 - Math.floor(Math.log10(a)));
-  return v.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+  if (a < 1e-3 || a >= 1e7) return v.toExponential(2).replace("e+", "e").replace(/-/g, "−"); // spreadsheet style, 6.70e−5
+  return sigText(v);
 }
 
 export type SortDir = "asc" | "desc";

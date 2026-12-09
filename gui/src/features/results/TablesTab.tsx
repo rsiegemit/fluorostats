@@ -8,13 +8,13 @@ import { SAVE_VERB } from "@/lib/download";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
-import { fmtBytes } from "@/lib/format";
 import { commandTarget, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
 import type { ParentRun } from "@/features/commands/CommandDialog";
-import { fileNamed, summarySpec } from "./summaryModel";
+import { fileNamed } from "./summaryModel";
+import { useSummarySpec } from "./hooks";
 import s from "./TablesTab.module.css";
 
 const PAGE = 300;
@@ -25,7 +25,8 @@ export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?
   const [chosen, setChosen] = useState<string | null>(files[0]?.path ?? null);
   const file = files.find((f) => f.path === chosen) ?? files[0] ?? null;
   // A table of test results (contrasts.csv) cannot be compared again: the commands then run on the per-sample table.
-  const perSample = tool ? (fileNamed(files, summarySpec(tool).perSample)?.path ?? null) : null;
+  const spec = useSummarySpec(tool);
+  const perSample = spec ? (fileNamed(files, spec.perSample)?.path ?? null) : null;
   if (!file) return <EmptyState title="No tables">This run wrote no CSV files.</EmptyState>;
   return (
     <div className={s.layout}>
@@ -40,7 +41,6 @@ export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?
             title={f.name}
           >
             <span className={s.fileName}>{fileLabel(f.name)}</span>
-            <span className={s.fileSize}>{fmtBytes(f.size)}</span>
           </button>
         ))}
       </nav>
@@ -165,7 +165,7 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore 
               {visible.map((c) => {
                 const text = cellText(row[c.index], c, tool);
                 return (
-                  <td key={c.index} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text)}>
+                  <td key={c.index} className={clsx(c.type === "number" && s.num, c.type === "text" && s.text, text === "—" && s.missing)} title={titleOf(row[c.index], text)}>
                     {text}
                   </td>
                 );

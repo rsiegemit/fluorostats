@@ -53,6 +53,14 @@
   max-width: 72ch;
   color: var(--ink-2);
 }
+/* A side analysis's answer in one line, above its method and charts (as Compare's verdict). */
+.verdict {
+  max-width: 72ch;
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
+}
 .chartCard {
   min-width: 0;
 }

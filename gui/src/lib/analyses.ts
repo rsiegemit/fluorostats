@@ -11,13 +11,18 @@ import { isObj, readRecord } from "./record";
 
 type Settings = Record<string, unknown>;
 
-export interface SummarySpec {
-  /** The run's per-sample table. */
-  perSample: string;
+/** How the Summary reads a run's per-sample table: its condition and sample columns, and the measures it charts. */
+export interface SummaryLayout {
   groupColumn: string;
   labelColumn: string;
   /** The columns the Summary charts (per-window metrics expand to every window found). */
   metrics: readonly string[];
+}
+
+/** The tables a run wrote, by what each holds; the names are the catalog's (`Analysis.outputs`), from the drivers. */
+export interface SummaryFiles {
+  /** The run's per-sample table. */
+  perSample: string;
   /** Depth: the group mean ± SEM profile table. */
   profiles?: string;
   /** Depth: every stack's profile, one row per stack and depth. */
@@ -39,8 +44,33 @@ export interface SummarySpec {
   stackDepthProfiles?: string;
 }
 
+export type SummarySpec = SummaryLayout & SummaryFiles;
+
+/** The catalog's role for each file of `SummaryFiles` (the drivers' `OUTPUT_FILES` keys). */
+const FILE_ROLES: Record<keyof SummaryFiles, string> = {
+  perSample: "per_sample",
+  comparisons: "comparisons",
+  groupSummary: "group_summary",
+  failures: "failures",
+  perObject: "per_object",
+  partition: "partition",
+  objects: "objects",
+  profiles: "profiles",
+  stackProfiles: "stack_profiles",
+  depthProfiles: "depth_profiles",
+  stackDepthProfiles: "stack_depth_profiles",
+};
+
+/** An analysis's Summary: its layout here, its files as the catalog names them; null until the catalog is read, or when it names no per-sample table. */
+export function summarySpec(tool: AnalysisId, catalog: readonly Analysis[] | undefined): SummarySpec | null {
+  const outputs = catalog?.find((a) => a.id === tool)?.outputs ?? {};
+  const files: Partial<SummaryFiles> = Object.fromEntries(Object.entries(FILE_ROLES).flatMap(([key, role]) => (outputs[role] ? [[key, outputs[role]]] : [])));
+  const { perSample, comparisons } = files;
+  return perSample && comparisons ? { ...ANALYSES[tool].summary, ...files, perSample, comparisons } : null;
+}
+
 export interface AnalysisUi {
-  summary: SummarySpec;
+  summary: SummaryLayout;
   /** The live readout's columns, pinned beside the image while settings move. */
   readout: readonly string[];
   /** What a preview overlay shows, from its request body and the analysis's settings form. */
@@ -77,28 +107,18 @@ function signalOverlay(body: Settings, params: readonly Param[]): string {
 /** The per-file columns of a quant run with Count objects (report.OBJECT_METRICS). */
 const objectColumns = (dims: 2 | 3) => ["n_objects", `object_density_per_mm${dims}`, "median_eq_diameter_um"];
 
-const folderSummary = (metrics: readonly string[]): SummarySpec => ({
-  perSample: "per_file.csv",
+const folderSummary = (metrics: readonly string[]): SummaryLayout => ({
   groupColumn: "condition",
   labelColumn: "file",
   metrics,
-  comparisons: "plots/pvalues.csv",
-  groupSummary: "per_condition.csv",
-  failures: "failures.csv",
-  objects: "objects.csv",
 });
 
 export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
   domains: {
     summary: {
-      perSample: "domains_per_stack.csv",
       groupColumn: "group",
       labelColumn: "stack",
       metrics: ["density_per_mm3", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
-      comparisons: "contrasts.csv",
-      groupSummary: "domains_group_summary.csv",
-      perObject: "domains_per_domain.csv",
-      partition: "domains_depth_partition.csv",
     },
     readout: ["n_domains", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
     overlay: domainsOverlay,
@@ -108,13 +128,9 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
   },
   depth: {
     summary: {
-      perSample: "auc_per_stack.csv",
       groupColumn: "group",
       labelColumn: "stack",
       metrics: ["auc_normalized", "auc_absolute", "lambda_um"],
-      profiles: "group_depth_summary.csv",
-      stackProfiles: "depth_profiles_long.csv",
-      comparisons: "contrasts.csv",
     },
     readout: ["lambda_um", "auc_normalized"],
     extras: true,
@@ -123,14 +139,9 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
   },
   viability: {
     summary: {
-      perSample: "viability_per_stack.csv",
       groupColumn: "group",
       labelColumn: "stack",
       metrics: ["viability_area", "live_cov_frac", "live_density_permm2"],
-      comparisons: "contrasts.csv",
-      groupSummary: "viability_group_summary.csv",
-      depthProfiles: "viability_depth_group.csv",
-      stackDepthProfiles: "viability_depth_per_stack.csv",
     },
     readout: ["viability_area", "live_cov_frac", "live_density_permm2"],
     overlay: () => "Live and dead cells (maximum projection)",
@@ -162,13 +173,21 @@ export const isAnalysisId = (t: unknown): t is AnalysisId => typeof t === "strin
  * the table its record names; null for any other table. Its measures then keep that
  * analysis's names ("Share of gel volume", not "Volume fraction").
  */
-export function tableTool(config: Record<string, unknown> | null | undefined): AnalysisId | null {
+export function tableTool(config: Record<string, unknown> | null | undefined, catalog: readonly Analysis[] | undefined): AnalysisId | null {
   const read = config?.files_read;
   const table = (read && typeof read === "object" && "table" in read ? (read as { table?: unknown }).table : undefined) ?? config?.table;
-  if (typeof table !== "string") return null;
-  const name = table.split(/[\\/]/).pop();
-  return (Object.keys(ANALYSES) as AnalysisId[]).find((id) => ANALYSES[id].summary.perSample === name) ?? null;
+  return typeof table === "string" ? toolOfTable(table, catalog) : null;
 }
+
+/** The analysis whose per-sample table `path` is, by the catalog's file names; null for any other table, or one two analyses write (per_file.csv). */
+export function toolOfTable(path: string, catalog: readonly Analysis[] | undefined): AnalysisId | null {
+  const name = path.split(/[\\/]/).pop();
+  const ids = (catalog ?? []).filter((a) => isAnalysisId(a.id) && a.outputs?.per_sample === name).map((a) => a.id);
+  return ids.length === 1 ? ids[0]! : null;
+}
+
+/** The record every run writes in its folder (`report.RUN_RECORD`): its settings, environment and inputs. */
+export const RUN_RECORD = "run_config.json";
 
 /** A Methods paragraph built only from what a run record (run_config.json, or the Analyze panel's equivalent) states. */
 export function methodsParagraph(config: Record<string, unknown> | null | undefined, catalog?: readonly Analysis[], tested?: Tested | null): string {

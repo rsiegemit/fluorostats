@@ -8,10 +8,11 @@ import { useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { formatTick, nearestPoints, tickDecimals, withUnit, type ProfileSeries, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
+import { frame } from "./chartMargins";
 
 const H = 300;
 const LABEL_W = 104;
-const M = { top: 14, right: 16, bottom: 40, left: 60 };
+const M = frame(60);
 
 type Pt = ProfileSeries["points"][number];
 type Reading = ReturnType<typeof nearestPoints>;

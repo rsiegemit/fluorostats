@@ -16,6 +16,7 @@ import { ComparePanel } from "./ComparePanel";
 import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import { CommandDialog } from "@/features/commands/CommandDialog";
+import { TOOLS } from "./tools";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
@@ -62,23 +63,26 @@ interface ActionsProps {
   onFigure: () => void;
   /** Set up a trend across the conditions; absent with fewer than three. */
   onTrend?: () => void;
+  /** Set up the agreement of this measure with another; absent when the run has no other. */
+  onAgree?: () => void;
   onSamples: () => void;
 }
 
 /** The panel's toolbar, always shown at its foot: one word per action, the full name on hover and to readers. */
-export function PanelActions({ metric, groups, open, tested, samples, onTool, onFigure, onTrend, onSamples }: ActionsProps) {
-  const act = (on: boolean, text: string, name: string, onClick: () => void) => (
-    <button type="button" className={clsx(s.action, on && s.actionOn)} aria-pressed={on} aria-label={name} title={name} onClick={onClick}>
-      {text}
+export function PanelActions({ metric, groups, open, tested, samples, onTool, onFigure, onTrend, onAgree, onSamples }: ActionsProps) {
+  const act = (on: boolean, tool: { word: string; name: string }, onClick: () => void) => (
+    <button type="button" className={clsx(s.action, on && s.actionOn)} aria-pressed={on} aria-label={tool.name} title={tool.name} onClick={onClick}>
+      {tool.word}
     </button>
   );
   return (
     <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
-      {tested && act(open === "compare", "Compare", "Compare conditions", () => onTool("compare"))}
-      {tested && act(open === "plan", "Plan", "Plan sample size", () => onTool("plan"))}
-      {onTrend && act(false, "Trend", "Trend across conditions", onTrend)}
-      {act(false, "Figure", "Make a figure", onFigure)}
-      {act(samples, "Samples", samples ? "Hide samples" : "Show samples", onSamples)}
+      {tested && act(open === "compare", TOOLS.compare, () => onTool("compare"))}
+      {tested && act(open === "plan", TOOLS.plan, () => onTool("plan"))}
+      {onTrend && act(false, TOOLS.trend, onTrend)}
+      {onAgree && act(false, TOOLS.agreement, onAgree)}
+      {act(false, TOOLS.figure, onFigure)}
+      {act(samples, { word: "Samples", name: samples ? "Hide samples" : "Show samples" }, onSamples)}
       <span className={s.download}>
         <IconButton
         size="sm"
@@ -118,10 +122,16 @@ function TrendSetup({ board, metric }: { board: Board; metric: MetricSpec }) {
   );
 }
 
+/** The agreement of this measure with another the run measured on the same samples: the second is the user's to choose. */
+function AgreementSetup({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
+  return <CommandDialog command="agreement" input={board.perSamplePath} run={{ path: board.run.path, control: board.control }} given={{ method_a: metric.column }} onClose={onClose} />;
+}
+
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
 export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpec }) {
   const headId = useId();
   const [samples, setSamples] = useState(false);
+  const [agreeing, setAgreeing] = useState(false);
   const onOpen = useOpenInExplore();
   const open = board.open?.column === metric.column ? board.open.tool : null;
   const groups = board.groupsOf(metric.column);
@@ -139,9 +149,11 @@ export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpe
         onTool={setTool}
         onFigure={() => board.setFigure(metric.column)}
         onTrend={groups.length >= TREND_MIN ? () => board.setTrend(metric.column) : undefined}
+        onAgree={board.all.length >= 2 ? () => setAgreeing(true) : undefined}
         onSamples={() => setSamples(!samples)}
       />
       {board.trend === metric.column && <TrendSetup board={board} metric={metric} />}
+      {agreeing && <AgreementSetup board={board} metric={metric} onClose={() => setAgreeing(false)} />}
     </>
   );
   const shownSamples = samples && <SamplesTable metric={metric} groups={groups} />;
@@ -160,7 +172,7 @@ export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpe
       ) : (
         <JournalDots metric={metric} groups={groups} control={board.control} height={220} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       )}
-      <p className={s.caption} title={caption}>
+      <p className={`${s.caption} ${s.whole}`}>
         {caption}
       </p>
       {shownSamples}

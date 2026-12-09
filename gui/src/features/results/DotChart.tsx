@@ -4,6 +4,7 @@ import { useWidth } from "./hooks";
 import { paddedDomain } from "./chartModel";
 import { formatTick, tickDecimals, withUnit, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
+import { FRAME } from "./chartMargins";
 
 /** How a row's value is marked: a filled dot or an open dot (shape, not colour, carries the meaning). */
 export type Mark = "filled" | "hollow";
@@ -41,7 +42,7 @@ export interface Zone {
   opacity: number;
 }
 
-const M = { top: 8, right: 14, bottom: 38 };
+const M = FRAME;
 const CHAR_W = 6.4;
 const NOTE_W = 260;
 const cut = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);

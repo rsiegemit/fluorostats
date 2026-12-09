@@ -11,11 +11,10 @@ import s from "./ResultList.module.css";
 
 const OPEN_GIST: Record<PanelTool, string> = { compare: "Comparing conditions", plan: "Planning sample size" };
 
-/** Scroll the board to a measure's panel: smoothly, unless the system asks for reduced motion. */
+
+/** Scroll the board to a measure's panel. */
 const reveal = (column: string) =>
-  requestAnimationFrame(() =>
-    document.getElementById(panelId(column))?.scrollIntoView({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
-  );
+  requestAnimationFrame(() => document.getElementById(panelId(column))?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
 
 /** The results on the board, each with its gist; the measures recorded but not on it fold below. */
 export function ResultList({ board, onShow }: { board: Board; onShow: () => void }) {
