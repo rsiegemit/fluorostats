@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
@@ -134,11 +134,14 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
 
 /** Run's one question before counting possible extra fields as samples. */
 function ExtrasQuestion({ n, onMark, onRun }: { n: number; onMark: () => void; onRun: () => void }) {
+  // the question answers the Run press: focus moves to its first answer, so the keyboard is where the choice is
+  const firstAnswer = useRef<HTMLButtonElement>(null);
+  useEffect(() => firstAnswer.current?.focus(), []);
   return (
     <Notice>
       <span id="run-extras">{`${extrasLine(n)} would be counted as samples.`}</span>{" "}
-      <button type="button" className={s.link} onClick={onMark}>
-        Mark {n === 1 ? "it" : "them"} as extra fields
+      <button ref={firstAnswer} type="button" className={s.link} onClick={onMark}>
+        {n === 1 ? "Mark it as an extra field" : "Mark them as extra fields"}
       </button>{" "}
       <button type="button" className={s.link} onClick={onRun}>
         Run anyway
@@ -182,6 +185,9 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
               </button>
             )}
           </Notice>
+        ) : asking && unanswered > 0 ? (
+          // never "Ready to run." above the question that holds the run back
+          <span>One question before the run:</span>
         ) : (
           // with conditions, the sheet's header already says what runs: the footer gives only the time
           <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>

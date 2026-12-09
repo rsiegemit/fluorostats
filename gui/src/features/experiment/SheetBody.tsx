@@ -62,7 +62,7 @@ export function SheetBody({ ex, refill, onRefill }: SheetBodyProps) {
 function KindChoiceNotice({ choice, analyses, onChoose }: { choice: KindChoice; analyses: Analysis[]; onChoose: (kind: ManifestKind) => void }) {
   return (
     <div className={s.inset}>
-      <Notice tone="info" title={`Which analysis is ${basename(choice.path)} for?`}>
+      <Notice tone="info" live title={`Which analysis is ${basename(choice.path)} for?`}>
         Its settings do not say, and it would run as more than one. Choose the analysis to open it with.
         <span className={s.choiceRow} role="group" aria-label="Open as">
           {choice.choices.map((k) => (

@@ -57,7 +57,7 @@ export function StackAlert({ channelCount, stageError, saveError }: AlertProps) 
           {saveError}
         </Notice>
       ) : (
-        <Notice tone="info">All channels are hidden. Turn one on in Display, above the image.</Notice>
+        <Notice tone="info" live>All channels are hidden. Turn one on in Display, above the image.</Notice>
       )}
     </div>
   );

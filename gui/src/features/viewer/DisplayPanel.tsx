@@ -53,7 +53,7 @@ function Loaded({ meta }: { meta: StackMeta }) {
         <Section title="Stack">
           {!cal.calibrated && <Stat label="Calibration" value={<span className={s.uncal}>{cal.text}</span>} />}
           {meta.warnings.map((w) => (
-            <Notice key={w} tone="warn">
+            <Notice key={w} tone="warn" live>
               {w}
             </Notice>
           ))}

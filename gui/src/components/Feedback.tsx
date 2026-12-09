@@ -59,13 +59,15 @@ interface NoticeProps {
   tone?: "warn" | "error" | "info";
   /** The sentence's lead, in the body colour's stronger weight. */
   title?: string;
+  /** Shown because of something the user just did, so a screen reader announces it; static page content is a note, read in place. */
+  live?: boolean;
   children: ReactNode;
 }
 
 /** A problem said in place: a small mark, then what happens and what to do, in body colour. No box, no banner. */
-export function Notice({ tone = "warn", title, children }: NoticeProps) {
+export function Notice({ tone = "warn", title, live = false, children }: NoticeProps) {
   return (
-    <div className={s.notice} role={tone === "error" ? "alert" : "status"}>
+    <div className={s.notice} role={tone === "error" ? "alert" : live ? "status" : "note"}>
       {tone === "warn" ? <WarnMark className={s.warnMark} /> : <DotMark tone={tone} />}
       <div className={s.noticeBody}>
         {title && <strong className={s.noticeTitle}>{title}</strong>} {children}
