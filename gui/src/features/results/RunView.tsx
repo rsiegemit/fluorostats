@@ -1,12 +1,15 @@
-import { useEffect, type ReactNode } from "react";
+import clsx from "clsx";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import { useRun } from "@/api/hooks";
 import type { AnalysisId, CommandId, Job, Run } from "@/api/types";
-import { Button, EmptyState, Notice, Skeleton, Tabs } from "@/components";
+import { Button, EmptyState, IconButton, Notice, Skeleton, Tabs } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
 import { useApp } from "@/app/store";
 import { commonFolder } from "@/lib/format";
+import { useModKey } from "@/lib/useModKey";
 import { isAnalysisId } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
 import { LivePanel, StoppedPanel } from "./JobPanels";
@@ -38,12 +41,28 @@ interface LayoutProps {
 
 /** A run: its index on the left (title, what ran, the results, export), its board or progress on the right. */
 function RunLayout({ runs, header, list, footer, children }: LayoutProps) {
+  // Below 1280 px the index folds to its button and opens over the board; choosing a result folds it again.
+  const [open, setOpen] = useState(false);
+  const fold = (e: MouseEvent) => (e.target as Element).closest("[data-go]") && setOpen(false);
+  // ⌘E opens the Export menu (ExportMenu), which lives in the index: unfold it too.
+  useModKey("e", () => setOpen(true));
   return (
     <div className={s.view}>
-      <aside className={s.index} aria-label="Run index">
+      <aside className={clsx(s.index, open && s.indexOpen)} aria-label="Run index">
+        <span className={s.indexToggle}>
+          <IconButton
+            size="sm"
+            label={open ? "Hide the run index" : "Show the run index"}
+            aria-expanded={open}
+            icon={open ? <PanelLeftClose size={14} strokeWidth={1.75} /> : <PanelLeftOpen size={14} strokeWidth={1.75} />}
+            onClick={() => setOpen(!open)}
+          />
+        </span>
         {runs}
         {header}
-        <div className={s.indexBody}>{list}</div>
+        <div className={s.indexBody} onClick={fold}>
+          {list}
+        </div>
         {footer && <div className={s.indexFoot}>{footer}</div>}
       </aside>
       <div className={s.main}>{children}</div>

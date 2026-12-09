@@ -182,6 +182,21 @@ test.describe("a finished domains run", () => {
     await expect(index.getByRole("menu", { name: "Export" })).toHaveCount(0);
   });
 
+  test("below 1280 px the board takes the width in one column and the index folds to its button", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    const index = page.getByRole("complementary", { name: "Run index" });
+    const list = page.getByRole("navigation", { name: "Results" });
+    await expect(list).toBeHidden();
+    const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
+    const board = (await tabPanel(page).boundingBox())!;
+    await expect.poll(async () => (await share.boundingBox())!.width / board.width).toBeGreaterThan(0.9);
+
+    await index.getByRole("button", { name: "Show the run index" }).click();
+    await expect(list).toBeVisible();
+    await list.getByRole("button", { name: /^Share of gel volume/ }).click();
+    await expect(list).toBeHidden();
+  });
+
   test("Tables lists the run's CSV files and sorts a column both ways", async ({ page }) => {
     await tab(page, /^Tables/).click();
     await expect(page).toHaveURL(/tab=tables/);
