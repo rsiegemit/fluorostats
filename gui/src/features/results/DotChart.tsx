@@ -2,7 +2,7 @@ import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { useWidth } from "./hooks";
 import { paddedDomain } from "./chartModel";
-import { formatTick, tickDecimals, type ValueFormat } from "./summaryModel";
+import { formatTick, tickDecimals, withUnit, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
 
 /** How a row's value is marked: a filled dot or an open dot (shape, not colour, carries the meaning). */
@@ -88,7 +88,7 @@ export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]
         {axis.reference !== undefined && <line className={s.reference} x1={x(axis.reference)} x2={x(axis.reference)} y1={M.top} y2={h - M.bottom} />}
         <line className={s.axis} x1={left} x2={right} y1={h - M.bottom} y2={h - M.bottom} />
         <text className={s.axisLabel} x={(left + right) / 2} y={h - 6} textAnchor="middle">
-          {axis.title}
+          {withUnit(axis.title, axis.format)}
         </text>
         {rows.map((r, i) => (
           <DotLine key={r.key} row={r} y={M.top + i * rowH + rowH / 2} x={x} maxChars={maxChars} noteX={notes ? right + 14 : null} />

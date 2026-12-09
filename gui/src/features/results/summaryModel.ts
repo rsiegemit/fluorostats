@@ -57,12 +57,17 @@ export function tickDecimals(ticks: readonly number[], scale = 1): number {
   return Math.min(6, Math.ceil(-Math.log10(step) - 1e-9));
 }
 
-/** An axis tick in a metric's format at a fixed number of decimals. */
+/** An axis tick in a metric's format at a fixed number of decimals, without its unit (the axis title has it once: `withUnit`). */
 export function formatTick(v: number, format: ValueFormat, decimals: number): string {
   const nf = new Intl.NumberFormat("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-  if (format === "percent") return `${nf.format(v * 100)} %`;
-  if (format === "fold") return `${nf.format(v)}×`;
+  if (format === "percent") return nf.format(v * 100);
   return nf.format(v);
+}
+
+/** An axis title with the unit its ticks leave out: "Viability (%)", "Fold change (×)"; unchanged when it already says it. */
+export function withUnit(title: string, format: ValueFormat): string {
+  const unit = format === "percent" ? "%" : format === "fold" ? "×" : null;
+  return unit && !title.includes(`(${unit})`) ? `${title} (${unit})` : title;
 }
 
 /** A run file by its name relative to the run folder. */

@@ -6,6 +6,7 @@ import { conditionSeries } from "@/lib/color";
 import { largeThreshold, partitionCompartments, partitionSeries, sizeGroups, type PartitionColumn, type SizeGroup } from "./domainsModel";
 import { ObjectsView } from "./ObjectsView";
 import { controlColor } from "./board/runFacts";
+import { ChartActions } from "./ChartFrame";
 import { ProfileChart, profileDomains } from "./ProfileChart";
 import { fileNamed, groupOrder, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
@@ -71,12 +72,16 @@ export function PartitionSection({ run, spec, order, control }: { run: Run; spec
   );
   const domains = kept.length ? profileDomains(kept) : undefined;
   return (
-    <section className={s.section} aria-labelledby="partition-title">
+    <section className={s.section} aria-labelledby="partition-title" data-chart-set="">
       <div className={x.headRow}>
         <h2 id="partition-title" className={s.h2}>
           Inside structures and surrounding gel, by depth
         </h2>
-        {hasDepleted && <Switch label="Darker than around it" showLabel checked={depleted} onChange={setDepleted} />}
+        {/* one SVG / PNG for the whole set of panels, each named by its condition */}
+        <span className={x.headTools}>
+          <ChartActions title="Inside structures and surrounding gel, by depth" set />
+          {hasDepleted && <Switch label="Darker than around it" showLabel checked={depleted} onChange={setDepleted} />}
+        </span>
       </div>
       <p className={s.lede}>Mean blank-subtracted intensity inside structures (solid) and in the gel around them (dashed), shaded ± SEM.</p>
       {table.isPending ? (

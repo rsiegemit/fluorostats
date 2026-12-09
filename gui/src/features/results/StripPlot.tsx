@@ -4,7 +4,7 @@ import { seriesVar } from "@/lib/color";
 import { fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
-import { formatTick, jitter, tickDecimals, type MetricSpec, type StripGroup } from "./summaryModel";
+import { formatTick, jitter, tickDecimals, withUnit, type MetricSpec, type StripGroup } from "./summaryModel";
 import s from "./charts.module.css";
 
 const H = 216;
@@ -204,6 +204,7 @@ function ChartTitle({ metric }: { metric: MetricSpec }) {
         <span className={s.chartTitle}>
           {metric.label}
           {metric.unit && metric.format === "number" && <span className={s.unit}> ({metric.unit})</span>}
+          {metric.format !== "number" && <span className={s.unit}>{withUnit("", metric.format)}</span>}
         </span>
         <span className={s.help}>{metric.help}</span>
       </figcaption>

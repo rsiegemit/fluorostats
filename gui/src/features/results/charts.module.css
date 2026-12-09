@@ -208,6 +208,8 @@
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 [data-chart]:hover .actions,
+[data-chart-set]:hover .actions,
+[data-chart-set]:focus-within .actions,
 [data-chart]:focus-within .actions,
 .actions:has([aria-expanded="true"]),
 .actions:has([role="alert"]) {

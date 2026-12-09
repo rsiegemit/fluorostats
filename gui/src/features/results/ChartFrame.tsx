@@ -1,18 +1,28 @@
 import { useId, useState, type MouseEvent, type ReactNode } from "react";
 import { Download, Table2 } from "lucide-react";
 import { Button } from "@/components";
-import { savePng, saveSvg } from "@/lib/chartExport";
+import { composeSvg, savePng, saveSvg, type ChartSource } from "@/lib/chartExport";
 import s from "./charts.module.css";
 import ct from "./ContrastsTable.module.css";
 
 /** The chart's SVG: the first drawing with an image role inside the nearest chart frame (`data-chart`). */
 const chartSvg = (e: MouseEvent<HTMLElement>) => e.currentTarget.closest("[data-chart]")?.querySelector<SVGSVGElement>("svg[role='img']") ?? null;
 
-/** Save buttons for the chart they sit in (any element marked `data-chart`): SVG as drawn, or PNG at twice the size. */
-export function ChartActions({ title }: { title: string }) {
+/** Every small multiple of the set the button sits in (`data-chart-set`), as one drawing laid out as on screen. */
+function setSource(e: MouseEvent<HTMLElement>): ChartSource | null {
+  const panels = [...(e.currentTarget.closest("[data-chart-set]")?.querySelectorAll<HTMLElement>("[data-multiple]") ?? [])];
+  const parts = panels.flatMap((p) => {
+    const svg = p.querySelector<SVGSVGElement>("svg[role='img']");
+    return svg ? [{ svg, label: p.dataset.multiple ?? "" }] : [];
+  });
+  return parts.length ? composeSvg(parts) : null;
+}
+
+/** Save buttons for the chart they sit in (any element marked `data-chart`), or with `set` for the whole set of small multiples: SVG as drawn, or PNG at twice the size. */
+export function ChartActions({ title, set = false }: { title: string; set?: boolean }) {
   const [error, setError] = useState<string | null>(null);
-  const run = (e: MouseEvent<HTMLButtonElement>, save: (svg: SVGSVGElement) => void | Promise<void>) => {
-    const svg = chartSvg(e);
+  const run = (e: MouseEvent<HTMLButtonElement>, save: (svg: SVGSVGElement | ChartSource) => void | Promise<void>) => {
+    const svg = set ? setSource(e) : chartSvg(e);
     setError(null);
     if (!svg) return setError("Nothing to save yet.");
     Promise.resolve(save(svg)).catch((err: unknown) => setError(`Could not save: ${err instanceof Error ? err.message : String(err)}.`));

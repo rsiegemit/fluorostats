@@ -93,6 +93,22 @@ test.describe("a finished domains run", () => {
     await expect(panel.getByRole("region", { name: "Every test in this run" }).getByRole("img", { name: /^Cliff's δ per measure\. / })).toBeVisible();
   });
 
+  test("the depth profiles save as one set, each panel named by its condition", async ({ page }) => {
+    const section = tabPanel(page).getByRole("region", { name: "Inside structures and surrounding gel, by depth" });
+    await section.scrollIntoViewIfNeeded();
+    // one save for the set, none on each panel
+    await expect(section.getByRole("button", { name: /^Save .* as SVG$/ })).toHaveCount(1);
+    const saved = page.waitForEvent("download");
+    await section.hover();
+    await section.getByRole("button", { name: "Save Inside structures and surrounding gel, by depth as SVG" }).click();
+    const download = await saved;
+    expect(download.suggestedFilename()).toBe("inside-structures-and-surrounding-gel-by-depth.svg");
+    const svg = readFileSync((await download.path())!, "utf8");
+    expect(svg.match(/<\?xml/g)).toHaveLength(1);
+    for (const name of ["Control", "Treated"]) expect(svg).toMatch(new RegExp(`>${name}(, n = \\d+)?</text><svg x="`));
+    expect(svg.match(/<svg x="/g)).toHaveLength(2);
+  });
+
   test("the results list adds and takes off measures, named from the metric dictionary", async ({ page }) => {
     const panel = tabPanel(page);
     const list = page.getByRole("navigation", { name: "Results" });

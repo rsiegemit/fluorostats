@@ -43,14 +43,12 @@ const minus = (t: string) => t.replace(/^-/, "−");
 /** An axis tick without its unit (the unit is in the panel's head): percent as 0–100. */
 export function tickText(v: number, format: ValueFormat, decimals: number): string {
   if (format === "percent") return minus(nf(decimals).format(v * 100));
-  if (format === "fold") return `${minus(nf(decimals).format(v))}×`;
   return minus(nf(decimals).format(v));
 }
 
-/** A mean written beside its bar, without its unit. */
+/** A mean written beside its bar, without its unit (the unit is in the panel's head). */
 export function bareValue(v: number, format: ValueFormat): string {
   if (format === "percent") return sigText(v * 100);
-  if (format === "fold") return `${sigText(v)}×`;
   return sigText(v);
 }
 

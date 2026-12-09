@@ -74,21 +74,59 @@ export function svgMarkup(svg: SVGSVGElement): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(clone)}`;
 }
 
-/** Download the chart as an SVG file. */
-export function saveSvg(svg: SVGSVGElement, title: string): void {
-  downloadBlob(new Blob([svgMarkup(svg)], { type: "image/svg+xml" }), `${chartFileName(title)}.svg`);
+/** A drawing ready to save: its standalone markup and its size in CSS pixels. */
+export interface ChartSource {
+  markup: string;
+  width: number;
+  height: number;
 }
 
-/** Download the chart as a PNG at `scale` times its on-screen size (sharp when printed or zoomed). */
-export async function savePng(svg: SVGSVGElement, title: string, scale = 2): Promise<void> {
-  const width = Number(svg.getAttribute("width")) || svg.clientWidth;
-  const height = Number(svg.getAttribute("height")) || svg.clientHeight;
+const sizeOf = (svg: SVGSVGElement) => ({ width: Number(svg.getAttribute("width")) || svg.clientWidth, height: Number(svg.getAttribute("height")) || svg.clientHeight });
+const asSource = (src: SVGSVGElement | ChartSource): ChartSource => ("markup" in src ? src : { markup: svgMarkup(src), ...sizeOf(src) });
+const escapeXml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Space above each small multiple for its name. */
+const LABEL_H = 24;
+
+/**
+ * Small multiples as one drawing, laid out as on screen: each panel's chart at its
+ * place, its name (the condition, its n) above it, on the first panel's background.
+ */
+export function composeSvg(parts: { svg: SVGSVGElement; label: string }[]): ChartSource {
+  const boxes = parts.map((p) => p.svg.getBoundingClientRect());
+  const left = Math.min(...boxes.map((b) => b.left));
+  const top = Math.min(...boxes.map((b) => b.top));
+  // the gap between rows on screen holds each lower panel's name; the first row's goes in a band on top
+  const cells = parts.map((p, i) => ({ ...p, x: Math.round(boxes[i]!.left - left), y: Math.round(boxes[i]!.top - top) + LABEL_H, ...sizeOf(p.svg) }));
+  const width = Math.max(...cells.map((c) => c.x + c.width));
+  const height = Math.max(...cells.map((c) => c.y + c.height));
+  const css = parts[0] ? getComputedStyle(parts[0].svg) : null;
+  const font = `font-family:${css?.getPropertyValue("font-family") ?? "sans-serif"};font-size:13px;fill:${css?.getPropertyValue("color") || "#000"}`;
+  const body = cells
+    .map((c) => {
+      const inner = svgMarkup(c.svg).replace(/^<\?xml[^>]*>\n/, "").replace(/^<svg /, `<svg x="${c.x}" y="${c.y}" `);
+      return `<text x="${c.x + 8}" y="${c.y - 8}" style="${font}">${escapeXml(c.label)}</text>${inner}`;
+    })
+    .join("");
+  const bg = parts[0] ? backdrop(parts[0].svg) : "#ffffff";
+  const markup = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="${SVG_NS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${bg}"/>${body}</svg>`;
+  return { markup, width, height };
+}
+
+/** Download the chart (or a composed set) as an SVG file. */
+export function saveSvg(src: SVGSVGElement | ChartSource, title: string): void {
+  downloadBlob(new Blob([asSource(src).markup], { type: "image/svg+xml" }), `${chartFileName(title)}.svg`);
+}
+
+/** Download the chart (or a composed set) as a PNG at `scale` times its on-screen size (sharp when printed or zoomed). */
+export async function savePng(src: SVGSVGElement | ChartSource, title: string, scale = 2): Promise<void> {
+  const { markup, width, height } = asSource(src);
   const image = new Image();
   const loaded = new Promise<void>((resolve, reject) => {
     image.onload = () => resolve();
     image.onerror = () => reject(new Error("the chart could not be drawn as an image"));
   });
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup(svg))}`;
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
   await loaded;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
