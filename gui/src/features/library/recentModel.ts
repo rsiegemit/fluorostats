@@ -11,7 +11,7 @@ export const CARDS_SHOWN = 6;
 export interface RecentCard {
   path: string;
   name: string;
-  /** The dataset a condition folder belongs to ("Lab Dextran"), or null. */
+  /** The dataset a condition folder belongs to ("Dextran study"), or null. */
   context: string | null;
   /** Its stacks opened before, newest first. */
   opened: string[];

@@ -1,10 +1,14 @@
 import { renderHook } from "@testing-library/react";
-import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { setSingleKeys } from "@/lib/shortcuts";
 import { useViewerKeys } from "./useViewerKeys";
 
-/** A key pressed with focus on `target` (the page itself by default). */
-function press(key: string, target: HTMLElement = document.body, init: KeyboardEventInit = {}) {
+/** The viewer: keys act only with focus inside it. */
+const viewer = document.createElement("div");
+document.body.append(viewer);
+
+/** A key pressed with focus on `target` (the viewer by default). */
+function press(key: string, target: HTMLElement = viewer, init: KeyboardEventInit = {}) {
   const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
   target.dispatchEvent(e);
   return e;
@@ -17,7 +21,7 @@ function setup() {
   const onOutlines = vi.fn();
   const onPlane = vi.fn();
   const onMip = vi.fn();
-  const root = createRef<HTMLElement>();
+  const root = { current: viewer };
   renderHook(() =>
     useViewerKeys({ root, enabled: true, stepAxis: "z", stepLen: 10, onFit: vi.fn(), onZoom: vi.fn(), space: { current: false }, onMode, onOutlines, onChannel, onAutoContrast, onPlane, onMip }),
   );
@@ -49,8 +53,8 @@ describe("the viewer's keys", () => {
   it("0, Shift with a digit and ⌘ with a letter are not theirs", () => {
     const k = setup();
     press("0");
-    press("!", document.body, { shiftKey: true, code: "Digit1" });
-    press("a", document.body, { metaKey: true });
+    press("!", viewer, { shiftKey: true, code: "Digit1" });
+    press("a", viewer, { metaKey: true });
     expect(k.onChannel).not.toHaveBeenCalled();
     expect(k.onAutoContrast).not.toHaveBeenCalled();
   });
@@ -71,5 +75,16 @@ describe("the viewer's keys", () => {
     expect(k.onMip).not.toHaveBeenCalled();
     input.remove();
     area.remove();
+  });
+
+  it("do nothing with focus outside the viewer, or with single keys turned off", () => {
+    const k = setup();
+    for (const key of ["1", "a", "q", "o"]) expect(press(key, document.body).defaultPrevented).toBe(false);
+    setSingleKeys(false);
+    for (const key of ["1", "a", "q", "o"]) expect(press(key).defaultPrevented).toBe(false);
+    setSingleKeys(true);
+    expect(k.onChannel).not.toHaveBeenCalled();
+    expect(k.onMode).not.toHaveBeenCalled();
+    expect(press("o").defaultPrevented).toBe(true);
   });
 });

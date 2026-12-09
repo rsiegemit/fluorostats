@@ -4,6 +4,7 @@
 import type { Pane } from "./layout";
 import { downloadBlob } from "@/lib/download";
 import { niceScaleBar } from "./maths";
+import { cssVar } from "@/lib/color";
 
 function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) =>
@@ -14,7 +15,7 @@ function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 /** Compose pane 0 of the viewer under `root` into a PNG and download it as `filename`. */
 export async function savePanePng(root: HTMLElement, pane: Pane, filename: string): Promise<void> {
   const src = root.querySelector<HTMLCanvasElement>('canvas[data-pane="0"]');
-  if (!src) throw new Error("Nothing is shown yet. Wait for the plane to load, then save again.");
+  if (!src) throw new Error("Nothing is shown yet. Wait for the slice to load, then save again.");
   const w = pane.geo.cols;
   const h = Math.max(1, Math.round(pane.geo.rows * pane.geo.rowAspect));
   const out = document.createElement("canvas");
@@ -34,11 +35,11 @@ export async function savePanePng(root: HTMLElement, pane: Pane, filename: strin
   const font = Math.max(10, Math.round(w / 42));
   const x = margin;
   const y = h - margin - thick;
-  ctx.fillStyle = "#ffffff";
-  ctx.shadowColor = "rgba(0,0,0,0.6)";
+  ctx.fillStyle = cssVar("--on-image");
+  ctx.shadowColor = cssVar("--image-scrim");
   ctx.shadowBlur = Math.max(2, thick);
   ctx.fillRect(x, y, Math.round(bar.px), thick);
-  ctx.font = `600 ${font}px system-ui, sans-serif`;
+  ctx.font = `${cssVar("--weight-strong")} ${font}px ${cssVar("--font")}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
   ctx.fillText(bar.label, x + bar.px / 2, y - Math.round(font * 0.3));

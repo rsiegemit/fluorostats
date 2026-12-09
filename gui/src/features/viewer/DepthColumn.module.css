@@ -9,7 +9,7 @@
 }
 .head {
   flex: none;
-  height: 32px;
+  height: var(--control-lg);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -21,13 +21,13 @@
   position: relative;
   flex: 1;
   min-height: 48px;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   border-left: 1px solid var(--line);
   cursor: ns-resize;
   touch-action: none;
 }
 .plot:focus-visible {
-  outline: none;
+  outline: var(--focus-outline);
   box-shadow: var(--focus-ring);
 }
 .area {

@@ -96,7 +96,7 @@
   font-size: var(--text-md);
 }
 .savePath:focus {
-  outline: none;
+  outline: var(--focus-outline);
   border-color: var(--accent);
 }
 .saveMsg {
@@ -145,5 +145,39 @@
 @media (max-width: 1279px) {
   .scroller {
     padding: var(--space-5) var(--space-6) var(--space-8);
+  }
+}
+
+/* Narrow (a 1280 px window at 200 %): conditions, then the analysis and Run under them,
+   in one scrolling column; the library, when shown, comes first. */
+@media (max-width: 999px) {
+  .workspace,
+  .withLibrary {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    height: 100%;
+    overflow-y: auto;
+  }
+  /* each part at its content's height, so the column scrolls rather than squeezing them */
+  .sheet,
+  .side {
+    min-height: auto;
+  }
+  .head {
+    flex-wrap: wrap;
+  }
+  .titleBlock {
+    flex-basis: 100%;
+  }
+  .library {
+    max-height: 60%;
+  }
+  .scroller {
+    overflow: visible;
+    padding: var(--space-4);
+  }
+  .side {
+    border-left: 0;
+    border-top: 1px solid var(--line-soft);
   }
 }

@@ -18,6 +18,11 @@ export interface Theme {
   line: string;
   label: string;
   font: string;
+  /** Behind the volume (--image-ground). */
+  ground: string;
+  /** The axis labels' size and the dark halo around them. */
+  size: string;
+  halo: string;
 }
 
 export interface ChannelLook {
@@ -72,7 +77,7 @@ export class VolumeRenderer {
     private onFrame: (ms: number) => void,
   ) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
-    this.gl.setClearColor(0x000000, 1);
+    this.gl.setClearColor(new THREE.Color(theme.ground), 1);
     this.gl.localClippingEnabled = true;
 
     this.camera.up.set(0, 0, 1);
@@ -343,7 +348,7 @@ export class VolumeRenderer {
         v.copy(p).applyMatrix4(this.group.matrixWorld).project(this.camera);
         return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h];
       },
-      { color: this.theme.label, font: this.theme.font, scale: this.size.dpr },
+      { color: this.theme.label, font: this.theme.font, size: this.theme.size, halo: this.theme.halo, scale: this.size.dpr },
       endOn,
     );
   }
@@ -355,7 +360,7 @@ export class VolumeRenderer {
     out.width = this.canvas.width;
     out.height = this.canvas.height;
     const ctx = out.getContext("2d")!;
-    ctx.fillStyle = "#000";
+    ctx.fillStyle = this.theme.ground;
     ctx.fillRect(0, 0, out.width, out.height);
     ctx.drawImage(this.canvas, 0, 0);
     ctx.drawImage(this.labels, 0, 0);

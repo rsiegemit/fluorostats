@@ -28,8 +28,9 @@ export function controlOf(config: Config): string | null {
   return typeof marked?.name === "string" ? marked.name : null;
 }
 
+/** The control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker. */
+const LEGACY_CONTROL_GREY = "#a39e95"; // token-exempt: a value old run files hold
 /** The control's default greys as Experiment writes them when the user keeps it: the paper grey (--fig-c-ctrl), the screen grey (--c-ctrl) runs wrote before, and the older one. */
-const LEGACY_CONTROL_GREY = "#a39e95";
 const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], LEGACY_CONTROL_GREY];
 
 /**

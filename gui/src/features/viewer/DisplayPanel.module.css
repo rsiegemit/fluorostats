@@ -35,7 +35,7 @@
   height: 10px;
   border-radius: 50%;
   flex: none;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4);
+  box-shadow: 0 0 0 1px var(--image-edge);
 }
 .channelName {
   flex: 1;
@@ -59,7 +59,7 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.35);
+  box-shadow: inset 0 0 0 1px var(--image-edge);
   transition: transform var(--dur-fast) var(--ease-out);
 }
 .swatch:hover {
@@ -67,7 +67,7 @@
 }
 .swatchOn {
   box-shadow:
-    inset 0 0 0 1px rgb(0 0 0 / 0.35),
+    inset 0 0 0 1px var(--image-edge),
     0 0 0 2px var(--paper),
     0 0 0 3.5px var(--ink);
 }
@@ -81,7 +81,7 @@
 }
 .contrast {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .contrastHead {
   display: flex;
@@ -90,8 +90,8 @@
 }
 .contrastActions {
   display: flex;
-  gap: 2px;
-  margin-right: -6px;
+  gap: var(--space-half);
+  margin-right: calc(-1 * var(--space-2));
 }
 
 .histogram {
@@ -111,14 +111,14 @@
   border-radius: inherit;
 }
 .clipped {
-  fill: rgb(0 0 0 / 0.45);
+  fill: var(--image-scrim);
 }
 .handle {
   position: absolute;
   top: -1px;
   bottom: -7px;
   width: 14px;
-  margin-left: -7px;
+  margin-left: calc(-1 * var(--space-2));
   cursor: ew-resize;
   border-radius: 3px;
 }
@@ -139,14 +139,14 @@
   height: 10px;
   border-radius: 2px;
   background: var(--ink);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  box-shadow: var(--knob-shadow);
   transition: transform var(--dur-fast) var(--ease-out);
 }
 .handle:hover .grip {
   transform: scale(1.15);
 }
 .handle:focus-visible {
-  outline: none;
+  outline: var(--focus-outline);
 }
 .handle:focus-visible .grip {
   box-shadow: var(--focus-ring);
@@ -164,5 +164,5 @@
 }
 .gamma {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }

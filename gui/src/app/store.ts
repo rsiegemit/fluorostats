@@ -3,18 +3,26 @@
 
 import { create } from "zustand";
 import type { AnalysisId, Axis } from "@/api/types";
+import { cssVar, hexToRgb } from "@/lib/color";
 
 /** Colour maps a channel can be shown in; cyan/yellow is the colour-blind-safe pair.
-    Magenta is not offered: it is reserved for what an analysis found (--found). */
+    Magenta is not offered: it is reserved for what an analysis found (--found). Each names
+    its token in tokens.css (--lut-*). */
 export const CHANNEL_COLORS = {
-  green: "#3fdc6a",
-  cyan: "#3fd2ff",
-  yellow: "#ffd43f",
-  red: "#ff5a4f",
-  blue: "#4f7dff",
-  gray: "#ffffff",
+  green: "--lut-green",
+  cyan: "--lut-cyan",
+  yellow: "--lut-yellow",
+  red: "--lut-red",
+  blue: "--lut-blue",
+  gray: "--lut-gray",
 } as const;
 export type ChannelColor = keyof typeof CHANNEL_COLORS;
+
+/** A channel colour as CSS (`var(--lut-green)`), for anything the stylesheet paints. */
+export const channelCss = (c: ChannelColor) => `var(${CHANNEL_COLORS[c]})`;
+
+/** A channel colour as 0–1 RGB, for what draws pixels itself (the compositor, the 3D shader). */
+export const channelRgb = (c: ChannelColor) => hexToRgb(cssVar(CHANNEL_COLORS[c]));
 
 export interface ChannelDisplay {
   visible: boolean;
@@ -60,14 +68,16 @@ export const COMPARE_MAX = 4;
 
 /**
  * The stacks compared side by side after `path` is ⌘-clicked: the open stack first, then
- * the others in the order chosen; clicking one already there takes it out. Never more than
- * COMPARE_MAX, and the open stack stays.
+ * the others in the rail's (natural) order, whatever order they were chosen in; clicking one
+ * already there takes it out. Never more than COMPARE_MAX, and the open stack stays.
  */
 export function toggleCompared(compare: readonly string[], open: string, path: string): string[] {
   const current = compare.length ? [...compare] : [open];
   if (path === open) return current;
   if (current.includes(path)) return current.filter((p) => p !== path);
-  return current.length >= COMPARE_MAX ? current : [...current, path];
+  if (current.length >= COMPARE_MAX) return current;
+  const [first, ...rest] = current;
+  return [first!, ...[...rest, path].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))];
 }
 
 interface AppState {

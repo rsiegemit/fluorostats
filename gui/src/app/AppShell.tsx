@@ -1,14 +1,17 @@
+import { useEffect } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import clsx from "clsx";
 import { useFiles } from "@/api/hooks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { openPalette } from "@/features/jobs/usePaletteShortcuts";
-import { Tooltip } from "@/components";
+import { Announcer, Tooltip } from "@/components";
 import { ariaKeys, SHORTCUTS } from "@/lib/shortcuts";
 import { Search } from "lucide-react";
 import { basename, dirname } from "@/lib/format";
 import { datasetName, fmtDate } from "@/lib/runName";
+import { installChromeMenuGuard } from "@/lib/chromeMenu";
+import { installFocusRescue } from "@/lib/focusRescue";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
@@ -73,6 +76,8 @@ function Document() {
 
 /** The frame every workspace sits in: the top bar over the workspace. */
 export function AppShell() {
+  useEffect(() => installFocusRescue(), []);
+  useEffect(() => installChromeMenuGuard(), []);
   return (
     <div className={s.shell}>
       <header className={s.topbar}>
@@ -98,6 +103,7 @@ export function AppShell() {
         <Outlet />
       </main>
       <CommandPalette />
+      <Announcer />
     </div>
   );
 }

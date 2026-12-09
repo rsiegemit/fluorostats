@@ -102,8 +102,8 @@ function CompareDepth({ nz, umPerPlane }: { nz: number; umPerPlane: number }) {
       <input
         type="range"
         className={s.slider}
-        aria-label="Plane"
-        aria-valuetext={`Plane ${at + 1} of ${nz}`}
+        aria-label="Slice"
+        aria-valuetext={`Slice ${at + 1} of ${nz}`}
         min={0}
         max={Math.max(0, nz - 1)}
         step={1}

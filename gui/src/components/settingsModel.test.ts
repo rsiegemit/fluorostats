@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import { limitsOf, needsMet, openOf, settingProblem, settingProblems, shownParams, splitFilter, valuesToSend } from "./settingsModel";
+import { columnLabel, limitsOf, needsMet, openOf, settingProblem, settingProblems, shownParams, splitFilter, valuesToSend } from "./settingsModel";
 
 const param = (name: string, needs: string | null = null): Param => ({
   name,
@@ -82,5 +82,14 @@ describe("settingProblem", () => {
     expect(settingProblem(param("title"), "anything")).toBeNull();
     const hidden = { ...grid, needs: "uniformity=true" };
     expect(settingProblems([workers, hidden], { workers: "0", tile_grid: "x", uniformity: false })).toEqual(["Stacks at once: type auto, or a whole number of 1 or more."]);
+  });
+});
+
+describe("column names", () => {
+  it("reads a column as the table context names it, else as it is", () => {
+    const table = { columns: ["group", "n"], numeric: ["n"], groups: [], columnLabels: { group: "Condition" } };
+    expect(columnLabel(table, "group")).toBe("Condition");
+    expect(columnLabel(table, "n")).toBe("n");
+    expect(columnLabel(undefined, "n")).toBe("n");
   });
 });

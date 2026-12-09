@@ -19,13 +19,14 @@ describe("siblingFolders", () => {
 
 describe("shortNames", () => {
   it("drops the words every name starts with", () => {
-    expect(shortNames(["dextran 1", "dextran 1_2", "dextran 2"])).toEqual(["1", "1_2", "2"]);
     expect(shortNames(["day5_well_B2", "day5_well_C1"])).toEqual(["B2", "C1"]);
   });
   it("keeps whole names when nothing is shared or a name would vanish", () => {
     expect(shortNames(["control", "dextran 1"])).toEqual(["control", "dextran 1"]);
     expect(shortNames(["dextran", "dextran 2"])).toEqual(["dextran", "dextran 2"]);
     expect(shortNames(["a b"])).toEqual(["a b"]);
+    // bare numbers read like page numbers: the whole names stay
+    expect(shortNames(["dextran 1", "dextran 1_2", "dextran 2"])).toEqual(["dextran 1", "dextran 1_2", "dextran 2"]);
   });
 });
 

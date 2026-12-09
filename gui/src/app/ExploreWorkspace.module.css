@@ -2,7 +2,7 @@
 .workspace {
   position: relative;
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr) var(--dock-right-w);
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--dock-right-w);
   height: 100%;
 }
 .recent {
@@ -23,6 +23,25 @@
 .inspector {
   min-height: 0;
   overflow-y: auto;
+  /* the Run footer is sticky: a control Tab reaches scrolls clear of it (WCAG 2.4.11) */
+  scroll-padding-bottom: var(--sticky-foot-h);
   background: var(--paper);
   border-left: 1px solid var(--line-soft);
+}
+
+/* Narrow (a 1280 px window at 200 %): the stage keeps the rail beside it and most of the
+   height; the inspector follows under it, and the workspace scrolls as one column. */
+@media (max-width: 999px) {
+  .workspace {
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+    grid-template-rows: minmax(var(--narrow-stage-min), 85%) auto;
+    overflow-y: auto;
+    scroll-padding-bottom: var(--sticky-foot-h);
+  }
+  .inspector {
+    grid-column: 1 / -1;
+    overflow: visible;
+    border-left: 0;
+    border-top: 1px solid var(--line-soft);
+  }
 }

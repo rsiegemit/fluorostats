@@ -47,7 +47,7 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
         aria-valuemin={0}
         aria-valuemax={length - 1}
         aria-valuenow={value}
-        aria-valuetext={`${um} µm, plane ${value + 1} of ${length}`}
+        aria-valuetext={`${um} µm, slice ${value + 1} of ${length}`}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           e.currentTarget.focus();

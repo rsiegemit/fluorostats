@@ -1,5 +1,6 @@
 import type { Job, JobStatus } from "@/api/types";
 import {
+  remainingSeconds,
   remainingText,
   durationSeconds,
   emptyStream,
@@ -65,7 +66,7 @@ describe("the last run, when nothing runs", () => {
   it("says how and when it ended, in words", () => {
     expect(lastRunText(job({ status: "succeeded", finished: at(11, 49) }), now)).toBe("Last run finished 11:49");
     expect(lastRunText(job({ status: "failed", finished: at(14, 2, -1) }), now)).toBe("Last run failed yesterday 14:02");
-    expect(lastRunText(job({ status: "cancelled", finished: at(9, 5, -5) }), now)).toBe("Last run was cancelled Thu 09:05");
+    expect(lastRunText(job({ status: "cancelled", finished: at(9, 5, -5) }), now)).toBe("Last run was stopped Thu 09:05");
   });
 
   it("counts the runs started today", () => {
@@ -192,15 +193,22 @@ describe("failure advice", () => {
     expect(failureAdvice({ status: "failed", error: "File not found: a.oib" })).toMatch(/moved, renamed/);
     expect(failureAdvice({ status: "failed", error: "MemoryError" })).toMatch(/out of memory/);
     expect(failureAdvice({ status: "failed", error: "boom" })).toMatch(/last lines of the log/);
-    expect(failureAdvice({ status: "cancelled", error: null })).toMatch(/You cancelled/);
+    expect(failureAdvice({ status: "cancelled", error: null })).toMatch(/You stopped/);
     expect(failureAdvice({ status: "interrupted", error: null })).toMatch(/closed while this ran/);
   });
 });
 
 describe("remainingText", () => {
-  const job = { status: "running" as const, started: 1000, done: 3, total: 15 };
+  const job = { id: "r", status: "running" as const, started: 1000, done: 3, total: 15 };
   it("projects the stacks so far onto the rest", () => {
     expect(remainingText(job, 1060)).toBe("about 4 min left");
+  });
+  it("counts down between stacks, never up, and projects again when one finishes", () => {
+    const run = { ...job, id: "countdown" };
+    expect(remainingSeconds(run, 1060)).toBe(240);
+    expect(remainingSeconds(run, 1090)).toBe(210);
+    expect(remainingSeconds(run, 1400)).toBe(1); // overdue: a few seconds, not zero
+    expect(remainingSeconds({ ...run, done: 12 }, 1400)).toBe(100);
   });
   it("is empty before a stack is done, when not running, or not started", () => {
     expect(remainingText({ ...job, done: 0 }, 1060)).toBe("");

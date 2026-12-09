@@ -7,7 +7,6 @@
   padding: 0 var(--space-6);
   overflow: hidden;
   background: var(--sunk);
-  outline: none;
   user-select: none;
 }
 .row {
@@ -24,7 +23,16 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #000;
+  background: var(--image-ground);
+}
+/* the image takes focus for its keys; the ring sits inside, over the black, so nothing clips it */
+.box:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+@media (forced-colors: active) {
+  .box {
+    forced-color-adjust: none;
+  }
 }
 
 /* Loading the stack */
@@ -93,13 +101,13 @@
   align-items: flex-end;
   gap: var(--space-3);
   pointer-events: none;
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 .scalebar {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .scalebarLabel {
   color: var(--on-image);
@@ -120,11 +128,11 @@
   font-variant-numeric: tabular-nums;
   text-shadow: var(--on-image-shadow);
   /* on the scale label's baseline: lifted by the bar (3 px) and its gap (4 px) */
-  margin-bottom: 7px;
+  margin-bottom: var(--space-2);
 }
 .footSpin {
   color: var(--on-image);
-  margin-bottom: 2px;
+  margin-bottom: var(--space-half);
 }
 
 .alert {
@@ -136,13 +144,13 @@
   background: var(--paper);
   border-radius: var(--radius-md);
   box-shadow: var(--e2);
-  z-index: 2;
+  z-index: calc(var(--z-raised) + 1);
 }
 
 /* The line under the image: the pointer, else the stack's size and calibration */
 .pointer {
   flex: none;
-  height: 40px;
+  height: var(--panel-head-h);
   padding-top: var(--space-2);
   overflow: hidden;
   color: var(--ink-2);

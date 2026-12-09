@@ -3,7 +3,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import { Check, X } from "lucide-react";
 import { IconButton, Tag } from "@/components";
 import { basename } from "@/lib/format";
-import { type DraftStack, stackName } from "./model";
+import { type DraftStack, EXTRA_FIELD_MEANING, stackName } from "./model";
 import type { Modifiers } from "./selection";
 import { SuggestionMark } from "./SuggestionMark";
 import { Thumb } from "./Thumb";
@@ -71,11 +71,11 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
           </span>
         )}
       </div>
-      {usesExtras && stack.suggestion && <SuggestionMark name={name} suggestion={stack.suggestion} onMark={() => onExtra(true)} onKeep={onKeep} />}
+      {usesExtras && stack.suggestion && <SuggestionMark name={name} suggestion={stack.suggestion} onMark={() => onExtra(true)} onKeep={onKeep} onLeaveOut={onLeaveOut} />}
       <IconButton size="sm" className={s.leaveOut} label={`Leave out ${name}`} icon={<X size={13} strokeWidth={2} />} onClick={onLeaveOut} />
       {usesExtras && (
         <span className={clsx(s.extra, extra && s.extraOn)}>
-          <Tag on={extra} onClick={() => onExtra(!extra)} label={`Extra field: ${name}`}>
+          <Tag on={extra} onClick={() => onExtra(!extra)} label={`Extra field: ${name}`} title={EXTRA_FIELD_MEANING}>
             Extra field
           </Tag>
         </span>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type MutableRefObject, type RefObject } from "react";
 import type { Axis } from "@/api/types";
 import { useApp, type ViewMode } from "@/app/store";
-import { typingIn } from "@/lib/shortcuts";
+import { singleKeysOn, typingIn } from "@/lib/shortcuts";
 import { stepFor } from "./keys";
 
 /** Q / W / E choose the view; O shows or hides the outlines of what was found; 1–9 a channel; A auto-contrasts. */
@@ -47,10 +47,6 @@ function viewKey(key: string, o: Options): boolean {
   return true;
 }
 
-/** Widgets elsewhere that use the arrow keys themselves. */
-const ownsArrows = (t: HTMLElement) =>
-  !!t.closest("[role='listbox'], [role='tree'], [role='grid'], [role='menu'], [role='slider']");
-
 /** The keys of the 2D views: space (held, to pan), plane steps, zoom and fit; true when `e` was one. */
 function planeKey(e: KeyboardEvent, o: Options): boolean {
   if (e.key === " ") {
@@ -71,8 +67,9 @@ function planeKey(e: KeyboardEvent, o: Options): boolean {
   return true;
 }
 
-/** Viewer shortcuts, active while focus is in the viewer, nowhere in particular,
-    or the pointer is over the viewer: Q / W / E views, O outlines, 1–9 channels and
+/** Viewer shortcuts, active only while focus is in the viewer (its image or its toolbar), so a
+    stray letter elsewhere changes nothing (WCAG 2.1.4); letters and digits also obey the
+    single-key switch in the shortcuts sheet: Q / W / E views, O outlines, 1–9 channels and
     A auto-contrast in every view;
     outside 3D (`enabled`) ↑ ↓ , . step a plane (Shift × 10), Home / End, + − zoom,
     F fit, space + drag pans. */
@@ -81,19 +78,12 @@ export function useViewerKeys(o: Options) {
   latest.current = o;
 
   useEffect(() => {
-    const el = latest.current.root.current;
-    let hovered = false;
-    const enter = () => (hovered = true);
-    const leave = () => (hovered = false);
-    el?.addEventListener("pointerenter", enter);
-    el?.addEventListener("pointerleave", leave);
     let gAt = 0;
     const inScope = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      const { root } = latest.current;
       if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typingIn(t)) return false;
-      if (t === document.body || root.current?.contains(t)) return true;
-      return hovered && !ownsArrows(t);
+      if (!latest.current.root.current?.contains(t)) return false;
+      return e.key.length > 1 || singleKeysOn();
     };
     const onDown = (e: KeyboardEvent) => {
       if (!inScope(e)) return;
@@ -116,8 +106,6 @@ export function useViewerKeys(o: Options) {
     window.addEventListener("keyup", onUp);
     window.addEventListener("blur", onBlur);
     return () => {
-      el?.removeEventListener("pointerenter", enter);
-      el?.removeEventListener("pointerleave", leave);
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("blur", onBlur);

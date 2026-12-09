@@ -24,13 +24,13 @@
   cursor: grab;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  margin-top: 2px;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-top: var(--space-half);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--ink-off);
+  color: var(--ink-2);
   cursor: grab;
 }
 .grip:hover,
@@ -63,18 +63,28 @@
   display: inline-flex;
   flex: none;
 }
+/* a colour button: 24 px to press (WCAG 2.5.8), the dot drawn in its middle at --dot-size */
 .dotButton {
+  --dot-size: 10px;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  margin: calc((var(--dot-size) - var(--hit-min)) / 2);
   padding: 0;
   border: 0;
+  border-radius: var(--radius-round);
+  background: radial-gradient(circle closest-side, var(--dot) calc(100% * var(--dot-size) / var(--hit-min) - 0.5px), transparent calc(100% * var(--dot-size) / var(--hit-min)));
+}
+.swatch {
+  --dot-size: 16px;
 }
 .dotButton:focus-visible,
 .swatchOn {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: calc((var(--dot-size) - var(--hit-min)) / 2 + 2px);
 }
 .colors {
   position: absolute;
-  z-index: 5;
+  z-index: var(--z-sticky);
   top: calc(100% + 8px);
   left: -8px;
   display: flex;
@@ -85,10 +95,7 @@
   background: var(--paper);
   box-shadow: var(--e2);
 }
-.swatch {
-  width: 16px;
-  height: 16px;
-}
+
 .name {
   flex: 1;
   min-width: 0;
@@ -108,7 +115,7 @@
   border-color: var(--line-soft);
 }
 .name:focus {
-  outline: none;
+  outline: var(--focus-outline);
   border-color: var(--line);
   background: var(--sunk);
 }
@@ -123,13 +130,13 @@
   opacity: 1;
 }
 .summary {
-  margin: -4px 0 0 18px;
+  margin: calc(-1 * var(--space-1)) 0 0 var(--space-5);
   color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
 .header > :global(*):not(.nameLine):not(.summary) {
-  margin-left: 18px;
+  margin-left: var(--space-5);
 }
 
 /* "Blank", its thumbnail and name */
@@ -199,8 +206,8 @@
 .blankRemove {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--control-sm);
+  height: var(--control-sm);
 }
 .blankChoose {
   height: var(--row);
@@ -232,21 +239,27 @@
   bottom: 28px;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: var(--hit-min);
+  height: var(--hit-min);
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
-  background: rgb(20 19 17 / 0.72);
+  background: var(--tile-scrim-strong);
   color: var(--warn);
 }
 .suggest:hover,
 .suggest[aria-expanded="true"] {
-  background: rgb(20 19 17 / 0.92);
+  background: var(--tile-scrim-strong);
 }
 .suggestPanel {
   width: 240px;
   padding: var(--space-3);
+}
+.suggestHint {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 .suggestText {
   margin: 0 0 var(--space-2);
@@ -273,7 +286,7 @@
   position: relative;
   display: grid;
   gap: var(--space-1);
-  width: 96px;
+  width: var(--tile);
 }
 .slotBefore::before {
   content: "";
@@ -287,13 +300,13 @@
 }
 .pick {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: var(--tile);
+  height: var(--tile);
   border-radius: var(--radius-xs);
   cursor: default;
 }
 .pick:focus-visible {
-  outline: none;
+  outline: var(--focus-outline);
   box-shadow: var(--focus-ring);
 }
 .selected {
@@ -316,35 +329,23 @@
   color: var(--accent-ink);
 }
 /* Leave out, in one click: on the tile's corner while it is pointed at or focused */
+/* a tile's actions are always there (never hover-only), on quiet plates over the picture */
 .leaveOut {
   position: absolute;
   top: 4px;
   right: 4px;
-  background: rgb(20 19 17 / 0.6);
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-out);
-}
-.tile:hover .leaveOut,
-.leaveOut:focus-visible {
-  opacity: 1;
+  background: var(--tile-scrim);
 }
 .extra {
   position: absolute;
   right: 6px;
   bottom: 28px;
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-out);
 }
 .extra > button {
-  background: rgb(20 19 17 / 0.6);
+  background: var(--tile-scrim);
 }
 .extraOn > button {
-  background: rgb(20 19 17 / 0.86);
-}
-.tile:hover .extra,
-.tile:focus-within .extra,
-.extraOn {
-  opacity: 1;
+  background: var(--tile-scrim-strong);
 }
 /* the name may use the gap beside its tile, so "dextran 3 better" fits whole */
 .tileName {
@@ -360,15 +361,15 @@
   text-overflow: ellipsis;
 }
 .tileName:focus {
-  outline: none;
+  outline: var(--focus-outline);
   color: var(--ink);
   box-shadow: 0 1px 0 var(--accent-line);
 }
 .add {
   display: grid;
   place-items: center;
-  width: 96px;
-  height: 96px;
+  width: var(--tile);
+  height: var(--tile);
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
@@ -394,5 +395,12 @@
 @media (max-width: 1279px) {
   .row {
     grid-template-columns: 24px 200px minmax(0, 1fr);
+  }
+}
+
+/* forced colours paint no shadows: the Add stacks tile keeps its edge as a border */
+@media (forced-colors: active) {
+  .add {
+    border: 1px dashed CanvasText;
   }
 }

@@ -20,8 +20,8 @@ export function announced(log: string): { tag: string; label: string }[] {
 }
 
 /**
- * The log for reading: each stack line ("  [GelMA/primary] GelMA d1") as "Measured GelMA d1
- * (GelMA)", an extra field said so; every other line as written. The raw log is copied whole.
+ * The log for reading: each stack line ("  [Gel B/primary] Gel B d1") as "Measured Gel B d1
+ * (Gel B)", an extra field said so; every other line as written. The raw log is copied whole.
  */
 export function readableLog(log: string): string {
   return log

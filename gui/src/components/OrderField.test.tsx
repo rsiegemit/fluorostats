@@ -25,6 +25,11 @@ describe("an order of groups", () => {
     expect(onChange).toHaveBeenLastCalledWith("d1, d7, d3");
   });
 
+  it("takes focus on its first group when asked to", () => {
+    render(<OrderField label="Groups, in order" value="a, b" groups={["a", "b"]} onChange={vi.fn()} autoFocus />);
+    expect(screen.getByRole("checkbox", { name: "a" })).toHaveFocus();
+  });
+
   it("moves a row dragged onto another", () => {
     const onChange = vi.fn();
     render(<OrderField label="Groups, in order" value="a, b, c" groups={["a", "b", "c"]} onChange={onChange} />);

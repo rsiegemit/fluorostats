@@ -48,7 +48,7 @@ export function StackAlert({ channelCount, stageError, saveError }: AlertProps) 
   return (
     <div className={s.alert}>
       {stageError ? (
-        <Notice tone="error" title="This plane could not be shown">
+        <Notice tone="error" title="This slice could not be shown">
           {stageError.message}. Try another plane, or open the stack again.
         </Notice>
       ) : saveError ? (

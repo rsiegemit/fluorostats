@@ -6,7 +6,7 @@
 }
 .list {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -16,9 +16,9 @@
 }
 .row {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   width: 100%;
-  padding: 6px var(--space-2);
+  padding: var(--space-2) var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -32,7 +32,7 @@
 }
 .row:focus-visible {
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: var(--focus-outline);
 }
 .on {
   background: var(--raise);
@@ -85,7 +85,7 @@
 .more:focus-visible,
 .reset:focus-visible {
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: var(--focus-outline);
 }
 /* how the list is ordered, said once above it */
 .order {

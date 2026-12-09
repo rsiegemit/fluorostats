@@ -26,7 +26,7 @@ export function useToasts() {
   return { toasts, push, dismiss };
 }
 
-/** Bottom-right notices: "ALMA dextran finished — Open results", failures with the error. */
+/** Bottom-right notices: "Gel A dextran finished — Open results", failures with the error. */
 export function JobToasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (key: string) => void }) {
   return (
     <div className={s.region} role="status" aria-live="polite">

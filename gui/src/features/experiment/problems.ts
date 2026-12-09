@@ -53,7 +53,7 @@ export function mapProblem(raw: string, draft: Draft): MappedProblem {
     if (condition) out.stackIds = condition.stacks.filter((s) => stackLabel(condition, s) === label).map((s) => s.id);
     out.text = `${label}: ${m[2]}`;
   } else if (/^group '.*' has no stacks$/.test(raw)) {
-    out.text = "No samples yet. Add stacks to this condition or remove it.";
+    out.text = "No stacks yet. Add stacks to this condition or remove it.";
   } else if ((m = /^group name '(.*)' is used by more than one group/.exec(raw))) {
     out.text = `More than one condition is called “${m[1]}”. Give each a different name.`;
   } else if (/^group \d+ has no 'name'/.test(raw)) {

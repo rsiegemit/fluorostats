@@ -13,6 +13,7 @@ import { analyzeRecord } from "./methods";
 import { PreviewHeader } from "./PreviewHeader";
 import { buildPreviewRequest } from "./requests";
 import { ResultsSection } from "./ResultsSection";
+import { RunCost } from "./RunCost";
 import { SettingsSection } from "./SettingsSection";
 import { uniqueWarnings } from "./labels";
 import { previewErrorText } from "./errors";
@@ -100,9 +101,10 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
         <MethodsNote text={methods} />
       </Section>
       <div className={s.foot}>
-        <Tooltip content="These settings, on every stack of the experiment" placement="top">
+        <RunCost kind={id} />
+        <Tooltip content="These settings, on every stack of the experiment: choose its conditions next, then run" placement="top">
           <Button variant="primary" onClick={runOnExperiment} className={s.run}>
-            Run the experiment
+            Set up the experiment
           </Button>
         </Tooltip>
       </div>
