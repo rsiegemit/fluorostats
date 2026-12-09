@@ -139,16 +139,17 @@ function SubFolder({ entry, color }: { entry: Entry; color: number | null }) {
   );
 }
 
-/** How many stacks a folder analysis will read: in the folder and one level down. */
-export function useFolderInputs(folder: string | null): { stacks: number; conditions: number; pending: boolean } {
+/** How many stacks a folder analysis will read: in the folder and one level down; and the first of them. */
+export function useFolderInputs(folder: string | null): { stacks: number; conditions: number; pending: boolean; first: string | null } {
   const top = useFiles(folder);
   const subs = (top.data?.entries ?? []).filter((e) => e.kind === "folder");
   const lists = useQueries({ queries: subs.map((e) => ({ queryKey: keys.files(e.path), queryFn: () => api.files(e.path) })) });
-  const per = lists.map((q) => (q.data?.entries ?? []).filter(isInput).length);
-  const loose = (top.data?.entries ?? []).filter(isInput).length;
+  const inputs = [top, ...lists].map((q) => (q.data?.entries ?? []).filter(isInput));
+  const [loose = [], ...per] = inputs;
   return {
-    stacks: loose + per.reduce((a, b) => a + b, 0),
-    conditions: per.filter(Boolean).length + (loose ? 1 : 0),
+    stacks: inputs.reduce((a, b) => a + b.length, 0),
+    conditions: per.filter((p) => p.length).length + (loose.length ? 1 : 0),
     pending: !!folder && (top.isPending || lists.some((q) => q.isPending)),
+    first: inputs.flat()[0]?.path ?? null,
   };
 }

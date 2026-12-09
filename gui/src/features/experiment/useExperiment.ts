@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
+import { settingProblems } from "@/components";
 import { useFolderInputs } from "./FolderInput";
 import { dataFolder, joinPath, outputFolderName } from "./naming";
 import { describeRun } from "./runReadiness";
@@ -30,8 +31,14 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const meta = useMeta(manifestKind ? firstStack : null);
   const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder));
   const effectiveInput = inputDir ?? draft.folder;
+  // 2D coverage reads single-plane images: the first stack's planes say whether the folder holds z-stacks
+  const firstMeta = useMeta(analysis?.id === "quant2d" ? folderInputs.first : null);
 
-  const plan = describeRun({ analysis, manifestKind, blanksUsed, draft, validation: check.validation, mapped: check.mapped, folderInputs, effectiveInput });
+  const plan = describeRun({
+    analysis, manifestKind, blanksUsed, draft, validation: check.validation, mapped: check.mapped, folderInputs, effectiveInput,
+    settingProblems: settingProblems(choice.params, settings),
+    firstPlanes: firstMeta.data?.shape[1] ?? null,
+  });
   const channels = meta.data?.channels ?? [];
   const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels });
 

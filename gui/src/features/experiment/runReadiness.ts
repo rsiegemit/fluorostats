@@ -1,5 +1,6 @@
 import type { Analysis } from "@/api/types";
 import { seriesVar } from "@/lib/color";
+import { basename } from "@/lib/format";
 import type { useFolderInputs } from "./FolderInput";
 import { type ManifestKind, usesExtras } from "./manifest";
 import { type Counts, countDraft, type Draft, readiness } from "./model";
@@ -22,12 +23,16 @@ export interface RunState {
   mapped: MappedProblem[];
   folderInputs: ReturnType<typeof useFolderInputs>;
   effectiveInput: string | null;
+  /** Why the command would refuse a typed setting (`settingProblems`). */
+  settingProblems: string[];
+  /** The z planes of a folder analysis's first stack, once read (null until then). */
+  firstPlanes: number | null;
 }
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** The one-line summary of what a run would read, and why it cannot start yet (null when it can). */
-function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, folderInputs, effectiveInput }: RunState, counts: Counts) {
+function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, folderInputs, effectiveInput, settingProblems }: RunState, counts: Counts) {
   let blocked: string | null = null;
   let summary = "";
   if (!analysis) blocked = "Loading the analyses…";
@@ -42,7 +47,13 @@ function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, fo
     if (!effectiveInput) blocked = "Choose the folder to analyse.";
     else if (!folderInputs.pending && !folderInputs.stacks) blocked = "The folder has no stacks or images to analyse.";
   }
-  return { blocked, summary };
+  return { blocked: blocked ?? settingProblems[0] ?? null, summary };
+}
+
+/** A warning the run may go ahead despite: 2D coverage on a folder whose first stack has several planes. */
+function warningOf({ analysis, folderInputs, firstPlanes }: RunState): string | null {
+  if (analysis?.id !== "quant2d" || !folderInputs.first || !firstPlanes || firstPlanes < 2) return null;
+  return `${basename(folderInputs.first)} is a z-stack of ${firstPlanes} planes, and 2D coverage reads single-plane images: choose 3D network and coverage for z-stacks.`;
 }
 
 /** What to fix before running: each problem, with its condition, then a failed check. */
@@ -61,6 +72,7 @@ export function describeRun(state: RunState) {
   return {
     counts,
     ...readinessOf(state, counts),
+    warning: warningOf(state),
     checking: !!manifestKind && validation.state === "checking",
     checklist: checklistOf(state),
     ignoredExtras: manifestKind && !usesExtras(manifestKind) ? counts.extras : 0,
