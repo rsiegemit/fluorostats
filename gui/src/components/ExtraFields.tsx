@@ -1,12 +1,14 @@
 // The settings of the table and stack commands beyond the analyses' own kinds:
-// several choices, table columns, a group, a colour, and numbers that may be left
-// to the command ("Automatic"). Rendered by SettingsForm.
+// several choices, table columns, a group, row filters, a colour, and numbers that
+// may be left to the command ("Automatic"). Rendered by SettingsForm.
 
 import clsx from "clsx";
+import { X } from "lucide-react";
 import type { Param, Swatch } from "@/api/types";
 import { metricInfo } from "@/lib/metrics";
+import { Button, IconButton } from "./Button";
 import { Field, NumberInput, Select, Slider, Switch } from "./Form";
-import type { TableContext } from "./settingsModel";
+import { splitFilter, type TableContext } from "./settingsModel";
 import s from "./SettingsForm.module.css";
 
 export interface FieldContext {
@@ -142,9 +144,66 @@ function Numbers({ param: p, value, onChange }: Omit<FieldProps, "context">) {
   );
 }
 
+/** One row filter: "Only rows where [column] is [value]", and a button that removes it. */
+function FilterRow({ label, filter, values, onChange, onRemove }: { label: string; filter: string; values: Record<string, string[]>; onChange: (f: string) => void; onRemove: () => void }) {
+  const { column, value } = splitFilter(filter);
+  const options = values[column] ?? [];
+  return (
+    <div className={s.filter}>
+      <Select aria-label={`${label}: column`} value={column} onChange={(e) => onChange(`${e.target.value}=${values[e.target.value]?.[0] ?? ""}`)}>
+        {!(column in values) && <option value={column}>{column}</option>}
+        {Object.keys(values).map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </Select>
+      <span>is</span>
+      <Select aria-label={`${label}: ${column} is`} value={value} onChange={(e) => onChange(`${column}=${e.target.value}`)}>
+        {!options.includes(value) && <option value={value}>{value}</option>}
+        {options.map((v) => (
+          <option key={v} value={v}>
+            {v}
+          </option>
+        ))}
+      </Select>
+      <IconButton size="sm" label={`Remove the filter ${column} is ${value}`} icon={<X size={13} strokeWidth={1.75} />} onClick={onRemove} />
+    </div>
+  );
+}
+
+/** Rows to keep, each a text column and one of its values ("COLUMN=VALUE"); every filter must hold. */
+function Filters({ param: p, value, onChange, values }: Omit<FieldProps, "context"> & { values: Record<string, string[]> }) {
+  const filters = asList(value);
+  const first = Object.keys(values)[0];
+  return (
+    <fieldset className={s.checks}>
+      <legend className={s.legend}>{p.label}</legend>
+      {filters.map((f, i) => (
+        <FilterRow
+          key={i}
+          label={p.label}
+          filter={f}
+          values={values}
+          onChange={(next) => onChange(filters.map((g, j) => (j === i ? next : g)))}
+          onRemove={() => onChange(filters.filter((_, j) => j !== i))}
+        />
+      ))}
+      {first === undefined ? (
+        <p className={s.none}>The table has no text column to filter by.</p>
+      ) : (
+        <Button size="sm" className={s.add} onClick={() => onChange([...filters, `${first}=${values[first]![0]}`])}>
+          {filters.length ? "Add another filter" : "Add a filter"}
+        </Button>
+      )}
+      <p className={s.help}>{p.help}</p>
+    </fieldset>
+  );
+}
+
 /** Whether ExtraField draws this setting (else SettingsForm's own rows do). */
 export const isExtra = (p: Param) =>
-  ["choices", "columns", "metrics", "column", "group", "color", "numbers"].includes(p.kind) || (p.default === null && (p.kind === "number" || p.kind === "integer"));
+  ["choices", "columns", "metrics", "column", "group", "color", "numbers", "filters"].includes(p.kind) || (p.default === null && (p.kind === "number" || p.kind === "integer"));
 
 /** A setting of one of the extra kinds. */
 export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
@@ -152,6 +211,7 @@ export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table)} />;
   if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={table?.columns ?? []} />;
   if (p.kind === "group") return <Pick param={p} value={value} onChange={onChange} options={table?.groups ?? []} />;
+  if (p.kind === "filters") return <Filters param={p} value={value} onChange={onChange} values={table?.values ?? {}} />;
   if (p.kind === "color")
     return (
       <Field label={p.label} help={p.help} inline={false}>

@@ -28,6 +28,7 @@ ParamKind = Literal[
     "metrics",  # several numeric columns of the input table
     "group",  # one value of the group column
     "color",  # a colour, as #rrggbb
+    "filters",  # rows to keep, each "COLUMN=VALUE" of the input table
 ]
 
 

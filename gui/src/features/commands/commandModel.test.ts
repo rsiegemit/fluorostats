@@ -53,8 +53,11 @@ describe("command forms", () => {
   });
 
   it("offers a table's columns, numeric columns and groups", () => {
-    expect(tableContext(table, "group")).toEqual({ columns: table.columns, numeric: ["area", "count"], groups: ["B", "A"] });
+    expect(tableContext(table, "group")).toMatchObject({ columns: table.columns, numeric: ["area", "count"], groups: ["B", "A"] });
     expect(tableContext(table, null).groups).toEqual([]);
+    // row filters keep text columns only (area and count are numbers; a true/false column would be left out too)
+    expect(tableContext(table, "group").values).toEqual({ group: ["B", "A"], file: ["b1", "a1", "b2"], flag: ["yes", "no"] });
+    expect(tableContext({ ...table, rows: [[...table.rows[0]!.slice(0, 4), "true"]] }, null).values).not.toHaveProperty("flag");
     expect(groupColumnOf(figure, { group: "file" }, table.columns)).toBe("file");
     expect(groupColumnOf(figure, { group: null }, table.columns)).toBe("group");
   });

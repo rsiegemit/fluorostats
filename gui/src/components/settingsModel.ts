@@ -30,4 +30,12 @@ export interface TableContext {
   columns: string[];
   numeric: string[];
   groups: string[];
+  /** The distinct values of each column, in order of first appearance (row filters). */
+  values?: Record<string, string[]>;
+}
+
+/** A row filter "COLUMN=VALUE" as its column and value (the value may itself hold "="). */
+export function splitFilter(filter: string): { column: string; value: string } {
+  const at = filter.indexOf("=");
+  return at < 0 ? { column: filter, value: "" } : { column: filter.slice(0, at), value: filter.slice(at + 1) };
 }
