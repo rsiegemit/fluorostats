@@ -72,11 +72,14 @@
 .badge {
   flex: none;
 }
+/* sizes right-aligned in one column, whatever the row holds */
 .meta {
   flex: none;
+  min-width: 56px;
   color: var(--ink-2);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .actions {
   flex: none;

@@ -59,13 +59,13 @@ describe("StackRail", () => {
     expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
   });
 
-  it("shows another condition's stacks in place, and opens the library from All stacks", async () => {
+  it("shows another condition's stacks in place, and opens the library from Library", async () => {
     const onLibrary = vi.fn();
     wrap(<StackRail onLibrary={onLibrary} />);
     fireEvent.click(await screen.findByRole("button", { name: "GelMA" }));
     const list = await screen.findByRole("list", { name: "Stacks in GelMA" });
     expect(await within(list).findByRole("button", { name: "g1" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "All stacks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Library" }));
     expect(onLibrary).toHaveBeenCalled();
   });
 });

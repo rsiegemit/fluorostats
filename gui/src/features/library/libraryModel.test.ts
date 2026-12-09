@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, FileFormat } from "@/api/types";
-import { breadcrumbs, filterEntries, formatsText, isBlankName, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import { breadcrumbs, filterEntries, formatsText, isBlankName, isWorkFile, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 
 const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   name,
@@ -98,5 +98,13 @@ describe("isBlankName", () => {
   it("recognises control, blank and no-fluo names", () => {
     for (const n of ["control.oib", "Blank 2.tif", "no fluo.oib", "nofluo.czi", "no-fluo.lif"]) expect(isBlankName(`/x/${n}`)).toBe(true);
     expect(isBlankName("/x/dextran 1.oib")).toBe(false);
+  });
+});
+
+describe("isWorkFile", () => {
+  const e = (name: string, kind: Entry["kind"]) => ({ name, path: `/d/${name}`, kind }) as Entry;
+  it("lists stacks, folders, runs and tables, and keeps slides and movies back", () => {
+    expect([e("a.oib", "volume"), e("A", "folder"), e("t.CSV", "other"), e("r", "run")].every(isWorkFile)).toBe(true);
+    expect([e("talk.pptx", "other"), e("film.mp4", "other"), e("paper.pdf", "other")].some(isWorkFile)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFiles, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
-import { breadcrumbs, filterEntries, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import { breadcrumbs, filterEntries, isWorkFile, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 
 /** The folder the library shows: where it starts, how it moves, and its filtered listing. */
 export function useLibraryFolder(startFolder: string | null | undefined) {
@@ -44,11 +44,17 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
     if (files.data?.parent) go(files.data.parent);
   };
 
-  const entries = useMemo(() => filterEntries(sortEntries(files.data?.entries ?? []), filter), [files.data, filter]);
+  const [allFiles, setAllFiles] = useState(false);
+  const listed = files.data?.entries ?? [];
+  const otherFiles = listed.filter((e) => !isWorkFile(e)).length;
+  const entries = useMemo(
+    () => filterEntries(sortEntries((files.data?.entries ?? []).filter((e) => allFiles || isWorkFile(e))), filter),
+    [files.data, filter, allFiles],
+  );
   const missing = files.data?.entries.find((e) => e.reader_missing);
   const crumbs = folder && root ? breadcrumbs(folder, root) : [];
 
-  return { roots, rootList, root, folder, files, filter, setFilter, bodyRef, keepFocus, go, up, entries, missing, crumbs };
+  return { roots, rootList, root, folder, files, filter, setFilter, bodyRef, keepFocus, go, up, entries, missing, crumbs, allFiles, setAllFiles, otherFiles };
 }
 
 export type LibraryFolder = ReturnType<typeof useLibraryFolder>;

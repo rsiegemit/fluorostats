@@ -71,7 +71,7 @@ test("↑ and ↓ step one plane and a click on the depth column jumps to a dept
   await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "110.4 µm, plane 24 of 24");
 });
 
-test("K and J step through the folder's stacks, another folder unfolds in the rail, and All stacks brings the library back", async ({ page }) => {
+test("K and J step through the folder's stacks, another folder unfolds in the rail, and Library brings the library back", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
   await page.locator("body").press("k");
   await expect(title(page)).toHaveText("b2");
@@ -179,7 +179,8 @@ test("the library names the allowed folder once, and that name goes back to it",
   const sheet = await showLibrary(page);
   await sheet.getByRole("listbox", { name: "Files in data" }).getByRole("option").filter({ has: page.getByText("B", { exact: true }) }).dblclick();
   await expect(sheet.getByRole("listbox", { name: "Files in B" })).toBeVisible();
-  await expect(sheet.getByRole("navigation", { name: "Folder path" })).toHaveText("B");
+  await expect(sheet.getByRole("heading", { name: "B", exact: true })).toBeVisible();
+  await expect(sheet.getByRole("navigation", { name: "Folder path" })).toHaveText("data");
   await sheet.getByRole("button", { name: "data", exact: true }).click();
   await expect(sheet.getByRole("listbox", { name: "Files in data" })).toBeVisible();
 });

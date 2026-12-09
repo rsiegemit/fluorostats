@@ -41,6 +41,10 @@ export function sortEntries(entries: Entry[]): Entry[] {
 }
 
 /** Entries whose name contains every word of ``query`` (case-insensitive). */
+/** Whether the library lists a file by default: folders, stacks, images, runs, experiments and
+    tables (CSV); PDFs, slides, movies and the like only on request. */
+export const isWorkFile = (e: Entry) => e.kind !== "other" || e.name.toLowerCase().endsWith(".csv");
+
 export function filterEntries(entries: Entry[], query: string): Entry[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return entries;

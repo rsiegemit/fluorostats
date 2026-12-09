@@ -67,10 +67,10 @@ export const libraryList = (page: Page, folder: string) => page.getByRole("listb
 export const fileRow = (list: Locator, name: string) =>
   list.getByRole("option").filter({ has: list.page().getByText(name, { exact: true }) });
 
-/** In Explore, slide the library in: "Open a folder…" with nothing open, "All stacks" from the rail with a stack open. */
+/** In Explore, slide the library in: "Open a folder…" with nothing open, "Library" from the rail with a stack open. */
 export async function showLibrary(page: Page): Promise<Locator> {
   const sheet = page.getByRole("dialog", { name: "Library" });
-  if (!(await sheet.isVisible())) await page.getByRole("button", { name: "Open a folder…" }).or(page.getByRole("button", { name: "All stacks" })).click();
+  if (!(await sheet.isVisible())) await page.getByRole("button", { name: "Open a folder…" }).or(page.getByRole("button", { name: "Library" })).click();
   await expect(sheet).toBeVisible();
   return sheet;
 }

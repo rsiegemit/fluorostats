@@ -92,7 +92,7 @@ function StackTile({ entry, label, current, compared, thumb, onOpen }: TileProps
   );
 }
 
-/** Explore's left edge: "All stacks" (the library), the open stack's folder as a column of stacks, and the folders beside it. */
+/** Explore's left edge: "Library", the open stack's folder as a column of stacks, and the folders beside it. */
 export function StackRail({ onLibrary }: { onLibrary: () => void }) {
   const stackPath = useApp((st) => st.stackPath)!;
   const openStack = useApp((st) => st.openStack);
@@ -114,7 +114,7 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
       <Tooltip content="Open a folder" shortcut="openFolder" placement="right" className={s.allTip}>
         <button type="button" className={s.all} onClick={onLibrary}>
           <LayoutGrid size={18} strokeWidth={1.5} aria-hidden="true" />
-          <span>All stacks</span>
+          <span>Library</span>
         </button>
       </Tooltip>
       <div className={s.scroll}>
