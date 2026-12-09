@@ -141,7 +141,6 @@
 
   /* Layout */
   --topbar-h: 44px;
-  --statusbar-h: 24px;
   --dock-left-w: 320px; /* the library */
   --dock-right-w: 320px; /* the inspector */
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);

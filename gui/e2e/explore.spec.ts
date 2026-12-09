@@ -22,6 +22,9 @@ test("a first launch lists the allowed folder's folders and opens the library fr
   await expect(page.getByRole("heading", { level: 1, name: "data" })).toBeVisible();
   const folders = page.getByRole("list", { name: "Folders" });
   await expect(folders.getByRole("button", { name: /^B\b/ })).toBeVisible();
+  // every rule is drawn by its own row, so it is as wide as that row's column, never the whole list
+  await expect(folders).toHaveCSS("border-top-width", "0px");
+  await expect(folders.getByRole("listitem").first()).toHaveCSS("border-top-width", "1px");
   // one line of guidance, no empty-state paragraph, no status bar
   await expect(page.getByText("Or find any stack by name with")).toBeVisible();
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
