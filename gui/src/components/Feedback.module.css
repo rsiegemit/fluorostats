@@ -83,6 +83,15 @@
   font-weight: var(--weight-medium);
   white-space: nowrap;
 }
+/* a pressable tag is drawn 20 px tall and pressed in 24 (WCAG 2.5.8) */
+button.tag {
+  position: relative;
+}
+button.tag::before {
+  content: "";
+  position: absolute;
+  inset: calc((20px - var(--hit-min)) / 2) 0;
+}
 .ghost {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--line);

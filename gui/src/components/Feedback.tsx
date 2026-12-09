@@ -23,14 +23,16 @@ interface TagProps {
   className?: string;
   /** A clickable tag's accessible name when its words alone are ambiguous ("Extra field: dextran 2"). */
   label?: string;
+  /** A clickable tag's tooltip: what pressing it means. */
+  title?: string;
 }
 
 /** The product's one tag ("Extra field" on a stack). Rare by rule: never for a role a sentence already states. */
-export function Tag({ children, on = true, onClick, className, label }: TagProps) {
+export function Tag({ children, on = true, onClick, className, label, title }: TagProps) {
   const cls = clsx(s.tag, !on && s.ghost, className);
   if (!onClick) return <span className={cls}>{children}</span>;
   return (
-    <button type="button" className={cls} aria-pressed={on} aria-label={label} onClick={onClick}>
+    <button type="button" className={cls} aria-pressed={on} aria-label={label} title={title} onClick={onClick}>
       {children}
     </button>
   );

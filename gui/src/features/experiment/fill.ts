@@ -41,7 +41,7 @@ export function suggestExtras(stems: string[]): Map<string, string> {
     }
     const sample = /^(\D*\d+)\b/.exec(stem)?.[1];
     if (sample && sample.length < stem.length && have.has(sample.toLowerCase())) {
-      out.set(stem, `duplicate of ${sample}?`);
+      out.set(stem, `another field of ${sample}?`);
     }
   }
   return out;
