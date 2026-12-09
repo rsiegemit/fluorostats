@@ -6,7 +6,7 @@ import { ExtraField, isExtra, type FieldContext } from "./ExtraFields";
 import { Field, useFieldDescription } from "./Field";
 import { Select, Switch, TextInput } from "./Form";
 import { Slider } from "./Slider";
-import { shownParams, type SettingValues } from "./settingsModel";
+import { limitsOf, shownParams, type SettingValues } from "./settingsModel";
 import s from "./SettingsForm.module.css";
 
 /** Depth windows typed as "0-100, 0-200, full"; the text is kept while it reads as the value. */
@@ -114,7 +114,7 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
     const v = typeof value === "number" ? value : Number(p.default ?? 0);
     const [lo, hi] = bounds(p, v);
     return (
-      <Slider id={id} label={p.label} heading={p.label} help={p.help} value={v} onChange={onChange} min={lo} max={hi} step={p.step} unit={p.unit} integer={p.kind === "integer"} />
+      <Slider id={id} label={p.label} heading={p.label} help={p.help} value={v} onChange={onChange} min={lo} max={hi} limits={limitsOf(p)} step={p.step} unit={p.unit} integer={p.kind === "integer"} />
     );
   }
   if (p.kind === "boolean") {

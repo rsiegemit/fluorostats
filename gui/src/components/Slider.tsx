@@ -79,6 +79,8 @@ interface SliderProps extends Omit<NumberInputProps, "width" | "bare"> {
   help?: ReactNode;
   /** What the two ends mean, e.g. "fainter" and "brighter"; added to the hint. */
   ends?: [string, string];
+  /** The lowest and highest values a typed value may take (null: no bound); default the track's ends. */
+  limits?: [number | null, number | null];
 }
 
 /** The hint: the help, then what the ends mean. */
@@ -93,12 +95,12 @@ const hintOf = (help: ReactNode, ends?: [string, string]): ReactNode =>
 
 /** A settings slider: the heading on the left and the exact value on the right (type to set
     it), the track under them. Arrow keys step; Shift steps ten. */
-export function Slider({ label, heading, help, value, onChange, min, max, step, unit, integer, ends, id }: SliderProps) {
+export function Slider({ label, heading, help, value, onChange, min, max, step, unit, integer, ends, id, limits = [min, max] }: SliderProps) {
   const auto = useId();
   const head = useRef<HTMLDivElement>(null);
   const st = step ?? (integer ? 1 : (max - min) / 100);
   const pct = ((Math.min(Math.max(value, min), max) - min) / (max - min || 1)) * 100;
-  const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={min} max={max} step={st} unit={unit} integer={integer} aria-label={`${label} value`} />;
+  const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={limits[0]} max={limits[1]} step={st} unit={unit} integer={integer} aria-label={`${label} value`} />;
   return (
     <Hint help={help || ends ? hintOf(help, ends) : undefined} anchor={head}>
       {(hover) => (

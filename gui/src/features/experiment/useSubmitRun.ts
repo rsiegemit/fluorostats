@@ -31,6 +31,13 @@ interface RunRequest {
   channels: readonly ChannelInfo[];
 }
 
+// The settings of a manifest analysis that are options of its command, not manifest keys.
+const JOB_OPTIONS = ["workers"];
+
+/** A manifest run's command options: those of its settings that are set. */
+export const jobOptions = (settings: SettingValues): SettingValues =>
+  Object.fromEntries(JOB_OPTIONS.flatMap((k) => (settings[k] === undefined || settings[k] === null || settings[k] === "" ? [] : [[k, settings[k]]])));
+
 /** Submit the run and show it running; a refused run reports the server's problems as text. */
 export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels }: RunRequest) {
   const addPlan = useRunPlans((s) => s.add);
@@ -46,7 +53,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     const output_dir = outputBase ? joinPath(outputBase, outputFolderName(kind, new Date())) : null;
     try {
       const job = manifestKind
-        ? await api.submitJob({ kind, label: title, manifest, output_dir })
+        ? await api.submitJob({ kind, label: title, manifest, output_dir, params: jobOptions(settings) })
         : await api.submitJob({ kind, label: title, input_dir: input, params: settings, output_dir });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title, draft, settings, channels }));

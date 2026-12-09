@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useCommandCatalog, usePalette, useTable } from "@/api/hooks";
-import type { ChannelInfo, Command, CommandId, Table } from "@/api/types";
+import type { ChannelInfo, Command, CommandId, Table, Variant } from "@/api/types";
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, valuesToSend, type SettingValues } from "@/components";
-import { basename } from "@/lib/format";
-import { defaultOutput, formParams, groupColumnOf, initialValues, jobLabel, tableContext } from "./commandModel";
+import { basename, dirname } from "@/lib/format";
+import { defaultOutput, formParams, groupColumnOf, initialValues, jobLabel, orderStart, tableContext } from "./commandModel";
+import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
 import s from "./Commands.module.css";
@@ -24,7 +25,7 @@ export function CommandDialog(props: CommandDialogProps) {
   const catalog = useCommandCatalog();
   const cmd = catalog.data?.find((c) => c.id === props.command);
   const table = useTable(cmd?.input === "table" ? props.input : null);
-  if (cmd && (cmd.input === "stack" || table.data)) return <CommandForm {...props} cmd={cmd} table={table.data ?? null} />;
+  if (cmd && (cmd.input !== "table" || table.data)) return <CommandForm {...props} cmd={cmd} table={table.data ?? null} />;
   const failed = catalog.error ?? table.error;
   return (
     <Dialog title={cmd?.title ?? "Loading…"} onClose={props.onClose}>
@@ -39,11 +40,25 @@ export function CommandDialog(props: CommandDialogProps) {
   );
 }
 
+/** A form's values: they start at the catalog's defaults, and an order follows the groups of the group column chosen. */
+function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, given?: SettingValues) {
+  const columns = table?.columns ?? [];
+  const groupsOf = (v: SettingValues) => (table ? tableContext(table, groupColumnOf(cmd, v, columns)).groups : []);
+  const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, groupsOf(given ?? {}));
+  const [values, setValues] = useState(() => start(variant));
+  const change = (name: string, v: unknown) =>
+    setValues((x) => {
+      const next = { ...x, [name]: v };
+      return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next)) } : next;
+    });
+  return { values, change, reset: (vt: Variant | null) => setValues(start(vt)) };
+}
+
 function CommandForm({ cmd, table, input, onClose, given, channels }: CommandDialogProps & { cmd: Command; table: Table | null }) {
   const columns = table?.columns ?? [];
   const [variantId, setVariantId] = useState<string | null>(cmd.variants[0]?.id ?? null);
   const variant = cmd.variants.find((v) => v.id === variantId) ?? null;
-  const [values, setValues] = useState(() => initialValues(cmd, variant, columns, given));
+  const { values, change, reset } = useCommandValues(cmd, table, variant, given);
   const [output, setOutput] = useState(() => defaultOutput(cmd.id, input, variantId));
   const palette = usePalette().data ?? [];
   const { submit, submitting, error } = useSubmitCommand(onClose);
@@ -52,7 +67,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels }: CommandDia
 
   const chooseVariant = (id: string) => {
     setVariantId(id);
-    setValues(initialValues(cmd, cmd.variants.find((v) => v.id === id) ?? null, columns, given));
+    reset(cmd.variants.find((v) => v.id === id) ?? null);
     setOutput(defaultOutput(cmd.id, input, id));
   };
   const run = () =>
@@ -78,7 +93,12 @@ function CommandForm({ cmd, table, input, onClose, given, channels }: CommandDia
   return (
     <Dialog wide title={cmd.title} subtitle={`${cmd.summary} On ${basename(input)}.`} onClose={onClose} footer={footer}>
       {variant && <VariantPicker variants={cmd.variants} value={variant.id} onChange={chooseVariant} />}
-      <SettingsForm params={params} values={values} onChange={(name, v) => setValues((x) => ({ ...x, [name]: v }))} channels={channels} context={context} />
+      {params
+        .filter((p) => p.kind === "file")
+        .map((p) => (
+          <FileSetting key={p.name} param={p} value={values[p.name]} onChange={(v) => change(p.name, v)} start={dirname(input)} />
+        ))}
+      <SettingsForm params={params.filter((p) => p.kind !== "file")} values={values} onChange={change} channels={channels} context={context} />
       <div className={s.output}>
         <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used." htmlFor="command-output" inline={false}>
           <TextInput id="command-output" value={output} onChange={setOutput} />
