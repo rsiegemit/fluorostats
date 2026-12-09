@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import clsx from "clsx";
 import { Check } from "lucide-react";
 import { Button, Disclosure, Notice, ProgressLine } from "@/components";
@@ -54,7 +55,16 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
             <Notice tone="error">{failureAdvice(job)}</Notice>
           </div>
         )}
-        {stacks.length > 0 && <StackTable stacks={stacks} states={states} channel={plan?.channel ?? 0} perStack={run.progress.done ? (run.now - (job.started ?? run.now)) / run.progress.done : null} />}
+        {stacks.length > 0 && (
+          <StackTable
+            stacks={stacks}
+            states={states}
+            started={job.started}
+            now={run.now}
+            channel={plan?.channel ?? 0}
+            perStack={run.progress.done ? (run.now - (job.started ?? run.now)) / run.progress.done : null}
+          />
+        )}
         <Disclosure summary="Show log" className={s.log}>
           <pre className={s.logText} aria-label="Log">
             {log || "Nothing written yet."}
@@ -80,15 +90,51 @@ const STATE_TEXT: Record<StackState, string> = {
   notMeasured: "Not measured",
 };
 
-function StackTable({ stacks, states, channel, perStack }: { stacks: PlannedStack[]; states: StackState[]; channel: number; perStack: number | null }) {
+/** How far into the run each stack was seen measured (seconds), for the rows seen finish on this screen. */
+function useDoneAt(stacks: readonly PlannedStack[], states: readonly StackState[], started: number | null, now: number): (number | null)[] {
+  const seen = useRef(new Map<string, number>());
+  stacks.forEach((st, i) => {
+    const key = `${st.group}/${st.label}`;
+    // a stack measured before this screen opened has no time: only a change seen here is timed
+    if (states[i] !== "measured") seen.current.set(key, -1);
+    else if (seen.current.get(key) === -1 && started !== null) seen.current.set(key, Math.max(0, now - started));
+  });
+  return stacks.map((st) => {
+    const t = seen.current.get(`${st.group}/${st.label}`);
+    return t === undefined || t < 0 ? null : t;
+  });
+}
+
+/** Seconds into the run as "0:14", "12:05". */
+const clockText = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
+
+interface StackTableProps {
+  stacks: PlannedStack[];
+  states: StackState[];
+  /** When the run started and the time now (seconds), to time the stacks seen finishing. */
+  started: number | null;
+  now: number;
+  channel: number;
+  perStack: number | null;
+}
+
+/** Fixed columns, so nothing moves as times appear. */
+function StackTable({ stacks, states, started, now, channel, perStack }: StackTableProps) {
+  const doneAt = useDoneAt(stacks, states, started, now);
   return (
     <table className={s.table} aria-label="Stacks">
+      <colgroup>
+        <col />
+        <col className={s.colCondition} />
+        <col className={s.colState} />
+        <col className={s.colTime} />
+      </colgroup>
       <thead>
         <tr>
           <th scope="col">Stack</th>
           <th scope="col">Condition</th>
           <th scope="col">State</th>
-          <th scope="col" className={s.num}>
+          <th scope="col" className={s.num} title="How far into the run each stack was measured">
             Time
           </th>
         </tr>
@@ -111,12 +157,19 @@ function StackTable({ stacks, states, channel, perStack }: { stacks: PlannedStac
             <td>
               <StateCell state={states[i]!} />
             </td>
-            <td className={s.num}>{states[i] === "measuring" && perStack !== null ? `about ${Math.max(5, Math.round(perStack / 5) * 5)}\u202fs` : ""}</td>
+            <td className={s.num}>{timeText(states[i]!, doneAt[i] ?? null, perStack)}</td>
           </tr>
         ))}
       </tbody>
     </table>
   );
+}
+
+/** The Time cell: when a measured stack finished, about how long the one being measured takes. */
+function timeText(state: StackState, doneAt: number | null, perStack: number | null): string {
+  if (state === "measured" && doneAt !== null) return clockText(doneAt);
+  if (state === "measuring" && perStack !== null) return `about ${Math.max(5, Math.round(perStack / 5) * 5)}\u202fs`;
+  return "";
 }
 
 function StateCell({ state }: { state: StackState }) {
