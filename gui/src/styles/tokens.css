@@ -166,7 +166,7 @@
   --rail-w: 88px; /* Explore's stack rail, the Running table's thumbnail column */
   --index-w: 264px; /* the run index beside a Results board */
   --panel-head-h: 40px; /* a docked panel's title bar */
-  --tab-h: 36px; /* a tab strip */
+  --tab-h: 32px; /* a tab strip: its items at the call-to-action height */
   --tile: 96px; /* a stack's thumbnail tile */
   --popover-w: 320px; /* the widest a popover, a tooltip or the library sheet gets */
   --hit-min: 24px; /* the smallest pointer target (WCAG 2.5.8) */

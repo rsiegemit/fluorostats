@@ -4,7 +4,7 @@ import type { AnalysisId } from "@/api/types";
 import { Button, Field, Menu, Notice, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
-import { runEstimate } from "./runEstimate";
+import { runEstimate, runTime } from "./runEstimate";
 import type { Experiment } from "./useExperiment";
 import s from "./RunPanel.module.css";
 
@@ -79,7 +79,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
         Results
       </h3>
       <Field label="Run name" htmlFor="exp-title" inline={false}>
-        <TextInput id="exp-title" value={ex.title} aria-label="Experiment title" onChange={ex.setTitleEdit} />
+        <TextInput id="exp-title" value={ex.title} onChange={ex.setTitleEdit} />
       </Field>
       <Field label="Save in">
         <Segmented
@@ -133,8 +133,8 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         {ex.checking ? (
           <span>Checking the experiment…</span>
         ) : ex.blocked && ex.manifestKind && !ex.counts.conditions ? (
-          // nothing to run yet: the empty sheet says what to do, so the footer stays quiet
-          <span id="run-blocked" className="visually-hidden">
+          // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
+          <span id="run-blocked" className={s.blockedQuiet}>
             {ex.blocked}
           </span>
         ) : ex.blocked ? (
@@ -147,7 +147,8 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
             )}
           </Notice>
         ) : (
-          <span>{runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
+          // with conditions, the sheet's header already says what runs: the footer gives only the time
+          <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
         {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
         {ex.submitError.length > 0 && (

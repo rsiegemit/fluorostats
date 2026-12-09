@@ -131,3 +131,9 @@
 .link:hover {
   text-decoration-color: var(--accent);
 }
+
+.blockedQuiet {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
