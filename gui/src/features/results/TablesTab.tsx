@@ -9,6 +9,7 @@ import { fmtBytes } from "@/lib/format";
 import { TableActions } from "@/features/commands/TableActions";
 import { formatCell, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { TableChart } from "./TableChart";
+import { fileNamed, summarySpec } from "./summaryModel";
 import s from "./TablesTab.module.css";
 
 const PAGE = 300;
@@ -17,6 +18,8 @@ const PAGE = 300;
 export function TablesTab({ files, tool = null }: { files: RunFile[]; tool?: AnalysisId | null }) {
   const [chosen, setChosen] = useState<string | null>(files[0]?.path ?? null);
   const file = files.find((f) => f.path === chosen) ?? files[0] ?? null;
+  // The commands compare samples, so they run on the per-sample table, never on the table open here.
+  const perSample = tool ? (fileNamed(files, summarySpec(tool).perSample)?.path ?? null) : null;
   if (!file) return <EmptyState title="No tables">This run wrote no CSV files.</EmptyState>;
   return (
     <div className={s.layout}>
@@ -34,12 +37,12 @@ export function TablesTab({ files, tool = null }: { files: RunFile[]; tool?: Ana
           </button>
         ))}
       </nav>
-      <DataTable key={file.path} file={file} tool={tool} />
+      <DataTable key={file.path} file={file} tool={tool} perSample={perSample} />
     </div>
   );
 }
 
-function DataTable({ file, tool }: { file: RunFile; tool: AnalysisId | null }) {
+function DataTable({ file, tool, perSample }: { file: RunFile; tool: AnalysisId | null; perSample: string | null }) {
   const table = useTable(file.path);
   const [sort, setSort] = useState<Sort | null>(null);
   const [hidden, setHidden] = useState<Set<number>>(new Set());
@@ -51,7 +54,7 @@ function DataTable({ file, tool }: { file: RunFile; tool: AnalysisId | null }) {
 
   return (
     <div className={s.main}>
-      <TableToolbar file={file} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
+      <TableToolbar file={file} perSample={perSample} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
       {charting && table.data && (
         <div className={s.chart} role="region" aria-label={`Chart of ${file.name}`}>
           <TableChart table={table.data} tool={tool} />
@@ -93,6 +96,8 @@ function DataTable({ file, tool }: { file: RunFile; tool: AnalysisId | null }) {
 
 interface ToolbarProps {
   file: RunFile;
+  /** The run's per-sample table: what the commands run on. */
+  perSample: string | null;
   data: Table | undefined;
   columns: Column[];
   hidden: Set<number>;
@@ -102,7 +107,7 @@ interface ToolbarProps {
 }
 
 /** The file name and shape, the chart switch, the column picker and the download link. */
-function TableToolbar({ file, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
+function TableToolbar({ file, perSample, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
   return (
     <div className={s.toolbar}>
       <div className={s.what}>
@@ -113,7 +118,7 @@ function TableToolbar({ file, data, columns, hidden, onHide, charting, onChart }
           </span>
         )}
       </div>
-      {data && <TableActions path={file.path} />}
+      {data && perSample && <TableActions path={perSample} />}
       {data && (
         <Button variant="quiet" size="sm" icon={<ChartColumn size={14} strokeWidth={1.75} />} aria-pressed={charting} onClick={() => onChart(!charting)}>
           {charting ? "Hide chart" : "Chart this table"}
