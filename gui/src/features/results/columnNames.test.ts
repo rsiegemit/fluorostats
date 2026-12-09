@@ -43,6 +43,11 @@ describe("a run's tables in words", () => {
     expect(cellText("primary", col("role", "text"), null)).toBe("Sample");
   });
 
+  it("names a depth run's per-window columns by measure and window, as the board does", () => {
+    expect(pickerLabels(["lambda_um", "auc_normalized_full"], "depth")).toEqual({ lambda_um: "Penetration constant λ (µm)", auc_normalized_full: "Normalised AUC, full depth (µm)" });
+    expect(cellText("auc_normalized_0_100um", col("metric", "text"), "depth")).toBe("Normalised AUC, 0–100 µm");
+  });
+
   it("finds the columns with no value in any row", () => {
     const columns = [{ ...col("metric", "text"), index: 0 }, { ...col("window", "text"), index: 1 }];
     expect([...emptyColumns(columns, [["a", null], ["b", ""]])]).toEqual([1]);
@@ -57,6 +62,8 @@ describe("a run's tables in words", () => {
     expect(fileLabel("domains_group_summary.csv")).toBe("Per condition");
     expect(fileLabel("domains_depth_partition.csv")).toBe("Depth profile");
     expect(fileLabel("contrasts.csv")).toBe("Comparisons");
+    expect(fileLabel("depth_profiles_long.csv")).toBe("Depth profile per stack");
+    expect(fileLabel("group_depth_summary.csv")).toBe("Depth profile per condition");
     expect(fileLabel("other.csv")).toBe("other.csv");
   });
 });

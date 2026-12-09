@@ -5,6 +5,7 @@
 
 import type { AnalysisId, Scalar } from "@/api/types";
 import { asFinite, fmtFold, fmtPercent, fmtValue } from "./format";
+import { windowTitle } from "./windows";
 
 export type ValueFormat = "number" | "percent" | "fold";
 
@@ -344,17 +345,23 @@ export function humanise(key: string): string {
   return unit ? `${text} (${unit})` : text;
 }
 
-/** A column in words: the analysis's own meaning first, then the shared one, else humanised. */
+/** The per-window metric a column such as "auc_absolute_0_100um" belongs to, if any. */
+const windowBase = (column: string) => Object.keys(METRICS).find((k) => METRICS[k]!.perWindow && column.startsWith(`${k}_`));
+
+/** A column in words: the analysis's own meaning first, then the shared one, then a per-window metric with its window ("Normalised AUC, full depth"), else humanised. */
 export function metricInfo(column: string, analysis?: AnalysisId | null): MetricInfo {
   const known = (analysis && METRICS[`${analysis}:${column}`]) || METRICS[column];
+  if (known) return known;
+  const base = windowBase(column);
+  if (base) return { ...METRICS[base]!, label: `${METRICS[base]!.label}, ${windowTitle(column.slice(base.length + 1))}` };
   const shell = shellNumber(column);
-  return known ?? (shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" });
+  return shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" };
 }
 
 /** A per-sample column's metric; a per-window column ("auc_absolute_0_100um") is read as its metric and window label. */
 export function columnMetric(column: string, analysis?: AnalysisId | null): { info: MetricInfo; window: string | null } {
   if ((analysis && METRICS[`${analysis}:${column}`]) || METRICS[column]) return { info: metricInfo(column, analysis), window: null };
-  const base = Object.keys(METRICS).find((k) => METRICS[k]!.perWindow && column.startsWith(`${k}_`));
+  const base = windowBase(column);
   return base ? { info: METRICS[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
 }
 

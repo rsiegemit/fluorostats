@@ -85,6 +85,8 @@ export const emptyColumns = (columns: readonly Column[], rows: readonly Scalar[]
 export function fileLabel(name: string): string {
   if (name === RUN_RECORD) return "Run settings";
   const rules: [RegExp, string][] = [
+    [/^depth_profiles_long\.csv$/, "Depth profile per stack"],
+    [/^group_depth_summary\.csv$/, "Depth profile per condition"],
     [/_per_domain\.csv$/, "Per structure"],
     [/^objects\.csv$/, "Per object"],
     [/(_per_stack|^per_file|_per_sample)\.csv$/, "Per stack"],
