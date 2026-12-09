@@ -250,6 +250,8 @@ test.describe("a finished domains run", () => {
   });
 
   test("Export gives the whole run as one .zip", async ({ page }) => {
+    // the server zips the whole run before the download starts: slow while other runs share it
+    test.slow();
     const index = page.getByRole("group", { name: "Run index" });
     await index.getByRole("button", { name: "Export" }).click();
     const saved = page.waitForEvent("download");
