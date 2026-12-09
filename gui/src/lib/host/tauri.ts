@@ -62,13 +62,18 @@ export function dispositionName(header: string | null): string {
   return /filename="?([^";]+)"?/i.exec(header ?? "")?.[1]?.trim() ?? "";
 }
 
+/** The shell's commands (main.rs generate_handler!, build.rs AppManifest; the splash calls restart_engine too). */
+const IPC = { save: "save_file", busy: "set_busy", restart: "restart_engine" } as const;
+/** The header save_file reads the file's name from (save.rs NAME_HEADER). */
+const NAME_HEADER = "x-file-name";
+
 const picked = (value: string | string[] | null) => (Array.isArray(value) ? (value[0] ?? null) : value);
 
 export function tauriHost(): Host {
   const platform = platformOf();
   let storage: PrefsStorage | undefined;
   const saveFile = async (data: Blob, name: string) =>
-    invoke<string | null>("save_file", new Uint8Array(await data.arrayBuffer()), { headers: { "x-file-name": encodeURIComponent(name) } });
+    invoke<string | null>(IPC.save, new Uint8Array(await data.arrayBuffer()), { headers: { [NAME_HEADER]: encodeURIComponent(name) } });
 
   return {
     desktop: true,
@@ -95,10 +100,10 @@ export function tauriHost(): Host {
     reveal: (path) => revealItemInDir(path),
     openExternal: (url) => openUrl(url),
     copyText: (text) => navigator.clipboard.writeText(text),
-    reconnect: () => void invoke("restart_engine"),
+    reconnect: () => void invoke(IPC.restart),
     version: () => getVersion(),
     setTitle: (title) => void getCurrentWindow().setTitle(title),
-    setBusy: (busy) => void invoke("set_busy", { busy }),
+    setBusy: (busy) => void invoke(IPC.busy, { busy }),
     setMenu: async (menu) => {
       await (await buildMenu(menu, platform)).setAsAppMenu();
     },
