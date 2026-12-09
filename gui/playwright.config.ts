@@ -14,6 +14,9 @@ const server = path.join(here, "scripts", "e2e_server.py");
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // Each spec starts real analyses, and each analysis spreads over every core: more
+  // browser workers than this starves the server and turns timeouts flaky.
+  workers: 4,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",

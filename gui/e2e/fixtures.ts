@@ -30,6 +30,14 @@ export function waitForApi(page: Page, apiPath: string): Promise<Response> {
 }
 
 /**
+ * What Firefox and WebKit log when a navigation cancels a request still in flight
+ * (the jobs list refreshes every 2 s, so a navigation can always meet one). The app
+ * is same-origin, so WebKit's "access control checks" wording cannot be a real CORS
+ * failure. Chromium logs nothing for these.
+ */
+const CANCELLED_BY_NAVIGATION = [/was interrupted while the page was loading/, /due to access control checks/];
+
+/**
  * Every test fails if its page logged a console error or threw an uncaught
  * exception, unless the message matches one of `expectedConsoleErrors`
  * (set with `test.use({ expectedConsoleErrors: [/403/] })` where an error is the point).
@@ -44,7 +52,8 @@ export const test = base.extend<{ expectedConsoleErrors: RegExp[]; consoleErrors
       });
       page.on("pageerror", (e) => errors.push(e.message));
       await use(errors);
-      const unexpected = errors.filter((e) => !expectedConsoleErrors.some((re) => re.test(e)));
+      const allowed = [...CANCELLED_BY_NAVIGATION, ...expectedConsoleErrors];
+      const unexpected = errors.filter((e) => !allowed.some((re) => re.test(e)));
       expect(unexpected, "console errors").toEqual([]);
     },
     { auto: true },
