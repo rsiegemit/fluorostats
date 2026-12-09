@@ -18,9 +18,9 @@ async function openDisplay(page: Page) {
 
 test.beforeEach(async ({ page }) => login(page));
 
-test("a first launch is Recent with nothing in it yet, and Open a folder… opens the library", async ({ page }) => {
-  // runs other specs started may already list their datasets; a fresh browser has opened no stack
-  await expect(page.getByRole("heading", { level: 1, name: "Recent" })).toBeVisible();
+test("a first launch is not called Recent, and Open a folder… opens the library", async ({ page }) => {
+  // runs other specs started may already list their datasets (Datasets), else the roots (Folders); a fresh browser has opened no stack
+  await expect(page.getByRole("heading", { level: 1, name: /^(Datasets|Folders)$/ })).toBeVisible();
   await expect(page.getByRole("list", { name: "Stacks opened recently" })).toHaveCount(0);
   // no folders it was never asked about, no paragraph of guidance, no status bar
   await expect(page.getByRole("list", { name: "Folders" }).getByRole("button", { name: /^B\b/ })).toHaveCount(0);

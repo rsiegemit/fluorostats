@@ -90,7 +90,8 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
   useThumbsOf(stacks);
   return (
     <div className={s.screen}>
-      <h1 className={s.title}>Recent</h1>
+      {/* "Recent" only once something was opened here: a run's dataset or a root is not recent to this reader */}
+      <h1 className={s.title}>{recent.length > 0 ? "Recent" : cards.length > 0 ? "Datasets" : "Folders"}</h1>
       <Tooltip content={SHORTCUTS.openFolder.label} shortcut="openFolder" className={s.openTip}>
         <Button icon={<FolderOpen size={15} strokeWidth={1.75} aria-hidden="true" />} onClick={() => onBrowse(null)}>
           Open a folder…
