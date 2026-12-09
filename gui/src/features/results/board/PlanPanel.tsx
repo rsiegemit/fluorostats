@@ -45,7 +45,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
         Chance of a clear result ({correction.meaning}) for {pair?.a ?? "one condition"} against {pair?.b ?? "another"}.
       </p>
       <PlanLeft plan={plan} target={target} />
-      <p className={s.caption}>Simulated by resampling the samples you have, {PLAN_N_BOOT} experiments per size.</p>
+      <p className={`${s.caption} ${s.whole}`}>Simulated by resampling the samples you have, {PLAN_N_BOOT} experiments per size.</p>
     </>
   );
   return (
