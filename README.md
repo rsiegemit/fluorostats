@@ -246,8 +246,9 @@ SEM, as the run's condition table (`per_condition.csv`, `*_group_summary.csv`) s
 it; Cliff's δ of every test on −1 to +1 with its size zones shaded (from 0.147, 0.33
 and 0.474) and q < 0.05 drawn as a diamond; Stouffer's Z, Scheirer-Ray-Hare H,
 bootstrap intervals and the samples a power plan needs as dot charts; and any table
-through "Chart this table" in the Tables tab (choose what goes across, the values and
-the colouring; the kind of chart follows the data). Every chart saves as SVG or PNG;
+through Analyse ▸ "Chart this table" in the Tables tab (choose what goes across, the values and
+the colouring; the kind of chart follows the data). Every chart saves as SVG or PNG (a set of
+small multiples as one file); Export also gives the whole run as one .zip;
 the dot, rose and scatter charts also open their numbers as a table ("Show data"). Charts are computed from the run's
 own tables, never re-analysed. The
 opt-in quant measures (object shape and spacing, positions round a centre, texture,
