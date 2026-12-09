@@ -1,61 +1,76 @@
-import { useState } from "react";
-import { FolderInput as FolderInputIcon, Plus, Save } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components";
 import { basename } from "@/lib/format";
+import { count, type Draft } from "./model";
 import { SaveForm } from "./SaveForm";
 import { SheetBody } from "./SheetBody";
 import type { Experiment } from "./useExperiment";
 import { useSaveExperiment } from "./useSaveExperiment";
 import s from "./ExperimentWorkspace.module.css";
 
-/** The experiment column: title and actions, the save row, and the conditions (or where to start). */
-export function ExperimentSheet({ ex, firstRoot }: { ex: Experiment; firstRoot: string | null }) {
+/** The experiment column: what it is and its actions, the save row, and the conditions (or where to start). */
+export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experiment; firstRoot: string | null; libraryToggle?: ReactNode }) {
   const [refill, setRefill] = useState(false);
   const { save, setSave, doSave, toggle } = useSaveExperiment(ex.manifestKind, ex.manifest, ex.draft, firstRoot);
 
   return (
     <section className={s.sheet} aria-label="Experiment">
-      <SheetHeader ex={ex} refill={refill} onToggleRefill={() => setRefill(!refill)} saveOpen={save.open} onToggleSave={toggle} />
-      {save.open && <SaveForm save={save} onChange={setSave} onSave={() => void doSave()} />}
-      <SheetBody ex={ex} refill={refill} onRefill={setRefill} />
+      <div className={s.scroller}>
+        <SheetHeader ex={ex} libraryToggle={libraryToggle} refill={refill} onToggleRefill={() => setRefill(!refill)} saveOpen={save.open} onToggleSave={toggle} />
+        {save.open && <SaveForm save={save} onChange={setSave} onSave={() => void doSave()} />}
+        <SheetBody ex={ex} refill={refill} onRefill={setRefill} />
+      </div>
     </section>
   );
 }
 
-const subtitleOf = ({ manifestKind, draft, effectiveInput }: Experiment) =>
-  manifestKind
-    ? draft.folder
-      ? `From ${basename(draft.folder)}`
-      : "Conditions, their blanks and their stacks"
-    : effectiveInput
-      ? `Folder ${basename(effectiveInput)}`
-      : "One folder, one sub-folder per condition";
+
+/** Where the conditions came from, in one sentence: "16 stacks from Dextran 19.11, in four conditions." */
+export function sheetSentence(draft: Draft): string {
+  const stacks = draft.conditions.reduce((n, c) => n + c.stacks.length, 0);
+  const from = draft.folder ? ` from ${basename(draft.folder)}` : "";
+  const control = draft.conditions.find((c) => c.id === draft.control);
+  const lead = `${count(stacks, "stack")}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
+  return control ? `${lead} ${control.name || "The first"} is the control.` : `${lead} Choose the control on the right.`;
+}
+
+const subtitleOf = (ex: Experiment) =>
+  ex.manifestKind
+    ? ex.showSheet
+      ? sheetSentence(ex.draft)
+      : "Group the stacks by condition, then run one analysis on all of them."
+    : ex.effectiveInput
+      ? `The analysis reads ${basename(ex.effectiveInput)}, one sub-folder per condition.`
+      : "One folder, with one sub-folder per condition.";
 
 interface SheetHeaderProps {
   ex: Experiment;
+  libraryToggle?: ReactNode;
   refill: boolean;
   onToggleRefill: () => void;
   saveOpen: boolean;
   onToggleSave: () => void;
 }
 
-function SheetHeader({ ex, refill, onToggleRefill, saveOpen, onToggleSave }: SheetHeaderProps) {
+function SheetHeader({ ex, libraryToggle, refill, onToggleRefill, saveOpen, onToggleSave }: SheetHeaderProps) {
   return (
     <header className={s.head}>
       <div className={s.titleBlock}>
-        <input className={s.title} value={ex.title} aria-label="Experiment title" placeholder="Experiment title" onChange={(e) => ex.setTitleEdit(e.target.value)} />
-        <span className={s.sub}>{subtitleOf(ex)}</span>
+        <h1 className={s.title}>{ex.manifestKind ? "Conditions" : "Folder"}</h1>
+        <p className={s.sub}>{subtitleOf(ex)}</p>
       </div>
       {ex.showSheet && (
         <div className={s.headActions}>
-          <Button size="sm" variant="quiet" icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => ex.dispatch({ type: "addCondition" })}>
-            Add condition
+          {libraryToggle}
+          <Button variant="quiet" onClick={onToggleRefill} aria-expanded={refill}>
+            Fill from a folder…
           </Button>
-          <Button size="sm" variant="quiet" icon={<FolderInputIcon size={14} strokeWidth={1.75} />} onClick={onToggleRefill} aria-expanded={refill}>
-            Fill from a folder
-          </Button>
-          <Button size="sm" icon={<Save size={14} strokeWidth={1.75} />} disabled={!ex.counts.conditions} onClick={onToggleSave} aria-expanded={saveOpen}>
+          <Button variant="quiet" disabled={!ex.counts.conditions} onClick={onToggleSave} aria-expanded={saveOpen}>
             Save experiment…
+          </Button>
+          <Button icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => ex.dispatch({ type: "addCondition" })}>
+            New condition
           </Button>
         </div>
       )}

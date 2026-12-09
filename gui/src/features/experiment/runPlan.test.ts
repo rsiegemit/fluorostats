@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import type { Analysis, Param } from "@/api/types";
+import { estimateText, rememberRun, runEstimate } from "./runEstimate";
+import { makePlan, settingValue } from "./runPlan";
+import { emptyDraft, reducer } from "./model";
+
+const param = (over: Partial<Param>): Param => ({
+  name: "x",
+  label: "X",
+  help: "",
+  kind: "number",
+  default: null,
+  min: null,
+  max: null,
+  step: null,
+  unit: null,
+  choices: null,
+  choice_labels: null,
+  advanced: false,
+  invert: false,
+  ...over,
+});
+
+const channels = [
+  { index: 0, name: "Tracer, AF488", display_min: 0, display_max: 1 },
+  { index: 1, name: "DAPI", display_min: 0, display_max: 1 },
+];
+
+describe("a run's settings in words", () => {
+  it("names choices, channels, units, switches and windows", () => {
+    expect(settingValue(param({ unit: "µm" }), 20, channels)).toBe("20 µm");
+    expect(settingValue(param({}), 1.5, channels)).toBe("1.5");
+    expect(settingValue(param({ kind: "channel" }), 0, channels)).toBe("Tracer, AF488");
+    expect(settingValue(param({ kind: "channel" }), 3, channels)).toBe("Channel 4");
+    expect(settingValue(param({ kind: "choice", choice_labels: { detect: "Detect automatically" } }), "detect", channels)).toBe("Detect automatically");
+    expect(settingValue(param({ kind: "choice" }), "mean", channels)).toBe("mean");
+    expect(settingValue(param({ kind: "boolean" }), true, channels)).toBe("On");
+    expect(settingValue(param({ kind: "boolean", invert: true }), true, channels)).toBe("Off");
+    expect(settingValue(param({ kind: "windows" }), [[0, 100], "full"], channels)).toMatch(/0.100.*full/);
+    expect(settingValue(param({ kind: "choices" }), ["a", "b"], channels)).toBe("a, b");
+    expect(settingValue(param({ kind: "text" }), null, channels)).toBe("Automatic");
+    expect(settingValue(param({ kind: "numbers" }), { a: 1 }, channels)).toBe('{"a":1}');
+  });
+
+  it("plans a run: its stacks with their conditions, its main settings and its control", () => {
+    let d = reducer(emptyDraft(), { type: "addCondition", name: "GelMA" });
+    d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/g/dextran 1.oib"] });
+    d = reducer(d, { type: "setControl", id: d.conditions[0]!.id });
+    const analysis = {
+      id: "domains",
+      title: "Rounded structures",
+      input: "manifest",
+      params: [param({ name: "enrich", label: "Brighter by" }), param({ name: "deep", label: "Deep", advanced: true })],
+    } as Analysis;
+    const plan = makePlan({ jobId: "j1", analysis, title: "Run", draft: d, settings: { enrich: 1.5, channel: 1 }, channels });
+    expect(plan.stacks).toEqual([{ group: "GelMA", label: "GelMA dextran 1", name: "dextran 1", path: "/g/dextran 1.oib", color: d.conditions[0]!.color }]);
+    expect(plan.settings).toEqual([{ label: "Brighter by", value: "1.5" }]);
+    expect(plan).toMatchObject({ control: "GelMA", channel: 1, figures: true, kind: "domains" });
+    const folder = makePlan({ jobId: "j2", analysis: { ...analysis, id: "quant3d", input: "folder" }, title: "", draft: emptyDraft(), settings: {}, channels: [] });
+    expect(folder).toMatchObject({ stacks: [], control: null, channel: 0, figures: false });
+  });
+});
+
+describe("how long a run will take", () => {
+  it("is judged from the seconds per stack of the last runs here", () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } as Storage;
+    expect(estimateText("domains", 15, storage)).toBeNull();
+    expect(runEstimate("15 stacks in four conditions", "domains", 15, storage)).toBe("15 stacks in four conditions.");
+    store.set("fluorostats.durations", JSON.stringify({ "run-stack:domains": [12] }));
+    expect(estimateText("domains", 15, storage)).toBe("about 3 minutes");
+    expect(estimateText("domains", 2, storage)).toBe("under a minute");
+    expect(estimateText("domains", 5, storage)).toBe("about 1 minute");
+    expect(estimateText("domains", 500, storage)).toBe("about 1.7 hours");
+    expect(estimateText("domains", 0, storage)).toBeNull();
+    expect(runEstimate("15 stacks", "domains", 15, storage)).toBe("15 stacks, about 3 minutes on this computer.");
+    expect(runEstimate("15 stacks", null, 15, storage)).toBe("15 stacks.");
+    expect(() => rememberRun("depth", 30, 0)).not.toThrow();
+  });
+});

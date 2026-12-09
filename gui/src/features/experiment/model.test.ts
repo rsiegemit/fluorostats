@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CONTROL_SERIES } from "@/lib/color";
 import { conditionSummary, countDraft, type Draft, emptyDraft, readiness, reducer, stackLabel } from "./model";
 
 const withTwo = (): Draft => {
@@ -92,19 +93,50 @@ describe("reducer", () => {
 });
 
 describe("summaries", () => {
-  it("states samples, conditions, blanks and extras", () => {
+  it("say how many stacks and extra fields, in sentences", () => {
     let d = withTwo();
     const [a, b] = d.conditions;
     d = reducer(d, { type: "addStacks", id: a!.id, paths: ["/x/1.oib", "/x/2.oib", "/x/3.oib"] });
     d = reducer(d, { type: "setRole", id: a!.id, stackId: d.conditions[0]!.stacks[2]!.id, role: "aux" });
-    d = reducer(d, { type: "addBlank", id: a!.id, path: "/x/control.oib" });
     d = reducer(d, { type: "addStacks", id: b!.id, paths: ["/y/1.oib"] });
     const depth = { blanks: true, extras: true };
     const live = { blanks: false, extras: false };
-    expect(readiness(d, depth)).toBe("3 samples in 2 conditions, 1 blank, 1 extra field");
-    expect(readiness(d, live)).toBe("4 samples in 2 conditions");
-    expect(conditionSummary(d.conditions[0]!, depth)).toBe("2 samples, 1 extra, blank: control.oib");
-    expect(conditionSummary(d.conditions[0]!, live)).toBe("3 samples");
-    expect(conditionSummary(d.conditions[1]!, depth)).toBe("1 sample, no blank");
+    expect(readiness(d, depth)).toBe("3 stacks and an extra field in two conditions");
+    expect(readiness(d, live)).toBe("4 stacks in two conditions");
+    expect(conditionSummary(d.conditions[0]!, false, depth)).toBe("2 stacks and an extra field");
+    expect(conditionSummary(d.conditions[0]!, true, live)).toBe("The control, 3 stacks");
+    expect(conditionSummary(d.conditions[1]!, false, depth)).toBe("1 stack");
+    expect(conditionSummary({ ...d.conditions[1]!, stacks: [] }, false, depth)).toBe("No stacks yet");
+    expect(conditionSummary({ ...d.conditions[1]!, stacks: [] }, true, depth)).toBe("The control, no stacks yet");
+    const two = reducer(d, { type: "setRole", id: a!.id, stackId: d.conditions[0]!.stacks[1]!.id, role: "aux" });
+    expect(readiness(two, depth)).toBe("2 stacks and two extra fields in two conditions");
+    const onlyExtra = reducer(d, { type: "setRole", id: b!.id, stackId: d.conditions[1]!.stacks[0]!.id, role: "aux" });
+    expect(conditionSummary(onlyExtra.conditions[1]!, false, depth)).toBe("Only an extra field");
+  });
+});
+
+describe("the control", () => {
+  it("is drawn in the control's grey, and a condition that stops being it gets a colour of its own", () => {
+    const d = withTwo();
+    const [a, b] = d.conditions;
+    const one = reducer(d, { type: "setControl", id: b!.id });
+    expect(one.control).toBe(b!.id);
+    expect(one.conditions.map((c) => c.color)).toEqual([a!.color, CONTROL_SERIES]);
+    const other = reducer(one, { type: "setControl", id: a!.id });
+    expect(other.conditions.map((c) => c.color)).toEqual([CONTROL_SERIES, 0]); // the grey frees colour 0
+    const none = reducer(other, { type: "setControl", id: null });
+    expect(none.control).toBeNull();
+    expect(none.conditions[0]!.color).not.toBe(CONTROL_SERIES);
+    expect(reducer(none, { type: "setControl", id: "nope" })).toBe(none);
+  });
+
+  it("goes with its condition, and new conditions never take its grey", () => {
+    let d = withTwo();
+    const [a] = d.conditions;
+    d = reducer(d, { type: "setControl", id: a!.id });
+    d = reducer(d, { type: "removeCondition", id: a!.id });
+    expect(d.control).toBeNull();
+    for (let i = 0; i < 8; i += 1) d = reducer(d, { type: "addCondition" });
+    expect(d.conditions.some((c) => c.color === CONTROL_SERIES)).toBe(false);
   });
 });

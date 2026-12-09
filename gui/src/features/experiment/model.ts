@@ -1,8 +1,10 @@
 // The experiment draft: conditions, their blanks and their stacks, and the pure
 // reducer that edits it. Everything here is immutable and free of React.
 
-import { SERIES_COUNT } from "@/lib/color";
 import { basename, fileStem } from "@/lib/format";
+import { editStacks, nextColor, STACK_ACTIONS, type StackAction } from "./stackEdits";
+
+export { nextColor };
 
 export type Role = "primary" | "aux";
 
@@ -19,7 +21,7 @@ export interface DraftStack {
 export interface Condition {
   id: string;
   name: string;
-  /** Index into the condition series colours (0-based, --c-1 is 0). */
+  /** Index into the condition series colours (0-based, --c-1 is 0; CONTROL_SERIES is the control's grey). */
   color: number;
   blanks: string[];
   stacks: DraftStack[];
@@ -29,9 +31,11 @@ export interface Draft {
   conditions: Condition[];
   /** The data folder the experiment came from, when it came from one. */
   folder: string | null;
+  /** The id of the control condition (the reference the others are read against), or null. */
+  control: string | null;
 }
 
-export const emptyDraft = (): Draft => ({ conditions: [], folder: null });
+export const emptyDraft = (): Draft => ({ conditions: [], folder: null, control: null });
 
 let seq = 0;
 /** A unique id for a condition or stack within this page. */
@@ -42,12 +46,8 @@ export function stackLabel(condition: Condition, stack: DraftStack): string {
   return stack.label ?? `${condition.name} ${fileStem(basename(stack.path))}`.trim();
 }
 
-/** The lowest series colour no condition uses yet. */
-export function nextColor(conditions: Condition[]): number {
-  const used = new Set(conditions.map((c) => c.color));
-  for (let i = 0; i < SERIES_COUNT; i += 1) if (!used.has(i)) return i;
-  return conditions.length % SERIES_COUNT;
-}
+/** The name a stack shows beside its condition: its own label, or just its file's stem. */
+export const stackName = (stack: DraftStack) => stack.label ?? fileStem(basename(stack.path));
 
 /** A condition name not used yet ("Condition 3"). */
 export function freshName(conditions: Condition[]): string {
@@ -65,7 +65,7 @@ export const makeStack = (path: string, suggestion: string | null = null): Draft
   suggestion,
 });
 
-export type Action =
+type DraftAction =
   | { type: "load"; draft: Draft }
   | { type: "addCondition"; name?: string }
   | { type: "renameCondition"; id: string; name: string }
@@ -81,6 +81,8 @@ export type Action =
   | { type: "addBlank"; id: string; path: string }
   | { type: "removeBlank"; id: string; path: string };
 
+export type Action = DraftAction | StackAction;
+
 const mapCondition = (d: Draft, id: string, f: (c: Condition) => Condition): Draft => ({
   ...d,
   conditions: d.conditions.map((c) => (c.id === id ? f(c) : c)),
@@ -89,38 +91,65 @@ const mapCondition = (d: Draft, id: string, f: (c: Condition) => Condition): Dra
 const mapStack = (d: Draft, id: string, stackId: string, f: (s: DraftStack) => DraftStack): Draft =>
   mapCondition(d, id, (c) => ({ ...c, stacks: c.stacks.map((s) => (s.id === stackId ? f(s) : s)) }));
 
-export function reducer(d: Draft, a: Action): Draft {
+const isStackAction = (a: Action): a is StackAction => STACK_ACTIONS.has(a.type);
+
+function moveCondition(d: Draft, id: string, delta: -1 | 1): Draft {
+  const i = d.conditions.findIndex((c) => c.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= d.conditions.length) return d;
+  const next = [...d.conditions];
+  [next[i], next[j]] = [next[j]!, next[i]!];
+  return { ...d, conditions: next };
+}
+
+function addStacks(c: Condition, paths: string[]): Condition {
+  const have = new Set(c.stacks.map((s) => s.path));
+  const fresh = [...new Set(paths)].filter((p) => !have.has(p) && !c.blanks.includes(p));
+  return { ...c, stacks: [...c.stacks, ...fresh.map((p) => makeStack(p))] };
+}
+
+const addBlank = (c: Condition, path: string): Condition =>
+  c.blanks.includes(path) ? c : { ...c, blanks: [...c.blanks, path], stacks: c.stacks.filter((s) => s.path !== path) };
+
+const acceptSuggestions = (d: Draft): Draft => ({
+  ...d,
+  conditions: d.conditions.map((c) => ({
+    ...c,
+    stacks: c.stacks.map((s) => (s.suggestion ? { ...s, role: "aux" as const, suggestion: null } : s)),
+  })),
+});
+
+function conditionEdit(d: Draft, a: DraftAction): Draft {
   switch (a.type) {
     case "load":
       return a.draft;
-    case "addCondition":
-      return {
-        ...d,
-        conditions: [
-          ...d.conditions,
-          { id: newId("c"), name: a.name ?? freshName(d.conditions), color: nextColor(d.conditions), blanks: [], stacks: [] },
-        ],
-      };
+    case "addCondition": {
+      const c = { id: newId("c"), name: a.name ?? freshName(d.conditions), color: nextColor(d.conditions), blanks: [], stacks: [] };
+      return { ...d, conditions: [...d.conditions, c] };
+    }
     case "renameCondition":
       return mapCondition(d, a.id, (c) => ({ ...c, name: a.name }));
     case "setColor":
       return mapCondition(d, a.id, (c) => ({ ...c, color: a.color }));
     case "removeCondition":
-      return { ...d, conditions: d.conditions.filter((c) => c.id !== a.id) };
-    case "moveCondition": {
-      const i = d.conditions.findIndex((c) => c.id === a.id);
-      const j = i + a.delta;
-      if (i < 0 || j < 0 || j >= d.conditions.length) return d;
-      const next = [...d.conditions];
-      [next[i], next[j]] = [next[j]!, next[i]!];
-      return { ...d, conditions: next };
-    }
+      return { ...d, control: d.control === a.id ? null : d.control, conditions: d.conditions.filter((c) => c.id !== a.id) };
+    case "moveCondition":
+      return moveCondition(d, a.id, a.delta);
     case "addStacks":
-      return mapCondition(d, a.id, (c) => {
-        const have = new Set(c.stacks.map((s) => s.path));
-        const fresh = [...new Set(a.paths)].filter((p) => !have.has(p) && !c.blanks.includes(p));
-        return { ...c, stacks: [...c.stacks, ...fresh.map((p) => makeStack(p))] };
-      });
+      return mapCondition(d, a.id, (c) => addStacks(c, a.paths));
+    case "addBlank":
+      return mapCondition(d, a.id, (c) => addBlank(c, a.path));
+    case "removeBlank":
+      return mapCondition(d, a.id, (c) => ({ ...c, blanks: c.blanks.filter((b) => b !== a.path) }));
+    case "acceptSuggestions":
+      return acceptSuggestions(d);
+    default:
+      return stackEdit(d, a);
+  }
+}
+
+function stackEdit(d: Draft, a: Extract<DraftAction, { stackId: string }>): Draft {
+  switch (a.type) {
     case "removeStack":
       return mapCondition(d, a.id, (c) => ({ ...c, stacks: c.stacks.filter((s) => s.id !== a.stackId) }));
     case "setLabel":
@@ -129,24 +158,10 @@ export function reducer(d: Draft, a: Action): Draft {
       return mapStack(d, a.id, a.stackId, (s) => ({ ...s, role: a.role, suggestion: null }));
     case "dismissSuggestion":
       return mapStack(d, a.id, a.stackId, (s) => ({ ...s, suggestion: null }));
-    case "acceptSuggestions":
-      return {
-        ...d,
-        conditions: d.conditions.map((c) => ({
-          ...c,
-          stacks: c.stacks.map((s) => (s.suggestion ? { ...s, role: "aux" as const, suggestion: null } : s)),
-        })),
-      };
-    case "addBlank":
-      return mapCondition(d, a.id, (c) =>
-        c.blanks.includes(a.path)
-          ? c
-          : { ...c, blanks: [...c.blanks, a.path], stacks: c.stacks.filter((s) => s.path !== a.path) },
-      );
-    case "removeBlank":
-      return mapCondition(d, a.id, (c) => ({ ...c, blanks: c.blanks.filter((b) => b !== a.path) }));
   }
 }
+
+export const reducer = (d: Draft, a: Action): Draft => (isStackAction(a) ? editStacks(d, a) : conditionEdit(d, a));
 
 export interface Counts {
   conditions: number;
@@ -167,7 +182,10 @@ export function countDraft(d: Draft): Counts {
   };
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+/** "3 stacks", "one extra field", "12 stacks": small counts of a second thing in words. */
+export const count = (n: number, one: string, many = `${one}s`, words = false) =>
+  `${words && n < WORDS.length ? WORDS[n] : n} ${n === 1 ? one : many}`;
 
 /** What an analysis reads from the draft: blanks, and extra fields kept out of the statistics. */
 export interface Uses {
@@ -175,27 +193,25 @@ export interface Uses {
   extras: boolean;
 }
 
-/** "12 samples in 4 conditions, 4 blanks, 2 extra fields". An analysis without extra
-    fields counts every stack as a sample; one without blanks does not mention them. */
-export function readiness(d: Draft, uses: Uses): string {
-  const n = countDraft(d);
-  const samples = uses.extras ? n.samples : n.samples + n.extras;
-  const parts = [`${plural(samples, "sample")} in ${plural(n.conditions, "condition")}`];
-  if (uses.blanks) parts.push(plural(n.blanks, "blank"));
-  if (uses.extras && n.extras) parts.push(plural(n.extras, "extra field"));
-  return parts.join(", ");
+/** "3 stacks", "3 stacks and an extra field", "3 stacks and 2 extra fields". Without
+    extra fields in the analysis every stack counts as a stack. */
+function stacksSentence(stacks: DraftStack[], uses: Uses): string {
+  const extras = uses.extras ? stacks.filter((s) => s.role === "aux").length : 0;
+  const main = count(stacks.length - extras, "stack");
+  if (!extras) return main;
+  const extra = extras === 1 ? "an extra field" : count(extras, "extra field", undefined, true);
+  return stacks.length === extras ? `only ${extra}` : `${main} and ${extra}`;
 }
 
-/** One condition's line: "3 samples, 1 extra, blank: control.oib". */
-export function conditionSummary(c: Condition, uses: Uses): string {
-  const samples = uses.extras ? c.stacks.filter((s) => s.role === "primary").length : c.stacks.length;
-  const extras = c.stacks.length - samples;
-  const parts = [plural(samples, "sample")];
-  if (extras) parts.push(`${extras} extra`);
-  if (uses.blanks) {
-    if (!c.blanks.length) parts.push("no blank");
-    else if (c.blanks.length === 1) parts.push(`blank: ${basename(c.blanks[0]!)}`);
-    else parts.push(`${c.blanks.length} blanks`);
-  }
-  return parts.join(", ");
+/** What the run reads: "15 stacks and one extra field in four conditions". */
+export function readiness(d: Draft, uses: Uses): string {
+  const stacks = d.conditions.flatMap((c) => c.stacks);
+  return `${stacksSentence(stacks, uses)} in ${count(d.conditions.length, "condition", undefined, true)}`;
+}
+
+/** One condition's line under its name: "The control, 3 stacks" or "3 stacks and an extra field". */
+export function conditionSummary(c: Condition, isControl: boolean, uses: Uses): string {
+  if (!c.stacks.length) return isControl ? "The control, no stacks yet" : "No stacks yet";
+  const line = stacksSentence(c.stacks, uses);
+  return isControl ? `The control, ${line}` : line.charAt(0).toUpperCase() + line.slice(1);
 }

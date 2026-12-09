@@ -123,7 +123,9 @@ export const api = {
   histogram: (path: string, channel: number) => get<Histogram>("/stack/histogram", { path, channel }),
   planeUrl: (path: string, channel: number, axis: Axis, index: number) =>
     imageUrl("/stack/plane", { path, channel, axis, index }),
-  mipUrl: (path: string, channel: number, axis: Axis) => imageUrl("/stack/mip", { path, channel, axis }),
+  /** The maximum projection; `maxDim` (a thumbnail) caps its longer side. */
+  mipUrl: (path: string, channel: number, axis: Axis, maxDim?: number) =>
+    imageUrl("/stack/mip", { path, channel, axis, max_dim: maxDim }),
   /** One channel's 8-bit volume; `onProgress` hears the bytes as they arrive. */
   async volume(path: string, channel: number, maxDim = 256, onProgress?: OnBytes): Promise<VolumeData> {
     const res = await fetch(`/api/stack/volume?${q({ path, channel, max_dim: maxDim })}`, { credentials: "same-origin" });

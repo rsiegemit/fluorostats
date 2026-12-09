@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis } from "@/api/types";
 import { buildManifest, detectKind, loadManifest, resolveKind } from "./manifest";
+import { CONTROL_SERIES } from "@/lib/color";
 import { type Draft, emptyDraft, reducer } from "./model";
 
 // The drivers' accepted keys as the catalog serves them (pinned server-side in
@@ -180,5 +181,22 @@ describe("loadManifest", () => {
     expect(back.settings).toEqual({ live_channel: 0, method: "li", min_size: 10 });
     expect(back.draft.conditions[0]!.stacks[0]!.label).toBe("first");
     expect(back.title).toBeNull();
+  });
+});
+
+describe("the control", () => {
+  it("is written as the group's control flag where the driver takes one, and read back", () => {
+    const withControl = { ...analysis("domains"), group_fields: ["name", "color", "background", "control", "stacks"] } as Analysis;
+    const d0 = draft();
+    const d = reducer(d0, { type: "setControl", id: d0.conditions[1]!.id });
+    const m = buildManifest({ kind: "domains", analysis: withControl, draft: d, settings: DOMAIN_SETTINGS, title: "T", colors: COLORS });
+    expect(m.groups.map((g) => g.control)).toEqual([undefined, true]);
+    expect(m.groups[1]!.color).toBe(COLORS[CONTROL_SERIES]);
+    // a driver without the field is not sent it
+    expect(buildManifest({ kind: "domains", analysis: analysis("domains"), draft: d, settings: DOMAIN_SETTINGS, title: "T", colors: COLORS }).groups[1]!.control).toBeUndefined();
+    const back = loadManifest(m, "/d", "domains");
+    expect(back.draft.control).toBe(back.draft.conditions[1]!.id);
+    expect(back.draft.conditions.map((c) => c.color)).toEqual([0, CONTROL_SERIES]);
+    expect(loadManifest({ groups: [{ name: "A", stacks: [] }] }, null, "domains").draft.control).toBeNull();
   });
 });

@@ -240,6 +240,8 @@ export interface ManifestGroup {
   name: string;
   color?: string;
   background?: string | string[];
+  /** The control: the condition the others are read against (at most one group). */
+  control?: boolean;
   stacks: ManifestStack[];
 }
 

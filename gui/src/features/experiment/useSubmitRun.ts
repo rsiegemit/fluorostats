@@ -3,12 +3,16 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { keys } from "@/api/hooks";
-import type { AnalysisId, Manifest } from "@/api/types";
+import type { Analysis, AnalysisId, ChannelInfo, Manifest } from "@/api/types";
 import type { SettingValues } from "@/components";
 import type { ManifestKind } from "./manifest";
 import type { Draft } from "./model";
 import { joinPath, outputFolderName } from "./naming";
 import { mapProblems } from "./problems";
+import { makePlan, useRunPlans } from "./runPlan";
+
+/** The Running screen of a job (Experiment, while it runs). */
+export const runningHref = (jobId: string) => `/experiment?job=${encodeURIComponent(jobId)}`;
 
 interface RunRequest {
   kind: AnalysisId | null;
@@ -22,10 +26,14 @@ interface RunRequest {
   input: string | null;
   settings: SettingValues;
   draft: Draft;
+  analysis: Analysis | undefined;
+  /** The first stack's channels, to name a channel setting on the Running screen. */
+  channels: readonly ChannelInfo[];
 }
 
-/** Submit the run and open its results; a refused run reports the server's problems as text. */
-export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft }: RunRequest) {
+/** Submit the run and show it running; a refused run reports the server's problems as text. */
+export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels }: RunRequest) {
+  const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
@@ -41,9 +49,11 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
         ? await api.submitJob({ kind, label: title, manifest, output_dir })
         : await api.submitJob({ kind, label: title, input_dir: input, params: settings, output_dir });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
-      navigate(`/results?job=${encodeURIComponent(job.id)}`);
+      if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title, draft, settings, channels }));
+      navigate(runningHref(job.id));
     } catch (e) {
       setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [(e as Error).message]);
+    } finally {
       setSubmitting(false);
     }
   };

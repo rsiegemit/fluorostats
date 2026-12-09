@@ -1,0 +1,344 @@
+/* One condition: grip | header | tiles, on a hairline. */
+.row {
+  display: grid;
+  grid-template-columns: 24px 232px minmax(0, 1fr);
+  column-gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.grip {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-off);
+  cursor: grab;
+}
+.grip:hover,
+.grip:focus-visible {
+  background: var(--raise);
+  color: var(--ink-2);
+}
+
+/* The header column */
+.header {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-round);
+}
+.colorPick {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.dotButton {
+  padding: 0;
+  border: 0;
+}
+.dotButton:focus-visible,
+.swatchOn {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.colors {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  left: -8px;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--e2);
+}
+.swatch {
+  width: 16px;
+  height: 16px;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  height: var(--control);
+  padding: 0 var(--space-1);
+  margin-left: calc(-1 * var(--space-1));
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+}
+.name:hover {
+  border-color: var(--line-soft);
+}
+.name:focus {
+  outline: none;
+  border-color: var(--line);
+  background: var(--sunk);
+}
+.invalid {
+  border-color: var(--line);
+}
+.remove {
+  opacity: 0;
+}
+.row:hover .remove,
+.remove:focus-visible {
+  opacity: 1;
+}
+.summary {
+  margin: -4px 0 0 18px;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.header > :global(*):not(.nameLine):not(.summary) {
+  margin-left: 18px;
+}
+
+/* "Blank", its thumbnail and name */
+.blankLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control);
+  border-radius: var(--radius-sm);
+}
+.blankOver {
+  background: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.blankLabel {
+  flex: none;
+  color: var(--ink-2);
+}
+.blankPick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: var(--control-sm);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+}
+.blankPick span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.blankPick:hover,
+.blankPick[aria-expanded="true"] {
+  background: var(--raise);
+}
+.blankMenu {
+  display: grid;
+  min-width: 220px;
+  padding: var(--space-1);
+}
+.blankItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--row);
+  padding: 0 var(--space-1) 0 var(--space-2);
+}
+.blankName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.blankRemove,
+.blankChoose {
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+}
+.blankRemove {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+.blankChoose {
+  height: var(--row);
+  padding: 0 var(--space-2);
+  text-align: left;
+}
+.blankRemove:hover,
+.blankChoose:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+}
+.link:hover {
+  text-decoration-color: var(--accent);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-top: 2px;
+}
+
+/* The tiles */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
+  min-height: 120px;
+}
+.tileSlot {
+  display: contents;
+}
+.tile {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  width: 96px;
+}
+.slotBefore::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 22px;
+  left: -10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.pick {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius-xs);
+  cursor: default;
+}
+.pick:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.lifted {
+  opacity: 0.45;
+}
+.check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-round);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.extra {
+  position: absolute;
+  right: 6px;
+  bottom: 28px;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.extra > button {
+  background: rgb(20 19 17 / 0.6);
+}
+.extraOn > button {
+  background: rgb(20 19 17 / 0.86);
+}
+.tile:hover .extra,
+.tile:focus-within .extra,
+.extraOn {
+  opacity: 1;
+}
+.tileName {
+  width: 100%;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  text-overflow: ellipsis;
+}
+.tileName:focus {
+  outline: none;
+  color: var(--ink);
+  box-shadow: 0 1px 0 var(--accent-line);
+}
+.add {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-3);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.add:hover,
+.add[aria-expanded="true"] {
+  background: var(--raise);
+  color: var(--ink);
+}
+.addText {
+  color: var(--ink-3);
+  font-size: var(--text-md);
+  line-height: 20px;
+}
+
+.picker {
+  grid-column: 2 / -1;
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 1279px) {
+  .row {
+    grid-template-columns: 24px 200px minmax(0, 1fr);
+  }
+}

@@ -1,139 +1,97 @@
-import clsx from "clsx";
-import { useState, type KeyboardEvent } from "react";
-import { CircleAlert, CircleCheck, FolderSearch, Play } from "lucide-react";
-import type { Analysis, AnalysisId, ChannelInfo, Param } from "@/api/types";
-import { Button, Field, Notice, Segmented, SettingsForm, Spinner, type SettingValues } from "@/components";
+import { useState } from "react";
+import { FolderSearch } from "lucide-react";
+import type { AnalysisId } from "@/api/types";
+import { Button, Field, Menu, Notice, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
+import { runEstimate } from "./runEstimate";
+import type { Experiment } from "./useExperiment";
 import s from "./RunPanel.module.css";
 
-export interface ChecklistItem {
-  key: string;
-  text: string;
-  /** The condition it is about, for its colour and a jump link. */
-  condition?: { id: string; name: string; color: string };
-}
-
-interface RunPanelProps {
-  analyses: Analysis[];
-  analysis: Analysis | undefined;
-  onAnalysis: (id: AnalysisId) => void;
-  params: Param[];
-  settings: SettingValues;
-  onSetting: (name: string, value: unknown) => void;
-  channels: ChannelInfo[];
-  outputBase: string | null;
-  onOutputBase: (p: string | null) => void;
-  outputPreview: string | null;
-  startFolder: string | null;
-  readiness: string;
-  checking: boolean;
-  checklist: ChecklistItem[];
-  blocked: string | null;
-  submitting: boolean;
-  runLabel: string;
-  submitError: string[];
-  onRun: () => void;
-  onJump: (conditionId: string) => void;
-}
-
-/** The right column: which analysis, its settings, where results go, and Run. */
-export function RunPanel(p: RunPanelProps) {
+/** The notebook column: the analysis, its settings, the control, where results go, and Run. */
+export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
   return (
     <div className={s.panel}>
       <div className={s.scroll}>
-        <AnalysisPicker analyses={p.analyses} analysis={p.analysis} onAnalysis={p.onAnalysis} />
-
-        {p.params.length > 0 && (
+        <AnalysisHead ex={ex} />
+        {ex.params.length > 0 && (
           <section className={s.section} aria-labelledby="exp-settings">
-            <h2 id="exp-settings" className={s.h}>
+            <h3 id="exp-settings" className={s.h}>
               Settings
-            </h2>
-            <SettingsForm params={p.params} values={p.settings} onChange={p.onSetting} channels={p.channels} />
+            </h3>
+            {ex.tunedOn && <p className={s.context}>As tuned on {basename(ex.tunedOn)} in Explore</p>}
+            <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.meta.data?.channels ?? []} />
+            {ex.manifestKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
           </section>
         )}
-
-        <ResultsLocation outputBase={p.outputBase} onOutputBase={p.onOutputBase} outputPreview={p.outputPreview} startFolder={p.startFolder} />
+        <ResultsLocation ex={ex} />
       </div>
-
-      <RunFooter
-        readiness={p.readiness}
-        checking={p.checking}
-        checklist={p.checklist}
-        blocked={p.blocked}
-        submitting={p.submitting}
-        runLabel={p.runLabel}
-        submitError={p.submitError}
-        onRun={p.onRun}
-        onJump={p.onJump}
-      />
+      <RunFooter ex={ex} onJump={onJump} />
     </div>
   );
 }
 
-/** ↑/↓ on the radio group choose the previous/next analysis and move focus to it. */
-function arrowKeys(analyses: Analysis[], from: Analysis, onAnalysis: (id: AnalysisId) => void) {
-  return (ev: KeyboardEvent<HTMLButtonElement>) => {
-    if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
-    ev.preventDefault();
-    const i = analyses.findIndex((x) => x.id === from.id);
-    const next = analyses[(i + (ev.key === "ArrowDown" ? 1 : analyses.length - 1)) % analyses.length]!;
-    onAnalysis(next.id);
-    (ev.currentTarget.parentElement?.children[analyses.indexOf(next)] as HTMLElement | undefined)?.focus();
-  };
-}
-
-function AnalysisPicker({ analyses, analysis, onAnalysis }: Pick<RunPanelProps, "analyses" | "analysis" | "onAnalysis">) {
+/** The analysis name with a quiet "Change" menu, and one sentence on what it measures. */
+function AnalysisHead({ ex }: { ex: Experiment }) {
   return (
-    <section className={s.section} aria-labelledby="exp-analysis">
-      <h2 id="exp-analysis" className={s.h}>
-        Analysis
-      </h2>
-      <div className={s.analyses} role="radiogroup" aria-labelledby="exp-analysis">
-        {analyses.map((a) => {
-          const on = a.id === analysis?.id;
-          return (
-            <button
-              key={a.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              className={clsx(s.analysis, on && s.on)}
-              onClick={() => onAnalysis(a.id)}
-              onKeyDown={arrowKeys(analyses, a, onAnalysis)}
-              tabIndex={on || (!analysis && a === analyses[0]) ? 0 : -1}
-            >
-              <span className={s.radio} aria-hidden="true" />
-              <span className={s.aTitle}>{a.title}</span>
-              <span className={s.aInput}>{a.input === "folder" ? "Folder" : "Conditions"}</span>
-              {on && <span className={s.aSummary}>{a.summary}</span>}
-            </button>
-          );
-        })}
+    <section className={s.head} aria-label="Analysis">
+      <div className={s.titleLine}>
+        <h2 className={s.title}>{ex.analysis?.title ?? "Analysis"}</h2>
+        <Menu
+          label="Analysis"
+          value={ex.analysis?.id ?? ""}
+          items={ex.analyses.map((a) => ({ value: a.id, label: a.title }))}
+          onChange={(id) => {
+            ex.setAnalysisId(id as AnalysisId);
+            ex.clearSubmitError();
+          }}
+        >
+          Change
+        </Menu>
       </div>
+      {ex.analysis && <p className={s.summary}>{ex.analysis.summary}</p>}
     </section>
   );
 }
 
-/** Where results go: FluoroStats' own folder, or one the user picks. */
-function ResultsLocation({ outputBase, onOutputBase, outputPreview, startFolder }: Pick<RunPanelProps, "outputBase" | "onOutputBase" | "outputPreview" | "startFolder">) {
+/** Which condition is the control: the others are read against it, and it is drawn in grey. */
+function ControlRow({ ex }: { ex: Experiment }) {
+  const none = "";
+  return (
+    <Field label="Control" help="The condition the others are read against. It is drawn in grey.">
+      <Menu
+        label="Control"
+        value={ex.draft.control ?? none}
+        items={[{ value: none, label: "None" }, ...ex.draft.conditions.map((c) => ({ value: c.id, label: c.name || "Unnamed condition" }))]}
+        onChange={(id) => ex.dispatch({ type: "setControl", id: id || null })}
+      />
+    </Field>
+  );
+}
+
+/** The run's name, and where results go: FluoroStats' own folder, or one the user picks. */
+function ResultsLocation({ ex }: { ex: Experiment }) {
   const [pickOut, setPickOut] = useState(false);
+  const { outputBase, setOutputBase, outputPreview, startFolder } = ex;
   return (
     <section className={s.section} aria-labelledby="exp-output">
-      <h2 id="exp-output" className={s.h}>
+      <h3 id="exp-output" className={s.h}>
         Results
-      </h2>
-      <Field label="Save results in" inline={false}>
+      </h3>
+      <Field label="Run name" htmlFor="exp-title">
+        <TextInput id="exp-title" value={ex.title} aria-label="Experiment title" onChange={ex.setTitleEdit} />
+      </Field>
+      <Field label="Save in">
         <Segmented
           label="Save results in"
           value={outputBase ? "folder" : "workspace"}
           onChange={(v) => {
-            if (v === "workspace") onOutputBase(null);
+            if (v === "workspace") setOutputBase(null);
             else setPickOut(true);
           }}
           options={[
-            { value: "workspace", label: "FluoroStats results", title: "The results folder FluoroStats keeps for every run" },
-            { value: "folder", label: "A folder I choose" },
+            { value: "workspace", label: "FluoroStats", title: "The results folder FluoroStats keeps for every run" },
+            { value: "folder", label: "A folder…" },
           ]}
         />
       </Field>
@@ -155,7 +113,7 @@ function ResultsLocation({ outputBase, onOutputBase, outputPreview, startFolder 
             kind: "folder",
             action: "Save in",
             onPick: (path) => {
-              onOutputBase(path);
+              setOutputBase(path);
               setPickOut(false);
             },
           }}
@@ -166,75 +124,42 @@ function ResultsLocation({ outputBase, onOutputBase, outputPreview, startFolder 
   );
 }
 
-function ReadyLine({ checking, blocked, readiness }: Pick<RunPanelProps, "checking" | "blocked" | "readiness">) {
-  return (
-    <div className={s.ready} aria-live="polite">
-      {checking ? (
-        <Spinner size={14} className={s.readyIcon} />
-      ) : blocked ? (
-        <CircleAlert size={15} strokeWidth={1.75} className={clsx(s.readyIcon, s.bad)} aria-hidden="true" />
-      ) : (
-        <CircleCheck size={15} strokeWidth={1.75} className={clsx(s.readyIcon, s.good)} aria-hidden="true" />
-      )}
-      <span>
-        <strong className={s.readyLine}>{checking ? "Checking…" : blocked ? "Not ready yet" : "Ready to run"}</strong>
-        <span className={s.readyText}>{readiness}</span>
-      </span>
-    </div>
-  );
-}
-
-function Checklist({ items, onJump }: { items: ChecklistItem[]; onJump: (conditionId: string) => void }) {
-  return (
-    <ul className={s.checklist} aria-label="To fix before running">
-      {items.map((item) => (
-        <li key={item.key} className={s.check}>
-          {item.condition ? (
-            <button type="button" className={s.checkLink} onClick={() => onJump(item.condition!.id)}>
-              <span className={s.checkSwatch} style={{ background: item.condition.color }} aria-hidden="true" />
-              <span className={s.checkName}>{item.condition.name || "Unnamed condition"}</span>
-            </button>
-          ) : (
-            <CircleAlert size={13} strokeWidth={1.75} className={s.checkIcon} aria-hidden="true" />
-          )}
-          <span className={s.checkText}>{item.text}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-type RunFooterProps = Pick<RunPanelProps, "readiness" | "checking" | "checklist" | "blocked" | "submitting" | "runLabel" | "submitError" | "onRun" | "onJump">;
-
-/** Whether the run can start, what to fix first, and the Run button. */
-function RunFooter(p: RunFooterProps) {
+/** One sentence on what will run (or why it cannot yet), and Run. */
+function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+  const first = ex.checklist.find((item) => item.condition)?.condition;
   return (
     <footer className={s.foot}>
-      <ReadyLine checking={p.checking} blocked={p.blocked} readiness={p.readiness} />
-      {p.checklist.length > 0 && <Checklist items={p.checklist} onJump={p.onJump} />}
-      {p.submitError.length > 0 && (
-        <Notice tone="error" title="The run did not start">
-          {p.submitError.join(" ")}
-        </Notice>
-      )}
-      <span className={s.runWrap} title={p.blocked ?? undefined}>
-        <Button
-          variant="primary"
-          className={s.run}
-          icon={<Play size={14} strokeWidth={2} />}
-          disabled={!!p.blocked || p.checking}
-          loading={p.submitting}
-          onClick={p.onRun}
-          aria-describedby={p.blocked ? "run-blocked" : undefined}
-        >
-          {p.runLabel}
-        </Button>
-      </span>
-      {p.blocked && (
-        <span id="run-blocked" className="visually-hidden">
-          {p.blocked}
-        </span>
-      )}
+      <div className={s.scope} aria-live="polite">
+        {ex.checking ? (
+          <span>Checking the experiment…</span>
+        ) : ex.blocked ? (
+          <Notice>
+            <span id="run-blocked">{ex.blocked}</span>{" "}
+            {first && (
+              <button type="button" className={s.link} onClick={() => onJump(first.id)}>
+                Show {first.name || "it"}
+              </button>
+            )}
+          </Notice>
+        ) : (
+          <span>{runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
+        )}
+        {ex.submitError.length > 0 && (
+          <Notice tone="error" title="The run did not start.">
+            {ex.submitError.join(" ")}
+          </Notice>
+        )}
+      </div>
+      <Button
+        variant="primary"
+        className={s.run}
+        disabled={!!ex.blocked || ex.checking}
+        loading={ex.submitting}
+        onClick={() => void ex.run()}
+        aria-describedby={ex.blocked ? "run-blocked" : undefined}
+      >
+        {ex.runLabel}
+      </Button>
     </footer>
   );
 }
