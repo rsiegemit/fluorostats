@@ -33,17 +33,29 @@ export function initialValues(cmd: Command, variant: Variant | null, columns: re
   return { ...values, ...given };
 }
 
-/** What a table offers the column settings: its columns, its numeric ones, and the groups of `groupColumn`. */
+/** The distinct non-empty values of column `i`, as text, in order of first appearance. */
+function distinct(table: Table, i: number): string[] {
+  const out: string[] = [];
+  if (i >= 0)
+    for (const r of table.rows) {
+      const v = r[i];
+      if (v !== null && v !== undefined && v !== "" && !out.includes(String(v))) out.push(String(v));
+    }
+  return out;
+}
+
+/**
+ * What a table offers the column settings: its columns, its numeric ones, the groups of
+ * `groupColumn`, and the values a row filter can keep. Filters take text columns only:
+ * the command compares values as pandas writes them, which a number or yes/no read back
+ * from the table may not match (1.0 is "1.0" there, true is "True").
+ */
 export function tableContext(table: Table, groupColumn: string | null): TableContext {
   const typed = typeColumns(table);
-  const gi = groupColumn === null ? -1 : table.columns.indexOf(groupColumn);
-  const groups: string[] = [];
-  if (gi >= 0)
-    for (const r of table.rows) {
-      const v = r[gi];
-      if (v !== null && v !== undefined && v !== "" && !groups.includes(String(v))) groups.push(String(v));
-    }
-  return { columns: table.columns, numeric: typed.filter((c) => c.type === "number").map((c) => c.name), groups };
+  const groups = distinct(table, groupColumn === null ? -1 : table.columns.indexOf(groupColumn));
+  const text = typed.filter((c) => c.type === "text").map((c) => c.name);
+  const values = Object.fromEntries(text.map((c) => [c, distinct(table, table.columns.indexOf(c))]).filter(([, vs]) => vs!.length > 0));
+  return { columns: table.columns, numeric: typed.filter((c) => c.type === "number").map((c) => c.name), groups, values };
 }
 
 /** The group column a form's values name, or the one the command falls back on. */

@@ -74,10 +74,12 @@ def test_command_settings_come_from_the_click_options():
     assert stats["analyses"].kind == "choices" and stats["analyses"].default == ["pairs"]
     assert stats["metrics"].kind == "metrics" and stats["metrics"].default == []
     assert stats["strata"].needs == "analyses=stratified" and stats["factor"].kind == "column"
-    assert "where" not in stats and "overwrite" not in stats
+    assert stats["where"].kind == "filters" and stats["where"].default == []
+    assert "overwrite" not in stats
     assert by_id["stats"].column_defaults == {"group": list(table_stats.GROUP_COLUMNS)}
     power = {p.name: p for p in by_id["power"].params}
     assert power["reference"].kind == "group" and power["ns"].default == "4,6,8,10,12,15,20"
+    assert power["where"].kind == "filters"
     render = {p.name: p for p in by_id["render"].params}
     assert render["downsample"].kind == "numbers" and render["downsample"].count == 3
     assert render["shade"].default is True and render["mesh"].choices == ["obj", "stl"]
@@ -107,6 +109,8 @@ def test_option_args_repeat_and_spread_list_values():
     assert option_args("project", {"clip": [1, 99], "gamma": None}) == ["--clip", "1", "99"]
     assert option_args("render", {"shade": False, "mesh": "stl"}) == ["--flat", "--mesh", "stl"]
     assert option_args("stats", {"metrics": []}) == []
+    where = option_args("power", {"where": ["role=primary", "day=1"]})
+    assert where == ["--where", "role=primary", "--where", "day=1"]
     with pytest.raises(ValueError, match="2 values"):
         option_args("project", {"clip": [1]})
     with pytest.raises(ValueError, match="a list of values"):

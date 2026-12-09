@@ -37,3 +37,42 @@ describe("SettingsForm windows setting", () => {
     expect(box.value).toBe("0–200");
   });
 });
+
+const WHERE = { name: "where", label: "Only rows where", help: "", kind: "filters", default: [], advanced: false } as unknown as Param;
+
+function FiltersHarness({ seen, values }: { seen: unknown[]; values: Record<string, string[]> }) {
+  const [form, setForm] = useState<Record<string, unknown>>({ where: [] });
+  return (
+    <SettingsForm
+      params={[WHERE]}
+      values={form}
+      context={{ table: { columns: [], numeric: [], groups: [], values } }}
+      onChange={(n, v) => {
+        seen.push(v);
+        setForm({ ...form, [n]: v });
+      }}
+    />
+  );
+}
+
+describe("SettingsForm row filters", () => {
+  it("adds, changes and removes filters as COLUMN=VALUE", () => {
+    const seen: unknown[] = [];
+    render(<FiltersHarness seen={seen} values={{ role: ["primary", "aux"], group: ["A", "B"] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add a filter" }));
+    expect(seen.at(-1)).toEqual(["role=primary"]);
+    fireEvent.change(screen.getByRole("combobox", { name: "Only rows where: role is" }), { target: { value: "aux" } });
+    expect(seen.at(-1)).toEqual(["role=aux"]);
+    fireEvent.change(screen.getByRole("combobox", { name: "Only rows where: column" }), { target: { value: "group" } });
+    expect(seen.at(-1)).toEqual(["group=A"]);
+    fireEvent.click(screen.getByRole("button", { name: "Add another filter" }));
+    expect(seen.at(-1)).toEqual(["group=A", "role=primary"]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove the filter group is A" }));
+    expect(seen.at(-1)).toEqual(["role=primary"]);
+  });
+
+  it("says when the table has no text column to filter by", () => {
+    render(<FiltersHarness seen={[]} values={{}} />);
+    expect(screen.getByText("The table has no text column to filter by.")).toBeInTheDocument();
+  });
+});

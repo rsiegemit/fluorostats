@@ -60,10 +60,17 @@ _METRICS = Text(
     kind="metrics",
 )
 _SEED = Text("Random seed", "The same seed gives the same resamples.", True)
+_WHERE = Text(
+    "Only rows where",
+    "Leaves out every other row, e.g. only rows where role is primary. Several filters "
+    "must all hold. Changes results.",
+    kind="filters",
+)
 
 STATS_TEXT = {
     "group": _GROUP,
     "metrics": _METRICS,
+    "where": _WHERE,
     "analyses": Text(
         "Tests",
         "Mann-Whitney is the default; Welch's t-test assumes normally distributed values.",
@@ -94,6 +101,7 @@ STATS_TEXT = {
 POWER_TEXT = {
     "group": _GROUP,
     "metrics": _METRICS,
+    "where": _WHERE,
     "reference": Text(
         "Compare against",
         "Each other group is compared with this one; with two groups, empty uses the first.",

@@ -88,7 +88,9 @@ export type ParamKind =
   /** one value of the group column */
   | "group"
   /** a colour, as #rrggbb */
-  | "color";
+  | "color"
+  /** rows to keep, each "COLUMN=VALUE" of the input table */
+  | "filters";
 
 export interface Param {
   name: string;

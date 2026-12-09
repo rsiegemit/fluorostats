@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import { needsMet, shownParams, valuesToSend } from "./settingsModel";
+import { needsMet, shownParams, splitFilter, valuesToSend } from "./settingsModel";
 
 const param = (name: string, needs: string | null = null): Param => ({
   name,
@@ -36,5 +36,13 @@ describe("valuesToSend", () => {
     expect(shownParams(params, values).map((p) => p.name)).toEqual(["group", "metrics", "analyses", "seed"]);
     expect(valuesToSend(params, values)).toEqual({ analyses: ["pairs"], seed: 0 });
     expect(valuesToSend(params, { ...values, analyses: ["stratified"], group: "" })).toEqual({ strata: ["day"], analyses: ["stratified"], seed: 0 });
+  });
+});
+
+describe("splitFilter", () => {
+  it("reads a row filter as its column and value, at the first =", () => {
+    expect(splitFilter("role=primary")).toEqual({ column: "role", value: "primary" });
+    expect(splitFilter("note=a=b")).toEqual({ column: "note", value: "a=b" });
+    expect(splitFilter("role")).toEqual({ column: "role", value: "" });
   });
 });
