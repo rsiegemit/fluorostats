@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { dataRoot, expect, fileRow, libraryList, login, openStack, showLibrary, test } from "./fixtures";
+import { dataRoot, expect, fileRow, libraryList, login, openStack, showLibrary, showOtherFiles, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const runHeader = (page: Page) => page.getByRole("region", { name: "Run" }).locator("header");
@@ -15,6 +15,7 @@ async function openCountsCommand(page: Page, action: string, title: string) {
   await login(page);
   await showLibrary(page);
   await fileRow(libraryList(page, "data"), "tables").dblclick();
+  await showOtherFiles(page);
   await fileRow(libraryList(page, "tables"), "counts.csv").click();
   await page.getByRole("dialog", { name: "counts.csv" }).getByRole("button", { name: action }).click();
   const dialog = page.getByRole("dialog", { name: title });

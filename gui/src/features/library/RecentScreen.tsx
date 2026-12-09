@@ -109,7 +109,8 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
         </Button>
       </Tooltip>
       {host.desktop && <p className={s.dropHint}>Or drop a dataset folder or a stack anywhere on this window.</p>}
-      {cards.length === 0 && stacks.length === 0 && <RootCards onBrowse={onBrowse} />}
+      {/* the desktop app reads no folder before one is chosen (a home folder may hold network volumes) */}
+      {cards.length === 0 && stacks.length === 0 && !host.desktop && <RootCards onBrowse={onBrowse} />}
       {cards.length > 0 && (
         <ul className={s.cards} aria-label="Folders">
           {cards.map((c) => (

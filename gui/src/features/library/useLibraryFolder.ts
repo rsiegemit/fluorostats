@@ -18,12 +18,14 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
     if (startFolder && rootList.length && rootOf(startFolder, rootList)) setFolder(startFolder);
   }, [startFolder, rootList]);
 
-  // Start at the host's folder, else where this session left off, else at the first root.
+  // Start at the host's folder, else where this session left off, else where the engine says
+  // browsing starts (Documents, not the whole home folder).
+  const fallback = roots.data?.start ?? rootList[0];
   useEffect(() => {
     if (folder || !rootList.length) return;
     const wanted = [startFolder, recallFolder()].find((p): p is string => !!p && !!rootOf(p, rootList));
-    setFolder(wanted ?? rootList[0]!);
-  }, [folder, rootList, startFolder]);
+    setFolder(wanted ?? fallback!);
+  }, [folder, rootList, startFolder, fallback]);
 
   const files = useFiles(folder);
   const root = folder ? rootOf(folder, rootList) ?? rootList[0] ?? folder : null;
@@ -46,10 +48,11 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
 
   const [allFiles, setAllFiles] = useState(false);
   const listed = files.data?.entries ?? [];
-  const otherFiles = listed.filter((e) => !isWorkFile(e)).length;
+  const inRun = !!files.data?.in_run;
+  const otherFiles = listed.filter((e) => !isWorkFile(e, inRun)).length;
   const entries = useMemo(
-    () => filterEntries(sortEntries((files.data?.entries ?? []).filter((e) => allFiles || isWorkFile(e))), filter),
-    [files.data, filter, allFiles],
+    () => filterEntries(sortEntries((files.data?.entries ?? []).filter((e) => allFiles || isWorkFile(e, inRun))), filter),
+    [files.data, filter, allFiles, inRun],
   );
   const missing = files.data?.entries.find((e) => e.reader_missing);
   const crumbs = folder && root ? breadcrumbs(folder, root) : [];

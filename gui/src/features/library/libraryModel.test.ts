@@ -103,8 +103,13 @@ describe("isBlankName", () => {
 
 describe("isWorkFile", () => {
   const e = (name: string, kind: Entry["kind"]) => ({ name, path: `/d/${name}`, kind }) as Entry;
-  it("lists stacks, folders, runs and tables, and keeps slides and movies back", () => {
-    expect([e("a.oib", "volume"), e("A", "folder"), e("t.CSV", "other"), e("r", "run")].every(isWorkFile)).toBe(true);
-    expect([e("talk.pptx", "other"), e("film.mp4", "other"), e("paper.pdf", "other")].some(isWorkFile)).toBe(false);
+  it("lists stacks, folders, runs and a run's tables, and keeps slides and movies back", () => {
+    expect([e("a.oib", "volume"), e("A", "folder"), e("t.CSV", "other"), e("r", "run")].every((x) => isWorkFile(x, true))).toBe(true);
+    expect([e("talk.pptx", "other"), e("film.mp4", "other"), e("paper.pdf", "other")].some((x) => isWorkFile(x, true))).toBe(false);
+  });
+
+  it("keeps back CSV files outside a run, such as a downloads folder's credentials", () => {
+    expect(isWorkFile(e("credentials.csv", "other"), false)).toBe(false);
+    expect(isWorkFile(e("a.oib", "volume"), false)).toBe(true);
   });
 });

@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { dataRoot, expect, fileRow, libraryList, login, runJob, showLibrary, test } from "./fixtures";
+import { dataRoot, expect, fileRow, libraryList, login, runJob, showLibrary, showOtherFiles, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const runHeader = (page: Page) => page.getByRole("region", { name: "Run" }).locator("header");
@@ -45,6 +45,7 @@ for (const viewport of [
       await login(page);
       await showLibrary(page);
       await fileRow(libraryList(page, "data"), "join").dblclick();
+      await showOtherFiles(page);
       await fileRow(libraryList(page, "join"), "run_table.csv").click();
       await page.getByRole("dialog", { name: "run_table.csv" }).getByRole("button", { name: "Add another table's columns…" }).click();
       const dialog = page.getByRole("dialog", { name: "Add another table's columns" });
