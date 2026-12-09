@@ -33,6 +33,19 @@ for (const shortcut of ["Meta+k", "Control+k"]) {
   });
 }
 
+test("its actions are named and nothing more, on 32 px rows with a bare glyph", async ({ page }) => {
+  await page.keyboard.press("Control+k");
+  const options = palette(page).getByRole("listbox", { name: "Commands" }).getByRole("option");
+  for (const name of ["Run an experiment", "Open a results folder…"]) {
+    const option = options.filter({ hasText: name });
+    await expect(option).toHaveText(name);
+    expect((await option.boundingBox())?.height).toBe(32);
+  }
+  // the words of the old description still find it
+  await search(page).fill("blanks");
+  await expect(options.first()).toHaveText("Run an experiment");
+});
+
 test("Esc closes it without going anywhere, and it opens again fresh", async ({ page }) => {
   await page.keyboard.press("Control+k");
   await expect(palette(page)).toBeVisible();

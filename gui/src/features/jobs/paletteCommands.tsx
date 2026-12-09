@@ -20,7 +20,7 @@ export interface Command extends PaletteItem {
   badge?: ReactNode;
 }
 
-const ICON = { size: 15, strokeWidth: 1.75, "aria-hidden": true } as const;
+const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 
 /** Workspace shortcuts: press G, then the letter (when not typing in a field). */
 export const GO = [
@@ -36,8 +36,7 @@ const actionCommands = (go: Go): Command[] => [
     id: "run",
     group: "Actions",
     title: "Run an experiment",
-    detail: "Group stacks by condition, add blanks, run",
-    keywords: "batch analysis start new",
+    keywords: "batch analysis start new group stacks condition blanks",
     icon: <Play {...ICON} />,
     run: go("/experiment"),
   },
@@ -45,8 +44,7 @@ const actionCommands = (go: Go): Command[] => [
     id: "open-folder",
     group: "Actions",
     title: "Open a results folder…",
-    detail: "Read the tables, figures and record of any earlier run",
-    keywords: "results output browse run_config",
+    keywords: "results output browse run_config tables figures record earlier",
     icon: <FolderOpen {...ICON} />,
     run: go("/results?browse=1"),
   },
