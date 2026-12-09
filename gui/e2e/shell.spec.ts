@@ -29,6 +29,10 @@ test.describe("sign-in", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "This window is not connected to FluoroStats" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    // the designed lock-up loads without the token (a static file) and is named
+    const logo = page.getByRole("img", { name: "FluoroStats" });
+    await expect(logo).toBeVisible();
+    expect(await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   });
 
   test("the launch URL sets the token cookie and the API answers", async ({ page, context }) => {
@@ -79,6 +83,15 @@ test.describe("shell", () => {
         else await expect(link).not.toHaveAttribute("aria-current", "page");
       }
     }
+  });
+
+  test("the top bar carries the FluoroStats mark and Explore's first screen the designed lock-up, both named", async ({ page }) => {
+    await expect(page.getByRole("banner").getByRole("img", { name: "FluoroStats" })).toBeVisible();
+    const lockup = page.locator(`img[alt="FluoroStats"]`);
+    await expect(lockup).toBeVisible();
+    expect(await lockup.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    const favicon = await page.evaluate(() => fetch("/favicon.svg").then((r) => r.text()));
+    expect(favicon).toContain("<title>FluoroStats</title>");
   });
 
   test("with no stack open there is no status bar, in any workspace", async ({ page }) => {
