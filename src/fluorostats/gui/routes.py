@@ -26,6 +26,7 @@ from ..manifest import resolve_paths
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, SECOND_INPUTS, Command, commands, variant_problem
 from .jobs import FINAL, MANIFEST_KINDS, Job, Kind, option_args
+from .preview import preview_fields
 from .security import confine
 
 router = APIRouter(prefix="/api", tags=["analyses"])
@@ -33,7 +34,7 @@ router = APIRouter(prefix="/api", tags=["analyses"])
 
 @router.get("/analyses", response_model=list[Analysis])
 def get_analyses() -> list[Analysis]:
-    return catalog()
+    return [a.model_copy(update={"preview_fields": preview_fields(a.id)}) for a in catalog()]
 
 
 @router.get("/commands", response_model=list[Command])

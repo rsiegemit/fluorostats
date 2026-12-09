@@ -45,6 +45,8 @@ class Analysis(BaseModel):
     tested_metrics: list[str] = []  # the per-stack metrics the run compares between conditions
     manifest_fields: list[str] = []  # the top-level keys its batch manifest accepts
     group_fields: list[str] = []  # the keys each manifest group accepts
+    # the settings its live preview takes (the request model's fields; the API fills them in)
+    preview_fields: list[str] = []
 
 
 CONDITION_LABELS = {
@@ -233,7 +235,10 @@ DOMAIN_SETTINGS = {
 
 
 def _domain_params() -> list[Param]:
+    """The segmentation settings, in the order the driver lists them (a manifest's ``params``
+    and the Methods sentence follow it)."""
     sig = inspect.signature(domains.segment_domains).parameters
+    order = sorted(DOMAIN_SETTINGS, key=domains_batch.PARAM_FIELDS.index)
     return [
         Param(
             name=n,
@@ -248,8 +253,10 @@ def _domain_params() -> list[Param]:
             max=hi,
             step=st,
             advanced=adv,
+            group="params",
         )
-        for n, (lab, h, adv, u, lo, hi, st) in DOMAIN_SETTINGS.items()
+        for n in order
+        for lab, h, adv, u, lo, hi, st in [DOMAIN_SETTINGS[n]]
     ]
 
 
@@ -306,6 +313,7 @@ def _domains_run_params() -> list[Param]:
             lowest=0.0,
             lowest_open=True,
             advanced=True,
+            group="params",
         ),
         Param(
             name="figures",
@@ -517,7 +525,7 @@ def _viability_depth_params() -> list[Param]:
 
 
 def _viability_analysis() -> Analysis:
-    return Analysis(
+    analysis = Analysis(
         id="viability",
         title="Live/Dead viability",
         summary="Live and dead coverage, cell counts, viability, and cell density for two-channel Live/Dead stacks.",
@@ -600,6 +608,12 @@ def _viability_analysis() -> Analysis:
         manifest_fields=list(viability_batch.FIELDS),
         group_fields=list(viability_batch.GROUP_FIELDS),
     )
+    # its segmentation settings are nested under ``seg`` in the manifest
+    seg = [
+        p.model_copy(update={"group": "seg"}) if p.name in viability_batch.SEG_FIELDS else p
+        for p in analysis.params
+    ]
+    return analysis.model_copy(update={"params": seg})
 
 
 def catalog() -> list[Analysis]:

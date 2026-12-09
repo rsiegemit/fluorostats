@@ -4,7 +4,7 @@
 
 import type { Analysis } from "@/api/types";
 import type { SettingValues } from "@/components";
-import { ANALYSES } from "@/lib/analyses";
+import { manifestPart } from "@/lib/settingsRequest";
 import { asFinite } from "@/lib/format";
 import { isProfile, type PreviewResult } from "./usePreview";
 
@@ -32,7 +32,7 @@ function previewFacts(a: Analysis, result: PreviewResult | null): Record<string,
 export function analyzeRecord(a: Analysis, values: SettingValues, ctx: MethodsContext): Record<string, unknown> {
   // A run records its command's own switches: an inverted form switch ("Measure network branches") is the opposite flag.
   const flags = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === "boolean" && a.params.some((p) => p.name === k && p.invert) ? !v : v]));
-  const settings = { ...(ANALYSES[a.id].manifest?.(flags) ?? flags), ...previewFacts(a, ctx.result) };
+  const settings = { ...(a.input === "manifest" ? manifestPart(a, flags) : flags), ...previewFacts(a, ctx.result) };
   const common = {
     tool: a.id,
     channel_names: ctx.channelNames,

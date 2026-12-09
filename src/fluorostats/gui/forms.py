@@ -61,6 +61,8 @@ class Param(BaseModel):
     count: int | None = None  # "numbers": how many
     # shown only when another setting holds a value: "<setting>=<value>"
     needs: str | None = None
+    # the manifest object this setting is written under ("params", "seg"); None: the top level
+    group: str | None = None
 
 
 class Text(NamedTuple):

@@ -99,7 +99,8 @@ _NUMBER_PARAMS = (
     "enrich", "n_sigma", "min_signal_fraction", "min_diameter_um",
     "background_sigma_um", "split_min_distance_um",
 )  # fmt: skip
-_PARAMS = (*_NUMBER_PARAMS, "smooth_sigma_um")
+# The `segment_domains` settings a manifest's ``params`` object may hold.
+PARAM_FIELDS = (*_NUMBER_PARAMS, "smooth_sigma_um")
 CONTRAST_METRICS = ("volume_fraction", "density_per_mm3", "median_enrichment")
 _OUTPUTS = (
     "domains_per_stack.csv",
@@ -145,7 +146,7 @@ def _validate(m: dict) -> None:
 def param_problems(params) -> list[str]:
     if not isinstance(params, dict):
         return [f"params must be an object of segment_domains settings, got {params!r}"]
-    problems = unknown_keys("params", params, _PARAMS)
+    problems = unknown_keys("params", params, PARAM_FIELDS)
     problems += [
         f"params.{k} must be a positive number, got {params[k]!r}"
         for k in _NUMBER_PARAMS

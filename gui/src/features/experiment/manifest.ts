@@ -6,6 +6,7 @@
 import type { Analysis, AnalysisId, Manifest, ManifestGroup } from "@/api/types";
 import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
+import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { colorAt } from "./stackEdits";
 
@@ -22,9 +23,9 @@ type Settings = Record<string, unknown>;
 
 const isObject = (v: unknown): v is Settings => !!v && typeof v === "object" && !Array.isArray(v);
 
-/** The manifest keys of the settings (the registry's `manifest`); a loaded file's other domain `params` are kept. */
-function settingsPart(kind: ManifestKind, s: Settings, extras: Record<string, unknown>): Record<string, unknown> {
-  const part = ANALYSES[kind].manifest?.(s) ?? {};
+/** The manifest keys of the settings (from the catalog); a loaded file's other domain `params` are kept. */
+function settingsPart(analysis: Analysis, s: Settings, extras: Record<string, unknown>): Record<string, unknown> {
+  const part = manifestPart(analysis, s);
   return isObject(part.params) && isObject(extras.params) ? { ...part, params: { ...extras.params, ...part.params } } : part;
 }
 
@@ -55,12 +56,12 @@ export interface BuildInput {
 
 /** The manifest the batch driver reads for this draft. */
 export function buildManifest({ kind, analysis, draft, settings, title, colors, extras = {} }: BuildInput): Manifest {
-  const fromSettings = ANALYSES[kind].manifestKeys ?? [];
+  const fromSettings = manifestKeys(analysis);
   const keep = Object.fromEntries(Object.entries(extras).filter(([k]) => k !== "groups" && k !== "title" && !fromSettings.includes(k)));
   return {
     title,
     ...keep,
-    ...settingsPart(kind, settings, extras),
+    ...settingsPart(analysis, settings, extras),
     groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, colors[c.color % colors.length] ?? colors[CONTROL_SERIES]!, c.id === draft.control)),
   };
 }
@@ -117,8 +118,8 @@ export interface Loaded {
 
 /** A saved manifest back into a draft and its settings. Labels equal to the
     default "<condition> <stem>" stay default so renaming a condition updates them. */
-export function loadManifest(m: Manifest, folder: string | null, kind: ManifestKind): Loaded {
-  const settings: Settings = ANALYSES[kind].loadSettings?.(m) ?? {};
+export function loadManifest(m: Manifest, folder: string | null, kind: ManifestKind, analysis: Analysis | undefined): Loaded {
+  const settings: Settings = analysis ? loadSettings(analysis, m) : {};
   const extras = Object.fromEntries(Object.entries(m).filter(([k]) => k !== "groups" && k !== "title"));
   const others = (m.groups ?? []).map((g) => g.control !== true);
   const conditions: Condition[] = (m.groups ?? []).map((g, i) => {

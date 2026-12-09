@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { Analysis } from "@/api/types";
+import type { Analysis, AnalysisId } from "@/api/types";
+import { catalogEntry } from "@/test/catalog";
 import { buildManifest, detectKind, loadManifest, resolveKind } from "./manifest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { type Draft, emptyDraft, reducer } from "./model";
 
 // The drivers' accepted keys as the catalog serves them (pinned server-side in
 // tests/test_gui_server.py against domains_batch, manifest and viability_batch).
-const entry = (id: string, manifest_fields: string[], group_fields: string[]) => ({ id, manifest_fields, group_fields }) as unknown as Analysis;
+const entry = (id: AnalysisId, manifest_fields: string[], group_fields: string[]): Analysis => ({ ...catalogEntry(id), manifest_fields, group_fields });
 const CATALOG: Analysis[] = [
   entry("domains", ["title", "channel", "surface", "downsample_xy", "params", "large_diameter_um", "figures", "output_dir", "groups"], ["name", "color", "background", "stacks"]),
   entry(
@@ -79,7 +80,7 @@ describe("buildManifest", () => {
     expect(Object.keys(m).sort()).toEqual(["auc_windows_um", "channel", "groups", "n_surface", "reducer", "surface", "title"].sort());
     expect(m.auc_windows_um).toEqual([[0, 100], [0, 384], "full"]);
     // a loaded file's windows become the form's setting
-    expect(loadManifest(m, null, "depth").settings.auc_windows_um).toEqual([[0, 100], [0, 384], "full"]);
+    expect(loadManifest(m, null, "depth", analysis("depth")).settings.auc_windows_um).toEqual([[0, 100], [0, 384], "full"]);
     expect(m.groups[0]!.background).toBe("/d/GelMA/control.oib");
   });
 
@@ -165,7 +166,7 @@ describe("loadManifest", () => {
     const m = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: d, settings: DOMAIN_SETTINGS, title: "T", colors: COLORS });
     expect(detectKind(m, CATALOG)).toBe("domains");
     expect(detectKind(buildManifest({ kind: "depth", analysis: analysis("depth"), draft: d, settings: { channel: 0, surface: "detect", auc_windows_um: ["full"] }, title: "T", colors: COLORS }), CATALOG)).toBe("depth");
-    const back = loadManifest(m, "/d", "domains");
+    const back = loadManifest(m, "/d", "domains", analysis("domains"));
     expect(back.kind).toBe("domains");
     expect(back.title).toBe("T");
     expect(back.settings).toEqual(DOMAIN_SETTINGS);
@@ -176,7 +177,7 @@ describe("loadManifest", () => {
   });
 
   it("keeps custom labels and reads viability settings", () => {
-    const back = loadManifest({ live_channel: 0, seg: { method: "li", min_size: 10 }, groups: [{ name: "Day 1", stacks: [{ label: "first", path: "/a.oib" }] }] }, null, "viability");
+    const back = loadManifest({ live_channel: 0, seg: { method: "li", min_size: 10 }, groups: [{ name: "Day 1", stacks: [{ label: "first", path: "/a.oib" }] }] }, null, "viability", analysis("viability"));
     expect(back.kind).toBe("viability");
     expect(back.settings).toEqual({ live_channel: 0, method: "li", min_size: 10 });
     expect(back.draft.conditions[0]!.stacks[0]!.label).toBe("first");
@@ -194,9 +195,9 @@ describe("the control", () => {
     expect(m.groups[1]!.color).toBe(COLORS[CONTROL_SERIES]);
     // a driver without the field is not sent it
     expect(buildManifest({ kind: "domains", analysis: analysis("domains"), draft: d, settings: DOMAIN_SETTINGS, title: "T", colors: COLORS }).groups[1]!.control).toBeUndefined();
-    const back = loadManifest(m, "/d", "domains");
+    const back = loadManifest(m, "/d", "domains", analysis("domains"));
     expect(back.draft.control).toBe(back.draft.conditions[1]!.id);
     expect(back.draft.conditions.map((c) => c.color)).toEqual([0, CONTROL_SERIES]);
-    expect(loadManifest({ groups: [{ name: "A", stacks: [] }] }, null, "domains").draft.control).toBeNull();
+    expect(loadManifest({ groups: [{ name: "A", stacks: [] }] }, null, "domains", analysis("domains")).draft.control).toBeNull();
   });
 });
