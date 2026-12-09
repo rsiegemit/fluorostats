@@ -134,6 +134,8 @@ export const step = (index: number, delta: number, count: number) =>
 
 export const RECENT_KEY = "fluorostats.recentStacks";
 export const RECENT_MAX = 12;
+/** The dataset folders opened as such (⌘O, a drop, Open With), newest first: Open Recent's Datasets. */
+export const RECENT_DATASETS_KEY = "fluorostats.recentDatasets";
 
 /** A recent list with `path` moved to the front (deduplicated, capped). */
 export const withRecent = (list: readonly string[], path: string, max = RECENT_MAX) =>

@@ -48,6 +48,8 @@ export interface MenuActions {
   recent: { datasets: readonly RecentFolder[]; runs: readonly RecentRun[]; stacks: readonly string[] };
   open: (path: string) => void;
   openRun: (id: string) => void;
+  /** Empty Open Recent (its stacks, datasets and runs as listed now). */
+  clearRecent: () => void;
 }
 
 /** A folder in Open Recent, named as the start screen names it. */
@@ -89,17 +91,18 @@ export function appMenu(a: MenuActions): AppMenu {
       { id: "openStack", label: "Open Stack…", accelerator: "CmdOrCtrl+Shift+O", run: a.pickStack },
       "separator",
       { ...shortcut("saveExperiment", "Save Experiment…", a.press), enabled: a.canSave },
-      { id: "run", label: "Run the Experiment", accelerator: "CmdOrCtrl+R", enabled: !a.runBlocked, run: a.run },
-      shortcut("exportRun", "Export the Run’s Tables…", a.press),
+      { id: "run", label: "Run Experiment", accelerator: "CmdOrCtrl+R", enabled: !a.runBlocked, run: a.run },
+      shortcut("exportRun", "Export Tables…", a.press),
     ],
     recent: recentGroups(a),
+    recentClear: { id: "recentClear", label: "Clear Menu", run: a.clearRecent },
     view: [
       { id: "goExplore", label: "Explore", accelerator: "CmdOrCtrl+1", run: () => a.go("/") },
       { id: "goExperiment", label: "Experiment", accelerator: "CmdOrCtrl+2", run: () => a.go("/experiment") },
       { id: "goResults", label: "Results", accelerator: "CmdOrCtrl+3", run: () => a.go("/results") },
       "separator",
-      shortcut("palette", "Find a Stack or Command…", a.press),
-      { id: "library", label: "Show the Library", accelerator: "CmdOrCtrl+L", run: a.showLibrary },
+      shortcut("palette", "Find Stack or Command…", a.press),
+      { id: "library", label: "Show Library", accelerator: "CmdOrCtrl+L", run: a.showLibrary },
     ],
     help: [{ id: "help", label: "FluoroStats Help", run: a.help }, shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
   };

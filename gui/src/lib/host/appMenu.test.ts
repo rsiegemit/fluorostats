@@ -51,6 +51,7 @@ describe("appMenu", () => {
     recent: { datasets: [{ path: "/d", label: "Dextran" }], runs: [{ id: "j1", title: "Dextran — rounded structures" }], stacks: ["/d/ALMA 1%/dextran 1.oib"] },
     open: vi.fn(),
     openRun: vi.fn(),
+    clearRecent: vi.fn(),
   };
   const menu = appMenu(actions);
   const all = [...menu.app, ...menu.file, ...menu.view, ...menu.help].filter((e): e is MenuCommand => e !== "separator");
@@ -99,6 +100,14 @@ describe("appMenu", () => {
     menu.recent.forEach((g) => g.items[0]!.run());
     expect(actions.open.mock.calls).toEqual([["/d"], ["/d/ALMA 1%/dextran 1.oib"]]);
     expect(actions.openRun).toHaveBeenCalledWith("j1");
+    // the platform's last item empties it
+    expect(menu.recentClear?.label).toBe("Clear Menu");
+    menu.recentClear!.run();
+    expect(actions.clearRecent).toHaveBeenCalledOnce();
+  });
+
+  it("names its commands as a Mac menu does: a verb and a noun in title case, an ellipsis where more is asked", () => {
+    expect(["openFolder", "run", "exportRun", "palette", "library"].map((id) => byId(id).label)).toEqual(["Open Folder…", "Run Experiment", "Export Tables…", "Find Stack or Command…", "Show Library"]);
   });
 
   it("lists at most a few of each", () => {
