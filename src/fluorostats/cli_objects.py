@@ -1,0 +1,176 @@
+"""The quant commands' opt-in per-object analyses, extending --count-objects.
+
+``--object-shape`` (quant2d), ``--object-spacing``, ``--radial-centre``,
+``--exclude-border-objects`` and ``--associate-channel`` (`options` defines them);
+`object_analyses` computes their per-file columns (`report.OPTIONAL_METRICS`) and
+per-object columns for objects.csv from the counted objects, with the library's
+`objects` and `texture` functions. Each implies --count-objects (`counts_objects`).
+"""
+
+from __future__ import annotations
+
+import click
+import numpy as np
+
+from . import objects, report, texture
+
+RADIAL_CENTRES = ("off", "image", "objects")
+# The parameter names of these options, as the measure functions take them.
+OPTION_NAMES = (
+    "object_shape",
+    "object_spacing",
+    "radial_centre",
+    "exclude_border_objects",
+    "associate_channel",
+)
+
+
+def options(dims: int):
+    """quant2d's (``dims`` 2) or quant3d's (3; no --object-shape, which is 2D) options."""
+
+    def apply(f):
+        f = click.option(
+            "--associate-channel",
+            type=click.IntRange(min=0),
+            default=None,
+            help="Channel index of a second structure (e.g. a vascular network), segmented "
+            "with the same options: per_file.csv gains how far each object's centre sits "
+            "from it (assoc_median_distance_um, assoc_mean_distance_um) and the fraction "
+            "within one voxel of it; implies --count-objects (adds columns only)",
+        )(f)
+        f = click.option(
+            "--exclude-border-objects",
+            is_flag=True,
+            help="Leave out objects touching any image border (in a stack, also the "
+            "first and last slice) before counting and measuring them; implies "
+            "--count-objects (CHANGES THE COUNTS)",
+        )(f)
+        f = click.option(
+            "--radial-centre",
+            type=click.Choice(RADIAL_CENTRES),
+            default="off",
+            show_default=True,
+            help="Where objects sit around a centre in the image plane: image (the field "
+            "centre) or objects (the centroid of the counted objects); per_file.csv "
+            "gains the mean normalised radius, the fraction per radial shell and the "
+            "angular uniformity; off = not measured; implies --count-objects (adds "
+            "columns only)",
+        )(f)
+        f = click.option(
+            "--object-spacing",
+            is_flag=True,
+            help="Nearest-neighbour spacing of the counted objects: per_file.csv gains "
+            "their mean and median nearest-neighbour distance (µm) and the Clark-Evans "
+            "index (<1 clustered, 1 random, >1 regular); implies --count-objects (adds "
+            "columns only)",
+        )(f)
+        if dims == 3:
+            return f
+        return click.option(
+            "--object-shape",
+            is_flag=True,
+            help="Shape of every counted object: objects.csv gains elongation, "
+            "orientation, solidity and axis lengths (µm), per_file.csv their medians and "
+            "how aligned the objects are (orientation order); implies --count-objects "
+            "(adds columns only)",
+        )(f)
+
+    return apply
+
+
+def chosen(config: dict) -> dict:
+    """The per-object analysis options of a command's parameters ``config``."""
+    return {k: config[k] for k in OPTION_NAMES if k in config}
+
+
+def counts_objects(config: dict) -> bool:
+    """Whether a run counts objects: --count-objects, a watershed split, or any
+    per-object analysis (each implies counting)."""
+    opts = chosen(config)
+    asked = (
+        opts.get("object_shape")
+        or opts["object_spacing"]
+        or opts["radial_centre"] != "off"
+        or opts["exclude_border_objects"]
+        or opts["associate_channel"] is not None
+    )
+    return bool(config["count_objects"] or config["split_min_distance_um"] > 0 or asked)
+
+
+def object_analyses(labels: np.ndarray, meta: dict, assoc_mask, opts: dict) -> dict:
+    """The per-file columns (and objects.csv's per-object columns, under
+    `report.OBJECT_COLUMNS`) of the per-object analyses in ``opts``, for the counted
+    objects ``labels``; ``assoc_mask`` is --associate-channel's mask (or None)."""
+    vs = tuple(float(v) for v in meta["voxel_size_um"])[-labels.ndim :]
+    centroids = objects.object_centroids(labels)
+    out: dict = {}
+    if opts.get("object_shape"):
+        out |= _shape(labels, vs)
+    if opts.get("object_spacing"):
+        nn = objects.nearest_neighbor_stats(centroids, vs)
+        values = (nn["mean_nn_dist"], nn["median_nn_dist"], nn["clark_evans_R"])
+        out |= dict(zip(report.OPTIONAL_METRICS["object_spacing"], values))
+    if opts.get("radial_centre", "off") != "off":
+        out |= _radial(centroids, labels.shape, vs, opts["radial_centre"])
+    if assoc_mask is not None:
+        a = objects.object_mask_association(centroids, assoc_mask, vs)
+        values = (a["median_distance"], a["mean_distance"], a["frac_within"])
+        out |= dict(zip(report.OPTIONAL_METRICS["associate_channel"], values))
+    return out
+
+
+def _shape(labels: np.ndarray, vs: tuple[float, ...]) -> dict:
+    """--object-shape: `objects.object_shape_metrics` per object (objects.csv), their
+    medians and `texture.orientation_order` of their orientations (per_file.csv)."""
+    s = objects.object_shape_metrics(labels, (vs[-2], vs[-1]))
+    order = texture.orientation_order(s["orientation_deg"])
+    values = (
+        _median(s["elongation"]),
+        _median(s["solidity"]),
+        _median(s["major_axis"]),
+        _median(s["minor_axis"]),
+        order["order"],
+        order["mean_orientation_deg"],
+    )
+    per_object = {
+        "elongation": s["elongation"],
+        "orientation_deg": s["orientation_deg"],
+        "solidity": s["solidity"],
+        "major_axis_um": s["major_axis"],
+        "minor_axis_um": s["minor_axis"],
+    }
+    return {
+        **dict(zip(report.OPTIONAL_METRICS["object_shape"], values)),
+        report.OBJECT_COLUMNS: per_object,
+    }
+
+
+def _radial(centroids, shape, vs, centre: str) -> dict:
+    """--radial-centre: `objects.radial_distribution` and `objects.angular_homogeneity`
+    of the objects' (y, x) centres about the field centre or their own centroid, in µm."""
+    yx_um = np.asarray(vs[-2:])
+    points = centroids[:, -2:] * yx_um
+    if centre == "image":
+        middle = (np.asarray(shape[-2:], float) - 1) / 2 * yx_um
+    else:
+        middle = points.mean(axis=0) if len(points) else np.zeros(2)
+    c = (float(middle[0]), float(middle[1]))
+    radial = objects.radial_distribution(points, c, n_bins=report.RADIAL_SHELLS)
+    angular = objects.angular_homogeneity(points, c)
+    # no object: the shares of 0 objects are not measured (NaN), not 0
+    fractions = radial["fractions"] if radial["n"] else np.full(report.RADIAL_SHELLS, np.nan)
+    values = (
+        radial["mean_norm_radius"],
+        radial["r_max"],
+        *(float(f) for f in fractions),
+        angular["angular_gini"],
+        angular["resultant_length"],
+        angular["dominant_angle_deg"],
+    )
+    return dict(zip(report.OPTIONAL_METRICS["radial_centre"], values))
+
+
+def _median(values: np.ndarray) -> float:
+    """The median of the finite values, NaN when there is none."""
+    finite = values[np.isfinite(values)]
+    return float(np.median(finite)) if finite.size else float("nan")

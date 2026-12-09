@@ -112,6 +112,7 @@ def test_help_says_the_object_options_change_counts():
 def test_object_metrics_of_an_empty_mask():
     from fluorostats import cli_measure
 
-    out = cli_measure.object_metrics(np.zeros((4, 5), bool), {"voxel_size_um": (0.5, 0.5)}, 0, 0)
+    mask, meta = np.zeros((4, 5), bool), {"voxel_size_um": (0.5, 0.5)}
+    out = cli_measure.object_metrics(mask, meta, *cli_measure.object_labels(mask, meta, 0, 0))
     assert out["n_objects"] == 0 and np.isnan(out["median_eq_diameter_um"])
     assert out["object_density_per_mm2"] == 0.0 and out[report.OBJECT_DIAMETERS].size == 0
