@@ -78,7 +78,7 @@ const LABELS: Record<string, string> = {
   ch_override: "Channel override",
   enrich: "Brighter than surroundings by",
   n_sigma: "Noise margin",
-  min_signal_fraction: "Analyse down to",
+  min_signal_fraction: "Minimum signal fraction",
   min_diameter_um: "Smallest structure",
   background_sigma_um: "Surroundings scale",
   split_min_distance_um: "Split touching structures",

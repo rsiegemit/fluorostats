@@ -59,11 +59,19 @@
 .thumb:hover {
   border-color: var(--line);
 }
+/* a white matplotlib sheet is toned down on the dark page, full brightness under the
+   pointer and in the large view; the files themselves are untouched */
 .thumb img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: brightness(0.82);
+  transition: filter var(--dur-fast) var(--ease-out);
+}
+.thumb:hover img,
+.thumb:focus-visible img {
+  filter: none;
 }
 .broken {
   display: grid;
@@ -79,11 +87,10 @@
   min-width: 0;
 }
 .title {
-  overflow: hidden;
+  min-width: 0;
   color: var(--ink);
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
 }
 .links {
   display: inline-flex;
