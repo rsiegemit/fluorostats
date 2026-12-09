@@ -3,6 +3,7 @@ import type { AnalysisId, Run, Table } from "@/api/types";
 import { Skeleton } from "@/components";
 import { shellSeries, shellColumns } from "./objectsModel";
 import { ObjectsView } from "./ObjectsView";
+import { controlColor } from "./board/runFacts";
 import { ProfileChart, type XAxis } from "./ProfileChart";
 import { fileNamed, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
@@ -23,7 +24,7 @@ export function ObjectsSection({ run, tool, spec, order, control }: { run: Run; 
       ) : table.isError ? (
         <p>{table.error.message}</p>
       ) : (
-        <ObjectsView table={table.data} tool={tool} group="condition" order={order} control={control} threshold={null} words={{ things: "objects", thing: "Object" }} />
+        <ObjectsView table={table.data} tool={tool} group="condition" order={order} control={control} controlColor={controlColor(run.config)} threshold={null} words={{ things: "objects", thing: "Object" }} />
       )}
       {table.data?.truncated && <p className={x.note}>Only the first {table.data.rows.length} objects are counted.</p>}
     </section>

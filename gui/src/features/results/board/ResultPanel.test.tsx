@@ -24,6 +24,17 @@ describe("a board panel", () => {
     expect(screen.getByRole("img", { name: /^Texture direction\. Control: 3 samples, most between/ })).toBeInTheDocument();
   });
 
+  it("draws the rose's control in the colour the user chose for it", () => {
+    const chosen = [{ ...GROUPS[0]!, color: "#123456" }, GROUPS[1]!];
+    const b = { ...board(), groupsOf: () => chosen } as Board;
+    const { container } = render(<ResultPanel board={b} metric={metric({ column: "texture_orientation_deg", label: "Texture direction", unit: "°", circular: 180 })} />, {
+      wrapper: MemoryRouter,
+    });
+    const fills = [...container.querySelectorAll("path")].map((p) => p.style.fill);
+    expect(fills).toContain("#123456");
+    expect(fills.some((f) => f.startsWith("var(--c-1"))).toBe(true);
+  });
+
   it("draws any other measure as dots per condition", () => {
     render(<ResultPanel board={board()} metric={metric({ column: "volume_fraction", label: "Share of gel volume" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("img", { name: "Dots per condition" })).toBeInTheDocument();
