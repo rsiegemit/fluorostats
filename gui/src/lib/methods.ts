@@ -171,6 +171,15 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
   return `${is3d ? "Stacks" : "Images"} were smoothed${steps.join("")}.`;
 }
 
+/** The object count of a folder run (Count objects; a split distance implies it), or "". */
+function objectSentence(m: Obj, is3d: boolean): string {
+  const split = asFinite(m.split_min_distance_um) ?? 0;
+  if (m.count_objects !== true && split <= 0) return "";
+  const how = split > 0 ? `, touching objects first split by a distance-transform watershed (split distance ${split} µm)` : "";
+  const per = is3d ? "mm³ and their median equivalent-sphere diameter" : "mm² and their median equivalent-circle diameter";
+  return `Objects were counted as connected regions of the segmented signal${how}, and reported as their number, density per ${per}.`;
+}
+
 /** quant3d and quant2d: one folder of images, conditions from the folders. */
 function quantSentences(is3d: boolean): SentenceFn {
   return (r, m, analysis) => {
@@ -184,6 +193,7 @@ function quantSentences(is3d: boolean): SentenceFn {
       is3d
         ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity were measured per stack.`
         : "Area fraction, cluster size and coverage uniformity were measured per image.",
+      objectSentence(m, is3d),
       "Values are reported per file and summarised per condition.",
     ];
   };

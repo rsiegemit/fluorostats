@@ -287,6 +287,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
     show_default=True,
     help="Minimum branch length in µm for spur pruning when --prune is set (CAN AFFECT RESULTS)",
 )
+@cli_measure.object_options
 @_overwrite_option
 def quant3d(
     input_dir,
@@ -304,6 +305,8 @@ def quant3d(
     no_skeleton,
     prune,
     min_branch_length,
+    count_objects,
+    split_min_distance_um,
     overwrite,
 ):
     """Quantify 3D confocal z-stacks: volume fraction, connectivity, skeleton,
@@ -338,6 +341,8 @@ def quant3d(
         no_skeleton=no_skeleton,
         prune=prune,
         min_branch_length=min_branch_length,
+        count_objects=count_objects or split_min_distance_um > 0,
+        split_min_distance_um=split_min_distance_um,
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
@@ -417,6 +422,7 @@ def quant3d(
 )
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
+@cli_measure.object_options
 @_overwrite_option
 def quant2d(
     input_dir,
@@ -431,6 +437,8 @@ def quant2d(
     auto_crop,
     no_overlays,
     no_plots,
+    count_objects,
+    split_min_distance_um,
     overwrite,
 ):
     """Quantify 2D fluorescence images: area fraction (cell coverage) and
@@ -460,6 +468,8 @@ def quant2d(
         threshold_scale=threshold_scale,
         min_size=min_size,
         auto_crop=auto_crop,
+        count_objects=count_objects or split_min_distance_um > 0,
+        split_min_distance_um=split_min_distance_um,
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
@@ -482,6 +492,8 @@ def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title) 
     df = report.write_per_file_csv(rows, output_path / "per_file.csv", mode=mode)
     summary = report.write_per_condition_csv(df, output_path / "per_condition.csv", mode=mode)
 
+    if any(report.OBJECT_DIAMETERS in r for r in rows):  # --count-objects
+        report.write_objects_csv(rows, output_path / "objects.csv")
     click.echo(f"\nPer-file results: {output_path / 'per_file.csv'}")
     click.echo(f"Per-condition summary: {output_path / 'per_condition.csv'}")
 

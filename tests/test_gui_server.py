@@ -233,6 +233,23 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     assert set(viability_batch._SEG_FIELDS) <= set(via)
 
 
+@pytest.mark.parametrize("kind", ["quant2d", "quant3d"])
+def test_catalog_object_count_settings_come_from_the_cli(kind):
+    from fluorostats.gui.catalog import catalog, click_defaults
+    from fluorostats.gui.jobs import option_args
+
+    params = {p.name: p for a in catalog() if a.id == kind for p in a.params}
+    count, split = params["count_objects"], params["split_min_distance_um"]
+    assert count.kind == "boolean" and count.default is False and not count.advanced
+    assert split.kind == "number" and split.default == click_defaults(kind)["split_min_distance_um"]
+    assert (split.min, split.max, split.step, split.unit) == (0.0, 30.0, 0.5, "µm")
+    assert option_args(kind, {"count_objects": True, "split_min_distance_um": 6.0}) == [
+        "--count-objects",
+        "--split-min-distance-um",
+        "6.0",
+    ]
+
+
 def test_spa_serves_built_interface_and_not_built_page(env, tmp_path):
     c, static = env["client"], env["settings"].static_dir
     assert "not built" in c.get("/").text

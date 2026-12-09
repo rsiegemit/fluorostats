@@ -195,15 +195,20 @@ def object_volumes_voxels(labels: np.ndarray) -> np.ndarray:
 
 def equivalent_diameters_um(
     labels: np.ndarray,
-    voxel_size_um: tuple[float, float, float],
+    voxel_size_um: tuple[float, ...],
 ) -> np.ndarray:
     """Equivalent spherical diameter per object in micrometres.
 
-    diameter = 2 * (3V / 4π)^(1/3) where V is per-object volume in µm³.
+    diameter = 2 * (3V / 4π)^(1/3) where V is per-object volume in µm³. For a 2D
+    label image, the equivalent circular diameter 2 * (A / π)^(1/2), A the area in
+    µm² from the last two (y, x) entries of ``voxel_size_um``.
     """
     sizes_vox = object_volumes_voxels(labels)
     if sizes_vox.size == 0:
         return np.array([], dtype=float)
+    if labels.ndim == 2:
+        areas_um2 = sizes_vox.astype(float) * float(np.prod(voxel_size_um[-2:]))
+        return 2.0 * np.sqrt(areas_um2 / np.pi)
     voxel_um3 = float(np.prod(voxel_size_um))
     volumes_um3 = sizes_vox.astype(float) * voxel_um3
     return 2.0 * np.cbrt(3.0 * volumes_um3 / (4.0 * np.pi))

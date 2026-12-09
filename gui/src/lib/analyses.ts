@@ -87,6 +87,9 @@ const present = (m: Settings, names: readonly string[]): Settings =>
 
 const QUANT3D_BODY = ["channel", "threshold", "threshold_scale", "min_size", "sigma", "bg_radius", "opening", "prune", "min_branch_length"];
 
+/** The per-file columns of a quant run with Count objects (report.OBJECT_METRICS). */
+const objectColumns = (dims: 2 | 3) => ["n_objects", `object_density_per_mm${dims}`, "median_eq_diameter_um"];
+
 const folderSummary = (metrics: readonly string[]): SummarySpec => ({ perSample: "per_file.csv", groupColumn: "condition", labelColumn: "file", metrics });
 
 export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
@@ -126,7 +129,8 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     methods: viabilitySentences,
   },
   quant3d: {
-    summary: folderSummary(["volume_fraction", "n_components", "largest_component_fraction", "total_length_um", "coverage_tile_cv"]),
+    // the object counts chart only for runs that counted objects (the columns are absent otherwise)
+    summary: folderSummary(["volume_fraction", "n_components", "largest_component_fraction", "total_length_um", "coverage_tile_cv", ...objectColumns(3)]),
     readout: ["volume_fraction", "n_components"],
     // The catalog's no_skeleton switch is already inverted: on means measure.
     previewBody: (s) => ({ ...pick(s, QUANT3D_BODY), ...(typeof s.no_skeleton === "boolean" && { measure_skeleton: s.no_skeleton }) }),
@@ -135,7 +139,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     methods: quantSentences(true),
   },
   quant2d: {
-    summary: folderSummary(["area_fraction", "n_components", "mean_cluster_area_um2", "coverage_tile_cv"]),
+    summary: folderSummary(["area_fraction", "n_components", "mean_cluster_area_um2", "coverage_tile_cv", ...objectColumns(2)]),
     readout: [],
     extras: false,
     methods: quantSentences(false),

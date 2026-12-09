@@ -77,6 +77,17 @@ _MODES = {
 }
 
 
+# The object-count columns of a quant run with --count-objects (`cli_measure`), per
+# report mode. Only runs that count objects write them: after every other column of
+# per_file.csv and per_condition.csv, so the tables of other runs are unchanged.
+OBJECT_METRICS = {
+    "2d": ["n_objects", "object_density_per_mm2", "median_eq_diameter_um"],
+    "3d": ["n_objects", "object_density_per_mm3", "median_eq_diameter_um"],
+}
+# The row key holding a file's per-object equivalent diameters (µm), for objects.csv.
+OBJECT_DIAMETERS = "eq_diameters_um"
+
+
 def _mode(mode: str) -> tuple[list[str], list[str], list[str]]:
     """``(identifier, metric, record-only columns)`` of a report mode; unknown modes are refused."""
     if mode not in _MODES:
@@ -89,9 +100,11 @@ def write_per_file_csv(
     out_path: Path,
     mode: str = "3d",
 ) -> pd.DataFrame:
-    """Write per-file results to CSV. Returns the DataFrame."""
+    """Write per-file results to CSV (the `OBJECT_METRICS` last, when the rows
+    have them). Returns the DataFrame."""
     ids, metrics, records = _mode(mode)
-    df = pd.DataFrame(rows, columns=ids + metrics + records)
+    counted = [c for c in OBJECT_METRICS[mode] if any(c in r for r in rows)]
+    df = pd.DataFrame(rows, columns=ids + metrics + records + counted)
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -106,7 +119,7 @@ def write_per_condition_csv(
 ) -> pd.DataFrame:
     """Write per-condition summary statistics to CSV."""
     _, metrics, _ = _mode(mode)
-    available = [c for c in metrics if c in df.columns]
+    available = [c for c in metrics + OBJECT_METRICS[mode] if c in df.columns]
 
     summary = df.groupby("condition")[available].agg(["count", "mean", "std", "median"])
 
@@ -118,6 +131,22 @@ def write_per_condition_csv(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     summary.to_csv(str(out_path), index=False)
     return summary
+
+
+def write_objects_csv(rows: list[dict], out_path: Path) -> pd.DataFrame:
+    """Write ``objects.csv``: one row per counted object (file, condition,
+    replicate, object number 1..n within its file, eq_diameter_um), from the
+    `OBJECT_DIAMETERS` of each row that has them. Returns the DataFrame."""
+    records = [
+        (r["file"], r["condition"], r["replicate"], i + 1, float(d))
+        for r in rows
+        for i, d in enumerate(r.get(OBJECT_DIAMETERS, ()))
+    ]
+    df = pd.DataFrame(
+        records, columns=["file", "condition", "replicate", "object", "eq_diameter_um"]
+    )
+    df.to_csv(Path(out_path), index=False)
+    return df
 
 
 def write_group_mean_sem_csv(

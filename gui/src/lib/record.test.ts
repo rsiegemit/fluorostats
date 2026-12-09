@@ -283,6 +283,15 @@ describe("methodsParagraph", () => {
     expect(q).toContain("Gaussian σ = 1 px in-plane");
     expect(q).not.toContain("background-subtracted");
     expect(q).toContain("skeleton length and branching");
+    expect(q).not.toContain("Objects were counted");
+  });
+
+  it("states an object count, and its split, when the run counted objects", () => {
+    const counted = methodsParagraph({ ...quant3d, count_objects: true, split_min_distance_um: 0 });
+    expect(counted).toContain("Objects were counted as connected regions of the segmented signal, and reported as their number, density per mm³ and their median equivalent-sphere diameter.");
+    const split = methodsParagraph({ ...quant3d, tool: "quant2d", count_objects: false, split_min_distance_um: 4 });
+    expect(split).toContain("touching objects first split by a distance-transform watershed (split distance 4 µm)");
+    expect(split).toContain("density per mm² and their median equivalent-circle diameter");
   });
 
   it("names the tested metrics from the catalog in the metric dictionary's words", () => {
