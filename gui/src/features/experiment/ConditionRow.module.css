@@ -63,24 +63,24 @@
   display: inline-flex;
   flex: none;
 }
+/* a colour button: 24 px to press (WCAG 2.5.8), the dot drawn in its middle at --dot-size */
 .dotButton {
-  position: relative;
+  --dot-size: 10px;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  margin: calc((var(--dot-size) - var(--hit-min)) / 2);
   padding: 0;
   border: 0;
+  border-radius: var(--radius-round);
+  background: radial-gradient(circle closest-side, var(--dot) calc(100% * var(--dot-size) / var(--hit-min) - 0.5px), transparent calc(100% * var(--dot-size) / var(--hit-min)));
 }
-/* drawn 10 px, pressed anywhere in 24 (WCAG 2.5.8) */
-.dotButton::before {
-  content: "";
-  position: absolute;
-  inset: calc((10px - var(--hit-min)) / 2);
-}
-.swatch::before {
-  inset: calc((16px - var(--hit-min)) / 2);
+.swatch {
+  --dot-size: 16px;
 }
 .dotButton:focus-visible,
 .swatchOn {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: calc((var(--dot-size) - var(--hit-min)) / 2 + 2px);
 }
 .colors {
   position: absolute;
@@ -95,10 +95,7 @@
   background: var(--paper);
   box-shadow: var(--e2);
 }
-.swatch {
-  width: 16px;
-  height: 16px;
-}
+
 .name {
   flex: 1;
   min-width: 0;

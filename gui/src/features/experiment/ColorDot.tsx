@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { SERIES_COUNT, SERIES_NAMES, seriesVar } from "@/lib/color";
 import type { Action, Condition } from "./model";
 import s from "./ConditionRow.module.css";
@@ -20,9 +20,9 @@ function Swatches({ group, label, chosen, onChoose }: { group: RefObject<HTMLSpa
           aria-label={name}
           title={name}
           tabIndex={chosen === i ? 0 : -1}
-          className={clsx(s.dot, s.dotButton, s.swatch, chosen === i && s.swatchOn)}
+          className={clsx(s.dotButton, s.swatch, chosen === i && s.swatchOn)}
           data-mark
-          style={{ background: seriesVar(i) }}
+          style={{ "--dot": seriesVar(i) } as CSSProperties}
           onClick={() => onChoose(i)}
         />
       ))}
@@ -71,9 +71,9 @@ export function ColorDot({ condition: c, dispatch, colorable }: { condition: Con
       <button
         ref={trigger}
         type="button"
-        className={clsx(s.dot, s.dotButton)}
+        className={s.dotButton}
         data-mark
-        style={{ background: seriesVar(c.color) }}
+        style={{ "--dot": seriesVar(c.color) } as CSSProperties}
         aria-label={`${label}: ${SERIES_NAMES[c.color % SERIES_COUNT]}`}
         aria-haspopup="true"
         aria-expanded={open}
