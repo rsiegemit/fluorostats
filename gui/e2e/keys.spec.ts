@@ -57,6 +57,11 @@ test("Z, Y and X pick the plane, M the maximum projection, and the zoom is shown
   await openStack(page, ["B"], "b1.tif");
   const zoom = viewer(page).getByLabel(/^Zoom \d+ %$/);
   const before = await zoom.getAttribute("aria-label");
+  // the zoom and the scale bar's length share one baseline
+  const scaleText = viewer(page).getByLabel(/^Scale bar /).locator("span").first();
+  await expect(scaleText).toBeVisible();
+  const [z, l] = [await zoom.boundingBox(), await scaleText.boundingBox()];
+  expect(Math.abs(z!.y + z!.height - (l!.y + l!.height))).toBeLessThanOrEqual(1);
   await page.locator("body").press("+");
   await expect(zoom).not.toHaveAttribute("aria-label", before!);
   await page.locator("body").press("y");

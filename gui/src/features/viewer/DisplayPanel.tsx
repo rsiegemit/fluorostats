@@ -48,16 +48,18 @@ function Loaded({ meta }: { meta: StackMeta }) {
 
   return (
     <div>
-      {/* name, size and voxel size are under the image already: only how they were calibrated here */}
-      <Section title="Stack">
-        <Stat label="Calibration" value={<span className={cal.calibrated ? undefined : s.uncal}>{cal.text}</span>} />
-        {meta.warnings.map((w) => (
-          <Notice key={w} tone="warn">
-            {w}
-          </Notice>
-        ))}
-      </Section>
-      <Section title="Channels" count={meta.channels.length}>
+      {/* name, size and voxel size are under the image already; the calibration only when it is not simply read from the file */}
+      {(!cal.calibrated || meta.warnings.length > 0) && (
+        <Section title="Stack">
+          {!cal.calibrated && <Stat label="Calibration" value={<span className={s.uncal}>{cal.text}</span>} />}
+          {meta.warnings.map((w) => (
+            <Notice key={w} tone="warn">
+              {w}
+            </Notice>
+          ))}
+        </Section>
+      )}
+      <Section title="Channels">
         {meta.channels.length === 2 && ready && !safe && (
           <Button
             size="sm"
@@ -98,7 +100,8 @@ function OverlaySection() {
       </div>
       <div className={overlay.visible ? s.gamma : `${s.gamma} ${s.dim}`}>
         <span className={s.sub}>Opacity</span>
-        <Slider label="Overlay opacity" value={overlayOpacity(overlay)} onChange={(opacity) => set({ opacity })} min={0} max={1} step={0.05} ends={["see-through", "solid"]} />
+        {/* in percent, as an opacity reads; stored as a fraction */}
+        <Slider label="Overlay opacity" value={Math.round(overlayOpacity(overlay) * 100)} onChange={(pct) => set({ opacity: pct / 100 })} min={0} max={100} step={5} unit="%" integer ends={["see-through", "solid"]} />
       </div>
     </Section>
   );

@@ -15,7 +15,7 @@ const COLOR_NAMES: Record<ChannelColor, string> = {
   yellow: "Yellow",
   red: "Red",
   blue: "Blue",
-  gray: "Gray",
+  gray: "Grey",
 };
 
 /** Raw intensity of a display byte, from the channel's display range. */
