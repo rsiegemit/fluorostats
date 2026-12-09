@@ -1,0 +1,32 @@
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import type { MetricSpec, StripGroup } from "../summaryModel";
+import { ResultPanel } from "./ResultPanel";
+import type { Board } from "./useBoard";
+
+// The dots need a laid-out width (jsdom has none): stand in for them.
+vi.mock("./JournalDots", () => ({ JournalDots: () => <svg role="img" aria-label="Dots per condition" /> }));
+
+const group = (name: string, series: number, values: number[]): StripGroup =>
+  ({ name, series, n: values.length, points: values.map((value, i) => ({ label: `${name}${i}`, value, aux: false })), missing: 0 }) as unknown as StripGroup;
+const GROUPS = [group("Control", 6, [2, 178, 5]), group("Treated", 0, [88, 92, 95])];
+
+function board(): Board {
+  return { open: null, figure: null, control: "Control", stacks: new Map(), groupsOf: () => GROUPS, testsOf: () => [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
+}
+
+const metric = (over: Partial<MetricSpec>): MetricSpec => ({ column: "m", label: "Measure", unit: "", format: "number", help: "", ...over }) as MetricSpec;
+
+describe("a board panel", () => {
+  it("draws an angle measure as a rose, so 178° sits beside 2°", () => {
+    render(<ResultPanel board={board()} metric={metric({ column: "texture_orientation_deg", label: "Texture direction", unit: "°", circular: 180 })} number={1} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("img", { name: /^Texture direction\. Control: 3 samples, most between/ })).toBeInTheDocument();
+  });
+
+  it("draws any other measure as dots per condition", () => {
+    render(<ResultPanel board={board()} metric={metric({ column: "volume_fraction", label: "Share of gel volume" })} number={1} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("img", { name: "Dots per condition" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /most between/ })).toBeNull();
+  });
+});

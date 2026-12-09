@@ -10,10 +10,14 @@ import type { MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
 import { captionLine, findingSentence } from "./findings";
 import { JournalDots } from "./JournalDots";
+import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
 import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import s from "./Board.module.css";
+
+/** Each condition's primary samples as angles, for the rose. */
+const angleGroups = (groups: StripGroup[]): AngleGroup[] => groups.map((g) => ({ name: g.name, series: g.series, values: g.points.filter((p) => !p.aux).map((p) => p.value) }));
 
 /** Open a sample's stack in Explore. */
 export function useOpenInExplore() {
@@ -115,7 +119,12 @@ export function ResultPanel({ board, metric, number }: { board: Board; metric: M
     <section id={panelId(metric.column)} className={s.panel} aria-labelledby={headId}>
       <PanelHead id={headId} number={number} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
       <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
-      <JournalDots metric={metric} groups={groups} control={board.control} height={220} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
+      {metric.circular ? (
+        // an angle: a rose, so that 179° sits beside 1°
+        <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
+      ) : (
+        <JournalDots metric={metric} groups={groups} control={board.control} height={220} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
+      )}
       <p className={s.caption} title={caption}>
         {caption}
       </p>
