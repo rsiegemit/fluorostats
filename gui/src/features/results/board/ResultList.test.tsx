@@ -29,6 +29,16 @@ describe("the results index", () => {
     expect(screen.getByRole("button", { name: "1 more measure" })).toBeInTheDocument();
   });
 
+  it("lists the tested measures strongest first, each with its largest |δ|, so the one that differs most is on top", () => {
+    const t = (metricCol: string, q: number, delta: number) => ({ metric: metricCol, window: "", a: "A", b: "B", nA: 3, nB: 3, p: q, q, delta, test: "", correction: "", reason: "" });
+    const DENSITY = metric("density_per_mm3", "Structures per mm³");
+    const tests = { volume_fraction: [t("volume_fraction", 0.3, 0.4)], density_per_mm3: [t("density_per_mm3", 0.094, -1)] } as Record<string, ReturnType<typeof t>[]>;
+    render(<ResultList board={board({ shown: [SHARE, COUNT, DENSITY], all: [SHARE, COUNT, DENSITY], testsOf: (c: string) => tests[c] ?? [] })} onShow={vi.fn()} />);
+    const names = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-go")).map((b) => b.textContent);
+    expect(names).toEqual(["Structures per mm³No clear difference · |δ| 1.00", "Share of gel volumeNo clear difference · |δ| 0.40", "Structures foundNot tested"]);
+    expect(screen.getByText("Strongest first")).toBeInTheDocument();
+  });
+
   it("marks one tool in progress at a time: the figure sheet, while it is up, not the comparison under it", () => {
     render(<ResultList board={board({ open: { column: SHARE.column, tool: "compare" }, figure: COUNT.column })} onShow={vi.fn()} />);
     expect(screen.getAllByRole("button", { current: true })).toHaveLength(1);

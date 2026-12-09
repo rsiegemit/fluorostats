@@ -14,6 +14,7 @@ import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
 import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
+import { CommandDialog } from "@/features/commands/CommandDialog";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
@@ -58,21 +59,23 @@ interface ActionsProps {
   samples: boolean;
   onTool: (t: PanelTool) => void;
   onFigure: () => void;
+  /** Set up a trend across the conditions; absent with fewer than three. */
+  onTrend?: () => void;
   onSamples: () => void;
 }
 
-/** The panel's toolbar, at its top right and shown while the panel is hovered or focused
-    (or a tool of it is open): one word per action, the full name on hover and to readers. */
-export function PanelActions({ metric, groups, open, tested, samples, onTool, onFigure, onSamples }: ActionsProps) {
+/** The panel's toolbar, always shown at its foot: one word per action, the full name on hover and to readers. */
+export function PanelActions({ metric, groups, open, tested, samples, onTool, onFigure, onTrend, onSamples }: ActionsProps) {
   const act = (on: boolean, text: string, name: string, onClick: () => void) => (
     <button type="button" className={clsx(s.action, on && s.actionOn)} aria-pressed={on} aria-label={name} title={name} onClick={onClick}>
       {text}
     </button>
   );
   return (
-    <div className={clsx(s.actions, (open || samples) && s.actionsShown)} role="group" aria-label={`What to do with ${metric.label}`}>
+    <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
       {tested && act(open === "compare", "Compare", "Compare conditions", () => onTool("compare"))}
       {tested && act(open === "plan", "Plan", "Plan sample size", () => onTool("plan"))}
+      {onTrend && act(false, "Trend", "Trend across conditions", onTrend)}
       {act(false, "Figure", "Make a figure", onFigure)}
       {act(samples, "Samples", samples ? "Hide samples" : "Show samples", onSamples)}
       <span className={s.download}>
@@ -98,6 +101,22 @@ export interface PanelContext {
   onClose: () => void;
 }
 
+/** The fewest conditions a trend needs (a trend of two is their comparison). */
+const TREND_MIN = 3;
+
+/** A trend of one measure across the conditions: Compare groups with its trend test, set up on this run's per-sample table. */
+function TrendSetup({ board, metric }: { board: Board; metric: MetricSpec }) {
+  return (
+    <CommandDialog
+      command="stats"
+      input={board.perSamplePath}
+      run={{ path: board.run.path, control: board.control }}
+      given={{ group: board.spec.groupColumn, metrics: [metric.column], analyses: ["trend"] }}
+      onClose={() => board.setTrend(null)}
+    />
+  );
+}
+
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
 export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpec }) {
   const headId = useId();
@@ -109,7 +128,20 @@ export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpe
   const tested = tests.some((t) => t.q !== null);
   const setTool = (t: PanelTool) => board.setOpen(t === open ? null : { column: metric.column, tool: t });
   const actions = (
-    <PanelActions metric={metric} groups={groups} open={open} tested={tested} samples={samples} onTool={setTool} onFigure={() => board.setFigure(metric.column)} onSamples={() => setSamples(!samples)} />
+    <>
+      <PanelActions
+        metric={metric}
+        groups={groups}
+        open={open}
+        tested={tested}
+        samples={samples}
+        onTool={setTool}
+        onFigure={() => board.setFigure(metric.column)}
+        onTrend={groups.length >= TREND_MIN ? () => board.setTrend(metric.column) : undefined}
+        onSamples={() => setSamples(!samples)}
+      />
+      {board.trend === metric.column && <TrendSetup board={board} metric={metric} />}
+    </>
   );
   const shownSamples = samples && <SamplesTable metric={metric} groups={groups} />;
   const ctx: PanelContext = { board, metric, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null) };

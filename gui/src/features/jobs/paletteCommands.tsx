@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileStack, FlaskConical, FolderOpen, LayoutGrid, Microscope, Play, Table2 } from "lucide-react";
+import { FileStack, FlaskConical, FolderOpen, LayoutGrid, Microscope, Play, Table2, TrendingUp } from "lucide-react";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -47,6 +47,15 @@ const actionCommands = (go: Go): Command[] => [
     keywords: "results output browse run_config tables figures record earlier",
     icon: <FolderOpen {...ICON} />,
     run: go("/results?browse=1"),
+  },
+  {
+    id: "trend",
+    group: "Actions",
+    title: "Trend across conditions…",
+    keywords: "trend dose ordered order concentration series time course monotonic spearman jonckheere",
+    icon: <TrendingUp {...ICON} />,
+    // the latest run's board, its trend set up on the first measure it tested
+    run: go("/results?trend=1"),
   },
   ...GO.map((g) => ({
     id: `go-${g.key}`,

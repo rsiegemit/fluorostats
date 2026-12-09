@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run, Table } from "@/api/types";
 import { chartableMetrics, contrastLabel, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, summarySpec, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
@@ -43,6 +44,9 @@ export interface Board {
   setOpen: (o: OpenTool | null) => void;
   figure: string | null;
   setFigure: (column: string | null) => void;
+  /** The measure whose trend across the conditions is being set up (the stats command's trend), or null. */
+  trend: string | null;
+  setTrend: (column: string | null) => void;
 }
 
 export type BoardState = { status: "none" } | { status: "loading" } | { status: "error"; message: string; file: string } | { status: "ready"; args: BoardTables };
@@ -73,6 +77,9 @@ export function useBoardState(args: BoardTables): Board {
   const { shown, choose, toggle } = useChosenMetrics(tool, all, metricsFor(tool, table.columns));
   const [open, setOpen] = useState<OpenTool | null>(null);
   const [figure, setFigure] = useState<string | null>(null);
+  // ?trend=1 (the palette's "Trend across conditions") opens it on the first measure the run tested
+  const [params] = useSearchParams();
+  const [trend, setTrend] = useState<string | null>(() => (params.get("trend") ? (shown.find((m) => testsOf(tests, m.column).length)?.column ?? shown[0]?.column ?? null) : null));
   const recolour = controlColor(run.config);
   const groupsOf = (column: string) => stripGroups(table, spec, column, order, control).map((g) => (recolour && g.name === control ? { ...g, color: recolour } : g));
   const labelGroups = groupsOf(spec.labelColumn);
@@ -95,5 +102,7 @@ export function useBoardState(args: BoardTables): Board {
     setOpen,
     figure,
     setFigure,
+    trend,
+    setTrend,
   };
 }

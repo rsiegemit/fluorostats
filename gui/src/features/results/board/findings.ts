@@ -104,6 +104,26 @@ export function runCaveat(tests: readonly Contrast[]): string | null {
   return `${head} With ${rangeText(ns)} samples per condition, no test here can reach p below ${statText(floor)} before correction.`;
 }
 
+/** The largest |Cliff's δ| among a measure's tests that ran, for the results list ("|δ| 1.00"); "" when none ran. */
+export function effectText(tests: readonly Contrast[]): string {
+  const deltas = tests.filter((t) => t.q !== null && t.delta !== null).map((t) => Math.abs(t.delta!));
+  return deltas.length ? `|δ| ${Math.max(...deltas).toFixed(2)}` : "";
+}
+
+/** Measures strongest first, by their strongest test (smallest q, then largest |δ|); untested ones after, in their order. */
+export function strongestMeasures<T extends { column: string }>(metrics: readonly T[], testsOf: (column: string) => Contrast[]): T[] {
+  const best = new Map(metrics.map((m) => [m.column, strongestFirst(testsOf(m.column))[0] ?? null]));
+  const rank = (m: T) => best.get(m.column) ?? null;
+  return metrics
+    .map((m, i) => ({ m, i }))
+    .sort((x, y) => {
+      const [a, b] = [rank(x.m), rank(y.m)];
+      if (!a || !b) return (a ? -1 : b ? 1 : 0) || x.i - y.i;
+      return a.q! - b.q! || Math.abs(b.delta ?? 0) - Math.abs(a.delta ?? 0) || x.i - y.i;
+    })
+    .map(({ m }) => m);
+}
+
 /** Two or three words for the results list. */
 export function gist(groups: readonly StripGroup[], tests: readonly Contrast[]): string {
   const ran = strongestFirst(tests);

@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { Plus, X } from "lucide-react";
 import { IconButton } from "@/components";
 import type { MetricSpec } from "../summaryModel";
-import { gist } from "./findings";
+import { effectText, gist, strongestMeasures } from "./findings";
 import { panelId } from "./ResultPanel";
 import type { Board, PanelTool } from "./useBoard";
 import s from "./ResultList.module.css";
@@ -24,8 +24,9 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   };
   return (
     <nav className={s.nav} aria-label="Results">
+      <p className={s.order}>Strongest first</p>
       <ul className={s.list}>
-        {board.shown.map((m) => (
+        {strongestMeasures(board.shown, board.testsOf).map((m) => (
           <ShownItem key={m.column} board={board} metric={m} onGo={() => go(m.column)} />
         ))}
       </ul>
@@ -68,7 +69,9 @@ function ShownItem({ board, metric: m, onGo }: { board: Board; metric: MetricSpe
   // One tool is in progress at a time in the index: the figure sheet, while it is up, over a tool opened on a panel.
   const making = board.figure === m.column;
   const open = !board.figure && board.open?.column === m.column ? board.open.tool : null;
-  const words = open ? OPEN_GIST[open] : making ? "Making a figure" : gist(board.groupsOf(m.column), board.testsOf(m.column));
+  const tests = board.testsOf(m.column);
+  const effect = effectText(tests);
+  const words = open ? OPEN_GIST[open] : making ? "Making a figure" : `${gist(board.groupsOf(m.column), tests)}${effect ? ` · ${effect}` : ""}`;
   return (
     <li className={s.item}>
       <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} onClick={onGo}>
