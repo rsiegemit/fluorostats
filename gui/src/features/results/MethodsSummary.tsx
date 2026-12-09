@@ -1,4 +1,6 @@
-import type { Run, Table } from "@/api/types";
+import type { AnalysisId, Run, Table } from "@/api/types";
+import { tableTool } from "@/lib/analyses";
+import { metricInfo } from "@/lib/metrics";
 import { EmptyState } from "@/components";
 import { fmtNumber } from "@/lib/format";
 import { ChartFrame } from "./ChartFrame";
@@ -82,10 +84,11 @@ function CorrelationChart({ rows, summary }: { rows: Agreement[]; summary: Table
   );
 }
 
-function AgreementCharts({ summary, points }: { summary: Table; points: Table | null }) {
+function AgreementCharts({ summary, points, tool }: { summary: Table; points: Table | null; tool: AnalysisId | null }) {
   const rows = agreementRows(summary);
   const all = rows[0];
-  const [a, b] = [all?.a ?? "a", all?.b ?? "b"];
+  // each method by its measure's name in the analysis the table came from, not its column's
+  const [a, b] = [all?.a ?? "a", all?.b ?? "b"].map((c) => metricInfo(c, tool).label);
   return (
     <>
       {points && (
@@ -116,6 +119,7 @@ function AgreementCharts({ summary, points }: { summary: Table; points: Table | 
 
 /** The Summary of an agreement run: the Bland-Altman plot, the numbers, and CCC and ICC as charts. */
 export function AgreementSummary({ run }: { run: Run }) {
+  const tool = tableTool(run.config);
   const summary = fileNamed(run.files, "agreement.csv");
   const points = fileNamed(run.files, "agreement_points.csv");
   if (!summary) return <EmptyState title="No agreement table here">This run wrote no agreement.csv.</EmptyState>;
@@ -124,7 +128,7 @@ export function AgreementSummary({ run }: { run: Run }) {
       <section className={st.section} aria-label="Agreement of two methods">
         <h2 className={st.h2}>Agreement of two methods</h2>
         <p className={st.lede}>Bland-Altman bias and 95% limits of agreement, Lin's concordance correlation and the intraclass correlation, each with its 95% confidence interval.</p>
-        <WithTable file={summary}>{(t) => (points ? <WithTable file={points}>{(p) => <AgreementCharts summary={t} points={p} />}</WithTable> : <AgreementCharts summary={t} points={null} />)}</WithTable>
+        <WithTable file={summary}>{(t) => (points ? <WithTable file={points}>{(p) => <AgreementCharts summary={t} points={p} tool={tool} />}</WithTable> : <AgreementCharts summary={t} points={null} tool={tool} />)}</WithTable>
       </section>
     </div>
   );

@@ -1,5 +1,14 @@
 import type { AnalysisId } from "@/api/types";
-import { ANALYSES, DOMAIN_PARAMS, isAnalysisId, methodsParagraph } from "./analyses";
+import { ANALYSES, DOMAIN_PARAMS, isAnalysisId, methodsParagraph, tableTool } from "./analyses";
+
+describe("the analysis a side run's table came from", () => {
+  it("is read from the table the run recorded, so its measures keep that analysis's names", () => {
+    expect(tableTool({ tool: "stats", files_read: { table: "/r/Dextran/domains_per_stack.csv" } })).toBe("domains");
+    expect(tableTool({ tool: "agreement", table: "/r/auc_per_stack.csv" })).toBe("depth");
+    expect(tableTool({ tool: "stats", files_read: { table: "/t/samples.csv" } })).toBeNull();
+    expect(tableTool(null)).toBeNull();
+  });
+});
 import { metricInfo } from "./metrics";
 
 const IDS: AnalysisId[] = ["domains", "depth", "viability", "quant3d", "quant2d"];

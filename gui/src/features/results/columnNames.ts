@@ -36,6 +36,10 @@ const COLUMN_WORDS: Record<string, string> = {
   sd: "SD",
   depth_um: "Depth (µm)",
   error: "Error",
+  order: "Order",
+  n_groups: "Groups",
+  statistic: "Statistic",
+  position: "Place in the order",
 };
 
 /** A column's name in words, with its unit: "Typical diameter (µm)", "Condition". */
@@ -47,12 +51,17 @@ export function columnLabel(name: string, tool: AnalysisId | null): string {
 
 const MINUS = "−";
 
+/** A correction as the commands write it, in words: the en dash in Benjamini–Hochberg, "1 measure" not "1 metrics". */
+export const correctionText = (v: string) =>
+  v.replace("Benjamini-Hochberg", "Benjamini–Hochberg").replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`);
+
 /** A cell for display: p and q to two significant figures, δ signed, a measure's name in words, true minus signs. */
 export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId | null): string {
   const n = typeof v === "number" && Number.isFinite(v) ? v : null;
   if (n !== null && ["p", "q", "p_value", "q_value"].includes(column.name)) return statText(n);
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
   if (column.name === "metric" && typeof v === "string" && v) return metricInfo(v, tool).label;
+  if (column.name === "correction" && typeof v === "string") return correctionText(v);
   const text = formatCell(v, column);
   return column.type === "number" ? text.replace(/^-/, MINUS) : text;
 }

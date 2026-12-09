@@ -3,7 +3,7 @@
 // truth (validation.csv, validation_ap.csv) and a trend across ordered groups
 // (trend.csv, trend_means.csv). Pure functions; every number is the table's own.
 
-import type { Scalar, Table } from "@/api/types";
+import type { AnalysisId, Scalar, Table } from "@/api/types";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { ScatterGroup } from "./chartModel";
@@ -207,7 +207,7 @@ export function trendMeans(t: Table): { metric: string; rows: DotRow[] }[] {
 }
 
 /** A measure's axis title, with its unit. */
-export const metricAxis = (metric: string) => {
-  const info = metricInfo(metric);
+export const metricAxis = (metric: string, tool: AnalysisId | null = null) => {
+  const info = metricInfo(metric, tool);
   return { title: info.unit && info.format === "number" ? `${info.label} (${info.unit})` : info.label, format: info.format };
 };

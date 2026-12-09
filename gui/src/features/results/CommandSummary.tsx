@@ -1,6 +1,6 @@
 import { Download } from "lucide-react";
 import { api } from "@/api/client";
-import type { CommandId, Run, RunFile, Table } from "@/api/types";
+import type { AnalysisId, CommandId, Run, RunFile, Table } from "@/api/types";
 import { EmptyState } from "@/components";
 import { PlainTable, WithTable } from "./CommandTables";
 import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
@@ -10,7 +10,8 @@ import { EffectChart } from "./EffectChart";
 import { FoldChart, MeanForests, NeededChart, StatisticChart } from "./StatsCharts";
 import { figureGroups, formatName, powerSeries, samplesNeeded, stratifiedContrasts } from "./commandModel";
 import { PowerChart, seriesName } from "./PowerChart";
-import { fileNamed, parseContrasts } from "./summaryModel";
+import { columnSpec, fileNamed, parseContrasts } from "./summaryModel";
+import { tableTool } from "@/lib/analyses";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
@@ -28,13 +29,15 @@ const STATS_FILES: { file: string; title: string; view: StatsView; note?: string
 ];
 
 /** A stats table as its chart and, beside it, the table itself. */
-function StatsView({ table: t, view }: { table: Table; view: StatsView }) {
+function StatsView({ table: t, view, tool }: { table: Table; view: StatsView; tool: AnalysisId | null }) {
   if (view === "contrasts" || view === "stratified") {
     const tests = view === "stratified" ? stratifiedContrasts(t) : parseContrasts(t);
+    // each measure in the words of the analysis whose table was compared
+    const metrics = [...new Set(tests.map((c) => c.metric))].map((m) => columnSpec(tool, m));
     return (
       <>
-        <EffectChart tests={tests} metrics={[]} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
-        <ContrastsTable tests={tests} metrics={[]} />
+        <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
+        <ContrastsTable tests={tests} metrics={metrics} />
       </>
     );
   }
@@ -46,19 +49,20 @@ function StatsView({ table: t, view }: { table: Table; view: StatsView }) {
   );
 }
 
-function StatsSection({ file, title, view, note }: { file: RunFile; title: string; view: StatsView; note?: string }) {
+function StatsSection({ file, title, view, note, tool }: { file: RunFile; title: string; view: StatsView; note?: string; tool: AnalysisId | null }) {
   return (
     <section className={st.section} aria-label={title}>
       <h2 className={st.h2}>{title}</h2>
       {note && <p className={st.lede}>{note}</p>}
       <WithTable file={file}>
-        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} view={view} />)}
+        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} view={view} tool={tool} />)}
       </WithTable>
     </section>
   );
 }
 
 function StatsSummary({ run }: { run: Run }) {
+  const tool = tableTool(run.config);
   const present = STATS_FILES.flatMap((x) => {
     const file = fileNamed(run.files, x.file);
     return file ? [{ ...x, file }] : [];
@@ -68,9 +72,9 @@ function StatsSummary({ run }: { run: Run }) {
   return (
     <div className={st.page}>
       {present.map((x) => (
-        <StatsSection key={x.file.path} {...x} />
+        <StatsSection key={x.file.path} {...x} tool={tool} />
       ))}
-      {trend && <TrendSection tests={trend} means={fileNamed(run.files, "trend_means.csv")} />}
+      {trend && <TrendSection tests={trend} means={fileNamed(run.files, "trend_means.csv")} tool={tool} />}
     </div>
   );
 }

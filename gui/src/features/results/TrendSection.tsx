@@ -1,4 +1,4 @@
-import type { RunFile, Table } from "@/api/types";
+import type { AnalysisId, RunFile, Table } from "@/api/types";
 import { metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
@@ -8,25 +8,25 @@ import st from "./SummaryTab.module.css";
 import s from "./charts.module.css";
 
 /** One measure's group means in their order, each ± its SEM, with the trend tests above the plot. */
-function TrendChart({ means, metric, trend }: { means: Table; metric: string; trend: Trend }) {
+function TrendChart({ means, metric, trend, tool }: { means: Table; metric: string; trend: Trend; tool: AnalysisId | null }) {
   const rows = trendMeans(means).find((m) => m.metric === metric)?.rows ?? [];
-  const title = `${metricInfo(metric).label}: means in order`;
+  const title = `${metricInfo(metric, tool).label}: means in order`;
   const tests = trendText(trend);
   const legend = (
     <ul className={s.keys} aria-label="Key">
       <KeyItem mark="filled">mean</KeyItem>
-      <KeyItem mark="interval">± standard error</KeyItem>
+      <KeyItem mark="interval">± SEM (the Summary's condition means show ± SD)</KeyItem>
     </ul>
   );
   return (
     <ChartFrame title={title} help={`Top to bottom in the order given. ${tests}.`} data={tableData(means, (r) => r[means.columns.indexOf("metric")] === metric)} legend={legend}>
-      <DotChart rows={rows} axis={metricAxis(metric)} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.value ?? "no value"}`).join("; ")}. ${tests}`} />
+      <DotChart rows={rows} axis={metricAxis(metric, tool)} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.value ?? "no value"}`).join("; ")}. ${tests}`} />
     </ChartFrame>
   );
 }
 
 /** trend.csv and trend_means.csv: per measure, the means against the order and the two trend tests. */
-export function TrendSection({ tests, means }: { tests: RunFile; means: RunFile | null }) {
+export function TrendSection({ tests, means, tool = null }: { tests: RunFile; means: RunFile | null; tool?: AnalysisId | null }) {
   const title = "Trend across the ordered groups";
   return (
     <section className={st.section} aria-label={title}>
@@ -40,8 +40,8 @@ export function TrendSection({ tests, means }: { tests: RunFile; means: RunFile 
           const found = trends(t);
           return (
             <>
-              {means && <WithTable file={means}>{(m) => found.map((tr) => <TrendChart key={tr.metric} means={m} metric={tr.metric} trend={tr} />)}</WithTable>}
-              <PlainTable table={t} />
+              {means && <WithTable file={means}>{(m) => found.map((tr) => <TrendChart key={tr.metric} means={m} metric={tr.metric} trend={tr} tool={tool} />)}</WithTable>}
+              <PlainTable table={t} tool={tool} />
             </>
           );
         }}

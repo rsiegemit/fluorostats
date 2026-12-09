@@ -10,6 +10,10 @@ describe("a run's tables in words", () => {
     expect(columnLabel("cliffs_delta", "domains")).toBe("Cliff's δ");
     expect(columnLabel("volume_fraction", "domains")).toBe("Share of gel volume");
     expect(columnLabel("eq_diameter_um", "domains")).toMatch(/\(µm\)$/);
+    // a trend table's columns, and the command's correction in words with its measures counted right
+    expect(["order", "n_groups", "statistic", "position"].map((c) => columnLabel(c, null))).toEqual(["Order", "Groups", "Statistic", "Place in the order"]);
+    expect(cellText("Benjamini-Hochberg FDR across 1 metrics", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 1 measure");
+    expect(cellText("Benjamini-Hochberg FDR across 3 metrics", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 3 measures");
     expect(columnLabel("mystery_thing_px", null)).toBe("Mystery thing (px)");
   });
 
