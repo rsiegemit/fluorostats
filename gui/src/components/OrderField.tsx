@@ -1,0 +1,70 @@
+import { useState } from "react";
+import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
+import { HintedSet } from "./HintedSet";
+import s from "./SettingsForm.module.css";
+
+/** A comma-separated order ("Day 1, Day 3, Day 7") as its groups. */
+export const parseOrder = (value: unknown): string[] =>
+  String(value ?? "")
+    .split(",")
+    .map((g) => g.trim())
+    .filter(Boolean);
+
+/** `list` with the item at `from` moved to `to`. */
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return [...list];
+  const rest = list.filter((_, i) => i !== from);
+  return [...rest.slice(0, to), list[from]!, ...rest.slice(to)];
+}
+
+interface OrderFieldProps {
+  label: string;
+  help?: string;
+  value: unknown;
+  /** Every group the table has: those not in the order can be put back in. */
+  groups: readonly string[];
+  onChange: (v: string) => void;
+}
+
+/** Groups in an order (a trend's): drag a row, or move it with its arrows; untick a group to leave it out. */
+export function OrderField({ label, help, value, groups, onChange }: OrderFieldProps) {
+  const order = parseOrder(value);
+  const left = groups.filter((g) => !order.includes(g));
+  const [dragged, setDragged] = useState<number | null>(null);
+  const set = (next: string[]) => onChange(next.join(", "));
+  return (
+    <HintedSet label={label} help={help}>
+      <ol className={s.order}>
+        {order.map((g, i) => (
+          <li
+            key={g}
+            className={s.orderRow}
+            draggable
+            onDragStart={() => setDragged(i)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={() => dragged !== null && set(moveItem(order, dragged, i))}
+            onDragEnd={() => setDragged(null)}
+          >
+            <GripVertical size={14} strokeWidth={1.75} className={s.grip} aria-hidden="true" />
+            <label className={s.check}>
+              <input type="checkbox" checked onChange={() => set(order.filter((x) => x !== g))} />
+              <span>{g}</span>
+            </label>
+            <button type="button" className={s.orderMove} aria-label={`Move ${g} earlier`} disabled={i === 0} onClick={() => set(moveItem(order, i, i - 1))}>
+              <ArrowUp size={13} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button type="button" className={s.orderMove} aria-label={`Move ${g} later`} disabled={i === order.length - 1} onClick={() => set(moveItem(order, i, i + 1))}>
+              <ArrowDown size={13} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ol>
+      {left.map((g) => (
+        <label key={g} className={s.check}>
+          <input type="checkbox" checked={false} onChange={() => set([...order, g])} />
+          <span>{g}</span>
+        </label>
+      ))}
+    </HintedSet>
+  );
+}

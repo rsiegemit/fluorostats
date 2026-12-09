@@ -58,8 +58,13 @@ test("Compare groups tests a trend in the groups' order, and charts the means ag
   const dialog = await openCountsCommand(page, "Compare groups…", "Compare groups");
   await dialog.getByRole("combobox", { name: "Groups come from" }).selectOption("day");
   await dialog.getByRole("checkbox", { name: /Trend across ordered groups/ }).check();
-  // the order starts at the groups as they first appear in the table
-  await expect(dialog.getByRole("textbox", { name: "Groups, in order" })).toHaveValue("d1, d3, d7");
+  // the order starts at the groups as they first appear in the table, and its rows move
+  const order = dialog.getByRole("group", { name: "Groups, in order" });
+  await expect(order.getByRole("listitem")).toHaveText(["d1", "d3", "d7"]);
+  await order.getByRole("button", { name: "Move d3 later" }).click();
+  await expect(order.getByRole("listitem")).toHaveText(["d1", "d7", "d3"]);
+  await order.getByRole("button", { name: "Move d3 earlier" }).click();
+  await expect(order.getByRole("listitem")).toHaveText(["d1", "d3", "d7"]);
   await dialog.getByRole("checkbox", { name: /^auto count$/i }).check();
   const body = await runAndWait(page, dialog);
   expect(body.params).toMatchObject({ group: "day", analyses: ["pairs", "trend"], order: "d1, d3, d7", metrics: ["auto_count"] });
