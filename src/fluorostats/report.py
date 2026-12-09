@@ -87,6 +87,64 @@ OBJECT_METRICS = {
 # The row key holding a file's per-object equivalent diameters (µm), for objects.csv.
 OBJECT_DIAMETERS = "eq_diameters_um"
 
+# The per-file columns of the opt-in quant analyses, by option (`cli_objects`,
+# `cli_field`). Only runs that ask for an analysis write its columns, after the object
+# columns, so the tables of other runs are unchanged. They are summarised per
+# condition but not tested in pvalues.csv: adding them to its Benjamini-Hochberg family
+# would move the q-values of the standard metrics (test them with `fluorostats stats`).
+RADIAL_SHELLS = 8  # `objects.radial_distribution`'s default number of shells
+OPTIONAL_METRICS = {
+    "object_shape": [
+        "median_elongation",
+        "median_solidity",
+        "median_major_axis_um",
+        "median_minor_axis_um",
+        "object_orientation_order",
+        "object_mean_orientation_deg",
+    ],
+    "object_spacing": ["nn_mean_distance_um", "nn_median_distance_um", "clark_evans_r"],
+    "radial_centre": [
+        "radial_mean_norm_radius",
+        "radial_r_max_um",
+        *(f"radial_fraction_shell_{i}" for i in range(1, RADIAL_SHELLS + 1)),
+        "angular_gini",
+        "angular_resultant_length",
+        "angular_dominant_deg",
+    ],
+    "associate_channel": [
+        "assoc_median_distance_um",
+        "assoc_mean_distance_um",
+        "assoc_fraction_within_voxel",
+    ],
+    "texture": ["texture_coherence", "texture_orientation_deg", "mesh_size_um"],
+    "intensity_morphometry": [
+        "lateral_intensity_gini",
+        "lateral_intensity_cv",
+        "depth_span_um",
+        "depth_centroid_um",
+        "depth_p25_um",
+        "depth_p50_um",
+        "depth_p75_um",
+    ],
+    "ring": [
+        "ring_outer_area_um2",
+        "ring_lumen_area_um2",
+        "ring_wall_area_um2",
+        "ring_wall_coverage_fraction",
+        "ring_outer_diameter_um",
+        "ring_inner_diameter_um",
+        "ring_wall_thickness_mean_um",
+        "ring_wall_thickness_cv",
+        "ring_lumen_circularity",
+        "ring_concentricity",
+        "ring_lumen_present",
+    ],
+}
+_OPTIONAL = [c for columns in OPTIONAL_METRICS.values() for c in columns]
+# The row key holding a file's extra per-object columns ({column: one value per
+# object}, e.g. --object-shape's), for objects.csv.
+OBJECT_COLUMNS = "object_columns"
+
 
 def _mode(mode: str) -> tuple[list[str], list[str], list[str]]:
     """``(identifier, metric, record-only columns)`` of a report mode; unknown modes are refused."""
@@ -100,10 +158,10 @@ def write_per_file_csv(
     out_path: Path,
     mode: str = "3d",
 ) -> pd.DataFrame:
-    """Write per-file results to CSV (the `OBJECT_METRICS` last, when the rows
-    have them). Returns the DataFrame."""
+    """Write per-file results to CSV (the `OBJECT_METRICS`, then the
+    `OPTIONAL_METRICS`, last, when the rows have them). Returns the DataFrame."""
     ids, metrics, records = _mode(mode)
-    counted = [c for c in OBJECT_METRICS[mode] if any(c in r for r in rows)]
+    counted = [c for c in OBJECT_METRICS[mode] + _OPTIONAL if any(c in r for r in rows)]
     df = pd.DataFrame(rows, columns=ids + metrics + records + counted)
 
     out_path = Path(out_path)
@@ -119,7 +177,7 @@ def write_per_condition_csv(
 ) -> pd.DataFrame:
     """Write per-condition summary statistics to CSV."""
     _, metrics, _ = _mode(mode)
-    available = [c for c in metrics + OBJECT_METRICS[mode] if c in df.columns]
+    available = [c for c in metrics + OBJECT_METRICS[mode] + _OPTIONAL if c in df.columns]
 
     summary = df.groupby("condition")[available].agg(["count", "mean", "std", "median"])
 
@@ -135,15 +193,18 @@ def write_per_condition_csv(
 
 def write_objects_csv(rows: list[dict], out_path: Path) -> pd.DataFrame:
     """Write ``objects.csv``: one row per counted object (file, condition,
-    replicate, object number 1..n within its file, eq_diameter_um), from the
-    `OBJECT_DIAMETERS` of each row that has them. Returns the DataFrame."""
+    replicate, object number 1..n within its file, eq_diameter_um, then the
+    `OBJECT_COLUMNS` the rows carry), from the `OBJECT_DIAMETERS` of each row that
+    has them. Returns the DataFrame."""
+    extra = list(dict.fromkeys(c for r in rows for c in r.get(OBJECT_COLUMNS, {})))
     records = [
         (r["file"], r["condition"], r["replicate"], i + 1, float(d))
+        + tuple(float(r[OBJECT_COLUMNS][c][i]) for c in extra)
         for r in rows
         for i, d in enumerate(r.get(OBJECT_DIAMETERS, ()))
     ]
     df = pd.DataFrame(
-        records, columns=["file", "condition", "replicate", "object", "eq_diameter_um"]
+        records, columns=["file", "condition", "replicate", "object", "eq_diameter_um", *extra]
     )
     df.to_csv(Path(out_path), index=False)
     return df
