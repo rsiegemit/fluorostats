@@ -86,6 +86,9 @@
 .text::placeholder {
   color: var(--ink-2);
 }
+.text[aria-invalid="true"] {
+  border-color: var(--err);
+}
 
 /* A bare number: the slider's value, plain text until hovered or focused */
 .bare {

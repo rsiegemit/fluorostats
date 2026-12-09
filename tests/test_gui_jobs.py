@@ -148,6 +148,22 @@ def test_option_args_maps_gui_switches_to_cli_flags():
     assert count_stacks("quant3d", {}) is None
 
 
+def test_option_args_refuse_free_text_the_command_would_refuse():
+    assert option_args("quant3d", {"workers": "2", "tile_grid": "4, 6"}) == [
+        "--tile-grid",
+        "4, 6",
+        "--workers",
+        "2",
+    ]
+    assert option_args("depth", {"workers": "auto"}) == ["--workers", "auto"]
+    for workers in ("0", "two", "-1", "2.5"):
+        with pytest.raises(ValueError, match="setting workers: must be a positive integer"):
+            option_args("quant3d", {"workers": workers})
+    for grid in ("5", "5,0", "a,b", "5,5,5"):
+        with pytest.raises(ValueError, match="setting tile_grid: must be ROWS,COLUMNS"):
+            option_args("quant2d", {"tile_grid": grid})
+
+
 @pytest.fixture
 def sleeper(tmp_path):
     """A stand-in "python" that ignores its arguments and runs for a long time."""

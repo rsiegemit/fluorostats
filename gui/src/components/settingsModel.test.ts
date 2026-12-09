@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import { limitsOf, needsMet, openOf, shownParams, splitFilter, valuesToSend } from "./settingsModel";
+import { limitsOf, needsMet, openOf, settingProblem, settingProblems, shownParams, splitFilter, valuesToSend } from "./settingsModel";
 
 const param = (name: string, needs: string | null = null): Param => ({
   name,
@@ -61,5 +61,26 @@ describe("openOf", () => {
     expect(openOf({ lowest_open: true })).toEqual([true, false]);
     expect(openOf({ highest_open: true, lowest_open: false })).toEqual([false, true]);
     expect(openOf({})).toEqual([false, false]);
+  });
+});
+
+describe("settingProblem", () => {
+  const workers = { ...param("workers"), label: "Stacks at once" };
+  const grid = { ...param("tile_grid"), label: "Tiles for coverage uniformity" };
+
+  it("takes auto or a whole number of 1 or more for the stacks at once, as the command does", () => {
+    for (const ok of ["auto", "1", "12", "", null]) expect(settingProblem(workers, ok)).toBeNull();
+    for (const bad of ["0", "two", "-1", "2.5", "Auto", " 2"]) expect(settingProblem(workers, bad)).toBe("Stacks at once: type auto, or a whole number of 1 or more.");
+  });
+
+  it("takes two whole numbers of 1 or more for the tiles, as the command does", () => {
+    for (const ok of ["5,5", "4, 6", "", null]) expect(settingProblem(grid, ok)).toBeNull();
+    for (const bad of ["5", "5,0", "a,b", "5,5,5", "5;5"]) expect(settingProblem(grid, bad)).toBe("Tiles for coverage uniformity: type rows,columns as two whole numbers of 1 or more, e.g. 5,5.");
+  });
+
+  it("checks only the free-text settings shown, and lists their problems", () => {
+    expect(settingProblem(param("title"), "anything")).toBeNull();
+    const hidden = { ...grid, needs: "uniformity=true" };
+    expect(settingProblems([workers, hidden], { workers: "0", tile_grid: "x", uniformity: false })).toEqual(["Stacks at once: type auto, or a whole number of 1 or more."]);
   });
 });

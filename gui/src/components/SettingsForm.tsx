@@ -6,7 +6,7 @@ import { ExtraField, isExtra, type FieldContext } from "./ExtraFields";
 import { Field, useFieldDescription } from "./Field";
 import { Select, Switch, TextInput } from "./Form";
 import { Slider } from "./Slider";
-import { limitsOf, openOf, shownParams, type SettingValues } from "./settingsModel";
+import { limitsOf, openOf, settingProblem, shownParams, type SettingValues } from "./settingsModel";
 import s from "./SettingsForm.module.css";
 
 /** Depth windows typed as "0-100, 0-200, full"; the text is kept while it reads as the value. */
@@ -145,13 +145,17 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
       </Field>
     );
   }
+  const problem = settingProblem(p, value);
   return (
-    <Field label={p.label} help={p.help} inline={p.kind !== "windows"} htmlFor={id}>
-      {p.kind === "windows" ? (
-        <WindowsInput id={id} value={value} onChange={onChange} />
-      ) : (
-        <TextInput id={id} value={String(value ?? "")} onChange={onChange} />
+    <div>
+      <Field label={p.label} help={p.help} inline={p.kind !== "windows"} htmlFor={id}>
+        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} aria-invalid={!!problem} />}
+      </Field>
+      {problem && (
+        <p className={s.problem} role="alert">
+          {problem}
+        </p>
       )}
-    </Field>
+    </div>
   );
 }
