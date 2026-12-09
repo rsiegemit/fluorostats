@@ -73,7 +73,7 @@ test("changing Brighter than surroundings by re-runs the preview with the new va
   await expect(panel.getByRole("slider", { name: "Brighter than surroundings by" })).toHaveValue("3");
   await expect(panel.getByText(/Tracer-enriched domains/)).toContainText("enrichment threshold 3×");
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
-  await expect(stat(structures(page), "Structures found")).toHaveText(/^Structures found\s*\d+$/);
+  await expect(stat(readout(page), "Structures found")).toHaveText(/^Structures found\s*\d+$/);
   // One sentence says what the change did, with the old and new values.
   await expect(panel.getByText(/^With brighter than surroundings by 3\u202f× instead of 1\.5\u202f×/)).toBeVisible();
 });
@@ -81,7 +81,7 @@ test("changing Brighter than surroundings by re-runs the preview with the new va
 test("a1, which has no droplets, reports 0 structures", async ({ page }) => {
   await openStack(page, ["A"], "a1.tif");
   await expect(inspector(page).getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
-  await expect(stat(structures(page), "Structures found")).toHaveText(/^Structures found\s*0$/);
+  await expect(stat(readout(page), "Structures found")).toHaveText(/^Structures found\s*0$/);
   await expect(inspector(page).getByRole("heading", { name: "Each structure" })).toHaveCount(0);
 });
 
