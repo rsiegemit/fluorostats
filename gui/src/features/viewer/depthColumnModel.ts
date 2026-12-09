@@ -1,0 +1,29 @@
+// Geometry of the depth column beside the image: where its µm ticks go and the
+// outline of "structures found at each depth". Pure functions; top is the first plane.
+
+const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
+
+/** Round µm ticks from 0 to `lengthUm`, at most `most` of them. */
+export function depthTicks(lengthUm: number, most = 5): number[] {
+  if (!(lengthUm > 0)) return [0];
+  const step = STEPS.find((s) => Math.floor(lengthUm / s + 1e-9) + 1 <= most) ?? STEPS[STEPS.length - 1]!;
+  return Array.from({ length: Math.floor(lengthUm / step + 1e-9) + 1 }, (_, i) => i * step);
+}
+
+/** The plane under a point `t` of the way down (0–1) a column of `length` planes. */
+export const planeAt = (t: number, length: number) => Math.round(Math.min(1, Math.max(0, t)) * Math.max(0, length - 1));
+
+/** How far down (0–1) plane `i` of `length` sits. */
+export const planeFraction = (i: number, length: number) => (length > 1 ? i / (length - 1) : 0);
+
+/**
+ * The area of per-plane counts as an SVG path in a `width` × `height` box: depth runs
+ * down, the count runs right from the left edge (scaled to the largest). Null when
+ * nothing was found anywhere.
+ */
+export function countsPath(counts: readonly number[], width: number, height: number): string | null {
+  const most = Math.max(0, ...counts);
+  if (!counts.length || most <= 0) return null;
+  const pts = counts.map((c, i) => `${((c / most) * width).toFixed(2)},${(planeFraction(i, counts.length) * height).toFixed(2)}`);
+  return `M0,0 L${pts.join(" L")} L0,${height} Z`;
+}

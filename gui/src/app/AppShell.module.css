@@ -4,9 +4,6 @@
   height: 100vh;
   min-width: 960px;
 }
-.withStatus {
-  grid-template-rows: var(--topbar-h) minmax(0, 1fr) var(--statusbar-h);
-}
 
 /* Top bar: the document on the left, the mode switch centred, jobs and "?" on the right */
 .topbar {

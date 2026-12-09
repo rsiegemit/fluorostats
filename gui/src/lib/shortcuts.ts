@@ -27,6 +27,13 @@ export const SHORTCUTS = {
   goExplore: { label: "Go to Explore", keys: ["G", "E"], sequence: true },
   goExperiment: { label: "Go to Experiment", keys: ["G", "X"], sequence: true },
   goResults: { label: "Go to Results", keys: ["G", "R"], sequence: true },
+  openFolder: { label: "Open a folder", keys: ["mod", "O"] },
+  viewSlice: { label: "Slice", keys: ["Q"] },
+  viewSides: { label: "Side views", keys: ["W"] },
+  view3d: { label: "3D", keys: ["E"] },
+  outlines: { label: "Outlines of what was found", keys: ["O"] },
+  prevStack: { label: "Previous stack", keys: ["J"] },
+  nextStack: { label: "Next stack", keys: ["K"] },
   deeper: { label: "One plane deeper", keys: ["↓"], alt: ["."] },
   shallower: { label: "One plane back", keys: ["↑"], alt: [","] },
   tenPlanes: { label: "Ten planes at a time", keys: ["Shift", "↑"], alt: ["Shift", "↓"] },
@@ -45,8 +52,8 @@ export type ShortcutId = keyof typeof SHORTCUTS;
 
 /** The sheet's groups, in the order it shows them. */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
-  { title: "Anywhere", items: ["palette", "shortcuts", "goExplore", "goExperiment", "goResults"] },
-  { title: "Viewing a stack", items: ["deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
+  { title: "Anywhere", items: ["palette", "shortcuts", "openFolder", "goExplore", "goExperiment", "goResults"] },
+  { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
   { title: "3D view", items: ["view3dReset", "view3dTop", "view3dSide", "view3dOblique"] },
 ];
 

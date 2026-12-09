@@ -1,0 +1,38 @@
+import { useEffect, useRef } from "react";
+import { X } from "lucide-react";
+import { IconButton } from "@/components";
+import { useApp } from "@/app/store";
+import { LibraryPanel } from "./LibraryPanel";
+import s from "./LibrarySheet.module.css";
+
+/** The library, slid in from the left over the rail and the image. Escape, a click beside it,
+    or opening a stack from it puts it away. `start` is the folder it opens on. */
+export function LibrarySheet({ start, onClose }: { start: string | null; onClose: () => void }) {
+  const sheet = useRef<HTMLDivElement>(null);
+  const stackPath = useApp((st) => st.stackPath);
+  const opened = useRef(stackPath);
+
+  useEffect(() => {
+    if (stackPath !== opened.current) onClose();
+  }, [stackPath, onClose]);
+
+  useEffect(() => {
+    sheet.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <>
+      <div className={s.beside} onPointerDown={onClose} aria-hidden="true" />
+      <div ref={sheet} className={s.sheet} role="dialog" aria-label="Library" tabIndex={-1}>
+        <LibraryPanel startFolder={start} headAction={<IconButton size="sm" label="Close the library (Esc)" icon={<X size={14} strokeWidth={1.75} />} onClick={onClose} />} />
+      </div>
+    </>
+  );
+}

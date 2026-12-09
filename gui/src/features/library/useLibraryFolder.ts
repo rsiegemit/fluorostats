@@ -18,12 +18,12 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
     if (startFolder && rootList.length && rootOf(startFolder, rootList)) setFolder(startFolder);
   }, [startFolder, rootList]);
 
-  // Start where this session left off, else at the first root.
+  // Start at the host's folder, else where this session left off, else at the first root.
   useEffect(() => {
     if (folder || !rootList.length) return;
-    const last = recallFolder();
-    setFolder(last && rootOf(last, rootList) ? last : rootList[0]!);
-  }, [folder, rootList]);
+    const wanted = [startFolder, recallFolder()].find((p): p is string => !!p && !!rootOf(p, rootList));
+    setFolder(wanted ?? rootList[0]!);
+  }, [folder, rootList, startFolder]);
 
   const files = useFiles(folder);
   const root = folder ? rootOf(folder, rootList) ?? rootList[0] ?? folder : null;

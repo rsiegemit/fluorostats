@@ -11,7 +11,7 @@ export { SettingsForm, defaultValues, moreText, type SettingValues } from "./Set
 export { SwatchPicker, type FieldContext } from "./ExtraFields";
 export { needsMet, shownParams, valuesToSend, type TableContext } from "./settingsModel";
 export { Dialog } from "./Dialog";
-export { Popover, Menu, type MenuItem } from "./Popover";
+export { Popover, Menu, ActionMenu, type MenuItem, type ActionItem } from "./Popover";
 export { usePopoverPosition, usePopoverDismissal } from "./usePopover";
 export { ProgressLine, ProgressRing } from "./ProgressLine";
 export { RecentList, type RecentItem } from "./RecentList";
