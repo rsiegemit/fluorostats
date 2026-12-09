@@ -160,3 +160,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A stack that could not be opened: its two ways on, side by side. */
+.errorActions {
+  display: flex;
+  gap: var(--space-2);
+}

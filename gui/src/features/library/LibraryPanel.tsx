@@ -1,3 +1,4 @@
+import { failureText } from "@/lib/missing";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate, type NavigateFunction } from "react-router-dom";
 import { Calculator, ChartColumn, CornerLeftUp, FlaskConical, HardDrive, Search, X } from "lucide-react";
@@ -151,7 +152,7 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, action }: Libra
       {roots.isError || files.isError ? (
         <div className={s.pad}>
           <Notice tone="error" title={FOLDER_UNLISTED}>
-            {(files.error ?? roots.error)?.message}. Choose another folder, or check that it still exists.
+            <span title={folder ?? undefined}>{failureText((files.error ?? roots.error)!, files.error ? folder : null)}</span>. Choose another folder.
           </Notice>
         </div>
       ) : files.isPending ? (

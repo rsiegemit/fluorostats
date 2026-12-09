@@ -14,6 +14,7 @@ import { datasetName, fmtDate } from "@/lib/runName";
 import { installChromeMenuGuard } from "@/lib/chromeMenu";
 import { installFocusRescue, landOnView, takeOwnMove } from "@/lib/focusRescue";
 import { SavedNotice } from "@/lib/host/SavedNotice";
+import { MissingNotice } from "@/lib/host/MissingNotice";
 import { useHostShell } from "@/lib/host/useHostShell";
 import { SettingsHost } from "./SettingsSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
@@ -130,6 +131,7 @@ export function AppShell() {
       <CommandPalette />
       <Announcer />
       <SavedNotice />
+      <MissingNotice />
       <SettingsHost />
     </div>
   );

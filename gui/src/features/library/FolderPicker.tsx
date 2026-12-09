@@ -1,3 +1,4 @@
+import { failureText } from "@/lib/missing";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { Check, CornerLeftUp, X } from "lucide-react";
@@ -193,7 +194,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
     return (
       <div className={s.pad}>
         <Notice tone="error" title={FOLDER_UNLISTED}>
-          {files.error.message}
+          <span title={folder ?? undefined}>{failureText(files.error, folder ?? null)}</span>.
         </Notice>
       </div>
     );

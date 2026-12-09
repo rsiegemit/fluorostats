@@ -265,7 +265,7 @@ def get_files(request: Request, path: str) -> Listing:
     if not folder.is_dir():
         from fastapi import HTTPException
 
-        raise HTTPException(404, f"{folder} is not a folder")
+        raise HTTPException(404, f"{folder} {'is not a folder' if folder.exists() else 'does not exist'}")
     return list_folder(folder, s.readable)
 
 

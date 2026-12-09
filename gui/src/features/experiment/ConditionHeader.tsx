@@ -68,7 +68,9 @@ function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlan
         </Notice>
       )}
       {problems.map((p) => (
-        <Notice key={p.text}>{p.text}</Notice>
+        <Notice key={p.text}>
+          <span title={p.missing?.join("\n")}>{p.text}</span>
+        </Notice>
       ))}
       {suggested.length > 0 && <Notice>{extrasLine(suggested.length)}</Notice>}
     </>

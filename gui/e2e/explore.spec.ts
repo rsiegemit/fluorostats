@@ -1,8 +1,10 @@
 // Explore: the Recent screen, the library sliding in, the rail of the folder's stacks,
 // stepping through depth in the column beside the image, the view keys and the display.
 
+import { copyFileSync, mkdirSync, rmSync } from "node:fs";
+import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, login, openStack, showLibrary, test, image } from "./fixtures";
+import { dataRoot, expect, login, openStack, showLibrary, test, image } from "./fixtures";
 
 const viewer = (page: Page) => page.getByRole("region", { name: "Viewer" });
 const depthSlider = (page: Page) => viewer(page).getByRole("slider", { name: "Depth", exact: true });
@@ -188,4 +190,32 @@ test("the library names the allowed folder once, and that name goes back to it",
   await expect(sheet.getByRole("navigation", { name: "Folder path" })).toHaveText("data");
   await sheet.getByRole("button", { name: "data", exact: true }).click();
   await expect(sheet.getByRole("listbox", { name: "Files in data" })).toBeVisible();
+});
+
+test.describe("a stack gone since it was opened", () => {
+  // the server answers 404 for the file it no longer has
+  test.use({ expectedConsoleErrors: [/status of 404/] });
+
+  test("says so by name and place, never as a path, with a way on", async ({ page }) => {
+    // a folder of its own, made and removed here, so no other test lists it
+    const folder = `Gone ${Date.now()}`;
+    const dir = path.join(dataRoot(), folder);
+    mkdirSync(dir);
+    copyFileSync(path.join(dataRoot(), "A", "a1.tif"), path.join(dir, "g1.tif"));
+    try {
+      await openStack(page, [folder], "g1.tif");
+      await page.waitForLoadState("networkidle");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    await page.reload();
+    await page.getByRole("list", { name: "Folders" }).getByRole("button", { name: new RegExp(`^${folder}`) }).click();
+    const view = viewer(page);
+    await expect(view.getByText("g1 is missing")).toBeVisible();
+    await expect(view.getByText(`Last seen in data › ${folder}.`, { exact: false })).toBeVisible();
+    await expect(view).not.toContainText(dataRoot());
+    await expect(view).not.toContainText("supported microscope format");
+    await view.getByRole("button", { name: "Close g1" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Datasets" })).toBeVisible();
+  });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyDraft, reducer, type Draft } from "./model";
-import { localProblems, mapProblem } from "./problems";
+import { localProblems, mapProblem, mapProblems } from "./problems";
 
 function draft(): Draft {
   let d = reducer(emptyDraft(), { type: "addCondition", name: "A" });
@@ -18,13 +18,13 @@ describe("mapProblem", () => {
     const p = mapProblem("group 'A': stack /x/a.oib does not exist", d);
     expect(p.conditionId).toBe(a!.id);
     expect(p.stackIds).toEqual([a!.stacks[0]!.id]);
-    expect(p.text).toMatch(/^a\.oib was not found/);
+    expect(p.text).toBe("a is missing (last seen in x). Remove it, or add it again from where it is now.");
   });
 
   it("pins a missing blank", () => {
     const p = mapProblem("group 'A': background /x/control.oib does not exist", d);
     expect(p).toMatchObject({ conditionId: a!.id, blank: true });
-    expect(p.text).toMatch(/blank control\.oib was not found/);
+    expect(p.text).toBe("The blank control is missing (last seen in x). Choose the blank again.");
   });
 
   it("pins duplicate labels to both stacks", () => {
@@ -60,6 +60,30 @@ describe("mapProblem", () => {
       text: "The depth range 0–100 µm is given more than once.",
       conditionId: null,
     });
+  });
+});
+
+describe("mapProblems", () => {
+  it("says a condition's missing files once, not a sentence each, and keeps the other problems", () => {
+    const d = draft();
+    const [a] = d.conditions;
+    const ps = mapProblems(
+      [
+        "group 'A': stack /d/Gels/A/a.oib does not exist",
+        "group 'A': background /d/Gels/A/blank.tif does not exist",
+        "group 'A': stack /d/Gels/A/b.oib does not exist",
+        "group name 'A' is used by more than one group; names must be unique",
+      ],
+      d,
+    );
+    expect(ps).toHaveLength(2);
+    expect(ps[0]).toMatchObject({
+      conditionId: a!.id,
+      blank: true,
+      missing: ["/d/Gels/A/a.oib", "/d/Gels/A/blank.tif", "/d/Gels/A/b.oib"],
+      text: "3 files are missing: a, blank and b (last seen in Gels › A). Remove them, or add them again from where they are now.",
+    });
+    expect(ps[1]!.text).toMatch(/^More than one condition/);
   });
 });
 

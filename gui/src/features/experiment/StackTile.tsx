@@ -25,6 +25,8 @@ interface StackTileProps {
   /** The insertion bar shows before this tile. */
   slotBefore: boolean;
   usesExtras: boolean;
+  /** The file is gone: the tile says so instead of showing an empty square. */
+  missing?: boolean;
   drag: TileDrag;
   onSelect: (mods: Modifiers) => void;
   /** Alt + an arrow: move the stack (left / right within its condition, up / down to the next one). */
@@ -40,7 +42,7 @@ interface StackTileProps {
 /** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
     with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
     tile is pointed at, focused or selected (the bulk bar marks a selection too). */
-export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut }: StackTileProps) {
+export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, missing = false, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const extra = usesExtras && stack.role === "aux";
@@ -59,15 +61,15 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
         role="button"
         tabIndex={0}
         aria-pressed={selected}
-        aria-label={`${name}${extra ? ", extra field" : ""}`}
+        aria-label={`${name}${extra ? ", extra field" : ""}${missing ? ", missing" : ""}`}
         aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
-        title={file}
+        title={missing ? `${file} is missing: ${stack.path}` : file}
         className={clsx(s.pick, selected && s.selected, lifted && s.lifted)}
         onClick={(ev) => onSelect(modifiers(ev))}
         onKeyDown={onKeyDown}
         {...drag.tile(stack.id)}
       >
-        <Thumb path={stack.path} channel={channel} size="tile" />
+        <Thumb path={missing ? null : stack.path} channel={channel} size="tile" missing={missing} />
         {selected && (
           <span className={s.check} aria-hidden="true">
             <Check {...ICON_SM_STRONG} />
