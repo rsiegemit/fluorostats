@@ -136,7 +136,7 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
           onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
         >
           {automatic && <option value="">{p.choice_labels?.[""] ?? "Automatic"}</option>}
-          {(channels.length ? channels : [{ index: 0, name: "Channel 0" } as ChannelInfo]).map((c) => (
+          {(channels.length ? channels : [{ index: 0, name: "Channel 1" } as ChannelInfo]).map((c) => (
             <option key={c.index} value={c.index}>
               {c.name}
             </option>

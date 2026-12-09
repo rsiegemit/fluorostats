@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components";
 import { basename } from "@/lib/format";
+import { datasetName } from "@/lib/runName";
 import { count, type Draft } from "./model";
 import { SaveForm } from "./SaveForm";
 import { SheetBody } from "./SheetBody";
@@ -29,10 +30,10 @@ export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experime
 /** Where the conditions came from, in one sentence: "16 stacks from Dextran 19.11, in four conditions." */
 export function sheetSentence(draft: Draft): string {
   const stacks = draft.conditions.reduce((n, c) => n + c.stacks.length, 0);
-  const from = draft.folder ? ` from ${basename(draft.folder)}` : "";
+  const from = draft.folder ? ` from ${datasetName(draft.folder)}` : "";
   const control = draft.conditions.find((c) => c.id === draft.control);
   const lead = `${count(stacks, "stack")}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
-  return control ? `${lead} ${control.name || "The first"} is the control.` : `${lead} Choose the control on the right.`;
+  return control ? `${lead} ${control.name || "The first"} is the control.` : lead;
 }
 
 const subtitleOf = (ex: Experiment) =>

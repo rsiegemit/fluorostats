@@ -72,13 +72,13 @@ function Problems({ condition: c, dispatch, problems, usesBlanks, usesExtras, on
       ))}
       {suggested.map((st) => (
         <Notice key={st.id}>
-          {stackName(st)} {st.suggestion}
+          {stackName(st)}: {st.suggestion}
           <span className={s.actions}>
             <button type="button" className={s.link} onClick={() => dispatch({ type: "setRole", id: c.id, stackId: st.id, role: "aux" })}>
-              Mark as extra field
+              Mark extra field
             </button>
             <button type="button" className={s.link} onClick={() => dispatch({ type: "dismissSuggestion", id: c.id, stackId: st.id })}>
-              Keep it
+              Keep
             </button>
           </span>
         </Notice>
