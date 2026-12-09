@@ -7,7 +7,7 @@ import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
 import { useOpenInExplore, WidePanel, type PanelContext } from "./ResultPanel";
 import { above, correctionPhrase, pairTest, qText } from "./words";
-import { COPY_SENTENCE, TOOLS } from "./tools";
+import { COPY_SENTENCE, PANEL_CHART_H, TOOLS } from "./tools";
 import s from "./Board.module.css";
 
 /** The facts in three columns: a number, and what it means under it. */
@@ -45,7 +45,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const left = (
     <>
       <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
-      <JournalDots metric={metric} groups={groups} control={board.control} height={330} pair={pair} bracket={bracket} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
+      <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} pair={pair} bracket={bracket} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       <p className={`${s.caption} ${s.whole}`}>Each dot is one sample (one stack), each bar a mean. The bracket marks the pair being compared.</p>
     </>
   );

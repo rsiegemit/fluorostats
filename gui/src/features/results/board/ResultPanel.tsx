@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import clsx from "clsx";
 import { useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
@@ -16,7 +16,7 @@ import { ComparePanel } from "./ComparePanel";
 import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import { CommandDialog } from "@/features/commands/CommandDialog";
-import { TOOLS } from "./tools";
+import { PANEL_CHART_H, TOOLS } from "./tools";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
@@ -108,7 +108,12 @@ export interface PanelContext {
   actions: ReactNode;
   samples: ReactNode;
   onClose: () => void;
+  /** The panel's place on the board, which keeps it in its cell and puts an opened tool under its row. */
+  index: number;
 }
+
+/** A panel's place on the board as the CSS its grid orders by (Board.module.css, .panel and .expansion). */
+const atStyle = (index: number) => ({ "--at": index }) as CSSProperties;
 
 /** The fewest conditions a trend needs (a trend of two is their comparison). */
 const TREND_MIN = 3;
@@ -132,7 +137,7 @@ function AgreementSetup({ board, metric, onClose }: { board: Board; metric: Metr
 }
 
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
-export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpec }) {
+export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric: MetricSpec; index?: number }) {
   const headId = useId();
   const [samples, setSamples] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
@@ -161,20 +166,20 @@ export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpe
     </>
   );
   const shownSamples = samples && <SamplesTable metric={metric} groups={groups} />;
-  const ctx: PanelContext = { board, metric, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null) };
+  const ctx: PanelContext = { board, metric, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null), index };
   if (open === "compare") return <ComparePanel ctx={ctx} />;
   if (open === "plan") return <PlanPanel ctx={ctx} />;
   const caption = captionLine(tests, groups, board.testedNames);
   return (
     // with its samples shown it takes the whole row, rather than leaving a hole beside it
-    <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} aria-labelledby={headId}>
+    <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index)} aria-labelledby={headId}>
       <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
       <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
       {metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
-        <JournalDots metric={metric} groups={groups} control={board.control} height={220} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
+        <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       )}
       <p className={`${s.caption} ${s.whole}`}>
         {caption}
@@ -188,29 +193,28 @@ export function ResultPanel({ board, metric }: { board: Board; metric: MetricSpe
 /** The element id of a measure's panel, which the results list scrolls to. */
 export const panelId = (column: string) => `result-${column}`;
 
-/** A panel opened in place: the result on the left, the tool on the right. */
+/**
+ * A panel opened in place: the result stays in its cell, and the tool opens as a row of
+ * its own under the panel's row, across the board. No other panel changes column; the
+ * rows below move down by the tool's height.
+ */
 export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ctx: PanelContext; tool: string; left: ReactNode; onCopy: () => void; copyState: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
-  // It may take a new row when it opens: keep it in view there.
+  // the tool opens under the row: keep it in view
   useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), []);
   const { onClose } = ctx;
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && e.target instanceof HTMLElement && e.target.tagName !== "SELECT") onClose();
+  };
   return (
-    <section
-      ref={ref}
-      id={panelId(ctx.metric.column)}
-      className={clsx(s.panel, s.wide)}
-      aria-labelledby={ctx.headId}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && e.target instanceof HTMLElement && e.target.tagName !== "SELECT") onClose();
-      }}
-    >
-      <div className={s.left}>
+    <>
+      <section id={panelId(ctx.metric.column)} className={clsx(s.panel, s.opened)} style={atStyle(ctx.index)} aria-labelledby={ctx.headId} onKeyDown={onKeyDown}>
         <PanelHead id={ctx.headId} metric={ctx.metric} />
         {left}
         {ctx.samples}
         {ctx.actions}
-      </div>
-      <div className={s.right} role="region" aria-label={tool}>
+      </section>
+      <section ref={ref} className={s.expansion} style={{ ...atStyle(ctx.index), "--row-end": ctx.index | 1 } as CSSProperties} aria-label={tool} onKeyDown={onKeyDown}>
         <div className={s.toolHead}>
           <span className={s.toolName}>{tool}</span>
           <button type="button" className={s.quiet} onClick={onCopy}>
@@ -221,7 +225,7 @@ export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ct
           </button>
         </div>
         {children}
-      </div>
-    </section>
+      </section>
+    </>
   );
 }

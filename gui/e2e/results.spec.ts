@@ -150,7 +150,7 @@ test.describe("a finished domains run", () => {
   test("Compare conditions opens in place: the pair bracketed, an honest verdict, its facts, and a copyable sentence", async ({ page }) => {
     const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
     await share.getByRole("button", { name: "Compare conditions" }).click();
-    const tool = share.getByRole("region", { name: "Compare conditions" });
+    const tool = tabPanel(page).getByRole("region", { name: "Compare conditions" });
     await expect(tool.getByRole("combobox", { name: "First condition" })).toBeVisible();
     await expect(share.getByRole("button", { name: "Compare conditions" })).toHaveAttribute("aria-pressed", "true");
     // Two samples each: the verdict names q as not a clear result, and the note gives the floor on p.
@@ -160,9 +160,39 @@ test.describe("a finished domains run", () => {
     await expect(page.getByRole("navigation", { name: "Results" }).getByText("Comparing conditions")).toBeVisible();
     // Plan sample size from the note opens the planner on the same panel.
     await tool.getByRole("button", { name: "Plan sample size" }).click();
-    await expect(share.getByRole("region", { name: "Plan sample size" })).toBeVisible();
-    await share.getByRole("region", { name: "Plan sample size" }).getByRole("button", { name: "Close" }).click();
-    await expect(share.getByRole("region", { name: "Plan sample size" })).toHaveCount(0);
+    await expect(tabPanel(page).getByRole("region", { name: "Plan sample size" })).toBeVisible();
+    await tabPanel(page).getByRole("region", { name: "Plan sample size" }).getByRole("button", { name: "Close" }).click();
+    await expect(tabPanel(page).getByRole("region", { name: "Plan sample size" })).toHaveCount(0);
+  });
+
+  test("Compare and Plan open under their panel's row: no panel moves column, none above or beside moves at all", async ({ page }) => {
+    const panels = tabPanel(page).locator("section[id^='result-']");
+    await expect(panels).not.toHaveCount(0);
+    const boxes = () => panels.evaluateAll((els) => els.map((el) => ({ id: el.id, ...el.getBoundingClientRect().toJSON() }) as { id: string; x: number; y: number }));
+    const before = await boxes();
+    expect(before.length).toBeGreaterThanOrEqual(2);
+    // every panel on the board in turn, so a panel in each column is opened
+    for (const [i, opened] of before.entries()) {
+      for (const tool of ["Compare conditions", "Plan sample size"]) {
+        const panel = tabPanel(page).locator(`#${opened.id}`);
+        const button = panel.getByRole("button", { name: tool });
+        if ((await button.count()) === 0) continue;
+        await button.click();
+        const region = tabPanel(page).getByRole("region", { name: tool });
+        await expect(region).toBeVisible();
+        const after = await boxes();
+        const toolTop = (await region.boundingBox())!.y;
+        for (const [j, b] of before.entries()) {
+          const a = after.find((x) => x.id === b.id)!;
+          expect(a.x, `${b.id} keeps its column with ${tool} open on panel ${i}`).toBeCloseTo(b.x, 0);
+          // a panel above the tool stays where it was; one below moves down, never up
+          if (a.y < toolTop) expect(a.y - after[0]!.y, `${b.id} stays put`).toBeCloseTo(b.y - before[0]!.y, 0);
+          else expect(j, `${b.id} is after the opened panel`).toBeGreaterThan(i);
+        }
+        await region.getByRole("button", { name: "Close" }).click();
+        await expect(region).toHaveCount(0);
+      }
+    }
   });
 
   test("Plan sample size runs the power command on the per-sample table and reads its curve in place", async ({ page }) => {
@@ -175,7 +205,7 @@ test.describe("a finished domains run", () => {
     expect(body.input_file).toMatch(/domains_per_stack\.csv$/);
     expect(body.params).toMatchObject({ group: "group", metrics: ["volume_fraction"], ns: "3,4,5,6,7,8,9,10,11,12", where: ["role=primary"] });
     await expect(share.getByRole("img", { name: /^Chance of a clear result against samples per condition: 3: / })).toBeVisible({ timeout: 90_000 });
-    const tool = share.getByRole("region", { name: "Plan sample size" });
+    const tool = tabPanel(page).getByRole("region", { name: "Plan sample size" });
     await expect(tool.getByText(/samples per condition would give (a|an) \d+\u202f% chance of a clear result|^Even 12 samples per condition/)).toBeVisible();
     await expect(tool.getByRole("slider", { name: "Chance of a clear result" })).toHaveValue("80");
   });
