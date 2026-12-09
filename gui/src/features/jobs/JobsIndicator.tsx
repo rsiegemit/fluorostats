@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowRight, History } from "lucide-react";
+import { ArrowRight, Check, History } from "lucide-react";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
 import { Badge, Button, ProgressRing, Tooltip, usePopoverDismissal, usePopoverPosition } from "@/components";
@@ -82,7 +82,8 @@ export function JobsIndicator() {
           aria-label={busy ? `Jobs: ${summary(running, queued)}` : "Jobs: finished"}
           onClick={() => setOpen((o) => !o)}
         >
-          <ProgressRing fraction={lead ? progress(lead).fraction : busy ? null : 1} />
+          {/* done is a check, not a full ring (which reads as empty or still loading) */}
+          {busy ? <ProgressRing fraction={lead ? progress(lead).fraction : null} /> : <Check size={14} strokeWidth={2} className={s.done} aria-hidden="true" />}
           <span>{busy ? (lead ? "Running" : "Waiting") : "Finished"}</span>
           {lead && <span className={s.left}>{remainingText(lead, now) || progressText(lead)}</span>}
           {running.length + queued.length > 1 && (
