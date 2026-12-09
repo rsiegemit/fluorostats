@@ -14,7 +14,7 @@ const tile = (page: Page, cond: string, name: string) => condition(page, cond).g
 const side = (page: Page) => page.getByRole("complementary", { name: "Analysis and run" });
 const experimentFolder = () => `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`;
 
-test("Run the experiment from Explore fills two conditions from a folder, runs them and opens the results", async ({ page }) => {
+test("Set up the experiment from Explore fills two conditions from a folder, runs them and opens the results", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   // No "experiment" in the label: palette.spec searches for that word among recent runs.
   const label = `E2E run ${Date.now()}`;
@@ -22,7 +22,7 @@ test("Run the experiment from Explore fills two conditions from a folder, runs t
 
   // Tune on one stack of the experiment, then take the settings to Experiment.
   await openStack(page, ["experiment", "Control"], "c1.tif");
-  await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Run the experiment" }).click();
+  await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Set up the experiment" }).click();
   await expect(page).toHaveURL(/\/experiment$/);
   await expect(side(page).getByText("As tuned on c1.tif in Explore")).toBeVisible();
   await expect(side(page).getByRole("heading", { level: 2, name: "Find rounded structures" })).toBeVisible();

@@ -58,7 +58,7 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
 function ControlRow({ ex }: { ex: Experiment }) {
   const none = "";
   return (
-    <Field label="Control" help="The condition the others are read against. It is drawn in grey.">
+    <Field label="Control condition" help="The condition the others are read against (not the blank, which is a background image). It is drawn in grey.">
       <Menu
         label="Control"
         value={ex.draft.control ?? none}

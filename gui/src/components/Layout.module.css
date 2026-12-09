@@ -149,3 +149,9 @@
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);
 }
+
+/* a section's title is a heading (for the outline) holding its toggle; it adds no type of its own */
+.sectionHeading {
+  display: contents;
+  font: inherit;
+}

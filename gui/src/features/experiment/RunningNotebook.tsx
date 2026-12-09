@@ -65,7 +65,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
             This run
           </h3>
           {plan?.settings.map((row) => <Stat key={row.label} label={row.label} value={row.value} />)}
-          {plan?.control && <Stat label="Control" value={plan.control} />}
+          {plan?.control && <Stat label="Control condition" value={plan.control} />}
           <Stat label="Started" value={clock(job?.started)} />
         </section>
       </div>

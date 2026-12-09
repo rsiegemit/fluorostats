@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import { useRun } from "@/api/hooks";
 import type { AnalysisId, CommandId, Job, Run } from "@/api/types";
-import { Button, EmptyState, IconButton, Notice, Skeleton, Tabs } from "@/components";
+import { Button, EmptyState, IconButton, Notice, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
 import { useApp } from "@/app/store";
 import { commonFolder } from "@/lib/format";
@@ -220,7 +220,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list }: Layout
           { value: "record", label: "Record" },
         ]}
       />
-      <div className={s.tabBody} role="tabpanel" aria-label={tab}>
+      <div className={s.tabBody} {...tabPanelProps("Result views", tab)}>
         {run.files.length === 0 ? (
           <EmptyState title="This folder is empty">The run wrote no files here; it may have stopped before writing them.</EmptyState>
         ) : (
