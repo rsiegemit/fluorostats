@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AnalysisId } from "@/api/types";
-import { Button } from "@/components";
+import { Button, Disclosure } from "@/components";
 import { safeLocalStorage } from "@/lib/storage";
 import type { MetricSpec } from "./summaryModel";
 import x from "./extras.module.css";
@@ -55,10 +55,7 @@ export function MetricPicker({ all, chosen, onChoose }: MetricPickerProps) {
   const toggle = (column: string, on: boolean) =>
     onChoose(all.map((m) => m.column).filter((c) => (c === column ? on : chosen.has(c))));
   return (
-    <details className={x.picker}>
-      <summary className={x.pickerSummary}>
-        Choose measures ({shown} of {all.length} shown)
-      </summary>
+    <Disclosure summary={`Choose measures (${shown} of ${all.length} shown)`}>
       <div className={x.pickerBody}>
         <fieldset className={x.pickerList}>
           <legend className="visually-hidden">Measures to chart</legend>
@@ -81,6 +78,6 @@ export function MetricPicker({ all, chosen, onChoose }: MetricPickerProps) {
           </Button>
         </div>
       </div>
-    </details>
+    </Disclosure>
   );
 }

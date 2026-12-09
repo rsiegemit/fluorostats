@@ -1,0 +1,20 @@
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--press);
+  box-shadow: 0 1px 0 var(--sunk);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  line-height: 1;
+}

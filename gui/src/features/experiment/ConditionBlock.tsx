@@ -56,7 +56,7 @@ export function ConditionBlock({ condition: c, index, count, dispatch, problems,
       {c.stacks.length > 0 && <StackTable condition={c} dispatch={dispatch} problems={problems} usesExtras={usesExtras} />}
 
       <div className={s.addRow}>
-        <Button size="sm" variant="ghost" icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => setPicker(picker === "stacks" ? null : "stacks")} aria-expanded={picker === "stacks"}>
+        <Button size="sm" variant="quiet" icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => setPicker(picker === "stacks" ? null : "stacks")} aria-expanded={picker === "stacks"}>
           Add stacks
         </Button>
         <span className={s.dropHint}>or drag stacks here from the library</span>
@@ -165,7 +165,7 @@ function BlankRow({ condition: c, dispatch, problems, zones, onChoose }: BlankRo
           </span>
         ))}
       </span>
-      <Button size="sm" variant="ghost" icon={<FolderSearch size={14} strokeWidth={1.75} />} onClick={onChoose}>
+      <Button size="sm" variant="quiet" icon={<FolderSearch size={14} strokeWidth={1.75} />} onClick={onChoose}>
         {c.blanks.length ? "Add blank" : "Choose blank"}
       </Button>
       {problems.map((p) => (
@@ -316,7 +316,7 @@ function StackRows({ n, label, path, role, suggestion, errors, usesExtras, onLab
               <Button size="sm" variant="secondary" onClick={() => onRole("aux")}>
                 Mark as extra
               </Button>
-              <Button size="sm" variant="ghost" onClick={onKeep}>
+              <Button size="sm" variant="quiet" onClick={onKeep}>
                 Keep as sample
               </Button>
             </span>

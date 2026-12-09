@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
-import { ArrowDown, ArrowUp, ChartColumn, Columns3, Download, Table2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChartColumn, Columns3, Download } from "lucide-react";
 import { api } from "@/api/client";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
@@ -17,7 +17,7 @@ const PAGE = 300;
 export function TablesTab({ files, tool = null }: { files: RunFile[]; tool?: AnalysisId | null }) {
   const [chosen, setChosen] = useState<string | null>(files[0]?.path ?? null);
   const file = files.find((f) => f.path === chosen) ?? files[0] ?? null;
-  if (!file) return <EmptyState icon={<Table2 size={28} strokeWidth={1.5} />} title="No tables">This run wrote no CSV files.</EmptyState>;
+  if (!file) return <EmptyState title="No tables">This run wrote no CSV files.</EmptyState>;
   return (
     <div className={s.layout}>
       <nav className={s.files} aria-label="Tables">
@@ -115,7 +115,7 @@ function TableToolbar({ file, data, columns, hidden, onHide, charting, onChart }
       </div>
       {data && <TableActions path={file.path} />}
       {data && (
-        <Button variant="ghost" size="sm" icon={<ChartColumn size={14} strokeWidth={1.75} />} aria-pressed={charting} onClick={() => onChart(!charting)}>
+        <Button variant="quiet" size="sm" icon={<ChartColumn size={14} strokeWidth={1.75} />} aria-pressed={charting} onClick={() => onChart(!charting)}>
           {charting ? "Hide chart" : "Chart this table"}
         </Button>
       )}
@@ -219,7 +219,7 @@ function ColumnPicker({ columns, hidden, onChange }: ColumnsProps) {
     <>
       <span ref={anchor} className={s.pickerAnchor}>
         <Button
-          variant="ghost"
+          variant="quiet"
           size="sm"
           icon={<Columns3 size={14} strokeWidth={1.75} />}
           aria-expanded={open}

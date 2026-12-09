@@ -1,24 +1,43 @@
+/* Settings rows on hairlines: sliders first, then pop-up rows. */
 .form {
   display: grid;
-  gap: var(--space-4);
+}
+.form > * {
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--line-soft);
+}
+.form > :first-child {
+  border-top: 0;
 }
 .more {
-  justify-self: start;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--row);
+  padding: var(--space-1) 0;
   border: 0;
+  border-top: 1px solid var(--line-soft);
   background: transparent;
-  color: var(--accent);
-  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+  text-align: left;
 }
 .more:hover {
-  color: var(--accent-hover);
+  color: var(--ink);
+}
+.more svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.moreOpen {
+  transform: rotate(90deg);
 }
 .text {
-  height: 28px;
+  width: 100%;
+  height: var(--control);
   padding: 0 var(--space-2);
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
+  background: var(--sunk);
+  color: var(--ink);
 }
 .checks {
   display: grid;
@@ -31,28 +50,27 @@
 .legend {
   margin-bottom: 2px;
   padding: 0;
-  color: var(--text-1);
+  color: var(--ink-2);
   font-size: var(--text-md);
 }
 .check {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-md);
-  cursor: pointer;
+  cursor: default;
 }
 .check input {
   accent-color: var(--accent);
 }
 .check:hover {
-  color: var(--text-1);
+  color: var(--ink);
 }
-.none,
-.help {
-  color: var(--text-3);
+.none {
+  color: var(--ink-2);
   font-size: var(--text-sm);
-  line-height: 1.4;
+  line-height: var(--leading-sm);
 }
 .swatches {
   display: flex;
@@ -63,15 +81,15 @@
   width: 24px;
   height: 24px;
   padding: 0;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--ink-off);
   border-radius: 50%;
 }
 .swatchNone {
   width: auto;
   padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  color: var(--text-2);
+  background: var(--sunk);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .swatchOn,
@@ -87,8 +105,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--text-2);
-  font-size: var(--text-sm);
+  color: var(--ink-2);
+  font-size: var(--text-md);
 }
 .numbers {
   display: flex;
@@ -100,7 +118,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-md);
 }
 .add {

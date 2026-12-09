@@ -3,11 +3,15 @@
 // may be left to the command ("Automatic"). Rendered by SettingsForm.
 
 import clsx from "clsx";
+import { useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { Param, Swatch } from "@/api/types";
 import { metricInfo } from "@/lib/metrics";
 import { Button, IconButton } from "./Button";
-import { Field, NumberInput, Select, Slider, Switch } from "./Form";
+import { Hint, useFieldDescription } from "./Field";
+import { Field } from "./Field";
+import { Select, Switch } from "./Form";
+import { NumberInput, Slider } from "./Slider";
 import { splitFilter, type TableContext } from "./settingsModel";
 import s from "./SettingsForm.module.css";
 
@@ -25,6 +29,31 @@ interface FieldProps {
   context: FieldContext;
 }
 
+/** A group of controls under a legend; its help is a hint on the legend, not a line under the group. */
+function HintedSet({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
+  const legend = useRef<HTMLLegendElement>(null);
+  return (
+    <Hint help={help} anchor={legend}>
+      {(hover) => (
+        <DescribedSet>
+          <legend ref={legend} className={s.legend} {...hover}>
+            {label}
+          </legend>
+          {children}
+        </DescribedSet>
+      )}
+    </Hint>
+  );
+}
+
+function DescribedSet({ children }: { children: ReactNode }) {
+  return (
+    <fieldset className={s.checks} aria-describedby={useFieldDescription()}>
+      {children}
+    </fieldset>
+  );
+}
+
 const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 /** Ticked items of a list, e.g. the measures to compare. */
@@ -32,8 +61,7 @@ function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "con
   const ticked = asList(value);
   const toggle = (v: string) => onChange(ticked.includes(v) ? ticked.filter((t) => t !== v) : [...ticked, v]);
   return (
-    <fieldset className={s.checks}>
-      <legend className={s.legend}>{p.label}</legend>
+    <HintedSet label={p.label} help={p.help}>
       {options.length === 0 && <p className={s.none}>Nothing to choose from.</p>}
       {options.map((o) => (
         <label key={o.value} className={s.check} title={o.title}>
@@ -41,8 +69,7 @@ function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "con
           <span>{o.label}</span>
         </label>
       ))}
-      <p className={s.help}>{p.help}</p>
-    </fieldset>
+    </HintedSet>
   );
 }
 
@@ -177,8 +204,7 @@ function Filters({ param: p, value, onChange, values }: Omit<FieldProps, "contex
   const filters = asList(value);
   const first = Object.keys(values)[0];
   return (
-    <fieldset className={s.checks}>
-      <legend className={s.legend}>{p.label}</legend>
+    <HintedSet label={p.label} help={p.help}>
       {filters.map((f, i) => (
         <FilterRow
           key={i}
@@ -196,8 +222,7 @@ function Filters({ param: p, value, onChange, values }: Omit<FieldProps, "contex
           {filters.length ? "Add another filter" : "Add a filter"}
         </Button>
       )}
-      <p className={s.help}>{p.help}</p>
-    </fieldset>
+    </HintedSet>
   );
 }
 

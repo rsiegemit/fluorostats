@@ -1,9 +1,9 @@
 .track {
   position: relative;
   display: block;
-  height: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-active);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--press);
   overflow: hidden;
 }
 .fill {
@@ -22,7 +22,7 @@
   animation: travel 1.5s var(--ease-out) infinite;
 }
 .still {
-  background: var(--line-strong);
+  background: var(--ink-off);
   animation: none;
 }
 @keyframes travel {
@@ -39,4 +39,21 @@
     width: 100%;
     opacity: 0.45;
   }
+}
+
+.ring {
+  flex: none;
+}
+.ringTrack,
+.ringArc {
+  fill: none;
+  stroke-width: 2.5;
+}
+.ringTrack {
+  stroke: var(--press);
+}
+.ringArc {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dasharray var(--dur-slow) var(--ease-settle);
 }

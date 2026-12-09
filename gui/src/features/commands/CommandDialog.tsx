@@ -67,7 +67,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels }: CommandDia
 
   const footer = (
     <>
-      <Button variant="ghost" onClick={onClose}>
+      <Button variant="quiet" onClick={onClose}>
         Cancel
       </Button>
       <Button variant="primary" loading={submitting} onClick={run}>

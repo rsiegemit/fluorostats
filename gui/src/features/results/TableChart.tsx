@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AnalysisId, Table } from "@/api/types";
-import { Field, Select } from "@/components";
+import { Disclosure, Field, Select } from "@/components";
 import { fmtNumber } from "@/lib/format";
 import { scatterGroups } from "./chartModel";
 import { sizeGroups } from "./domainsModel";
@@ -81,10 +81,7 @@ function ChartControls({ table, tool, choice, onChange }: { table: Table; tool: 
           ))}
         </Select>
       </Field>
-      <details className={x.picker}>
-        <summary className={x.pickerSummary}>
-          Values to chart ({choice.ys.length} of {numbers.length})
-        </summary>
+      <Disclosure summary={`Values to chart (${choice.ys.length} of ${numbers.length})`}>
         <fieldset className={`${x.pickerBody} ${x.pickerList}`}>
           <legend className="visually-hidden">Values to chart</legend>
           {numbers.map((c) => (
@@ -94,7 +91,7 @@ function ChartControls({ table, tool, choice, onChange }: { table: Table; tool: 
             </label>
           ))}
         </fieldset>
-      </details>
+      </Disclosure>
     </div>
   );
 }

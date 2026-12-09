@@ -1,4 +1,3 @@
-import { SlidersHorizontal } from "lucide-react";
 import { Button, EmptyState, Notice, Section, Skeleton, Slider, Stat, Switch } from "@/components";
 import { useMeta } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
@@ -16,7 +15,7 @@ export function DisplayPanel() {
   const meta = useMeta(path);
   if (!path)
     return (
-      <EmptyState icon={<SlidersHorizontal size={20} strokeWidth={1.75} />} title="Nothing to display yet">
+      <EmptyState title="Nothing to display yet">
         Open a stack from the library. Its channels, colours and contrast appear here.
       </EmptyState>
     );

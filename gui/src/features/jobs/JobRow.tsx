@@ -48,11 +48,11 @@ export function JobRow({
       )}
       <div className={s.itemActions}>
         {active && (
-          <Button variant="danger" size="sm" loading={cancelling} onClick={onCancel}>
+          <Button variant="secondary" size="sm" loading={cancelling} onClick={onCancel}>
             Cancel
           </Button>
         )}
-        <Button variant="ghost" size="sm" onClick={onOpen}>
+        <Button variant="quiet" size="sm" onClick={onOpen}>
           {active ? "Watch progress" : job.status === "succeeded" ? "Open results" : "See what happened"}
         </Button>
       </div>

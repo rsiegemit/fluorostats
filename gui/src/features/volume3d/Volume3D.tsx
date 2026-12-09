@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Box, EyeOff, Layers } from "lucide-react";
 import { EmptyState, Notice, Skeleton } from "@/components";
 import { useMeta } from "@/api/hooks";
 import { defaultChannels, useApp } from "@/app/store";
@@ -27,7 +26,7 @@ export function Volume3D({ adaptive = true }: { adaptive?: boolean }) {
   let body: React.ReactNode;
   if (!stackPath) {
     body = (
-      <EmptyState icon={<Box size={20} strokeWidth={1.75} />} title="No stack open">
+      <EmptyState title="No stack open">
         Open a stack from the library to see it in 3D.
       </EmptyState>
     );
@@ -55,13 +54,13 @@ export function Volume3D({ adaptive = true }: { adaptive?: boolean }) {
     );
   } else if (meta.data.shape[1] < 2) {
     body = (
-      <EmptyState icon={<Layers size={20} strokeWidth={1.75} />} title="This image has a single plane">
+      <EmptyState title="This image has a single plane">
         3D needs a z-stack: several slices taken at different depths. Use the Slice view for single images.
       </EmptyState>
     );
   } else if (drawn.length === 0) {
     body = (
-      <EmptyState icon={<EyeOff size={20} strokeWidth={1.75} />} title="Every channel is hidden">
+      <EmptyState title="Every channel is hidden">
         Turn on at least one channel in Display to see the stack in 3D.
       </EmptyState>
     );

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FolderOpen } from "lucide-react";
 import { useJobs, useRun } from "@/api/hooks";
 import type { Job } from "@/api/types";
 import { Button, EmptyState } from "@/components";
@@ -118,7 +117,6 @@ function RunPane({ jobId, job, path, loading, onOpenFolder }: RunPaneProps) {
   if (loading) return null;
   return (
     <EmptyState
-      icon={<FolderOpen size={28} strokeWidth={1.5} />}
       title="No results yet"
       action={
         <Button variant="primary" onClick={onOpenFolder}>

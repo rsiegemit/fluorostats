@@ -1,9 +1,9 @@
 import clsx from "clsx";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import s from "./Layout.module.css";
 
-/** A dock panel's header: title, optional actions on the right. */
+/** A dock's header: its title (15 / 600), actions on the right. */
 export function PanelHeader({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
     <div className={s.header}>
@@ -14,16 +14,51 @@ export function PanelHeader({ title, actions, children }: { title: ReactNode; ac
   );
 }
 
-/** A collapsible group of settings inside a dock. */
-export function Section({ title, children, defaultOpen = true, actions, count }: { title: string; children: ReactNode; defaultOpen?: boolean; actions?: ReactNode; count?: number }) {
+interface DisclosureProps {
+  /** The words on the toggle; they say what opens ("Profile values (51 slices)"). */
+  summary: ReactNode;
+  children: ReactNode;
+  defaultOpen?: boolean;
+  className?: string;
+}
+
+/** Something folded away until asked for: a chevron and its words, the content under them. */
+export function Disclosure({ summary, children, defaultOpen = false, className }: DisclosureProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  const body = useId();
+  return (
+    <div className={clsx(s.disclosure, className)}>
+      <button type="button" className={s.disclosureToggle} aria-expanded={open} aria-controls={body} onClick={() => setOpen(!open)}>
+        <ChevronRight size={14} strokeWidth={1.75} className={clsx(s.chev, open && s.open)} aria-hidden="true" />
+        <span>{summary}</span>
+      </button>
+      {open && (
+        <div id={body} className={s.disclosureBody}>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface SectionProps {
+  title: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+  actions?: ReactNode;
+  count?: number;
+}
+
+/** A titled, foldable group of settings inside a dock, on a hairline. */
+export function Section({ title, children, defaultOpen = true, actions, count }: SectionProps) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <section className={s.section}>
       <div className={s.sectionHead}>
         <button type="button" className={s.sectionToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
-          <ChevronRight size={14} strokeWidth={1.75} className={clsx(s.chev, open && s.open)} aria-hidden="true" />
           <span>{title}</span>
           {count != null && <span className={s.count}>{count}</span>}
+          <ChevronRight size={14} strokeWidth={1.75} className={clsx(s.chev, s.sectionChev, open && s.open)} aria-hidden="true" />
         </button>
         {actions}
       </div>
@@ -52,7 +87,7 @@ export function Tabs<T extends string>({ value, onChange, tabs, label }: { value
   );
 }
 
-/** A label–value row for read-only results (tabular figures, units muted). */
+/** A label–value row for read-only results: label left, value right in tabular figures, unit secondary. */
 export function Stat({ label, value, unit, hint, emphasis }: { label: ReactNode; value: ReactNode; unit?: string; hint?: string; emphasis?: boolean }) {
   return (
     <div className={clsx(s.stat, emphasis && s.statEm)} title={hint}>

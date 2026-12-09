@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { NumberInput } from "./Form";
+import { NumberInput } from "./Slider";
 
 describe("NumberInput", () => {
   it("clamps, commits on Enter and steps with arrows", () => {

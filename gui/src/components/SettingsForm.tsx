@@ -1,19 +1,24 @@
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import type { ChannelInfo, Param } from "@/api/types";
 import { formatWindows, parseWindows } from "@/lib/windows";
 import { ExtraField, isExtra, type FieldContext } from "./ExtraFields";
-import { Field, Select, Slider, Switch } from "./Form";
+import { Field, useFieldDescription } from "./Field";
+import { Select, Switch, TextInput } from "./Form";
+import { Slider } from "./Slider";
 import { shownParams, type SettingValues } from "./settingsModel";
 import s from "./SettingsForm.module.css";
 
 /** Depth windows typed as "0-100, 0-200, full"; the text is kept while it reads as the value. */
 function WindowsInput({ id, value, onChange }: { id: string; value: unknown; onChange: (v: unknown) => void }) {
   const [text, setText] = useState(() => formatWindows(value));
+  const describedBy = useFieldDescription();
   const shown = JSON.stringify(parseWindows(text)) === JSON.stringify(value) ? text : formatWindows(value);
   return (
     <input
       id={id}
       className={s.text}
+      aria-describedby={describedBy}
       value={shown}
       spellCheck={false}
       onChange={(e) => {
@@ -25,6 +30,14 @@ function WindowsInput({ id, value, onChange }: { id: string; value: unknown; onC
 }
 
 export type { SettingValues };
+
+/** "8 more settings, all at their defaults" or "8 more settings, 2 changed". */
+export function moreText(advanced: Param[], values: SettingValues): string {
+  const changed = advanced.filter((p) => p.name in values && JSON.stringify(values[p.name]) !== JSON.stringify(p.default)).length;
+  const n = `${advanced.length} more ${advanced.length === 1 ? "setting" : "settings"}`;
+  if (changed === 0) return advanced.length === 1 ? `${n}, at its default` : `${n}, all at their defaults`;
+  return `${n}, ${changed} changed`;
+}
 
 /** Each parameter's default, as the server's catalog states it. */
 export function defaultValues(params: Param[]): SettingValues {
@@ -68,7 +81,8 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
       {advanced.length > 0 && (
         <>
           <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
-            {more ? "Fewer settings" : `More settings (${advanced.length})`}
+            <span>{more ? "Fewer settings" : moreText(advanced, values)}</span>
+            <ChevronRight size={14} strokeWidth={1.75} className={more ? s.moreOpen : undefined} aria-hidden="true" />
           </button>
           {more && advanced.map(row)}
         </>
@@ -82,7 +96,7 @@ function ChoiceRow({ param: p, value, onChange }: { param: Param; value: unknown
   const id = `setting-${p.name}`;
   return (
     <Field label={p.label} help={p.help} htmlFor={id}>
-      <Select id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
+      <Select quiet id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
         {p.default === null && <option value="">{p.choice_labels?.[""] ?? "None"}</option>}
         {(p.choices ?? []).map((c) => (
           <option key={c} value={c}>
@@ -100,9 +114,7 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
     const v = typeof value === "number" ? value : Number(p.default ?? 0);
     const [lo, hi] = bounds(p, v);
     return (
-      <Field label={p.label} help={p.help} inline={false} htmlFor={id}>
-        <Slider id={id} label={p.label} value={v} onChange={onChange} min={lo} max={hi} step={p.step} unit={p.unit} integer={p.kind === "integer"} />
-      </Field>
+      <Slider id={id} label={p.label} heading={p.label} help={p.help} value={v} onChange={onChange} min={lo} max={hi} step={p.step} unit={p.unit} integer={p.kind === "integer"} />
     );
   }
   if (p.kind === "boolean") {
@@ -118,6 +130,7 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
     return (
       <Field label={p.label} help={p.help} htmlFor={id}>
         <Select
+          quiet
           id={id}
           value={value === null || value === undefined || value === "" ? "" : String(value)}
           onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
@@ -137,7 +150,7 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
       {p.kind === "windows" ? (
         <WindowsInput id={id} value={value} onChange={onChange} />
       ) : (
-        <input id={id} className={s.text} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />
+        <TextInput id={id} value={String(value ?? "")} onChange={onChange} />
       )}
     </Field>
   );

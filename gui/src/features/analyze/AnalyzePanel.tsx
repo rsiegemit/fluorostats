@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { FlaskConical, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -28,7 +28,7 @@ export function AnalyzePanel() {
 
   if (!stackPath) {
     return (
-      <EmptyState icon={<FlaskConical size={20} strokeWidth={1.75} />} title="Open a stack to analyse it">
+      <EmptyState title="Open a stack to analyse it">
         Choose a stack in the library. Then pick an analysis here and adjust its settings while the result updates on your own data.
       </EmptyState>
     );

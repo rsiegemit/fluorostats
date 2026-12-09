@@ -1,18 +1,25 @@
 import clsx from "clsx";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { ariaKeys, type ShortcutId } from "@/lib/shortcuts";
 import { Spinner } from "./Spinner";
+import { Tooltip, type Placement } from "./Tooltip";
 import s from "./Button.module.css";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+/**
+ * primary: brass, 32 px, one per screen, only for the step that moves the work forward.
+ * secondary: a raised button. quiet: text until hovered.
+ */
+export type ButtonVariant = "primary" | "secondary" | "quiet";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  /** md is 28 px (the default control), sm 24 px for toolbars and table rows. */
   size?: "sm" | "md";
   icon?: ReactNode;
   loading?: boolean;
 }
 
-/** The one button. Primary is for the single main action of a region. */
+/** The one button. Its words are a verb on the thing ("Run the experiment"). */
 export function Button({ variant = "secondary", size = "md", icon, loading, children, className, disabled, ...rest }: ButtonProps) {
   return (
     <button
@@ -29,24 +36,30 @@ export function Button({ variant = "secondary", size = "md", icon, loading, chil
 }
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  /** Its accessible name and tooltip. */
   label: string;
   icon: ReactNode;
   active?: boolean;
   size?: "sm" | "md";
+  /** Shown as key caps in the tooltip, and announced as aria-keyshortcuts. */
+  shortcut?: ShortcutId;
+  tooltipPlacement?: Placement;
 }
 
-/** A square icon-only button; ``label`` is its accessible name and tooltip. */
-export function IconButton({ label, icon, active, size = "md", className, ...rest }: IconButtonProps) {
+/** A square icon-only button, quiet until hovered; always named, always with a tooltip. */
+export function IconButton({ label, icon, active, size = "md", shortcut, tooltipPlacement, className, ...rest }: IconButtonProps) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={active}
-      className={clsx(s.icon, s[size], active && s.active, className)}
-      {...rest}
-    >
-      {icon}
-    </button>
+    <Tooltip content={label} shortcut={shortcut} placement={tooltipPlacement}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={active}
+        aria-keyshortcuts={shortcut ? ariaKeys(shortcut) : undefined}
+        className={clsx(s.icon, s[size], active && s.active, className)}
+        {...rest}
+      >
+        {icon}
+      </button>
+    </Tooltip>
   );
 }

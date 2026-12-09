@@ -142,7 +142,7 @@ function ResultsLocation({ outputBase, onOutputBase, outputPreview, startFolder 
           <span className={s.outPath} title={outputPreview ?? undefined}>
             {outputPreview ? `${basename(outputBase)} / ${basename(outputPreview)}` : basename(outputBase)}
           </span>
-          <Button size="sm" variant="ghost" icon={<FolderSearch size={14} strokeWidth={1.75} />} onClick={() => setPickOut(true)}>
+          <Button size="sm" variant="quiet" icon={<FolderSearch size={14} strokeWidth={1.75} />} onClick={() => setPickOut(true)}>
             Change
           </Button>
         </div>

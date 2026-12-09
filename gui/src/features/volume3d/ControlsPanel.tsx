@@ -1,5 +1,6 @@
 import { ChevronDown, Download, RotateCcw, SlidersHorizontal } from "lucide-react";
-import { Button, IconButton, Kbd, Segmented, Slider, Spinner } from "@/components";
+import { Button, IconButton, Kbd, Segmented, Slider, Spinner, Tooltip } from "@/components";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { DepthRange } from "./DepthRange";
 import type { ViewPreset } from "./geometry";
 import { QUALITIES, QUALITY_LABEL, type Quality } from "./quality";
@@ -117,16 +118,22 @@ function PanelFoot({ onView, onSave, saving, canSave }: Pick<Props, "onView" | "
   return (
     <footer className={s.panelFoot}>
       <div className={s.views} role="group" aria-label="Preset views">
-        <Button size="sm" variant="ghost" onClick={() => onView("top")} title="Top view (1)">
-          Top
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => onView("side")} title="Side view (2)">
-          Side
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => onView("oblique")} title="Oblique view (3)">
-          Oblique
-        </Button>
-        <IconButton size="sm" label="Reset view (R)" icon={<RotateCcw size={14} strokeWidth={1.75} />} onClick={() => onView("reset")} />
+        <Tooltip content={SHORTCUTS.view3dTop.label} shortcut="view3dTop">
+          <Button size="sm" variant="quiet" onClick={() => onView("top")}>
+            Top
+          </Button>
+        </Tooltip>
+        <Tooltip content={SHORTCUTS.view3dSide.label} shortcut="view3dSide">
+          <Button size="sm" variant="quiet" onClick={() => onView("side")}>
+            Side
+          </Button>
+        </Tooltip>
+        <Tooltip content={SHORTCUTS.view3dOblique.label} shortcut="view3dOblique">
+          <Button size="sm" variant="quiet" onClick={() => onView("oblique")}>
+            Oblique
+          </Button>
+        </Tooltip>
+        <IconButton size="sm" label={SHORTCUTS.view3dReset.label} shortcut="view3dReset" icon={<RotateCcw size={14} strokeWidth={1.75} />} onClick={() => onView("reset")} />
       </div>
       <Button size="sm" icon={<Download size={14} strokeWidth={1.75} />} onClick={onSave} loading={saving} disabled={!canSave}>
         Save PNG
