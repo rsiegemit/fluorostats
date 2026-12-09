@@ -4,22 +4,14 @@
 // or "Mon 14:02". ISO dates belong in file names only.
 
 import type { Job } from "@/api/types";
+import { ANALYSES, isAnalysisId } from "./analyses";
 import { basename, isFiniteNumber } from "./format";
 
-/** Each analysis as a noun, for a run's name: "rounded structures". */
-const GIST: Record<string, string> = {
-  domains: "rounded structures",
-  depth: "dye penetration",
-  viability: "live/dead",
-  quant3d: "3D network and coverage",
-  quant2d: "2D coverage",
-};
+/** The analysis as a lower-case noun ("rounded structures", the registry's), else its title lower-cased ("3D network and coverage"). */
+export const analysisGist = (kind: string, title: string) => (isAnalysisId(kind) ? ANALYSES[kind].noun : undefined) ?? title.charAt(0).toLowerCase() + title.slice(1);
 
-/** The analysis as a lower-case noun ("rounded structures"); its title for anything else. */
-export const analysisGist = (kind: string, title: string) => GIST[kind] ?? title.charAt(0).toLowerCase() + title.slice(1);
-
-/** An analysis run (of stacks), not a table or stack command. */
-export const isAnalysisKind = (kind: string) => Object.hasOwn(GIST, kind);
+/** An analysis run (of stacks), not a table or stack command: one of the registry's. */
+export const isAnalysisKind = (kind: string) => isAnalysisId(kind);
 
 const capital =(s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -46,7 +38,7 @@ const LEGACY = /^(.*), \d{4}-\d{2}-\d{2}$/;
 export function runTitle(job: Pick<Job, "kind" | "label" | "source" | "parent">, kindTitle: string): string {
   const legacy = LEGACY.exec(job.label)?.[1] === kindTitle;
   if (job.label && job.label !== job.kind && !legacy) return job.label;
-  return job.source && GIST[job.kind] ? defaultRunTitle(job.kind, kindTitle, job.source) : kindTitle;
+  return job.source && isAnalysisKind(job.kind) ? defaultRunTitle(job.kind, kindTitle, job.source) : kindTitle;
 }
 
 /** A side run's name and detail: "Plan sample size" and "Structures per mm³, ALMA 0.5% against ALMA 1%". */

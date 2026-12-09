@@ -118,7 +118,7 @@ export function ExportMenu({ run, path }: { run: Run | null; path: string }) {
             </a>
           ))}
           <span role="separator" className={s.menuRule} />
-          <a role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} download title={`${basename(path)}.zip: every table, figure and the record`}>
+          <a role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} download title="Every table, figure and the record, as one .zip named after the run">
             Everything, as a .zip
           </a>
           <button type="button" role="menuitem" className={s.menuItem} onClick={() => void copy(path)}>
