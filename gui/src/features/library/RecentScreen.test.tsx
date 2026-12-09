@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Entry, EntryKind, Listing } from "@/api/types";
 import { useApp } from "@/app/store";
 import { RECENT_KEY } from "@/features/jobs/paletteModel";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { RecentScreen } from "./RecentScreen";
 
 const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), jobs: vi.fn(), thumbUrl: vi.fn(() => "/thumb") } }));
@@ -14,7 +15,17 @@ const LISTINGS: Record<string, Listing> = {
   "/data/Gels": { path: "/data/Gels", parent: "/data", entries: [entry("/data/Gels", "a.oib"), entry("/data/Gels", "b.oib"), entry("/data/Gels", "c.oib")] },
 };
 
-const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+const wrap = (ui: React.ReactNode) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={ui} />
+          <Route path="/results" element={<p>Results route</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 
 beforeEach(() => {
   api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
@@ -64,5 +75,16 @@ describe("RecentScreen", () => {
     expect(await within(folders).findByText("3 stacks")).toBeInTheDocument();
     fireEvent.click(within(folders).getByRole("button", { name: /Gels/ }));
     expect(onBrowse).toHaveBeenLastCalledWith("/data/Gels");
+  });
+
+  it("lists the latest runs, not their side analyses, and opens one in Results", async () => {
+    const run = { id: "r", kind: "domains", label: "Gels, rounded structures", status: "succeeded", created: 0, started: 0, finished: 1, returncode: 0, output_dir: "/o", total: 3, done: 3, error: null, source: "/data/Gels" };
+    const plan = { ...run, id: "p", kind: "power", label: "Plan sample size: Density, A against B", parent: "r", total: null };
+    api.jobs.mockResolvedValue([plan, run]);
+    wrap(<RecentScreen onBrowse={() => {}} />);
+    const runs = await screen.findByRole("list", { name: "Runs" });
+    expect(within(runs).getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(within(runs).getByRole("button", { name: /Gels, rounded structures/ }));
+    expect(await screen.findByText("Results route")).toBeInTheDocument();
   });
 });
