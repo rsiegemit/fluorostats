@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { leftReadout, runTitle, stackStates } from "./runProgress";
+import type { PlannedStack } from "./runPlan";
+
+const stack = (group: string, label: string): PlannedStack => ({ group, label, name: label, path: `/${label}.oib`, color: 0 });
+const stacks = [stack("GelMA", "GelMA d1"), stack("GelMA", "GelMA d2"), stack("ALMA 1%", "ALMA 1% d1"), stack("ALMA 1%", "ALMA 1% d2")];
+// report.print_stack_line: two spaces, [group/role] or [group], the label
+const log = "Reading the manifest\n  [GelMA/primary] GelMA d1\nsome warning\n  [GelMA/aux] GelMA d2\n";
+
+describe("each stack's state", () => {
+  it("while running: named in the log is measured, the next is measuring, the rest wait", () => {
+    expect(stackStates(stacks, log, "running")).toEqual(["measured", "measured", "measuring", "waiting"]);
+    expect(stackStates(stacks, "", "queued")).toEqual(["waiting", "waiting", "waiting", "waiting"]);
+  });
+
+  it("matches a plain group tag, and ignores summary lines that only start like a stack", () => {
+    const viability = "  [ALMA 1%] ALMA 1% d2\r\n  [GelMA] GelMA d1: λ = 80 µm\n";
+    expect(stackStates(stacks, viability, "running")).toEqual(["measuring", "waiting", "waiting", "measured"]);
+  });
+
+  it("after the run: all measured, the one that failed, or not measured once stopped", () => {
+    expect(stackStates(stacks, "", "succeeded")).toEqual(["measured", "measured", "measured", "measured"]);
+    expect(stackStates(stacks, log, "failed")).toEqual(["measured", "measured", "failed", "notMeasured"]);
+    expect(stackStates(stacks, log, "cancelled")).toEqual(["measured", "measured", "notMeasured", "notMeasured"]);
+  });
+});
+
+describe("the readouts", () => {
+  it("say the time left as a number and a unit", () => {
+    expect(leftReadout(null)).toBeNull();
+    expect(leftReadout(2)).toEqual({ value: "5", unit: "s" });
+    expect(leftReadout(43)).toEqual({ value: "45", unit: "s" });
+    expect(leftReadout(150)).toEqual({ value: "3", unit: "min" });
+    expect(leftReadout(5400)).toEqual({ value: "1.5", unit: "h" });
+  });
+
+  it("title the screen by the run's state", () => {
+    const job = (status: "queued" | "running" | "succeeded" | "failed" | "cancelled", done = 0) => ({ status, done, total: 15 });
+    expect(runTitle(job("queued"), 15)).toBe("Waiting to measure 15 stacks");
+    expect(runTitle(job("running", 6), 15)).toBe("Measuring 15 stacks");
+    expect(runTitle(job("succeeded", 15), 15)).toBe("Measured 15 stacks");
+    expect(runTitle(job("failed", 3), 15)).toBe("The run stopped with an error");
+    expect(runTitle(job("cancelled", 6), 15)).toBe("Stopped after 6 of 15 stacks");
+    expect(runTitle({ status: "running", done: 0, total: null }, 0)).toBe("Measuring");
+    expect(runTitle({ status: "succeeded", done: 0, total: null }, 0)).toBe("Measured");
+    expect(runTitle({ status: "cancelled", done: 0, total: null }, 0)).toBe("Stopped");
+    expect(runTitle({ status: "running", done: 0, total: 1 }, 1)).toBe("Measuring 1 stack");
+  });
+});

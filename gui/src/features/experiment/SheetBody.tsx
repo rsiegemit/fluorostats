@@ -1,6 +1,5 @@
-import { X } from "lucide-react";
 import type { Analysis } from "@/api/types";
-import { Button, IconButton, Notice, Skeleton } from "@/components";
+import { Button, Notice, Skeleton } from "@/components";
 import { basename } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionSheet } from "./ConditionSheet";
@@ -21,10 +20,9 @@ interface SheetBodyProps {
 /** Under the header: notices about how the experiment came to be, then the folder input,
     the loading state, the start panel or the conditions. */
 export function SheetBody({ ex, refill, onRefill }: SheetBodyProps) {
-  const { tunedOn, setTunedOn, startError, kindChoice, counts, startFolder, fill, apply, analyses } = ex;
+  const { startError, kindChoice, counts, startFolder, fill, apply, analyses } = ex;
   return (
     <div className={s.body}>
-      {tunedOn && <TunedNotice tunedOn={tunedOn} onDismiss={() => setTunedOn(null)} />}
       {refill && (
         <div className={s.inset}>
           <FolderPicker
@@ -56,14 +54,6 @@ export function SheetBody({ ex, refill, onRefill }: SheetBodyProps) {
   );
 }
 
-function TunedNotice({ tunedOn, onDismiss }: { tunedOn: string; onDismiss: () => void }) {
-  return (
-    <div className={s.tuned}>
-      <Notice tone="info">Using the settings you tuned on {basename(tunedOn)}.</Notice>
-      <IconButton size="sm" label="Dismiss" icon={<X size={14} strokeWidth={1.75} />} onClick={onDismiss} />
-    </div>
-  );
-}
 
 /** A saved experiment whose settings do not say which analysis it is for. */
 function KindChoiceNotice({ choice, analyses, onChoose }: { choice: KindChoice; analyses: Analysis[]; onChoose: (kind: ManifestKind) => void }) {

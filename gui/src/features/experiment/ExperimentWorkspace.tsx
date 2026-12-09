@@ -1,62 +1,85 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useState } from "react";
 import clsx from "clsx";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { useAnalyses, useRoots } from "@/api/hooks";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAnalyses, useJobs, useRoots } from "@/api/hooks";
 import { IconButton, Notice, Skeleton } from "@/components";
+import { isActive, resultsHref } from "@/features/jobs/jobModel";
 import { LibraryPanel } from "@/features/library/LibraryPanel";
 import { jumpToCondition } from "./ConditionSheet";
 import { ExperimentSheet } from "./ExperimentSheet";
+import { RunningNotebook } from "./RunningNotebook";
+import { RunningView } from "./RunningView";
 import { RunPanel } from "./RunPanel";
-import { type Experiment, useExperiment } from "./useExperiment";
+import { useRunPlans } from "./runPlan";
+import { useExperiment } from "./useExperiment";
+import { useRunningJob } from "./useRunningJob";
 import s from "./ExperimentWorkspace.module.css";
 
-/** Below this window width the library dock starts collapsed, leaving room for the conditions. */
-const WIDE_LIBRARY = "(min-width: 1200px)";
-
-/** The library dock's open state: follows the window width until the user toggles it. */
-function useWideLibrary(): [boolean, (open: boolean) => void] {
-  const query = useMemo(() => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(WIDE_LIBRARY) : null), []);
-  const [open, setOpen] = useState(() => query?.matches ?? true);
-  useEffect(() => {
-    if (!query) return;
-    const follow = (e: MediaQueryListEvent) => setOpen(e.matches);
-    query.addEventListener("change", follow);
-    return () => query.removeEventListener("change", follow);
-  }, [query]);
-  return [open, setOpen];
+/** The run Experiment shows: the one named in the address (?job=), else the last run this page started while it runs. */
+function useShownRun(): [string | null, () => void] {
+  const [search, setSearch] = useSearchParams();
+  const latest = useRunPlans((st) => st.latest);
+  const dismiss = useRunPlans((st) => st.dismiss);
+  const jobs = useJobs();
+  const named = search.get("job");
+  const latestActive = !!latest && !!jobs.data?.some((j) => j.id === latest && isActive(j.status));
+  const back = () => {
+    dismiss();
+    if (named) setSearch({}, { replace: true });
+  };
+  return [named ?? (latestActive ? latest : null), back];
 }
 
-/** The Experiment workspace: conditions and their stacks on the left, the analysis,
-    its settings and Run on the right. */
+/** The Experiment workspace: conditions and their stacks beside the analysis, its settings
+    and Run; while a run goes, its stacks' progress beside how far it is and Stop. */
 export function ExperimentWorkspace() {
   const catalog = useAnalyses();
   const roots = useRoots();
-  const [libraryOpen, setLibraryOpen] = useWideLibrary();
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const firstRoot = roots.data?.roots[0] ?? null;
   const ex = useExperiment(catalog.data, firstRoot);
+  const [jobId, back] = useShownRun();
 
+  if (jobId) return <Running key={jobId} jobId={jobId} onBack={back} />;
   return (
     <div className={clsx(s.workspace, libraryOpen && s.withLibrary)}>
-      <LibraryDock open={libraryOpen} onOpenChange={setLibraryOpen} startFolder={ex.effectiveInput} />
-      <ExperimentSheet ex={ex} firstRoot={firstRoot} />
+      {libraryOpen && (
+        <aside className={s.library} aria-label="Library">
+          <LibraryPanel
+            headAction={<IconButton size="sm" label="Hide the library" icon={<PanelLeftClose size={14} strokeWidth={1.75} />} onClick={() => setLibraryOpen(false)} />}
+            startFolder={ex.effectiveInput}
+          />
+        </aside>
+      )}
+      <ExperimentSheet
+        ex={ex}
+        firstRoot={firstRoot}
+        libraryToggle={
+          !libraryOpen && <IconButton label="Show the library, to drag stacks onto conditions" icon={<PanelLeftOpen size={16} strokeWidth={1.75} />} onClick={() => setLibraryOpen(true)} />
+        }
+      />
       <aside className={s.side} aria-label="Analysis and run">
         <CatalogGate catalog={catalog}>
-          <RunColumn ex={ex} />
+          <RunPanel ex={ex} onJump={jumpToCondition} />
         </CatalogGate>
       </aside>
     </div>
   );
 }
 
-/** The library beside the conditions, so stacks can be dragged onto them; a rail when collapsed. */
-function LibraryDock({ open, onOpenChange, startFolder }: { open: boolean; onOpenChange: (open: boolean) => void; startFolder: string | null }) {
-  return open ? (
-    <aside className={s.library} aria-label="Library">
-      <LibraryPanel headAction={<IconButton size="sm" label="Hide the library" icon={<PanelLeftClose size={14} strokeWidth={1.75} />} onClick={() => onOpenChange(false)} />} startFolder={startFolder} />
-    </aside>
-  ) : (
-    <div className={s.libraryRail}>
-      <IconButton size="sm" label="Show the library to drag stacks onto conditions" icon={<PanelLeftOpen size={14} strokeWidth={1.75} />} onClick={() => onOpenChange(true)} />
+/** The Running screen of one job. */
+function Running({ jobId, onBack }: { jobId: string; onBack: () => void }) {
+  const run = useRunningJob(jobId);
+  const navigate = useNavigate();
+  const catalog = useAnalyses();
+  const title = catalog.data?.find((a) => a.id === run.job?.kind)?.title ?? run.job?.label ?? "Run";
+  return (
+    <div className={s.workspace}>
+      <RunningView run={run} onBack={onBack} onResults={() => navigate(resultsHref(jobId))} />
+      <aside className={s.side} aria-label="Run progress">
+        <RunningNotebook run={run} analysisTitle={title} />
+      </aside>
     </div>
   );
 }
@@ -65,8 +88,8 @@ function LibraryDock({ open, onOpenChange, startFolder }: { open: boolean; onOpe
 function CatalogGate({ catalog, children }: { catalog: ReturnType<typeof useAnalyses>; children: ReactNode }) {
   if (catalog.isError)
     return (
-      <div className={s.inset}>
-        <Notice tone="error" title="The analyses could not be loaded">
+      <div className={s.loading}>
+        <Notice tone="error" title="The analyses could not be loaded.">
           {catalog.error.message}. Check that FluoroStats is still running, then reload the page.
         </Notice>
       </div>
@@ -80,35 +103,4 @@ function CatalogGate({ catalog, children }: { catalog: ReturnType<typeof useAnal
       </div>
     );
   return <>{children}</>;
-}
-
-/** The run column: the analysis, its settings, where results go and Run. */
-function RunColumn({ ex }: { ex: Experiment }) {
-  return (
-    <RunPanel
-      analyses={ex.analyses}
-      analysis={ex.analysis}
-      onAnalysis={(id) => {
-        ex.setAnalysisId(id);
-        ex.clearSubmitError();
-      }}
-      params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")}
-      settings={ex.settings}
-      onSetting={ex.setSetting}
-      channels={ex.meta.data?.channels ?? []}
-      outputBase={ex.outputBase}
-      onOutputBase={ex.setOutputBase}
-      outputPreview={ex.outputPreview}
-      startFolder={ex.startFolder}
-      readiness={ex.summary}
-      checking={ex.checking}
-      checklist={ex.checklist}
-      blocked={ex.blocked}
-      submitting={ex.submitting}
-      submitError={ex.submitError}
-      runLabel={ex.runLabel}
-      onRun={() => void ex.run()}
-      onJump={jumpToCondition}
-    />
-  );
 }

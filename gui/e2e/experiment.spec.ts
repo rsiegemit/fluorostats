@@ -1,4 +1,6 @@
-// Experiment: carry tuned settings from Analyze, fill conditions from a folder, run, and follow the job.
+// Experiment: carry tuned settings from Analyze, fill conditions from a folder, arrange
+// the stacks (select, bulk actions, drag and its keyboard path, the control), run, and
+// follow the run on the Running screen until Results opens.
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -7,8 +9,12 @@ import { dataRoot, expect, login, openStack, test } from "./fixtures";
 const JOB_TIMEOUT = 120_000;
 const jobsButton = (page: Page) => page.getByRole("banner").getByRole("button", { name: /^Jobs/ });
 const condition = (page: Page, name: string) => page.getByRole("region", { name: `Condition ${name}` });
+// a stack's tile is named by its stack, and says so when it is an extra field
+const tile = (page: Page, cond: string, name: string) => condition(page, cond).getByRole("button", { name: new RegExp(`^${name}(, extra field)?$`) });
+const side = (page: Page) => page.getByRole("complementary", { name: "Analysis and run" });
+const experimentFolder = () => `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`;
 
-test("Run on experiment from Analyze fills two conditions from a folder, runs them and finishes", async ({ page }) => {
+test("Run on experiment from Analyze fills two conditions from a folder, runs them and opens the results", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   // No "experiment" in the label: palette.spec searches for that word among recent runs.
   const label = `E2E run ${Date.now()}`;
@@ -18,60 +24,58 @@ test("Run on experiment from Analyze fills two conditions from a folder, runs th
   await openStack(page, ["experiment", "Control"], "c1.tif");
   await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Run on experiment" }).click();
   await expect(page).toHaveURL(/\/experiment$/);
-  await expect(page.getByText("Using the settings you tuned on c1.tif.")).toBeVisible();
-  const analysis = page.getByRole("complementary", { name: "Analysis and run" }).getByRole("radio", { name: /Find rounded structures/ });
-  await expect(analysis).toHaveAttribute("aria-checked", "true");
+  await expect(side(page).getByText("As tuned on c1.tif in Explore")).toBeVisible();
+  await expect(side(page).getByRole("heading", { level: 2, name: "Find rounded structures" })).toBeVisible();
 
-  // Fill from the experiment folder: one condition per sub-folder.
+  // Fill from the experiment folder: one condition per sub-folder, the one named Control first as the control.
   await page.getByRole("button", { name: "Fill from a folder" }).click();
   const picker = page.getByRole("group", { name: "Folder with one sub-folder per condition" });
   await expect(picker.getByRole("listbox", { name: "Folders in experiment" })).toBeVisible();
   await picker.getByRole("button", { name: "Fill from “experiment”" }).click();
 
-  for (const [name, files] of [
-    ["Control", ["c1.tif", "c2.tif"]],
-    ["Treated", ["t1.tif", "t2.tif"]],
+  for (const [name, files, summary] of [
+    ["Control", ["c1", "c2"], "The control, 2 stacks"],
+    ["Treated", ["t1", "t2"], "2 stacks"],
   ] as const) {
     const block = condition(page, name);
     await expect(block.getByRole("textbox", { name: "Condition name" })).toHaveValue(name);
-    await expect(block).toContainText("2 samples, blank: blank.tif");
-    const rows = block.getByRole("table").getByRole("row");
-    await expect(rows).toHaveCount(3); // header + 2 stacks
-    for (const file of files) await expect(block.getByRole("table")).toContainText(file);
-    await expect(block.getByRole("table")).not.toContainText("blank.tif");
+    await expect(block.getByText(summary, { exact: true })).toBeVisible();
+    await expect(block.getByRole("button", { name: `Blank of ${name}: blank.tif` })).toBeVisible();
+    for (const file of files) await expect(tile(page, name, file)).toBeVisible();
+    await expect(tile(page, name, "blank")).toHaveCount(0);
   }
   await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
-
-  const side = page.getByRole("complementary", { name: "Analysis and run" });
-  await expect(side.getByText("4 samples in 2 conditions, 2 blanks")).toBeVisible();
-  await expect(side.getByText("Ready to run")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("4 stacks from experiment, in two conditions. Control is the control.")).toBeVisible();
+  await expect(side(page).getByText(/^4 stacks in two conditions/)).toBeVisible();
 
   // Name the run so it can be told apart in the job list, then run it.
-  await page.getByRole("textbox", { name: "Experiment title" }).fill(label);
-  const run = side.getByRole("button", { name: "Run on 4 stacks" });
-  await expect(run).toBeEnabled();
+  await side(page).getByRole("textbox", { name: "Experiment title" }).fill(label);
+  const run = side(page).getByRole("button", { name: "Run the experiment" });
+  await expect(run).toBeEnabled({ timeout: 15_000 });
   await run.click();
-  await expect(page).toHaveURL(/\/results\?job=[^&]+/);
-  const jobId = new URL(page.url()).searchParams.get("job")!;
-  expect(jobId).toBeTruthy();
 
-  const header = page.getByRole("region", { name: "Run" }).locator("header");
-  await expect(header.getByRole("heading", { level: 1 })).toHaveText(label);
-  await expect(header.getByText("Finished", { exact: true })).toBeVisible({ timeout: JOB_TIMEOUT });
-  await expect(page.getByRole("tablist", { name: "Result views" })).toBeVisible();
+  // The Running screen: every stack in a row, the log folded away, and Stop.
+  await expect(page).toHaveURL(/\/experiment\?job=[^&]+/);
+  const jobId = new URL(page.url()).searchParams.get("job")!;
+  const stacks = page.getByRole("table", { name: "Stacks" });
+  await expect(stacks.getByRole("row")).toHaveCount(5); // header + 4 stacks
+  await expect(page.getByRole("button", { name: "Show log" })).toHaveAttribute("aria-expanded", "false");
+
+  // When it finishes, Results opens on it.
+  await expect(page).toHaveURL(new RegExp(`/results\\?job=${jobId}`), { timeout: JOB_TIMEOUT });
 });
 
 test("the jobs pill shows progress while a run is going, and lists it as finished afterwards", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   const label = `E2E jobs ${Date.now()}`;
   // Start from the experiment folder through the library's "Use as experiment" link (?folder=).
-  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
-  const side = page.getByRole("complementary", { name: "Analysis and run" });
-  await expect(side.getByText("4 samples in 2 conditions, 2 blanks")).toBeVisible();
-  await page.getByRole("textbox", { name: "Experiment title" }).fill(label);
-  await expect(side.getByText("Ready to run")).toBeVisible({ timeout: 15_000 });
-  await side.getByRole("button", { name: "Run on 4 stacks" }).click();
-  await expect(page).toHaveURL(/\/results\?job=/);
+  await login(page, experimentFolder());
+  await expect(side(page).getByText(/^4 stacks in two conditions/)).toBeVisible();
+  await side(page).getByRole("textbox", { name: "Experiment title" }).fill(label);
+  const run = side(page).getByRole("button", { name: "Run the experiment" });
+  await expect(run).toBeEnabled({ timeout: 15_000 });
+  await run.click();
+  await expect(page).toHaveURL(/\/experiment\?job=/);
 
   // While it is queued or running the button names the work and shows a progress line.
   await expect(jobsButton(page)).toHaveAccessibleName(/^Jobs: .+/, { timeout: 15_000 });
@@ -86,4 +90,58 @@ test("the jobs pill shows progress while a run is going, and lists it as finishe
   await expect(row).toContainText("Find rounded structures");
   await page.keyboard.press("Escape");
   await expect(popover).toHaveCount(0);
+});
+
+test("stacks move with the keyboard, by dragging and from the bulk bar, and the control is sent with the run", async ({ page }) => {
+  await login(page, experimentFolder());
+  await expect(tile(page, "Control", "c1")).toBeVisible();
+
+  // Keyboard path for drag reorder: Alt+Down moves a stack to the next condition, Alt+Up back.
+  await tile(page, "Control", "c1").focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(tile(page, "Treated", "c1")).toBeFocused();
+  await expect(condition(page, "Treated").getByText("3 stacks", { exact: true })).toBeVisible();
+  await page.keyboard.press("Alt+ArrowRight");
+  await expect(condition(page, "Treated").locator("[data-tile] [role=button]").nth(1)).toHaveAccessibleName("c1");
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(tile(page, "Control", "c1")).toBeVisible();
+  await expect(condition(page, "Control").getByText("The control, 2 stacks", { exact: true })).toBeVisible();
+
+  // Select a range, then mark both as extra fields from the bulk bar.
+  await tile(page, "Treated", "t1").click();
+  await tile(page, "Treated", "t2").click({ modifiers: ["Shift"] });
+  const bar = page.getByRole("toolbar", { name: "Selected stacks" });
+  await expect(bar.getByText("2 stacks selected")).toBeVisible();
+  await bar.getByRole("button", { name: "Mark as extra field" }).click();
+  await expect(condition(page, "Treated").getByText("Only two extra fields", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Extra field: t1" })).toHaveAttribute("aria-pressed", "true");
+
+  // Move them with "Move to", then leave one out of the run.
+  await bar.getByRole("button", { name: /^Move to/ }).click();
+  await page.getByRole("menuitemradio", { name: "Control" }).click();
+  await expect(tile(page, "Control", "t2")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await tile(page, "Control", "t2").click();
+  await page.getByRole("toolbar", { name: "Selected stacks" }).getByRole("button", { name: "Leave out of the run" }).click();
+  await expect(tile(page, "Control", "t2")).toHaveCount(0);
+
+  // The quiet tag toggles one stack back into the statistics.
+  await page.getByRole("button", { name: "Extra field: t1" }).click();
+  await expect(page.getByRole("button", { name: "Extra field: t1" })).toHaveAttribute("aria-pressed", "false");
+
+  // Drag a stack onto the other condition.
+  await tile(page, "Control", "t1").dragTo(condition(page, "Treated").getByRole("button", { name: "Add stacks to Treated" }));
+  await expect(tile(page, "Treated", "t1")).toBeVisible();
+
+  // Making Treated the control sends it as the group's control flag.
+  const sent = page.waitForRequest((r) => {
+    if (!r.url().endsWith("/api/manifests/validate")) return false;
+    const groups = (r.postDataJSON() as { manifest: { groups: { name: string; control?: boolean }[] } }).manifest.groups;
+    return groups.find((g) => g.name === "Treated")?.control === true && !groups.some((g) => g.name === "Control" && g.control);
+  });
+  await side(page).getByRole("button", { name: /^Control:/ }).click();
+  await page.getByRole("menuitemradio", { name: "Treated" }).click();
+  await sent;
+  await expect(condition(page, "Treated").getByText(/^The control, /)).toBeVisible();
 });

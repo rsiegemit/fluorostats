@@ -1,0 +1,90 @@
+// What a submitted run will measure, kept for the Running screen: its stacks in
+// order with their conditions, and its settings as read-only rows. The server
+// streams only counts and log lines, so the page remembers the plan it sent.
+
+import { create } from "zustand";
+import type { Analysis, ChannelInfo, Param } from "@/api/types";
+import { formatWindows } from "@/lib/windows";
+import { type Draft, stackLabel, stackName } from "./model";
+
+export interface PlannedStack {
+  /** The manifest group (condition) name and stack label, as the run's log names them. */
+  group: string;
+  label: string;
+  /** The name shown beside its condition. */
+  name: string;
+  path: string;
+  color: number;
+}
+
+export interface SettingRow {
+  label: string;
+  value: string;
+}
+
+export interface RunPlan {
+  jobId: string;
+  kind: string;
+  title: string;
+  /** Empty for a folder analysis (its stacks are found by the run). */
+  stacks: PlannedStack[];
+  settings: SettingRow[];
+  control: string | null;
+  channel: number;
+  /** The run draws per-stack figures as it goes (domains), which a stop keeps. */
+  figures: boolean;
+}
+
+/** One setting's value in words: a choice's label, a channel's name, a number with its unit. */
+export function settingValue(p: Param, v: unknown, channels: readonly ChannelInfo[]): string {
+  if (v === null || v === undefined || v === "") return "Automatic";
+  if (typeof v === "boolean") return (p.invert ? !v : v) ? "On" : "Off";
+  if (p.kind === "channel" && typeof v === "number") return channels[v]?.name ?? `Channel ${v + 1}`;
+  if (p.kind === "windows") return formatWindows(v);
+  if (typeof v === "string") return p.choice_labels?.[v] ?? v;
+  if (typeof v === "number") return p.unit ? `${v}\u202f${p.unit}` : String(v);
+  return Array.isArray(v) ? v.join(", ") : JSON.stringify(v);
+}
+
+/** The settings shown without "more settings": the ones a run is usually read by. */
+export const settingRows = (params: readonly Param[], values: Record<string, unknown>, channels: readonly ChannelInfo[]): SettingRow[] =>
+  params.filter((p) => !p.advanced && !p.needs).map((p) => ({ label: p.label, value: settingValue(p, values[p.name], channels) }));
+
+interface PlanInput {
+  jobId: string;
+  analysis: Analysis;
+  title: string;
+  draft: Draft;
+  settings: Record<string, unknown>;
+  channels: readonly ChannelInfo[];
+}
+
+export function makePlan({ jobId, analysis, title, draft, settings, channels }: PlanInput): RunPlan {
+  const stacks = analysis.input === "manifest" ? draft.conditions.flatMap((c) => c.stacks.map((st) => ({ group: c.name, label: stackLabel(c, st), name: stackName(st), path: st.path, color: c.color }))) : [];
+  return {
+    jobId,
+    kind: analysis.id,
+    title,
+    stacks,
+    settings: settingRows(analysis.params, settings, channels),
+    control: draft.conditions.find((c) => c.id === draft.control)?.name ?? null,
+    channel: typeof settings.channel === "number" ? settings.channel : 0,
+    figures: analysis.id === "domains" && settings.figures !== false,
+  };
+}
+
+interface Plans {
+  plans: Record<string, RunPlan>;
+  /** The run this page started last: Experiment shows it while it runs. */
+  latest: string | null;
+  add: (plan: RunPlan) => void;
+  /** Back to the conditions: Experiment no longer shows the last run. */
+  dismiss: () => void;
+}
+
+export const useRunPlans = create<Plans>((set) => ({
+  plans: {},
+  latest: null,
+  add: (plan) => set((s) => ({ plans: { ...s.plans, [plan.jobId]: plan }, latest: plan.jobId })),
+  dismiss: () => set({ latest: null }),
+}));

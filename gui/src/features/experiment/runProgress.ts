@@ -1,0 +1,67 @@
+// Each stack's state in a running batch, from what the run says: its log names
+// every stack as it is analysed ("  [group/role] label", report.print_stack_line),
+// and the job carries its status. Pure, so the Running screen only draws it.
+
+import type { Job } from "@/api/types";
+import { progress } from "@/features/jobs/jobModel";
+import type { PlannedStack } from "./runPlan";
+
+export type StackState = "measured" | "measuring" | "waiting" | "failed" | "notMeasured";
+
+/** A line naming a stack: two spaces, the [tag] (group, or group/role), then the label. */
+const STACK_LINE = /^ {2}\[([^\]]+)\] (.+)$/;
+
+/** The [tag] and label of every stack line in the log, in order. */
+export function announced(log: string): { tag: string; label: string }[] {
+  return log.split("\n").flatMap((line) => {
+    const m = STACK_LINE.exec(line.replace(/\r$/, ""));
+    return m ? [{ tag: m[1]!, label: m[2]!.trim() }] : [];
+  });
+}
+
+/** Whether the log has named this stack (its tag is its group, or "group/role"). */
+const named = (lines: { tag: string; label: string }[], st: PlannedStack) =>
+  lines.some((l) => l.label === st.label && (l.tag === st.group || l.tag.startsWith(`${st.group}/`)));
+
+/** Every planned stack's state: named in the log is measured; while it runs, the first
+    one not named yet is being measured; after a failure it is the one that failed. */
+export function stackStates(stacks: readonly PlannedStack[], log: string, status: Job["status"]): StackState[] {
+  if (status === "succeeded") return stacks.map(() => "measured");
+  const lines = announced(log);
+  const seen = stacks.map((st) => named(lines, st));
+  const firstOpen = seen.indexOf(false);
+  return stacks.map((_, i) => {
+    if (seen[i]) return "measured";
+    if (status === "queued") return "waiting";
+    if (status === "running") return i === firstOpen ? "measuring" : "waiting";
+    if (status === "failed" && i === firstOpen) return "failed";
+    return "notMeasured";
+  });
+}
+
+/** Time left as a readout: a number and its unit ("2" "min", "40" "s"); null before it can be judged. */
+export function leftReadout(seconds: number | null): { value: string; unit: string } | null {
+  if (seconds === null) return null;
+  if (seconds < 60) return { value: String(Math.max(5, Math.round(seconds / 5) * 5)), unit: "s" };
+  const min = Math.round(seconds / 60);
+  return min < 60 ? { value: String(min), unit: "min" } : { value: (min / 60).toFixed(1), unit: "h" };
+}
+
+/** The screen's title: "Measuring 15 stacks", "Measured 15 stacks", "Stopped after 6 of 15 stacks". */
+export function runTitle(job: Pick<Job, "status" | "done" | "total">, planned: number): string {
+  const { done, total } = progress(job);
+  const n = total ?? planned;
+  const stacks = `${n} ${n === 1 ? "stack" : "stacks"}`;
+  switch (job.status) {
+    case "queued":
+      return `Waiting to measure ${stacks}`;
+    case "running":
+      return n ? `Measuring ${stacks}` : "Measuring";
+    case "succeeded":
+      return n ? `Measured ${stacks}` : "Measured";
+    case "failed":
+      return "The run stopped with an error";
+    default:
+      return n ? `Stopped after ${done} of ${stacks}` : "Stopped";
+  }
+}

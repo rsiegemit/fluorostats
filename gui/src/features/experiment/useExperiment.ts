@@ -32,7 +32,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const effectiveInput = inputDir ?? draft.folder;
 
   const plan = describeRun({ analysis, manifestKind, blanksUsed, draft, validation: check.validation, mapped: check.mapped, folderInputs, effectiveInput });
-  const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft });
+  const channels = meta.data?.channels ?? [];
+  const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,

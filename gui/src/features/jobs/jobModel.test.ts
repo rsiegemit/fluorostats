@@ -142,7 +142,8 @@ describe("job lists", () => {
     expect(resultsHref("2026 a")).toBe("/results?job=2026%20a");
     expect(viewedJob("/results", "?job=2026%20a")).toBe("2026 a");
     expect(viewedJob("/results", "")).toBeNull();
-    expect(viewedJob("/experiment", "?job=x")).toBeNull();
+    expect(viewedJob("/experiment", "?job=x")).toBe("x"); // its Running screen
+    expect(viewedJob("/", "?job=x")).toBeNull();
   });
 });
 

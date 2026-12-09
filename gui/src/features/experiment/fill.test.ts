@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Listing } from "@/api/types";
-import { conditionsFromFolders, suggestExtras } from "./fill";
+import { CONTROL_SERIES } from "@/lib/color";
+import { conditionsFromFolders, isControlName, suggestExtras } from "./fill";
 
 const ROOT = "/data/Dextran";
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({
@@ -33,7 +34,7 @@ describe("suggestExtras", () => {
   it("suggests underscore repeats, numbered fields and second images of a sample", () => {
     const s = suggestExtras(["dextran 1", "dextran 1_2", "dextran 3", "dextran 3 better", "sample field 2", "sample field 1", "x_1"]);
     expect(s.get("dextran 1_2")).toMatch(/second field of dextran 1/);
-    expect(s.get("dextran 3 better")).toMatch(/Another image of dextran 3/);
+    expect(s.get("dextran 3 better")).toMatch(/is another image of dextran 3/);
     expect(s.get("sample field 2")).toMatch(/field 2/);
     expect(s.has("sample field 1")).toBe(false);
     expect(s.has("x_1")).toBe(false);
@@ -95,5 +96,26 @@ describe("conditionsFromFolders", () => {
       { path: "/d/A", parent: "/d", entries: [e("/d/A", "a.tif"), e("/d/A", "preview.png", "image"), e("/d/A", "notes.txt", "other")] },
     ]);
     expect(out.draft.conditions[0]!.stacks.map((s) => s.path)).toEqual(["/d/A/a.tif"]);
+  });
+});
+
+describe("the control from folder names", () => {
+  it("is the one condition named as a control, put first and drawn in grey", () => {
+    const r: Listing = { path: "/d", parent: null, entries: ["Treated", "Control", "Other"].map((f) => e("/d", f, "folder")) };
+    const out = conditionsFromFolders(r, ["Treated", "Control", "Other"].map((f) => listing(`/d/${f}`, ["a.tif"])));
+    expect(out.draft.conditions.map((c) => [c.name, c.color])).toEqual([
+      ["Control", CONTROL_SERIES],
+      ["Other", 0],
+      ["Treated", 1],
+    ]);
+    expect(out.draft.control).toBe(out.draft.conditions[0]!.id);
+  });
+
+  it("is not guessed when no folder, or more than one, says so", () => {
+    expect(conditionsFromFolders(root, subs).draft.control).toBeNull();
+    const two: Listing = { path: "/d", parent: null, entries: ["ctrl A", "Vehicle"].map((f) => e("/d", f, "folder")) };
+    expect(conditionsFromFolders(two, ["ctrl A", "Vehicle"].map((f) => listing(`/d/${f}`, ["a.tif"]))).draft.control).toBeNull();
+    expect(isControlName("untreated cells")).toBe(true);
+    expect(isControlName("Controlled release")).toBe(false);
   });
 });

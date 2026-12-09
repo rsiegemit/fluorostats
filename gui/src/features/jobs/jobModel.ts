@@ -163,9 +163,10 @@ export function newlyFinished(before: ReadonlyMap<string, JobStatus>, jobs: read
 /** The Results route for a job. */
 export const resultsHref = (jobId: string) => `/results?job=${encodeURIComponent(jobId)}`;
 
-/** The job whose results are on screen at this route (see resultsHref), or null. */
+/** The job on screen at this route: its results, or its Running screen in Experiment (which
+    opens the results itself when it finishes); null for none. */
 export function viewedJob(pathname: string, search: string): string | null {
-  if (!pathname.startsWith("/results")) return null;
+  if (!pathname.startsWith("/results") && !pathname.startsWith("/experiment")) return null;
   return new URLSearchParams(search).get("job");
 }
 

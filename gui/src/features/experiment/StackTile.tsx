@@ -1,0 +1,79 @@
+import clsx from "clsx";
+import type { KeyboardEvent, MouseEvent } from "react";
+import { Check } from "lucide-react";
+import { Tag } from "@/components";
+import { basename } from "@/lib/format";
+import { type DraftStack, stackName } from "./model";
+import type { Modifiers } from "./selection";
+import { Thumb } from "./Thumb";
+import type { TileDrag } from "./useTileDrag";
+import s from "./ConditionRow.module.css";
+
+const MOVE_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+const modifiers = (ev: MouseEvent | KeyboardEvent): Modifiers => ({ shift: ev.shiftKey, toggle: isMac ? ev.metaKey : ev.ctrlKey });
+
+interface StackTileProps {
+  stack: DraftStack;
+  channel: number;
+  selected: boolean;
+  /** A dragged tile leaves a faint square where it was. */
+  lifted: boolean;
+  /** The insertion bar shows before this tile. */
+  slotBefore: boolean;
+  usesExtras: boolean;
+  drag: TileDrag;
+  onSelect: (mods: Modifiers) => void;
+  /** Alt + an arrow: move the stack (left / right within its condition, up / down to the next one). */
+  onMove: (key: string) => void;
+  onExtra: (extra: boolean) => void;
+  onLabel: (label: string) => void;
+}
+
+/** One stack: its thumbnail (click to select, drag to move), the quiet Extra field tag and its name. */
+export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, drag, onSelect, onMove, onExtra, onLabel }: StackTileProps) {
+  const name = stackName(stack);
+  const file = basename(stack.path);
+  const extra = usesExtras && stack.role === "aux";
+  const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
+    if (ev.altKey && MOVE_KEYS.includes(ev.key)) {
+      ev.preventDefault();
+      onMove(ev.key);
+    } else if (ev.key === " " || ev.key === "Enter") {
+      ev.preventDefault();
+      onSelect(modifiers(ev));
+    }
+  };
+  return (
+    <div className={clsx(s.tile, slotBefore && s.slotBefore)} data-tile="">
+      <div
+        role="button"
+        tabIndex={0}
+        aria-pressed={selected}
+        aria-label={`${name}${extra ? ", extra field" : ""}`}
+        aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
+        title={file}
+        className={clsx(s.pick, selected && s.selected, lifted && s.lifted)}
+        onClick={(ev) => onSelect(modifiers(ev))}
+        onKeyDown={onKeyDown}
+        {...drag.tile(stack.id)}
+      >
+        <Thumb path={stack.path} channel={channel} size={96} />
+        {selected && (
+          <span className={s.check} aria-hidden="true">
+            <Check size={12} strokeWidth={2.5} />
+          </span>
+        )}
+      </div>
+      {usesExtras && (
+        <span className={clsx(s.extra, extra && s.extraOn)}>
+          <Tag on={extra} onClick={() => onExtra(!extra)} label={`Extra field: ${name}`}>
+            Extra field
+          </Tag>
+        </span>
+      )}
+      <input className={s.tileName} value={name} aria-label={`Label for ${file}`} spellCheck={false} onChange={(ev) => onLabel(ev.target.value)} />
+    </div>
+  );
+}

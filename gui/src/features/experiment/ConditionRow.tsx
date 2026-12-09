@@ -1,0 +1,136 @@
+import clsx from "clsx";
+import { useState, type KeyboardEvent } from "react";
+import { GripVertical, Plus } from "lucide-react";
+import { dirname } from "@/lib/format";
+import { FolderPicker } from "@/features/library/FolderPicker";
+import { ConditionHeader } from "./ConditionHeader";
+import type { Action, Condition, Draft } from "./model";
+import type { MappedProblem } from "./problems";
+import type { StackSelection } from "./selection";
+import { keyboardMove } from "./stackEdits";
+import { StackTile } from "./StackTile";
+import type { TileDrag } from "./useTileDrag";
+import s from "./ConditionRow.module.css";
+
+export interface ConditionRowProps {
+  draft: Draft;
+  condition: Condition;
+  index: number;
+  dispatch: (a: Action) => void;
+  problems: MappedProblem[];
+  usesBlanks: boolean;
+  usesExtras: boolean;
+  colorable: boolean;
+  /** The channel thumbnails are drawn in (the analysis's tracer channel). */
+  channel: number;
+  selection: StackSelection;
+  drag: TileDrag;
+  /** Where pickers start when the condition has no stacks yet. */
+  startFolder: string | null;
+  /** Say a keyboard move out loud (a live region). */
+  announce: (text: string) => void;
+}
+
+/** One condition: a grip to reorder it, its header, and its stacks as tiles. */
+export function ConditionRow(p: ConditionRowProps) {
+  const { condition: c, dispatch, drag, draft } = p;
+  const [picker, setPicker] = useState<"stacks" | "blank" | null>(null);
+  const here = c.stacks[0]?.path ?? c.blanks[0];
+  const start = here ? dirname(here) : p.startFolder;
+  const name = c.name || `condition ${p.index + 1}`;
+
+  const onGripKey = (ev: KeyboardEvent) => {
+    if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
+    ev.preventDefault();
+    dispatch({ type: "moveCondition", id: c.id, delta: ev.key === "ArrowUp" ? -1 : 1 });
+  };
+
+  return (
+    <section id={`cond-${c.id}`} className={s.row} aria-label={`Condition ${c.name || p.index + 1}`}>
+      <button type="button" className={s.grip} aria-label={`Move ${name} up or down`} aria-keyshortcuts="ArrowUp ArrowDown" title="Move with ↑ and ↓" onKeyDown={onGripKey}>
+        <GripVertical size={14} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+      <ConditionHeader
+        condition={c}
+        isControl={draft.control === c.id}
+        dispatch={dispatch}
+        problems={p.problems}
+        usesBlanks={p.usesBlanks}
+        usesExtras={p.usesExtras}
+        colorable={p.colorable}
+        channel={p.channel}
+        blankOver={drag.blankOver === c.id}
+        blankDrop={drag.blank(c)}
+        onChooseBlank={() => setPicker("blank")}
+      />
+      <Tiles {...p} onAdd={() => setPicker(picker === "stacks" ? null : "stacks")} adding={picker === "stacks"} />
+      {picker && (
+        <div className={s.picker}>
+          <ConditionPicker kind={picker} condition={c} dispatch={dispatch} start={start} onClose={() => setPicker(null)} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onAdd, adding }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
+  const slot = drag.slot?.id === c.id ? drag.slot.index : null;
+  const move = (stackId: string, key: string) => {
+    const action = keyboardMove(draft, stackId, key);
+    if (!action || action.type !== "moveStacks") return;
+    dispatch(action);
+    const to = draft.conditions.find((x) => x.id === action.to);
+    announce(to && to.id !== c.id ? `Moved to ${to.name}.` : "Moved.");
+    // The tile re-mounts where it lands; keep the keyboard on it.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-stack="${stackId}"] [role="button"]`)?.focus());
+  };
+  return (
+    <div className={s.tiles} {...drag.row(c)}>
+      {c.stacks.map((st, i) => (
+        <div key={st.id} data-stack={st.id} className={s.tileSlot}>
+          <StackTile
+            stack={st}
+            channel={channel}
+            selected={selection.ids.includes(st.id)}
+            lifted={!!drag.dragging?.includes(st.id)}
+            slotBefore={slot === i}
+            usesExtras={usesExtras}
+            drag={drag}
+            onSelect={(mods) => selection.click(st.id, mods)}
+            onMove={(key) => move(st.id, key)}
+            onExtra={(extra) => dispatch({ type: "setRole", id: c.id, stackId: st.id, role: extra ? "aux" : "primary" })}
+            onLabel={(label) => dispatch({ type: "setLabel", id: c.id, stackId: st.id, label })}
+          />
+        </div>
+      ))}
+      <div className={clsx(s.tile, slot !== null && slot >= c.stacks.length && s.slotBefore)}>
+        <button type="button" className={s.add} aria-expanded={adding} aria-label={`Add stacks to ${c.name || "this condition"}`} onClick={onAdd}>
+          <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        <span className={s.addText}>Add stacks</span>
+      </div>
+    </div>
+  );
+}
+
+interface PickerProps {
+  kind: "stacks" | "blank";
+  condition: Condition;
+  dispatch: (a: Action) => void;
+  start: string | null;
+  onClose: () => void;
+}
+
+function ConditionPicker({ kind, condition: c, dispatch, start, onClose }: PickerProps) {
+  const name = c.name || "this condition";
+  const pickBlank = (path: string) => {
+    dispatch({ type: "addBlank", id: c.id, path });
+    onClose();
+  };
+  const pickStacks = (paths: string[]) => {
+    dispatch({ type: "addStacks", id: c.id, paths });
+    onClose();
+  };
+  if (kind === "blank") return <FolderPicker title={`Blank for ${name}`} start={start} mode={{ kind: "stack", onPick: pickBlank }} onCancel={onClose} />;
+  return <FolderPicker title={`Add stacks to ${name}`} start={start} mode={{ kind: "stacks", onPick: pickStacks }} onCancel={onClose} />;
+}

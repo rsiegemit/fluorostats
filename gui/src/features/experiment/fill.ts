@@ -6,13 +6,15 @@ import type { Entry, Listing } from "@/api/types";
 import { basename, fileStem } from "@/lib/format";
 import { isBlankName, naturalCompare } from "@/features/library/libraryModel";
 import { type Condition, type Draft, makeStack, newId } from "./model";
-import { SERIES_COUNT } from "@/lib/color";
+import { CONTROL_SERIES } from "@/lib/color";
+import { colorAt } from "./stackEdits";
 
 /** Entries that can be a sample in a batch analysis (z-stacks). */
 const isVolume = (e: Entry) => e.kind === "volume";
 
 /**
- * Why each stem looks like an extra field rather than a sample, keyed by stem.
+ * Why each stem looks like an extra field rather than a sample, keyed by stem: a sentence
+ * that follows the stack's name ("dextran 1_2 looks like a second field of dextran 1.").
  * - a numbered field ("field 2", "fov 3", "pos 2"; field 1 is the sample);
  * - an underscore repeat ("dextran 1_2") – a second field of "dextran 1";
  * - another image of a numbered sample ("dextran 3 better" beside "dextran 3").
@@ -23,7 +25,7 @@ export function suggestExtras(stems: string[]): Map<string, string> {
   for (const stem of stems) {
     const field = /\b(?:field|fov|pos(?:ition)?)[\s_-]*(\d+)\b/i.exec(stem);
     if (field && Number(field[1]) > 1) {
-      out.set(stem, `Looks like field ${field[1]}, an extra field of the same sample.`);
+      out.set(stem, `looks like field ${field[1]}, an extra field of the same sample.`);
       continue;
     }
     const under = /^(.*\S)_(\d+)$/.exec(stem);
@@ -32,14 +34,14 @@ export function suggestExtras(stems: string[]): Map<string, string> {
       out.set(
         stem,
         have.has(base.toLowerCase())
-          ? `Looks like a second field of ${base}.`
-          : `Looks like field ${under[2]} of an earlier sample.`,
+          ? `looks like a second field of ${base}.`
+          : `looks like field ${under[2]} of an earlier sample.`,
       );
       continue;
     }
     const sample = /^(\D*\d+)\b/.exec(stem)?.[1];
     if (sample && sample.length < stem.length && have.has(sample.toLowerCase())) {
-      out.set(stem, `Another image of ${sample}. Keep one as the sample and mark the other extra.`);
+      out.set(stem, `is another image of ${sample}, so one of them is probably an extra field.`);
     }
   }
   return out;
@@ -58,7 +60,7 @@ function conditionFrom(name: string, color: number, volumes: string[], sharedBla
   return {
     id: newId("c"),
     name,
-    color: color % SERIES_COUNT,
+    color: colorAt(color),
     blanks: blanks.length ? blanks : sharedBlanks,
     stacks: samples.map((p) => makeStack(p, extras.get(fileStem(basename(p))) ?? null)),
   };
@@ -99,5 +101,17 @@ export function conditionsFromFolders(root: Listing, subs: Listing[]): Filled {
         `${ignored.length === 1 ? basename(ignored[0]!) : `${ignored.length} stacks`} beside the condition folders ${ignored.length === 1 ? "was" : "were"} left out.`,
       );
   }
-  return { draft: { conditions, folder: root.path }, notes };
+  return { draft: withControl(conditions, root.path), notes };
+}
+
+/** A folder name that says it is the control ("Control", "ctrl", "untreated", "vehicle", "mock"). */
+export const isControlName = (name: string) => /\b(?:control|ctrl|untreated|vehicle|mock)\b/i.test(name);
+
+/** The conditions with the one named as the control (if exactly one is) first and in the control's grey. */
+function withControl(conditions: Condition[], folder: string): Draft {
+  const named = conditions.filter((c) => isControlName(c.name));
+  if (named.length !== 1 || conditions.length < 2) return { conditions, folder, control: null };
+  const control = named[0]!;
+  const rest = conditions.filter((c) => c !== control).map((c, i) => ({ ...c, color: colorAt(i) }));
+  return { conditions: [{ ...control, color: CONTROL_SERIES }, ...rest], folder, control: control.id };
 }

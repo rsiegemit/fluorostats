@@ -1,11 +1,14 @@
-import { Plus } from "lucide-react";
-import { Button, Notice } from "@/components";
-import { ConditionBlock } from "./ConditionBlock";
+import { useEffect, useState } from "react";
+import { Notice } from "@/components";
+import { BulkBar } from "./BulkBar";
+import { ConditionRow } from "./ConditionRow";
 import { type ManifestKind, usesExtras } from "./manifest";
+import { useSelection } from "./selection";
 import type { Experiment } from "./useExperiment";
+import { useTileDrag } from "./useTileDrag";
 import s from "./ExperimentWorkspace.module.css";
 
-/** Bring a condition into view and focus its name: the checklist's link to the problem. */
+/** Bring a condition into view and focus its name: the footer's link to a problem. */
 export function jumpToCondition(id: string) {
   const el = document.getElementById(`cond-${id}`);
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -13,72 +16,68 @@ export function jumpToCondition(id: string) {
   el?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
 }
 
-/** The conditions, each with its blank and stacks, under the notes about how they were filled. */
+/** The tracer channel the analysis reads, for thumbnails (0 when the setting is not a channel index). */
+const channelOf = (settings: Record<string, unknown>) => (typeof settings.channel === "number" ? settings.channel : 0);
+
+/** The conditions, each a row of stack tiles, with the bulk bar while stacks are selected. */
 export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestKind: ManifestKind }) {
   const { draft, dispatch, mapped, blanksUsed, startFolder, analysis } = ex;
-  // the colour is written to the manifest only where the driver takes a group colour
-  const colorable = !!analysis?.group_fields.includes("color");
+  const extras = usesExtras(manifestKind);
+  const selection = useSelection(draft);
+  const drag = useTileDrag({ selected: selection.ids, usesBlanks: blanksUsed, dispatch });
+  const [said, announce] = useState("");
+  const { clear } = selection;
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && clear();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [clear]);
+
   return (
     <>
-      <SheetNotices ex={ex} manifestKind={manifestKind} />
-      {draft.conditions.map((c, i) => (
-        <div key={c.id} id={`cond-${c.id}`}>
-          <ConditionBlock
+      <SheetNotices ex={ex} />
+      <div className={s.rows}>
+        {draft.conditions.map((c, i) => (
+          <ConditionRow
+            key={c.id}
+            draft={draft}
             condition={c}
             index={i}
-            count={draft.conditions.length}
             dispatch={dispatch}
             problems={mapped.filter((p) => p.conditionIds.includes(c.id))}
             usesBlanks={blanksUsed}
-            usesExtras={usesExtras(manifestKind)}
-            colorable={colorable}
+            usesExtras={extras}
+            colorable={!!analysis?.group_fields.includes("color")}
+            channel={channelOf(ex.settings)}
+            selection={selection}
+            drag={drag}
             startFolder={startFolder}
+            announce={announce}
           />
-        </div>
-      ))}
-      <div className={s.addCondition}>
-        <Button variant="quiet" icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => dispatch({ type: "addCondition" })}>
-          Add condition
-        </Button>
+        ))}
       </div>
+      <p className="visually-hidden" aria-live="polite">
+        {said}
+      </p>
+      {selection.ids.length > 0 && <BulkBar draft={draft} ids={selection.ids} usesExtras={extras} dispatch={dispatch} onClear={clear} />}
     </>
   );
 }
 
-/** What the fill left to say: the folder's notes, extras the analysis ignores, extras it suggests. */
-function SheetNotices({ ex, manifestKind }: { ex: Experiment; manifestKind: ManifestKind }) {
-  const { notes, ignoredExtras, analysis, counts, dispatch } = ex;
+/** What the fill left to say: the folder's notes, and extra fields this analysis does not have. */
+function SheetNotices({ ex }: { ex: Experiment }) {
+  const { notes, ignoredExtras, analysis } = ex;
+  if (!notes.length && !(ignoredExtras > 0 && analysis)) return null;
   return (
-    <>
-      {notes.length > 0 && (
-        <div className={s.inset}>
-          <Notice tone="info">{notes.join(" ")}</Notice>
-        </div>
-      )}
+    <div className={s.notes}>
+      {notes.length > 0 && <Notice tone="info">{notes.join(" ")}</Notice>}
       {ignoredExtras > 0 && analysis && (
-        <div className={s.inset}>
-          <Notice tone="warn" title={`${analysis.title} has no extra fields`}>
-            {ignoredExtras === 1
-              ? "The stack marked extra counts as a sample here. Remove it if it should not count."
-              : `The ${ignoredExtras} stacks marked extra count as samples here. Remove them if they should not count.`}
-          </Notice>
-        </div>
+        <Notice>
+          {analysis.title} has no extra fields, so {ignoredExtras === 1 ? "the stack marked extra counts" : `the ${ignoredExtras} stacks marked extra count`} as{" "}
+          {ignoredExtras === 1 ? "a stack" : "stacks"} here.
+        </Notice>
       )}
-      {usesExtras(manifestKind) && counts.suggestions > 0 && (
-        <div className={s.inset}>
-          <div className={s.suggestBanner}>
-            <div>
-              <strong>
-                {counts.suggestions === 1 ? "1 stack looks" : `${counts.suggestions} stacks look`} like an extra field
-              </strong>
-              <p>Extra fields are analysed and shown, but left out of the group statistics, so each sample counts once.</p>
-            </div>
-            <Button size="sm" onClick={() => dispatch({ type: "acceptSuggestions" })}>
-              Mark {counts.suggestions === 1 ? "it" : `all ${counts.suggestions}`} as extra
-            </Button>
-          </div>
-        </div>
-      )}
-    </>
+    </div>
   );
 }

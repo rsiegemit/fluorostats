@@ -6,7 +6,8 @@
 import type { Analysis, AnalysisId, Manifest, ManifestGroup } from "@/api/types";
 import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
-import { SERIES_COUNT } from "@/lib/color";
+import { CONTROL_SERIES } from "@/lib/color";
+import { colorAt } from "./stackEdits";
 
 export type ManifestKind = "domains" | "depth" | "viability";
 
@@ -28,13 +29,14 @@ function settingsPart(kind: ManifestKind, s: Settings, extras: Record<string, un
 }
 
 /** One condition as a manifest group, with only the group keys its driver accepts. */
-function group(kind: ManifestKind, fields: readonly string[], c: Condition, colorHex: string): ManifestGroup {
+function group(kind: ManifestKind, fields: readonly string[], c: Condition, colorHex: string, isControl: boolean): ManifestGroup {
   const stacks = c.stacks.map((st: DraftStack) =>
     ANALYSES[kind].extras ? { label: stackLabel(c, st), path: st.path, role: st.role } : { label: stackLabel(c, st), path: st.path },
   );
   const g: ManifestGroup = { name: c.name, stacks };
   if (fields.includes("color")) g.color = colorHex;
   if (fields.includes("background") && c.blanks.length) g.background = c.blanks.length === 1 ? c.blanks[0] : [...c.blanks];
+  if (fields.includes("control") && isControl) g.control = true;
   return g;
 }
 
@@ -59,7 +61,7 @@ export function buildManifest({ kind, analysis, draft, settings, title, colors, 
     title,
     ...keep,
     ...settingsPart(kind, settings, extras),
-    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, colors[c.color % colors.length] ?? "#a2abb5")),
+    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, colors[c.color % colors.length] ?? "#a2abb5", c.id === draft.control)),
   };
 }
 
@@ -118,11 +120,14 @@ export interface Loaded {
 export function loadManifest(m: Manifest, folder: string | null, kind: ManifestKind): Loaded {
   const settings: Settings = ANALYSES[kind].loadSettings?.(m) ?? {};
   const extras = Object.fromEntries(Object.entries(m).filter(([k]) => k !== "groups" && k !== "title"));
+  const others = (m.groups ?? []).map((g) => g.control !== true);
   const conditions: Condition[] = (m.groups ?? []).map((g, i) => {
+    // The control keeps the grey; the others count colours among themselves.
+    const rank = others.slice(0, i).filter(Boolean).length;
     const c: Condition = {
       id: newId("c"),
       name: String(g.name ?? ""),
-      color: i % SERIES_COUNT,
+      color: g.control === true ? CONTROL_SERIES : colorAt(rank),
       blanks: g.background === undefined ? [] : Array.isArray(g.background) ? [...g.background] : [g.background],
       stacks: [],
     };
@@ -132,5 +137,6 @@ export function loadManifest(m: Manifest, folder: string | null, kind: ManifestK
     });
     return { ...c, stacks };
   });
-  return { kind, draft: { conditions, folder }, settings, title: typeof m.title === "string" ? m.title : null, extras };
+  const control = conditions[others.indexOf(false)]?.id ?? null;
+  return { kind, draft: { conditions, folder, control }, settings, title: typeof m.title === "string" ? m.title : null, extras };
 }
