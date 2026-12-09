@@ -3,14 +3,6 @@
   gap: var(--space-3);
   padding: var(--space-4);
 }
-.name {
-  display: inline-block;
-  max-width: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-}
 .uncal {
   color: var(--warn);
 }
