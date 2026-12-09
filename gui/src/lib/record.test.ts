@@ -148,6 +148,7 @@ describe("settings as the analysis form labels them", () => {
   const catalog: Analysis[] = [
     {
       id: "domains",
+      outputs: {},
       title: "Find rounded structures",
       summary: "",
       input: "manifest",
@@ -167,6 +168,7 @@ describe("settings as the analysis form labels them", () => {
     },
     {
       id: "quant3d",
+      outputs: {},
       title: "3D network and coverage",
       summary: "",
       input: "folder",

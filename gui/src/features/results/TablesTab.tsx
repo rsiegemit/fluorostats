@@ -13,7 +13,8 @@ import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
 import type { ParentRun } from "@/features/commands/CommandDialog";
-import { fileNamed, summarySpec } from "./summaryModel";
+import { fileNamed } from "./summaryModel";
+import { useSummarySpec } from "./hooks";
 import s from "./TablesTab.module.css";
 
 const PAGE = 300;
@@ -24,7 +25,8 @@ export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?
   const [chosen, setChosen] = useState<string | null>(files[0]?.path ?? null);
   const file = files.find((f) => f.path === chosen) ?? files[0] ?? null;
   // A table of test results (contrasts.csv) cannot be compared again: the commands then run on the per-sample table.
-  const perSample = tool ? (fileNamed(files, summarySpec(tool).perSample)?.path ?? null) : null;
+  const spec = useSummarySpec(tool);
+  const perSample = spec ? (fileNamed(files, spec.perSample)?.path ?? null) : null;
   if (!file) return <EmptyState title="No tables">This run wrote no CSV files.</EmptyState>;
   return (
     <div className={s.layout}>

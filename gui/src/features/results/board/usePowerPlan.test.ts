@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec } from "../summaryModel";
-import { summarySpec } from "../summaryModel";
+import { summarySpec } from "@/lib/analyses";
+import { TEST_CATALOG } from "@/lib/testCatalog";
 import { planCorrections } from "./plan";
 import { canonicalPair, powerJob } from "./usePowerPlan";
 
@@ -11,7 +12,7 @@ const board = {
   table: { columns: ["group", "stack", "role", "lambda_um", "lambda_fit_ok", "auc_normalized_0_100um"], rows: [], truncated: false },
   order: ["GelMA", "ALMA 0.5%", "ALMA 1%"],
   perSamplePath: "/runs/R/auc_per_stack.csv",
-  spec: summarySpec("depth"),
+  spec: summarySpec("depth", TEST_CATALOG)!,
 };
 const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", format: "number", unit: "µm", help: "" };
 const [run, single, measures] = planCorrections({ n: 2, ofRun: true }, 2);

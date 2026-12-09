@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useTable } from "@/api/hooks";
+import { useAnalyses, useTable } from "@/api/hooks";
+import { summarySpec } from "@/lib/analyses";
 import type { AnalysisId, Run, Table } from "@/api/types";
-import { chartableMetrics, contrastLabel, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, summarySpec, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
+import { chartableMetrics, contrastLabel, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
 import { familyOf, testsOf, type TestFamily } from "./words";
@@ -52,11 +53,13 @@ export type BoardState = { status: "none" } | { status: "loading" } | { status: 
 
 /** The board of a finished analysis run: loads its per-sample table and tests. */
 export function useBoard(run: Run, tool: AnalysisId | null): BoardState {
-  const spec = tool ? summarySpec(tool) : null;
+  const catalog = useAnalyses();
+  const spec = tool ? summarySpec(tool, catalog.data) : null;
   const perSample = spec ? fileNamed(run.files, spec.perSample) : null;
   const contrastsFile = spec ? fileNamed(run.files, spec.comparisons) : null;
   const table = useTable(perSample?.path ?? null);
   const contrasts = useTable(contrastsFile?.path ?? null);
+  if (tool && catalog.isPending) return { status: "loading" };
   if (!tool || !spec || !perSample) return { status: "none" };
   if (table.isPending || (contrastsFile && contrasts.isPending)) return { status: "loading" };
   if (table.isError) return { status: "error", message: table.error.message, file: spec.perSample };

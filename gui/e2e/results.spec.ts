@@ -76,6 +76,7 @@ test.describe("a finished domains run", () => {
     await expect(share.getByRole("group", { name: "What to do with Share of gel volume" }).getByRole("button")).toHaveText([
       "Compare",
       "Plan",
+      "Agree",
       "Figure",
       "Samples",
       "",

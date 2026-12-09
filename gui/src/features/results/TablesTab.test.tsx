@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type { RunFile, Table } from "@/api/types";
+import { TEST_CATALOG } from "@/lib/testCatalog";
 import { commandTarget, isGroupable, isResultsTable, resultFigure } from "./tableModel";
 import { TablesTab } from "./TablesTab";
 
@@ -20,6 +21,7 @@ vi.mock("@/features/commands/CommandDialog", () => ({
 
 vi.mock("@/api/hooks", () => ({
   useTable: (path: string) => ({ data: TABLES[path], isPending: false, isError: false, error: null }),
+  useAnalyses: () => ({ data: TEST_CATALOG, isPending: false }),
 }));
 
 const file = (name: string): RunFile => ({ name, path: `/run/${name}`, kind: "table", size: 100 });

@@ -1,3 +1,4 @@
+import { useAnalyses, useCommandOutputs } from "@/api/hooks";
 import type { AnalysisId, Run, Table } from "@/api/types";
 import { tableTool } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
@@ -123,10 +124,11 @@ function AgreementCharts({ summary, points, tool }: { summary: Table; points: Ta
 
 /** The Summary of an agreement run: the Bland-Altman plot, the numbers, and CCC and ICC as charts. */
 export function AgreementSummary({ run }: { run: Run }) {
-  const tool = tableTool(run.config);
-  const summary = fileNamed(run.files, "agreement.csv");
-  const points = fileNamed(run.files, "agreement_points.csv");
-  if (!summary) return <EmptyState title="No agreement table here">This run wrote no agreement.csv.</EmptyState>;
+  const tool = tableTool(run.config, useAnalyses().data);
+  const [summaryName, pointsName] = useCommandOutputs("agreement");
+  const summary = summaryName ? fileNamed(run.files, summaryName) : null;
+  const points = pointsName ? fileNamed(run.files, pointsName) : null;
+  if (!summary) return <EmptyState title="No agreement table here">This run wrote no agreement table.</EmptyState>;
   return (
     <div className={st.page}>
       <section className={st.section} aria-label="Agreement of two methods">
@@ -162,9 +164,10 @@ function ApChart({ table }: { table: Table }) {
 
 /** The Summary of a validate run: its scores and the average precision at each overlap. */
 export function ValidateSummary({ run }: { run: Run }) {
-  const scores = fileNamed(run.files, "validation.csv");
-  const ap = fileNamed(run.files, "validation_ap.csv");
-  if (!scores) return <EmptyState title="No scores here">This run wrote no validation.csv.</EmptyState>;
+  const [scoresName, apName] = useCommandOutputs("validate");
+  const scores = scoresName ? fileNamed(run.files, scoresName) : null;
+  const ap = apName ? fileNamed(run.files, apName) : null;
+  if (!scores) return <EmptyState title="No scores here">This run wrote no table of scores.</EmptyState>;
   return (
     <div className={st.page}>
       <section className={st.section} aria-label="Segmentation against the ground truth">

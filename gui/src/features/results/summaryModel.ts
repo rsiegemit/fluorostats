@@ -15,7 +15,7 @@ export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format"
   column: string;
 }
 
-export const summarySpec = (tool: AnalysisId): SummarySpec => ANALYSES[tool].summary;
+
 
 const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help, circular: info.circular, missingWhy: info.missingWhy });
 
