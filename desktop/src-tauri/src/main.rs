@@ -16,6 +16,8 @@ use tauri_plugin_window_state::StateFlags;
 
 /// The one window's label (capabilities/main.json grants it its permissions by this name).
 pub const MAIN_WINDOW: &str = "main";
+/// The window's title when it names no document (the interface sets "<dataset> — FluoroStats").
+pub const APP_TITLE: &str = "FluoroStats";
 /// The window's first size, in logical pixels.
 const DEFAULT_WINDOW: (f64, f64) = (1440.0, 900.0);
 /// The smallest window the interface is laid out for (the quality bar's 1280 × 800).
@@ -29,7 +31,7 @@ const TRAFFIC_LIGHTS: (f64, f64) = (16.0, 20.0);
 fn build_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     let nav = app.clone();
     let builder = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App("index.html".into()))
-        .title("FluoroStats")
+        .title(APP_TITLE)
         .inner_size(DEFAULT_WINDOW.0, DEFAULT_WINDOW.1)
         .min_inner_size(MIN_WINDOW.0, MIN_WINDOW.1)
         .on_navigation(move |url| engine::allow_navigation(&nav, url));

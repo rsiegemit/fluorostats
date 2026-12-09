@@ -7,6 +7,10 @@ function show() {
   const stopped = location.hash === `#${SPLASH.stopped}`;
   document.getElementById("starting").hidden = stopped;
   document.getElementById("stopped").hidden = !stopped;
+  // why it stopped, when the shell knows more (?why=): it never started, or stopped while starting
+  const why = new URLSearchParams(location.search).get("why");
+  document.getElementById("why").textContent = why ?? "";
+  document.getElementById("why").hidden = !stopped || !why;
   if (stopped) document.getElementById("restart").focus();
 }
 

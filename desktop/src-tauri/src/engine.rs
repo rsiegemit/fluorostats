@@ -52,8 +52,14 @@ struct Ready {
     token: String,
 }
 
-/// The splash page, showing why the engine is not there (`#stopped`) or that it is starting.
-fn splash_url(app: &AppHandle, state: &str) -> Option<Url> {
+/// Why the engine stopped, when the splash can say more than that it did: it never started,
+/// or it stopped before it was ready (so pressing Restart engine again may not help).
+const WHY_NOT_STARTED: &str = "It could not be started. Quit FluoroStats and open it again.";
+const WHY_NOT_READY: &str = "It stopped while starting. If it does so again, quit FluoroStats and open it again.";
+
+/// The splash page, showing why the engine is not there (`#stopped`, with `why` when known)
+/// or that it is starting.
+fn splash_url(app: &AppHandle, state: &str, why: Option<&str>) -> Option<Url> {
     let base = app.get_webview_window(crate::MAIN_WINDOW)?.url().ok()?;
     let mut url = if base.scheme() == "http" && base.host_str() == Some(LOOPBACK) {
         // tauri://localhost on macOS and Linux, http://tauri.localhost on Windows
@@ -63,11 +69,34 @@ fn splash_url(app: &AppHandle, state: &str) -> Option<Url> {
         base
     };
     url.set_fragment(Some(state));
+    url.set_query(None);
+    if let Some(why) = why {
+        url.query_pairs_mut().append_pair("why", why);
+    }
     Some(url)
 }
 
-fn show_splash(app: &AppHandle, state: &str) {
-    if let (Some(window), Some(url)) = (app.get_webview_window(crate::MAIN_WINDOW), splash_url(app, state)) {
+/// A sheet still over the window (a file chooser left open as the engine stopped) would cover
+/// the splash's Restart engine: end it, as its Cancel would.
+#[cfg(target_os = "macos")]
+fn end_sheet(window: &tauri::WebviewWindow) {
+    let Ok(ns) = window.ns_window() else { return };
+    let ns = ns as usize;
+    let _ = window.run_on_main_thread(move || {
+        // SAFETY: ns_window() is this window's live NSWindow, used here on the main thread.
+        let window = unsafe { &*(ns as *const objc2_app_kit::NSWindow) };
+        if let Some(sheet) = window.attachedSheet() {
+            window.endSheet(&sheet);
+        }
+    });
+}
+
+fn show_splash(app: &AppHandle, state: &str, why: Option<&str>) {
+    if let (Some(window), Some(url)) = (app.get_webview_window(crate::MAIN_WINDOW), splash_url(app, state, why)) {
+        // the splash names no document
+        let _ = window.set_title(crate::APP_TITLE);
+        #[cfg(target_os = "macos")]
+        end_sheet(&window);
         let _ = window.navigate(url);
     }
 }
@@ -107,7 +136,7 @@ pub fn start(app: &AppHandle) {
         Ok(pair) => pair,
         Err(e) => {
             eprintln!("FluoroStats: the engine could not start: {e}");
-            show_splash(app, SPLASH_STOPPED);
+            show_splash(app, SPLASH_STOPPED, Some(WHY_NOT_STARTED));
             return;
         }
     };
@@ -134,7 +163,7 @@ pub fn start(app: &AppHandle) {
                     engine.child.lock().unwrap().take();
                     ENGINE_GROUP.store(0, Ordering::SeqCst);
                     if !engine.quitting.load(Ordering::SeqCst) {
-                        show_splash(&app, SPLASH_STOPPED);
+                        show_splash(&app, SPLASH_STOPPED, (!ready).then_some(WHY_NOT_READY));
                     }
                     break;
                 }
@@ -189,7 +218,7 @@ pub fn forward_termination() {
 pub async fn restart_engine(app: AppHandle) {
     stop(&app);
     app.state::<Engine>().quitting.store(false, Ordering::SeqCst);
-    show_splash(&app, SPLASH_STARTING);
+    show_splash(&app, SPLASH_STARTING, None);
     start(&app);
 }
 
