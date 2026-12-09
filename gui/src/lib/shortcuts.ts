@@ -67,7 +67,9 @@ export type ShortcutId = keyof typeof SHORTCUTS;
 /** The sheet's groups, in the order it shows them. */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   { title: "Anywhere", items: ["palette", "shortcuts", "openFolder", "goExplore", "goExperiment", "goResults"] },
-  { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "planeXY", "planeXZ", "planeYZ", "projection", "channel", "autoContrast"] },
+  { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "projection", "channel", "autoContrast"] },
+  // the plane keys name the axis the slice is cut along, a scheme of their own beside the view keys
+  { title: "Which way a slice is cut", items: ["planeXY", "planeXZ", "planeYZ"] },
   { title: "Moving through stacks", items: ["prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
   { title: "Comparing stacks", items: ["compareAdd", "compareEnd"] },
   { title: "3D view", items: ["view3dReset", "view3dTop", "view3dSide", "view3dOblique"] },

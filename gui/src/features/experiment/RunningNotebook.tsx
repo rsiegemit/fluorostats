@@ -33,6 +33,8 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
   const active = !!job && isActive(job.status);
   const total = p.total ?? plan?.stacks.length ?? null;
   const time = leftReadout(left);
+  // before the first stack is done the stacks are all under way at once: say it is starting, and keep the line moving
+  const starting = active && p.done === 0;
   useProgressAnnouncements(p.done, total, left, run.now, active);
   return (
     <div className={s.panel}>
@@ -50,7 +52,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
             {active && (
               <div>
                 <span className={s.number}>
-                  {time ? time.value : "—"}
+                  {time ? time.value : starting ? <span className={s.unit}>Starting…</span> : "—"}
                   {time && <span className={s.unit}>{time.unit}</span>}
                 </span>
                 <span className={s.label} title={time ? "Estimated from the stacks measured so far, or from earlier runs on this computer" : "Estimated once two stacks are measured, or from an earlier run of this analysis here"}>
@@ -59,7 +61,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
               </div>
             )}
           </div>
-          <ProgressLine fraction={p.fraction} active={active} label="Stacks measured" className={s.bar} />
+          <ProgressLine fraction={starting ? null : p.fraction} active={active} label="Stacks measured" className={s.bar} />
         </section>
         <section className={s.section} aria-labelledby="run-settings">
           <h3 id="run-settings" className={s.h}>

@@ -173,7 +173,7 @@ test("after a reload, Recent lists the folder of the stacks opened and opens the
   await openStack(page, ["B"], "b1.tif");
   await page.waitForLoadState("networkidle");
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Recent" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Datasets" })).toBeVisible();
   const card = page.getByRole("list", { name: "Folders" }).getByRole("button", { name: /^B\b/ });
   await expect(card).toContainText("2 stacks, 1 opened before");
   await card.click();

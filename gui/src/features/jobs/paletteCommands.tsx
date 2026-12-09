@@ -13,7 +13,7 @@ import { safeLocalStorage } from "@/lib/storage";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { datasetName } from "@/lib/runName";
 import { topRuns, useRunLabel, type RunLabel } from "./runLabel";
-import { useTreeStacks } from "./useTreeStacks";
+import { useStacksUnder, useTreeStacks } from "./useTreeStacks";
 
 export interface Command extends PaletteItem {
   icon: ReactNode;
@@ -106,17 +106,22 @@ export function useCommands(): Command[] {
   const { data: jobs } = useJobs();
   const label = useRunLabel();
   const tree = useTreeStacks();
+  // the datasets of recent stacks too, so a stack is found by name before its dataset is open again
+  const elsewhere = [...new Set(recent.map((p) => dirname(dirname(p))))].filter((d) => d !== tree.root);
+  const second = useStacksUnder(elsewhere[0] ?? null);
+  const third = useStacksUnder(elsewhere[1] ?? null);
 
   return useMemo<Command[]>(() => {
     const go: Go = (to) => () => navigate(to);
-    const inTree = tree.paths.filter((p) => !recent.includes(p));
     return [
       ...actionCommands(go),
       ...stackCommands(recent, "Recent stacks", openStack, navigate),
-      ...(tree.root ? stackCommands(inTree, `Stacks in ${datasetName(tree.root)}`, openStack, navigate) : []),
+      ...[tree, second, third].flatMap((t) =>
+        t.root ? stackCommands(t.paths.filter((p) => !recent.includes(p)), `Stacks in ${datasetName(t.root)}`, openStack, navigate) : [],
+      ),
       ...runCommands(jobs ?? [], go, label),
     ];
-  }, [recent, tree, jobs, navigate, openStack, label]);
+  }, [recent, tree, second, third, jobs, navigate, openStack, label]);
 }
 
 /** Recent stacks, kept in localStorage and updated whenever a stack is opened. */

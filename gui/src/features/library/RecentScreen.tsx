@@ -93,8 +93,8 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
   useThumbsOf(stacks);
   return (
     <div className={s.screen}>
-      {/* "Recent" only once something was opened here: a run's dataset or a root is not recent to this reader */}
-      <h1 className={s.title}>{recent.length > 0 ? "Recent" : cards.length > 0 ? "Datasets" : "Folders"}</h1>
+      {/* one name for the start screen, whatever it lists: the datasets to open */}
+      <h1 className={s.title}>Datasets</h1>
       {/* the first launch: what FluoroStats does with a folder, in the order the workspaces go */}
       {recent.length === 0 && cards.length === 0 && (
         <p className={s.firstRun}>

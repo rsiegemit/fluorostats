@@ -338,13 +338,13 @@
 .segment:hover {
   color: var(--ink);
 }
-/* The chosen segment: raised, with an edge that holds 3:1 against the well (WCAG 1.4.11) */
+/* The chosen segment: raised and in the strong weight, no edge: an outline is focus's mark alone
+   (the weight, not only the fill, tells it apart: WCAG 1.4.1) */
 .segOn {
   background: var(--raise);
   color: var(--ink);
-  box-shadow:
-    var(--e1),
-    inset 0 0 0 1px var(--line-input);
+  font-weight: var(--weight-strong);
+  box-shadow: var(--e1);
 }
 .segment:focus-visible {
   box-shadow: var(--focus-ring);

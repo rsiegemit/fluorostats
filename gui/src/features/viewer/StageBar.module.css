@@ -33,6 +33,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Fit, as a word in the icon buttons' row */
+.tools .fit {
+  width: auto;
+  padding: 0 var(--space-2);
+  font-size: var(--text-md);
+}
 .tools {
   display: flex;
   align-items: center;

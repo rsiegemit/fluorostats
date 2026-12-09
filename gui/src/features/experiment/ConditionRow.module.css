@@ -234,6 +234,7 @@
   padding: 0;
   border: 0;
   background: none;
+  cursor: pointer; /* a hyperlink in running text: the one place the hand belongs */
   color: var(--ink);
   text-decoration: underline;
   text-decoration-color: var(--accent-line);
@@ -410,10 +411,13 @@
   background: var(--raise);
   color: var(--ink);
 }
+/* boxed like a tile's name field (a one-line box its text is centred in), so both sit on one baseline */
 .addText {
+  display: flex;
+  align-items: center;
+  height: var(--leading-lg);
   color: var(--ink-2);
   font-size: var(--text-md);
-  line-height: var(--leading-lg);
 }
 
 .picker {
