@@ -16,7 +16,8 @@ const reveal = (column: string) => requestAnimationFrame(() => document.getEleme
 /** The results on the board, each with its gist; the measures recorded but not on it fold below. */
 export function ResultList({ board, onShow }: { board: Board; onShow: () => void }) {
   const [more, setMore] = useState(false);
-  const rest = board.all.filter((m) => !board.shown.includes(m));
+  // by column: the board's usual measures are other objects than the same measures in `all`
+  const rest = board.all.filter((m) => !board.shown.some((x) => x.column === m.column));
   const go = (column: string) => {
     onShow();
     reveal(column);

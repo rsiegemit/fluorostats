@@ -22,6 +22,13 @@ describe("the results index", () => {
     expect(row("Structures found")).not.toHaveAttribute("aria-current");
   });
 
+  it("offers to add only the measures not on the board, matched by column", () => {
+    const depth = metric("usable_depth_um", "Usable depth");
+    // the board's usual measures come as their own objects, equal in column to those in `all`
+    render(<ResultList board={board({ shown: [{ ...SHARE }, { ...COUNT }], all: [SHARE, COUNT, depth] })} onShow={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "1 more measure" })).toBeInTheDocument();
+  });
+
   it("marks one tool in progress at a time: the figure sheet, while it is up, not the comparison under it", () => {
     render(<ResultList board={board({ open: { column: SHARE.column, tool: "compare" }, figure: COUNT.column })} onShow={vi.fn()} />);
     expect(screen.getAllByRole("button", { current: true })).toHaveLength(1);
