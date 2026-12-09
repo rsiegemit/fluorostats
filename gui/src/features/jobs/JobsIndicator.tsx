@@ -66,8 +66,8 @@ export function JobsIndicator() {
   return (
     <>
       {!shown && (
-        <Tooltip content="Jobs: the runs so far">
-          <button ref={button} type="button" className={s.quietTrigger} aria-expanded={open} aria-haspopup="dialog" aria-label="Jobs" onClick={() => setOpen((o) => !o)}>
+        <Tooltip content="Runs so far">
+          <button ref={button} type="button" className={s.quietTrigger} aria-expanded={open} aria-haspopup="dialog" aria-label="Runs" onClick={() => setOpen((o) => !o)}>
             <History size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </Tooltip>
@@ -79,7 +79,7 @@ export function JobsIndicator() {
           className={clsx(s.trigger, open && s.open)}
           aria-expanded={open}
           aria-haspopup="dialog"
-          aria-label={busy ? `Jobs: ${summary(running, queued)}` : "Jobs: finished"}
+          aria-label={busy ? `Runs: ${summary(running, queued)}` : "Runs: finished"}
           onClick={() => setOpen((o) => !o)}
         >
           {/* done is a check, not a full ring (which reads as empty or still loading) */}
@@ -141,19 +141,19 @@ function JobsPopover({ anchor, all, jobs, total, loading, failed, onClose }: Job
   };
   const active = jobs.filter((j) => isActive(j.status)).length;
   const last = lastEnded(all);
-  const today = runsToday(all);
+  const today = runsToday(topRuns(all));
 
   return (
     <div
       ref={panel}
       className={s.popover}
       role="dialog"
-      aria-label="Jobs"
+      aria-label="Runs"
       tabIndex={-1}
       style={pos ? { top: pos.top, right: pos.right } : { visibility: "hidden" }}
     >
       <div className={s.head}>
-        <h2 className={s.title}>Jobs</h2>
+        <h2 className={s.title}>Runs</h2>
         {active > 0 && <Badge tone="accent">{active} active</Badge>}
       </div>
       {active === 0 && last && (

@@ -27,7 +27,7 @@ export function JobsList({ jobs, loading, failed, now, cancelling, cancelError, 
           <Skeleton height={44} />
         </div>
       ) : failed && jobs.length === 0 ? (
-        <EmptyState title="Jobs could not be loaded">
+        <EmptyState title="Runs could not be loaded">
           The FluoroStats server did not answer. Check that it is still running, then reopen this list.
         </EmptyState>
       ) : jobs.length === 0 ? (

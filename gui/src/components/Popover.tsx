@@ -1,10 +1,11 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import { Check, ChevronDown } from "lucide-react";
 import { capOf, isMac, SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
 import { IconButton } from "./Button";
 import { usePopoverDismissal, usePopoverPosition } from "./usePopover";
+import { rememberTrigger } from "./useReturnFocus";
 import s from "./Popover.module.css";
 
 interface PopoverProps {
@@ -43,16 +44,6 @@ export interface MenuItem<T extends string> {
   label: string;
 }
 
-/** Up and Down move between the items, wrapping; Home and End jump to the ends. */
-function moveFocus(e: KeyboardEvent<HTMLElement>) {
-  const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role^='menuitem']:not(:disabled)")];
-  const at = items.indexOf(document.activeElement as HTMLElement);
-  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
-  items[(to + items.length) % items.length]?.focus();
-}
-
 interface MenuProps<T extends string> {
   /** The trigger's accessible name, e.g. "Analysis". */
   label: string;
@@ -77,7 +68,7 @@ export function Menu<T extends string>({ label, value, items, onChange, children
       </button>
       {open && (
         <Popover anchor={trigger} onClose={() => setOpen(false)} label={label} role="menu" className={s.menu}>
-          <div onKeyDown={moveFocus}>
+          <div>
             {items.map((i) => (
               <button
                 key={i.value}
@@ -144,7 +135,7 @@ export function ActionMenu({ label, icon, text, items }: ActionMenuProps) {
       )}
       {open && (
         <Popover anchor={anchor} onClose={close} label={label} role="menu" className={s.menu}>
-          <div onKeyDown={moveFocus}>
+          <div>
             {items.map((i) => (
               <button
                 key={i.key}
@@ -155,6 +146,10 @@ export function ActionMenu({ label, icon, text, items }: ActionMenuProps) {
                 className={clsx(s.item, i.group && s.group)}
                 onClick={() => {
                   close();
+                  // back on the trigger first, so a dialog the item opens returns focus there
+                  const trigger = anchor.current?.querySelector("button") ?? null;
+                  rememberTrigger(trigger);
+                  trigger?.focus();
                   i.onSelect();
                 }}
               >

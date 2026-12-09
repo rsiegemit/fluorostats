@@ -71,8 +71,8 @@ test("the top bar's search button opens it, and it finds any stack of the open d
 });
 
 test("the jobs list is one click away even when nothing runs", async ({ page }) => {
-  await page.getByRole("banner").getByRole("button", { name: /^Jobs/ }).click();
-  await expect(page.getByRole("dialog", { name: "Jobs" })).toBeVisible();
+  await page.getByRole("banner").getByRole("button", { name: /^Runs/ }).click();
+  await expect(page.getByRole("dialog", { name: "Runs" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Jobs" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Runs" })).toHaveCount(0);
 });

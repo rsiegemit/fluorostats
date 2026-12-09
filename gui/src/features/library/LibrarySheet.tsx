@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
-import { IconButton } from "@/components";
+import { IconButton, useReturnFocus } from "@/components";
 import { useApp } from "@/app/store";
 import { LibraryPanel } from "./LibraryPanel";
 import s from "./LibrarySheet.module.css";
@@ -11,6 +11,7 @@ export function LibrarySheet({ start, onClose }: { start: string | null; onClose
   const sheet = useRef<HTMLDivElement>(null);
   const stackPath = useApp((st) => st.stackPath);
   const opened = useRef(stackPath);
+  useReturnFocus();
 
   useEffect(() => {
     if (stackPath !== opened.current) onClose();

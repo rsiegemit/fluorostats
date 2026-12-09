@@ -38,7 +38,7 @@ export function JobRow({
       <div className={s.meta}>
         {label.detail && <span className={s.metaDetail}>{label.detail}</span>}
         {detail && <span>{detail}</span>}
-        {duration && <span className={s.num}>{duration}</span>}
+        {duration && <span className={s.num}>{active ? `${duration} elapsed` : duration}</span>}
         {eta && <span>{eta}</span>}
       </div>
       {job.status === "running" && (
@@ -52,7 +52,7 @@ export function JobRow({
       {active && (
         <div className={s.itemActions}>
           <Button variant="secondary" size="sm" loading={cancelling} onClick={onCancel}>
-            Cancel
+            Stop
           </Button>
         </div>
       )}

@@ -1,4 +1,6 @@
-import { Button, ProgressLine, Stat } from "@/components";
+import { useEffect, useRef } from "react";
+import { announce, Button, ProgressLine, Stat } from "@/components";
+import { fmtRemaining } from "@/lib/eta";
 import { isActive } from "@/features/jobs/jobModel";
 import { useCancelJob } from "@/features/jobs/useCancelJob";
 import { leftReadout } from "./runProgress";
@@ -8,6 +10,21 @@ import s from "./RunPanel.module.css";
 const clock = (seconds: number | null | undefined) =>
   seconds ? new Date(seconds * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "Not yet";
 
+/** Progress is spoken every few stacks, or after a quiet while, never on every stack. */
+const ANNOUNCE_EVERY_STACKS = 5;
+const ANNOUNCE_EVERY_S = 15;
+
+/** Says "7 of 15 stacks measured, about 25 s left" to screen readers, throttled. */
+function useProgressAnnouncements(done: number, total: number | null, left: number | null, now: number, active: boolean) {
+  const said = useRef({ done: 0, at: now });
+  useEffect(() => {
+    if (!active || done === said.current.done) return;
+    if (done - said.current.done < ANNOUNCE_EVERY_STACKS && now - said.current.at < ANNOUNCE_EVERY_S) return;
+    said.current = { done, at: now };
+    announce(`${done}${total !== null ? ` of ${total}` : ""} stacks measured${left !== null ? `, ${fmtRemaining(left)}` : ""}.`);
+  }, [done, total, left, now, active]);
+}
+
 /** The notebook while a run goes: how far it is, its settings, and Stop. */
 export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analysisTitle: string }) {
   const { job, plan, progress: p, left } = run;
@@ -15,6 +32,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
   const active = !!job && isActive(job.status);
   const total = p.total ?? plan?.stacks.length ?? null;
   const time = leftReadout(left);
+  useProgressAnnouncements(p.done, total, left, run.now, active);
   return (
     <div className={s.panel}>
       <div className={s.scroll}>

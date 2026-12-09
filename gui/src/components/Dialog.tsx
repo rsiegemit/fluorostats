@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { IconButton } from "./Button";
+import { useReturnFocus } from "./useReturnFocus";
 import s from "./Dialog.module.css";
 
 interface DialogProps {
@@ -16,9 +17,11 @@ interface DialogProps {
   sheet?: boolean;
 }
 
-/** A modal panel: opens when mounted, closes on Esc, the close button or a click on the backdrop. */
+/** A modal panel: opens when mounted, closes on Esc, the close button or a click on the backdrop;
+    focus then goes back to the control that opened it. */
 export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  useReturnFocus();
   const titleId = useId();
   useEffect(() => {
     const d = ref.current;

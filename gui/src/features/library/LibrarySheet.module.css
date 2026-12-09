@@ -10,7 +10,7 @@
   bottom: 0;
   left: 0;
   z-index: calc(var(--z-sheet) + 1);
-  width: var(--popover-w);
+  width: var(--dock-left-w);
   background: var(--paper);
   border-right: 1px solid var(--line-soft);
   box-shadow: var(--e3);

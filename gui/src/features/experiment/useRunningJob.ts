@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useJobs } from "@/api/hooks";
-import { projectRemaining } from "@/lib/eta";
-import { durationSeconds, isActive, progress, resultsHref } from "@/features/jobs/jobModel";
+import { announce } from "@/components";
+import { durationSeconds, isActive, progress, remainingSeconds, resultsHref } from "@/features/jobs/jobModel";
 import { useJobStream } from "@/features/jobs/useJobStream";
 import { useNow } from "@/features/jobs/useNow";
 import { useRunPlans } from "./runPlan";
@@ -29,16 +29,21 @@ export function useRunningJob(jobId: string) {
     else if (job.status === "succeeded" && watched.current) {
       watched.current = false;
       const took = durationSeconds(job, job.finished ?? Date.now() / 1000);
-      if (took !== null) rememberRun(job.kind, took, progress(job).done);
+      const done = progress(job).done;
+      if (took !== null) rememberRun(job.kind, took, done);
+      announce(`Run finished: ${done} ${done === 1 ? "stack" : "stacks"} measured. Results are open.`);
       navigate(resultsHref(job.id));
+    } else if (watched.current) {
+      watched.current = false;
+      announce(job.status === "failed" ? "The run failed. The reason is on screen." : "The run stopped before every stack was measured.");
     }
     // the job object changes on every event; only its status matters here
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, navigate]);
 
   const p = job ? progress(job) : { done: 0, total: null, fraction: null };
-  const elapsed = job?.started ? now - job.started : 0;
-  const left = job?.status === "running" ? projectRemaining(p.done, p.total, elapsed) : null;
+  // projected when a stack finishes, then counted down: never stalls or counts up between stacks
+  const left = job ? remainingSeconds(job, now) : null;
   return { job, plan, log: stream.log, missing: jobs.isSuccess && !job, progress: p, left, now };
 }
 

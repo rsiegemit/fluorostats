@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test";
 import { dataRoot, expect, fileRow, login, openStack, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
-const jobsButton = (page: Page) => page.getByRole("banner").getByRole("button", { name: /^Jobs/ });
+const jobsButton = (page: Page) => page.getByRole("banner").getByRole("button", { name: /^Runs/ });
 const condition = (page: Page, name: string) => page.getByRole("region", { name: `Condition ${name}` });
 // a stack's tile is named by its stack, and says so when it is an extra field
 const tile = (page: Page, cond: string, name: string) => condition(page, cond).getByRole("button", { name: new RegExp(`^${name}(, extra field)?$`) });
@@ -84,9 +84,9 @@ test("the jobs pill shows progress while a run is going, and lists it as finishe
   await expect(page).toHaveURL(/\/experiment\?job=/);
 
   // While it is queued or running the button names the work and shows a progress line.
-  await expect(jobsButton(page)).toHaveAccessibleName(/^Jobs: .+/, { timeout: 15_000 });
+  await expect(jobsButton(page)).toHaveAccessibleName(/^Runs: .+/, { timeout: 15_000 });
   await jobsButton(page).click();
-  const popover = page.getByRole("dialog", { name: "Jobs" });
+  const popover = page.getByRole("dialog", { name: "Runs" });
   const row = popover.getByRole("listitem").filter({ hasText: label });
   await expect(row).toBeVisible();
 

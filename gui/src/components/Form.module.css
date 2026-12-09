@@ -121,7 +121,7 @@
   display: inline-flex;
   align-items: center;
   height: var(--control);
-  min-width: var(--tile);
+  min-width: 96px;
   border-radius: var(--radius-sm);
   background: var(--raise);
   font-size: var(--text-md);
