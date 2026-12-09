@@ -210,6 +210,15 @@ describe("remainingText", () => {
     expect(remainingSeconds(run, 1400)).toBe(1); // overdue: a few seconds, not zero
     expect(remainingSeconds({ ...run, done: 12 }, 1400)).toBe(100);
   });
+  it("is empty with no basis: before two stacks, with no earlier run of the analysis remembered", () => {
+    expect(remainingText({ ...job, id: "one", done: 1 }, 1017)).toBe("");
+  });
+  it("paces from the first stack seen finish, not from the start", () => {
+    const run = { ...job, id: "watched" };
+    expect(remainingSeconds({ ...run, done: 0 }, 1010)).toBeNull();
+    expect(remainingSeconds({ ...run, done: 1 }, 1017)).toBeNull();
+    expect(remainingSeconds({ ...run, done: 2 }, 1021)).toBe(52); // 4 s a stack since the first, 13 to go
+  });
   it("is empty before a stack is done, when not running, or not started", () => {
     expect(remainingText({ ...job, done: 0 }, 1060)).toBe("");
     expect(remainingText({ ...job, status: "queued" }, 1060)).toBe("");

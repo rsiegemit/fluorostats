@@ -14,10 +14,34 @@ const CAP = 0.95;
 /** The least a countdown shows while work is under way (fmtRemaining says "a few seconds left"). */
 const FEW_SECONDS = 1;
 
-/** Seconds left from the rate so far: `done` of `total` items took `elapsed` s. Null until one item is done. */
-export function projectRemaining(done: number, total: number | null, elapsed: number): number | null {
-  if (total === null || done < 1 || done >= total || elapsed <= 0) return null;
-  return (elapsed / done) * (total - done);
+/** What a projection of a run's items rests on besides its count: when the first item was seen
+    finish (s into the run; null when it finished before anyone watched), and the seconds per item
+    earlier runs of the same work took on this computer (null before any). */
+export interface Pace {
+  firstAt: number | null;
+  remembered: number | null;
+}
+const NO_PACE: Pace = { firstAt: null, remembered: null };
+/** Items seen finish before the run's own pace outweighs the remembered one. */
+const OWN_PACE_FROM = 3;
+
+/** Seconds per item from the run itself: the time between the first item and the latest (the first
+    also carries the start-up, and items run side by side finish together); null before two. */
+function ownPace(done: number, elapsed: number, firstAt: number | null): number | null {
+  if (done < 2) return null;
+  return firstAt !== null && elapsed > firstAt ? (elapsed - firstAt) / (done - 1) : elapsed / done;
+}
+
+/**
+ * Seconds left once `done` of `total` items took `elapsed` s: from the run's own pace once it has
+ * one, else from the remembered pace; null with no basis for a number (never a guess from one item).
+ */
+export function projectRemaining(done: number, total: number | null, elapsed: number, pace: Pace = NO_PACE): number | null {
+  if (total === null || done >= total || elapsed <= 0) return null;
+  const own = ownPace(done, elapsed, pace.firstAt);
+  const perItem = (done >= OWN_PACE_FROM ? own : null) ?? pace.remembered ?? own;
+  if (perItem === null) return null;
+  return done === 0 ? Math.max(0, perItem * total - elapsed) : perItem * (total - done);
 }
 
 /** A projection made when an item finished: `left` seconds, at time `at`, after `done` items. */
@@ -32,9 +56,9 @@ export interface EtaAnchor {
  * when an item finishes (`anchor` is renewed then), and only the time since then is taken
  * off it. It holds at a few seconds rather than reach 0 while an item is still under way.
  */
-export function countdown(anchor: EtaAnchor | null, done: number, total: number | null, elapsed: number, now: number): EtaAnchor | null {
+export function countdown(anchor: EtaAnchor | null, done: number, total: number | null, elapsed: number, now: number, pace: Pace = NO_PACE): EtaAnchor | null {
   if (anchor && anchor.done === done) return anchor;
-  const left = projectRemaining(done, total, elapsed);
+  const left = projectRemaining(done, total, elapsed, pace);
   return left === null ? null : { done, at: now, left };
 }
 

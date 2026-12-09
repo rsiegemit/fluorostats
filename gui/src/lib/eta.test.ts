@@ -19,6 +19,16 @@ describe("projectRemaining", () => {
   it("projects the rate so far onto the items left", () => {
     expect(projectRemaining(3, 15, 60)).toBe(240); // 20 s a stack, 12 to go
   });
+  it("never guesses from one item: its time carries the start-up, and items side by side finish together", () => {
+    expect(projectRemaining(1, 15, 17)).toBeNull();
+    // from the second, the pace since the first: 4 s a stack, 13 to go
+    expect(projectRemaining(2, 15, 21, { firstAt: 17, remembered: null })).toBe(52);
+  });
+  it("takes this computer's remembered pace until the run has its own", () => {
+    expect(projectRemaining(0, 15, 10, { firstAt: null, remembered: 5 })).toBe(65);
+    expect(projectRemaining(1, 15, 17, { firstAt: 17, remembered: 5 })).toBe(70);
+    expect(projectRemaining(3, 15, 25, { firstAt: 17, remembered: 5 })).toBe(48); // own: 4 s a stack
+  });
   it("says nothing before the first item, once all are done, or without a total", () => {
     expect(projectRemaining(0, 15, 30)).toBeNull();
     expect(projectRemaining(15, 15, 300)).toBeNull();

@@ -3,7 +3,7 @@
 // event stream into job state.
 
 import type { Job, JobStatus } from "@/api/types";
-import { countdown, fmtRemaining, leftAt, type EtaAnchor } from "@/lib/eta";
+import { countdown, fmtRemaining, leftAt, recall, type EtaAnchor } from "@/lib/eta";
 import type { Tone } from "@/components";
 import { fmtDuration } from "@/lib/format";
 import { fmtWhen, isAnalysisKind } from "@/lib/runName";
@@ -54,19 +54,35 @@ export function durationSeconds(job: Pick<Job, "started" | "finished">, nowSecon
 
 /** Each running job's last projection, so every screen counts down the same estimate. */
 const anchors = new Map<string, EtaAnchor>();
+/** Each running job's stacks done when last seen, and when (s into the run) its first was seen finish. */
+const watched = new Map<string, { done: number; firstAt: number | null }>();
 
-/** Seconds left for a running job: projected from its stacks when one finishes, then counted
-    down (never up) until the next; null until one is done. */
-export function remainingSeconds(job: Pick<Job, "id" | "status" | "started" | "done" | "total">, nowSeconds: number): number | null {
+/** The key the seconds per stack of a finished run are remembered under (runEstimate). */
+export const runPaceKey = (kind: string) => `run-stack:${kind}`;
+
+/** When the job's first stack was seen finish, known only when it was watched going from none to one. */
+function firstSeen(id: string, done: number, elapsed: number): number | null {
+  const was = watched.get(id);
+  const firstAt = was?.firstAt ?? (was && was.done === 0 && done >= 1 ? elapsed : null);
+  watched.set(id, { done, firstAt });
+  return firstAt;
+}
+
+/** Seconds left for a running job: projected from its pace (or this computer's earlier runs of the same
+    analysis) when a stack finishes, then counted down (never up) until the next; null with no basis. */
+export function remainingSeconds(job: Pick<Job, "id" | "status" | "started" | "done" | "total"> & { kind?: string }, nowSeconds: number): number | null {
   const { done, total } = progress(job);
-  const anchor = job.status === "running" && job.started !== null ? countdown(anchors.get(job.id) ?? null, done, total, nowSeconds - job.started, nowSeconds) : null;
+  const running = job.status === "running" && job.started !== null;
+  const elapsed = running ? nowSeconds - job.started! : 0;
+  const pace = { firstAt: running ? firstSeen(job.id, done, elapsed) : null, remembered: job.kind ? recall(runPaceKey(job.kind)) : null };
+  const anchor = running ? countdown(anchors.get(job.id) ?? null, done, total, elapsed, nowSeconds, pace) : null;
   if (anchor) anchors.set(job.id, anchor);
   else anchors.delete(job.id);
   return leftAt(anchor, nowSeconds);
 }
 
-/** "about 4 min left" for a running job (see remainingSeconds); "" until one stack is done. */
-export function remainingText(job: Pick<Job, "id" | "status" | "started" | "done" | "total">, nowSeconds: number): string {
+/** "about 4 min left" for a running job (see remainingSeconds); "" while there is no basis for a number. */
+export function remainingText(job: Pick<Job, "id" | "status" | "started" | "done" | "total"> & { kind?: string }, nowSeconds: number): string {
   const left = remainingSeconds(job, nowSeconds);
   return left === null ? "" : fmtRemaining(left);
 }

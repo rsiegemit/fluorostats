@@ -38,6 +38,17 @@ describe("SettingsForm windows setting", () => {
   });
 });
 
+describe("SettingsForm reset", () => {
+  it("offers Reset to defaults only while a setting differs from its default", () => {
+    const onReset = vi.fn();
+    const { rerender } = render(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 100], "full"] }} onChange={() => {}} onReset={onReset} />);
+    expect(screen.queryByRole("button", { name: "Reset to defaults" })).toBeNull();
+    rerender(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 200]] }} onChange={() => {}} onReset={onReset} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
+    expect(onReset).toHaveBeenCalledOnce();
+  });
+});
+
 const WHERE = { name: "where", label: "Only rows where", help: "", kind: "filters", default: [], advanced: false } as unknown as Param;
 
 function FiltersHarness({ seen, values }: { seen: unknown[]; values: Record<string, string[]> }) {

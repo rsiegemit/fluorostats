@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { viewWillChange } from "@/lib/focusRescue";
 import { useNavigate } from "react-router-dom";
 import { useJobs } from "@/api/hooks";
 import { announce } from "@/components";
@@ -32,6 +33,7 @@ export function useRunningJob(jobId: string) {
       const done = progress(job).done;
       if (took !== null) rememberRun(job.kind, took, done);
       announce(`Run finished: ${done} ${done === 1 ? "stack" : "stacks"} measured. Results are open.`);
+      viewWillChange();
       navigate(resultsHref(job.id));
     } else if (watched.current) {
       watched.current = false;
