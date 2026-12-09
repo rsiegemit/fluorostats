@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Calculator, ChartColumn, Scale, Users } from "lucide-react";
+import { Calculator, ChartColumn, Columns3, Scale, Users } from "lucide-react";
 import type { CommandId } from "@/api/types";
 import { Button, Dialog } from "@/components";
 import { basename } from "@/lib/format";
@@ -11,6 +11,8 @@ const ACTIONS: { id: CommandId; text: string; icon: ReactNode }[] = [
   { id: "power", text: "Plan sample size…", icon: <Users size={14} strokeWidth={1.75} /> },
   { id: "figure", text: "Make a figure…", icon: <ChartColumn size={14} strokeWidth={1.75} /> },
   { id: "agreement", text: "Agreement of two methods…", icon: <Scale size={14} strokeWidth={1.75} /> },
+  // e.g. manual counts beside a run's table, which Agreement of two methods then compares
+  { id: "join", text: "Add another table's columns…", icon: <Columns3 size={14} strokeWidth={1.75} /> },
 ];
 
 function ActionButtons({ size, onChoose }: { size: "sm" | "md"; onChoose: (id: CommandId) => void }) {

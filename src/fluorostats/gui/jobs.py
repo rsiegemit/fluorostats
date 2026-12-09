@@ -35,7 +35,7 @@ from .commands import COMMAND_KINDS, SECOND_INPUTS
 
 Kind = Literal[
     "quant3d", "quant2d", "depth", "viability", "domains",
-    "stats", "power", "figure", "project", "render", "agreement", "validate",
+    "stats", "power", "figure", "project", "render", "agreement", "validate", "join",
 ]  # fmt: skip
 Status = Literal["queued", "running", "succeeded", "failed", "cancelled", "interrupted"]
 FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")

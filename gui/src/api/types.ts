@@ -93,8 +93,10 @@ export type ParamKind =
   | "filters"
   /** groups of the group column in an order, comma-separated */
   | "order"
-  /** a second input file, chosen in the library */
-  | "file";
+  /** a second input file (an image or stack), chosen in the library */
+  | "file"
+  /** a second input table (a CSV), chosen in the library */
+  | "table";
 
 export interface Param {
   name: string;
@@ -180,7 +182,7 @@ export interface Mesh {
   indices: Uint32Array;
 }
 
-export type CommandId = "stats" | "power" | "figure" | "project" | "render" | "agreement" | "validate";
+export type CommandId = "stats" | "power" | "figure" | "project" | "render" | "agreement" | "validate" | "join";
 
 /** One kind of a command (a figure kind): the settings it takes and their defaults. */
 export interface Variant {

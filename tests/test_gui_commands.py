@@ -71,7 +71,7 @@ def test_every_choice_and_kind_has_words():
 
 def test_command_settings_come_from_the_click_options():
     by_id = {c.id: c for c in commands()}
-    assert list(by_id) == ["stats", "power", "figure", "agreement", "validate", "project", "render"]
+    assert list(by_id) == ["stats", "power", "figure", "agreement", "join", "validate", "project", "render"]  # fmt: skip
     stats = {p.name: p for p in by_id["stats"].params}
     assert stats["analyses"].kind == "choices" and stats["analyses"].default == ["pairs"]
     assert stats["metrics"].kind == "metrics" and stats["metrics"].default == []
@@ -247,6 +247,31 @@ def test_cli_args_put_the_second_input_after_the_first(tmp_path):
     assert args == ["validate", "/p.tif", "/t.tif", "--output", str(tmp_path / "o"), "--iou", "0.7"]  # fmt: skip
     spec = {"manifest": {"groups": []}, "params": {"workers": "2"}}
     assert cli_args("depth", tmp_path, tmp_path / "o", spec)[-2:] == ["--workers", "2"]
+
+
+def test_join_job_adds_a_second_tables_columns_for_agreement(env, tmp_path):
+    """Manual counts are added to a per-sample table in the GUI, then agreement runs on it."""
+    c, root, table = env["client"], env["root"], env["table"]
+    join = {p.name: p for p in next(x for x in commands() if x.id == "join").params}
+    assert join["other"].kind == "table" and join["keys"].kind == "columns"
+    manual = root / "manual.csv"
+    pd.DataFrame({"group": ["A", "B"], "day": [1, 2], "hand": [3.0, 6.5]}).to_csv(
+        manual, index=False
+    )
+    body = {
+        "kind": "join",
+        "input_file": str(table),
+        "params": {"other": str(manual), "keys": ["group", "day"]},
+    }
+    job = _run(c, body)
+    assert job["status"] == "succeeded", c.get(f"/api/jobs/{job['id']}/log").json()["text"]
+    joined = pd.read_csv(os.path.join(job["output_dir"], "joined.csv"))
+    assert list(joined["hand"]) == [3.0, 3.0, 6.5, 6.5]  # A day 1 (two rows), B day 2 (two rows)
+    assert c.get("/api/run", params={"path": job["output_dir"]}).json()["tool"] == "join"
+    outside = tmp_path / "elsewhere.csv"
+    manual.rename(outside)
+    r = c.post("/api/jobs", json={**body, "params": {"other": str(outside), "keys": ["group"]}})
+    assert r.status_code == 403  # the second table is confined to the roots like the first
 
 
 def test_agreement_validate_and_trend_jobs(env):

@@ -8,7 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { typeColumns } from "@/features/results/tableModel";
 import { basename, dirname } from "@/lib/format";
 
-const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate"] satisfies CommandId[];
+const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
 export const isCommandId = (t: unknown): t is CommandId => typeof t === "string" && COMMAND_IDS.includes(t);
 
@@ -78,6 +78,7 @@ export function defaultOutput(id: CommandId, input: string, variant: string | nu
     render: `${stem(input)} 3D`,
     agreement: `${stem(input)} agreement`,
     validate: `${stem(input)} scores`,
+    join: `${stem(input)} joined`,
   };
   return `${dirname(input)}/${names[id]}`;
 }

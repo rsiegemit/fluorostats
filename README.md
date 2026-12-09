@@ -126,6 +126,10 @@ fluorostats stats ./results/auc_per_stack.csv --analysis trend --order 4h,12h,24
 # do two methods agree? (one row per sample, a column per method)
 fluorostats agreement ./counts.csv --a fluorostats --b manual --by condition --output ./agreement/
 
+# manual counts in their own sheet: add them to a run's per-sample table first
+fluorostats join ./results/domains_per_stack.csv ./manual_counts.csv --on group --on stack --output ./joined/
+fluorostats agreement ./joined/joined.csv --a n_domains --b manual --output ./agreement/
+
 # segmentation accuracy against a ground truth (label images or stacks of the same shape)
 fluorostats validate ./pred_labels.tif ./truth_labels.tif --iou 0.5 --output ./validation/
 ```
@@ -141,6 +145,11 @@ fluorostats validate ./pred_labels.tif ./truth_labels.tif --iou 0.5 --output ./v
   mean and difference) and the Bland-Altman plot. The intervals: bias ± t·s/√n; each limit
   ± t·s·√(3/n) (Bland & Altman 1999); the CCC by Fisher's z with Lin's standard error; the
   ICC by McGraw & Wong's F interval.
+- `join` writes `joined.csv`: the rows of the first table that match a row of the second
+  on every `--on` column (compared as text), with the second table's columns added; a
+  column both have is suffixed with the second file's name (`count` from `manual.csv`
+  becomes `count_manual`). Unmatched rows are left out and counted; a key repeated in the
+  second table is refused.
 - `validate` writes `validation.csv` (foreground Dice; instance F1, precision, recall and
   mean matched IoU at `--iou`; mean average precision over IoU 0.5–0.9; object counts) and
   `validation_ap.csv` (average precision at each IoU). A binary mask has its connected
@@ -211,7 +220,8 @@ Your browser opens on the interface. In it you can:
   CSV picked in the file list): `fluorostats stats`, `power` and `figure`
 - test a trend across ordered conditions in "Compare groups…" (the "Trend across ordered
   groups" test, in the order you type), and check that two methods agree ("Agreement of
-  two methods…"): `fluorostats stats --analysis trend` and `fluorostats agreement`
+  two methods…", after "Add another table's columns…" for counts kept in another sheet):
+  `fluorostats stats --analysis trend`, `fluorostats agreement` and `fluorostats join`
 - score the open stack, a label image, against a ground truth from the viewer's toolbar
   ("Score against a ground truth…"): `fluorostats validate`
 - export projection panels or a 3D render of the open stack from the viewer's toolbar
