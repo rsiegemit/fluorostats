@@ -5,6 +5,7 @@ from __future__ import annotations
 import socket
 import threading
 import webbrowser
+from importlib import metadata
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, HTMLResponse
@@ -41,6 +42,17 @@ DESKTOP_CSP = "; ".join(
 )
 
 
+def help_url() -> str:
+    """Where Help › FluoroStats Help goes: the package's home page (its README), as its
+    metadata names it; empty when the metadata names none."""
+    try:
+        urls = metadata.metadata("fluorostats").get_all("Project-URL") or []
+    except metadata.PackageNotFoundError:
+        return ""
+    pages = dict(u.split(", ", 1) for u in urls if ", " in u)
+    return pages.get("Homepage", "")
+
+
 def create_app(settings: GuiSettings) -> FastAPI:
     """The app for one launch: state (settings, stack cache, previews, jobs), the
     local-only middleware, the API routers and the built interface."""
@@ -56,7 +68,7 @@ def create_app(settings: GuiSettings) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
-        return {"status": "ok", "version": __version__}
+        return {"status": "ok", "version": __version__, "help": help_url()}
 
     static = settings.static_dir.resolve()  # compared resolved: site-packages may be a symlink
     index = static / "index.html"
@@ -103,4 +115,4 @@ def serve(settings: GuiSettings, port: int = 0, open_browser: bool = True) -> No
     uvicorn.run(create_app(settings), host=LOOPBACK, port=port, log_level="warning")
 
 
-__all__ = ["create_app", "free_port", "serve"]
+__all__ = ["create_app", "free_port", "help_url", "serve"]

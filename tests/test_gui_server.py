@@ -61,6 +61,31 @@ def test_api_needs_token_and_local_host(env):
     assert anon.get("/api/health").json()["status"] == "ok"  # the cookie now authorises
 
 
+def test_help_is_the_package_home_page(env, monkeypatch):
+    from importlib import metadata
+
+    help_url = env["client"].get("/api/health").json()["help"]
+    assert help_url.startswith("https://")
+
+    class Meta:
+        def __init__(self, urls):
+            self.urls = urls
+
+        def get_all(self, name):
+            return self.urls
+
+    monkeypatch.setattr(metadata, "metadata", lambda name: Meta(["Issues, https://x/i"]))
+    assert gui_app.help_url() == ""
+    monkeypatch.setattr(metadata, "metadata", lambda name: Meta(None))
+    assert gui_app.help_url() == ""
+
+    def missing(name):
+        raise metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(metadata, "metadata", missing)
+    assert gui_app.help_url() == ""
+
+
 def test_token_cookie_is_per_port(env):
     """Browsers share cookies across ports: two GUIs at once must not clobber each other."""
     s, app = env["settings"], env["client"].app
@@ -148,6 +173,81 @@ def test_files_lists_and_classifies(env, monkeypatch):
     assert sub["parent"] == str(root)
     assert c.get("/api/files", params={"path": env["paths"]["a1"]}).status_code == 404
     assert c.get("/api/roots").json()["roots"] == [str(root)]
+    assert c.get("/api/roots").json()["start"] == str(root)
+    assert listing["in_run"] is False
+    run = c.get("/api/files", params={"path": str(root / "run1")}).json()
+    assert run["in_run"] is True
+
+
+def test_in_run_looks_up_to_the_run_but_not_past_the_root(tmp_path):
+    from fluorostats.gui.files import RUN_DEPTH, RUN_RECORD, in_run
+
+    run = tmp_path / "run"
+    deep = run.joinpath(*["sub"] * (RUN_DEPTH + 1))
+    deep.mkdir(parents=True)
+    (run / RUN_RECORD).write_text("{}")
+    assert in_run(run / "sub", (tmp_path,))
+    assert not in_run(deep, (tmp_path,))  # too far below the run
+    assert not in_run(run / "sub", (run / "sub",))  # the run is above the allowed folder
+
+
+def test_browsing_starts_in_documents_not_the_whole_home(tmp_path, monkeypatch):
+    from fluorostats.gui.files import start_folder
+
+    home = tmp_path.resolve()
+    assert start_folder((home,), home) == home  # no Documents folder
+    (home / "Documents").mkdir()
+    assert start_folder((home,), home) == home / "Documents"
+    other = home / "data"
+    assert start_folder((other, home), home) == other
+    monkeypatch.setenv("HOME", str(home))
+    assert start_folder((home,)) == home / "Documents"
+
+
+def test_network_volumes_are_listed_by_name_without_being_read(tmp_path, monkeypatch):
+    from fluorostats.gui import files
+
+    share = tmp_path / "share"
+    share.mkdir()
+    (share / "x.tif").write_text("x")
+    monkeypatch.setattr(files, "mount_table", lambda: [(str(share), "nfs"), ("/", "apfs")])
+    read = []
+    monkeypatch.setattr(files, "classify", lambda p: read.append(p) or ("other", None, None))
+    listing = files.list_folder(tmp_path, (tmp_path,))
+    assert [(e.name, e.kind, e.modified) for e in listing.entries] == [("share", "folder", 0.0)]
+    assert read == []
+
+
+def test_mount_tables_are_read_without_touching_volumes(tmp_path, monkeypatch):
+    from fluorostats.gui import files
+
+    linux = "srv:/x /mnt/my\\040share nfs4 rw 0 0\n/dev/sda1 / ext4 rw 0 0\nbad\n"
+    assert files.parse_proc_mounts(linux) == [("/mnt/my share", "nfs4"), ("/", "ext4")]
+    mac = (
+        "/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)\n"
+        "OrbStack:/OrbStack on /Users/me/Orb Stack (nfs, nodev, nosuid)\n"
+        "nonsense\n"
+    )
+    assert files.parse_bsd_mount(mac) == [("/", "apfs"), ("/Users/me/Orb Stack", "nfs")]
+
+    proc = tmp_path / "mounts"
+    proc.write_text(linux)
+    monkeypatch.setattr(files, "PROC_MOUNTS", proc)
+    assert files.network_mounts() == frozenset({"/mnt/my share"})
+    monkeypatch.setattr(files, "PROC_MOUNTS", tmp_path / "none")
+    assert files.mount_table("win32") == []
+
+    class Done:
+        stdout = mac
+
+    monkeypatch.setattr(files.subprocess, "run", lambda *a, **k: Done())
+    assert files.mount_table("darwin")[1] == ("/Users/me/Orb Stack", "nfs")
+
+    def fail(*a, **k):
+        raise OSError("no mount")
+
+    monkeypatch.setattr(files.subprocess, "run", fail)
+    assert files.mount_table("darwin") == []
 
 
 def test_classify_reader_missing_directory_formats_and_big_json(env, monkeypatch):

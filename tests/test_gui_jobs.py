@@ -149,6 +149,23 @@ def test_option_args_maps_gui_switches_to_cli_flags():
     assert count_stacks("quant3d", {}) is None
 
 
+def test_count_workers_follows_the_runs_own_choice(tmp_path, monkeypatch):
+    from fluorostats import parallel
+    from fluorostats.gui.jobs import count_workers
+
+    stacks = []
+    for i in range(3):
+        (tmp_path / f"s{i}.tif").write_bytes(b"x" * 10)
+        stacks.append({"path": str(tmp_path / f"s{i}.tif")})
+    spec = {"manifest": {"groups": [{"stacks": stacks}, {"stacks": [{"label": "no path"}]}]}}
+    monkeypatch.setattr(parallel, "physical_memory_bytes", lambda: 10**12)
+    monkeypatch.setattr(parallel.os, "cpu_count", lambda: 8)
+    assert count_workers("domains", spec) == 3  # auto: never more than the stacks
+    assert count_workers("domains", {**spec, "params": {"workers": "2"}}) == 2
+    assert count_workers("domains", {**spec, "params": {"workers": "two"}}) is None
+    assert count_workers("quant3d", {"input_dir": str(tmp_path)}) is None
+
+
 def test_option_args_refuse_free_text_the_command_would_refuse():
     assert option_args("quant3d", {"workers": "2", "tile_grid": "4, 6"}) == [
         "--tile-grid",
