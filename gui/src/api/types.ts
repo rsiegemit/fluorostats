@@ -28,11 +28,15 @@ export interface Listing {
   path: string;
   parent: string | null;
   entries: Entry[];
+  /** The folder is a run's, or inside one: its tables are the run's. */
+  in_run?: boolean;
 }
 
 export interface Roots {
   roots: string[];
   workdir: string;
+  /** Where browsing starts when nothing was opened before (Documents, not the whole home folder). */
+  start?: string;
 }
 
 export type Axis = "z" | "y" | "x";
@@ -242,6 +246,8 @@ export interface Job {
   output_dir: string;
   total: number | null;
   done: number;
+  /** Stacks analysed side by side (as the run chooses its workers), when known. */
+  workers?: number | null;
   error: string | null;
   /** The run recorded itself (run_config.json): a failed one may still have results. */
   record?: boolean;

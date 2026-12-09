@@ -76,8 +76,8 @@ function useBrowse(start: string | null | undefined, kind: Mode["kind"]) {
   useEffect(() => {
     if (folder !== undefined || !rootList.length) return;
     const wanted = [start, recallFolder()].find((p): p is string => !!p && !!rootOf(p, rootList));
-    setFolder(wanted ?? rootList[0]!);
-  }, [folder, rootList, start]);
+    setFolder(wanted ?? (roots.data?.start && rootOf(roots.data.start, rootList) ? roots.data.start : rootList[0]!));
+  }, [folder, rootList, start, roots.data?.start]);
 
   const files = useFiles(folder ?? null);
   const root = folder ? rootOf(folder, rootList) ?? folder : null;
