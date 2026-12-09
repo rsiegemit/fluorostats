@@ -123,6 +123,43 @@ def test_check_groups_rejects_duplicate_group_names(tmp_path):
     assert problems == ["group name 'g' is used by more than one group; names must be unique"]
 
 
+def test_check_groups_accepts_one_control_and_refuses_two_or_a_non_boolean(tmp_path):
+    """``control`` marks the reference condition: true or false, on at most one group."""
+    ok = tmp_path / "a.tif"
+    ok.write_bytes(b"")
+    st = [{"path": str(ok), "label": "a"}]
+    keys = ("name", "control", "stacks")
+    one = [
+        {"name": "g", "control": True, "stacks": st},
+        {"name": "h", "control": False, "stacks": st},
+    ]
+    assert check_groups(one, group_keys=keys) == []
+    two = [
+        {"name": "g", "control": True, "stacks": st},
+        {"name": "h", "control": True, "stacks": st},
+    ]
+    assert check_groups(two, group_keys=keys) == [
+        "only one group can be the control, got ['g', 'h']"
+    ]
+    bad = [{"name": "g", "control": "yes", "stacks": st}]
+    assert check_groups(bad, group_keys=keys) == [
+        "group 'g': control must be true or false, got 'yes'"
+    ]
+
+
+@pytest.mark.parametrize("kind", ["domains", "depth", "viability"])
+def test_every_batch_driver_accepts_a_control_group(tmp_path, kind):
+    """Each driver takes the flag (unknown group fields are refused), so a run's record
+    (``run_config.json``: ``resolved.groups``) carries which condition is the control."""
+    from fluorostats.gui.routes import check_manifest
+
+    ok = tmp_path / "a.tif"
+    ok.write_bytes(b"")
+    st = [{"path": str(ok), "label": "a"}]
+    m = {"groups": [{"name": "g", "control": True, "stacks": st}, {"name": "h", "stacks": st}]}
+    assert check_manifest(kind, m)[1] == []
+
+
 def test_check_groups_rejects_duplicate_stack_labels_within_a_group(tmp_path):
     # Regression: two stacks with one label in a group were both analysed and became
     # indistinguishable rows in every table.

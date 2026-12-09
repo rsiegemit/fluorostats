@@ -37,6 +37,9 @@ def test_meta_planes_projections_volume_histogram(env):
         png_array(c.get("/api/stack/mip", params={"path": b2, "axis": "x", "channel": 1})).shape
         == SHAPE[:2]
     )
+    # a thumbnail: strided so its longer side is at most max_dim
+    thumb = png_array(c.get("/api/stack/mip", params={"path": b2, "max_dim": 48}))
+    assert max(thumb.shape) <= 48 and max(thumb.shape) > 24
     vol = c.get("/api/stack/volume", params={"path": b2, "max_dim": 48})
     shape = tuple(int(v) for v in vol.headers["x-shape"].split(","))
     assert shape == (24, 48, 48) and len(vol.content) == np.prod(shape)
