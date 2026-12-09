@@ -45,9 +45,10 @@ function testedMetrics(analysis: Analysis | undefined): string {
 function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string): string {
   if (conditions.length === 0) return "";
   const base = "Values are reported per stack and as the mean ± SEM of each condition.";
-  if (conditions.length !== 2) return base;
+  if (conditions.length < 2) return base;
   const measures = testedMetrics(analysis);
-  return `${base} The two conditions were compared with two-sided Mann–Whitney U tests${measures ? ` on ${measures}` : ""} (Benjamini–Hochberg false-discovery-rate correction ${correction}); effect sizes are given as Cliff's δ.`;
+  const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
+  return `${base} ${who} compared with two-sided Mann–Whitney U tests${measures ? ` on ${measures}` : ""} (Benjamini–Hochberg false-discovery-rate correction ${across}); effect sizes are given as Cliff's δ.`;
 }
 
 const versionPhrase = (r: RecordView) =>
