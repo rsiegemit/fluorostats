@@ -1,6 +1,6 @@
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
-import { fmtNumber } from "@/lib/format";
+import { fmtMeasure, fmtNumber } from "@/lib/format";
 import { useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { binCounts, binEdges, histogramCount, type SizeGroup } from "./domainsModel";
@@ -96,7 +96,7 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
   const xs = scaleLinear()
     .domain([edges[0]!, edges[edges.length - 1]!])
     .range([M.left, w - M.right]);
-  const withUnit = (v: number | null) => (unit ? `${fmtNumber(v)} ${unit}` : fmtNumber(v));
+  const withUnit = (v: number | null) => (unit ? `${fmtMeasure(v)} ${unit}` : fmtMeasure(v));
   const describe = groups.map((g) => `${g.name}: ${g.values.length} ${words.things}, median ${withUnit(median(g.values))}`).join("; ");
   return (
     <div ref={ref} className={s.plot} data-chart="">
@@ -154,7 +154,7 @@ function SizeTable({ groups, threshold, unit, words }: { groups: SizeGroup[]; th
           <tr key={g.name}>
             <td>{g.name}</td>
             <td>{g.values.length}</td>
-            <td>{fmtNumber(median(g.values))}</td>
+            <td>{fmtMeasure(median(g.values))}</td>
             {threshold !== null && <td>{large(g, threshold)}</td>}
           </tr>
         ))}

@@ -8,6 +8,11 @@ describe("the metric dictionary", () => {
     expect(metricInfo("auc_normalized")).toMatchObject({ label: "Normalised AUC", perWindow: true });
   });
 
+  it("names a per-window column by its measure and window, never by its raw name", () => {
+    expect(metricInfo("auc_normalized_full")).toMatchObject({ label: "Normalised AUC, full depth", unit: "µm" });
+    expect(metricInfo("auc_normalized_0_100um", "depth").label).toBe("Normalised AUC, 0–100 µm");
+  });
+
   it("reads a column by what it means in the analysis that wrote it", () => {
     expect(metricInfo("volume_fraction", "domains").label).toBe("Share of gel volume");
     expect(metricInfo("volume_fraction", "quant3d").label).toBe("Volume fraction");

@@ -25,10 +25,18 @@ export function fmtNumber(v: number | null | undefined, digits?: number): string
  */
 export function fmtValue(v: number | null | undefined, digits?: number): string {
   if (!isFiniteNumber(v)) return "—";
-  const a = Math.abs(v);
-  const d = digits ?? (Number.isInteger(v) || a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3);
+  const d = digits ?? (Number.isInteger(v) ? 0 : sigDecimals(v));
   return nf(d, true).format(v);
 }
+
+/** The decimals that give `v` three significant figures from 0.1 to 999. */
+const sigDecimals = (v: number) => {
+  const a = Math.abs(v);
+  return a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3;
+};
+
+/** A measurement (never a count), to three significant figures even when it lands on a whole number: 39 → "39.0". */
+export const fmtMeasure = (v: number | null | undefined): string => fmtValue(v, isFiniteNumber(v) ? sigDecimals(v) : undefined);
 
 /** A fraction in [0, 1] as a percentage ("13.5 %"); `pad` keeps trailing zeros ("13.0 %"). */
 export function fmtPercent(fraction: number | null | undefined, digits = 1, pad = false): string {
