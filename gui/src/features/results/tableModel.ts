@@ -107,6 +107,30 @@ export function commandTarget(open: { path: string; name: string }, table: Table
   return perSample;
 }
 
+/** How the figure command draws a table of test results: its kind and the columns it reads. */
+export interface FigurePreset {
+  variant: "forest" | "heatmap" | "lollipop";
+  values: Record<string, string>;
+}
+
+/** The estimate a results table carries, the most specific first. */
+const ESTIMATES = ["fold_change_median", "mean", "estimate", "cliffs_delta", "statistic", "z", "H"];
+
+/**
+ * A journal figure of a table of test results: intervals as a forest, Cliff's δ per
+ * measure and pair as a heatmap, any other estimate as a lollipop; null when the table
+ * has no estimate to draw. The figure command draws it; this only sets its columns.
+ */
+export function resultFigure(table: Table): FigurePreset | null {
+  const has = (c: string) => table.columns.includes(c);
+  const value = ESTIMATES.find(has);
+  const label = has("metric") ? "metric" : table.columns[0];
+  if (!value || !label) return null;
+  if (has("ci_low") && has("ci_high")) return { variant: "forest", values: { label, value, low: "ci_low", high: "ci_high" } };
+  if (value === "cliffs_delta" && has("metric")) return { variant: "heatmap", values: { rows: "metric", value, ...(has("group_b") && { columns: "group_b" }) } };
+  return { variant: "lollipop", values: { label, value } };
+}
+
 /** Header click: ascending, then descending, then unsorted. */
 export function nextSort(current: Sort | null, column: number): Sort | null {
   if (!current || current.column !== column) return { column, dir: "asc" };

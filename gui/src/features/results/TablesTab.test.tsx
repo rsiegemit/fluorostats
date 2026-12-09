@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type { RunFile, Table } from "@/api/types";
-import { commandTarget, isGroupable, isResultsTable } from "./tableModel";
+import { commandTarget, isGroupable, isResultsTable, resultFigure } from "./tableModel";
 import { TablesTab } from "./TablesTab";
 
 // The commands run on whatever path they are given; show it instead of opening a dialog.
@@ -15,6 +15,12 @@ const perStack: Table = { columns: ["group", "stack", "volume_fraction"], rows: 
 const perObject: Table = { columns: ["group", "stack", "label", "eq_diameter_um"], rows: [["Control", "c1", 1, 30], ["Control", "c1", 2, 31], ["Treated", "t1", 1, 40]], truncated: false };
 const summary: Table = { columns: ["group", "metric", "mean", "sem"], rows: [["Control", "volume_fraction", 0.15, 0.05], ["Treated", "volume_fraction", 0.3, 0]], truncated: false };
 const TABLES: Record<string, Table> = { "/run/contrasts.csv": contrasts, "/run/domains_per_stack.csv": perStack, "/run/domains_per_domain.csv": perObject, "/run/pairwise.csv": contrasts, "/run/domains_group_summary.csv": summary };
+vi.mock("@/features/commands/CommandDialog", () => ({
+  CommandDialog: ({ command, input, variant, given }: { command: string; input: string; variant?: string; given?: Record<string, unknown> }) => (
+    <span data-testid="dialog">{`${command} ${variant} ${input} ${JSON.stringify(given)}`}</span>
+  ),
+}));
+
 vi.mock("@/api/hooks", () => ({
   useTable: (path: string) => ({ data: TABLES[path], isPending: false, isError: false, error: null }),
 }));
@@ -42,6 +48,24 @@ describe("TablesTab", () => {
     expect(screen.getByTestId("actions")).toHaveTextContent("/run/domains_per_domain.csv");
     await open(/^pairwise\.csv/);
     expect(screen.queryByTestId("actions")).toBeNull();
+  });
+});
+
+describe("a journal figure of a table of test results", () => {
+  it("is offered on the open results table itself, set up for it, and not on per-sample data", async () => {
+    render(<TablesTab files={[file("contrasts.csv"), file("domains_per_stack.csv")]} tool="domains" />);
+    await open(/^Make a figure of this table/);
+    expect(screen.getByTestId("dialog")).toHaveTextContent('figure heatmap /run/contrasts.csv {"rows":"metric","value":"cliffs_delta","columns":"group_b"}');
+    await open(/^Per stack \(CSV\)/);
+    expect(screen.queryByRole("button", { name: /^Make a figure of this table/ })).toBeNull();
+  });
+
+  it("draws intervals as a forest, other estimates as a lollipop, and nothing without a number to draw", () => {
+    const fold: Table = { columns: ["metric", "group_a", "group_b", "fold_change_median", "ci_low", "ci_high"], rows: [], truncated: false };
+    expect(resultFigure(fold)).toEqual({ variant: "forest", values: { label: "metric", value: "fold_change_median", low: "ci_low", high: "ci_high" } });
+    const z: Table = { columns: ["metric", "group_a", "group_b", "z", "p", "q"], rows: [], truncated: false };
+    expect(resultFigure(z)).toEqual({ variant: "lollipop", values: { label: "metric", value: "z" } });
+    expect(resultFigure({ columns: ["metric", "note"], rows: [], truncated: false })).toBeNull();
   });
 });
 
