@@ -3,7 +3,7 @@ import { FolderOpen } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
 import { api } from "@/api/client";
 import { useFiles, useJobs, useRoots } from "@/api/hooks";
-import { Button, Tooltip } from "@/components";
+import { BrandLockup, Button, Tooltip } from "@/components";
 import { useApp } from "@/app/store";
 import { readRecent } from "@/features/jobs/paletteModel";
 import { basename, dirname, fileStem } from "@/lib/format";
@@ -93,6 +93,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
   useThumbsOf(stacks);
   return (
     <div className={s.screen}>
+      <BrandLockup className={s.brand} />
       {/* one name for the start screen, whatever it lists: the datasets to open */}
       <h1 className={s.title}>Datasets</h1>
       {/* the first launch: what FluoroStats does with a folder, in the order the workspaces go */}
