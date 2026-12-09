@@ -327,7 +327,8 @@ def test_quant2d_records_calibration_crop_box_and_um2_cluster_areas(tmp_path, mo
     assert raw["auto_crop_box"].str.fullmatch(r"\[\d+:\d+, \d+:\d+\]").all()
 
     monkeypatch.setattr(iq_io, "load_image", calibrated)
-    res = CliRunner().invoke(cli, args + ["--output", str(tmp_path / "cal"), "--no-auto-crop"])
+    cal_args = ["--output", str(tmp_path / "cal"), "--no-auto-crop", "--workers", "1"]
+    res = CliRunner().invoke(cli, args + cal_args)  # one process: the patch applies
     assert res.exit_code == 0, res.output
     cal = pd.read_csv(tmp_path / "cal" / "per_file.csv")
     assert (cal["voxel_size_um"] == "(0.5, 0.5)").all()

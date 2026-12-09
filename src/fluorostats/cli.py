@@ -11,14 +11,7 @@ import pandas as pd
 
 from . import cli_measure, cli_paths
 from . import io as iq_io
-from . import (
-    plots,
-    pubfig,
-    report,
-    segment,
-    skeleton,
-    stats,
-)
+from . import parallel, plots, pubfig, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
@@ -31,6 +24,15 @@ _overwrite_option = click.option(
     is_flag=True,
     help="Replace files in the output folder that another tool or the user wrote "
     "(default: refuse; an earlier run of the same command is always replaced)",
+)
+
+# The manifest commands' --output (the quant commands require theirs).
+_manifest_output_option = click.option(
+    "--output",
+    "output_dir",
+    default=None,
+    type=click.Path(),
+    help="Output folder; default: the manifest's output_dir",
 )
 
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
@@ -64,15 +66,10 @@ def formats():
 
 @cli.command("depth")
 @click.argument("manifest", type=click.Path(exists=True))
-@click.option(
-    "--output",
-    "output_dir",
-    default=None,
-    type=click.Path(),
-    help="Output folder; default: the manifest's output_dir",
-)
+@_manifest_output_option
 @_overwrite_option
-def depth_cmd(manifest, output_dir, overwrite):
+@cli_measure.workers_option
+def depth_cmd(manifest, output_dir, overwrite, workers):
     """Depth-penetration analysis from a JSON manifest.
 
     Compares how far a fluorescent probe penetrates a material across
@@ -83,7 +80,7 @@ def depth_cmd(manifest, output_dir, overwrite):
     """
     from . import depth_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(depth_batch.run, manifest, output_dir, overwrite)
+    out = _run_driver(depth_batch.run, manifest, output_dir, overwrite, workers)
     click.echo(f"Done. Outputs in {out}/")
 
 
@@ -94,15 +91,10 @@ def depth_cmd(manifest, output_dir, overwrite):
 
 @cli.command("viability")
 @click.argument("manifest", type=click.Path(exists=True))
-@click.option(
-    "--output",
-    "output_dir",
-    default=None,
-    type=click.Path(),
-    help="Output folder; default: the manifest's output_dir",
-)
+@_manifest_output_option
 @_overwrite_option
-def viability_cmd(manifest, output_dir, overwrite):
+@cli_measure.workers_option
+def viability_cmd(manifest, output_dir, overwrite, workers):
     """Live/Dead viability analysis from a JSON manifest.
 
     Quantifies two-channel Live/Dead z-stacks grouped by condition: area /
@@ -113,7 +105,7 @@ def viability_cmd(manifest, output_dir, overwrite):
     """
     from . import viability_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(viability_batch.run, manifest, output_dir, overwrite)
+    out = _run_driver(viability_batch.run, manifest, output_dir, overwrite, workers)
     click.echo(f"Done. Outputs in {out}/")
 
 
@@ -124,15 +116,10 @@ def viability_cmd(manifest, output_dir, overwrite):
 
 @cli.command("domains")
 @click.argument("manifest", type=click.Path(exists=True))
-@click.option(
-    "--output",
-    "output_dir",
-    default=None,
-    type=click.Path(),
-    help="Output folder; default: the manifest's output_dir",
-)
+@_manifest_output_option
 @_overwrite_option
-def domains_cmd(manifest, output_dir, overwrite):
+@cli_measure.workers_option
+def domains_cmd(manifest, output_dir, overwrite, workers):
     """Tracer-enriched domain analysis from a JSON manifest.
 
     Segments phase-separated inclusions brighter than the matrix around them
@@ -143,7 +130,7 @@ def domains_cmd(manifest, output_dir, overwrite):
     """
     from . import domains_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(domains_batch.run, manifest, output_dir, overwrite)
+    out = _run_driver(domains_batch.run, manifest, output_dir, overwrite, workers)
     click.echo(f"Done. Outputs in {out}/")
 
 
@@ -295,6 +282,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
     help="Minimum branch length in µm for spur pruning when --prune is set (CAN AFFECT RESULTS)",
 )
 @_overwrite_option
+@cli_measure.workers_option
 def quant3d(
     input_dir,
     output_dir,
@@ -312,6 +300,7 @@ def quant3d(
     prune,
     min_branch_length,
     overwrite,
+    workers,
 ):
     """Quantify 3D confocal z-stacks: volume fraction, connectivity, skeleton,
     and spatial-coverage uniformity (tile CV + Moran's I)."""
@@ -328,6 +317,7 @@ def quant3d(
     files = cli_paths.find_files(input_path, iq_io.VOLUME_SUFFIXES, iq_io.DIRECTORY_FORMATS)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
+    workers = parallel.resolve_workers(workers, files)
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(output_path, "quant3d", overwrite, not no_overlays)
 
@@ -349,7 +339,7 @@ def quant3d(
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
-        files, condition_from, "Processing volumes", measure
+        files, condition_from, "Processing volumes", measure, workers
     )
 
     report.mark_output_dir(output_path, "quant3d")  # before the first table
@@ -442,6 +432,7 @@ def quant3d(
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
 @_overwrite_option
+@cli_measure.workers_option
 def quant2d(
     input_dir,
     output_dir,
@@ -456,6 +447,7 @@ def quant2d(
     no_overlays,
     no_plots,
     overwrite,
+    workers,
 ):
     """Quantify 2D fluorescence images: area fraction (cell coverage) and
     spatial-coverage uniformity (tile CV + Moran's I)."""
@@ -472,6 +464,7 @@ def quant2d(
             "Vendor volume formats (.oib/.czi/.nd2/.lif) are handled by "
             "`quant3d`."
         )
+    workers = parallel.resolve_workers(workers, files)
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(output_path, "quant2d", overwrite, not no_overlays)
 
@@ -489,7 +482,9 @@ def quant2d(
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
-    rows, failures = cli_measure.quantify_files(files, condition_from, "Processing images", measure)
+    rows, failures = cli_measure.quantify_files(
+        files, condition_from, "Processing images", measure, workers
+    )
     report.mark_output_dir(output_path, "quant2d")  # before the first table
     if rows:  # no file measured: no tables, and the marker stays (_finish)
         _report_and_plot(
