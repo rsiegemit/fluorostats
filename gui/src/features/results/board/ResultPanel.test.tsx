@@ -43,9 +43,9 @@ describe("a board panel", () => {
 
   it("offers the agreement with another measure only when the run has one", () => {
     const { unmount } = render(<ResultPanel board={board()} metric={metric({})} />, { wrapper: MemoryRouter });
-    expect(screen.getByRole("button", { name: "Agreement with another measure" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Agree with another measure" })).toBeInTheDocument();
     unmount();
     render(<ResultPanel board={{ ...board(), all: [metric({})] } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
-    expect(screen.queryByRole("button", { name: "Agreement with another measure" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agree with another measure" })).toBeNull();
   });
 });
