@@ -222,3 +222,18 @@ def test_analyse_volume_matches_analyse_stack_and_leaves_the_volume(data):
     assert a["table"].keys() == b["table"].keys()
     for k in a["table"]:
         np.testing.assert_array_equal(a["table"][k], b["table"][k])
+
+
+def test_a_worker_draws_its_figures_and_sends_back_only_their_paths(data, tmp_path):
+    cfg = {
+        "channel": 0, "surface": "detect", "downsample_xy": 2,
+        "params": PARAMS, "large_diameter_um": 50.0,
+    }  # fmt: skip
+    drawn = domains_batch._analyse_for_run(data["dom"][0], 100.0, cfg, tmp_path / "figs", "B 0")
+    assert [p.name for p in drawn["figures"]] == ["B_0_qc.png", "B_0_3d.png"]
+    assert all(p.is_file() for p in drawn["figures"])
+    plain = domains_batch._analyse_for_run(data["dom"][0], 100.0, cfg, None, "B 0")
+    assert "figures" not in plain
+    for res in (drawn, plain):
+        assert {"seg", "volume"}.isdisjoint(res)  # the arrays stay in the worker
+        assert res["row"]["n_domains"] == 3

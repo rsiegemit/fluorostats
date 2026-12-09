@@ -260,8 +260,9 @@ def run(
 ) -> Path:
     """Analyse every stack in a manifest and write the tables (module docstring).
 
-    ``workers`` stacks are analysed at once (`parallel.resolve_workers`: a count or
-    ``"auto"``); the tables are the same whatever it is."""
+    ``workers`` stacks are analysed (and their figures drawn) at once
+    (`parallel.resolve_workers`: a count or ``"auto"``); the tables and figures are the
+    same whatever it is."""
     m = load_manifest(Path(manifest_path))
     out = Path(output_override or m["output_dir"])
     owned = [out / n for n in _OUTPUTS]
@@ -275,9 +276,10 @@ def run(
         grp, st, _ = jobs[i]
         report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
 
-    args = [(Path(st["path"]), blank, cfg, m["figures"]) for _, st, blank in jobs]
+    fig_dir = out / "figures" if m["figures"] else None  # drawn by the worker of each stack
+    args = [(Path(st["path"]), blank, cfg, fig_dir, st["label"]) for _, st, blank in jobs]
     results = parallel.map_stacks(_analyse_for_run, args, n_workers, announce)
-    rows, tables, parts, figs = [], [], [], []
+    rows, tables, parts = [], [], []
     channel_names: list[str] = []
     for (grp, st, _), res in zip(jobs, results):
         channel_names = channel_names or res["channel_names"]
@@ -285,8 +287,6 @@ def run(
         rows.append({**tag, **res["row"]})
         tables.append((tag, res["table"]))
         parts.append((tag, res["partition"]))
-        if m["figures"]:
-            figs.append((st["label"], res))
     report.mark_output_dir(out, "domains")
     _write_rows(out / "domains_per_stack.csv", rows)
     _write_tagged(out / "domains_per_domain.csv", tables)
@@ -297,11 +297,6 @@ def run(
         out / "domains_group_summary.csv", primary, groups, ("group", "stack", "role")
     )
     write_contrasts_csv(out / "contrasts.csv", contrasts(primary, groups))
-    if figs:
-        from .domains_figures import write_stack_figures  # matplotlib only when asked
-
-        for label, res in figs:
-            write_stack_figures(out / "figures", label, res["volume"], res["seg"])
     report.write_run_config(
         out,
         {"manifest": Path(manifest_path), "workers": n_workers},
@@ -311,7 +306,11 @@ def run(
             # the first stack's channel names, so a record can name the channel it measured
             "channel_names": channel_names,
             # figures/<stem>_qc.png and _3d.png: the stack label each stem was made from
-            "figure_labels": {report.safe_name(label): label for label, _ in figs},
+            "figure_labels": (
+                {report.safe_name(st["label"]): st["label"] for _, st, _ in jobs}
+                if m["figures"]
+                else {}
+            ),
         },
         tool="domains",
     )
@@ -319,11 +318,17 @@ def run(
     return out
 
 
-def _analyse_for_run(path: Path, blank: float, cfg: dict, arrays: bool) -> dict:
-    """`analyse_stack`, keeping the segmentation and volume only when ``arrays`` (for
-    the figures), so a worker does not send them back for nothing."""
+def _analyse_for_run(path: Path, blank: float, cfg: dict, fig_dir: Path | None, label: str) -> dict:
+    """`analyse_stack`, then (when ``fig_dir``) the stack's figures, drawn here in the
+    worker that has its segmentation; only the summary tables and the figures' paths are
+    returned, so the volume and segmentation are not sent back."""
     res = analyse_stack(path, blank, cfg)
-    return res if arrays else {k: v for k, v in res.items() if k not in ("seg", "volume")}
+    kept = {k: v for k, v in res.items() if k not in ("seg", "volume")}
+    if fig_dir is None:
+        return kept
+    from .domains_figures import write_stack_figures  # matplotlib only when asked
+
+    return {**kept, "figures": write_stack_figures(fig_dir, label, res["volume"], res["seg"])}
 
 
 def blank_level(background, channel: int) -> float:

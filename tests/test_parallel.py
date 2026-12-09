@@ -34,6 +34,12 @@ def _thread_budget():
     return parallel._thread_budget
 
 
+def _backend():
+    import matplotlib
+
+    return matplotlib.get_backend().lower()
+
+
 def test_explicit_worker_count_is_taken_as_given(tmp_path):
     assert parallel.resolve_workers(3, []) == 3
     assert parallel.resolve_workers(1, [tmp_path / "a.tif"] * 8) == 1
@@ -174,6 +180,16 @@ def test_workers_share_the_cores_out_as_thread_budgets():
     out = parallel.map_stacks(_thread_budget, [(), ()], 2, lambda i: None)
     assert out == [max(1, (os.cpu_count() or 1) // 2)] * 2
     assert parallel._thread_budget is None  # this process keeps every core
+
+
+def test_workers_draw_figures_to_files_with_the_agg_backend(monkeypatch):
+    monkeypatch.setenv("MPLBACKEND", "pdf")  # inherited by the workers; init_worker replaces it
+    assert parallel.map_stacks(_backend, [(), ()], 2, lambda i: None) == ["agg", "agg"]
+    try:
+        parallel.init_worker(3)  # this process (the workers' coverage is not measured)
+        assert os.environ["MPLBACKEND"] == "Agg" and parallel._thread_budget == 3
+    finally:
+        parallel.set_thread_budget(None)
 
 
 def test_run_recording_warnings_returns_the_value_or_the_error_with_warnings():
