@@ -69,9 +69,9 @@ test.describe("a finished domains run", () => {
     const share = panel.getByRole("region", { name: /Share of gel volume/ });
     await expect(share.getByRole("img", { name: /^Share of gel volume\. Control: mean .*, n = 2; Treated: mean .*, n = 2$/ })).toBeVisible();
     // The finding reads the run's own numbers; with two samples each no q can be below 0.05, so it never claims a difference.
-    const finding = share.getByText(/^Mean .* in (Control|Treated) against .* in (Control|Treated)/);
+    const finding = share.getByText(/^Higher mean in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)\./);
     await expect(finding).toBeVisible();
-    await expect(finding).not.toContainText(/significan|differ/i);
+    await expect(finding).not.toContainText(/significan|differs|;/i);
     await expect(share.getByText(/^(Control|Treated) against (Control|Treated): Cliff's δ /)).toBeVisible();
     await expect(share.getByRole("group", { name: "What to do with Share of gel volume" }).getByRole("button")).toHaveText([
       "Compare conditions",
@@ -81,7 +81,7 @@ test.describe("a finished domains run", () => {
       "",
     ]);
     // Two samples per condition is few, and the index says so in one line.
-    await expect(page.getByRole("complementary", { name: "Run index" }).getByText("As few as 2 samples per condition, so read every dot, not only the means.")).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Run index" }).getByText("As few as 2 samples per condition. Read every dot, not only the means.")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Results" }).getByRole("button", { name: /^Share of gel volume/ })).toBeVisible();
     // The analysis's own views: every structure's size, and inside vs surrounding gel by depth; then every test.
     await expect(panel.getByRole("heading", { name: "Structures", exact: true })).toBeVisible();
@@ -120,9 +120,9 @@ test.describe("a finished domains run", () => {
     await expect(tool.getByRole("combobox", { name: "First condition" })).toBeVisible();
     await expect(share.getByRole("button", { name: "Compare conditions" })).toHaveAttribute("aria-pressed", "true");
     // Two samples each: the verdict names q as not a clear result, and the note gives the floor on p.
-    await expect(tool.getByText(/is not a clear result\.$|were not tested\.$/)).toBeVisible();
+    await expect(tool.getByText(/the difference isn't clear\.$|Not tested: .*\.$/)).toBeVisible();
     await expect(tool.getByText(/^p = .* before correcting for the \d+ tests in this run$/)).toBeVisible();
-    await expect(tool.getByText(/^2 samples against 2: the smallest p this test can reach is 0\.33/)).toBeVisible();
+    await expect(tool.getByText(/^2 samples against 2\. The smallest p this test can reach is 0\.33/)).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Results" }).getByText("Comparing conditions")).toBeVisible();
     // Plan sample size from the note opens the planner on the same panel.
     await tool.getByRole("button", { name: "Plan sample size" }).click();

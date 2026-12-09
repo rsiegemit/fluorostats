@@ -1,11 +1,11 @@
 import { useState } from "react";
 import clsx from "clsx";
 import type { ScaleLinear } from "d3-scale";
-import { seriesVar } from "@/lib/color";
+
 import { useWidth } from "../hooks";
 import { jitter, type MetricSpec, type StripGroup, type StripPoint } from "../summaryModel";
 import type { Pair } from "./compare";
-import { bareValue, boxOf, countText, dotScales, tickText, type Margins } from "./dotScales";
+import { bareValue, boxOf, colorOf, countText, dotScales, tickText, type Margins } from "./dotScales";
 import { DotTip, type Tip } from "./DotTip";
 import { valueText } from "./words";
 import s from "./JournalDots.module.css";
@@ -118,7 +118,7 @@ interface ColumnProps {
 function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onTip }: ColumnProps) {
   const band = sc.x.bandwidth();
   const cx = (sc.x(g.name) ?? 0) + band * 0.45;
-  const color = seriesVar(g.series);
+  const color = colorOf(g);
   const offsets = jitter(
     g.points.map((p) => sc.y(p.value)),
     R,

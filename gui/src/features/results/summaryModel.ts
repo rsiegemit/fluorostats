@@ -80,6 +80,8 @@ export interface StripGroup {
   name: string;
   /** Index into the condition colours (manifest order, so colour follows the condition). */
   series: number;
+  /** A colour the user chose for this condition, used instead of `series` (the control, recoloured). */
+  color?: string;
   points: StripPoint[];
   /** Mean of the primary samples (null when none has a value). */
   mean: number | null;

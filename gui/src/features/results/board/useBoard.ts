@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run, Table } from "@/api/types";
 import { chartableMetrics, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, summarySpec, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
-import { conditionOrder, controlOf, stackPaths } from "./runFacts";
+import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
 import { testCount, testsOf } from "./words";
 
@@ -69,7 +69,8 @@ export function useBoardState(args: BoardTables): Board {
   const { shown, choose, toggle } = useChosenMetrics(tool, all, metricsFor(tool, table.columns));
   const [open, setOpen] = useState<OpenTool | null>(null);
   const [figure, setFigure] = useState<string | null>(null);
-  const groupsOf = (column: string) => stripGroups(table, spec, column, order, control);
+  const recolour = controlColor(run.config);
+  const groupsOf = (column: string) => stripGroups(table, spec, column, order, control).map((g) => (recolour && g.name === control ? { ...g, color: recolour } : g));
   const labelGroups = groupsOf(spec.labelColumn);
   return {
     ...args,

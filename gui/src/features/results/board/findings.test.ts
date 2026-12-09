@@ -40,54 +40,62 @@ const high = group("ALMA 1.5%", 2, [250, 309, 368], [900]);
 const overlap = group("ALMA 1%", 1, [20, 200, 380]);
 
 // Words that claim a difference; never allowed unless q < 0.05.
-const CLAIM = /significan|differ|higher in|is higher than|clear difference(?! )|clearly/i;
+const CLAIM = /significan|differs|is higher than|clear difference|difference is clear|clearly/i;
+// The house style: short sentences, numbers in parentheses, no semicolons.
+const STYLE = /;/;
 
 describe("finding sentences", () => {
-  it("says a clear result plainly, with the means and q", () => {
+  it("says a clear result plainly, with the means in parentheses and q", () => {
     const s = findingSentence(metric, [gel, high], [test("ALMA 1.5%", "GelMA", 0.012, 1)]);
-    expect(s).toBe("Every ALMA 1.5% sample is above every GelMA sample: mean 309 against 18.0 (q = 0.012).");
-    const mixed = findingSentence(metric, [gel, overlap], [test("ALMA 1%", "GelMA", 0.03, 0.6)]);
-    expect(mixed).toBe("Higher in ALMA 1% than in GelMA: mean 200 against 18.0 (q = 0.03).");
+    expect(s).toBe("Higher mean in ALMA 1.5% (309) than in GelMA (18.0). Every ALMA 1.5% sample is above every GelMA sample, a clear difference (q = 0.012).");
+    const mixed = findingSentence(metric, [gel, low, overlap], [test("ALMA 1%", "GelMA", 0.03, 0.6)]);
+    expect(mixed).toBe("Highest in ALMA 1% (200), lowest in GelMA (18.0). The difference is clear (q = 0.03).");
   });
 
-  it("never claims a difference when q is not below 0.05, and names q as not a clear result", () => {
+  it("never claims a difference when q is not below 0.05, and says the difference isn't clear", () => {
     const tests = [test("GelMA", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1%", 0.45, -0.4), test("ALMA 0.5%", "ALMA 1.5%", 0.05, -1)];
     for (const groups of [[gel, high], [gel, overlap], [low, high], [gel, low, high]]) {
       const s = findingSentence(metric, groups, tests);
       expect(s).not.toMatch(CLAIM);
-      expect(s).toMatch(/is not a clear result\.$|not tested\.$/);
+      expect(s).not.toMatch(STYLE);
+      expect(s).toMatch(/the difference isn't clear \(q = [\d.]+\)\.$|^Highest in [^.]*\)\.$/);
     }
-    expect(findingSentence(metric, [gel, high], tests)).toBe("Mean 309 in ALMA 1.5% against 18.0 in GelMA; no sample overlaps, but q = 0.094 is not a clear result.");
-    expect(findingSentence(metric, [gel, overlap], tests)).toBe("Mean 200 in ALMA 1% against 18.0 in GelMA; q = 0.45 is not a clear result.");
-    // q = 0.05 exactly is not below 0.05
-    expect(findingSentence(metric, [low, high], tests)).toMatch(/q = 0\.05 is not a clear result/);
+    expect(findingSentence(metric, [gel, low, high], tests)).toBe(
+      "Highest in ALMA 1.5% (309), lowest in GelMA (18.0). The groups don't overlap, but with 3 samples each the difference isn't clear (q = 0.094).",
+    );
+    expect(findingSentence(metric, [gel, overlap], tests)).toBe("Higher mean in ALMA 1% (200) than in GelMA (18.0). The groups overlap, and the difference isn't clear (q = 0.45).");
+    // q = 0.05 exactly is not below 0.05; unequal sizes read as a range
+    const five = group("ALMA 1.5%", 2, [250, 300, 309, 330, 368]);
+    expect(findingSentence(metric, [low, five], tests)).toMatch(/with 3–5 samples each the difference isn't clear \(q = 0\.05\)\.$/);
   });
 
-  it("names the highest and lowest of many conditions, and untested pairs as such", () => {
-    expect(findingSentence(metric, [gel, low, high], [])).toBe("Mean 309 in ALMA 1.5% against 18.0 in GelMA, the highest and lowest; not tested.");
-    expect(findingSentence(metric, [gel, high], [test("GelMA", "ALMA 1.5%", null, null)])).toMatch(/the test could not be run\.$/);
-    expect(findingSentence(metric, [gel], [])).toBe("Mean 18.0 in GelMA, from 3 samples; nothing to compare it with.");
+  it("leaves why a measure was not tested to the caption, saying it once", () => {
+    expect(findingSentence(metric, [gel, low, high], [])).toBe("Highest in ALMA 1.5% (309), lowest in GelMA (18.0).");
+    const one = group("GelMA", 6, [18]);
+    expect(findingSentence(metric, [one, high], [test("GelMA", "ALMA 1.5%", null, null)])).toBe("Higher mean in ALMA 1.5% (309) than in GelMA (18.0).");
+    expect(findingSentence(metric, [gel], [])).toBe("Mean 18.0 in GelMA, from 3 samples. Nothing to compare it with.");
     expect(findingSentence(metric, [group("Empty", 0, [])], [])).toBe("No sample has a value for this measure.");
   });
 
   it("leaves extra fields out of 'every sample'", () => {
     // the extra field (900) of ALMA 1.5% would not change the claim, but a low one would
     const withLowExtra = group("ALMA 1.5%", 2, [250, 309, 368], [5]);
-    expect(findingSentence(metric, [gel, withLowExtra], [test("ALMA 1.5%", "GelMA", 0.01, 1)])).toMatch(/^Every ALMA 1.5% sample/);
+    expect(findingSentence(metric, [gel, withLowExtra], [test("ALMA 1.5%", "GelMA", 0.01, 1)])).toMatch(/Every ALMA 1.5% sample is above/);
   });
 
   it("captions the strongest test, the higher condition first, and gives a gist for the list", () => {
     const tests = [test("GelMA", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1%", 0.45, -0.4)];
     expect(captionLine(tests)).toBe("ALMA 1.5% against GelMA: Cliff's δ +1.00, q = 0.094.");
-    expect(captionLine([])).toBe("Not tested.");
-    expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: n<2.");
+    expect(captionLine([], [gel, high])).toBe("Not tested: this analysis does not test this measure.");
+    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: too few samples in GelMA.");
+    expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
     expect(gist([gel, high], tests)).toBe("No clear difference");
     expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest in ALMA 1.5%");
     expect(gist([gel, high], [])).toBe("Not tested");
   });
 
   it("warns about small samples in one short line", () => {
-    expect(smallSamplesLine(2)).toBe("As few as 2 samples per condition, so read every dot, not only the means.");
+    expect(smallSamplesLine(2)).toBe("As few as 2 samples per condition. Read every dot, not only the means.");
     expect(smallSamplesLine(5)).toBeNull();
     expect(smallSamplesLine(Infinity)).toBeNull();
   });
@@ -104,12 +112,15 @@ describe("Compare conditions", () => {
   });
 
   it("gives an honest verdict either way", () => {
-    expect(verdict(metric, high, gel, tests)).toBe("Every ALMA 1.5% sample is above every GelMA sample, but q = 0.094 is not a clear result.");
-    expect(verdict(metric, overlap, gel, [test("ALMA 1%", "GelMA", 0.45, 0.4)])).toBe("ALMA 1% has the higher mean, 200 against 18.0, but the samples overlap and q = 0.45 is not a clear result.");
-    expect(verdict(metric, overlap, gel, [test("ALMA 1%", "GelMA", 0.01, 0.6)])).toBe("ALMA 1% is higher than GelMA: mean 200 against 18.0.");
+    expect(verdict(metric, high, gel, tests)).toBe("Every ALMA 1.5% sample is above every GelMA sample, but with 3 samples each the difference isn't clear.");
+    expect(verdict(metric, overlap, gel, [test("ALMA 1%", "GelMA", 0.45, 0.4)])).toBe("ALMA 1% has the higher mean (200 against 18.0), but the samples overlap and the difference isn't clear.");
+    expect(verdict(metric, overlap, gel, [test("ALMA 1%", "GelMA", 0.01, 0.6)])).toBe("ALMA 1% is higher than GelMA (200 against 18.0).");
     expect(verdict(metric, gel, high, [test("ALMA 1.5%", "GelMA", 0.01, 1)])).toBe("Every ALMA 1.5% sample is above every GelMA sample.");
-    expect(verdict(metric, gel, low, [])).toBe("ALMA 0.5% has the higher mean, 112 against 18.0; these two were not tested.");
-    for (const v of [verdict(metric, high, gel, tests), verdict(metric, gel, low, [])]) expect(v).not.toMatch(CLAIM);
+    expect(verdict(metric, gel, low, [])).toBe("ALMA 0.5% has the higher mean (112 against 18.0). Not tested: this analysis does not test this measure.");
+    for (const v of [verdict(metric, high, gel, tests), verdict(metric, gel, low, [])]) {
+      expect(v).not.toMatch(CLAIM);
+      expect(v).not.toMatch(STYLE);
+    }
   });
 
   it("states the three facts, δ turned to read A against B, p before correction", () => {
@@ -124,7 +135,7 @@ describe("Compare conditions", () => {
   });
 
   it("notes the floor small samples put on p, and lists the other pairs strongest first", () => {
-    expect(smallSampleNote(high, gel)).toBe("3 samples against 3: the smallest p this test can reach is 0.1, before correcting, so few samples limit what q can show.");
+    expect(smallSampleNote(high, gel)).toBe("3 samples against 3. The smallest p this test can reach is 0.1 before correction, so few samples limit what q can show.");
     const five = group("Five", 0, [1, 2, 3, 4, 5]);
     expect(smallSampleNote(five, five)).toBeNull();
     const rows = otherPairs([gel, low, high, overlap], tests, { a: "GelMA", b: "ALMA 1.5%" });
