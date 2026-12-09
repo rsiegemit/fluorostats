@@ -241,7 +241,13 @@ RENDER_TEXT = {
     ),
     "smooth": Text("Smoothing passes", "1–3 give smoother tubes.", True, range=(0, 5, 1)),
     "shade": Text("Shade the surface", "Off fills it flat.", True),
-    "elev": Text("Camera elevation", "Degrees above the stack.", unit="°", range=(-90, 90, 1)),
+    "elev": Text(
+        "Camera elevation",
+        "Degrees above the stack, whose last slice is on top; past ±90 the render turns "
+        "over, putting the first slice on top as the 3D view does.",
+        unit="°",
+        range=(-180, 180, 1),
+    ),
     "azim": Text("Camera azimuth", "Degrees around the stack.", unit="°", range=(-180, 180, 1)),
     "scalebar": Text("Scale bar", "Its length; 0 for none.", unit="µm", range=(0, 1000, 10)),
     "title": Text("Title", "Printed above the render.", True, kind="text"),

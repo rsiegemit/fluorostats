@@ -59,12 +59,19 @@ export function presetDirection(preset: ViewPreset): Vec3 {
 /** The camera of a 3D render (`fluorostats render --elev --azim`, degrees) looking
     from ``dir`` (box centre towards the camera, world space). The render's axes are
     image x, image y and slice number, so world y (image −y) and z (towards the first
-    slice) flip: the same angles, seen from the render's side of the stack. */
+    slice) flip: the same angles, seen from the render's side of the stack.
+    The render keeps its z axis (the last slice) up, the view its first slice, so the
+    camera goes over the pole: elevation e becomes ±(180 − e) and the azimuth turns
+    half a circle, the same viewpoint with the render upside down (matplotlib flips
+    its up axis past ±90°), which puts the first slice on top as in the view. Past the
+    pole by at least 1°, so a view straight down the stack still turns over. */
 export function renderCamera(dir: Vec3): { elev: number; azim: number } {
   const n = Math.hypot(...dir) || 1;
   const [x, y, z] = [dir[0] / n, -dir[1] / n, -dir[2] / n];
-  const deg = (r: number) => Math.round((r * 180) / Math.PI) + 0; // + 0: no −0
-  return { elev: deg(Math.asin(Math.max(-1, Math.min(1, z)))), azim: deg(Math.atan2(y, x)) };
+  const deg = (r: number) => Math.round((r * 180) / Math.PI);
+  const elev = deg(Math.asin(Math.max(-1, Math.min(1, z))));
+  const azim = deg(Math.atan2(y, x)) + 180;
+  return { elev: (elev < 0 ? -1 : 1) * Math.max(180 - Math.abs(elev), 91), azim: (azim > 180 ? azim - 360 : azim) + 0 }; // + 0: no −0
 }
 
 /** Texture-depth range [w0, w1] for an inclusive slice range on an ``nz``-slice grid. */

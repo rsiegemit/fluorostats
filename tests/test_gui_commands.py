@@ -84,6 +84,8 @@ def test_command_settings_come_from_the_click_options():
     assert render["downsample"].kind == "numbers" and render["downsample"].count == 3
     assert render["shade"].default is True and render["mesh"].choices == ["obj", "stl"]
     assert render["threshold"].default == "otsu"  # quant3d's segmentation defaults
+    # past ±90 the render turns over, as a camera taken from the 3D view does
+    assert (render["elev"].min, render["elev"].max) == (-180, 180)
     project = {p.name: p for p in by_id["project"].params}
     assert project["clip"].count == 2 and project["clip"].default is None
     assert project["threshold"].needs == "overlay=true" and project["threshold"].advanced
