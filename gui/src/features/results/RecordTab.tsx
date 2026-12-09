@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Check, Copy, Download } from "lucide-react";
 import { api } from "@/api/client";
 import { useAnalyses } from "@/api/hooks";
@@ -232,13 +232,21 @@ function Fact({ label, hint, children }: { label: string; hint?: string; childre
   );
 }
 
-/** A path: the name in full, its folder muted (the whole path on hover). */
+/** A path: the name in full, its folder muted (the whole path on hover); it wraps after a "/", never inside a name. */
 function Path({ path }: { path: string }) {
   const name = basename(path);
   const folder = path.slice(0, Math.max(0, path.length - name.length));
+  const parts = folder.split(/(?<=[\\/])/);
   return (
     <span className={s.path} title={path}>
-      <span className={s.folder}>{folder}</span>
+      <span className={s.folder}>
+        {parts.map((part, i) => (
+          <Fragment key={i}>
+            {part}
+            <wbr />
+          </Fragment>
+        ))}
+      </span>
       <span>{name}</span>
     </span>
   );
