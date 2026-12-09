@@ -49,7 +49,7 @@ const GEOMETRY: Record<MarkSize, Geometry> = {
 };
 
 /** The mark, named "FluoroStats" for assistive technology. */
-export function BrandMark({ size = 20, className }: { size?: MarkSize; className?: string }) {
+export function BrandMark({ size = MARK_SIZES[1], className }: { size?: MarkSize; className?: string }) {
   const g = GEOMETRY[size];
   return (
     <svg className={clsx(s.mark, className)} width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="FluoroStats">

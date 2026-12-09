@@ -118,6 +118,8 @@ describe("code reads values from the tokens or named constants", () => {
     expect(bad).toEqual([]);
   });
   it("sizes icon-like wrappers and thumbnails by name too (an icon-scale size, a layout token), never a bare number", () => {
-    expect(offenders(code, /<(\w*(Icon|Mark|Spinner)|Thumb)\b[^>]*\bsize=\{[\d.]/)).toEqual([]);
+    expect(offenders(code, /<(\w*(Icon|Mark|Spinner|Ring)|Thumb)\b[^>]*\bsize=\{[\d.]/)).toEqual([]);
+    // nor a bare number as the component's own default size
+    expect(offenders(code, /function (\w*(Icon|Mark|Spinner|Ring)|Thumb)\b[^(]*\(\{[^}]*\bsize\s*=\s*[\d.]/)).toEqual([]);
   });
 });

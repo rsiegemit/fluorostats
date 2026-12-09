@@ -11,8 +11,10 @@ const KEEP = 50;
 export const ELAPSED_TICK_MS = 250;
 /** An estimate never shows done before the work is: the bar stops short of full. */
 const CAP = 0.95;
-/** The least a countdown shows while work is under way (fmtRemaining says "a few seconds left"). */
-const FEW_SECONDS = 1;
+/** Under this many seconds a countdown says "a few seconds left"; above it, it counts in steps of this many. */
+const FEW_SECONDS = 5;
+/** The least a countdown shows while work is under way: never 0, since the item under way is not done (well under FEW_SECONDS). */
+const LEAST_LEFT = 1;
 
 /** What a projection of a run's items rests on besides its count: when the first item was seen
     finish (s into the run; null when it finished before anyone watched), the seconds per item
@@ -73,7 +75,7 @@ export function countdown(anchor: EtaAnchor | null, done: number, total: number 
 }
 
 /** The seconds an anchor leaves at `now`, never below a few (the item under way is not done yet). */
-export const leftAt = (anchor: EtaAnchor | null, now: number): number | null => (anchor ? Math.max(FEW_SECONDS, anchor.left - (now - anchor.at)) : null);
+export const leftAt = (anchor: EtaAnchor | null, now: number): number | null => (anchor ? Math.max(LEAST_LEFT, anchor.left - (now - anchor.at)) : null);
 
 /** Progress against an expected duration: a fraction capped short of 1, and the seconds left (null once overdue). */
 export function estimate(elapsed: number, expected: number | null): { fraction: number | null; remaining: number | null } {
@@ -84,8 +86,8 @@ export function estimate(elapsed: number, expected: number | null): { fraction: 
 
 /** "about 4 min left", "about 20 s left", "a few seconds left". */
 export function fmtRemaining(seconds: number): string {
-  if (seconds < 5) return "a few seconds left";
-  if (seconds < 60) return `about ${Math.round(seconds / 5) * 5 || 5} s left`;
+  if (seconds < FEW_SECONDS) return "a few seconds left";
+  if (seconds < 60) return `about ${Math.round(seconds / FEW_SECONDS) * FEW_SECONDS} s left`;
   const min = Math.round(seconds / 60);
   if (min < 60) return `about ${min} min left`;
   const h = Math.floor(min / 60);

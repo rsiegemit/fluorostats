@@ -71,6 +71,8 @@ describe("estimate", () => {
 describe("fmtRemaining", () => {
   it("rounds to what a person can use", () => {
     expect(fmtRemaining(2)).toBe("a few seconds left");
+    // one threshold: below it a few seconds, from it the count in its steps
+    expect([fmtRemaining(4.9), fmtRemaining(5)]).toEqual(["a few seconds left", "about 5 s left"]);
     expect(fmtRemaining(23)).toBe("about 25 s left");
     expect(fmtRemaining(250)).toBe("about 4 min left");
     expect(fmtRemaining(3 * 3600 + 5 * 60)).toBe("about 3 h 05 min left");
