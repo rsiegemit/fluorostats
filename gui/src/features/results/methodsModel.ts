@@ -37,6 +37,8 @@ export interface Agreement {
   upper: Estimate;
   ccc: Estimate;
   icc: Estimate;
+  pearson: number | null;
+  spearman: number | null;
 }
 
 export function agreementRows(t: Table): Agreement[] {
@@ -50,7 +52,32 @@ export function agreementRows(t: Table): Agreement[] {
     upper: estimate(t, r, "loa_upper"),
     ccc: estimate(t, r, "ccc"),
     icc: estimate(t, r, "icc"),
+    pearson: num(t, r, "pearson"),
+    spearman: num(t, r, "spearman"),
   }));
+}
+
+/** Each subset's bias, its 95% limits of agreement drawn as the whisker (not a confidence interval). */
+export function biasRows(rows: readonly Agreement[]): DotRow[] {
+  return rows.map((r) => {
+    const { value } = r.bias;
+    const [low, high] = [r.lower.value, r.upper.value];
+    const limits = low !== null && high !== null ? `limits ${fmtNumber(low)} to ${fmtNumber(high)}` : "too few samples for limits";
+    return { key: `bias-${r.subset}`, label: r.subset, value, low, high, note: value === null ? "too few samples" : `bias ${fmtNumber(value)}, ${limits}` };
+  });
+}
+
+/** Pearson's r and Spearman's ρ of each subset, two rows each. */
+export function correlationRows(rows: readonly Agreement[]): DotRow[] {
+  return rows.flatMap((r) =>
+    ([["Pearson r", r.pearson], ["Spearman ρ", r.spearman]] as const).map(([sub, value]) => ({
+      key: `${sub}-${r.subset}`,
+      label: r.subset,
+      sub,
+      value,
+      note: value === null ? "too few samples" : fmtNumber(value),
+    })),
+  );
 }
 
 /** "0.12 (0.03 to 0.21)": an estimate and its interval in words. */
