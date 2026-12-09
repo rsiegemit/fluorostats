@@ -90,6 +90,11 @@
   letter-spacing: var(--tracking-title);
   overflow-wrap: anywhere;
 }
+/* Focus is put here only as a landing place (it does nothing), so it draws no ring. */
+.title:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
 .sentence {
   margin-top: var(--space-1);
   color: var(--ink-2);
