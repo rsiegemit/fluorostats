@@ -2,7 +2,7 @@
 // stepping through depth in the column beside the image, the view keys and the display.
 
 import type { Page } from "@playwright/test";
-import { expect, login, openStack, showLibrary, test } from "./fixtures";
+import { expect, login, openStack, showLibrary, test, image } from "./fixtures";
 
 const viewer = (page: Page) => page.getByRole("region", { name: "Viewer" });
 const depthSlider = (page: Page) => viewer(page).getByRole("slider", { name: "Depth", exact: true });
@@ -73,10 +73,10 @@ test("↑ and ↓ step one plane and a click on the depth column jumps to a dept
 
 test("K and J step through the folder's stacks, another folder unfolds in the rail, and Library brings the library back", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
-  await page.locator("body").press("k");
+  await image(page).press("k");
   await expect(title(page)).toHaveText("b2");
   await expect(rail(page, "B").getByRole("button", { name: "b2" })).toHaveAttribute("aria-current", "true");
-  await page.locator("body").press("j");
+  await image(page).press("j");
   await expect(title(page)).toHaveText("b1");
 
   await page.getByRole("navigation", { name: "Stacks" }).getByRole("button", { name: "A", exact: true }).click();
@@ -90,9 +90,9 @@ test("K and J step through the folder's stacks, another folder unfolds in the ra
 test("Q, W and E choose the view, and the tools name their keys", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
   const mode = viewer(page).getByRole("radiogroup", { name: "View mode" });
-  await page.locator("body").press("w");
+  await image(page).press("w");
   await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
-  await page.locator("body").press("q");
+  await image(page).press("q");
   await expect(mode.getByRole("radio", { name: "Slice" })).toHaveAttribute("aria-checked", "true");
 
   await viewer(page).getByRole("button", { name: "Fit to window" }).hover();
@@ -104,7 +104,7 @@ test("Q, W and E choose the view, and the tools name their keys", async ({ page 
   await page.mouse.move(0, 0);
   const display = viewer(page).getByRole("button", { name: "Display" });
   const x = (await display.boundingBox())!.x;
-  await page.locator("body").press("w");
+  await image(page).press("w");
   await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
   expect((await display.boundingBox())!.x).toBe(x);
 });

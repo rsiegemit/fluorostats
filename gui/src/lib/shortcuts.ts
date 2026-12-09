@@ -3,6 +3,8 @@
 // with the views they drive (useViewerKeys, useViewShortcuts, usePaletteShortcuts,
 // usePreviewKey, useExportKey), and each one ignores keys typed into a text field.
 
+import { safeLocalStorage } from "./storage";
+
 /** A key as written on a key cap; "mod" is ⌘ on a Mac and Ctrl elsewhere. */
 export type Key = string;
 
@@ -64,7 +66,8 @@ export type ShortcutId = keyof typeof SHORTCUTS;
 /** The sheet's groups, in the order it shows them. */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   { title: "Anywhere", items: ["palette", "shortcuts", "openFolder", "goExplore", "goExperiment", "goResults"] },
-  { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "planeXY", "planeXZ", "planeYZ", "projection", "channel", "autoContrast", "prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
+  { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "planeXY", "planeXZ", "planeYZ", "projection", "channel", "autoContrast"] },
+  { title: "Moving through stacks", items: ["prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
   { title: "Comparing stacks", items: ["compareAdd", "compareEnd"] },
   { title: "3D view", items: ["view3dReset", "view3dTop", "view3dSide", "view3dOblique"] },
   { title: "Analysis and results", items: ["refreshPreview", "exportRun"] },
@@ -73,6 +76,34 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 /** Whether a key pressed with focus on `target` was typed into a text field, where no shortcut applies. */
 export const typingIn = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || !!target.closest("input, textarea, select, [contenteditable='true']"));
+
+/** Where single-key shortcuts (letters, digits, + and −) act: the element carrying this attribute
+    (the viewer, the stack rail) and everything inside it. Elsewhere a stray letter (speech input
+    saying a word) changes nothing (WCAG 2.1.4). */
+export const SINGLE_KEY_SCOPE = "data-single-keys";
+
+const SINGLE_KEYS_STORE = "fluorostats.singleKeys";
+
+/** Whether the app-wide single-key shortcuts (? and G then a letter) are on; the person can turn them off. */
+export function singleKeysOn(storage: Storage | undefined = safeLocalStorage()): boolean {
+  try {
+    return storage?.getItem(SINGLE_KEYS_STORE) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function setSingleKeys(on: boolean, storage: Storage | undefined = safeLocalStorage()): void {
+  try {
+    storage?.setItem(SINGLE_KEYS_STORE, on ? "on" : "off");
+  } catch {
+    /* blocked storage: the choice lasts this session only */
+  }
+}
+
+/** Whether a single key pressed with focus on `target` is the viewer's or the rail's: focus is in one and not in a text field. */
+export const inSingleKeyScope = (target: EventTarget | null) =>
+  singleKeysOn() && target instanceof Element && !typingIn(target) && !!target.closest(`[${SINGLE_KEY_SCOPE}]`);
 
 /** Whether this is a Mac, where "mod" is ⌘. */
 export function isMac(platform: string = typeof navigator === "undefined" ? "" : navigator.platform): boolean {

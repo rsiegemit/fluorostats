@@ -5,6 +5,7 @@ import { api } from "@/api/client";
 import { useFiles, useRoots } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { Tooltip } from "@/components";
+import { inSingleKeyScope } from "@/lib/shortcuts";
 import { toggleCompared, useApp } from "@/app/store";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { THUMB_SIZE, requestThumb, useThumbPending, useThumbs } from "@/lib/thumbs";
@@ -14,11 +15,11 @@ import s from "./StackRail.module.css";
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest("input, textarea, select, [contenteditable='true']");
 
-/** J and K open the previous and next stack of the rail. */
+/** J and K open the previous and next stack of the rail, with focus in the rail or the viewer. */
 function useStepKeys(paths: string[], current: string | null, open: (p: string) => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(e.target)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(e.target) || !inSingleKeyScope(e.target)) return;
       const step = { j: -1, k: 1 }[e.key.toLowerCase()];
       const next = step ? stepStack(paths, current, step) : null;
       if (!next) return;

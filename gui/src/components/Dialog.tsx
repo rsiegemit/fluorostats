@@ -15,11 +15,14 @@ interface DialogProps {
   wide?: boolean;
   /** A sheet slides in at the right edge, full height under the top bar; a dialog sits centred. */
   sheet?: boolean;
+  /** Names the body as a region a keyboard can focus and scroll (WCAG 2.1.1), for a body of
+      reading or a preview with nothing focusable in it. */
+  scrollLabel?: string;
 }
 
 /** A modal panel: opens when mounted, closes on Esc, the close button or a click on the backdrop;
     focus then goes back to the control that opened it. */
-export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet }: DialogProps) {
+export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet, scrollLabel }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useReturnFocus();
   const titleId = useId();
@@ -48,7 +51,7 @@ export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet
       }}
     >
       <div className={s.panel}>
-        <header className={s.head}>
+        <div className={s.head}>
           <div>
             <h2 id={titleId} className={s.title}>
               {title}
@@ -56,8 +59,14 @@ export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet
             {subtitle && <p className={s.subtitle}>{subtitle}</p>}
           </div>
           <IconButton size="sm" label="Close" icon={<X size={15} strokeWidth={1.75} />} onClick={onClose} />
-        </header>
-        <div className={s.body}>{children}</div>
+        </div>
+        {scrollLabel ? (
+          <div className={s.body} role="region" aria-label={scrollLabel} tabIndex={0}>
+            {children}
+          </div>
+        ) : (
+          <div className={s.body}>{children}</div>
+        )}
         {footer && <footer className={s.foot}>{footer}</footer>}
       </div>
     </dialog>

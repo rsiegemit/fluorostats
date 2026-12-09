@@ -41,7 +41,7 @@ function VolumeCanvas({ wrap, canvas, labels, generation, name, onReset }: Canva
       tabIndex={0}
       role="application"
       aria-roledescription="3D view"
-      aria-label={`3D view of ${name}. Drag or use the arrow keys with Shift to rotate; R resets the view; 1, 2 and 3 show top, side and oblique views.`}
+      aria-label={`3D view of ${name}. Drag or use the arrow keys with Shift to rotate; R resets the view; Shift with 1, 2 or 3 shows the top, side or oblique view.`}
       onPointerDown={() => wrap.current?.focus({ preventScroll: true })}
     >
       <canvas key={generation} ref={canvas} className={s.canvas} onDoubleClick={onReset} onContextMenu={(e) => e.preventDefault()} />

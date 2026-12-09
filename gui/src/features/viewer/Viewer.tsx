@@ -27,6 +27,14 @@ import { StackLoading, useListedSize, useReadSpeed } from "./StackLoading";
 const DEPTH_ROOM = 140 + 20;
 
 /** The centre of Explore: the open stack, its name and view tools above it, its depth beside it. */
+/** The 2D image as a focus stop for the viewer's keys, named with what they do. */
+const imageFocus = (path: string) => ({
+  tabIndex: 0,
+  role: "group",
+  "aria-roledescription": "image",
+  "aria-label": `${basename(path)}. Arrow keys step a slice, + and − zoom, F fits, O shows outlines, 1 to 9 channels.`,
+});
+
 export function Viewer() {
   const path = useApp((st) => st.stackPath);
   const meta = useMeta(path);
@@ -85,7 +93,12 @@ function StackView({ meta }: { meta: StackMeta }) {
     <div ref={column} className={s.viewer} tabIndex={-1} onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}>
       <StageBar meta={meta} flat={flat} mode={mode} onMode={setMode} axis={axis} onAxis={setAxis} mip={mip} onMip={setMip} onOutlines={toggleOutlines} onZoom={zoomBy} onFit={fit} onSave={save} saving={saving} />
       <div ref={row} className={s.row}>
-        <div ref={root} className={s.box} style={box ?? undefined}>
+        <div
+          ref={root}
+          className={s.box}
+          style={box ?? undefined}
+          {...(mode === "3d" ? {} : imageFocus(meta.path))}
+        >
           {mode === "3d" ? (
             <Volume3D />
           ) : (

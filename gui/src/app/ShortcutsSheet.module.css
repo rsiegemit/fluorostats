@@ -59,3 +59,14 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
+
+.single {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-right: auto;
+}
+.singleHint {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
