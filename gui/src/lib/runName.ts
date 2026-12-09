@@ -11,7 +11,7 @@ const GIST: Record<string, string> = {
   domains: "rounded structures",
   depth: "dye penetration",
   viability: "live/dead",
-  quant3d: "3D network",
+  quant3d: "3D network and coverage",
   quant2d: "2D coverage",
 };
 

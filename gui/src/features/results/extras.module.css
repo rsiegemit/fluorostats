@@ -11,6 +11,12 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
+/* a view inside a section: its parts stacked, on the section's own x */
+.stack {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
 /* a section title with its one switch on the same line */
 .headRow {
   display: flex;

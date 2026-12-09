@@ -4,10 +4,12 @@
 
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { keys, useFiles } from "@/api/hooks";
+import { keys, useFiles, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
 import { folderStacks } from "@/features/library/stackModel";
 import { dirname } from "@/lib/format";
+
+const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`);
 
 /** Condition folders listed at most. */
 const FOLDERS = 16;
@@ -15,7 +17,10 @@ const FOLDERS = 16;
 export function useTreeStacks(): { root: string | null; paths: string[] } {
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
-  const root = stack ? dirname(dirname(stack)) : folder;
+  const allowed = useRoots().data?.roots ?? [];
+  // the experiment folder, unless it lies above every folder FluoroStats may read: then the stack's own
+  const dataset = stack ? dirname(dirname(stack)) : null;
+  const root = stack ? (allowed.some((r) => within(dataset!, r)) ? dataset : dirname(stack)) : folder;
   const top = useFiles(root);
   const subs = (top.data?.entries ?? [])
     .filter((e) => e.kind === "folder")

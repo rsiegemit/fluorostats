@@ -64,7 +64,8 @@ export function ObjectsView({ table, tool, group, order, control, controlColor, 
     </Field>
   );
   return (
-    <div className={s.section}>
+    // inside its section already: no second padding, so the controls start on the section's x
+    <div className={x.stack}>
       <div className={x.controls}>
         {measures.length > 1 && (
           <Segmented label={`${words.thing} view`} size="sm" value={view} onChange={setView} options={[{ value: "one", label: "One measure" }, { value: "two", label: "Two measures" }]} />
@@ -109,7 +110,7 @@ function OneMeasure({ table, group, order, control, controlColor, threshold, wor
     );
   }
   return (
-    <div className={s.section}>
+    <div className={x.stack}>
       <div className={s.chartCard}>
         <SizeHistogram
           groups={groups}
