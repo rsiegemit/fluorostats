@@ -75,6 +75,7 @@ def test_command_settings_come_from_the_click_options():
     assert stats["metrics"].kind == "metrics" and stats["metrics"].default == []
     assert stats["strata"].needs == "analyses=stratified" and stats["factor"].kind == "column"
     assert "where" not in stats and "overwrite" not in stats
+    assert by_id["stats"].column_defaults == {"group": list(table_stats.GROUP_COLUMNS)}
     power = {p.name: p for p in by_id["power"].params}
     assert power["reference"].kind == "group" and power["ns"].default == "4,6,8,10,12,15,20"
     render = {p.name: p for p in by_id["render"].params}

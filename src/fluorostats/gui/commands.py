@@ -16,7 +16,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from .. import cli_figures
+from .. import cli_figures, table_stats
 from ..cli import cli as _cli
 from .forms import SEGMENTATION_TEXT, Param, Text, click_params
 
@@ -41,6 +41,8 @@ class Command(BaseModel):
     input: Literal["table", "stack"]
     params: list[Param]
     variants: list[Variant] = []
+    # the columns a column setting left empty falls back on, first present first
+    column_defaults: dict[str, list[str]] = {}
 
 
 ANALYSIS_LABELS = {
@@ -270,6 +272,7 @@ def commands() -> list[Command]:
             "corrected for the number of tests.",
             input="table",
             params=_params("stats", STATS_TEXT),
+            column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
         ),
         Command(
             id="power",
@@ -278,6 +281,7 @@ def commands() -> list[Command]:
             "in a pilot table.",
             input="table",
             params=_params("power", POWER_TEXT),
+            column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
         ),
         Command(
             id="figure",
