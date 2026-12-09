@@ -83,6 +83,26 @@ export function defaultOutput(id: CommandId, input: string, variant: string | nu
   return `${dirname(input)}/${names[id]}`;
 }
 
+/** The column settings a figure kind cannot draw without that name no column of the table, as what to do. */
+export function missingColumns(params: readonly Param[], values: SettingValues, variant: Variant | null, columns: readonly string[]): string[] {
+  const shown = new Map(params.map((p) => [p.name, p]));
+  return (variant?.required ?? []).flatMap((name) => {
+    const p = shown.get(name);
+    const column = values[name] || variant?.defaults[name];
+    if (!p || (typeof column === "string" && columns.includes(column))) return [];
+    return [column ? `Choose ${p.label}: this table has no column “${String(column)}”.` : `Choose ${p.label}.`];
+  });
+}
+
+/** The columns of the first table that the second has too, in the first's order. */
+export const sharedColumns = (first: readonly string[], second: readonly string[]): string[] => first.filter((c) => second.includes(c));
+
+/** The column that most likely names each sample in both tables, to match rows on; none when no such column is shared. */
+export function joinKeys(shared: readonly string[]): string[] {
+  const key = firstPresent(["stack", "sample", "file", "label", "name"], shared);
+  return key ? [key] : [];
+}
+
 /** A run's name in Jobs and Results: what it did, to what. */
 export const jobLabel = (cmd: Pick<Command, "title">, input: string, variant: Pick<Variant, "label"> | null = null) =>
   `${variant ? `${cmd.title} (${variant.label})` : cmd.title}: ${basename(input)}`;

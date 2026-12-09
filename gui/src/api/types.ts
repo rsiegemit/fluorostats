@@ -191,6 +191,8 @@ export interface Variant {
   help: string;
   takes: string[];
   defaults: Record<string, unknown>;
+  /** The column settings it cannot draw without. */
+  required?: string[];
 }
 
 /** A table or stack command the GUI runs as a job (src/fluorostats/gui/commands.py). */

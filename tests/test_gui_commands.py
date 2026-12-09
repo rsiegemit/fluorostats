@@ -96,6 +96,17 @@ def test_command_settings_come_from_the_click_options():
     assert "style" in strip.takes and by_id["figure"].input == "table"
 
 
+def test_figure_kinds_name_the_columns_they_cannot_draw_without():
+    figure = next(c for c in commands() if c.id == "figure")
+    kinds = {v.id: v for v in figure.variants}
+    assert kinds["lollipop"].required == ["label", "value"]  # its interval is optional
+    assert kinds["forest"].required == ["label", "value", "low", "high"]
+    assert kinds["heatmap"].required == ["rows", "value"]
+    assert all(set(v.required) <= set(v.takes) for v in figure.variants)
+    # an empty Labels falls back on the kind's own column, then on metric (pairwise.csv)
+    assert figure.column_defaults["label"] == ["metric"]
+
+
 def test_option_defaults_and_plain_text_options():
     group = cli.commands["stats"].params[2]
     assert option_default(group) is None

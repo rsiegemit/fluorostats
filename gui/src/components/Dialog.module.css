@@ -49,6 +49,8 @@
 }
 .body {
   display: grid;
+  /* each row at its content's height: a long form scrolls the body, never crushes a row */
+  grid-auto-rows: max-content;
   gap: var(--space-4);
   padding: var(--space-4);
   overflow-y: auto;

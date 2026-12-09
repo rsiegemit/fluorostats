@@ -6,7 +6,10 @@
   border-radius: var(--radius-md);
   background: var(--paper);
   box-shadow: var(--e2);
-  overflow: hidden;
+  /* clip (not hidden) to its rounded corners: it stays at its own height, so a
+     height-limited parent such as a dialog's body scrolls instead of crushing it */
+  overflow: clip;
+  flex-shrink: 0;
 }
 .head {
   display: flex;

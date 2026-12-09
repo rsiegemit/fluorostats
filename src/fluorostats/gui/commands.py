@@ -46,6 +46,9 @@ class Variant(BaseModel):
     help: str
     takes: list[str]
     defaults: dict[str, Any]
+    # the column settings it cannot draw without: the form refuses to run when one names
+    # no column of the table
+    required: list[str] = []
 
 
 class Command(BaseModel):
@@ -248,6 +251,17 @@ FIGURE_KINDS = {
     "modality": ("Measures by staining", "Measures in columns, stainings in rows."),
 }
 
+# The column settings each figure kind reads from every row (`cli_figures`' `_need` and
+# `_groups`); the others it draws without (a lollipop's interval, a heatmap's stars).
+FIGURE_REQUIRED = {
+    "strip": ["group"],
+    "box": ["group"],
+    "heatmap": ["rows", "value"],
+    "forest": ["label", "value", "low", "high"],
+    "lollipop": ["label", "value"],
+    "modality": ["group", "modality"],
+}
+
 PANEL_LABELS = {
     "mip": "Grey projection (MIP)",
     "livedead": "Live/dead overlay",
@@ -334,7 +348,14 @@ def _figure_variants() -> list[Variant]:
         takes = cli_figures.KINDS[kind][1]
         defaults = {n: cli_figures.library_default(*src) for n, src in takes.items() if src}
         out.append(
-            Variant(id=kind, label=label, help=help_, takes=[*takes, *common], defaults=defaults)
+            Variant(
+                id=kind,
+                label=label,
+                help=help_,
+                takes=[*takes, *common],
+                defaults=defaults,
+                required=FIGURE_REQUIRED[kind],
+            )
         )
     return out
 
@@ -371,7 +392,7 @@ def commands() -> list[Command]:
             input="table",
             params=_params("figure", FIGURE_TEXT),
             variants=_figure_variants(),
-            column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
+            column_defaults={"group": list(table_stats.GROUP_COLUMNS), "label": ["metric"]},
         ),
         Command(
             id="agreement",

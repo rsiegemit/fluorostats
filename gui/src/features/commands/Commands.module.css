@@ -50,3 +50,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* what to fix before Run, beside it in the footer */
+.problems {
+  flex: 1;
+  min-width: 0;
+}

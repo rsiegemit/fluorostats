@@ -32,6 +32,11 @@ and a two-condition folder of 2D images for the per-object shape measures, round
 objects pointing every way against long ones sharing a direction::
 
     cells2d/{Round,Long}/{round,long}{1,2,3}.tif
+
+and, for join, a run's per-stack table of 18 columns and manual counts of six of its
+eight stacks (sharing condition and stack)::
+
+    join/run_table.csv, join/manual_counts.csv
 """
 
 from __future__ import annotations
@@ -119,6 +124,27 @@ def make_methods(root: Path) -> dict[str, str]:
     return {"tables/counts": str(table), "labels/pred": str(folder / "pred.tif")}
 
 
+def make_join(root: Path) -> dict[str, str]:
+    """A run's per-stack table of 18 columns and a sheet of manual counts for six of
+    its eight stacks, sharing condition and stack: joined, they hold both methods."""
+    rng = np.random.default_rng(5)
+    folder = root / "join"
+    folder.mkdir()
+    measures = [f"measure_{i}" for i in range(1, 16)]
+    run = [",".join(["condition", "stack", "auto_count", *measures])]
+    manual = ["stack,manual_count,condition"]
+    for condition, prefix, base in (("Control", "c", 20), ("Treated", "t", 40)):
+        for i in range(1, 5):
+            truth = base + 4 * i + rng.normal(0, 2)
+            cells = [f"{v:.2f}" for v in rng.uniform(0, 1, len(measures))]
+            run.append(",".join([condition, f"{prefix}{i}", f"{truth + rng.normal(1, 1):.1f}", *cells]))
+            if i < 4:
+                manual.append(f"{prefix}{i},{truth + rng.normal(0, 1):.1f},{condition}")
+    (folder / "run_table.csv").write_text("\n".join(run) + "\n", encoding="utf-8")
+    (folder / "manual_counts.csv").write_text("\n".join(manual) + "\n", encoding="utf-8")
+    return {"join/run_table": str(folder / "run_table.csv")}
+
+
 LIVEDEAD = {"Day1": 0.15, "Day5": 0.5}  # share of cells that are dead, at the bottom slice
 
 
@@ -200,7 +226,7 @@ def make_fixtures(dest: Path) -> dict[str, str]:
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
-    parts += (make_cells2d,)
+    parts += (make_cells2d, make_join)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { defaultOutput, firstPresent, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, orderStart, tableContext } from "./commandModel";
+import { defaultOutput, firstPresent, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, missingColumns, orderStart, sharedColumns, tableContext } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -80,5 +80,36 @@ describe("command forms", () => {
     expect(orderStart(figure, ["B", "A"])).toEqual({});
     expect(initialValues(stats, null, table.columns, {}, ["B", "A"])).toEqual({ group: "group", order: "B, A" });
     expect(initialValues(stats, null, table.columns, { order: "A" }, ["B", "A"]).order).toBe("A");
+  });
+});
+
+describe("figure columns", () => {
+  const lollipop = { id: "lollipop", label: "Lollipop", help: "", takes: ["label", "value", "low"], defaults: { label: "label", value: "fold_change_median", low: "ci_low" }, required: ["label", "value"] };
+  const fig: Command = { ...figure, params: [{ ...param("label", "column"), label: "Labels" }, { ...param("value", "column"), label: "Value" }, param("low", "column")], variants: [lollipop], column_defaults: { label: ["metric"] } };
+  const pairwise = ["metric", "group_a", "group_b", "cliffs_delta"];
+
+  it("prefills Labels with metric when the table has no label column", () => {
+    expect(initialValues(fig, lollipop, pairwise).label).toBe("metric");
+    expect(initialValues(fig, lollipop, ["label", "metric"]).label).toBe("label");
+  });
+
+  it("names the column a figure kind cannot draw without, before it runs", () => {
+    const params = formParams(fig, lollipop);
+    expect(missingColumns(params, { label: "metric", value: "cliffs_delta", low: null }, lollipop, pairwise)).toEqual([]);
+    expect(missingColumns(params, { label: null, value: "cliffs_delta" }, lollipop, pairwise)).toEqual(["Choose Labels: this table has no column “label”."]);
+    expect(missingColumns(params, { label: "metric", value: "gone" }, lollipop, pairwise)).toEqual(["Choose Value: this table has no column “gone”."]);
+    expect(missingColumns(params, { label: "metric", value: null }, { ...lollipop, defaults: {} }, pairwise)).toEqual(["Choose Value."]);
+    expect(missingColumns(params, {}, null, pairwise)).toEqual([]);
+  });
+});
+
+describe("join columns", () => {
+  it("matches rows only on the columns both tables have, suggesting the sample's name", () => {
+    const run = ["condition", "stack", "area", "count"];
+    expect(sharedColumns(run, ["stack", "manual_count", "condition"])).toEqual(["condition", "stack"]);
+    expect(joinKeys(["condition", "stack"])).toEqual(["stack"]);
+    expect(joinKeys(["group", "sample"])).toEqual(["sample"]);
+    expect(joinKeys(["day", "file"])).toEqual(["file"]);
+    expect(joinKeys(["day"])).toEqual([]);
   });
 });
