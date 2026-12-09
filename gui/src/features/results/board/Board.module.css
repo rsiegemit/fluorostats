@@ -18,12 +18,13 @@
 .spanning {
   grid-column: 1 / -1;
 }
+/* opened in place it spans its row where it stands: the panels after it move down, none
+   changes column */
 .wide {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0;
-  order: -1;
   padding: 0;
 }
 .left {
@@ -207,14 +208,13 @@
   right: 0;
   pointer-events: none;
 }
+/* the verdict at the panel-title size: the numbers under it carry the weight */
 .verdict {
   max-width: 620px;
   color: var(--ink);
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-readout);
-  line-height: 28px;
-  letter-spacing: var(--tracking-title);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
 }
 .facts {
   display: grid;

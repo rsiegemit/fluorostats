@@ -81,21 +81,19 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+/* the action slot is kept on every row and only shown on the hovered or chosen one, so
+   the sizes beside it share one right edge */
 .actions {
   flex: none;
-  display: none;
+  display: inline-flex;
   gap: 2px;
+  visibility: hidden;
 }
 .row:hover .actions,
 .cursor .actions,
 .selected .actions,
 .actions:focus-within {
-  display: inline-flex;
-}
-.row:hover .meta,
-.cursor .meta,
-.selected .meta {
-  display: none;
+  visibility: visible;
 }
 .row:not(:has(.actions)) .meta,
 .row:has(.actions:empty) .meta {

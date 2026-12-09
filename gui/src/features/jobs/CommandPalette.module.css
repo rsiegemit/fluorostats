@@ -9,9 +9,9 @@
   color: var(--ink);
   overflow: visible;
 }
-/* a palette floats over the work without dimming it, as the platform's do; sheets dim */
+/* the work behind the palette is dimmed a little, so the list reads first */
 .dialog::backdrop {
-  background: transparent;
+  background: rgb(8 7 6 / 0.4);
 }
 .dialog:focus-visible {
   box-shadow: none;
