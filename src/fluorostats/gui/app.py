@@ -14,7 +14,7 @@ from .. import __version__
 from . import files, prefs, preview, routes, stacks
 from .jobs import JobManager
 from .security import LocalOnlyMiddleware
-from .settings import GuiSettings
+from .settings import LOOPBACK, GuiSettings
 
 NOT_BUILT = """<!doctype html><meta charset="utf-8"><title>FluoroStats</title>
 <body style="font:16px system-ui;background:#15171a;color:#e7eaee;padding:48px;max-width:640px">
@@ -85,7 +85,7 @@ def create_app(settings: GuiSettings) -> FastAPI:
     return app
 
 
-def free_port(host: str = "127.0.0.1") -> int:
+def free_port(host: str = LOOPBACK) -> int:
     with socket.socket() as s:
         s.bind((host, 0))
         return s.getsockname()[1]
@@ -96,11 +96,11 @@ def serve(settings: GuiSettings, port: int = 0, open_browser: bool = True) -> No
     import uvicorn
 
     port = port or free_port()
-    url = f"http://127.0.0.1:{port}/?token={settings.token}"
+    url = f"http://{LOOPBACK}:{port}/?token={settings.token}"
     print(f"FluoroStats is running at {url}\nPress Ctrl+C to stop.", flush=True)
     if open_browser:
         threading.Timer(0.8, webbrowser.open, args=(url,)).start()
-    uvicorn.run(create_app(settings), host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(create_app(settings), host=LOOPBACK, port=port, log_level="warning")
 
 
 __all__ = ["create_app", "free_port", "serve"]

@@ -29,9 +29,11 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
+from .settings import LOOPBACK
+
 TOKEN_HEADER = "X-Fluorostats-Token"
 TOKEN_COOKIE = "fs_token"  # the cookie name's prefix; see `token_cookie`
-ALLOWED_HOSTS = ("localhost", "127.0.0.1", "[::1]")
+ALLOWED_HOSTS = ("localhost", LOOPBACK, "[::1]")
 UNSAFE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 SAME_SITE_FETCH = ("same-origin", "none")  # Sec-Fetch-Site values of the GUI's own requests
 _DEFAULT_PORTS = {"http": 80, "https": 443}

@@ -8,6 +8,9 @@ from pathlib import Path
 
 DEFAULT_WORKDIR = Path.home() / ".fluorostats" / "gui"
 STATIC_DIR = Path(__file__).parent / "static"
+# The only address the server binds and its pages are loaded from (the desktop shell's
+# engine.rs names the same one).
+LOOPBACK = "127.0.0.1"
 
 
 @dataclass(frozen=True)
@@ -55,4 +58,4 @@ class GuiSettings:
         return (*self.roots, self.workdir)
 
 
-__all__ = ["DEFAULT_WORKDIR", "STATIC_DIR", "GuiSettings"]
+__all__ = ["DEFAULT_WORKDIR", "LOOPBACK", "STATIC_DIR", "GuiSettings"]

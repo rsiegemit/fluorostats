@@ -26,7 +26,7 @@ from typing import TextIO
 
 from .app import create_app
 from .jobs import FINAL, JobManager
-from .settings import GuiSettings
+from .settings import LOOPBACK, GuiSettings
 
 APP_NAME = "FluoroStats"
 STOP_LINE = "stop"
@@ -78,7 +78,7 @@ def listening_socket() -> socket.socket:
     """A socket on 127.0.0.1 at a free port, already listening, so the interface can
     connect as soon as the port is announced."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.bind(("127.0.0.1", 0))
+    sock.bind((LOOPBACK, 0))
     sock.listen(128)
     return sock
 
