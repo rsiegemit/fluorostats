@@ -15,19 +15,41 @@ function memoryStorage(): Storage {
   };
 }
 
+/** A recorded run: 15 stacks of "Find rounded structures" in 8 workers on this kind of computer,
+    each stack's finish in seconds after the start (from its figures' times); the last stack
+    finished at 32.4 s. Two sets: 8 finish together near 11 s, the other 7 from 22 s on. */
+const RECORDED = [10.9, 11.2, 11.3, 11.5, 11.5, 11.7, 11.7, 11.8, 22.3, 22.7, 25.2, 31.0, 31.3, 32.0, 32.4];
+const LAST = RECORDED[RECORDED.length - 1]!;
+
 describe("projectRemaining", () => {
-  it("projects the rate so far onto the items left", () => {
+  it("projects the finished items over the time so far onto the items left", () => {
     expect(projectRemaining(3, 15, 60)).toBe(240); // 20 s a stack, 12 to go
   });
-  it("never guesses from one item: its time carries the start-up, and items side by side finish together", () => {
-    expect(projectRemaining(1, 15, 17)).toBeNull();
-    // from the second, the pace since the first: 4 s a stack, 13 to go
-    expect(projectRemaining(2, 15, 21, { firstAt: 17, remembered: null })).toBe(52);
+  it("counts a full set of workers' items as under way until a set has finished", () => {
+    // 2 of 15 at 17 s with 8 workers: 13 × 17 / 8, not 13 × 1 s from two stacks finishing together
+    expect(projectRemaining(2, 15, 17, { firstAt: null, remembered: null, workers: 8 })).toBeCloseTo(27.6, 1);
+    // once more than a set is done, the plain rate
+    expect(projectRemaining(9, 15, 22.3, { firstAt: null, remembered: null, workers: 8 })).toBeCloseTo((6 * 22.3) / 9, 5);
   });
-  it("takes this computer's remembered pace until the run has its own", () => {
-    expect(projectRemaining(0, 15, 10, { firstAt: null, remembered: 5 })).toBe(65);
-    expect(projectRemaining(1, 15, 17, { firstAt: 17, remembered: 5 })).toBe(70);
-    expect(projectRemaining(3, 15, 25, { firstAt: 17, remembered: 5 })).toBe(48); // own: 4 s a stack
+  it("never projects less than the sets still to start take, each at least as long as the first item", () => {
+    // 1 of 15 at 10.9 s: 14 left, two sets of 8 still to run
+    expect(projectRemaining(1, 15, 10.9, { firstAt: 10.9, remembered: null, workers: 8 })).toBeCloseTo(21.8, 5);
+    // no item starts once the last has (here after the 7th finished): the rate alone
+    expect(projectRemaining(8, 15, 11.8, { firstAt: 10.9, remembered: null, workers: 8 })).toBeCloseTo((7 * 11.8) / 8, 5);
+  });
+  it("follows the recorded run to its last stack within about 10 s at every stack, and never says it is nearly done in the first set", () => {
+    const pace = { firstAt: RECORDED[0]!, remembered: null, workers: 8 };
+    RECORDED.slice(0, -1).forEach((at, i) => {
+      const left = projectRemaining(i + 1, 15, at, pace)!;
+      expect(Math.abs(left - (LAST - at))).toBeLessThan(10.5);
+      if (i < 7) expect(left).toBeGreaterThan(10); // the first set: two sets are still to go
+    });
+  });
+  it("is no less than an earlier whole run here says is left (its tables and figures included)", () => {
+    expect(projectRemaining(0, 15, 10, { firstAt: null, remembered: 5, workers: null })).toBe(65);
+    expect(projectRemaining(2, 15, 17, { firstAt: null, remembered: 3.8, workers: 8 })).toBeCloseTo(40, 5);
+    // a run going slower than the remembered one: its own projection
+    expect(projectRemaining(3, 15, 60, { firstAt: null, remembered: 1, workers: null })).toBe(240);
   });
   it("says nothing before the first item, once all are done, or without a total", () => {
     expect(projectRemaining(0, 15, 30)).toBeNull();

@@ -210,14 +210,18 @@ describe("remainingText", () => {
     expect(remainingSeconds(run, 1400)).toBe(1); // overdue: a few seconds, not zero
     expect(remainingSeconds({ ...run, done: 12 }, 1400)).toBe(100);
   });
-  it("is empty with no basis: before two stacks, with no earlier run of the analysis remembered", () => {
-    expect(remainingText({ ...job, id: "one", done: 1 }, 1017)).toBe("");
+  it("counts the run's workers: stacks finishing together early do not make it look nearly done", () => {
+    // 8 side by side, 2 of 15 done at 17 s: a set of 8 under way, 13 to go, so about 13 × 17 / 8
+    const run = { ...job, id: "parallel", workers: 8 };
+    expect(remainingSeconds({ ...run, done: 2 }, 1017)).toBeCloseTo(27.6, 1);
+    // without its workers known, the same run reads as one at a time
+    expect(remainingSeconds({ ...run, id: "serial", workers: null, done: 2 }, 1017)).toBeCloseTo(110.5, 1);
   });
-  it("paces from the first stack seen finish, not from the start", () => {
-    const run = { ...job, id: "watched" };
+  it("never projects less than the stacks still to start take, each at least as long as the first", () => {
+    const run = { ...job, id: "watched", workers: 8 };
     expect(remainingSeconds({ ...run, done: 0 }, 1010)).toBeNull();
-    expect(remainingSeconds({ ...run, done: 1 }, 1017)).toBeNull();
-    expect(remainingSeconds({ ...run, done: 2 }, 1021)).toBe(52); // 4 s a stack since the first, 13 to go
+    // the first finished at 11 s; 14 to go, in two sets of 8 still to run
+    expect(remainingSeconds({ ...run, done: 1 }, 1011)).toBe(22);
   });
   it("is empty before a stack is done, when not running, or not started", () => {
     expect(remainingText({ ...job, done: 0 }, 1060)).toBe("");

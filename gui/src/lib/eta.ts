@@ -15,33 +15,43 @@ const CAP = 0.95;
 const FEW_SECONDS = 1;
 
 /** What a projection of a run's items rests on besides its count: when the first item was seen
-    finish (s into the run; null when it finished before anyone watched), and the seconds per item
-    earlier runs of the same work took on this computer (null before any). */
+    finish (s into the run; null when it finished before anyone watched), the seconds per item
+    earlier whole runs of the same work took on this computer (null before any), and how many
+    items the run works on side by side (null when not known: one at a time). */
 export interface Pace {
   firstAt: number | null;
   remembered: number | null;
+  workers: number | null;
 }
-const NO_PACE: Pace = { firstAt: null, remembered: null };
-/** Items seen finish before the run's own pace outweighs the remembered one. */
-const OWN_PACE_FROM = 3;
+const NO_PACE: Pace = { firstAt: null, remembered: null, workers: null };
 
-/** Seconds per item from the run itself: the time between the first item and the latest (the first
-    also carries the start-up, and items run side by side finish together); null before two. */
-function ownPace(done: number, elapsed: number, firstAt: number | null): number | null {
-  if (done < 2) return null;
-  return firstAt !== null && elapsed > firstAt ? (elapsed - firstAt) / (done - 1) : elapsed / done;
+/**
+ * Seconds the run's own items still take, from its finished items over the time so far. Items run
+ * side by side (`workers` at once) finish together, so until a full set has finished, a set's worth
+ * counts as under way (each unfinished one has taken as long as the run so far). It is never less
+ * than the sets of items still to start take, each at least as long as the first item took, when
+ * an item started as this one finished. Null before any item finished.
+ */
+function ownLeft(done: number, total: number, elapsed: number, pace: Pace): number | null {
+  if (done === 0) return null;
+  const side = Math.max(1, Math.min(pace.workers ?? 1, total));
+  const rate = ((total - done) * elapsed) / Math.max(done, side);
+  const starting = done <= total - side;
+  const floor = starting && pace.firstAt !== null ? pace.firstAt * Math.ceil((total - done) / side) : 0;
+  return Math.max(rate, floor);
 }
 
 /**
- * Seconds left once `done` of `total` items took `elapsed` s: from the run's own pace once it has
- * one, else from the remembered pace; null with no basis for a number (never a guess from one item).
+ * Seconds left once `done` of `total` items took `elapsed` s: the run's own projection, and no less
+ * than an earlier whole run of the same work here says is left (that one includes the tables and
+ * figures written after the last item); null with no basis for a number.
  */
 export function projectRemaining(done: number, total: number | null, elapsed: number, pace: Pace = NO_PACE): number | null {
   if (total === null || done >= total || elapsed <= 0) return null;
-  const own = ownPace(done, elapsed, pace.firstAt);
-  const perItem = (done >= OWN_PACE_FROM ? own : null) ?? pace.remembered ?? own;
-  if (perItem === null) return null;
-  return done === 0 ? Math.max(0, perItem * total - elapsed) : perItem * (total - done);
+  const own = ownLeft(done, total, elapsed, pace);
+  const remembered = pace.remembered === null ? null : Math.max(0, pace.remembered * total - elapsed);
+  if (own === null || remembered === null) return own ?? remembered;
+  return Math.max(own, remembered);
 }
 
 /** A projection made when an item finished: `left` seconds, at time `at`, after `done` items. */

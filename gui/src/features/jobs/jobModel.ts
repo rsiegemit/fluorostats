@@ -70,11 +70,15 @@ function firstSeen(id: string, done: number, elapsed: number): number | null {
 
 /** Seconds left for a running job: projected from its pace (or this computer's earlier runs of the same
     analysis) when a stack finishes, then counted down (never up) until the next; null with no basis. */
-export function remainingSeconds(job: Pick<Job, "id" | "status" | "started" | "done" | "total"> & { kind?: string }, nowSeconds: number): number | null {
+export function remainingSeconds(job: Pick<Job, "id" | "status" | "started" | "done" | "total"> & { kind?: string; workers?: number | null }, nowSeconds: number): number | null {
   const { done, total } = progress(job);
   const running = job.status === "running" && job.started !== null;
   const elapsed = running ? nowSeconds - job.started! : 0;
-  const pace = { firstAt: running ? firstSeen(job.id, done, elapsed) : null, remembered: job.kind ? recall(runPaceKey(job.kind)) : null };
+  const pace = {
+    firstAt: running ? firstSeen(job.id, done, elapsed) : null,
+    remembered: job.kind ? recall(runPaceKey(job.kind)) : null,
+    workers: job.workers ?? null,
+  };
   const anchor = running ? countdown(anchors.get(job.id) ?? null, done, total, elapsed, nowSeconds, pace) : null;
   if (anchor) anchors.set(job.id, anchor);
   else anchors.delete(job.id);
@@ -82,7 +86,7 @@ export function remainingSeconds(job: Pick<Job, "id" | "status" | "started" | "d
 }
 
 /** "about 4 min left" for a running job (see remainingSeconds); "" while there is no basis for a number. */
-export function remainingText(job: Pick<Job, "id" | "status" | "started" | "done" | "total"> & { kind?: string }, nowSeconds: number): string {
+export function remainingText(job: Pick<Job, "id" | "status" | "started" | "done" | "total"> & { kind?: string; workers?: number | null }, nowSeconds: number): string {
   const left = remainingSeconds(job, nowSeconds);
   return left === null ? "" : fmtRemaining(left);
 }
