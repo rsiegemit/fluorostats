@@ -32,7 +32,7 @@ export function SuggestionMark({ name, suggestion, onMark, onKeep }: SuggestionM
       </button>
       {open && (
         <Popover anchor={anchor} onClose={() => setOpen(false)} label={`Is ${name} an extra field?`} className={s.suggestPanel}>
-          <p className={s.suggestText}>{question.charAt(0).toUpperCase() + question.slice(1)}</p>
+          <p className={s.suggestText}>{question}</p>
           <div className={s.suggestActions}>
             <Button size="sm" onClick={answer(onMark)}>
               Mark extra field
