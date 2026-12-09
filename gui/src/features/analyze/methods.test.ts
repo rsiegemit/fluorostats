@@ -1,6 +1,7 @@
 import type { Analysis, DepthOut, Param, PreviewOut } from "@/api/types";
 import { defaultValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
+import { catalogEntry } from "@/test/catalog";
 import { analyzeRecord, type MethodsContext } from "./methods";
 
 const param = (p: Partial<Param> & Pick<Param, "name" | "kind">): Param => ({
@@ -18,8 +19,12 @@ const param = (p: Partial<Param> & Pick<Param, "name" | "kind">): Param => ({
   ...p,
 });
 
-const analysis = (id: Analysis["id"], params: Param[], input: Analysis["input"] = "manifest", tested: string[] = []) =>
-  ({ id, title: id, params, input, uses_blank: false, previewable: true, tested_metrics: tested }) as unknown as Analysis;
+/** The served catalog entry, its settings described by `given` where the test names them. */
+const analysis = (id: Analysis["id"], given: Param[], input: Analysis["input"] = "manifest", tested: string[] = []): Analysis => {
+  const served = catalogEntry(id).params.map((p) => ({ ...param({ name: p.name, kind: "number" }), ...p, ...given.find((g) => g.name === p.name) }));
+  const extra = given.filter((g) => !served.some((p) => p.name === g.name));
+  return { ...catalogEntry(id), title: id, params: [...served, ...extra], input, uses_blank: false, previewable: true, tested_metrics: tested };
+};
 
 const ctx: MethodsContext = { channelNames: ["FITC", "TRITC"], blank: "/d/control.oib", version: "0.9.1", result: null };
 

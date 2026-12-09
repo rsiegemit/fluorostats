@@ -1,5 +1,5 @@
 import type { AnalysisId } from "@/api/types";
-import { ANALYSES, DOMAIN_PARAMS, isAnalysisId, methodsParagraph, tableTool } from "./analyses";
+import { ANALYSES, isAnalysisId, methodsParagraph, tableTool } from "./analyses";
 
 describe("the analysis a side run's table came from", () => {
   it("is read from the table the run recorded, so its measures keep that analysis's names", () => {
@@ -27,43 +27,6 @@ describe("the analysis registry", () => {
         expect(metricInfo(column, id).help, `${id}: ${column}`).not.toBe("");
       }
     }
-  });
-
-  it("sends only set settings in a preview body, nesting the domain parameters", () => {
-    const body = ANALYSES.domains.previewBody!({ channel: 1, surface: "", enrich: 1.4, n_sigma: undefined, blank: "/b" });
-    expect(body).toEqual({ channel: 1, params: { enrich: 1.4 } });
-    expect(DOMAIN_PARAMS).toContain("split_min_distance_um");
-  });
-
-  it("writes viability's segmentation settings under seg in its manifest", () => {
-    expect(ANALYSES.viability.manifest!({ live_channel: 0, dead_channel: null, method: "li", min_size: 20 })).toEqual({ live_channel: 0, seg: { method: "li", min_size: 20 } });
-    expect(ANALYSES.viability.manifest!({ count_method: "all", method: "otsu", min_size: 32, threshold_scale: 1, opening: "ball" })).toEqual({
-      count_method: "all",
-      seg: { method: "otsu", min_size: 32, threshold_scale: 1, opening: "ball" },
-    });
-  });
-
-  it("writes viability's depth settings only when they are on, the form's off as the manifest's absent null", () => {
-    const off = ANALYSES.viability.manifest!({ method: "otsu", depth_profile: false, attenuation_correction: "off" });
-    expect(off).toEqual({ seg: { method: "otsu" } });
-    const on = ANALYSES.viability.manifest!({ method: "otsu", depth_profile: true, attenuation_correction: "first" });
-    expect(on).toEqual({ seg: { method: "otsu" }, depth_profile: true, attenuation_correction: "first" });
-    // the preview applies the correction too (it changes what is measured), not the per-depth tables
-    expect(ANALYSES.viability.previewBody!({ method: "li", depth_profile: true, attenuation_correction: "mean" })).toEqual({ method: "li", attenuation_correction: "mean" });
-    expect(ANALYSES.viability.loadSettings!({ depth_profile: true, attenuation_correction: null })).toEqual({ depth_profile: true, attenuation_correction: "off" });
-    expect(ANALYSES.viability.loadSettings!({ attenuation_correction: "max" })).toEqual({ attenuation_correction: "max" });
-    expect(ANALYSES.viability.manifestKeys).toEqual(expect.arrayContaining(["depth_profile", "attenuation_correction"]));
-  });
-
-  it("loads each manifest analysis's settings back as the form names them", () => {
-    expect(ANALYSES.domains.loadSettings!({ channel: 1, surface: "detect", params: { enrich: 1.5, smooth_sigma_um: 5 }, figures: false, output_dir: "x" })).toEqual({ channel: 1, surface: "detect", figures: false, enrich: 1.5, smooth_sigma_um: 5 });
-    expect(ANALYSES.depth.loadSettings!({ channel: 0, reducer: "median", auc_windows_um: [[0, 384]], title: "x" })).toEqual({ channel: 0, reducer: "median", auc_windows_um: [[0, 384]] });
-    expect(ANALYSES.viability.loadSettings!({ dead_channel: 1, count_method: "cc", seg: { method: "li", opening: "disk", sigma: 2 } })).toEqual({
-      dead_channel: 1,
-      count_method: "cc",
-      method: "li",
-      opening: "disk",
-    });
   });
 
   it("describes a record of an analysis it does not know in one sentence", () => {

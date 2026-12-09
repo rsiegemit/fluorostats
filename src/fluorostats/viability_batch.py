@@ -160,7 +160,7 @@ FIELDS = (
 )  # fmt: skip
 GROUP_FIELDS = ("name", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
-_SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
+SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
 # The metrics of the two-group contrast (console and contrasts.csv).
 CONTRAST_METRICS = ("live_cov_frac", "live_density_permm2", "viability_area")
 # Every file a run writes; an earlier run's copies are removed when a run starts.
@@ -231,7 +231,7 @@ def _check_seg(seg) -> list[str]:
     """Problems with the manifest's ``seg`` block (keyword arguments of `segment.binarize`)."""
     if not isinstance(seg, dict):
         return [f"seg must be an object of segmentation settings, got {seg!r}"]
-    problems = unknown_keys("seg", seg, _SEG_FIELDS)
+    problems = unknown_keys("seg", seg, SEG_FIELDS)
     if "method" in seg and seg["method"] not in segment.METHODS:
         problems.append(f"seg.method must be one of {segment.METHODS}, got {seg['method']!r}")
     ms = seg.get("min_size", 0)

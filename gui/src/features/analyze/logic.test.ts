@@ -1,4 +1,5 @@
 import type { Analysis, AnalysisId, Entry } from "@/api/types";
+import { catalogEntry } from "@/test/catalog";
 import { ApiError } from "@/api/client";
 import { blankCandidates, defaultBlank, resolveBlank } from "./blank";
 import { previewErrorText } from "./errors";
@@ -14,8 +15,8 @@ const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   reader_missing: null,
 });
 
-/** A catalog entry with only the facts a request reads. */
-const analysis = (id: AnalysisId, uses_blank = false, previewable = true) => ({ id, uses_blank, previewable, params: [] }) as unknown as Analysis;
+/** A catalog entry as the server serves it, with the facts a request reads overridden. */
+const analysis = (id: AnalysisId, uses_blank = false, previewable = true): Analysis => ({ ...catalogEntry(id), uses_blank, previewable });
 const QUANT3D = analysis("quant3d");
 const DOMAINS = analysis("domains", true);
 const DEPTH = analysis("depth", true);

@@ -213,6 +213,28 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert surface.default == "first_slice" and surface.choices == ["first_slice", "detect"]
 
 
+def test_catalog_says_where_each_setting_goes_in_a_manifest_and_a_preview():
+    from fluorostats import domains_batch, viability_batch
+    from fluorostats.gui.catalog import catalog
+    from fluorostats.gui.preview import DepthIn, preview_fields
+    from fluorostats.gui.routes import get_analyses
+
+    by_id = {a.id: {p.name: p.group for p in a.params} for a in catalog()}
+    # the nested manifest objects are the drivers' own lists
+    assert {n for n, g in by_id["domains"].items() if g == "params"} == set(
+        domains_batch.PARAM_FIELDS
+    )
+    assert {n for n, g in by_id["viability"].items() if g == "seg"} == set(
+        viability_batch.SEG_FIELDS
+    )
+    assert not any(by_id["depth"].values()) and not any(by_id["quant3d"].values())
+    # the preview's settings are its request model's fields, without the stack and its blank
+    served = {a.id: a.preview_fields for a in get_analyses()}
+    assert served["depth"] == [f for f in DepthIn.model_fields if f not in ("path", "blank")]
+    assert "params" in served["domains"] and "measure_skeleton" in served["quant3d"]
+    assert preview_fields("nope") == []
+
+
 def test_catalog_settings_for_depth_windows_and_viability_counting():
     import inspect
 
@@ -233,7 +255,7 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     used = inspect.signature(viability._mask).parameters
     for name in ("threshold_scale", "opening"):
         assert via[name].default == used[name].default and via[name].advanced
-    assert set(viability_batch._SEG_FIELDS) <= set(via)
+    assert set(viability_batch.SEG_FIELDS) <= set(via)
     # the depth settings: off when a manifest leaves them out, "off" standing for null
     assert via["depth_profile"].kind == "boolean" and via["depth_profile"].default is False
     att = via["attenuation_correction"]
@@ -357,3 +379,22 @@ def test_cli_gui_command(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "fluorostats.gui", None)
     r = CliRunner().invoke(cli, ["gui", "--no-browser"])
     assert r.exit_code == 1 and 'pip install "fluorostats[gui]"' in r.output
+
+
+def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
+    """gui/src/test/catalog.json: the catalog the interface's unit tests build requests from."""
+    from pathlib import Path
+
+    from fluorostats.gui.routes import get_analyses
+
+    keys = ("id", "input", "uses_blank", "previewable", "manifest_fields", "group_fields")
+    served = [
+        {
+            **{k: getattr(a, k) for k in keys},
+            "preview_fields": a.preview_fields,
+            "params": [{"name": p.name, "group": p.group, "invert": p.invert} for p in a.params],
+        }
+        for a in get_analyses()
+    ]
+    fixture = Path(__file__).parents[1] / "gui" / "src" / "test" / "catalog.json"
+    assert json.loads(fixture.read_text()) == served

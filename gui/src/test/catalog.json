@@ -1,0 +1,560 @@
+[
+ {
+  "id": "domains",
+  "input": "manifest",
+  "uses_blank": true,
+  "previewable": true,
+  "manifest_fields": [
+   "title",
+   "channel",
+   "surface",
+   "downsample_xy",
+   "params",
+   "large_diameter_um",
+   "figures",
+   "output_dir",
+   "groups"
+  ],
+  "group_fields": [
+   "name",
+   "color",
+   "background",
+   "control",
+   "stacks"
+  ],
+  "preview_fields": [
+   "channel",
+   "surface",
+   "downsample_xy",
+   "large_diameter_um",
+   "params"
+  ],
+  "params": [
+   {
+    "name": "channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "surface",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "enrich",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "n_sigma",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "min_signal_fraction",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "min_diameter_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "background_sigma_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "split_min_distance_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "large_diameter_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "downsample_xy",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "smooth_sigma_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "figures",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "depth",
+  "input": "manifest",
+  "uses_blank": true,
+  "previewable": true,
+  "manifest_fields": [
+   "title",
+   "signal_label",
+   "channel",
+   "reducer",
+   "n_surface",
+   "surface",
+   "fit_offset",
+   "fit_r2_threshold",
+   "parametric",
+   "auc_windows_um",
+   "output_dir",
+   "groups"
+  ],
+  "group_fields": [
+   "name",
+   "color",
+   "background",
+   "control",
+   "stacks"
+  ],
+  "preview_fields": [
+   "channel",
+   "surface",
+   "n_surface",
+   "reducer",
+   "windows",
+   "fit_offset",
+   "fit_r2_threshold"
+  ],
+  "params": [
+   {
+    "name": "channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "surface",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "auc_windows_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "n_surface",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "reducer",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "signal_label",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "fit_offset",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "fit_r2_threshold",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "parametric",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "viability",
+  "input": "manifest",
+  "uses_blank": false,
+  "previewable": true,
+  "manifest_fields": [
+   "title",
+   "live_channel",
+   "dead_channel",
+   "seg",
+   "count_method",
+   "depth_profile",
+   "attenuation_correction",
+   "output_dir",
+   "groups"
+  ],
+  "group_fields": [
+   "name",
+   "control",
+   "stacks"
+  ],
+  "preview_fields": [
+   "live_channel",
+   "dead_channel",
+   "method",
+   "count_method",
+   "min_size",
+   "threshold_scale",
+   "opening",
+   "attenuation_correction"
+  ],
+  "params": [
+   {
+    "name": "live_channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "dead_channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "method",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "count_method",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "depth_profile",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "attenuation_correction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "quant3d",
+  "input": "folder",
+  "uses_blank": false,
+  "previewable": true,
+  "manifest_fields": [],
+  "group_fields": [],
+  "preview_fields": [
+   "channel",
+   "threshold",
+   "threshold_scale",
+   "min_size",
+   "sigma",
+   "bg_radius",
+   "opening",
+   "measure_skeleton",
+   "prune",
+   "min_branch_length"
+  ],
+  "params": [
+   {
+    "name": "condition_from",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "threshold",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "sigma",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "bg_radius",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "no_overlays",
+    "group": null,
+    "invert": true
+   },
+   {
+    "name": "no_plots",
+    "group": null,
+    "invert": true
+   },
+   {
+    "name": "no_skeleton",
+    "group": null,
+    "invert": true
+   },
+   {
+    "name": "prune",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "min_branch_length",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "count_objects",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_min_distance_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_spacing",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_homogeneity",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "radial_centre",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "exclude_border_objects",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "associate_channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "texture",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "intensity_morphometry",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "tile_grid",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "tile_reducer",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "densities",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "quant2d",
+  "input": "folder",
+  "uses_blank": false,
+  "previewable": true,
+  "manifest_fields": [],
+  "group_fields": [],
+  "preview_fields": [
+   "channel",
+   "threshold",
+   "threshold_scale",
+   "min_size",
+   "sigma",
+   "bg_radius",
+   "auto_crop",
+   "count_objects",
+   "split_min_distance_um"
+  ],
+  "params": [
+   {
+    "name": "condition_from",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "threshold",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "sigma",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "bg_radius",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "auto_crop",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "no_overlays",
+    "group": null,
+    "invert": true
+   },
+   {
+    "name": "no_plots",
+    "group": null,
+    "invert": true
+   },
+   {
+    "name": "count_objects",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_min_distance_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_shape",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_spacing",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_homogeneity",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "radial_centre",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "exclude_border_objects",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "associate_channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "texture",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "ring",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "tile_grid",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "tile_reducer",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ }
+]

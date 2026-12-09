@@ -515,3 +515,22 @@ def get_mesh(request: Request, key: str, max_vertices: int = 400_000):
 
 
 __all__ = ["Memo", "PreviewStore", "Result", "clean", "found_per_slice", "router"]
+
+
+# Each analysis's preview request, by catalog id: the catalog serves which settings a
+# preview takes from these, so the interface sends what the server reads.
+PREVIEW_MODELS: dict[str, type[BaseModel]] = {
+    "quant3d": Quant3DIn,
+    "quant2d": Quant2DIn,
+    "domains": DomainsIn,
+    "depth": DepthIn,
+    "viability": ViabilityIn,
+}
+# The request's own fields, which are not settings: the stack and its blank.
+_NOT_SETTINGS = ("path", "blank")
+
+
+def preview_fields(kind: str) -> list[str]:
+    """The settings the preview of an analysis takes, as its request model names them."""
+    model = PREVIEW_MODELS.get(kind)
+    return [f for f in model.model_fields if f not in _NOT_SETTINGS] if model else []

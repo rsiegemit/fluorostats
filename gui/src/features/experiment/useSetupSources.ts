@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
-import type { Manifest } from "@/api/types";
+import type { Analysis, Manifest } from "@/api/types";
 import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
 import { fillFromFolder } from "./fillFromFolder";
@@ -45,7 +45,7 @@ export function useOpenManifest(setup: ExperimentSetup) {
   const queryClient = useQueryClient();
   const apply = useCallback(
     (manifest: Manifest, path: string, kind: ManifestKind) => {
-      const loaded = loadManifest(manifest, dirname(path), kind);
+      const loaded = loadManifest(manifest, dirname(path), kind, queryClient.getQueryData<Analysis[]>(keys.analyses)?.find((a) => a.id === kind));
       dispatch({ type: "load", draft: loaded.draft });
       setAnalysisId(loaded.kind);
       setOverrides((o) => ({ ...o, [loaded.kind]: loaded.settings }));
@@ -55,7 +55,7 @@ export function useOpenManifest(setup: ExperimentSetup) {
       setKindChoice(null);
       setStarted(true);
     },
-    [dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted],
+    [queryClient, dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted],
   );
 
   const open = useCallback(

@@ -123,6 +123,8 @@ export interface Param {
   count?: number | null;
   /** Shown only when another setting holds a value: "<setting>=<value>". */
   needs?: string | null;
+  /** The manifest object this setting is written under ("params", "seg"); null: the top level. */
+  group?: string | null;
 }
 
 export type AnalysisId = "domains" | "depth" | "viability" | "quant3d" | "quant2d";
@@ -144,6 +146,8 @@ export interface Analysis {
   manifest_fields: string[];
   /** The keys each manifest group accepts. */
   group_fields: string[];
+  /** The settings its live preview takes (the preview request model's fields). */
+  preview_fields?: string[];
 }
 
 export type Scalar = number | string | boolean | null;
