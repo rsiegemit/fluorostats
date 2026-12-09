@@ -1,4 +1,4 @@
-// The run's files and table columns in words: "Per stack (CSV)" for domains_per_stack.csv,
+// The run's files and table columns in words: "Per stack" for domains_per_stack.csv,
 // "Share of gel volume" for volume_fraction, "Cliff's δ" for cliffs_delta. The raw names
 // stay in the files and show on hover; only what the screen prints changes.
 
@@ -61,16 +61,16 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
 export const emptyColumns = (columns: readonly Column[], rows: readonly Scalar[][]): Set<number> =>
   new Set(columns.filter((c) => rows.every((r) => r[c.index] === null || r[c.index] === undefined || r[c.index] === "")).map((c) => c.index));
 
-/** A run file in words: "Per stack (CSV)", "Run settings (JSON)"; the file name when it is none of these. */
+/** A run file in words: "Per stack", "Run settings"; the file name when it is none of these. */
 export function fileLabel(name: string): string {
-  if (name === "run_config.json") return "Run settings (JSON)";
+  if (name === "run_config.json") return "Run settings";
   const rules: [RegExp, string][] = [
-    [/_per_domain\.csv$/, "Per structure (CSV)"],
-    [/^objects\.csv$/, "Per object (CSV)"],
-    [/(_per_stack|^per_file|_per_sample)\.csv$/, "Per stack (CSV)"],
-    [/_group_summary\.csv$/, "Per condition (CSV)"],
-    [/(depth_partition|_profiles?|_depth_profile)\.csv$/, "Depth profile (CSV)"],
-    [/^(contrasts|pvalues)\.csv$/, "Comparisons (CSV)"],
+    [/_per_domain\.csv$/, "Per structure"],
+    [/^objects\.csv$/, "Per object"],
+    [/(_per_stack|^per_file|_per_sample)\.csv$/, "Per stack"],
+    [/_group_summary\.csv$/, "Per condition"],
+    [/(depth_partition|_profiles?|_depth_profile)\.csv$/, "Depth profile"],
+    [/^(contrasts|pvalues)\.csv$/, "Comparisons"],
   ];
   return rules.find(([re]) => re.test(name))?.[1] ?? name;
 }

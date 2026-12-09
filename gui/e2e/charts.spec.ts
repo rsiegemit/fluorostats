@@ -51,8 +51,9 @@ test.describe("a 2D run that measured every object's shape", () => {
 
   test("charts any table from the Tables tab, the kind of chart following the data", async ({ page }) => {
     await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Tables/ }).click();
-    await page.getByRole("navigation", { name: "Tables" }).getByRole("button", { name: /^Per object \(CSV\)/ }).click();
-    await page.getByRole("button", { name: "Chart this table" }).click();
+    await page.getByRole("navigation", { name: "Tables" }).getByRole("button", { name: /^Per object/ }).click();
+    await page.getByRole("button", { name: "Analyse" }).click();
+    await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitemcheckbox", { name: "Chart this table" }).click();
     const chart = page.getByRole("region", { name: "Chart of objects.csv" });
     // a per-object table opens as every object's diameter per condition
     await expect(chart.getByRole("img", { name: /^Diameter\. (Long|Round): mean .*, n = \d+; (Long|Round): mean/ })).toBeVisible();

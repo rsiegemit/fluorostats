@@ -31,14 +31,14 @@ describe("a run's tables in words", () => {
   });
 
   it("names the files by what they hold", () => {
-    expect(fileLabel("run_config.json")).toBe("Run settings (JSON)");
-    expect(fileLabel("domains_per_domain.csv")).toBe("Per structure (CSV)");
-    expect(fileLabel("objects.csv")).toBe("Per object (CSV)");
-    expect(fileLabel("domains_per_stack.csv")).toBe("Per stack (CSV)");
-    expect(fileLabel("per_file.csv")).toBe("Per stack (CSV)");
-    expect(fileLabel("domains_group_summary.csv")).toBe("Per condition (CSV)");
-    expect(fileLabel("domains_depth_partition.csv")).toBe("Depth profile (CSV)");
-    expect(fileLabel("contrasts.csv")).toBe("Comparisons (CSV)");
+    expect(fileLabel("run_config.json")).toBe("Run settings");
+    expect(fileLabel("domains_per_domain.csv")).toBe("Per structure");
+    expect(fileLabel("objects.csv")).toBe("Per object");
+    expect(fileLabel("domains_per_stack.csv")).toBe("Per stack");
+    expect(fileLabel("per_file.csv")).toBe("Per stack");
+    expect(fileLabel("domains_group_summary.csv")).toBe("Per condition");
+    expect(fileLabel("domains_depth_partition.csv")).toBe("Depth profile");
+    expect(fileLabel("contrasts.csv")).toBe("Comparisons");
     expect(fileLabel("other.csv")).toBe("other.csv");
   });
 });
