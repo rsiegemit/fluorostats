@@ -23,6 +23,10 @@ The analyses, by name (:data:`ANALYSES`), and the tables they return:
 - ``bootstrap`` — ``bootstrap_fold_change.csv``: percentile-bootstrap interval of
   median(group_b) / median(group_a) per pair; ``bootstrap_mean.csv``: of each
   group's mean.
+- ``trend`` — ``trend.csv``: a trend across the groups in a given ``order`` (a time
+  course, a dose series), by Spearman's ρ on the order and the Jonckheere-Terpstra
+  test (`stats_trend`), each BH-FDR across the metrics; ``trend_means.csv``: each
+  group's mean and SEM by its position in the order.
 
 In the two-group tables ``cliffs_delta`` > 0 means ``group_a`` tends to be larger.
 Pairs follow the order in which the groups first appear in the table.
@@ -38,7 +42,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import stats
+from . import stats, stats_trend
 from .depth_contrasts import mann_whitney_contrasts
 
 # Columns that identify a row rather than measure it, so a default metric list leaves
@@ -57,6 +61,8 @@ STOUFFER_TEST = (
     "(unweighted; two-sided p carry no direction)"
 )
 SRH_TEST = "Scheirer-Ray-Hare two-way ANOVA on ranks (H vs chi-squared)"
+SPEARMAN_TREND_TEST = "Spearman rank correlation with the group order, two-sided"
+JT_TEST = "Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"
 
 TWO_GROUP_COLUMNS = (
     "metric group_a group_b n_a n_b statistic p q cliffs_delta test correction reason".split()
@@ -156,6 +162,7 @@ class Design:
     factor: str | None = None
     n_boot: int = 5000
     seed: int = 0
+    order: tuple[str, ...] = ()
 
     def values(self, group: str, metric: str) -> np.ndarray:
         """``metric``'s non-NaN values in ``group``."""
@@ -296,6 +303,52 @@ def bootstrap(d: Design) -> dict[str, pd.DataFrame]:
     }
 
 
+def _trend_tests(metric: str, order: str, samples: list[np.ndarray]) -> list[dict]:
+    """One metric's `stats_trend.spearman_trend` and `stats_trend.jonckheere_terpstra`
+    rows of trend.csv (Spearman's statistic is ρ, which has no z)."""
+    rho = stats_trend.spearman_trend(samples)
+    jt = stats_trend.jonckheere_terpstra(samples)
+    return [
+        {
+            "metric": metric,
+            "order": order,
+            "n": r["n"],
+            "n_groups": r["n_groups"],
+            "statistic": stat,
+            "z": z,
+            "p": r["p"],
+            "test": test,
+            "reason": r["reason"],
+        }
+        for test, r, stat, z in (
+            (SPEARMAN_TREND_TEST, rho, rho["rho"], np.nan),
+            (JT_TEST, jt, jt["J"], jt["z"]),
+        )
+    ]
+
+
+def trend(d: Design) -> dict[str, pd.DataFrame]:
+    """``trend.csv``: per metric, Spearman's ρ on the group order and the
+    Jonckheere-Terpstra test over the groups in ``order`` (`_trend_tests`), each test
+    BH-FDR across the metrics; ``trend_means.csv``: each group's mean and SEM by its
+    position in the order."""
+    rows: list[dict] = []
+    means = []
+    for m in d.metrics:
+        samples = [d.values(g, m) for g in d.order]
+        rows += _trend_tests(m, " < ".join(d.order), samples)
+        for i, (g, v) in enumerate(zip(d.order, samples), start=1):
+            mean = float(v.mean()) if v.size else np.nan
+            sem = float(v.std(ddof=1) / np.sqrt(v.size)) if v.size > 1 else np.nan
+            means.append(
+                {"metric": m, "group": g, "position": i, "n": v.size, "mean": mean, "sem": sem}
+            )
+    by_test = [[r for r in rows if r["test"] == t] for t in (SPEARMAN_TREND_TEST, JT_TEST)]
+    tested = [r for family in by_test for r in _with_bh(family, "metrics")]
+    cols = "metric order n n_groups statistic z p q test correction reason".split()
+    return {"trend.csv": pd.DataFrame(tested)[cols], "trend_means.csv": pd.DataFrame(means)}
+
+
 # The analyses by name (`fluorostats stats --analysis`), each with the files it writes.
 ANALYSES: dict[str, tuple[Callable[[Design], dict[str, pd.DataFrame]], tuple[str, ...]]] = {
     "pairs": (pairwise, ("pairwise.csv",)),
@@ -303,7 +356,29 @@ ANALYSES: dict[str, tuple[Callable[[Design], dict[str, pd.DataFrame]], tuple[str
     "stratified": (stratified, ("stratified.csv", "stouffer.csv")),
     "srh": (scheirer_ray_hare, ("scheirer_ray_hare.csv",)),
     "bootstrap": (bootstrap, ("bootstrap_fold_change.csv", "bootstrap_mean.csv")),
+    "trend": (trend, ("trend.csv", "trend_means.csv")),
 }
+
+
+def resolve_order(order: str | None, analyses: Sequence[str], groups: Sequence[str]) -> list[str]:
+    """``order`` (comma-separated groups, e.g. ``"4h,12h,24h"``) as a list, checked
+    against ``groups``; [] when it is not given. ValueError when trend has no order,
+    an order is given without trend, or it names an unknown or repeated group or
+    fewer than `stats_trend.MIN_GROUPS` groups."""
+    names = [g.strip() for g in (order or "").split(",") if g.strip()]
+    if "trend" in analyses and not names:
+        raise ValueError("--analysis trend needs --order, the groups in order, e.g. 4h,12h,24h")
+    if names and "trend" not in analyses:
+        raise ValueError("--order is used only by --analysis trend")
+    if unknown := [g for g in names if g not in groups]:
+        raise ValueError(
+            f"--order {', '.join(unknown)}: no such group; groups: {', '.join(groups)}"
+        )
+    if len(set(names)) != len(names):
+        raise ValueError("--order names a group twice")
+    if names and len(names) < stats_trend.MIN_GROUPS:
+        raise ValueError(f"--order needs at least {stats_trend.MIN_GROUPS} groups")
+    return names
 
 
 def check_options(

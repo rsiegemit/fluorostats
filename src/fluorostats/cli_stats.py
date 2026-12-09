@@ -21,10 +21,10 @@ STATS_OUTPUTS = tuple(f for _, files in table_stats.ANALYSES.values() for f in f
 )
 POWER_OUTPUTS = ("power_curve.csv", "power_summary.csv", "power_curve.png", "run_config.json")
 
-_table_argument = click.argument(
+table_argument = click.argument(
     "table", type=click.Path(exists=True, dir_okay=False, path_type=Path)
 )
-_output_option = click.option(
+output_option = click.option(
     "--output",
     "output_dir",
     required=True,
@@ -43,7 +43,7 @@ _metric_option = click.option(
     help="Numeric column to analyse (repeatable); default: every numeric column except "
     f"{', '.join(table_stats.ID_COLUMNS)} and the group/stratum/factor columns",
 )
-_where_option = click.option(
+where_option = click.option(
     "--where",
     multiple=True,
     metavar="COLUMN=VALUE",
@@ -84,11 +84,11 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
 
 
 @click.command("stats")
-@_table_argument
-@_output_option
+@table_argument
+@output_option
 @_group_option
 @_metric_option
-@_where_option
+@where_option
 @click.option(
     "--analysis",
     "analyses",
@@ -100,7 +100,8 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     "pair of groups, BH-FDR across the grid), welch (Welch t-test, parametric), "
     "stratified (Mann-Whitney within each --stratum, plus Stouffer pooling across "
     "strata), srh (Scheirer-Ray-Hare two-way on ranks with --factor), bootstrap "
-    "(fold-change and mean 95% intervals)",
+    "(fold-change and mean 95% intervals), trend (Spearman's rho on the --order and "
+    "Jonckheere-Terpstra, a trend across ordered groups such as a time course)",
 )
 @click.option(
     "--stratum",
@@ -109,6 +110,12 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     help="Column to stratify by, for --analysis stratified (repeatable)",
 )
 @click.option("--factor", default=None, help="Second factor column, for --analysis srh")
+@click.option(
+    "--order",
+    default=None,
+    help="The groups in their order, comma-separated (e.g. 4h,12h,24h,72h), for "
+    "--analysis trend; groups left out are not used by it",
+)
 @click.option(
     "--n-boot",
     type=click.IntRange(min=1),
@@ -119,7 +126,18 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
 @_seed_option
 @cli_options.overwrite_option
 def stats_cmd(
-    table, output_dir, group, metrics, where, analyses, strata, factor, n_boot, seed, overwrite
+    table,
+    output_dir,
+    group,
+    metrics,
+    where,
+    analyses,
+    strata,
+    factor,
+    order,
+    n_boot,
+    seed,
+    overwrite,
 ):
     """Statistics on a results table: one row per replicate, a group column and
     numeric metrics (e.g. per_file.csv, domains_per_stack.csv, auc_per_stack.csv,
@@ -133,6 +151,7 @@ def stats_cmd(
     try:
         df, group_col, groups = _load(table, output_dir, owned, group, where)
         table_stats.check_options(df, analyses, strata, factor)
+        ordered = table_stats.resolve_order(order, analyses, groups)
         used = [group_col, *strata, *([factor] if factor else [])]
         design = table_stats.Design(
             df,
@@ -143,6 +162,7 @@ def stats_cmd(
             factor,
             n_boot,
             seed,
+            tuple(ordered),
         )
         previous = report.claim_output_dir(output_dir, "stats", owned, overwrite)
     except ValueError as e:
@@ -157,15 +177,17 @@ def stats_cmd(
     params = {"group": group_col, "factor": factor, "n_boot": n_boot, "seed": seed}
     nested = {"analyses": analyses, "metrics": design.metrics, "groups": groups}
     nested.update(strata=list(strata), where=list(where), rows_used=len(df))
+    if ordered:  # only a trend run records an order, so other records are unchanged
+        nested.update(order=ordered)
     _record(output_dir, "stats", table, params, nested, previous)
 
 
 @click.command("power")
-@_table_argument
-@_output_option
+@table_argument
+@output_option
 @_group_option
 @_metric_option
-@_where_option
+@where_option
 @click.option(
     "--reference",
     default=None,

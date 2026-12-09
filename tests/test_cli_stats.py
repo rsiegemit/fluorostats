@@ -48,9 +48,9 @@ def test_help(cmd):
 def test_stats_all_analyses_write_tables_lines_and_record(table, tmp_path):
     out = tmp_path / "out"
     args = ["stats", table, "--output", out, "--n-boot", 50, "--seed", 3]
-    for a in ("pairs", "welch", "stratified", "srh", "bootstrap", "pairs"):
+    for a in ("pairs", "welch", "stratified", "srh", "bootstrap", "trend", "pairs"):
         args += ["--analysis", a]
-    res = _run(*args, "--stratum", "day", "--factor", "day")
+    res = _run(*args, "--stratum", "day", "--factor", "day", "--order", "C,A,B")
     assert res.exit_code == 0, res.output
     assert sorted(p.name for p in out.iterdir()) == sorted(cli_stats.STATS_OUTPUTS)
     pairs = pd.read_csv(out / "pairwise.csv")
@@ -63,10 +63,24 @@ def test_stats_all_analyses_write_tables_lines_and_record(table, tmp_path):
     assert res.output.count("  [pairs] ") == 6  # --analysis pairs twice runs once
     config = json.loads((out / "run_config.json").read_text())
     assert config["tool"] == "stats" and config["status"] == "complete"
-    assert config["analyses"] == ["pairs", "welch", "stratified", "srh", "bootstrap"]
+    assert config["analyses"] == ["pairs", "welch", "stratified", "srh", "bootstrap", "trend"]
     assert config["metrics"] == ["m1", "m2"] and config["groups"] == ["A", "B", "C"]
     assert (config["seed"], config["n_boot"], config["strata"]) == (3, 50, ["day"])
     assert config["files_read"]["table"] == str(table.resolve())
+    assert config["order"] == ["C", "A", "B"]
+    assert "  [trend] m1: statistic=" in res.output
+    assert set(pd.read_csv(out / "trend.csv")["order"]) == {"C < A < B"}
+
+
+def test_stats_records_no_order_without_trend(table, tmp_path):
+    res = _run("stats", table, "--output", tmp_path / "o")
+    assert res.exit_code == 0, res.output
+    assert "order" not in json.loads((tmp_path / "o" / "run_config.json").read_text())
+
+
+def test_stats_trend_refuses_an_unknown_group(table, tmp_path):
+    res = _run("stats", table, "--output", tmp_path / "o", "--analysis", "trend", "--order", "A,Z")
+    assert res.exit_code == 1 and "--order Z: no such group" in res.output
 
 
 def test_stats_is_deterministic(table, tmp_path):
