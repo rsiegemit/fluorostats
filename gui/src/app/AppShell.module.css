@@ -57,12 +57,13 @@
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   text-decoration: none;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
 }
+/* Only the hover fades: the current workspace's mark moves at once, since a window behind
+   others (the desktop app while a run finishes) does not advance transitions and would
+   leave the mark on the workspace just left. */
 .mode:hover {
   color: var(--ink);
+  transition: color var(--dur-fast) var(--ease-out);
 }
 /* the current workspace: raised, with an edge that holds 3:1 against the well (WCAG 1.4.11) */
 .modeOn {

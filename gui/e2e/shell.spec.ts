@@ -139,6 +139,23 @@ test.describe("shell", () => {
     await expect(workspaceLink(page, "Experiment")).toBeFocused();
   });
 
+  test("the current workspace is marked at once when the route changes, not by an animation a hidden window may freeze", async ({ page }) => {
+    // A window behind others (the desktop app while a run finishes) does not advance CSS
+    // transitions, so a mark that fades across would stay on the workspace just left.
+    await page.goto("/experiment");
+    await expect(workspaceLink(page, "Experiment")).toHaveAttribute("aria-current", "page");
+    await page.mouse.move(0, 400); // away from the top bar
+    await page.keyboard.press("g");
+    await page.keyboard.press("r");
+    await expect(workspaceLink(page, "Results")).toHaveAttribute("aria-current", "page");
+    const links = page.getByRole("navigation", { name: "Workspaces" }).getByRole("link");
+    for (const link of await links.all()) {
+      expect(await link.evaluate((el) => getComputedStyle(el).transitionDuration.split(",").every((d) => parseFloat(d) === 0))).toBe(true);
+    }
+    const [experiment, results] = await Promise.all(["Experiment", "Results"].map((n) => workspaceLink(page, n).evaluate((el) => getComputedStyle(el).backgroundColor)));
+    expect(experiment).not.toBe(results);
+  });
+
   test("every button has an accessible name and every image has alt text", async ({ page }) => {
     test.slow(); // as above
     await page.waitForLoadState("networkidle"); // see login(): no requests cut off mid-flight
