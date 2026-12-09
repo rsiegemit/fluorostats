@@ -11,7 +11,7 @@ import click
 import matplotlib
 import pandas as pd
 
-from . import cli_measure, cli_options, cli_paths, cli_stats
+from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_stats
 from . import io as iq_io
 from . import parallel, plots, pubfig, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
@@ -235,6 +235,8 @@ def _run_driver(run, manifest: str, *args) -> Path:
     help="Minimum branch length in µm for spur pruning when --prune is set (CAN AFFECT RESULTS)",
 )
 @cli_measure.object_options
+@cli_objects.options(3)
+@cli_field.options(3)
 @_overwrite_option
 @cli_measure.workers_option
 def quant3d(
@@ -255,6 +257,12 @@ def quant3d(
     min_branch_length,
     count_objects,
     split_min_distance_um,
+    object_spacing,
+    radial_centre,
+    exclude_border_objects,
+    associate_channel,
+    texture,
+    intensity_morphometry,
     overwrite,
     workers,
 ):
@@ -291,8 +299,9 @@ def quant3d(
         no_skeleton=no_skeleton,
         prune=prune,
         min_branch_length=min_branch_length,
-        count_objects=count_objects or split_min_distance_um > 0,
+        count_objects=cli_objects.counts_objects(config),
         split_min_distance_um=split_min_distance_um,
+        analyses=_analyses(config),
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
@@ -373,6 +382,8 @@ def quant3d(
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
 @cli_measure.object_options
+@cli_objects.options(2)
+@cli_field.options(2)
 @_overwrite_option
 @cli_measure.workers_option
 def quant2d(
@@ -390,6 +401,13 @@ def quant2d(
     no_plots,
     count_objects,
     split_min_distance_um,
+    object_shape,
+    object_spacing,
+    radial_centre,
+    exclude_border_objects,
+    associate_channel,
+    texture,
+    ring,
     overwrite,
     workers,
 ):
@@ -421,8 +439,9 @@ def quant2d(
         threshold_scale=threshold_scale,
         min_size=min_size,
         auto_crop=auto_crop,
-        count_objects=count_objects or split_min_distance_um > 0,
+        count_objects=cli_objects.counts_objects(config),
         split_min_distance_um=split_min_distance_um,
+        analyses=_analyses(config),
         overlay_dir=None if no_overlays else output_path / "overlays",
         input_root=input_path,
     )
@@ -522,6 +541,11 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title) -> None:
             click.echo(f"\nStatistical comparisons: {plot_dir / 'pvalues.csv'}")
 
     click.echo(f"Plots saved to {plot_dir}")
+
+
+def _analyses(config: dict) -> dict:
+    """The opt-in per-object and whole-field analysis options of a quant run."""
+    return {**cli_objects.chosen(config), **cli_field.chosen(config)}
 
 
 def _given(param: str) -> bool:
