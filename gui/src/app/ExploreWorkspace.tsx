@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { LibrarySheet } from "@/features/library/LibrarySheet";
 import { RecentScreen } from "@/features/library/RecentScreen";
 import { StackRail } from "@/features/library/StackRail";
@@ -7,6 +8,8 @@ import { Viewer } from "@/features/viewer/Viewer";
 import { AnalyzePanel } from "@/features/analyze/AnalyzePanel";
 import { dirname } from "@/lib/format";
 import { useModKey } from "@/lib/useModKey";
+import { host } from "@/lib/host";
+import { usePickers } from "@/lib/host/openPaths";
 import { useApp } from "./store";
 import s from "./ExploreWorkspace.module.css";
 
@@ -17,8 +20,17 @@ export function ExploreWorkspace() {
   // the folder the library opens on, or false while it is away
   const [library, setLibrary] = useState<string | null | false>(false);
   const close = useCallback(() => setLibrary(false), []);
-  const browse = useCallback(() => setLibrary(stackPath ? dirname(stackPath) : null), [stackPath]);
+  const { pickFolder } = usePickers();
+  // "Open a folder": the system's chooser in the desktop app, the library in a browser
+  const browse = useCallback(() => (host.desktop ? void pickFolder() : setLibrary(stackPath ? dirname(stackPath) : null)), [stackPath, pickFolder]);
+  const browseFrom = useCallback((path: string | null) => (path === null ? browse() : setLibrary(path)), [browse]);
   useModKey("o", browse);
+  // a dataset opened from the menu, a dialog or a drop arrives as { library: folder }
+  const location = useLocation();
+  useEffect(() => {
+    const state: unknown = location.state;
+    if (state && typeof state === "object" && "library" in state) setLibrary((state as { library: string | null }).library);
+  }, [location.key, location.state]);
   const comparing = useApp((st) => st.compare.length > 1);
   const sheet = library !== false && <LibrarySheet start={library} onClose={close} />;
 
@@ -39,7 +51,7 @@ export function ExploreWorkspace() {
           </aside>
         </>
       ) : (
-        <RecentScreen onBrowse={setLibrary} />
+        <RecentScreen onBrowse={browseFrom} />
       )}
     </div>
   );

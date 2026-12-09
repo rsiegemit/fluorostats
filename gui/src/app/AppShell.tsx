@@ -12,6 +12,8 @@ import { basename, dirname } from "@/lib/format";
 import { datasetName, fmtDate } from "@/lib/runName";
 import { installChromeMenuGuard } from "@/lib/chromeMenu";
 import { installFocusRescue } from "@/lib/focusRescue";
+import { SavedNotice } from "@/lib/host/SavedNotice";
+import { useHostShell } from "@/lib/host/useHostShell";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
@@ -78,9 +80,13 @@ function Document() {
 export function AppShell() {
   useEffect(() => installFocusRescue(), []);
   useEffect(() => installChromeMenuGuard(), []);
+  const stack = useApp((st) => st.stackPath);
+  const folder = useApp((st) => st.folderPath);
+  useHostShell(documentName(stack, folder));
   return (
     <div className={s.shell}>
-      <header className={s.topbar}>
+      {/* the desktop app's window is dragged by its top bar (macOS: its buttons sit in it too) */}
+      <header className={s.topbar} data-tauri-drag-region>
         <Document />
         <nav className={s.modes} aria-label="Workspaces">
           {WORKSPACES.map((w) => (
@@ -104,6 +110,7 @@ export function AppShell() {
       </main>
       <CommandPalette />
       <Announcer />
+      <SavedNotice />
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import { Fragment, type ReactNode } from "react";
 import { Check, Copy, Download } from "lucide-react";
 import { api } from "@/api/client";
+import { SaveLink } from "@/lib/host/SaveLink";
+import { SAVE_VERB } from "@/lib/download";
 import { useAnalyses, useJobs, useTable } from "@/api/hooks";
 import type { Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState } from "@/components";
@@ -125,10 +127,10 @@ function RunSection({ run, record }: { run: Run; record: RecordView }) {
         </Fact>
       </dl>
       {recordFile && (
-        <a className={s.download} href={api.rawUrl(recordFile.path, true)} download="run_config.json">
+        <SaveLink className={s.download} href={api.rawUrl(recordFile.path, true)} filename="run_config.json">
           <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-          Download record (JSON)
-        </a>
+          {SAVE_VERB} record (JSON)
+        </SaveLink>
       )}
     </section>
   );

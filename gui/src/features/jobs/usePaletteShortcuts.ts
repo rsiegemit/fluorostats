@@ -2,6 +2,7 @@ import { useEffect, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { singleKeysOn } from "@/lib/shortcuts";
 import { GO } from "./paletteCommands";
+import { modKey } from "@/lib/useModKey";
 
 const typing = (el: Element | null) =>
   !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
@@ -11,7 +12,7 @@ const OPEN_EVENT = "fluorostats:palette";
 /** Open the palette from a control (the top bar's search button). */
 export const openPalette = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
-/** Global keys: ⌘K / Ctrl+K toggles the palette; "g" then e / x / r jumps between workspaces. */
+/** Global keys: ⌘K (Ctrl+K off a Mac) toggles the palette; "g" then e / x / r jumps between workspaces. */
 export function usePaletteShortcuts(dialog: RefObject<HTMLDialogElement>, show: () => void, close: () => void) {
   const navigate = useNavigate();
 
@@ -23,7 +24,7 @@ export function usePaletteShortcuts(dialog: RefObject<HTMLDialogElement>, show: 
   useEffect(() => {
     let goPending = 0;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      if (modKey(e) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (dialog.current?.open) close();
         else show();

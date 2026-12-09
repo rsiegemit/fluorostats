@@ -1,13 +1,16 @@
 import { useEffect, useRef } from "react";
-import { typingIn } from "./shortcuts";
+import { isMac, typingIn } from "./shortcuts";
 
-/** ⌘ (Ctrl elsewhere) with `letter` runs `action`, unless the key is typed into a text field. */
+/** The platform's command key is down: ⌘ on a Mac (where Ctrl+letter edits text), Ctrl elsewhere. */
+export const modKey = (e: Pick<KeyboardEvent, "metaKey" | "ctrlKey">, mac: boolean = isMac()) => (mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey);
+
+/** ⌘ on a Mac (Ctrl elsewhere) with `letter` runs `action`, unless the key is typed into a text field. */
 export function useModKey(letter: string, action: () => void) {
   const latest = useRef(action);
   latest.current = action;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== letter || typingIn(e.target)) return;
+      if (!modKey(e) || e.altKey || e.shiftKey || e.key.toLowerCase() !== letter || typingIn(e.target)) return;
       e.preventDefault();
       latest.current();
     };

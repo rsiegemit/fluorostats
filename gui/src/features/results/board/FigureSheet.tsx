@@ -15,9 +15,11 @@ const pairKey = (p: Pair | null) => (p ? `${p.a}\u0000${p.b}` : "");
 
 /** Save the figure as drawn, then its caption beside it a moment later (Safari drops a second download started in the same instant). */
 async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOptions["format"], pngScale: number, caption: string): Promise<void> {
-  if (format === "svg") saveSvg(svg, title);
+  if (format === "svg") await saveSvg(svg, title);
   else await savePng(svg, title, pngScale);
-  window.setTimeout(() => downloadBlob(new Blob([caption], { type: "text/plain" }), `${chartFileName(title)}-caption.txt`), 400);
+  // a moment apart: a browser may refuse a second download that follows at once
+  await new Promise((resolve) => window.setTimeout(resolve, 400));
+  await downloadBlob(new Blob([caption], { type: "text/plain" }), `${chartFileName(title)}-caption.txt`);
 }
 
 /** Make a figure: the exported figure, live, at its real proportions; export it as it looks, with a caption beside it. */

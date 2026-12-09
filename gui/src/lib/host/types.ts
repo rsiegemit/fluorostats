@@ -1,0 +1,68 @@
+// Everything the interface asks of where it runs: a browser tab (`browser.ts`) or the
+// desktop app's window (`tauri.ts`). Features call `host` (index.ts), never the
+// browser's download, window.open or file APIs, nor Tauri, directly.
+
+export type Platform = "mac" | "windows" | "linux";
+
+/** The kind of file a chooser offers: "Stacks" with their extensions (no dots). */
+export interface FileFilter {
+  name: string;
+  extensions: string[];
+}
+
+/** One command in a menu of the app's menu bar. */
+export interface MenuCommand {
+  id: string;
+  label: string;
+  /** Tauri's accelerator form, e.g. "CmdOrCtrl+O". */
+  accelerator?: string;
+  run: () => void;
+}
+
+export type MenuEntry = MenuCommand | "separator";
+
+/** The app's own menus; App, Edit and Window hold the platform's standard items around them. */
+export interface AppMenu {
+  file: MenuEntry[];
+  view: MenuEntry[];
+  help: MenuEntry[];
+}
+
+export interface Host {
+  /** The desktop app's window, not a browser tab. */
+  readonly desktop: boolean;
+  readonly platform: Platform;
+  /** "Show in Finder" / "Show in Explorer" / "Show in Files"; null where a path cannot be shown. */
+  readonly revealLabel: string | null;
+  /** Ready to use: remembered state is loaded (the desktop app keeps it in the engine). */
+  ready(): Promise<void>;
+  /** Where the interface remembers things between launches. */
+  storage(): Storage | undefined;
+  /** The system's folder chooser; null when cancelled, or where there is none (the browser: the library stands in). */
+  pickFolder(options?: { title?: string; start?: string | null }): Promise<string | null>;
+  /** The system's file chooser; null when cancelled or where there is none. */
+  pickFiles(options: { title: string; filter: FileFilter; multiple?: boolean; start?: string | null }): Promise<string[] | null>;
+  /** Save a file the interface made: the system's Save dialog, or a download. The path saved to, the name downloaded, or null when cancelled. */
+  saveFile(data: Blob, name: string): Promise<string | null>;
+  /** Save a file the engine serves at `url` (a table, a figure, a run's .zip). */
+  saveUrl(url: string, name: string): Promise<string | null>;
+  /** Open a file (a figure's PDF) in its own app; `url` is where the engine serves it. */
+  openFile(path: string, url: string): Promise<void>;
+  /** Show a file or folder in Finder or Explorer. */
+  reveal(path: string): Promise<void>;
+  /** Open a web page in the system's browser. */
+  openExternal(url: string): Promise<void>;
+  copyText(text: string): Promise<void>;
+  /** Connect again: reload the page, or (desktop) restart the engine. */
+  reconnect(): void;
+  version(): Promise<string>;
+  /** The window's title (the open dataset). */
+  setTitle(title: string): void;
+  /** Whether an analysis is running, so closing the window can ask first. */
+  setBusy(busy: boolean): void;
+  setMenu(menu: AppMenu): Promise<void>;
+  /** Files and folders dropped on the window, as paths; returns the way to stop listening. */
+  onDrop(handler: (paths: string[]) => void): () => void;
+  /** A short message in the platform's own alert. */
+  notify(message: string): Promise<void>;
+}

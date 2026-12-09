@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { newId, type Draft } from "@/features/experiment/model";
+import { freshIds, readSession, recallExperiment, rememberExperiment, SESSION_KEY, writeSession } from "./session";
+
+const memory = () => {
+  const values = new Map<string, string>();
+  return { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => void values.set(k, v) };
+};
+
+const draft: Draft = {
+  folder: "/d",
+  control: "c1",
+  conditions: [
+    { id: "c1", name: "GelMA", color: 0, blanks: [], stacks: [{ id: "s1", path: "/d/a.oib", label: null, role: "primary", suggestion: null }] },
+    { id: "c2", name: "ALMA", color: 1, blanks: [], stacks: [] },
+  ],
+};
+
+describe("the session", () => {
+  it("merges what is written into what was kept, and reads nothing from bad values", () => {
+    const store = memory();
+    expect(readSession(store)).toEqual({});
+    writeSession(store, { stackPath: "/d/a.oib" });
+    writeSession(store, { route: "/results" });
+    expect(readSession(store)).toEqual({ stackPath: "/d/a.oib", route: "/results" });
+    store.setItem(SESSION_KEY, "[1]");
+    expect(readSession(store)).toEqual({});
+    store.setItem(SESSION_KEY, "{bad");
+    expect(readSession(store)).toEqual({});
+    expect(readSession(undefined)).toEqual({});
+    writeSession(undefined, { route: "/" }); // no storage: nothing to keep
+  });
+
+  it("gives a restored experiment fresh ids, keeping which condition is the control", () => {
+    const fresh = freshIds(draft);
+    const [a, b] = fresh.conditions;
+    // ids made after a restore never repeat a restored one
+    expect(new Set([a!.id, b!.id, a!.stacks[0]!.id, newId("c"), newId("s")]).size).toBe(5);
+    expect(fresh.control).toBe(a!.id);
+    expect(a!.stacks[0]!.path).toBe("/d/a.oib");
+    expect(freshIds({ ...draft, control: null }).control).toBeNull();
+  });
+
+  it("keeps the experiment being set up across launches", () => {
+    const store = memory();
+    expect(recallExperiment(store)).toBeNull();
+    rememberExperiment({ draft, started: true }, store);
+    const back = recallExperiment<{ draft: Draft; started: boolean }>(store)!;
+    expect(back.started).toBe(true);
+    expect(back.draft.conditions.map((c) => c.name)).toEqual(["GelMA", "ALMA"]);
+    store.setItem(SESSION_KEY, JSON.stringify({ experiment: { draft: { conditions: "no" } } }));
+    expect(recallExperiment(store)).toBeNull();
+    // a browser tab keeps nothing across launches
+    expect(recallExperiment()).toBeNull();
+    rememberExperiment({ draft });
+  });
+});

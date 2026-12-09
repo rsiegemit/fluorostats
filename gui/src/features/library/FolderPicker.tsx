@@ -4,9 +4,13 @@ import type { Entry, EntryKind, FileFormat } from "@/api/types";
 import { useFiles, useFormats, useRoots } from "@/api/hooks";
 import { Button, EmptyState, IconButton, Notice, Skeleton } from "@/components";
 import { basename } from "@/lib/format";
+import { host } from "@/lib/host";
+import { NativePicker } from "@/lib/host/NativePicker";
 import { FileList } from "./FileList";
 import { breadcrumbs, formatsText, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 import s from "./FolderPicker.module.css";
+
+export type PickerMode = Mode;
 
 type Mode =
   /** A folder: always the one in view (a click on a sub-folder only highlights it; a double-click or Enter opens it). */
@@ -101,8 +105,13 @@ function useBrowse(start: string | null | undefined, kind: Mode["kind"]) {
 
 type Browse = ReturnType<typeof useBrowse>;
 
+/** A chooser of a folder, stacks, a file or a run folder: the system's own in the desktop app, else an inline browser. */
+export function FolderPicker(props: FolderPickerProps) {
+  return host.desktop ? <NativePicker title={props.title} mode={props.mode} start={props.start} onCancel={props.onCancel} /> : <InAppPicker {...props} />;
+}
+
 /** An inline browser of the allowed folders for choosing a folder, stacks or a run folder. */
-export function FolderPicker({ title, mode, start, onCancel, tall, children }: FolderPickerProps) {
+function InAppPicker({ title, mode, start, onCancel, tall, children }: FolderPickerProps) {
   const browse = useBrowse(start, mode.kind);
   const { go, setTicked } = browse;
 

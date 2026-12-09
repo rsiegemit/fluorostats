@@ -2,6 +2,8 @@ import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, Columns3, Download } from "lucide-react";
 import { api } from "@/api/client";
+import { SaveLink } from "@/lib/host/SaveLink";
+import { SAVE_VERB } from "@/lib/download";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
@@ -131,10 +133,10 @@ function TableToolbar({ file, tool, perSample, run, data, columns, hidden, onHid
       </div>
       {data && <AnalyseMenu file={file} table={data} run={run} target={commandTarget(file, data, perSample)} charting={charting} onChart={onChart} />}
       {data && <ColumnPicker columns={columns.map((c) => ({ ...c, label: columnLabel(c.name, tool) }))} hidden={hidden} onChange={onHide} />}
-      <a className={s.download} href={api.rawUrl(file.path, true)} download={file.name}>
+      <SaveLink className={s.download} href={api.rawUrl(file.path, true)} filename={file.name}>
         <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-        Download CSV
-      </a>
+        {SAVE_VERB} CSV
+      </SaveLink>
     </div>
   );
 }

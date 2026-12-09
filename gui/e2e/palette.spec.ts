@@ -1,4 +1,4 @@
-// The command palette: ⌘K / Ctrl+K from anywhere, type to filter, Enter to go, Esc to close.
+// The command palette: ⌘K on a Mac (Ctrl+K elsewhere) from anywhere, type to filter, Enter to go, Esc to close.
 
 import type { Page } from "@playwright/test";
 import { expect, login, openStack, test } from "./fixtures";
@@ -12,29 +12,41 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("banner").getByRole("button", { name: "Keyboard shortcuts" })).toBeVisible();
 });
 
-for (const shortcut of ["Meta+k", "Control+k"]) {
-  test(`${shortcut} opens it; "experiment" and Enter go to Experiment`, async ({ page }) => {
-    await expect(page).toHaveURL(/\/$/);
-    await page.keyboard.press(shortcut);
-    await expect(palette(page)).toBeVisible();
-    await expect(search(page)).toBeFocused();
+// The browser reports the platform the tests run on; on a Mac, Ctrl+K is a text-editing key.
+const otherKey = process.platform === "darwin" ? "Control+k" : "Meta+k";
 
-    await search(page).fill("experiment");
-    const options = palette(page).getByRole("listbox", { name: "Commands" }).getByRole("option");
-    await expect(options.first()).toHaveAttribute("aria-selected", "true");
-    await expect(options.first()).toContainText(/^(Run an experiment|Go to Experiment)/);
-    await page.keyboard.press("Enter");
+test("the other platform's key leaves it closed", async ({ page }) => {
+  await page.keyboard.press(otherKey);
+  // the platform's key, pressed after it, does open it: the listener was live
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(palette(page)).toBeVisible();
+  await expect(search(page)).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press(otherKey);
+  await expect(palette(page)).toBeHidden();
+});
 
-    await expect(page).toHaveURL(/\/experiment$/);
-    await expect(palette(page)).toBeHidden();
-    await expect(
-      page.getByRole("navigation", { name: "Workspaces" }).getByRole("link", { name: "Experiment", exact: true }),
-    ).toHaveAttribute("aria-current", "page");
-  });
-}
+test(`the platform's ⌘K or Ctrl+K opens it; "experiment" and Enter go to Experiment`, async ({ page }) => {
+  await expect(page).toHaveURL(/\/$/);
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(palette(page)).toBeVisible();
+  await expect(search(page)).toBeFocused();
+
+  await search(page).fill("experiment");
+  const options = palette(page).getByRole("listbox", { name: "Commands" }).getByRole("option");
+  await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  await expect(options.first()).toContainText(/^(Run an experiment|Go to Experiment)/);
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(/\/experiment$/);
+  await expect(palette(page)).toBeHidden();
+  await expect(
+    page.getByRole("navigation", { name: "Workspaces" }).getByRole("link", { name: "Experiment", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+});
 
 test("its actions are named and nothing more, on 32 px rows with a bare glyph", async ({ page }) => {
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("ControlOrMeta+k");
   const options = palette(page).getByRole("listbox", { name: "Commands" }).getByRole("option");
   for (const name of ["Run an experiment", "Open a results folder…"]) {
     const option = options.filter({ hasText: name });
@@ -48,13 +60,13 @@ test("its actions are named and nothing more, on 32 px rows with a bare glyph", 
 });
 
 test("Esc closes it without going anywhere, and it opens again fresh", async ({ page }) => {
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("ControlOrMeta+k");
   await expect(palette(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(palette(page)).toBeHidden();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.keyboard.press("Meta+k");
+  await page.keyboard.press("ControlOrMeta+k");
   await expect(palette(page)).toBeVisible();
   await expect(search(page)).toHaveValue("");
   await page.keyboard.press("Escape");

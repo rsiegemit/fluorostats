@@ -1,0 +1,115 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PickerMode } from "@/features/library/FolderPicker";
+
+// A desktop host whose system calls are recorded.
+const fake = vi.hoisted(() => ({
+  desktop: true,
+  platform: "mac" as const,
+  revealLabel: "Show in Finder",
+  pickFolder: vi.fn(),
+  pickFiles: vi.fn(),
+  saveUrl: vi.fn(),
+  saveFile: vi.fn(),
+  reveal: vi.fn(),
+  notify: vi.fn(async () => {}),
+}));
+vi.mock("./index", () => ({ host: fake }));
+vi.mock("@/api/hooks", () => ({
+  useFormats: () => ({ data: [{ name: "OIB", extensions: [".oib"] }] }),
+  useRoots: () => ({ data: { roots: ["/home/me"], workdir: "/work" } }),
+}));
+
+import { downloadBlob, SAVED_EVENT } from "../download";
+import { NativePicker } from "./NativePicker";
+import { SavedNotice } from "./SavedNotice";
+import { SaveLink } from "./SaveLink";
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(() => vi.useRealTimers());
+
+const settle = () => act(async () => {});
+
+describe("NativePicker", () => {
+  const picker = (mode: PickerMode, onCancel = vi.fn()) => {
+    render(<NativePicker title="Add stacks" mode={mode} start="/home/me/d" onCancel={onCancel} />);
+    return onCancel;
+  };
+
+  it("asks the system for stacks and hands them over", async () => {
+    const onPick = vi.fn();
+    fake.pickFiles.mockResolvedValueOnce(["/home/me/d/a.oib", "/home/me/d/b.oib"]);
+    picker({ kind: "stacks", onPick });
+    await settle();
+    expect(fake.pickFiles).toHaveBeenCalledWith({ title: "Add stacks", filter: { name: "Stacks", extensions: ["oib"] }, multiple: true, start: "/home/me/d" });
+    expect(onPick).toHaveBeenCalledWith(["/home/me/d/a.oib", "/home/me/d/b.oib"]);
+  });
+
+  it("asks for a folder, a run folder in the work folder too", async () => {
+    const onPick = vi.fn();
+    fake.pickFolder.mockResolvedValueOnce("/work/jobs/1/output");
+    picker({ kind: "run", onPick });
+    await settle();
+    expect(onPick).toHaveBeenCalledWith("/work/jobs/1/output");
+  });
+
+  it("cancels when the user cancels, and refuses a folder outside the readable ones", async () => {
+    fake.pickFolder.mockResolvedValueOnce(null);
+    const cancelled = picker({ kind: "folder", onPick: vi.fn() });
+    await settle();
+    expect(cancelled).toHaveBeenCalled();
+
+    const onPick = vi.fn();
+    fake.pickFolder.mockResolvedValueOnce("/Volumes/usb");
+    const refused = picker({ kind: "folder", onPick });
+    await settle();
+    expect(onPick).not.toHaveBeenCalled();
+    expect(refused).toHaveBeenCalled();
+    expect(fake.notify).toHaveBeenCalledWith("FluoroStats can open files in me; usb is elsewhere.");
+  });
+
+  it("cancels when the chooser fails", async () => {
+    fake.pickFiles.mockRejectedValueOnce(new Error("no"));
+    const cancelled = picker({ kind: "table", onPick: vi.fn() });
+    await settle();
+    expect(cancelled).toHaveBeenCalled();
+  });
+});
+
+describe("saving in the desktop app", () => {
+  it("saves a served file from a link, and says when it could not", async () => {
+    fake.saveUrl.mockResolvedValueOnce("/home/me/t.csv").mockRejectedValueOnce(new Error("disk full"));
+    render(<SaveLink href="/api/raw?path=t" filename="t.csv">Save</SaveLink>);
+    const link = screen.getByText("Save");
+    expect(link.getAttribute("download")).toBe("t.csv");
+    fireEvent.click(link);
+    await settle();
+    expect(fake.saveUrl).toHaveBeenCalledWith("/api/raw?path=t", "t.csv");
+    fireEvent.click(link);
+    await settle();
+    expect(fake.notify).toHaveBeenCalledWith("t.csv could not be saved: disk full");
+  });
+
+  it("leaves a link alone when its own click handler handled it", () => {
+    render(<SaveLink href="/x" filename="x.csv" onClick={(e) => e.preventDefault()}>Own</SaveLink>);
+    fireEvent.click(screen.getByText("Own"));
+    expect(fake.saveUrl).not.toHaveBeenCalled();
+  });
+
+  it("confirms where a file was saved, with Show in Finder, for a moment", async () => {
+    vi.useFakeTimers();
+    render(<SavedNotice />);
+    fake.saveFile.mockResolvedValueOnce("/home/me/figs/Fig 1.svg").mockResolvedValueOnce(null);
+    await act(() => downloadBlob(new Blob(["x"]), "Fig 1.svg"));
+    expect(screen.getByRole("status").textContent).toContain("Saved Fig 1.svg in figs");
+    fireEvent.click(screen.getByText("Show in Finder"));
+    expect(fake.reveal).toHaveBeenCalledWith("/home/me/figs/Fig 1.svg");
+    act(() => void vi.advanceTimersByTime(6000));
+    expect(screen.getByRole("status").textContent).toBe("");
+    await act(() => downloadBlob(new Blob(["x"]), "cancelled.svg")); // cancelled: nothing to confirm
+    expect(screen.getByRole("status").textContent).toBe("");
+    act(() => void window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: "/a/b.csv" })));
+    fireEvent.click(screen.getByLabelText("Dismiss"));
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+});

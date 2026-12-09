@@ -83,7 +83,7 @@ export function PanelActions({ metric, groups, open, tested, samples, onTool, on
         size="sm"
         label={`Download the values of ${metric.label} as CSV`}
         icon={<Download size={15} strokeWidth={1.75} />}
-        onClick={() => downloadBlob(new Blob([samplesCsv(metric, groups)], { type: "text/csv" }), `${chartFileName(metric.label)}.csv`)}
+        onClick={() => void downloadBlob(new Blob([samplesCsv(metric, groups)], { type: "text/csv" }), `${chartFileName(metric.label)}.csv`)}
         />
       </span>
     </div>

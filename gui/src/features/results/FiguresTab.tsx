@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ChevronLeft, ChevronRight, Download, FileText, ImageOff, X } from "lucide-react";
 import { api } from "@/api/client";
+import { host } from "@/lib/host";
+import { SaveLink } from "@/lib/host/SaveLink";
+import { SAVE_VERB } from "@/lib/download";
 import type { RunFile } from "@/api/types";
 import { EmptyState, IconButton } from "@/components";
 import { groupFigures, neighbour, sheetCaption, type Figure } from "./figures";
@@ -85,7 +88,7 @@ function FigureCard({ figure, guess, onOpen }: { figure: Figure; guess: number; 
           )}
         </button>
       ) : (
-        <a className={s.thumb} style={{ aspectRatio: String(shape) }} href={api.rawUrl(figure.pdf!.path)} target="_blank" rel="noreferrer" aria-label={`Open ${figure.title} (PDF)`}>
+        <a className={s.thumb} style={{ aspectRatio: String(shape) }} href={api.rawUrl(figure.pdf!.path)} aria-label={`Open ${figure.title} (PDF)`} onClick={openPdf(figure.pdf!.path)}>
           <span className={s.broken}>
             <FileText size={22} strokeWidth={1.5} aria-hidden="true" />
             PDF only
@@ -105,12 +108,18 @@ function FigureCard({ figure, guess, onOpen }: { figure: Figure; guess: number; 
   );
 }
 
+/** Open a figure's PDF in its own app (the desktop app) or a new tab (a browser). */
+const openPdf = (path: string) => (e: MouseEvent) => {
+  e.preventDefault();
+  void host.openFile(path, api.rawUrl(path));
+};
+
 function DownloadLink({ file, label }: { file: RunFile; label: string }) {
   return (
-    <a className={s.dl} href={api.rawUrl(file.path, true)} download={file.name.split("/").pop()} title={`Download ${file.name}`}>
+    <SaveLink className={s.dl} href={api.rawUrl(file.path, true)} filename={file.name.split("/").pop() ?? file.name} title={`${SAVE_VERB} ${file.name}`}>
       <Download size={12} strokeWidth={1.75} aria-hidden="true" />
       {label}
-    </a>
+    </SaveLink>
   );
 }
 

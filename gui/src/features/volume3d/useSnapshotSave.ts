@@ -8,6 +8,6 @@ export function useSnapshotSave(renderer: MutableRefObject<VolumeRenderer | null
   return useSaveAction(async () => {
     const r = renderer.current;
     if (!r) return;
-    downloadBlob(await r.snapshot(), `${fileStem(name)} 3D.png`);
+    await downloadBlob(await r.snapshot(), `${fileStem(name)} 3D.png`);
   });
 }
