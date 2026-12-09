@@ -3,8 +3,10 @@ import { curveStepAfter, line } from "d3-shape";
 import { useWidth } from "../hooks";
 import { neededN, type CurvePoint } from "./plan";
 import s from "./PlanCurve.module.css";
+import { GRID, frame } from "../chartMargins";
 
-const M = { top: 14, right: 44, bottom: 40, left: 44 };
+// room right of the curve for the target's label
+const M = frame(44, { right: 11 * GRID });
 
 /** The simulated chances as a step line through each size's point. */
 export const stepPath = (points: CurvePoint[], x: (n: number) => number, y: (p: number) => number) =>

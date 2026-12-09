@@ -174,7 +174,8 @@
   --c-5: var(--fig-c-5);
   --c-6: var(--fig-c-6);
   background: var(--fig-paper);
-  font-family: Helvetica, Arial, sans-serif;
+  /* --fig-font: the exported figure's typeface (tokens.css), this fallback until it is defined */
+  font-family: var(--fig-font, Helvetica, Arial, sans-serif);
 }
 .figure .tick,
 .figure .count,
