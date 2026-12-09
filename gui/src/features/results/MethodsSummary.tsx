@@ -2,12 +2,11 @@ import type { AnalysisId, Run, Table } from "@/api/types";
 import { tableTool } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
 import { EmptyState } from "@/components";
-import { fmtNumber } from "@/lib/format";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { ScatterChart, type ReferenceLine } from "./ScatterChart";
-import { agreementRows, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, scoreRows, type Agreement } from "./methodsModel";
+import { agreementRows, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, scoreRows, signed, type Agreement } from "./methodsModel";
 import { fileNamed } from "./summaryModel";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
@@ -23,9 +22,9 @@ const IntervalKey = ({ value }: { value: string }) => (
 /** The bias and limits of agreement of every row together, as lines across the Bland-Altman plot. */
 function limitLines(all: Agreement | undefined): ReferenceLine[] {
   if (!all || all.bias.value === null) return [];
-  const lines: ReferenceLine[] = [{ y: all.bias.value, label: `bias ${fmtNumber(all.bias.value)}` }];
-  if (all.lower.value !== null) lines.push({ y: all.lower.value, label: `−1.96 SD ${fmtNumber(all.lower.value)}`, dashed: true });
-  if (all.upper.value !== null) lines.push({ y: all.upper.value, label: `+1.96 SD ${fmtNumber(all.upper.value)}`, dashed: true });
+  const lines: ReferenceLine[] = [{ y: all.bias.value, label: `bias ${signed(all.bias.value)}` }];
+  if (all.lower.value !== null) lines.push({ y: all.lower.value, label: `−1.96 SD ${signed(all.lower.value)}`, dashed: true });
+  if (all.upper.value !== null) lines.push({ y: all.upper.value, label: `+1.96 SD ${signed(all.upper.value)}`, dashed: true });
   return lines;
 }
 

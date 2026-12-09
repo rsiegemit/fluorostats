@@ -12,7 +12,7 @@ const COLUMN_WORDS: Record<string, string> = {
   group: "Condition",
   stack: "Stack",
   file: "File",
-  role: "Role",
+  role: "Sample or extra field",
   label: "Label",
   metric: "Measure",
   window: "Window",
@@ -49,7 +49,16 @@ export function columnLabel(name: string, tool: AnalysisId | null): string {
   return info.format === "number" && info.unit ? `${info.label} (${info.unit})` : info.label;
 }
 
+/** The pickers' names for a table's columns: each column the dictionary knows, in words ("group" → "Condition"); any other keeps its own name. */
+export function pickerLabels(columns: readonly string[], tool: AnalysisId | null): Record<string, string> {
+  const known = (c: string) => Object.hasOwn(COLUMN_WORDS, c) || metricInfo(c, tool).help !== "";
+  return Object.fromEntries(columns.filter(known).map((c) => [c, columnLabel(c, tool)]));
+}
+
 const MINUS = "−";
+
+/** A stack's role in a run's tables, in words: a sample the tests count, or an extra field drawn beside them. */
+export const ROLE_WORDS: Record<string, string> = { primary: "Sample", aux: "Extra field" };
 
 /** A correction as the commands write it, in words: the en dash in Benjamini–Hochberg, "1 measure" not "1 metrics". */
 export const correctionText = (v: string) =>
@@ -62,6 +71,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
   if (column.name === "metric" && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
+  if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
   const text = formatCell(v, column);
   return column.type === "number" ? text.replace(/^-/, MINUS) : text;
 }
