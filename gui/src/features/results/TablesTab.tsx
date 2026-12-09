@@ -10,6 +10,7 @@ import { TableActions } from "@/features/commands/TableActions";
 import { commandTarget, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
 import { TableChart } from "./TableChart";
+import { ResultFigureButton } from "./ResultFigureButton";
 import { fileNamed, summarySpec } from "./summaryModel";
 import s from "./TablesTab.module.css";
 
@@ -128,6 +129,7 @@ function TableToolbar({ file, tool, perSample, data, columns, hidden, onHide, ch
         )}
       </div>
       {target && <TableActions path={target} />}
+      {data && <ResultFigureButton file={file} table={data} />}
       {data && (
         <Button variant="quiet" size="sm" icon={<ChartColumn size={14} strokeWidth={1.75} />} aria-pressed={charting} onClick={() => onChart(!charting)}>
           {charting ? "Hide chart" : "Chart this table"}

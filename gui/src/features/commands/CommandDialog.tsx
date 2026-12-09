@@ -16,6 +16,8 @@ export interface CommandDialogProps {
   onClose: () => void;
   /** Starting values the caller knows, e.g. the 3D view's camera. */
   given?: SettingValues;
+  /** The figure kind (or other variant) to start on; default the first. */
+  variant?: string;
   /** The open stack's channels, for a stack command's channel settings. */
   channels?: ChannelInfo[];
 }
@@ -54,9 +56,9 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
   return { values, change, reset: (vt: Variant | null) => setValues(start(vt)) };
 }
 
-function CommandForm({ cmd, table, input, onClose, given, channels }: CommandDialogProps & { cmd: Command; table: Table | null }) {
+function CommandForm({ cmd, table, input, onClose, given, channels, variant: startVariant }: CommandDialogProps & { cmd: Command; table: Table | null }) {
   const columns = table?.columns ?? [];
-  const [variantId, setVariantId] = useState<string | null>(cmd.variants[0]?.id ?? null);
+  const [variantId, setVariantId] = useState<string | null>(cmd.variants.find((v) => v.id === startVariant)?.id ?? cmd.variants[0]?.id ?? null);
   const variant = cmd.variants.find((v) => v.id === variantId) ?? null;
   const { values, change, reset } = useCommandValues(cmd, table, variant, given);
   const [output, setOutput] = useState(() => defaultOutput(cmd.id, input, variantId));
