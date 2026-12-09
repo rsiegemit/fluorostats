@@ -104,6 +104,13 @@
 .notice {
   padding: var(--space-3) var(--space-4) 0;
 }
+.chart {
+  flex-shrink: 0;
+  max-height: 62%;
+  overflow: auto;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line-seam);
+}
 .skeleton {
   display: grid;
   gap: var(--space-2);

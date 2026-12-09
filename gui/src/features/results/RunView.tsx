@@ -220,7 +220,7 @@ function Finished({ run, tool, command }: { run: Run; tool: AnalysisId | null; c
       />
       <div className={s.tabBody} role="tabpanel" aria-label={tab}>
         {tab === "summary" && (command ? <CommandSummary run={run} tool={command} /> : <SummaryTab run={run} tool={tool} onShowTables={() => setTab("tables")} />)}
-        {tab === "tables" && <TablesTab files={tables} />}
+        {tab === "tables" && <TablesTab files={tables} tool={tool} />}
         {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
         {tab === "record" && <RecordTab run={run} />}
       </div>
