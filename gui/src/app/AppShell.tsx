@@ -1,10 +1,10 @@
-import { NavLink, Outlet } from "react-router-dom";
-import { Search } from "lucide-react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import clsx from "clsx";
-import { Kbd } from "@/components";
+import { useFiles } from "@/api/hooks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
-import { CommandPalette, openCommandPalette } from "@/features/jobs/CommandPalette";
+import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { basename, dirname } from "@/lib/format";
+import { ShortcutsButton } from "./ShortcutsSheet";
 import { StatusBar } from "./StatusBar";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
@@ -23,56 +23,71 @@ export function projectOf(stackPath: string): string {
   return names.join(" / ");
 }
 
-function Project() {
+/** The document's name: the experiment folder (the open stack's grandparent), else the folder the library shows. */
+export function documentName(stackPath: string | null, folderPath: string | null): string {
+  if (stackPath) return projectOf(stackPath).split(" / ")[0] ?? "";
+  return folderPath ? basename(folderPath).replace(/^\/$/, "") : "";
+}
+
+/** "19 Nov 2026" for a file time in seconds. */
+export const fileDate = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** The date of the open stack's file, from its folder's listing. */
+function useStackDate(stackPath: string | null): string | null {
+  const { data } = useFiles(stackPath ? dirname(stackPath) : null);
+  const entry = data?.entries.find((e) => e.path === stackPath);
+  return entry ? fileDate(entry.modified) : null;
+}
+
+/** The left of the top bar: the mark, the document's name and its date. */
+function Document() {
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
-  // the open stack's experiment and condition, else the folder the library shows
-  const text = stack ? projectOf(stack) : folder ? projectOf(`${folder}/_`) : "";
-  if (!text) return <span />;
+  const date = useStackDate(stack);
+  const name = documentName(stack, folder);
   return (
-    <span className={s.project} title={stack ? dirname(stack) : (folder ?? "")}>
-      {text}
-    </span>
+    <div className={s.doc}>
+      <svg className={s.mark} width="20" height="20" viewBox="0 0 22 22" aria-hidden="true">
+        <circle cx="11" cy="11" r="9" fill="none" stroke="var(--ink)" strokeWidth="1.5" />
+        <circle cx="11" cy="11" r="3.4" fill="var(--found)" />
+      </svg>
+      <span className={s.docName} title={stack ? dirname(stack) : (folder ?? undefined)}>
+        {name || "FluoroStats"}
+      </span>
+      {name && date && (
+        <span className={s.docDate} title="The date of the open stack's file">
+          {date}
+        </span>
+      )}
+    </div>
   );
 }
 
-/** The frame every workspace sits in: top bar, the workspace, the status bar. */
+/** The frame every workspace sits in: the top bar, the workspace, and (in Explore, with a stack open) the status bar. */
 export function AppShell() {
+  const explore = useLocation().pathname === "/";
+  const stack = useApp((st) => st.stackPath);
+  const status = explore && !!stack;
   return (
-    <div className={s.shell}>
+    <div className={clsx(s.shell, status && s.withStatus)}>
       <header className={s.topbar}>
-        <a className={s.brand} href="/" aria-label="FluoroStats home">
-          <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
-            {/* brand chrome uses the accent tokens, never the reserved finding-magenta */}
-            <circle cx="13" cy="14" r="7.5" fill="var(--ok)" opacity=".92" />
-            <circle cx="20.5" cy="19.5" r="5.5" fill="none" stroke="var(--accent)" strokeWidth="2.2" />
-          </svg>
-          <span>FluoroStats</span>
-        </a>
-        <Project />
-        <nav className={s.workspaces} aria-label="Workspaces">
+        <Document />
+        <nav className={s.modes} aria-label="Workspaces">
           {WORKSPACES.map((w) => (
-            <NavLink key={w.to} to={w.to} end={w.end} className={({ isActive }) => clsx(s.ws, isActive && s.wsOn)}>
+            <NavLink key={w.to} to={w.to} end={w.end} className={({ isActive }) => clsx(s.mode, isActive && s.modeOn)}>
               {w.label}
             </NavLink>
           ))}
         </nav>
-        <button type="button" className={s.search} onClick={openCommandPalette}>
-          <Search size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>Open a stack, run an analysis…</span>
-          <span className={s.searchKeys}>
-            <Kbd>⌘</Kbd>
-            <Kbd>K</Kbd>
-          </span>
-        </button>
         <div className={s.right}>
           <JobsIndicator />
+          <ShortcutsButton />
         </div>
       </header>
       <main className={s.main}>
         <Outlet />
       </main>
-      <StatusBar />
+      {status && <StatusBar />}
       <CommandPalette />
     </div>
   );

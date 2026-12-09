@@ -163,6 +163,12 @@ export function newlyFinished(before: ReadonlyMap<string, JobStatus>, jobs: read
 /** The Results route for a job. */
 export const resultsHref = (jobId: string) => `/results?job=${encodeURIComponent(jobId)}`;
 
+/** The job whose results are on screen at this route (see resultsHref), or null. */
+export function viewedJob(pathname: string, search: string): string | null {
+  if (!pathname.startsWith("/results")) return null;
+  return new URLSearchParams(search).get("job");
+}
+
 /** What to try after a run stopped, in plain words. */
 export function failureAdvice(job: Pick<Job, "status" | "error">): string {
   if (job.status === "cancelled") {

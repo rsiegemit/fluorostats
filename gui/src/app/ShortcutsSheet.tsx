@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useState } from "react";
+import { Dialog, Keys, Tooltip } from "@/components";
+import { SHORTCUTS, SHORTCUT_GROUPS, type Shortcut } from "@/lib/shortcuts";
+import s from "./ShortcutsSheet.module.css";
+
+const typing = (el: Element | null) =>
+  !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
+
+/** "?" opens the sheet from anywhere but a text field. */
+export function useShortcutsKey(open: () => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(document.activeElement)) return;
+      e.preventDefault();
+      open();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+}
+
+/** One shortcut: what it does, then its keys (and the other key that does the same). */
+function Row({ shortcut }: { shortcut: Shortcut }) {
+  return (
+    <li className={s.row}>
+      <span className={s.label}>{shortcut.label}</span>
+      <span className={s.keys}>
+        {shortcut.sequence ? (
+          shortcut.keys.map((k, i) => (
+            <span key={k} className={s.keys}>
+              {i > 0 && <span className={s.then}>then</span>}
+              <Keys keys={[k]} />
+            </span>
+          ))
+        ) : (
+          <Keys keys={shortcut.keys} />
+        )}
+        {shortcut.alt && (
+          <>
+            <span className={s.then}>or</span>
+            <Keys keys={shortcut.alt} />
+          </>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** The keyboard shortcuts, listed from the one registry tooltips also read. */
+export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog title="Keyboard" onClose={onClose} wide>
+      <div className={s.groups}>
+        {SHORTCUT_GROUPS.map((g, i) => (
+          <section key={g.title} aria-labelledby={`keys-group-${i}`}>
+            <h3 id={`keys-group-${i}`} className={s.group}>
+              {g.title}
+            </h3>
+            <ul className={s.list}>
+              {g.items.map((id) => (
+                <Row key={id} shortcut={SHORTCUTS[id]} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
+
+/** The top bar's "?" and the sheet it opens. */
+export function ShortcutsButton() {
+  const [open, setOpen] = useState(false);
+  const show = useCallback(() => setOpen(true), []);
+  useShortcutsKey(show);
+  return (
+    <>
+      <Tooltip content="Keyboard shortcuts" shortcut="shortcuts">
+        <button type="button" className={s.help} aria-label="Keyboard shortcuts" aria-keyshortcuts="?" onClick={show}>
+          ?
+        </button>
+      </Tooltip>
+      {open && <ShortcutsSheet onClose={() => setOpen(false)} />}
+    </>
+  );
+}

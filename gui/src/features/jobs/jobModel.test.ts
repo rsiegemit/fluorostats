@@ -18,6 +18,7 @@ import {
   reduceStream,
   resultsHref,
   sortJobs,
+  viewedJob,
   upsertJob,
 } from "./jobModel";
 
@@ -139,6 +140,9 @@ describe("job lists", () => {
 
   it("links to a job's results", () => {
     expect(resultsHref("2026 a")).toBe("/results?job=2026%20a");
+    expect(viewedJob("/results", "?job=2026%20a")).toBe("2026 a");
+    expect(viewedJob("/results", "")).toBeNull();
+    expect(viewedJob("/experiment", "?job=x")).toBeNull();
   });
 });
 

@@ -29,7 +29,7 @@ export function LivePanel({ job }: { job: Job }) {
         <p className={s.hint}>
           {current.status === "queued"
             ? "Another analysis is running; this one starts when it ends."
-            : "You can keep working elsewhere in FluoroStats; the Jobs button in the top bar shows progress, and you will be told when it ends."}
+            : "You can keep working elsewhere: the top bar shows how long is left, and you will be told when it ends."}
         </p>
       </div>
       <LogView text={stream.log} live={!stream.ended} />

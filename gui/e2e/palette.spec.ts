@@ -9,7 +9,7 @@ const search = (page: Page) => palette(page).getByRole("combobox");
 test.beforeEach(async ({ page }) => {
   await login(page);
   // The shortcut listener is live once the shell has rendered.
-  await expect(page.getByRole("button", { name: /Open a stack, run an analysis/ })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: "Keyboard shortcuts" })).toBeVisible();
 });
 
 for (const shortcut of ["Meta+k", "Control+k"]) {
@@ -33,14 +33,14 @@ for (const shortcut of ["Meta+k", "Control+k"]) {
   });
 }
 
-test("Esc closes it without going anywhere, and the top-bar button opens it too", async ({ page }) => {
+test("Esc closes it without going anywhere, and it opens again fresh", async ({ page }) => {
   await page.keyboard.press("Control+k");
   await expect(palette(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(palette(page)).toBeHidden();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.getByRole("button", { name: /Open a stack, run an analysis/ }).click();
+  await page.keyboard.press("Meta+k");
   await expect(palette(page)).toBeVisible();
   await expect(search(page)).toHaveValue("");
   await page.keyboard.press("Escape");

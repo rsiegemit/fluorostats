@@ -4,14 +4,9 @@ import { step } from "./paletteModel";
 import { PaletteFooter } from "./PaletteFooter";
 import { optionId, PaletteResults } from "./PaletteResults";
 import { PaletteSearch } from "./PaletteSearch";
-import { OPEN_EVENT, usePaletteShortcuts } from "./usePaletteShortcuts";
+import { usePaletteShortcuts } from "./usePaletteShortcuts";
 import { usePaletteResults } from "./usePaletteResults";
 import s from "./CommandPalette.module.css";
-
-/** Open the command palette from anywhere (the top bar's search button). */
-export function openCommandPalette() {
-  window.dispatchEvent(new CustomEvent(OPEN_EVENT));
-}
 
 /** The palette's keys: arrows move, Enter runs the highlighted command, Esc closes
     (here rather than through the dialog's cancel, which WebKit on Linux does not
