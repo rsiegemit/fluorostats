@@ -3,7 +3,7 @@ import { Check, Copy, Download } from "lucide-react";
 import { api } from "@/api/client";
 import { useAnalyses } from "@/api/hooks";
 import type { Run } from "@/api/types";
-import { Badge, Button, EmptyState } from "@/components";
+import { Badge, Button, Disclosure, EmptyState } from "@/components";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { methodsParagraph } from "@/lib/analyses";
@@ -177,10 +177,15 @@ function InputsSection({ inputs }: { inputs: RecordView["inputs"] }) {
         Files read
       </h2>
       {inputs.map((group) => (
-        <details key={group.label} className={s.files} open={group.paths.length <= 12}>
-          <summary>
-            {group.label} <span className={s.muted}>{group.paths.length}</span>
-          </summary>
+        <Disclosure
+          key={group.label}
+          defaultOpen={group.paths.length <= 12}
+          summary={
+            <>
+              {group.label} <span className={s.muted}>{group.paths.length}</span>
+            </>
+          }
+        >
           <ul>
             {group.paths.map((p) => (
               <li key={p}>
@@ -188,7 +193,7 @@ function InputsSection({ inputs }: { inputs: RecordView["inputs"] }) {
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       ))}
     </section>
   );

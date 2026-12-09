@@ -33,7 +33,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty }: StartPanel
           Start empty
         </Button>
         {experimentFolder && (
-          <Button variant="ghost" onClick={() => onFill(experimentFolder)}>
+          <Button variant="quiet" onClick={() => onFill(experimentFolder)}>
             Fill from {basename(experimentFolder)}
           </Button>
         )}

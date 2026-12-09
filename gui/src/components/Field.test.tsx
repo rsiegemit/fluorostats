@@ -1,0 +1,81 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Param } from "@/api/types";
+import { Field } from "./Field";
+import { Select } from "./Form";
+import { HINT_DELAY_MS } from "./Tooltip";
+import { IconButton } from "./Button";
+import { moreText } from "./SettingsForm";
+import { Slider } from "./Slider";
+
+const HELP = "Only structures brighter than their surroundings by this factor are counted.";
+
+function Row() {
+  return (
+    <Field label="Background from" help={HELP} htmlFor="bg">
+      <Select id="bg" defaultValue="a">
+        <option value="a">control 1.5.oib</option>
+      </Select>
+    </Field>
+  );
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe("a setting's help", () => {
+  it("is not a line under the control, but the control's accessible description", () => {
+    render(<Row />);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Background from" })).toHaveAccessibleDescription(HELP);
+  });
+
+  it("shows as a tooltip when the control takes keyboard focus, and Escape hides it", async () => {
+    const user = userEvent.setup();
+    render(<Row />);
+    await user.tab();
+    expect(screen.getByRole("combobox", { name: "Background from" })).toHaveFocus();
+    expect(screen.getByRole("tooltip")).toHaveTextContent(HELP);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("shows after a rest when the pointer is on the label, and goes when it leaves", () => {
+    vi.useFakeTimers();
+    render(<Row />);
+    const label = screen.getByText("Background from");
+    fireEvent.pointerEnter(label.parentElement!);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    act(() => vi.advanceTimersByTime(HINT_DELAY_MS));
+    expect(screen.getByRole("tooltip")).toHaveTextContent(HELP);
+    fireEvent.pointerLeave(label.parentElement!);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("describes a slider's track and its value box, and adds what the ends mean", () => {
+    render(<Slider label="Brighter than surroundings by" heading="Brighter than surroundings by" help={HELP} ends={["fainter", "brighter"]} value={1.5} min={1} max={3} step={0.1} onChange={() => {}} />);
+    const description = `${HELP} Lower is fainter; higher is brighter.`;
+    expect(screen.getByRole("slider", { name: "Brighter than surroundings by" })).toHaveAccessibleDescription(description);
+    expect(screen.getByRole("textbox", { name: "Brighter than surroundings by value" })).toHaveAccessibleDescription(description);
+  });
+});
+
+describe("an icon button", () => {
+  it("is named by its label and shows it with its shortcut's keys on keyboard focus", async () => {
+    const user = userEvent.setup();
+    render(<IconButton label="Fit to window" shortcut="fit" icon={<svg />} />);
+    const button = screen.getByRole("button", { name: "Fit to window" });
+    expect(button).toHaveAttribute("aria-keyshortcuts", "F");
+    await user.tab();
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Fit to windowF");
+  });
+});
+
+describe("the folded settings' line", () => {
+  const p = (name: string, def: unknown) => ({ name, default: def }) as Param;
+  it("says how many there are and how many changed", () => {
+    expect(moreText([p("a", 1), p("b", 2)], { a: 1, b: 2 })).toBe("2 more settings, all at their defaults");
+    expect(moreText([p("a", 1), p("b", 2)], { a: 3, b: 2 })).toBe("2 more settings, 1 changed");
+    expect(moreText([p("a", [1, 2])], { a: [1, 2] })).toBe("1 more setting, at its default");
+  });
+});

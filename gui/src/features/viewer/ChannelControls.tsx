@@ -50,7 +50,7 @@ function ContrastActions({ counts, display, set }: { counts: number[] | undefine
     <div className={s.contrastActions}>
       <Button
         size="sm"
-        variant="ghost"
+        variant="quiet"
         icon={<WandSparkles size={14} strokeWidth={1.75} />}
         disabled={!counts}
         title="Stretch to the 0.1–99.9 % range of this channel"
@@ -64,7 +64,7 @@ function ContrastActions({ counts, display, set }: { counts: number[] | undefine
       </Button>
       <Button
         size="sm"
-        variant="ghost"
+        variant="quiet"
         icon={<RotateCcw size={14} strokeWidth={1.75} />}
         disabled={display.min === 0 && display.max === 255 && display.gamma === 1}
         title="Back to the full range and gamma 1"

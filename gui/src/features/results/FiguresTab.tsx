@@ -15,7 +15,7 @@ export function FiguresTab({ files, names }: { files: RunFile[]; names?: Readonl
 
   if (groups.length === 0) {
     return (
-      <EmptyState icon={<ImageOff size={28} strokeWidth={1.5} />} title="No figures">
+      <EmptyState title="No figures">
         This run wrote no images. Some analyses only draw figures when “Figures” is switched on in their settings.
       </EmptyState>
     );

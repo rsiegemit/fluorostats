@@ -48,10 +48,10 @@ function SheetHeader({ ex, refill, onToggleRefill, saveOpen, onToggleSave }: She
       </div>
       {ex.showSheet && (
         <div className={s.headActions}>
-          <Button size="sm" variant="ghost" icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => ex.dispatch({ type: "addCondition" })}>
+          <Button size="sm" variant="quiet" icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => ex.dispatch({ type: "addCondition" })}>
             Add condition
           </Button>
-          <Button size="sm" variant="ghost" icon={<FolderInputIcon size={14} strokeWidth={1.75} />} onClick={onToggleRefill} aria-expanded={refill}>
+          <Button size="sm" variant="quiet" icon={<FolderInputIcon size={14} strokeWidth={1.75} />} onClick={onToggleRefill} aria-expanded={refill}>
             Fill from a folder
           </Button>
           <Button size="sm" icon={<Save size={14} strokeWidth={1.75} />} disabled={!ex.counts.conditions} onClick={onToggleSave} aria-expanded={saveOpen}>

@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { CircleAlert, FileStack, Microscope } from "lucide-react";
-import { EmptyState, Kbd } from "@/components";
+import { EmptyState, RecentList } from "@/components";
 import { useMeta } from "@/api/hooks";
 import type { Axis, StackMeta } from "@/api/types";
 import { useApp, type ViewMode } from "@/app/store";
@@ -32,15 +31,15 @@ export function Viewer() {
   useReadSpeed(meta.isPending && !!path, meta.isSuccess, useListedSize(path ?? ""));
   if (!path)
     return (
-      <EmptyState icon={<Microscope size={22} strokeWidth={1.75} />} title="No stack open" action={<RecentStacks />}>
-        Open a stack from the library on the left to see it here. Step through depth with the slider on the right edge or{" "}
-        <Kbd>↑</Kbd> <Kbd>↓</Kbd>, zoom with the scroll wheel, and drag to move around.
-      </EmptyState>
+      <div className={s.empty}>
+        <EmptyState title="No stack open">Open one from the library on the left.</EmptyState>
+        <RecentStacks />
+      </div>
     );
   if (meta.isPending) return <StackLoading path={path} />;
   if (meta.isError)
     return (
-      <EmptyState icon={<CircleAlert size={22} strokeWidth={1.75} />} title={`${basename(path)} could not be opened`}>
+      <EmptyState title={`${basename(path)} could not be opened`}>
         {meta.error.message}. Check that the file is a supported microscope format and has finished copying, then open it again.
       </EmptyState>
     );
@@ -53,25 +52,8 @@ const RECENT_SHOWN = 5;
 function RecentStacks() {
   const openStack = useApp((st) => st.openStack);
   const [recent] = useState(() => readRecent(safeLocalStorage()).slice(0, RECENT_SHOWN));
-  if (recent.length === 0) return null;
-  return (
-    <nav className={s.recent} aria-labelledby="recent-stacks">
-      <h4 id="recent-stacks" className={s.recentTitle}>
-        Recent stacks
-      </h4>
-      <ul className={s.recentList}>
-        {recent.map((p) => (
-          <li key={p}>
-            <button type="button" className={s.recentItem} title={p} onClick={() => openStack(p)}>
-              <FileStack size={14} strokeWidth={1.75} aria-hidden="true" className={s.recentIcon} />
-              <span className={s.recentName}>{basename(p)}</span>
-              <span className={s.recentDir}>{basename(dirname(p))}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
+  const items = recent.map((p) => ({ key: p, name: basename(p), detail: basename(dirname(p)), title: p, onOpen: () => openStack(p) }));
+  return <RecentList title="Recent stacks" items={items} />;
 }
 
 /** A quiet key for the overlay: the found ink and what it marks. Shown in 3D and on single planes. */

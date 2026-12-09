@@ -214,7 +214,7 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCa
             {ticked.length ? `Add ${ticked.length} ${ticked.length === 1 ? "stack" : "stacks"}` : "Choose stacks"}
           </Button>
           {volumes.length > 1 && (
-            <Button variant="ghost" size="sm" onClick={() => setTicked(ticked.length === volumes.length ? [] : volumes)}>
+            <Button variant="quiet" size="sm" onClick={() => setTicked(ticked.length === volumes.length ? [] : volumes)}>
               {ticked.length === volumes.length ? "Clear" : `Choose all ${volumes.length}`}
             </Button>
           )}
@@ -222,7 +222,7 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCa
       )}
       {mode.kind === "stack" && <span className={s.hint}>Click a stack to choose it.</span>}
       {mode.kind === "run" && <span className={s.hint}>Click a results folder to open it.</span>}
-      <Button variant="ghost" size="sm" onClick={onCancel}>
+      <Button variant="quiet" size="sm" onClick={onCancel}>
         Cancel
       </Button>
     </div>

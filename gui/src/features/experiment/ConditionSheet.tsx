@@ -37,7 +37,7 @@ export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestK
         </div>
       ))}
       <div className={s.addCondition}>
-        <Button variant="ghost" icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => dispatch({ type: "addCondition" })}>
+        <Button variant="quiet" icon={<Plus size={14} strokeWidth={1.75} />} onClick={() => dispatch({ type: "addCondition" })}>
           Add condition
         </Button>
       </div>

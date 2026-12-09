@@ -113,7 +113,7 @@ function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; ru
         <h1 className={s.title}>{title}</h1>
         {job && <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>}
         {job && isActive(job.status) && (
-          <Button variant="danger" size="sm" loading={cancelling} onClick={() => void cancel()} className={s.cancel}>
+          <Button variant="secondary" size="sm" loading={cancelling} onClick={() => void cancel()} className={s.cancel}>
             Cancel run
           </Button>
         )}

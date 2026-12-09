@@ -1,0 +1,71 @@
+import clsx from "clsx";
+import { createContext, useContext, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useTooltip } from "./Tooltip";
+import s from "./Form.module.css";
+
+/** The id of the help sentence for the control inside a Field, for its aria-describedby. */
+const DescribedBy = createContext<string | undefined>(undefined);
+
+/** The control's aria-describedby: its Field's help, when it has one. */
+export const useFieldDescription = () => useContext(DescribedBy);
+
+type HoverProps = { onPointerEnter: () => void; onPointerLeave: () => void };
+
+interface HintProps {
+  /** One sentence on what the setting does. Never shown under the row. */
+  help?: ReactNode;
+  /** The label the tooltip sits above. */
+  anchor: RefObject<HTMLElement>;
+  /** The row; spread the hover props on its label. */
+  children: (label: HoverProps) => ReactNode;
+}
+
+/**
+ * A setting's help, kept out of the layout: shown in a tooltip when the pointer rests on
+ * the label or the control takes keyboard focus, and always read out as the control's
+ * description by screen readers.
+ */
+export function Hint({ help, anchor, children }: HintProps) {
+  const descId = useId();
+  const t = useTooltip(anchor, help, "top");
+  if (!help) return <>{children({ onPointerEnter: () => {}, onPointerLeave: () => {} })}</>;
+  return (
+    <DescribedBy.Provider value={descId}>
+      <div className={s.hintScope} onFocus={(e) => t.focus(e.target)} onBlur={t.hide} onPointerDown={t.hide}>
+        {children({ onPointerEnter: t.hover, onPointerLeave: t.hide })}
+        <span id={descId} className="visually-hidden">
+          {help}
+        </span>
+        {t.node}
+      </div>
+    </DescribedBy.Provider>
+  );
+}
+
+interface FieldProps {
+  label: string;
+  help?: ReactNode;
+  htmlFor?: string;
+  children: ReactNode;
+  /** A row: label on the left, the control on the right. Otherwise the control sits under its label. */
+  inline?: boolean;
+}
+
+/** A labelled setting. Its help is a hint on the label, not a line under the control. */
+export function Field({ label, help, htmlFor, children, inline = true }: FieldProps) {
+  const labelRef = useRef<HTMLDivElement>(null);
+  return (
+    <Hint help={help} anchor={labelRef}>
+      {(hover) => (
+        <div className={clsx(s.field, inline && s.inline)}>
+          <div ref={labelRef} className={s.labelBox} {...hover}>
+            <label className={s.label} htmlFor={htmlFor}>
+              {label}
+            </label>
+          </div>
+          <div className={s.control}>{children}</div>
+        </div>
+      )}
+    </Hint>
+  );
+}

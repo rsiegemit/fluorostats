@@ -53,7 +53,7 @@ export function RunsRail({ jobs, loading, failed, folders, selectedJob, selected
         )}
         {!browsing && (
           <div className={s.openRow}>
-            <Button variant="ghost" size="sm" icon={<FolderSearch size={14} strokeWidth={1.75} />} onClick={() => onBrowse(true)}>
+            <Button variant="quiet" size="sm" icon={<FolderSearch size={14} strokeWidth={1.75} />} onClick={() => onBrowse(true)}>
               Open a results folder…
             </Button>
           </div>

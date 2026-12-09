@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate, type NavigateFunction } from "react-router-dom";
-import { Calculator, ChartColumn, CornerLeftUp, FlaskConical, FolderOpen, HardDrive, Search, X } from "lucide-react";
+import { Calculator, ChartColumn, CornerLeftUp, FlaskConical, HardDrive, Search, X } from "lucide-react";
 import { useFormats } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { EmptyState, IconButton, Notice, Select, Skeleton } from "@/components";
@@ -182,7 +182,7 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, actions }: Libr
             No file or folder here contains “{filter}”.
           </EmptyState>
         ) : (
-          <EmptyState icon={<FolderOpen size={20} strokeWidth={1.5} />} title="No stacks in this folder">
+          <EmptyState title="No stacks in this folder">
             FluoroStats opens {formatsText(formats)}
           </EmptyState>
         )

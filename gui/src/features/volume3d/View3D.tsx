@@ -79,7 +79,7 @@ function VolumeNotices({ error, onRetry, lost, onRestart, saveError }: NoticesPr
       {error && (
         <Notice tone="error" title="The volume could not be loaded">
           {error.message}{" "}
-          <Button size="sm" variant="ghost" onClick={onRetry}>
+          <Button size="sm" variant="quiet" onClick={onRetry}>
             Try again
           </Button>
         </Notice>
@@ -87,7 +87,7 @@ function VolumeNotices({ error, onRetry, lost, onRestart, saveError }: NoticesPr
       {lost && (
         <Notice tone="warn" title="The graphics card reset the 3D view">
           This can happen when another program needs the graphics card.{" "}
-          <Button size="sm" variant="ghost" onClick={onRestart}>
+          <Button size="sm" variant="quiet" onClick={onRestart}>
             Restart 3D view
           </Button>
         </Notice>

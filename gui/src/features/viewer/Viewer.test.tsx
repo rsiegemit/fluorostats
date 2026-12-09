@@ -14,7 +14,7 @@ describe("with no stack open", () => {
   it("the viewer teaches how to open one", () => {
     wrap(<Viewer />);
     expect(screen.getByText("No stack open")).toBeInTheDocument();
-    expect(screen.getByText(/Open a stack from the library on the left/)).toBeInTheDocument();
+    expect(screen.getByText(/Open one from the library on the left/)).toBeInTheDocument();
   });
 
   it("the viewer offers the recent stacks as quick links", () => {

@@ -1,0 +1,66 @@
+// Every keyboard shortcut the app answers to, named once. The shortcuts sheet ("?")
+// lists them and tooltips show their keys from here; the key handlers themselves live
+// with the views they drive (useViewerKeys, useViewShortcuts, usePaletteShortcuts).
+
+/** A key as written on a key cap; "mod" is ⌘ on a Mac and Ctrl elsewhere. */
+export type Key = string;
+
+export interface Shortcut {
+  /** What it does, as a short verb phrase. */
+  label: string;
+  /** Pressed together, in order. */
+  keys: Key[];
+  /** Pressed one after the other (e.g. G then E), instead of together. */
+  sequence?: boolean;
+  /** Another key that does the same. */
+  alt?: Key[];
+}
+
+export interface ShortcutGroup {
+  title: string;
+  items: ShortcutId[];
+}
+
+export const SHORTCUTS = {
+  palette: { label: "Open a stack, run an analysis", keys: ["mod", "K"] },
+  shortcuts: { label: "Show these shortcuts", keys: ["?"] },
+  goExplore: { label: "Go to Explore", keys: ["G", "E"], sequence: true },
+  goExperiment: { label: "Go to Experiment", keys: ["G", "X"], sequence: true },
+  goResults: { label: "Go to Results", keys: ["G", "R"], sequence: true },
+  deeper: { label: "One plane deeper", keys: ["↓"], alt: ["."] },
+  shallower: { label: "One plane back", keys: ["↑"], alt: [","] },
+  tenPlanes: { label: "Ten planes at a time", keys: ["Shift", "↑"], alt: ["Shift", "↓"] },
+  firstLast: { label: "First or last plane", keys: ["Home"], alt: ["End"] },
+  zoomIn: { label: "Zoom in", keys: ["+"] },
+  zoomOut: { label: "Zoom out", keys: ["−"] },
+  fit: { label: "Fit to window", keys: ["F"] },
+  pan: { label: "Pan: hold and drag", keys: ["Space"] },
+  view3dReset: { label: "Reset the 3D view", keys: ["R"] },
+  view3dTop: { label: "Look from the top", keys: ["1"] },
+  view3dSide: { label: "Look from the side", keys: ["2"] },
+  view3dOblique: { label: "Look at an angle", keys: ["3"] },
+} satisfies Record<string, Shortcut>;
+
+export type ShortcutId = keyof typeof SHORTCUTS;
+
+/** The sheet's groups, in the order it shows them. */
+export const SHORTCUT_GROUPS: ShortcutGroup[] = [
+  { title: "Anywhere", items: ["palette", "shortcuts", "goExplore", "goExperiment", "goResults"] },
+  { title: "Viewing a stack", items: ["deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
+  { title: "3D view", items: ["view3dReset", "view3dTop", "view3dSide", "view3dOblique"] },
+];
+
+/** Whether this is a Mac, where "mod" is ⌘. */
+export function isMac(platform: string = typeof navigator === "undefined" ? "" : navigator.platform): boolean {
+  return /mac|iphone|ipad/i.test(platform);
+}
+
+/** A key as its cap reads on this platform. */
+export const capOf = (key: Key, mac: boolean = isMac()) => (key === "mod" ? (mac ? "⌘" : "Ctrl") : key);
+
+/** The shortcut as words for aria-keyshortcuts ("Meta+K", "G E"). */
+export function ariaKeys(id: ShortcutId, mac: boolean = isMac()): string {
+  const s: Shortcut = SHORTCUTS[id];
+  const name = (k: Key) => (k === "mod" ? (mac ? "Meta" : "Control") : k === "↑" ? "ArrowUp" : k === "↓" ? "ArrowDown" : k === "−" ? "-" : k);
+  return s.sequence ? s.keys.map(name).join(" ") : s.keys.map(name).join("+");
+}

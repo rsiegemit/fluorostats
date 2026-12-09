@@ -19,10 +19,10 @@ export function ChartActions({ title }: { title: string }) {
   };
   return (
     <span className={s.actions}>
-      <Button variant="ghost" size="sm" icon={<Download size={13} strokeWidth={1.75} />} aria-label={`Save ${title} as SVG`} onClick={(e) => run(e, (svg) => saveSvg(svg, title))}>
+      <Button variant="quiet" size="sm" icon={<Download size={13} strokeWidth={1.75} />} aria-label={`Save ${title} as SVG`} onClick={(e) => run(e, (svg) => saveSvg(svg, title))}>
         SVG
       </Button>
-      <Button variant="ghost" size="sm" icon={<Download size={13} strokeWidth={1.75} />} aria-label={`Save ${title} as PNG`} onClick={(e) => run(e, (svg) => savePng(svg, title))}>
+      <Button variant="quiet" size="sm" icon={<Download size={13} strokeWidth={1.75} />} aria-label={`Save ${title} as PNG`} onClick={(e) => run(e, (svg) => savePng(svg, title))}>
         PNG
       </Button>
       {error && (
@@ -67,7 +67,7 @@ export function ChartFrame({ title, help, controls, legend, data, children }: Ch
         <span className={s.actions}>
           {data && (
             <Button
-              variant="ghost"
+              variant="quiet"
               size="sm"
               icon={<Table2 size={13} strokeWidth={1.75} />}
               aria-expanded={open}

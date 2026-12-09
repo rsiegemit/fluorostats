@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import type { AnalysisId, DepthOut, PreviewOut, StackMeta } from "@/api/types";
+import { Disclosure } from "@/components";
 import { fmtNumber } from "@/lib/format";
 import { DepthChart } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
@@ -109,8 +110,7 @@ function DepthResults({ out }: { out: DepthOut }) {
         <h4 className={s.subhead}>Gel surface</h4>
         {surface ? <StatList rows={surface} label="Gel surface" /> : <p className={s.note}>Depth is measured from the first slice of the stack.</p>}
       </div>
-      <details className={s.details}>
-        <summary>Profile values ({out.profile.depth_um.length} slices)</summary>
+      <Disclosure summary={`Profile values (${out.profile.depth_um.length} slices)`}>
         <div className={s.tableScroll}>
           <table className={s.table}>
             <thead>
@@ -133,7 +133,7 @@ function DepthResults({ out }: { out: DepthOut }) {
             </tbody>
           </table>
         </div>
-      </details>
+      </Disclosure>
     </>
   );
 }

@@ -25,7 +25,7 @@ export function SaveForm({ save, onChange, onSave }: SaveFormProps) {
       <Button type="submit" size="sm" variant="primary" loading={save.busy} disabled={!save.path.trim().toLowerCase().endsWith(".json")}>
         Save
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => onChange({ open: false })}>
+      <Button size="sm" variant="quiet" onClick={() => onChange({ open: false })}>
         Cancel
       </Button>
       <p className={s.saveMsg} role="status">

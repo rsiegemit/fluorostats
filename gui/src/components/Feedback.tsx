@@ -1,42 +1,84 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
-import { AlertTriangle, CircleAlert, Info } from "lucide-react";
 import s from "./Feedback.module.css";
 
 export type Tone = "neutral" | "accent" | "ok" | "warn" | "error" | "found";
 
-/** A small status label (job state, role, flag). */
+/** A state in words with a small coloured mark before it (job state, a stack's state).
+    Colour is never the only carrier: the words say it. */
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return <span className={clsx(s.badge, s[tone], className)}>{children}</span>;
+  return (
+    <span className={clsx(s.badge, className)}>
+      {tone !== "neutral" && <span className={clsx(s.mark, s[tone])} aria-hidden="true" />}
+      {children}
+    </span>
+  );
 }
 
-/** An inline message with a reason and, ideally, what to do about it. */
-export function Notice({ tone = "warn", title, children }: { tone?: "warn" | "error" | "info"; title?: string; children: ReactNode }) {
-  const Icon = tone === "error" ? CircleAlert : tone === "warn" ? AlertTriangle : Info;
+interface TagProps {
+  children: ReactNode;
+  /** Set: the tag applies. Unset: a ghost showing what a click would do. */
+  on?: boolean;
+  onClick?: () => void;
+  className?: string;
+}
+
+/** The product's one tag ("Extra field" on a stack). Rare by rule: never for a role a sentence already states. */
+export function Tag({ children, on = true, onClick, className }: TagProps) {
+  const cls = clsx(s.tag, !on && s.ghost, className);
+  if (!onClick) return <span className={cls}>{children}</span>;
   return (
-    <div className={clsx(s.notice, s[`n_${tone}`])} role={tone === "error" ? "alert" : "status"}>
-      <Icon size={15} strokeWidth={1.75} className={s.noticeIcon} aria-hidden="true" />
-      <div>
-        {title && <strong className={s.noticeTitle}>{title}</strong>}
-        <div className={s.noticeBody}>{children}</div>
+    <button type="button" className={cls} aria-pressed={on} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+/** The small warning triangle that leads a problem sentence. */
+function WarnMark() {
+  return (
+    <svg className={s.warnMark} width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <path d="M7 1.2 13.2 12.4H.8Z" fill="currentColor" />
+      <path d="M7 5.2v3.4" stroke="var(--bg)" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="7" cy="10.4" r=".85" fill="var(--bg)" />
+    </svg>
+  );
+}
+
+/** A dot for an error or a note. */
+function DotMark({ tone }: { tone: "error" | "info" }) {
+  return <span className={clsx(s.dotMark, tone === "error" ? s.error : s.info)} aria-hidden="true" />;
+}
+
+interface NoticeProps {
+  tone?: "warn" | "error" | "info";
+  /** The sentence's lead, in the body colour's stronger weight. */
+  title?: string;
+  children: ReactNode;
+}
+
+/** A problem said in place: a small mark, then what happens and what to do, in body colour. No box, no banner. */
+export function Notice({ tone = "warn", title, children }: NoticeProps) {
+  return (
+    <div className={s.notice} role={tone === "error" ? "alert" : "status"}>
+      {tone === "warn" ? <WarnMark /> : <DotMark tone={tone} />}
+      <div className={s.noticeBody}>
+        {title && <strong className={s.noticeTitle}>{title}</strong>} {children}
       </div>
     </div>
   );
 }
 
-/** What to show where content will be: says what goes here and how to get it. */
-export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
+/** Where content will be: one line saying what goes here, and the action that fills it. */
+export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  const stop = /[.?!]$/.test(title) ? "" : ".";
   return (
     <div className={s.empty}>
-      {icon && <div className={s.emptyIcon}>{icon}</div>}
-      <h3 className={s.emptyTitle}>{title}</h3>
-      {children && <p className={s.emptyBody}>{children}</p>}
-      {action && <div className={s.emptyAction}>{action}</div>}
+      <p className={s.emptyLine}>
+        <span className={s.emptyTitle}>{title}</span>
+        {children ? stop : ""} {children}
+      </p>
+      {action}
     </div>
   );
-}
-
-/** A keyboard key, for shortcut hints. */
-export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className={s.kbd}>{children}</kbd>;
 }

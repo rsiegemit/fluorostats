@@ -2,18 +2,18 @@
   width: min(560px, calc(100vw - 32px));
   max-width: none;
   max-height: none;
-  margin: 8vh auto 0;
+  margin: 10vh auto 0;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text-1);
+  color: var(--ink);
   overflow: visible;
 }
 .wide {
-  width: min(820px, calc(100vw - 32px));
+  width: min(720px, calc(100vw - 32px));
 }
 .dialog::backdrop {
-  background: rgb(6 8 10 / 0.5);
+  background: var(--scrim);
 }
 .dialog:focus-visible {
   box-shadow: none;
@@ -21,11 +21,11 @@
 .panel {
   display: flex;
   flex-direction: column;
-  max-height: 84vh;
-  border: 1px solid var(--line-border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-float), var(--highlight);
+  max-height: 80vh;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--e3);
   overflow: hidden;
 }
 .head {
@@ -33,17 +33,19 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--line-seam);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line-soft);
 }
 .title {
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
+  padding-top: 2px;
 }
 .subtitle {
   margin-top: 2px;
-  color: var(--text-2);
-  font-size: var(--text-sm);
+  color: var(--ink-2);
+  font-size: var(--text-md);
 }
 .body {
   display: grid;
@@ -57,5 +59,50 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--line-seam);
+  border-top: 1px solid var(--line-soft);
+}
+
+/* A sheet: full height at the right edge, under the top bar */
+.sheet {
+  position: fixed;
+  inset: var(--topbar-h) 0 0 auto;
+  width: min(var(--sheet-w, 720px), 100vw);
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--e3);
+  animation: slide-in var(--dur) var(--ease-out);
+}
+.sheet::backdrop {
+  background: var(--scrim);
+}
+.sheet:focus-visible {
+  box-shadow: var(--e3);
+}
+.sheet .panel {
+  height: 100%;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.sheet .body {
+  flex: 1;
+  align-content: start;
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
 }

@@ -2,6 +2,7 @@ import { Box, ImageDown, Images, Layers, Maximize, ScanEye, ZoomIn, ZoomOut } fr
 import { IconButton, Segmented } from "@/components";
 import type { Axis } from "@/api/types";
 import type { ViewMode } from "@/app/store";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import s from "./Viewer.module.css";
 
 const ICON = { size: 16, strokeWidth: 1.75 } as const;
@@ -93,13 +94,13 @@ function ZoomTools(p: Pick<Props, "zoomPct" | "onZoom" | "onFit">) {
     <>
       {/* Dropped on a narrow canvas; the wheel and − / + keys still zoom. */}
       <span className={s.zoomGroup}>
-        <IconButton size="sm" label="Zoom out (−)" icon={<ZoomOut {...ICON} />} onClick={() => p.onZoom(1 / 1.25)} />
+        <IconButton size="sm" label={SHORTCUTS.zoomOut.label} shortcut="zoomOut" icon={<ZoomOut {...ICON} />} onClick={() => p.onZoom(1 / 1.25)} />
         <span className={s.zoom} aria-label="Zoom" title="Screen pixels per image pixel">
           {p.zoomPct >= 10 ? Math.round(p.zoomPct) : p.zoomPct.toFixed(1)}%
         </span>
-        <IconButton size="sm" label="Zoom in (+)" icon={<ZoomIn {...ICON} />} onClick={() => p.onZoom(1.25)} />
+        <IconButton size="sm" label={SHORTCUTS.zoomIn.label} shortcut="zoomIn" icon={<ZoomIn {...ICON} />} onClick={() => p.onZoom(1.25)} />
       </span>
-      <IconButton size="sm" label="Fit to window (F)" icon={<Maximize {...ICON} />} onClick={p.onFit} />
+      <IconButton size="sm" label={SHORTCUTS.fit.label} shortcut="fit" icon={<Maximize {...ICON} />} onClick={p.onFit} />
     </>
   );
 }
