@@ -29,17 +29,20 @@
   line-height: var(--leading-lg);
 }
 
-/* Folders: a two-column list of rows, separated by hairlines rather than boxed */
+/* Folders: a two-column list of rows, separated by hairlines rather than boxed. Each row
+   carries its own rules, overlapping the next row's by a pixel, so every rule is as wide
+   as its column whether one card or many. */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   column-gap: var(--space-6);
   margin: 0;
-  padding: 0;
+  padding: 0 0 1px;
   list-style: none;
-  border-top: 1px solid var(--line-soft);
 }
 .cards > li {
+  margin-bottom: -1px;
+  border-top: 1px solid var(--line-soft);
   border-bottom: 1px solid var(--line-soft);
 }
 .card {
