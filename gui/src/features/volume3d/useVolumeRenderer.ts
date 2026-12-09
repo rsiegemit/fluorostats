@@ -6,12 +6,15 @@ import { useApp } from "@/app/store";
 import { renderCamera } from "./geometry";
 import { VolumeRenderer, type Theme } from "./renderer";
 
+/** The tokens the renderer draws with: the box in the tertiary ink, its µm labels in the secondary. */
+export const THEME_TOKENS = { found: "--found", line: "--ink-3", label: "--ink-2", font: "--font" } as const;
+
 /** The design tokens the renderer draws with; read in an effect, so the stylesheet is loaded. */
 const readTheme = (): Theme => ({
-  found: cssVar("--found"),
-  line: cssVar("--text-3"),
-  label: cssVar("--text-3"),
-  font: cssVar("--font"),
+  found: cssVar(THEME_TOKENS.found),
+  line: cssVar(THEME_TOKENS.line),
+  label: cssVar(THEME_TOKENS.label),
+  font: cssVar(THEME_TOKENS.font),
 });
 
 /** The renderer's lifetime: one per mount (and per restart after a lost graphics
