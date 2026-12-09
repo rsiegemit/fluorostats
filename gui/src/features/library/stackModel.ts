@@ -37,14 +37,9 @@ export function stepStack(paths: readonly string[], current: string | null, step
   return paths[at + step] ?? null;
 }
 
-const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
-const COUNTS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-
-/** Where a stack sits among its folder's: "second of five stacks", "12 of 15 stacks", "the only stack". */
+/** Where a stack sits among its folder's, as a viewer's counter: "2 of 5"; "" for the only one. */
 export function positionText(index: number, count: number): string {
-  if (count === 1) return "the only stack";
-  const nth = count <= 10 ? ORDINALS[index] : String(index + 1);
-  return `${nth} of ${count <= 10 ? COUNTS[count] : count} stacks`;
+  return count === 1 ? "" : `${index + 1} of ${count}`;
 }
 
 /** How many stacks a folder holds, as a sentence fragment: "6 stacks", "one stack". */

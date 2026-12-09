@@ -33,7 +33,7 @@ export const SHORTCUTS = {
   viewSides: { label: "Side views", keys: ["W"] },
   view3d: { label: "3D", keys: ["E"] },
   outlines: { label: "Outlines of what was found", keys: ["O"] },
-  planeXY: { label: "Look down (XY)", keys: ["Z"] },
+  planeXY: { label: "Slice (XY)", keys: ["Z"] },
   planeXZ: { label: "Side view along X (XZ)", keys: ["Y"] },
   planeYZ: { label: "Side view along Y (YZ)", keys: ["X"] },
   projection: { label: "Maximum projection", keys: ["M"] },

@@ -79,3 +79,10 @@
 .actionAnchor {
   display: inline-flex;
 }
+.shortcut {
+  margin-left: auto;
+  padding-left: var(--space-6);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}

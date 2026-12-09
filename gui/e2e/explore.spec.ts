@@ -38,7 +38,7 @@ test("opening b1.tif names it over the image, places it in its folder and gives 
   await expect(page.getByRole("dialog", { name: "Library" })).toBeHidden();
   await expect(viewer(page).locator("canvas").first()).toBeVisible();
   await expect(title(page)).toHaveText("b1");
-  await expect(viewer(page).getByText("B, first of two stacks", { exact: true })).toBeVisible();
+  await expect(viewer(page).getByText("B · 1 of 2", { exact: true })).toBeVisible();
   // 96 × 96 px, 24 planes, 2.5 µm in x and y, 4.8 µm between planes; opens at the middle plane.
   await expect(viewer(page).getByText("96 × 96 × 24 px, 2.5 µm per pixel, 4.8 µm between slices", { exact: true })).toBeVisible();
   await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "12");

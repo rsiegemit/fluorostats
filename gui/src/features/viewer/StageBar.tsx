@@ -31,7 +31,7 @@ export interface StageBarProps {
 
 type Export = "project" | "render" | "validate";
 
-/** "ALMA 1.5%, second of five stacks": the folder and where the stack sits in it; and the stack after it (else before), to compare with. */
+/** "ALMA 1.5% · 2 of 5": the folder and where the stack sits in it; and the stack after it (else before), to compare with. */
 function usePlace(path: string): { place: string; neighbour: string | null } {
   const folder = dirname(path);
   const { data } = useFiles(folder);
@@ -39,7 +39,8 @@ function usePlace(path: string): { place: string; neighbour: string | null } {
   const at = stacks.findIndex((e) => e.path === path);
   const paths = stacks.map((e) => e.path);
   const neighbour = at < 0 ? null : (stepStack(paths, path, 1) ?? stepStack(paths, path, -1));
-  return { place: at < 0 ? basename(folder) : `${basename(folder)}, ${positionText(at, stacks.length)}`, neighbour };
+  const counter = at < 0 ? "" : positionText(at, stacks.length);
+  return { place: counter ? `${basename(folder)} · ${counter}` : basename(folder), neighbour };
 }
 
 /** The channels as the display button names them: the one channel's name, or how many. */
@@ -69,29 +70,34 @@ export function DisplayButton({ meta }: { meta: StackMeta }) {
   );
 }
 
-/** The less frequent view actions: the plane, the projection, zoom, comparing, saving and exports. */
+/** Marks the first item of a non-empty group after others with the hairline that starts a group. */
+const grouped = (groups: ActionItem[][]): ActionItem[] =>
+  groups.filter((g) => g.length > 0).flatMap((g, gi) => g.map((item, i) => ({ ...item, group: gi > 0 && i === 0 })));
+
+/** The less frequent view actions in three groups: what is shown; zoom and saving; comparing and the analyses that write files. */
 function moreItems(p: StageBarProps, onExport: (command: Export) => void, compare: ActionItem | null): ActionItem[] {
   const twoD = p.mode !== "3d";
-  const planes: { axis: Axis; label: string }[] = [
-    { axis: "z", label: "Look down (XY)" },
-    { axis: "y", label: "Side view along X (XZ)" },
-    { axis: "x", label: "Side view along Y (YZ)" },
+  const planes: { axis: Axis; id: "planeXY" | "planeXZ" | "planeYZ" }[] = [
+    { axis: "z", id: "planeXY" },
+    { axis: "y", id: "planeXZ" },
+    { axis: "x", id: "planeYZ" },
   ];
-  const plane = p.mode === "slice" && !p.flat ? planes.map((o) => ({ key: o.axis, label: o.label, checked: p.axis === o.axis, onSelect: () => p.onAxis(o.axis) })) : [];
-  const view: ActionItem[] = twoD
+  const plane = p.mode === "slice" && !p.flat ? planes.map((o) => ({ key: o.axis, label: SHORTCUTS[o.id].label, shortcut: o.id, checked: p.axis === o.axis, onSelect: () => p.onAxis(o.axis) })) : [];
+  const shown: ActionItem[] = [...plane, ...(twoD && !p.flat ? [{ key: "mip", label: SHORTCUTS.projection.label, shortcut: "projection" as const, checked: p.mip, onSelect: () => p.onMip(!p.mip) }] : [])];
+  const zoom: ActionItem[] = twoD
     ? [
-        ...(p.flat ? [] : [{ key: "mip", label: "Maximum projection", checked: p.mip, onSelect: () => p.onMip(!p.mip), group: plane.length > 0 }]),
-        { key: "in", label: SHORTCUTS.zoomIn.label, onSelect: () => p.onZoom(1.25), group: true },
-        { key: "out", label: SHORTCUTS.zoomOut.label, onSelect: () => p.onZoom(1 / 1.25) },
-        { key: "png", label: p.mode === "ortho" ? "Save the XY plane as PNG" : "Save view as PNG", onSelect: p.onSave, disabled: p.saving, group: true },
+        { key: "in", label: SHORTCUTS.zoomIn.label, shortcut: "zoomIn", onSelect: () => p.onZoom(1.25) },
+        { key: "out", label: SHORTCUTS.zoomOut.label, shortcut: "zoomOut", onSelect: () => p.onZoom(1 / 1.25) },
+        { key: "png", label: p.mode === "ortho" ? "Save the XY plane as PNG" : "Save view as PNG", onSelect: p.onSave, disabled: p.saving },
       ]
     : [];
-  const exports: ActionItem[] = [
-    { key: "project", label: "Export panels…", onSelect: () => onExport("project"), group: twoD || !!compare },
+  const analyses: ActionItem[] = [
+    ...(compare ? [compare] : []),
+    { key: "project", label: "Export panels…", onSelect: () => onExport("project") },
     ...(p.flat ? [] : [{ key: "render", label: "3D render…", onSelect: () => onExport("render") }]),
     { key: "validate", label: "Score against a ground truth…", onSelect: () => onExport("validate") },
   ];
-  return [...plane, ...view, ...(compare ? [compare] : []), ...exports];
+  return grouped([shown, zoom, analyses]);
 }
 
 /** Why Outlines is off, or what it does. */
@@ -103,7 +109,7 @@ export function StageBar(p: StageBarProps) {
   const overlay = useApp((st) => st.overlay);
   const { place, neighbour } = usePlace(p.meta.path);
   const setCompare = useApp((st) => st.setCompare);
-  const compare = neighbour ? { key: "compare", label: `Compare with ${fileStem(basename(neighbour))}`, onSelect: () => setCompare([p.meta.path, neighbour]), group: true } : null;
+  const compare = neighbour ? { key: "compare", label: `Compare with ${fileStem(basename(neighbour))}`, onSelect: () => setCompare([p.meta.path, neighbour]) } : null;
   const [exporting, setExporting] = useState<Export | null>(null);
   // a render starts from the 3D view's camera when it has moved
   const camera = exporting === "render" ? useApp.getState().camera3d : null;

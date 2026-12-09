@@ -45,10 +45,10 @@ describe("stepStack", () => {
 });
 
 describe("positionText", () => {
-  it("names the place in words up to ten, in figures beyond", () => {
-    expect(positionText(1, 5)).toBe("second of five stacks");
-    expect(positionText(11, 15)).toBe("12 of 15 stacks");
-    expect(positionText(0, 1)).toBe("the only stack");
+  it("counts the place as a viewer does, and says nothing for the only stack", () => {
+    expect(positionText(1, 5)).toBe("2 of 5");
+    expect(positionText(11, 15)).toBe("12 of 15");
+    expect(positionText(0, 1)).toBe("");
   });
   it("counts stacks", () => {
     expect(stacksText(1)).toBe("one stack");

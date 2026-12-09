@@ -10,7 +10,7 @@ const stat = (scope: Locator, label: string) => scope.getByText(label, { exact: 
 const structures = (page: Page) => inspector(page).getByRole("group", { name: "Structures summary" });
 /** The four numbers pinned under the analysis's name. */
 const readout = (page: Page) => inspector(page).getByLabel("Live results");
-const PREVIEW_DONE = /^Preview took /;
+const PREVIEW_DONE = /^Up to date$/;
 
 test.beforeEach(async ({ page }) => login(page));
 
