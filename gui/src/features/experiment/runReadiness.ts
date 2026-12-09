@@ -53,7 +53,7 @@ function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, fo
 /** A warning the run may go ahead despite: 2D coverage on a folder whose first stack has several planes. */
 function warningOf({ analysis, folderInputs, firstPlanes }: RunState): string | null {
   if (analysis?.id !== "quant2d" || !folderInputs.first || !firstPlanes || firstPlanes < 2) return null;
-  return `${basename(folderInputs.first)} is a z-stack of ${firstPlanes} planes, and 2D coverage reads single-plane images: choose 3D network and coverage for z-stacks.`;
+  return `${basename(folderInputs.first)} is a z-stack of ${firstPlanes} slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks.`;
 }
 
 /** What to fix before running: each problem, with its condition, then a failed check. */

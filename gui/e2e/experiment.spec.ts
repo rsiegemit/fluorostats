@@ -44,7 +44,7 @@ test("Run the experiment from Explore fills two conditions from a folder, runs t
     ["Treated", ["t1", "t2"], "2 stacks"],
   ] as const) {
     const block = condition(page, name);
-    await expect(block.getByRole("textbox", { name: "Condition name" })).toHaveValue(name);
+    await expect(block.getByRole("textbox", { name: `Name of ${name}` })).toHaveValue(name);
     await expect(block.getByText(summary, { exact: true })).toBeVisible();
     await expect(block.getByRole("button", { name: `Blank of ${name}: blank.tif` })).toBeVisible();
     for (const file of files) await expect(tile(page, name, file)).toBeVisible();

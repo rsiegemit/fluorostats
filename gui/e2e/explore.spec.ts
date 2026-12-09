@@ -42,7 +42,7 @@ test("opening b1.tif names it over the image, places it in its folder and gives 
   // 96 × 96 px, 24 planes, 2.5 µm in x and y, 4.8 µm between planes; opens at the middle plane.
   await expect(viewer(page).getByText("96 × 96 × 24 px, 2.5 µm per pixel, 4.8 µm between slices", { exact: true })).toBeVisible();
   await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "12");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "57.6 µm, plane 13 of 24");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "57.6 µm, slice 13 of 24");
   // The depth is shown once, in the column beside the image; there is no status bar.
   await expect(viewer(page).getByText("57.6 µm", { exact: true })).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
@@ -58,7 +58,7 @@ test("↑ and ↓ step one plane and a click on the depth column jumps to a dept
   const image = (await viewer(page).locator("canvas").first().boundingBox())!;
   await page.mouse.click(image.x + image.width / 2, image.y + image.height / 2);
   await page.keyboard.press("ArrowDown");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "62.4 µm, plane 14 of 24");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "62.4 µm, slice 14 of 24");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "11");
@@ -68,7 +68,7 @@ test("↑ and ↓ step one plane and a click on the depth column jumps to a dept
   await page.mouse.click(box.x + box.width / 2, box.y + 1);
   await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "0");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height - 1);
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "110.4 µm, plane 24 of 24");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "110.4 µm, slice 24 of 24");
 });
 
 test("K and J step through the folder's stacks, another folder unfolds in the rail, and Library brings the library back", async ({ page }) => {

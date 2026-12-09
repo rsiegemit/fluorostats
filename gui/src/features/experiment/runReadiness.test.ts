@@ -29,7 +29,7 @@ describe("describeRun", () => {
 
   it("warns before 2D coverage reads a folder of z-stacks, naming the stack and its planes", () => {
     const run = describeRun(folderRun({ firstPlanes: 12 }));
-    expect(run.warning).toBe("a1.tif is a z-stack of 12 planes, and 2D coverage reads single-plane images: choose 3D network and coverage for z-stacks.");
+    expect(run.warning).toBe("a1.tif is a z-stack of 12 slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks.");
     expect(run.blocked).toBeNull();
     expect(describeRun(folderRun({ analysis: analysis("quant3d", "3D network and coverage"), firstPlanes: 12 })).warning).toBeNull();
   });

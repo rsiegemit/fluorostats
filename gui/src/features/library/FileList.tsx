@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ChartColumn, File, FileJson, Folder, Image, Layers } from "lucide-react";
 import type { Entry, EntryKind } from "@/api/types";
 import { Badge } from "@/components";
@@ -26,9 +26,20 @@ const KIND_LABEL: Record<EntryKind, string> = {
   other: "File",
 };
 
+/** How long typed letters keep adding to one type-ahead search in a list. */
+const TYPEAHEAD_MS = 500;
+
 export function KindIcon({ kind, size = 15 }: { kind: EntryKind; size?: number }) {
   const Icon = ICONS[kind];
   return <Icon size={size} strokeWidth={1.75} aria-hidden="true" className={clsx(s.icon, s[`k_${kind}`])} />;
+}
+
+/** A row's one action (a folder used as an experiment, a table's commands): a quiet icon at the
+    row's end for the pointer, Shift+Enter on the row for the keyboard. */
+export interface RowAction {
+  label: string;
+  icon: ReactNode;
+  run: () => void;
 }
 
 interface FileListProps {
@@ -40,10 +51,12 @@ interface FileListProps {
   onOpen: (e: Entry) => void;
   /** Backspace: go up a folder. */
   onBack?: () => void;
-  /** A printable key typed in the list (type-to-filter). */
+  /** A printable key typed in the list (type-to-filter); without it, letters jump to a matching name. */
   onType?: (char: string) => void;
-  /** Buttons or marks at the row's end. */
-  actions?: (e: Entry) => ReactNode;
+  /** The row's action, if it has one. */
+  action?: (e: Entry) => RowAction | null;
+  /** A mark at the row's end that does nothing (a tick on a chosen file). */
+  mark?: (e: Entry) => ReactNode;
   /** Single click enters folders too (pickers), instead of a double-click. */
   singleClickFolders?: boolean;
   /** Stack rows can be dragged onto an experiment. */
@@ -59,31 +72,57 @@ interface ListKeys {
   setCursor: (i: number) => void;
   onOpen: (e: Entry) => void;
   onBack?: () => void;
-  onType?: (char: string) => void;
+  onType: (char: string) => void;
+  action?: (e: Entry) => RowAction | null;
 }
 
-/** The list's keys: ↑/↓/Home/End move the cursor, Enter opens, Backspace goes up, a printable key types. */
-function listKeyHandler({ entries, at, setCursor, onOpen, onBack, onType }: ListKeys) {
+/** The list's keys: ↑/↓/Home/End move the cursor, Enter opens, Shift+Enter runs the row's action,
+    Backspace goes up, a printable key types. */
+function listKeyHandler({ entries, at, setCursor, onOpen, onBack, onType, action }: ListKeys) {
   return (ev: KeyboardEvent<HTMLDivElement>) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const e = entries[at];
-    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    const move = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: entries.length - 1 }[ev.key];
+    if (move !== undefined) {
       ev.preventDefault();
-      setCursor(Math.max(0, Math.min(entries.length - 1, at + (ev.key === "ArrowDown" ? 1 : -1))));
-    } else if (ev.key === "Home" || ev.key === "End") {
-      ev.preventDefault();
-      setCursor(ev.key === "Home" ? 0 : entries.length - 1);
+      setCursor(Math.max(0, Math.min(entries.length - 1, move)));
     } else if (ev.key === "Enter" && e) {
       ev.preventDefault();
-      onOpen(e);
+      const act = ev.shiftKey ? action?.(e) : null;
+      if (act) act.run();
+      else onOpen(e);
     } else if (ev.key === "Backspace" && onBack) {
       ev.preventDefault();
       onBack();
-    } else if (onType && ev.key.length === 1 && ev.key !== " ") {
+    } else if (ev.key.length === 1 && ev.key !== " ") {
       ev.preventDefault();
       onType(ev.key);
     }
   };
+}
+
+/** Letters typed in quick succession move the cursor to the next name that starts with them. */
+function useTypeahead(entries: Entry[], at: number, setCursor: (i: number) => void) {
+  const typed = useRef({ text: "", at: 0 });
+  return (char: string) => {
+    const now = Date.now();
+    const text = now - typed.current.at < TYPEAHEAD_MS ? typed.current.text + char.toLowerCase() : char.toLowerCase();
+    typed.current = { text, at: now };
+    const from = text.length > 1 ? at : at + 1;
+    const order = [...entries.keys()].map((k) => (from + k) % entries.length);
+    const hit = order.find((i) => entries[i]!.name.toLowerCase().startsWith(text));
+    if (hit !== undefined) setCursor(hit);
+  };
+}
+
+/** The picture a dragged stack carries: its icon and name, not a snapshot of the row. */
+function dragImage(ev: DragEvent<HTMLElement>, e: Entry) {
+  const ghost = document.createElement("div");
+  ghost.className = s.dragImage!;
+  ghost.textContent = e.name;
+  document.body.append(ghost);
+  ev.dataTransfer.setDragImage(ghost, 0, 0);
+  window.setTimeout(() => ghost.remove());
 }
 
 interface FileRowProps {
@@ -94,27 +133,31 @@ interface FileRowProps {
   isCursor: boolean;
   onOpen: (e: Entry) => void;
   onCursor: (i: number) => void;
-  actions?: (e: Entry) => ReactNode;
+  action: RowAction | null;
+  mark?: ReactNode;
   singleClickFolders?: boolean;
   draggable?: boolean;
 }
 
-function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, actions, singleClickFolders, draggable }: FileRowProps) {
+function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, action, mark, singleClickFolders, draggable }: FileRowProps) {
   const folderish = e.kind === "folder";
   const { data: formats } = useFormats();
+  const hint = e.reader_missing ? readerHint(e, formats) : e.path;
   return (
     <div
       id={id}
       data-index={index}
       role="option"
       aria-selected={selected}
+      aria-describedby={action ? `${id}-action` : undefined}
       className={clsx(s.row, isCursor && s.cursor, selected && s.selected)}
-      title={e.reader_missing ? readerHint(e, formats) : e.path}
+      title={action ? `${hint}\nShift+Enter: ${action.label}` : hint}
       draggable={draggable && isStack(e)}
       onDragStart={(ev) => {
         ev.dataTransfer.setData(DRAG_TYPE, e.path);
         ev.dataTransfer.setData("text/plain", e.path);
         ev.dataTransfer.effectAllowed = "copy";
+        dragImage(ev, e);
       }}
       onMouseDown={() => onCursor(index)}
       onClick={() => {
@@ -132,17 +175,38 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
         </Badge>
       )}
       <span className={s.meta}>{e.size != null ? fmtBytes(e.size) : <span className="visually-hidden">{KIND_LABEL[e.kind]}</span>}</span>
-      {actions && <span className={s.actions}>{actions(e)}</span>}
+      {mark}
+      {action && (
+        <>
+          <span id={`${id}-action`} className="visually-hidden">
+            Shift+Enter: {action.label}
+          </span>
+          {/* the pointer's way to the action; the keyboard's is Shift+Enter on the row */}
+          <span
+            className={s.action}
+            aria-hidden="true"
+            title={action.label}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              action.run();
+            }}
+            onDoubleClick={(ev) => ev.stopPropagation()}
+          >
+            {action.icon}
+          </span>
+        </>
+      )}
     </div>
   );
 }
 
 /** A keyboard-driven list of folder entries: ↑/↓ move, Enter opens, Backspace goes up. */
-export function FileList({ entries, label, isSelected, onOpen, onBack, onType, actions, singleClickFolders, draggable, dense, autoFocus }: FileListProps) {
+export function FileList({ entries, label, isSelected, onOpen, onBack, onType, action, mark, singleClickFolders, draggable, dense, autoFocus }: FileListProps) {
   const [cursor, setCursor] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const base = useId();
   const at = Math.min(cursor, Math.max(entries.length - 1, 0));
+  const typeahead = useTypeahead(entries, at, setCursor);
 
   useEffect(() => {
     if (autoFocus) listRef.current?.focus({ preventScroll: true });
@@ -160,7 +224,7 @@ export function FileList({ entries, label, isSelected, onOpen, onBack, onType, a
       aria-label={label}
       tabIndex={entries.length ? 0 : -1}
       aria-activedescendant={entries.length ? `${base}-${at}` : undefined}
-      onKeyDown={listKeyHandler({ entries, at, setCursor, onOpen, onBack, onType })}
+      onKeyDown={listKeyHandler({ entries, at, setCursor, onOpen, onBack, onType: onType ?? typeahead, action })}
     >
       {entries.map((e, i) => (
         <FileRow
@@ -172,7 +236,8 @@ export function FileList({ entries, label, isSelected, onOpen, onBack, onType, a
           isCursor={i === at}
           onOpen={onOpen}
           onCursor={setCursor}
-          actions={actions}
+          action={action?.(e) ?? null}
+          mark={mark?.(e)}
           singleClickFolders={singleClickFolders}
           draggable={draggable}
         />

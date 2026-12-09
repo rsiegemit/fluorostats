@@ -15,7 +15,7 @@ function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 /** Compose pane 0 of the viewer under `root` into a PNG and download it as `filename`. */
 export async function savePanePng(root: HTMLElement, pane: Pane, filename: string): Promise<void> {
   const src = root.querySelector<HTMLCanvasElement>('canvas[data-pane="0"]');
-  if (!src) throw new Error("Nothing is shown yet. Wait for the plane to load, then save again.");
+  if (!src) throw new Error("Nothing is shown yet. Wait for the slice to load, then save again.");
   const w = pane.geo.cols;
   const h = Math.max(1, Math.round(pane.geo.rows * pane.geo.rowAspect));
   const out = document.createElement("canvas");

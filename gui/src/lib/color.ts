@@ -20,6 +20,9 @@ export function cssVar(name: string, root: Element | null = documentRoot()): str
 /** The condition colours in tokens.css, in order: Okabe–Ito lifted for dark, then the control's neutral grey. */
 const SERIES_TOKENS = ["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl"] as const;
 
+/** Each condition colour's name, in SERIES_TOKENS order: what a screen reader says for a swatch. */
+export const SERIES_NAMES = ["Sky blue", "Bluish green", "Orange", "Vermillion", "Reddish purple", "Yellow", "Grey"] as const;
+
 /** How many condition colours there are. */
 export const SERIES_COUNT = SERIES_TOKENS.length;
 
