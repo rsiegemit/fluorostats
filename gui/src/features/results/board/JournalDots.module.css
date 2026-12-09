@@ -189,7 +189,7 @@
   font-size: 1.08em;
 }
 .figure .dot {
-  /* a hairline of ink: the light palette colours (orange, yellow) keep an edge on white paper */
+  /* a hairline of ink: a figure colour under 3:1 on white (the yellow) keeps an edge on the paper */
   stroke: var(--fig-ink);
   stroke-width: 0.5;
 }

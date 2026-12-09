@@ -27,7 +27,7 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
       ) : (
         <div className={clsx(s.results, preview.computing && preview.result && s.stale)} aria-busy={preview.computing}>
           {warnings.map((w) => (
-            <Notice key={w} tone="warn">
+            <Notice key={w} tone="warn" live>
               {w}
             </Notice>
           ))}

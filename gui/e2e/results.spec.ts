@@ -352,7 +352,7 @@ test.describe("a folder run that skipped a file", () => {
   });
 
   test("names the skipped file and why, above every view", async ({ page }) => {
-    const notice = page.getByRole("region", { name: "Run" }).getByRole("status").filter({ hasText: "Incomplete" });
+    const notice = page.getByRole("region", { name: "Run" }).getByRole("note").filter({ hasText: "Incomplete" });
     await expect(notice).toContainText("Incomplete: 1 file could not be measured");
     const files = notice.getByRole("list", { name: "Files not measured" });
     await expect(files.getByRole("listitem")).toHaveCount(1);

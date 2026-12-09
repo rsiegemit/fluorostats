@@ -85,7 +85,7 @@ function VolumeNotices({ error, onRetry, lost, onRestart, saveError }: NoticesPr
         </Notice>
       )}
       {lost && (
-        <Notice tone="warn" title="The graphics card reset the 3D view">
+        <Notice tone="warn" live title="The graphics card reset the 3D view">
           This can happen when another program needs the graphics card.{" "}
           <Button size="sm" variant="quiet" onClick={onRestart}>
             Restart 3D view

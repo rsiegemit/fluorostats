@@ -149,7 +149,7 @@ function RunFooter({ problems, submitting, onClose, onRun }: { problems: string[
     <>
       {problems.length > 0 && (
         <div className={s.problems}>
-          <Notice>{problems.join(" ")}</Notice>
+          <Notice live>{problems.join(" ")}</Notice>
         </div>
       )}
       <Button variant="quiet" onClick={onClose}>
