@@ -55,6 +55,8 @@ export interface AnalysisUi {
   loadSettings?: (m: Settings) => Settings;
   /** The manifest's stacks take a role, so extra fields can be kept out of the means. */
   extras: boolean;
+  /** The analysis as a lower-case noun in a run's name ("rounded structures"); absent: its catalog title, lower-cased. */
+  noun?: string;
   /** The Methods sentences, from a run record (lib/methods.ts). */
   methods: SentenceFn;
 }
@@ -155,6 +157,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     manifestKeys: [...DOMAIN_TOP, "figures", "params"],
     loadSettings: (m) => ({ ...present(m, [...DOMAIN_TOP, "figures"]), ...present(isObj(m.params) ? m.params : {}, DOMAIN_PARAMS) }),
     extras: true,
+    noun: "rounded structures",
     methods: domainsSentences,
   },
   depth: {
@@ -173,6 +176,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     manifestKeys: DEPTH_KEYS,
     loadSettings: (m) => present(m, DEPTH_KEYS),
     extras: true,
+    noun: "dye penetration",
     methods: depthSentences,
   },
   viability: {
@@ -194,6 +198,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     manifestKeys: [...VIABILITY_TOP, "seg", "depth_profile", "attenuation_correction"],
     loadSettings: (m) => ({ ...present(m, VIABILITY_TOP), ...present(isObj(m.seg) ? m.seg : {}, VIABILITY_SEG), ...viabilityDepthLoad(m) }),
     extras: false,
+    noun: "live/dead",
     methods: viabilitySentences,
   },
   quant3d: {
