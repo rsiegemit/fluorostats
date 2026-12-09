@@ -58,20 +58,22 @@ function useRootList(runs: boolean) {
 }
 
 /** The folder being browsed, what is ticked in it, and the listing of its folders (and stacks or runs).
-    Picking a run starts at the list of roots (folder null), and going up from a root returns there. */
+    Picking a run starts at the list of roots (folder null); going up from a root returns there
+    whenever there is more than one folder to choose from. */
 function useBrowse(start: string | null | undefined, kind: Mode["kind"]) {
   const runs = kind === "run";
   const { roots, rootList } = useRootList(runs);
-  const [folder, setFolder] = useState<string | null>(null);
+  // undefined: not placed yet; null: the list of allowed folders
+  const [folder, setFolder] = useState<string | null | undefined>(runs ? null : undefined);
   const [ticked, setTicked] = useState<string[]>([]);
 
   useEffect(() => {
-    if (runs || folder || !rootList.length) return;
+    if (folder !== undefined || !rootList.length) return;
     const wanted = [start, recallFolder()].find((p): p is string => !!p && !!rootOf(p, rootList));
     setFolder(wanted ?? rootList[0]!);
-  }, [runs, folder, rootList, start]);
+  }, [folder, rootList, start]);
 
-  const files = useFiles(folder);
+  const files = useFiles(folder ?? null);
   const root = folder ? rootOf(folder, rootList) ?? folder : null;
   const [tookFocus, setTookFocus] = useState(false);
   const go = (p: string | null) => {
@@ -81,13 +83,11 @@ function useBrowse(start: string | null | undefined, kind: Mode["kind"]) {
     if (p && !runs) rememberFolder(p);
   };
   const parent = files.data?.parent ?? null;
-  const canUp = runs ? folder !== null : !!parent;
-  const up = () => {
-    if (runs) go(parent && rootOf(parent, rootList) ? parent : null);
-    else if (parent) go(parent);
-  };
+  const toRoots = runs || rootList.length > 1;
+  const canUp = toRoots ? !!folder : !!parent;
+  const up = () => go(parent && rootOf(parent, rootList) ? parent : toRoots ? null : parent);
 
-  const atRoots = runs && folder === null;
+  const atRoots = folder === null;
   const entries = useMemo(
     () => (atRoots ? rootList.map(asFolder) : sortEntries((files.data?.entries ?? []).filter((e) => listed(kind, e)))),
     [atRoots, rootList, files.data, kind],

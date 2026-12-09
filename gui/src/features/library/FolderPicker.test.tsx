@@ -1,0 +1,48 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { Entry, EntryKind, Listing } from "@/api/types";
+import { FolderPicker } from "./FolderPicker";
+
+const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), formats: vi.fn() } }));
+vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
+
+const entry = (dir: string, name: string, kind: EntryKind): Entry => ({ name, path: `${dir}/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });
+const LISTINGS: Record<string, Listing> = {
+  "/data": { path: "/data", parent: null, entries: [entry("/data", "runs.csv", "other")] },
+  "/counts": { path: "/counts", parent: null, entries: [entry("/counts", "manual.csv", "other")] },
+};
+
+const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = () => {};
+});
+beforeEach(() => {
+  sessionStorage.clear();
+  api.files.mockImplementation((p: string) => Promise.resolve(LISTINGS[p] ?? { path: p, parent: null, entries: [] }));
+  api.formats.mockResolvedValue([]);
+});
+afterEach(() => vi.clearAllMocks());
+
+describe("FolderPicker", () => {
+  it("goes up from an allowed folder to the list of allowed folders, so a table picker reaches the second", async () => {
+    api.roots.mockResolvedValue({ roots: ["/data", "/counts"], workdir: "/work" });
+    const onPick = vi.fn();
+    wrap(<FolderPicker title="Other table" start="/data" mode={{ kind: "table", onPick }} onCancel={() => {}} />);
+    await screen.findByRole("listbox", { name: "Folders and tables in data" });
+    fireEvent.click(screen.getByRole("button", { name: "Up one folder" }));
+    const roots = await screen.findByRole("listbox", { name: "Folders FluoroStats may read" });
+    expect(within(roots).getAllByRole("option").map((o) => o.textContent)).toEqual(["dataFolder", "countsFolder"]);
+    fireEvent.click(within(roots).getByRole("option", { name: /counts/ }));
+    const counts = await screen.findByRole("listbox", { name: "Folders and tables in counts" });
+    fireEvent.click(await within(counts).findByRole("option", { name: /manual\.csv/ }));
+    expect(onPick).toHaveBeenCalledWith("/counts/manual.csv");
+  });
+
+  it("keeps up disabled at the only allowed folder", async () => {
+    api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
+    wrap(<FolderPicker title="Other table" start="/data" mode={{ kind: "table", onPick: () => {} }} onCancel={() => {}} />);
+    await screen.findByRole("listbox", { name: "Folders and tables in data" });
+    expect(screen.getByRole("button", { name: "Up one folder" })).toBeDisabled();
+  });
+});
