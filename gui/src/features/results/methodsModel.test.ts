@@ -102,7 +102,7 @@ describe("trend", () => {
     ]);
     const [auc, flat] = trends(t);
     expect(auc).toMatchObject({ metric: "auc", order: "4h < 12h", n: 20, rho: 0.91, rhoP: 0.0001, rhoQ: 0.0002, j: 120, z: 3.2, jtP: 0.0012, jtQ: 0.0024 });
-    expect(trendText(auc!)).toBe("Spearman ρ 0.910, p < 0.001; Jonckheere-Terpstra J 120 (z 3.20), p 0.0012; n 20");
+    expect(trendText(auc!)).toBe("Spearman ρ 0.910, p < 0.001; Jonckheere-Terpstra J 120 (z 3.20), p 0.0012; n = 20");
     expect(trendText(flat!)).toBe("Not tested: every value is the same");
     expect(trendText({ ...flat!, reason: "" })).toBe("Not tested");
   });
@@ -125,8 +125,8 @@ describe("trend", () => {
     const [{ metric, rows }] = trendMeans(t) as [{ metric: string; rows: ReturnType<typeof trendMeans>[number]["rows"] }];
     expect(metric).toBe("auc");
     expect(rows.map((r) => [r.label, r.series, r.value, r.low, r.high, r.note])).toEqual([
-      ["1. 4h", 0, 1, null, null, "n 5"],
-      ["2. 12h", 1, 2, 1.5, 2.5, "n 5"],
+      ["1. 4h", 0, 1, null, null, "n = 5"],
+      ["2. 12h", 1, 2, 1.5, 2.5, "n = 5"],
       ["3. 24h", 2, null, null, null, "no values"],
     ]);
   });

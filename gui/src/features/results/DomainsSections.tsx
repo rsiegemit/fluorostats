@@ -100,7 +100,7 @@ export function PartitionSection({ run, spec, order, control }: { run: Run; spec
         <div className={x.multiples}>
           {groups.map((g, i) => {
             const mine = kept.filter((sr) => sr.name.startsWith(`${g}, `)).map((sr) => ({ ...sr, name: sr.name.slice(g.length + 2) }));
-            const legend = [{ name: g, series: conditionSeries(groups, control)[i]!, n: mine[0]?.n }];
+            const legend = [{ name: g, series: conditionSeries(groups, control, order)[i]!, n: mine[0]?.n }];
             return mine.length > 0 && <ProfileChart key={g} series={mine} axis="Mean intensity" legend={legend} domains={domains} />;
           })}
         </div>

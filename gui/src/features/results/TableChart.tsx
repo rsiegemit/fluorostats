@@ -9,7 +9,7 @@ import { ScatterChart } from "./ScatterChart";
 import { SizeHistogram } from "./SizeHistogram";
 import { StripPlot } from "./StripPlot";
 import { columnSpec, stripGroups, type MetricSpec } from "./summaryModel";
-import { MAX_CATEGORIES, MAX_GROUPS, chartKind, defaultChoice, distinct, lineSeries, numericColumns, textColumns, type ChartChoice, type ChartKind } from "./tableChartModel";
+import { MAX_CATEGORIES, MAX_GROUPS, chartKind, conditionsOf, defaultChoice, distinct, lineSeries, numericColumns, textColumns, type ChartChoice, type ChartKind } from "./tableChartModel";
 import s from "./SummaryTab.module.css";
 import x from "./extras.module.css";
 
@@ -31,7 +31,8 @@ const optionText = (tool: AnalysisId | null, c: string) => {
 };
 
 /** Any table as charts: pick what goes across, the values and the colouring; the kind of chart follows the data. */
-export function TableChart({ table, tool }: { table: Table; tool: AnalysisId | null }) {
+/** `conditions`: the run's conditions, so a chart grouped by them colours each as everywhere else. */
+export function TableChart({ table, tool, conditions }: { table: Table; tool: AnalysisId | null; conditions?: Conditions }) {
   const [choice, setChoice] = useState<ChartChoice>(() => defaultChoice(table));
   const numbers = numericColumns(table);
   if (numbers.length === 0) return <p className={x.note}>This table has no numbers to chart.</p>;
@@ -45,7 +46,7 @@ export function TableChart({ table, tool }: { table: Table; tool: AnalysisId | n
       ) : (
         <div className={s.grid}>
           {choice.ys.slice(0, MAX_CHARTS).map((y) => (
-            <OneChart key={`${kind}-${y}`} table={table} tool={tool} choice={choice} kind={kind} y={y} />
+            <OneChart key={`${kind}-${y}`} table={table} tool={tool} choice={choice} kind={kind} y={y} conditions={conditions} />
           ))}
         </div>
       )}
@@ -97,20 +98,24 @@ function ChartControls({ table, tool, choice, onChange }: { table: Table; tool: 
 }
 
 /** One value column as the chart the data calls for. */
-function OneChart({ table, tool, choice, kind, y }: { table: Table; tool: AnalysisId | null; choice: ChartChoice; kind: ChartKind; y: string }) {
+type Conditions = Parameters<typeof conditionsOf>[2];
+
+function OneChart({ table, tool, choice, kind, y, conditions }: { table: Table; tool: AnalysisId | null; choice: ChartChoice; kind: ChartKind; y: string; conditions?: Conditions }) {
   const m = columnSpec(tool, y);
   if (kind === "strip") {
     const label = textColumns(table, Infinity).find((c) => c !== choice.x) ?? "";
-    return <StripPlot metric={m} groups={stripGroups(table, { groupColumn: choice.x!, labelColumn: label }, y)} />;
+    const { order, control } = conditionsOf(table, choice.x, conditions);
+    return <StripPlot metric={m} groups={stripGroups(table, { groupColumn: choice.x!, labelColumn: label }, y, order, control)} />;
   }
+  const { order, control } = conditionsOf(table, choice.group, conditions);
   if (kind === "scatter") {
     const mx = columnSpec(tool, choice.x!);
-    const groups = scatterGroups(table, { x: choice.x!, y, group: choice.group, label: null });
+    const groups = scatterGroups(table, { x: choice.x!, y, group: choice.group, label: null }, order, undefined, control);
     return <ScatterChart groups={groups} x={mx} y={m} title={`${m.label} against ${mx.label.toLowerCase()}`} things="rows" />;
   }
   if (kind === "line") {
     const mx = columnSpec(tool, choice.x!);
-    const series = lineSeries(table, choice.x!, y, choice.group);
+    const series = lineSeries(table, choice.x!, y, choice.group, order, control);
     const xAxis = { title: axisName(mx), noun: mx.label.toLowerCase(), read: (v: number) => `${mx.label} ${fmtNumber(v)}` };
     return (
       <div className={s.chartCard}>
@@ -119,7 +124,7 @@ function OneChart({ table, tool, choice, kind, y }: { table: Table; tool: Analys
       </div>
     );
   }
-  const groups = sizeGroups(table, [], { group: choice.group, value: y }, true);
+  const groups = sizeGroups(table, order, { group: choice.group, value: y }, true, control);
   const words = { title: m.label, things: "rows", measure: m.label, empty: "No row has a value here." };
   return (
     <div className={s.chartCard}>

@@ -11,6 +11,7 @@ restates no default. Every command prints one ``Wrote <path>`` line per file.
 from __future__ import annotations
 
 import inspect
+import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import cast
@@ -111,8 +112,23 @@ def _need(df: pd.DataFrame, cols: Iterable[str], numeric: Iterable[str] = ()) ->
         raise click.UsageError(f"column(s) {', '.join(text)} must hold numbers")
 
 
+_HEX = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def _colors(given: str | None) -> dict[str, str]:
+    """``--colors`` ("GelMA=#5e5a54, Hybrid=#3584c9") as group -> colour; empty when unset."""
+    out = {}
+    for item in filter(None, (s.strip() for s in (given or "").split(","))):
+        name, _, color = item.rpartition("=")
+        if not name.strip() or not _HEX.fullmatch(color.strip()):
+            raise click.UsageError(f"--colors: {item!r} is not GROUP=#RRGGBB")
+        out[name.strip()] = color.strip()
+    return out
+
+
 def _groups(df: pd.DataFrame, o: dict) -> tuple[pd.DataFrame, list[str], dict]:
-    """The rows of the groups drawn, their order and their colours (`pubfig.group_colors`)."""
+    """The rows of the groups drawn, their order and their colours (`pubfig.group_colors`,
+    any ``--colors`` given first)."""
     if not o["metric"]:
         raise click.UsageError("--metric is required: the column(s) to plot")
     group = o["group"]
@@ -126,7 +142,7 @@ def _groups(df: pd.DataFrame, o: dict) -> tuple[pd.DataFrame, list[str], dict]:
             f"--order: no group {', '.join(unknown)} in column {group}; "
             f"its groups: {', '.join(present)}"
         )
-    return df[df[group].isin(order)], order, pubfig.group_colors(order)
+    return df[df[group].isin(order)], order, pubfig.group_colors(order, _colors(o["colors"]))
 
 
 def _heatmap(df, o, title, figsize):
@@ -243,7 +259,12 @@ _CI = {
     "low": (_FOREST, "lo_col"),
     "high": (_FOREST, "hi_col"),
 }
-_GROUPED: dict = {"group": (_MODALITY, "group_col"), "metric": None, "order": None}
+_GROUPED: dict = {
+    "group": (_MODALITY, "group_col"),
+    "metric": None,
+    "order": None,
+    "colors": None,
+}
 
 # Figure kinds by name: the drawing function and the options it takes, each with the
 # library (function, parameter) whose default it falls back on (None: no default).
@@ -326,6 +347,11 @@ def _col(name: str, text: str):
     metavar="COLUMN",
 )
 @_option("order", "Groups to draw, comma-separated, in order (default: all, sorted)")
+@_option(
+    "colors",
+    "Group colours, comma-separated GROUP=#RRGGBB (default: the house colours)",
+    metavar="GROUP=COLOR",
+)
 @_col("modality", "the staining modality, one panel row each")
 @_col("rows", "the heatmap rows")
 @_col("columns", "the heatmap columns (absent from the table: one column)")

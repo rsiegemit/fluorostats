@@ -69,7 +69,7 @@ export function sizeGroups(
   if ((gi < 0 && columns.group !== null) || di < 0) return [];
   const groupOf = (r: Scalar[]) => (gi < 0 ? "All rows" : text(r[gi]));
   const names = groupOrder([...(gi < 0 ? [] : order), ...table.rows.map(groupOf)], gi < 0 ? [] : order);
-  const colours = conditionSeries(names, control);
+  const colours = conditionSeries(names, control, order);
   return names.map((name, i) => {
     const series = colours[i]!;
     const rows = table.rows.filter((r) => groupOf(r) === name);
@@ -159,7 +159,7 @@ export function partitionSeries(
     order,
   );
   const compartments = partitionCompartments(table).filter((c) => keep(c.column));
-  const colours = conditionSeries(names, control);
+  const colours = conditionSeries(names, control, order);
   return names.flatMap((name, i) => {
     const series = colours[i]!;
     const rows = table.rows.filter((r) => text(r[gi]) === name && !isAux(table, r));

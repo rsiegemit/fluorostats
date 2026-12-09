@@ -21,7 +21,7 @@ export function stackCurves(table: Table, measure: string, order: readonly strin
     table.rows.map((r) => text(r[gi!])),
     order,
   );
-  const colours = conditionSeries(groups, control);
+  const colours = conditionSeries(groups, control, order);
   const curves = new Map<string, ProfileSeries>();
   for (const r of table.rows) {
     const group = text(r[gi!]);

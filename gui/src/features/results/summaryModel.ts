@@ -138,7 +138,7 @@ export function stripGroups(
     table.rows.map((r) => String(r[gi] ?? "")),
     order,
   );
-  const colours = conditionSeries(names, control);
+  const colours = conditionSeries(names, control, order);
   return names.map((name, i) => {
     const series = colours[i]!;
     const rows = table.rows.filter((r) => String(r[gi] ?? "") === name);
@@ -245,7 +245,7 @@ export function profileSeries(table: Table, measure: string, order: readonly str
     table.rows.map((r) => String(r[gi] ?? "")),
     order,
   );
-  const colours = conditionSeries(names, control);
+  const colours = conditionSeries(names, control, order);
   return names.map((name, i) => {
     const series = colours[i]!;
     const rows = table.rows.filter((r) => String(r[gi] ?? "") === name);

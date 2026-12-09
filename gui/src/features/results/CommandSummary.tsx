@@ -7,7 +7,7 @@ import { useAnalyses, useCommandCatalog, useCommandOutputs } from "@/api/hooks";
 import { EmptyState } from "@/components";
 import { PlainTable, WithTable } from "./CommandTables";
 import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
-import { TrendSection } from "./TrendSection";
+import { TrendSection, useSourceConditions } from "./TrendSection";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
 import { FoldChart, MeanForests, NeededChart, StatisticChart } from "./StatsCharts";
@@ -80,12 +80,13 @@ function StatsSummary({ run }: { run: Run }) {
   const outputs = useCommandCatalog().data?.find((c) => c.id === "stats")?.outputs ?? [];
   const sections = statsSections(outputs, run.files);
   const trendMeans = outputs.filter((o) => o.analysis === "trend")[1];
+  const conditions = useSourceConditions(run.config);
   if (sections.length === 0) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
   return (
     <div className={st.page}>
       {sections.map((x) =>
         x.view === "trend" ? (
-          <TrendSection key={x.file.path} title={x.title} tests={x.file} means={trendMeans ? fileNamed(run.files, trendMeans.file) : null} tool={tool} />
+          <TrendSection key={x.file.path} title={x.title} tests={x.file} means={trendMeans ? fileNamed(run.files, trendMeans.file) : null} tool={tool} conditions={conditions} />
         ) : (
           <StatsSection key={x.file.path} {...x} view={x.view} tool={tool} />
         ),

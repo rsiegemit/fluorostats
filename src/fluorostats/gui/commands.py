@@ -280,6 +280,12 @@ FIGURE_TEXT = {
     "group": _col("Groups come from", "The column naming each sample's group."),
     "metric": Text("Measures to plot", "One figure (or panel column) per measure.", kind="metrics"),
     "order": Text("Groups, in order", "Separated by commas; empty draws all, sorted.", kind="text"),
+    "colors": Text(
+        "Group colours",
+        "GROUP=#RRGGBB, separated by commas; from a run, each group keeps its colour there.",
+        True,
+        kind="text",
+    ),
     "modality": _col("Staining", "The column naming the staining; one panel row each."),
     "rows": _col("Rows", "The column whose values are the heatmap rows."),
     "columns": _col("Columns", "The column whose values are the heatmap columns."),

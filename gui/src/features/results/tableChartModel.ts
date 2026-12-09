@@ -4,6 +4,7 @@
 
 import type { Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
+import { conditionSeries } from "@/lib/color";
 import { metricInfo } from "@/lib/metrics";
 import { typeColumns } from "./tableModel";
 import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
@@ -106,11 +107,25 @@ export function defaultChoice(table: Table): ChartChoice {
   return group ? { x: group, ys: [y], group } : { x: null, ys: [y], group: null };
 }
 
+/**
+ * The run's conditions for a chart grouped by `column`: its order and control when the
+ * column's values are the run's conditions (so each keeps its colour), else none.
+ */
+export function conditionsOf(table: Table, column: string | null, run?: { order?: readonly string[]; control: string | null }): { order: readonly string[]; control: string | null } {
+  const order = run?.order ?? [];
+  const ci = col(table, column);
+  const isCondition = ci >= 0 && table.rows.some((r) => order.includes(text(r[ci])));
+  return isCondition ? { order, control: run?.control ?? null } : { order: [], control: null };
+}
+
 /** One line per group of `y` against `x`, points in x order (a table's values, no averaging). */
-export function lineSeries(table: Table, x: string, y: string, group: string | null): ProfileSeries[] {
+export function lineSeries(table: Table, x: string, y: string, group: string | null, order: readonly string[] = [], control: string | null = null): ProfileSeries[] {
   const [xi, yi, gi] = [col(table, x), col(table, y), col(table, group)];
   const groupOf = (r: Scalar[]) => (gi < 0 ? "All rows" : text(r[gi]));
-  return groupOrder(table.rows.map(groupOf)).map((name, series) => {
+  const names = groupOrder(table.rows.map(groupOf), order);
+  const colours = conditionSeries(names, control, order);
+  return names.map((name, i) => {
+    const series = colours[i]!;
     const points = table.rows
       .filter((r) => groupOf(r) === name)
       .map((r) => ({ depth: asFinite(r[xi]), mean: asFinite(r[yi]), sem: null }))

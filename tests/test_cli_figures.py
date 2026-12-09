@@ -120,6 +120,13 @@ def test_group_order_and_colours_reach_the_library(tmp_path, tables, monkeypatch
     assert seen["order"] == ["Hybrid", "GelMA"] and seen["groups"] == {"Hybrid", "GelMA"}
     assert seen["palette"] == pubfig.group_colors(["Hybrid", "GelMA"])
 
+    res = run(
+        "figure", "strip", tables / "per_file.csv", "--output", tmp_path / "g",
+        "--metric", "volume_fraction", "--colors", "GelMA=#5e5a54, Hybrid=#3584C9,",
+    )  # fmt: skip
+    assert res.exit_code == 0, res.output
+    assert {k: seen["palette"][k] for k in ("GelMA", "Hybrid")} == {"GelMA": "#5e5a54", "Hybrid": "#3584C9"}
+
 
 def test_options_left_out_take_the_library_defaults(tmp_path, tables, monkeypatch):
     seen = {}
@@ -162,6 +169,8 @@ def test_lollipop_draws_whiskers_only_when_both_bounds_are_columns(tmp_path, tab
         ("strip", "per_file.csv", ["--metric", "note"], "note must hold numbers"),
         ("strip", "per_file.csv", [], "--metric is required"),
         ("box", "per_file.csv", ["--metric", "length_um", "--order", "GelMA,X"], "no group X"),
+        ("box", "per_file.csv", ["--metric", "length_um", "--colors", "GelMA=red"], "GROUP=#"),
+        ("box", "per_file.csv", ["--metric", "length_um", "--colors", "=#000000"], "GROUP=#"),
         ("heatmap", "contrasts.csv", ["--metric", "cliffs_delta"], "does not take --metric"),
         ("heatmap", "ci.csv", [], "column(s) metric, cliffs_delta not in the table"),
         ("forest", "contrasts.csv", ["--label", "metric"], "fold_change_median"),

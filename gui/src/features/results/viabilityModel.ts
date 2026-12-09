@@ -26,7 +26,7 @@ export function pairedRows(table: Table, columns: readonly [string, string], ord
     table.rows.map((r) => text(r[gi!])),
     order,
   );
-  const colours = conditionSeries(groups, control);
+  const colours = conditionSeries(groups, control, order);
   const at = (group: string) => groups.indexOf(group);
   return table.rows
     .map((r) => {

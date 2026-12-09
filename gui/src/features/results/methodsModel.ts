@@ -4,6 +4,7 @@
 // (trend.csv, trend_means.csv). Pure functions; every number is the table's own.
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
+import { conditionSeries } from "@/lib/color";
 import { asFinite, fmtValue } from "@/lib/format";
 import { inProse, metricInfo } from "@/lib/metrics";
 import { deltaText, isClear, qText } from "./board/words";
@@ -204,7 +205,7 @@ export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";
   const rho = `Spearman ρ ${signed(tr.rho)}, p ${fmtP(tr.rhoP)}`;
   const jt = `Jonckheere-Terpstra J ${signed(tr.j)} (z ${signed(tr.z)}), p ${fmtP(tr.jtP)}`;
-  return `${rho}; ${jt}; n ${tr.n ?? "—"}`;
+  return `${rho}; ${jt}; n = ${tr.n ?? "—"}`;
 }
 
 /**
@@ -221,21 +222,27 @@ export function trendVerdict(tr: Trend, label: string): string {
   return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
-/** trend_means.csv: per measure, each group's mean ± SEM in its order. */
-export function trendMeans(t: Table): { metric: string; rows: DotRow[] }[] {
+/**
+ * trend_means.csv: per measure, each group's mean ± SEM in its order, each in its colour
+ * in the run the table came from (its conditions' `order` and `control`), not its place here.
+ */
+export function trendMeans(t: Table, order: readonly string[] = [], control: string | null = null): { metric: string; rows: DotRow[] }[] {
   const out = new Map<string, DotRow[]>();
-  for (const r of [...t.rows].sort((x, y) => (num(t, x, "position") ?? 0) - (num(t, y, "position") ?? 0))) {
+  const sorted = [...t.rows].sort((x, y) => (num(t, x, "position") ?? 0) - (num(t, y, "position") ?? 0));
+  const groups = [...new Set(sorted.map((r) => str(t, r, "group")))];
+  const colours = conditionSeries(groups, control, order);
+  for (const r of sorted) {
     const metric = str(t, r, "metric");
     const mean = num(t, r, "mean");
     const sem = num(t, r, "sem");
     const row: DotRow = {
       key: `${metric}-${str(t, r, "group")}`,
       label: `${num(t, r, "position") ?? ""}. ${str(t, r, "group")}`,
-      series: out.get(metric)?.length ?? 0,
+      series: colours[groups.indexOf(str(t, r, "group"))],
       value: mean,
       low: mean !== null && sem !== null ? mean - sem : null,
       high: mean !== null && sem !== null ? mean + sem : null,
-      note: mean === null ? "no values" : `n ${num(t, r, "n") ?? "—"}`,
+      note: mean === null ? "no values" : `n = ${num(t, r, "n") ?? "—"}`,
     };
     out.set(metric, [...(out.get(metric) ?? []), row]);
   }
