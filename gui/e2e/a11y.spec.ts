@@ -76,6 +76,20 @@ test.describe("the keyboard", () => {
     await expect(help).toBeFocused();
   });
 
+  test("focus never falls to the page: Set up the experiment, then Fill, each land on the new screen's heading", async ({ page }) => {
+    await login(page);
+    await openStack(page, ["experiment", "Control"], "c1.tif");
+    await page.getByRole("button", { name: "Set up the experiment" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/experiment$/);
+    const fill = page.getByRole("button", { name: "Fill from experiment" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await fill.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
+    await expect(page.getByRole("heading", { level: 1, name: "Conditions" })).toBeFocused();
+  });
+
   test("letters act only in the viewer, and can be turned off", async ({ page }) => {
     await login(page);
     await openStack(page, ["B"], "b1.tif");

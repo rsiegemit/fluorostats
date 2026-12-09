@@ -64,10 +64,19 @@
 .mode:hover {
   color: var(--ink);
 }
+/* the current workspace: raised, with an edge that holds 3:1 against the well (WCAG 1.4.11) */
 .modeOn {
   background: var(--raise);
   color: var(--ink);
-  box-shadow: var(--e1);
+  box-shadow:
+    var(--e1),
+    inset 0 0 0 1px var(--line-input);
+}
+@media (forced-colors: active) {
+  .modeOn {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 .right {

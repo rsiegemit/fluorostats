@@ -68,14 +68,16 @@ export const COMPARE_MAX = 4;
 
 /**
  * The stacks compared side by side after `path` is ⌘-clicked: the open stack first, then
- * the others in the order chosen; clicking one already there takes it out. Never more than
- * COMPARE_MAX, and the open stack stays.
+ * the others in the rail's (natural) order, whatever order they were chosen in; clicking one
+ * already there takes it out. Never more than COMPARE_MAX, and the open stack stays.
  */
 export function toggleCompared(compare: readonly string[], open: string, path: string): string[] {
   const current = compare.length ? [...compare] : [open];
   if (path === open) return current;
   if (current.includes(path)) return current.filter((p) => p !== path);
-  return current.length >= COMPARE_MAX ? current : [...current, path];
+  if (current.length >= COMPARE_MAX) return current;
+  const [first, ...rest] = current;
+  return [first!, ...[...rest, path].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))];
 }
 
 interface AppState {
