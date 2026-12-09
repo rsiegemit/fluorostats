@@ -2,6 +2,7 @@ import type { Analysis } from "@/api/types";
 import { Button, Notice, Skeleton } from "@/components";
 import { basename } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
+import { FillCount } from "./FillCount";
 import { ConditionSheet } from "./ConditionSheet";
 import { FolderInput } from "./FolderInput";
 import type { ManifestKind } from "./manifest";
@@ -32,6 +33,7 @@ export function SheetBody({ ex, refill, onRefill }: SheetBodyProps) {
             mode={{
               kind: "folder",
               action: "Fill from",
+              summary: (f) => <FillCount folder={f} />,
               onPick: (p) => {
                 onRefill(false);
                 void fill(p);

@@ -20,6 +20,8 @@ export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, 
       try {
         const out = await fillFromFolder(folder);
         dispatch({ type: "load", draft: out.draft });
+        // a double-click that opened the folder must not leave the new rows selected
+        window.getSelection()?.removeAllRanges();
         setExtras({});
         setNotes(out.notes);
         setInputDir(folder);

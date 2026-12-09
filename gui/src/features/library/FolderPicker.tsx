@@ -9,7 +9,8 @@ import { breadcrumbs, formatsText, recallFolder, rememberFolder, rootOf, sortEnt
 import s from "./FolderPicker.module.css";
 
 type Mode =
-  | { kind: "folder"; onPick: (path: string) => void; action?: string }
+  /** A folder: always the one in view (a click on a sub-folder only highlights it; a double-click or Enter opens it). */
+  | { kind: "folder"; onPick: (path: string) => void; action?: string; summary?: (folder: string) => ReactNode }
   | { kind: "stacks"; onPick: (paths: string[]) => void }
   | { kind: "stack"; onPick: (path: string) => void }
   /** One image or stack, 2D images included (e.g. a label image). */
@@ -191,7 +192,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
     <FileList
       key={folder ?? ""}
       dense
-      singleClickFolders
+      singleClickFolders={mode.kind !== "folder"}
       entries={entries}
       label={atRoots ? "Folders FluoroStats may read" : `${LIST_WHAT[mode.kind]} in ${folder ? basename(folder) : ""}`}
       isSelected={(e) => ticked.includes(e.path)}
@@ -211,6 +212,7 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCa
       {mode.kind === "stack" && <span className={s.hint}>Click a stack to choose it.</span>}
       {mode.kind === "file" && <span className={s.hint}>Click an image or stack to choose it.</span>}
       {mode.kind === "run" && <span className={s.hint}>Click a results folder to open it.</span>}
+      {mode.kind === "folder" && folder && mode.summary && <span className={s.hint}>{mode.summary(folder)}</span>}
       {mode.kind === "stacks" && volumes.length > 1 && (
         <Button variant="quiet" onClick={() => setTicked(ticked.length === volumes.length ? [] : volumes)}>
           {ticked.length === volumes.length ? "Clear" : `Choose all ${volumes.length}`}

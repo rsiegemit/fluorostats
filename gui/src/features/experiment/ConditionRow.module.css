@@ -1,5 +1,7 @@
-/* One condition: grip | header | tiles, on a hairline. */
+/* One condition: grip | header | tiles, on a hairline. Like a native list, a
+   double-click never selects its text (its inputs stay editable). */
 .row {
+  user-select: none;
   display: grid;
   grid-template-columns: 24px 232px minmax(0, 1fr);
   column-gap: var(--space-4);

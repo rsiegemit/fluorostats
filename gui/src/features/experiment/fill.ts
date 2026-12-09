@@ -5,7 +5,7 @@
 import type { Entry, Listing } from "@/api/types";
 import { basename, fileStem } from "@/lib/format";
 import { isBlankName, naturalCompare } from "@/features/library/libraryModel";
-import { type Condition, type Draft, makeStack, newId } from "./model";
+import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
 import { colorAt } from "./stackEdits";
 
@@ -102,6 +102,14 @@ export function conditionsFromFolders(root: Listing, subs: Listing[]): Filled {
       );
   }
   return { draft: withControl(conditions, root.path), notes };
+}
+
+/** What a fill makes, in a few words: "4 conditions, 15 stacks". */
+export function fillSummary({ draft }: Filled): string {
+  const n = draft.conditions.length;
+  if (n === 0) return "No stacks here or in its sub-folders";
+  const stacks = draft.conditions.reduce((a, c) => a + c.stacks.length, 0);
+  return `${count(n, "condition")}, ${count(stacks, "stack")}`;
 }
 
 /** A folder name that says it is the control ("Control", "ctrl", "untreated", "vehicle", "mock"). */

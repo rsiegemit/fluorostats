@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Listing } from "@/api/types";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionsFromFolders, isControlName, suggestExtras } from "./fill";
+import { conditionsFromFolders, fillSummary, isControlName, suggestExtras } from "./fill";
 
 const ROOT = "/data/Dextran";
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({
@@ -117,5 +117,14 @@ describe("the control from folder names", () => {
     expect(conditionsFromFolders(two, ["ctrl A", "Vehicle"].map((f) => listing(`/d/${f}`, ["a.tif"]))).draft.control).toBeNull();
     expect(isControlName("untreated cells")).toBe(true);
     expect(isControlName("Controlled release")).toBe(false);
+  });
+});
+
+describe("fillSummary", () => {
+  it("counts what a fill makes, as it will make it, before it is confirmed", () => {
+    expect(fillSummary(conditionsFromFolders(root, subs))).toBe("4 conditions, 15 stacks");
+    const one = listing("/data/one", ["a.oib", "b.oib"]);
+    expect(fillSummary(conditionsFromFolders(one, []))).toBe("1 condition, 2 stacks");
+    expect(fillSummary(conditionsFromFolders(listing("/data/none", ["notes"], "other"), []))).toBe("No stacks here or in its sub-folders");
   });
 });
