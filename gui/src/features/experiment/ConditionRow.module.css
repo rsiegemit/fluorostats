@@ -400,3 +400,10 @@
     grid-template-columns: 24px 200px minmax(0, 1fr);
   }
 }
+
+/* forced colours paint no shadows: the Add stacks tile keeps its edge as a border */
+@media (forced-colors: active) {
+  .add {
+    border: 1px dashed CanvasText;
+  }
+}

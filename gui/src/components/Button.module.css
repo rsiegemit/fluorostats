@@ -106,3 +106,10 @@
   background: var(--raise);
   color: var(--accent);
 }
+
+/* forced colours flatten fills: the primary button keeps its boundary */
+@media (forced-colors: active) {
+  .primary {
+    border: 1px solid ButtonText;
+  }
+}

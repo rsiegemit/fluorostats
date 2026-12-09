@@ -101,8 +101,11 @@
 .row:active {
   background: var(--raise);
 }
+/* an outline, not a shadow: WebKit paints no box-shadow on a table row */
 .row:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .rowOn,
 .rowOn:hover {

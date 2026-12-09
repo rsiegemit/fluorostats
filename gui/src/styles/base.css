@@ -74,6 +74,11 @@ h4 {
   text-wrap: balance;
 }
 
+/* a table's headers are strong (600), as every other emphasis is, not the browser's bold */
+th {
+  font-weight: var(--weight-strong);
+}
+
 button,
 input,
 select,
