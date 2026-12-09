@@ -2,6 +2,7 @@ import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { fmtNumber } from "@/lib/format";
 import { useWidth } from "./hooks";
+import { ChartActions } from "./ChartFrame";
 import { binCounts, binEdges, type SizeGroup } from "./domainsModel";
 import s from "./charts.module.css";
 import x from "./extras.module.css";
@@ -80,8 +81,8 @@ interface SizeHistogramProps {
   threshold: number | null;
   unit: string;
   words?: HistogramWords;
-  /** Where the bins start (0 for sizes, 1 for elongation). */
-  start?: number;
+  /** Where the bins start (0 for sizes, 1 for elongation; null: at the smallest value). */
+  start?: number | null;
 }
 
 /** One value per structure or object, per condition, as small-multiple histograms on one axis; a large size marked when given. */
@@ -97,7 +98,10 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
   const withUnit = (v: number | null) => (unit ? `${fmtNumber(v)} ${unit}` : fmtNumber(v));
   const describe = groups.map((g) => `${g.name}: ${g.values.length} ${words.things}, median ${withUnit(median(g.values))}`).join("; ");
   return (
-    <div ref={ref} className={s.plot}>
+    <div ref={ref} className={s.plot} data-chart="">
+      <div className={s.toolbar}>
+        <ChartActions title={words.title} />
+      </div>
       <svg width={w} height={h} role="img" aria-label={`${words.title}. ${describe}`}>
         {xs.ticks(6).map((t) => (
           <g key={t}>

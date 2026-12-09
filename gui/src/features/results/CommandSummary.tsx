@@ -5,6 +5,8 @@ import { useTable } from "@/api/hooks";
 import type { CommandId, Run, RunFile, Table } from "@/api/types";
 import { EmptyState, Notice, Skeleton } from "@/components";
 import { ContrastsTable } from "./ContrastsTable";
+import { EffectChart } from "./EffectChart";
+import { FoldChart, MeanForests, NeededChart, StatisticChart } from "./StatsCharts";
 import { figureGroups, formatName, powerSeries, samplesNeeded, stratifiedContrasts } from "./commandModel";
 import { PowerChart, seriesName } from "./PowerChart";
 import { fileNamed, parseContrasts } from "./summaryModel";
@@ -26,17 +28,36 @@ function WithTable({ file, children }: { file: RunFile; children: (t: Table) => 
   return <>{children(table.data)}</>;
 }
 
-type StatsView = "contrasts" | "stratified" | "table";
-// What `fluorostats stats` writes, in reading order, and how each is shown.
+type StatsView = "contrasts" | "stratified" | "stouffer" | "srh" | "fold" | "mean";
+// What `fluorostats stats` writes, in reading order, and how each is shown (a chart, then the table).
 const STATS_FILES: { file: string; title: string; view: StatsView; note?: string }[] = [
   { file: "pairwise.csv", title: "Every pair of groups", view: "contrasts" },
   { file: "welch.csv", title: "Welch t-test (parametric)", view: "contrasts", note: "Assumes normally distributed values; run on request beside the Mann-Whitney tests." },
   { file: "stratified.csv", title: "Within each stratum", view: "stratified" },
-  { file: "stouffer.csv", title: "Pooled across strata (Stouffer)", view: "table" },
-  { file: "scheirer_ray_hare.csv", title: "Two factors (Scheirer-Ray-Hare)", view: "table" },
-  { file: "bootstrap_fold_change.csv", title: "Fold change of the medians, with 95% bootstrap intervals", view: "table" },
-  { file: "bootstrap_mean.csv", title: "Group means, with 95% bootstrap intervals", view: "table" },
+  { file: "stouffer.csv", title: "Pooled across strata (Stouffer)", view: "stouffer" },
+  { file: "scheirer_ray_hare.csv", title: "Two factors (Scheirer-Ray-Hare)", view: "srh" },
+  { file: "bootstrap_fold_change.csv", title: "Fold change of the medians, with 95% bootstrap intervals", view: "fold" },
+  { file: "bootstrap_mean.csv", title: "Group means, with 95% bootstrap intervals", view: "mean" },
 ];
+
+/** A stats table as its chart and, beside it, the table itself. */
+function StatsView({ table: t, view }: { table: Table; view: StatsView }) {
+  if (view === "contrasts" || view === "stratified") {
+    const tests = view === "stratified" ? stratifiedContrasts(t) : parseContrasts(t);
+    return (
+      <>
+        <EffectChart tests={tests} metrics={[]} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
+        <ContrastsTable tests={tests} metrics={[]} />
+      </>
+    );
+  }
+  return (
+    <>
+      {view === "fold" ? <FoldChart table={t} /> : view === "mean" ? <MeanForests table={t} /> : <StatisticChart table={t} kind={view} />}
+      <PlainTable table={t} />
+    </>
+  );
+}
 
 /** A results table as written, without the columns that repeat one fact on every row (named below it). */
 function PlainTable({ table }: { table: Table }) {
@@ -80,15 +101,7 @@ function StatsSection({ file, title, view, note }: { file: RunFile; title: strin
       <h2 className={st.h2}>{title}</h2>
       {note && <p className={st.lede}>{note}</p>}
       <WithTable file={file}>
-        {(t) =>
-          t.rows.length === 0 ? (
-            <p className={st.lede}>No comparison could be made.</p>
-          ) : view === "table" ? (
-            <PlainTable table={t} />
-          ) : (
-            <ContrastsTable tests={view === "stratified" ? stratifiedContrasts(t) : parseContrasts(t)} metrics={[]} />
-          )
-        }
+        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} view={view} />)}
       </WithTable>
     </section>
   );
@@ -153,7 +166,16 @@ function PowerSummary({ run }: { run: Run }) {
           The fewest samples per group at which a two-sided Mann-Whitney test detects the pilot's difference with
           {target !== null ? ` ${Math.round(target * 100)} %` : " the target"} power, from simulated experiments resampling the pilot table.
         </p>
-        {summary && <WithTable file={summary}>{(t) => <SamplesNeededTable table={t} />}</WithTable>}
+        {summary && (
+          <WithTable file={summary}>
+            {(t) => (
+              <>
+                <NeededChart rows={samplesNeeded(t)} target={target} />
+                <SamplesNeededTable table={t} />
+              </>
+            )}
+          </WithTable>
+        )}
       </section>
       {curve && <WithTable file={curve}>{(t) => <PowerChart series={powerSeries(t)} target={target} />}</WithTable>}
     </div>

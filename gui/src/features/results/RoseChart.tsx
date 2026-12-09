@@ -1,0 +1,119 @@
+import { scaleLinear } from "d3-scale";
+import { seriesVar } from "@/lib/color";
+import { useWidth } from "./hooks";
+import { ChartFrame } from "./ChartFrame";
+import { circularBins, type RoundBin } from "./chartModel";
+import s from "./charts.module.css";
+
+/** Angles of one group (a condition): its name, colour index and values in degrees. */
+export interface AngleGroup {
+  name: string;
+  series: number;
+  values: number[];
+}
+
+const R = 84;
+const PAD = { x: 46, top: 52, bottom: 24 };
+const BIN = 15;
+
+const rad = (deg: number) => (deg * Math.PI) / 180;
+/** A point `r` from the centre at `deg` (0° to the right, counter-clockwise, as angles are measured). */
+const at = (cx: number, cy: number, r: number, deg: number): [number, number] => [cx + r * Math.cos(rad(deg)), cy - r * Math.sin(rad(deg))];
+
+function wedge(cx: number, cy: number, r: number, b: RoundBin): string {
+  const [x0, y0] = at(cx, cy, r, b.start);
+  const [x1, y1] = at(cx, cy, r, b.end);
+  return `M${cx} ${cy}L${x0} ${y0}A${r} ${r} 0 0 0 ${x1} ${y1}Z`;
+}
+
+const peak = (bins: RoundBin[]) => bins.reduce((best, b) => (b.count > best.count ? b : best), bins[0]!);
+
+/**
+ * Angles as a rose per group: the circle cut into 15° slices, each wedge reaching out
+ * further the more values fall in it (its area grows with the count). An axis (0–180°)
+ * draws as a half circle, since 10° and 190° are the same line; a direction as a full one.
+ */
+export function RoseChart({ groups, period, title, help, things }: { groups: AngleGroup[]; period: 180 | 360; title: string; help?: string; things: string }) {
+  const binned = groups.map((g) => ({ ...g, bins: circularBins(g.values, period, BIN) }));
+  const describe = binned
+    .map((g) => (g.values.length ? `${g.name}: ${g.values.length} ${things}, most between ${peak(g.bins).start}° and ${peak(g.bins).end}°` : `${g.name}: none`))
+    .join("; ");
+  const data = {
+    columns: ["Group", "Angle", things.charAt(0).toUpperCase() + things.slice(1)],
+    rows: binned.flatMap((g) => g.bins.map((b) => [g.name, `${b.start}–${b.end}°`, b.count])),
+  };
+  return (
+    <ChartFrame title={title} help={help} data={data}>
+      <RosePlot groups={binned} period={period} label={`${title}. ${describe}`} />
+    </ChartFrame>
+  );
+}
+
+function RosePlot({ groups, period, label }: { groups: (AngleGroup & { bins: RoundBin[] })[]; period: 180 | 360; label: string }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const w = Math.max(width, 2 * R + 2 * PAD.x);
+  const cellW = 2 * R + 2 * PAD.x;
+  const cellH = PAD.top + (period === 180 ? R : 2 * R) + PAD.bottom;
+  const cols = Math.max(1, Math.floor(w / cellW));
+  const h = Math.ceil(groups.length / cols) * cellH;
+  const max = Math.max(1, ...groups.flatMap((g) => g.bins.map((b) => b.count)));
+  const rings = scaleLinear().domain([0, max]).ticks(3).filter((t) => t > 0 && Number.isInteger(t));
+  const radius = (c: number) => R * Math.sqrt(c / max);
+  return (
+    <div ref={ref} className={s.plot}>
+      <svg width={w} height={h} role="img" aria-label={label}>
+        {groups.map((g, i) => {
+          const cx = (i % cols) * cellW + cellW / 2;
+          const cy = Math.floor(i / cols) * cellH + PAD.top + R;
+          return <Rose key={g.name} group={g} cx={cx} cy={cy} period={period} rings={rings} radius={radius} />;
+        })}
+      </svg>
+    </div>
+  );
+}
+
+interface RoseProps {
+  group: AngleGroup & { bins: RoundBin[] };
+  cx: number;
+  cy: number;
+  period: 180 | 360;
+  rings: number[];
+  radius: (count: number) => number;
+}
+
+/** One group's rose: count rings, angle spokes and labels, its wedges, and its name with n above. */
+function Rose({ group: g, cx, cy, period, rings, radius }: RoseProps) {
+  const spokes = period === 180 ? [0, 45, 90, 135, 180] : [0, 90, 180, 270];
+  const arc = (r: number) => (period === 180 ? `M${cx + r} ${cy}A${r} ${r} 0 0 0 ${cx - r} ${cy}` : `M${cx + r} ${cy}A${r} ${r} 0 1 0 ${cx - r} ${cy}A${r} ${r} 0 1 0 ${cx + r} ${cy}`);
+  const top = cy - R - 34;
+  return (
+    <g>
+      <circle className={s.swatch} cx={cx - 40} cy={top} r={4} style={{ fill: seriesVar(g.series) }} />
+      <text className={s.category} x={cx - 32} y={top} dy="0.32em">
+        {g.name.length > 14 ? `${g.name.slice(0, 13)}…` : g.name}
+        <tspan className={s.n}> n = {g.values.length}</tspan>
+      </text>
+      {[...rings, null].map((t) => (
+        <path key={t ?? "edge"} className={t === null ? s.axis : s.ring} d={arc(t === null ? R : radius(t))} fill="none" />
+      ))}
+      {spokes.map((deg) => {
+        const [x1, y1] = at(cx, cy, R, deg);
+        const [lx, ly] = at(cx, cy, R + 12, deg);
+        return (
+          <g key={deg}>
+            <line className={s.grid} x1={cx} y1={cy} x2={x1} y2={y1} />
+            <text className={s.tick} x={lx} y={ly} dy="0.32em" textAnchor={Math.abs(lx - cx) < 4 ? "middle" : lx > cx ? "start" : "end"}>
+              {deg}°
+            </text>
+          </g>
+        );
+      })}
+      {g.bins.map((b) => b.count > 0 && <path key={b.start} className={s.wedge} d={wedge(cx, cy, radius(b.count), b)} style={{ fill: seriesVar(g.series) }} />)}
+      {rings.map((t) => (
+        <text key={t} className={s.tick} x={cx + radius(t)} y={cy + 12} textAnchor="middle">
+          {t}
+        </text>
+      ))}
+    </g>
+  );
+}

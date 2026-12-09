@@ -6,8 +6,10 @@ import { TableActions } from "@/features/commands/TableActions";
 import { ContrastsTable } from "./ContrastsTable";
 import { FitSection, ProfilesSection } from "./DepthSections";
 import { PartitionSection, SizesSection } from "./DomainsSections";
+import { EffectChart } from "./EffectChart";
+import { GroupSummarySection } from "./GroupSummarySection";
 import { MetricPicker, useChosenMetrics } from "./MetricPicker";
-import { StripPlot } from "./StripPlot";
+import { SampleChart, SampleScatter } from "./SampleCharts";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
 import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import {
@@ -77,9 +79,11 @@ function SummaryBody({ run, tool, spec, table }: { run: Run; tool: AnalysisId; s
         strips={strips}
         picker={<MetricPicker all={all} chosen={chosen} onChoose={choose} />}
         actions={<TableActions path={fileNamed(run.files, spec.perSample)!.path} />}
+        scatter={<SampleScatter table={table} spec={spec} metrics={[...shown, ...all.filter((m) => !shown.includes(m))]} order={order} />}
       />
+      <GroupSummarySection run={run} tool={tool} spec={spec} order={order} />
       <FitSection table={table} order={order} config={run.config} />
-      <SizesSection run={run} spec={spec} order={order} />
+      <SizesSection run={run} tool={tool} spec={spec} order={order} />
       <PartitionSection run={run} spec={spec} order={order} />
       <ViabilitySection table={table} tool={tool} order={order} />
       <ViabilityDepthSection run={run} spec={spec} order={order} />
@@ -119,7 +123,7 @@ function SmallSamplesNotice({ minN }: { minN: number }) {
 }
 
 /** The per-sample strips, the measure picker, and what can be run on the per-sample table. */
-function PerSampleSection({ strips, picker, actions }: { strips: { metric: MetricSpec; groups: StripGroup[] }[]; picker: ReactNode; actions: ReactNode }) {
+function PerSampleSection({ strips, picker, actions, scatter }: { strips: { metric: MetricSpec; groups: StripGroup[] }[]; picker: ReactNode; actions: ReactNode; scatter: ReactNode }) {
   return (
     <section className={s.section} aria-labelledby="samples-title">
       <div className={s.sectionHead}>
@@ -139,10 +143,11 @@ function PerSampleSection({ strips, picker, actions }: { strips: { metric: Metri
       ) : (
         <div className={s.grid}>
           {strips.map((st) => (
-            <StripPlot key={st.metric.column} metric={st.metric} groups={st.groups} />
+            <SampleChart key={st.metric.column} metric={st.metric} groups={st.groups} />
           ))}
         </div>
       )}
+      {scatter}
     </section>
   );
 }
@@ -172,7 +177,10 @@ function ComparisonSection({ run, spec, metrics, nGroups }: { run: Run; spec: Su
       ) : tests.length === 0 ? (
         <p className={s.lede}>{noTestsText(nGroups)}</p>
       ) : (
-        <ContrastsTable tests={tests} metrics={metrics} />
+        <>
+          <EffectChart tests={tests} metrics={metrics} />
+          <ContrastsTable tests={tests} metrics={metrics} />
+        </>
       )}
     </section>
   );

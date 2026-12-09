@@ -3,6 +3,7 @@ import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-sca
 import { seriesVar } from "@/lib/color";
 import { fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { useWidth } from "./hooks";
+import { ChartActions } from "./ChartFrame";
 import { formatTick, jitter, tickDecimals, type MetricSpec, type StripGroup } from "./summaryModel";
 import s from "./charts.module.css";
 
@@ -77,7 +78,7 @@ export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: Stri
     .join("; ");
 
   return (
-    <figure className={s.card}>
+    <figure className={s.card} data-chart="">
       <ChartTitle metric={metric} />
       <div ref={ref} className={s.plot} onMouseLeave={() => setHover(null)}>
         <svg width={w} height={H} role="img" aria-label={`${metric.label}. ${describe}`}>
@@ -198,13 +199,16 @@ function StripSampleTable({ groups, metric }: { groups: StripGroup[]; metric: Me
 
 function ChartTitle({ metric }: { metric: MetricSpec }) {
   return (
-    <figcaption className={s.caption}>
-      <span className={s.chartTitle}>
-        {metric.label}
-        {metric.unit && metric.format === "number" && <span className={s.unit}> ({metric.unit})</span>}
-      </span>
-      <span className={s.help}>{metric.help}</span>
-    </figcaption>
+    <div className={s.head}>
+      <figcaption className={s.caption}>
+        <span className={s.chartTitle}>
+          {metric.label}
+          {metric.unit && metric.format === "number" && <span className={s.unit}> ({metric.unit})</span>}
+        </span>
+        <span className={s.help}>{metric.help}</span>
+      </figcaption>
+      <ChartActions title={metric.label} />
+    </div>
   );
 }
 

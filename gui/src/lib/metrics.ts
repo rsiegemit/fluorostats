@@ -20,6 +20,8 @@ export interface MetricInfo {
   perWindow?: boolean;
   /** A record of the run (calibration, a yes/no flag), not a measurement: not offered as a chart. */
   bookkeeping?: boolean;
+  /** An angle that wraps round: 180 for an axis (10° and 190° are the same line), 360 for a direction. Charted round, not on a line. */
+  circular?: 180 | 360;
 }
 
 const count = (label: string, help: string): MetricInfo => ({ label, format: "number", digits: 0, help });
@@ -27,6 +29,7 @@ const record = (label: string, help: string, unit?: string): MetricInfo => ({ la
 const share = (label: string, help: string): MetricInfo => ({ label, format: "percent", help });
 const num = (label: string, help: string, unit?: string, digits?: number): MetricInfo => ({ label, unit, format: "number", help, digits });
 const ratio = (label: string, help: string): MetricInfo => num(label, help, undefined, 2);
+const angle = (label: string, help: string, circular: 180 | 360): MetricInfo => ({ ...num(label, help, "°", 0), circular });
 
 // The quant commands' opt-in per-file columns (report.OPTIONAL_METRICS, quant3d
 // --densities) and objects.csv's per-object columns.
@@ -40,7 +43,7 @@ const QUANT_OPTIONAL: Record<string, MetricInfo> = {
   median_major_axis_um: num("Object long axis", "Median length of the objects' longest axis.", "µm"),
   median_minor_axis_um: num("Object short axis", "Median length of the objects' shortest axis.", "µm"),
   object_orientation_order: ratio("Object alignment", "How much the objects point the same way: 0 is every direction, 1 all parallel."),
-  object_mean_orientation_deg: num("Main object direction", "The direction the objects' long axes point on average, from 0 to 180 degrees.", "°", 0),
+  object_mean_orientation_deg: angle("Main object direction", "The direction the objects' long axes point on average, from 0 to 180 degrees.", 180),
   // Measure object spacing
   nn_mean_distance_um: num("Nearest-neighbour distance", "Mean centre-to-centre distance from each object to the closest other object.", "µm"),
   nn_median_distance_um: num("Nearest-neighbour distance (median)", "Median centre-to-centre distance from each object to the closest other object.", "µm"),
@@ -53,14 +56,14 @@ const QUANT_OPTIONAL: Record<string, MetricInfo> = {
   radial_r_max_um: num("Farthest object from the centre", "Distance from the centre to the farthest object: the radius the positions are measured against.", "µm"),
   angular_gini: ratio("Unevenness around the centre", "How unevenly the objects are spread by direction round the centre: 0 is evenly all round, towards 1 bunched in one arc."),
   angular_resultant_length: ratio("Lopsidedness", "How much the objects lean to one side of the centre: 0 is balanced, 1 all in one direction."),
-  angular_dominant_deg: num("Direction objects lean", "The direction, seen from the centre, the objects lean towards, from 0 to 360 degrees; it means little when lopsidedness is low.", "°", 0),
+  angular_dominant_deg: angle("Direction objects lean", "The direction, seen from the centre, the objects lean towards, from 0 to 360 degrees; it means little when lopsidedness is low.", 360),
   // Distance to a second channel
   assoc_median_distance_um: num("Distance to the second channel", "Median distance from each object's centre to the nearest signal of the second channel.", "µm"),
   assoc_mean_distance_um: num("Distance to the second channel (mean)", "Mean distance from each object's centre to the nearest signal of the second channel.", "µm"),
   assoc_fraction_within_voxel: share("Objects on the second channel", "Share of the objects whose centre lies on, or within one voxel of, the second channel's signal."),
   // Measure network texture
   texture_coherence: ratio("Signal alignment", "How much the signal runs in one direction: 0 is no preferred direction, 1 fully aligned."),
-  texture_orientation_deg: num("Main signal direction", "The direction the signal mostly runs, from 0 to 180 degrees.", "°", 0),
+  texture_orientation_deg: angle("Main signal direction", "The direction the signal mostly runs, from 0 to 180 degrees.", 180),
   mesh_size_um: num("Mesh size", "Typical gap between strands of the network: twice the mean distance from a point in a gap to the nearest strand.", "µm"),
   // Signal spread without a threshold (3D)
   lateral_intensity_gini: ratio(
@@ -95,7 +98,7 @@ const QUANT_OPTIONAL: Record<string, MetricInfo> = {
   "quant2d:eq_diameter_um": num("Diameter", "Diameter of a circle with the object's area.", "µm"),
   elongation: ratio("Elongation", "Ratio of the longest to the shortest axis: 1 is round, higher is stretched."),
   solidity: ratio("Solidity", "Share of its outline the object fills: 1 is smooth-edged, lower is ragged or notched."),
-  orientation_deg: num("Direction", "The direction of the object's long axis, from 0 to 180 degrees.", "°", 0),
+  orientation_deg: angle("Direction", "The direction of the object's long axis, from 0 to 180 degrees; 10° and 190° would be the same line.", 180),
   major_axis_um: num("Long axis", "Length of the object's longest axis.", "µm"),
   minor_axis_um: num("Short axis", "Length of the object's shortest axis.", "µm"),
 };
@@ -147,6 +150,15 @@ const METRICS: Record<string, MetricInfo> = {
   },
   // one row per structure (domains_per_domain.csv), and inside vs surrounding gel with depth (domains_depth_partition.csv)
   eq_diameter_um: { label: "Diameter", unit: "µm", format: "number", help: "Equivalent-sphere diameter: the diameter of a sphere with the structure's volume." },
+  volume_um3: num("Volume", "Volume of the structure.", "µm³"),
+  sphericity: ratio("Roundness", "Sphericity: 1 is a perfect sphere, lower is flattened or irregular."),
+  z_um: num("Height in the stack", "Position of the centre along the stack (z), from the first slice.", "µm"),
+  y_um: num("Position down the image", "Position of the centre down the image (y).", "µm"),
+  x_um: num("Position across the image", "Position of the centre across the image (x).", "µm"),
+  "domains:depth_um": num("Depth", "Depth of the centre below the gel surface.", "µm"),
+  mean_inside: num("Intensity inside", "Mean blank-subtracted intensity inside the structure."),
+  mean_shell: num("Intensity just around it", "Mean blank-subtracted intensity of the gel in a thin shell round the structure."),
+  enrichment: { label: "Brightness inside vs around", format: "fold", help: "The structure's mean intensity divided by that of the gel just around it." },
   mean_domain: { label: "Inside structures", format: "number", help: "Mean blank-subtracted intensity inside structures at this depth." },
   mean_matrix: { label: "Surrounding gel", format: "number", help: "Mean blank-subtracted intensity of the gel outside structures at this depth." },
   mean_depleted: { label: "Darker than around it", format: "number", help: "Mean blank-subtracted intensity of gel darker than its surroundings at this depth." },

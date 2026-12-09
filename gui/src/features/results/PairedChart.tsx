@@ -1,6 +1,7 @@
 import { scaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { useWidth } from "./hooks";
+import { ChartActions } from "./ChartFrame";
 import { formatValue } from "./StripPlot";
 import { formatTick, tickDecimals, type MetricSpec } from "./summaryModel";
 import type { PairRow } from "./viabilityModel";
@@ -40,20 +41,11 @@ export function PairedChart({ rows, a, b, title }: { rows: PairRow[]; a: MetricS
   const ticks = xs.ticks(5);
   const decimals = tickDecimals(ticks, a.format === "percent" ? 100 : 1);
   return (
-    <figure className={s.card}>
-      <figcaption className={s.caption}>
-        <span className={s.chartTitle}>{title}</span>
-        <span className={x.pairKey}>
-          <svg width={12} height={12} aria-hidden="true">
-            <circle cx={6} cy={6} r={5} className={x.keyMark} />
-          </svg>
-          {a.label}
-          <svg width={14} height={14} aria-hidden="true">
-            <path d="M7 1L13 7L7 13L1 7Z" className={x.keyMarkOpen} />
-          </svg>
-          {b.label}
-        </span>
-      </figcaption>
+    <figure className={s.card} data-chart="">
+      <div className={s.head}>
+        <PairCaption a={a} b={b} title={title} />
+        <ChartActions title={title} />
+      </div>
       <div ref={ref} className={s.plot}>
         <svg width={w} height={h} role="img" aria-label={`${title}, per sample: ${a.label} and ${b.label}`}>
           {ticks.map((t) => (
@@ -71,6 +63,25 @@ export function PairedChart({ rows, a, b, title }: { rows: PairRow[]; a: MetricS
       </div>
       <PairTable rows={rows} a={a} b={b} title={title} />
     </figure>
+  );
+}
+
+/** The title and the key: a filled circle for the first readout, an open diamond for the second. */
+function PairCaption({ a, b, title }: { a: MetricSpec; b: MetricSpec; title: string }) {
+  return (
+    <figcaption className={s.caption}>
+      <span className={s.chartTitle}>{title}</span>
+      <span className={x.pairKey}>
+        <svg width={12} height={12} aria-hidden="true">
+          <circle cx={6} cy={6} r={5} className={x.keyMark} />
+        </svg>
+        {a.label}
+        <svg width={14} height={14} aria-hidden="true">
+          <path d="M7 1L13 7L7 13L1 7Z" className={x.keyMarkOpen} />
+        </svg>
+        {b.label}
+      </span>
+    </figcaption>
   );
 }
 

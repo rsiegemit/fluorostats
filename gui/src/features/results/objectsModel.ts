@@ -7,21 +7,17 @@ import { shellNumber } from "@/lib/metrics";
 import { sizeGroups, type SizeGroup } from "./domainsModel";
 import { meanSem, stripGroups, type ProfileSeries, type SummarySpec } from "./summaryModel";
 
-/** The per-object measures the Objects view can show, those objects.csv has. */
-export const OBJECT_MEASURES = ["eq_diameter_um", "elongation"] as const;
-export type ObjectMeasure = (typeof OBJECT_MEASURES)[number];
+/** The columns of a one-row-per-object table that name or number the object rather than measure it. */
+export const OBJECT_IDS = ["file", "condition", "replicate", "object", "group", "stack", "role", "label", "truncated"];
 
-/** The measures of objects.csv with a value in some row. */
-export function objectMeasures(table: Table): ObjectMeasure[] {
-  return OBJECT_MEASURES.filter((m) => {
-    const i = table.columns.indexOf(m);
-    return i >= 0 && table.rows.some((r) => typeof r[i] === "number" && Number.isFinite(r[i]));
-  });
+/** Every measure of a per-object table (objects.csv, domains_per_domain.csv): its numeric columns with a value in some row, in table order. */
+export function objectMeasures(table: Table): string[] {
+  return table.columns.filter((m, i) => !OBJECT_IDS.includes(m) && table.rows.some((r) => typeof r[i] === "number" && Number.isFinite(r[i])));
 }
 
-/** One measure of every object per condition (objects.csv names the condition "condition"). */
-export const objectGroups = (table: Table, measure: ObjectMeasure, order: readonly string[] = []): SizeGroup[] =>
-  sizeGroups(table, order, { group: "condition", value: measure });
+/** One measure of every object per condition (objects.csv names the condition "condition"; domains_per_domain.csv "group"). */
+export const objectGroups = (table: Table, measure: string, order: readonly string[] = [], group = "condition"): SizeGroup[] =>
+  sizeGroups(table, order, { group, value: measure });
 
 /** The share-per-ring columns of a per-file table, innermost first. */
 export function shellColumns(columns: readonly string[]): { column: string; ring: number }[] {

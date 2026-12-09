@@ -4,6 +4,7 @@ import { area, line, type Area, type Line } from "d3-shape";
 import { seriesVar } from "@/lib/color";
 import { fmtNumber, fmtPercent } from "@/lib/format";
 import { useWidth } from "./hooks";
+import { ChartActions } from "./ChartFrame";
 import { formatTick, nearestPoints, tickDecimals, type ProfileSeries, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
 
@@ -117,8 +118,11 @@ export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, form
   const banded = pts.some((p) => p.sem !== null);
 
   return (
-    <div className={s.profile}>
-      <ProfileLegend items={legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n }))} banded={banded} />
+    <div className={s.profile} data-chart="">
+      <div className={s.head}>
+        <ProfileLegend items={legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n }))} banded={banded} />
+        <ChartActions title={`${axis} against ${xAxis.noun}`} />
+      </div>
       <div ref={ref} className={s.plot}>
         <svg width={w} height={H} role="img" aria-label={`${axis} against ${xAxis.noun} for ${series.map((sr) => sr.name).join(", ")}`}>
           <ProfileAxes geo={geo} w={w} axis={axis} xAxis={xAxis} />

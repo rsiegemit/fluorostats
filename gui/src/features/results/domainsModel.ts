@@ -13,6 +13,14 @@ const isAux = (table: Table, r: Scalar[]) => {
   const i = col(table, "role");
   return i >= 0 && r[i] === "aux";
 };
+/** Whether the medians count this structure or object: not in an extra field, not cut by the stack's edge. */
+const counted = (table: Table, r: Scalar[]) => {
+  const ti = col(table, "truncated");
+  return !isAux(table, r) && !(ti >= 0 && text(r[ti]).toLowerCase() === "true");
+};
+
+/** A per-object table with only the rows the medians count (see `counted`). */
+export const countedRows = (table: Table): Table => ({ ...table, rows: table.rows.filter((r) => counted(table, r)) });
 
 export interface SizeGroup {
   name: string;
@@ -27,17 +35,23 @@ export interface SizeGroup {
  * One value of every structure or object per condition (default: domains' equivalent
  * diameters), as the per-stack medians count them: those cut by the stack's edge
  * (`truncated`), in extra fields, or with no value are left out and counted. Every
- * condition of `order` (the manifest's) is kept, one with none too.
+ * condition of `order` (the manifest's) is kept, one with none too. `keepAll` keeps
+ * every row with a value (a table charted as it is); a null group column makes one group.
  */
-export function sizeGroups(table: Table, order: readonly string[] = [], columns = { group: "group", value: "eq_diameter_um" }): SizeGroup[] {
-  const gi = col(table, columns.group);
+export function sizeGroups(
+  table: Table,
+  order: readonly string[] = [],
+  columns: { group: string | null; value: string } = { group: "group", value: "eq_diameter_um" },
+  keepAll = false,
+): SizeGroup[] {
+  const gi = columns.group === null ? -1 : col(table, columns.group);
   const di = col(table, columns.value);
-  const ti = col(table, "truncated");
-  if (gi < 0 || di < 0) return [];
-  const names = groupOrder([...order, ...table.rows.map((r) => text(r[gi]))], order);
+  if ((gi < 0 && columns.group !== null) || di < 0) return [];
+  const groupOf = (r: Scalar[]) => (gi < 0 ? "All rows" : text(r[gi]));
+  const names = groupOrder([...(gi < 0 ? [] : order), ...table.rows.map(groupOf)], gi < 0 ? [] : order);
   return names.map((name, series) => {
-    const rows = table.rows.filter((r) => text(r[gi]) === name);
-    const kept = rows.filter((r) => !isAux(table, r) && !(ti >= 0 && text(r[ti]).toLowerCase() === "true"));
+    const rows = table.rows.filter((r) => groupOf(r) === name);
+    const kept = keepAll ? rows : rows.filter((r) => counted(table, r));
     const values = kept.map((r) => asFinite(r[di])).filter((v): v is number => v !== null);
     return { name, series, values, excluded: rows.length - values.length };
   });
@@ -45,10 +59,12 @@ export function sizeGroups(table: Table, order: readonly string[] = [], columns 
 
 /**
  * Shared histogram bin edges for every group, on round numbers, from `start` (0 for
- * sizes; 1 for elongation, which is never below it); the threshold widens the range to show its line.
+ * sizes; 1 for elongation, which is never below it; null starts at the smallest value,
+ * for measures that can be negative); the threshold widens the range to show its line.
  */
-export function binEdges(groups: readonly SizeGroup[], threshold: number | null, target = 16, start = 0): number[] {
+export function binEdges(groups: readonly SizeGroup[], threshold: number | null, target = 16, from: number | null = 0): number[] {
   const all = groups.flatMap((g) => g.values);
+  const start = from ?? Math.min(...all);
   const hi = Math.max(threshold ?? start, ...all);
   if (!(hi > start)) return [];
   const t = scaleLinear().domain([start, hi]).ticks(target);

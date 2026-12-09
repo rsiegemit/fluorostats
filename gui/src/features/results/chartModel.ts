@@ -1,0 +1,163 @@
+// The shared chart models: round (circular) bins for angles,
+// scatter groups and scales, and the condition summaries a run's group tables
+// already hold. Nothing here re-computes a result: the charts draw the run's own
+// numbers, binned or grouped for display.
+
+import { scaleLinear } from "d3-scale";
+import type { Scalar, Table } from "@/api/types";
+import { asFinite } from "@/lib/format";
+import { groupOrder } from "./summaryModel";
+
+const col = (table: Table, name: string | null) => (name === null ? -1 : table.columns.indexOf(name));
+const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
+
+// --- angles --------------------------------------------------------------------------
+
+export interface RoundBin {
+  /** Degrees, start inclusive, end exclusive. */
+  start: number;
+  end: number;
+  count: number;
+}
+
+/**
+ * Angles counted in `width`-degree bins round a circle of `period` degrees (180 for an
+ * axis, 360 for a direction): each angle is first wrapped into [0, period), so 190° on
+ * an axis is counted with 10°.
+ */
+export function circularBins(values: readonly number[], period: 180 | 360, width = 15): RoundBin[] {
+  const n = Math.max(1, Math.round(period / width));
+  const step = period / n;
+  const bins = Array.from({ length: n }, (_, k) => ({ start: k * step, end: (k + 1) * step, count: 0 }));
+  for (const v of values) {
+    if (!Number.isFinite(v)) continue;
+    const wrapped = ((v % period) + period) % period;
+    const k = Math.min(n - 1, Math.floor(wrapped / step));
+    bins[k]!.count += 1;
+  }
+  return bins;
+}
+
+// --- scatter -------------------------------------------------------------------------
+
+export interface ScatterPoint {
+  x: number;
+  y: number;
+  label: string;
+}
+
+export interface ScatterGroup {
+  name: string;
+  series: number;
+  points: ScatterPoint[];
+}
+
+export interface ScatterColumns {
+  x: string;
+  y: string;
+  /** The column naming each row's group, or null for one group of every row. */
+  group: string | null;
+  /** The column naming each row (sample, file), or null. */
+  label: string | null;
+}
+
+/** Every row with a number in both columns, as one group of points per value of the group column (the manifest's order first). */
+export function scatterGroups(table: Table, columns: ScatterColumns, order: readonly string[] = [], allName = "All rows"): ScatterGroup[] {
+  const [xi, yi, gi, li] = [columns.x, columns.y, columns.group, columns.label].map((c) => col(table, c)) as [number, number, number, number];
+  if (xi < 0 || yi < 0) return [];
+  const groupOf = (r: Scalar[]) => (gi < 0 ? allName : text(r[gi]));
+  const names = groupOrder(table.rows.map(groupOf), order);
+  return names.map((name, series) => ({
+    name,
+    series,
+    points: table.rows.flatMap((r, i) => {
+      if (groupOf(r) !== name) return [];
+      const x = asFinite(r[xi]);
+      const y = asFinite(r[yi]);
+      return x === null || y === null ? [] : [{ x, y, label: li >= 0 ? text(r[li]) : `Row ${i + 1}` }];
+    }),
+  }));
+}
+
+/** A round-number axis domain holding every value, padded a little so no point sits on the frame; 0 kept when the values are near it. */
+export function paddedDomain(values: readonly number[]): [number, number] {
+  if (values.length === 0) return [0, 1];
+  let lo = Math.min(...values);
+  let hi = Math.max(...values);
+  const pad = (hi - lo || Math.abs(hi) || 1) * 0.06;
+  lo = lo >= 0 && lo - pad < 0 ? 0 : lo - pad;
+  hi += pad;
+  const d = scaleLinear().domain([lo, hi]).nice(5).domain();
+  return [d[0]!, d[1]!];
+}
+
+// --- condition summaries ---------------------------------------------------------------
+
+export type Spread = "SD" | "SEM";
+
+export interface SummaryPoint {
+  group: string;
+  series: number;
+  n: number | null;
+  mean: number | null;
+  /** The table's spread round the mean (its SD or SEM, as `spread` names). */
+  spread: number | null;
+  median: number | null;
+}
+
+export interface GroupSummary {
+  metric: string;
+  spread: Spread;
+  points: SummaryPoint[];
+}
+
+/** A long group table (group, n, metric, mean, sem): the manifest drivers' *_group_summary.csv. */
+function longSummaries(table: Table, order: readonly string[]): GroupSummary[] {
+  const [gi, ni, mi, ai, si] = ["group", "n", "metric", "mean", "sem"].map((c) => col(table, c)) as number[];
+  const groups = groupOrder(table.rows.map((r) => text(r[gi!])), order);
+  const metrics = groupOrder(table.rows.map((r) => text(r[mi!])));
+  return metrics.map((metric) => ({
+    metric,
+    spread: "SEM",
+    points: groups.flatMap((group, series) => {
+      const r = table.rows.find((row) => text(row[gi!]) === group && text(row[mi!]) === metric);
+      return r ? [{ group, series, n: asFinite(r[ni!]), mean: asFinite(r[ai!]), spread: asFinite(r[si!]), median: null }] : [];
+    }),
+  }));
+}
+
+/** A wide condition table (condition, <metric>_count, _mean, _std, _median): the quant commands' per_condition.csv. */
+function wideSummaries(table: Table, order: readonly string[]): GroupSummary[] {
+  const gi = col(table, "condition");
+  const groups = groupOrder(table.rows.map((r) => text(r[gi])), order);
+  const metrics = table.columns.filter((c) => c.endsWith("_mean")).map((c) => c.slice(0, -"_mean".length));
+  return metrics.map((metric) => {
+    const at = (r: Scalar[], stat: string) => {
+      const i = col(table, `${metric}_${stat}`);
+      return i < 0 ? null : asFinite(r[i]);
+    };
+    return {
+      metric,
+      spread: "SD",
+      points: groups.flatMap((group, series) => {
+        const r = table.rows.find((row) => text(row[gi]) === group);
+        return r ? [{ group, series, n: at(r, "count"), mean: at(r, "mean"), spread: at(r, "std"), median: at(r, "median") }] : [];
+      }),
+    };
+  });
+}
+
+/**
+ * A run's condition summary table, one entry per metric with each condition's mean and
+ * spread as the table states them (SEM in the long tables, SD and the median in
+ * per_condition.csv); metrics with no mean anywhere are left out. Empty for another layout.
+ */
+export function groupSummaries(table: Table, order: readonly string[] = []): GroupSummary[] {
+  const has = (c: string) => table.columns.includes(c);
+  const all = ["group", "metric", "mean", "sem"].every(has)
+    ? longSummaries(table, order)
+    : has("condition") && table.columns.some((c) => c.endsWith("_mean"))
+      ? wideSummaries(table, order)
+      : [];
+  return all.filter((s) => s.points.some((p) => p.mean !== null));
+}
