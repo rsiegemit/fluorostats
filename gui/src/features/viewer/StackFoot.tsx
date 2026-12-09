@@ -13,12 +13,17 @@ export interface Step {
   umPerStep: number;
 }
 
-/** On the image, bottom right: the scale bar, and a spinner while planes load. */
-export function StackFoot({ view, loading }: { view: View | null; loading: boolean }) {
+/** On the image, bottom right: the zoom (screen pixels per image pixel, as a percentage), the scale bar, and a spinner while planes load. */
+export function StackFoot({ view, loading, zoom = null }: { view: View | null; loading: boolean; zoom?: number | null }) {
   const bar = view ? niceScaleBar(1 / view.zoom, 120) : null;
   return (
     <div className={s.foot}>
       {loading && <Spinner size={14} className={s.footSpin} />}
+      {zoom !== null && (
+        <span className={s.zoom} aria-label={`Zoom ${zoom} %`}>
+          {zoom} %
+        </span>
+      )}
       {bar && (
         <div className={s.scalebar} aria-label={`Scale bar ${bar.label}`}>
           <span className={s.scalebarLabel}>{bar.label}</span>

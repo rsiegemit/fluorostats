@@ -112,6 +112,13 @@
   background: var(--on-image);
   box-shadow: var(--on-image-shadow);
 }
+.zoom {
+  color: var(--on-image);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--on-image-shadow);
+}
 .footSpin {
   color: var(--on-image);
   margin-bottom: 2px;

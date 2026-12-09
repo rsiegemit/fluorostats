@@ -6,6 +6,8 @@ import { stepFor } from "./keys";
 
 /** Q / W / E choose the view; O shows or hides the outlines of what was found; 1–9 a channel; A auto-contrasts. */
 const MODE_KEYS: Record<string, ViewMode> = { q: "slice", w: "ortho", e: "3d" };
+/** Z / Y / X: the slice across that axis (looking down, or from either side); M the maximum projection. */
+const PLANE_KEYS: Record<string, Axis> = { z: "z", y: "y", x: "x" };
 /** After G, a letter belongs to the go-to-workspace sequence (usePaletteShortcuts), not to the view. */
 const SEQUENCE_MS = 1200;
 
@@ -26,6 +28,10 @@ interface Options {
   onChannel?: (index: number) => void;
   /** A. */
   onAutoContrast?: () => void;
+  /** Z / Y / X; absent for a single-plane image. */
+  onPlane?: (axis: Axis) => void;
+  /** M; absent for a single-plane image. */
+  onMip?: () => void;
 }
 
 /** The view keys, which work in every view (3D included): true when `key` was one. */
@@ -35,6 +41,8 @@ function viewKey(key: string, o: Options): boolean {
   else if (key === "o" && o.onOutlines) o.onOutlines();
   else if (/^[1-9]$/.test(key) && o.onChannel) o.onChannel(Number(key) - 1);
   else if (key === "a" && o.onAutoContrast) o.onAutoContrast();
+  else if (PLANE_KEYS[key] && o.onPlane) o.onPlane(PLANE_KEYS[key]);
+  else if (key === "m" && o.onMip) o.onMip();
   else return false;
   return true;
 }
