@@ -530,6 +530,9 @@ one implementation of each: `gini` and `coefficient_of_variation` (the `ddof` is
 explicit), `bootstrap_mean_ci` (seeded percentile bootstrap of a mean) and
 `welch_t` (for contrasts that ask for a parametric test by name).
 
+From the command line, `fluorostats stats` runs these on any results table (see
+[All CLI Options](#all-cli-options)).
+
 ### Bootstrap power analysis
 
 ```python
@@ -543,6 +546,9 @@ curve = power_curve(samples_a, samples_b,
 multi = fdr_power_curve(samples_per_metric_a, samples_per_metric_b,
                         ns=[4, 8, 12, 20], n_sims=500)
 ```
+
+From the command line, `fluorostats power` does this from a pilot results table and
+reports the smallest n per group that reaches a target power.
 
 ### Publication styling
 
@@ -708,6 +714,86 @@ earlier run are replaced and named.
 
 `quant3d` also accepts Keyence BZ-X folders as volumes; an input folder with
 nothing to measure exits with status 2.
+
+</details>
+
+<details>
+<summary>fluorostats stats / power (statistics on a results table)</summary>
+
+Both commands read any table with one row per replicate, a column naming each row's
+group and numeric metric columns: `per_file.csv` from `quant2d`/`quant3d`, or
+`domains_per_stack.csv`, `auc_per_stack.csv`, `viability_per_stack.csv` from the
+manifest runs, or your own CSV of that shape.
+
+```bash
+# every pair of groups, Mann-Whitney U + Cliff's δ, BH-FDR across the grid
+fluorostats stats results/domains_per_stack.csv --output stats/ --where role=primary
+
+# within each day, then pooled across days; two-way on ranks; bootstrap intervals
+fluorostats stats per_file.csv --output stats/ --analysis stratified --stratum day \
+    --analysis srh --factor day --analysis bootstrap --seed 1
+
+# how many replicates per group reach 80% power, correcting across the metrics
+fluorostats power pilot/per_file.csv --output power/ --reference Control --fdr
+```
+
+Options of both commands:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--output` | required | Output folder |
+| `--group` | `group`, else `condition` | Column naming each row's group |
+| `--metric` | every numeric column | Metric to analyse (repeatable); identifier columns (`file`, `condition`, `replicate`, `group`, `stack`, `role`) and the group, stratum and factor columns are left out |
+| `--where COLUMN=VALUE` | all rows | Use only matching rows (repeatable), e.g. `role=primary` to leave out reference stacks |
+| `--seed` | `0` | Seed of every bootstrap draw; the same seed gives the same numbers |
+| `--overwrite` | off | Allow an output folder that holds files this tool did not write |
+
+`fluorostats stats` also takes:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--analysis` | `pairs` | Repeatable; one or more of the analyses below |
+| `--stratum` | none | Column to stratify by, for `stratified` (repeatable) |
+| `--factor` | none | Second factor column, for `srh` |
+| `--n-boot` | `5000` | Bootstrap resamples per interval, for `bootstrap` |
+
+| Analysis | Writes | What it computes |
+|----------|--------|------------------|
+| `pairs` | `pairwise.csv` | Two-sided Mann-Whitney U and Cliff's δ for every metric and pair of groups, BH-FDR across all of them |
+| `welch` | `welch.csv` | Welch's t-test in the same layout; parametric, so only when you ask for it, and labelled so |
+| `stratified` | `stratified.csv`, `stouffer.csv` | Mann-Whitney within each stratum, BH-FDR across strata, metrics and pairs; then each metric's per-stratum p-values pooled by Stouffer's Z (two-sided p-values carry no direction) |
+| `srh` | `scheirer_ray_hare.csv` | Scheirer-Ray-Hare two-way ANOVA on ranks of the group and `--factor` columns (group, factor, interaction), BH-FDR across metrics and sources |
+| `bootstrap` | `bootstrap_fold_change.csv`, `bootstrap_mean.csv` | 95% percentile-bootstrap intervals of median(group_b) / median(group_a) per pair, and of each group's mean |
+
+The two-group tables have one row per comparison: `metric`, `group_a`, `group_b`,
+`n_a`, `n_b`, `statistic` (U, or t for Welch), `p`, `q`, `cliffs_delta` (positive
+when `group_a` tends to be larger), `test`, `correction` and a `reason` when a pair
+could not be tested (e.g. `n<2`). Pairs follow the order in which groups first
+appear in the table.
+
+`fluorostats power` resamples the pilot table to simulate experiments of each
+planned size and counts how often a two-sided Mann-Whitney test reaches `--alpha`.
+It also takes:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--reference` | first group of a two-group table | Group compared with each other group (needed with more than two groups) |
+| `--ns` | `4,6,8,10,12,15,20` | Replicates per group to simulate |
+| `--alpha` | `0.05` | Level a simulated test must reach |
+| `--fdr` | off | Correct across the metrics (BH-FDR) in every simulated experiment |
+| `--target` | `0.8` | Power the summary asks for |
+| `--n-boot` | `1000` | Simulated experiments per group size |
+
+It writes `power_curve.csv` (`group_a` = the reference, `group_b`, `metric`, `n`,
+`power`, `alpha`, `correction`, `n_boot`, `seed`, `test`), `power_summary.csv`
+(per comparison and metric: pilot sizes `n_pilot_a`/`n_pilot_b`, `target_power`,
+`n_required`, the smallest simulated n that reaches it, empty when none does,
+`power_at_n_required`, `max_n`, `power_at_max_n`) and `power_curve.png`.
+
+Both print one line per result as they go and finish with `run_config.json`
+(options, the groups and metrics used, and the table read). A metric a pilot group
+measured fewer than twice, a group column with fewer than two groups and a metric
+that is not numeric are refused before anything is written.
 
 </details>
 

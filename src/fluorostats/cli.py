@@ -1,4 +1,5 @@
-"""CLI entry point: fluorostats quant3d / quant2d / depth / viability / domains / gui / formats."""
+"""CLI entry point: fluorostats quant3d / quant2d / depth / viability / domains / gui / formats
+(stats and power: `cli_stats`)."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import click
 import matplotlib
 import pandas as pd
 
-from . import cli_measure, cli_paths
+from . import cli_measure, cli_paths, cli_stats
 from . import io as iq_io
 from . import parallel, plots, pubfig, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
@@ -18,13 +19,7 @@ from .cli_paths import CONDITION_FROM  # the --condition-from registry, importab
 # open item): quant3d --threshold-scale 0.9, quant2d --threshold li and --bg-radius 15
 # (--min-branch-length is skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM, documented there).
 
-# Every command that writes an output folder takes the same --overwrite (CFG-1).
-_overwrite_option = click.option(
-    "--overwrite",
-    is_flag=True,
-    help="Replace files in the output folder that another tool or the user wrote "
-    "(default: refuse; an earlier run of the same command is always replaced)",
-)
+_overwrite_option = cli_paths.OVERWRITE_OPTION  # every command that writes an output folder (CFG-1)
 # The manifest commands' --output, and the options quant2d and quant3d share.
 _manifest_output_option = click.option(
     "--output",
@@ -52,15 +47,6 @@ _channel_option = click.option(
     "--channel",
     default=None,
     help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
-)
-
-# The manifest commands' --output (the quant commands require theirs).
-_manifest_output_option = click.option(
-    "--output",
-    "output_dir",
-    default=None,
-    type=click.Path(),
-    help="Output folder; default: the manifest's output_dir",
 )
 
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
@@ -595,3 +581,7 @@ def _parse_channel(channel: str | None) -> int | str | None:
         return int(channel)
     except ValueError:
         return channel
+
+
+cli.add_command(cli_stats.stats_cmd)
+cli.add_command(cli_stats.power_cmd)
