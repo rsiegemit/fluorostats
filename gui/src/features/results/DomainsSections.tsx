@@ -78,7 +78,7 @@ export function PartitionSection({ run, spec, order, control }: { run: Run; spec
         </h2>
         {hasDepleted && <Switch label="Darker than around it" showLabel checked={depleted} onChange={setDepleted} />}
       </div>
-      <p className={s.lede}>Mean blank-subtracted intensity inside structures (solid) and in the gel around them (dashed).</p>
+      <p className={s.lede}>Mean blank-subtracted intensity inside structures (solid) and in the gel around them (dashed), shaded ± SEM.</p>
       {table.isPending ? (
         <Skeleton height={300} />
       ) : table.isError ? (

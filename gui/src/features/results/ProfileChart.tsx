@@ -106,7 +106,7 @@ interface ProfileChartProps {
   x?: XAxis;
   /** How the values read ("percent" for shares). */
   format?: ValueFormat;
-  /** Fixed value and depth ranges (small multiples share them); default: the series' own. */
+  /** Fixed value and depth ranges (small multiples share them, and their section says what the shading is once); default: the series' own. */
   domains?: Domains;
 }
 
@@ -132,7 +132,8 @@ export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, form
   };
   const read = depth === null ? [] : nearestPoints(series, depth);
   const at = read.find((r) => r.point)?.point?.depth ?? null;
-  const banded = pts.some((p) => p.sem !== null);
+  // a small multiple leaves "± SEM" to its section, which says it once
+  const banded = !domains && pts.some((p) => p.sem !== null);
 
   return (
     <div className={s.profile} data-chart="">
