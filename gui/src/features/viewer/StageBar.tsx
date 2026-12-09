@@ -31,7 +31,7 @@ export interface StageBarProps {
 
 type Export = "project" | "render" | "validate";
 
-/** "ALMA 1.5% · 2 of 5": the folder and where the stack sits in it; and the stack after it (else before), to compare with. */
+/** "Gel A 1.5% · 2 of 5": the folder and where the stack sits in it; and the stack after it (else before), to compare with. */
 function usePlace(path: string): { place: string; neighbour: string | null } {
   const folder = dirname(path);
   const { data } = useFiles(folder);

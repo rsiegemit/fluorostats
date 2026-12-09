@@ -3,6 +3,9 @@ import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query
 import { api } from "@/api/client";
 import type { Mesh, VolumeData } from "@/api/types";
 
+/** How long a volume no view shows stays cached: volumes are large, so only what is on screen stays for long. */
+const VOLUME_GC_MS = 15_000;
+
 /** Bytes arrived across downloads in flight, re-rendering at most once per whole percent. */
 function useByteProgress() {
   const [bytes, setBytes] = useState<Record<string, { loaded: number; total: number | null }>>({});
@@ -35,7 +38,7 @@ export function useVolumes(path: string, channels: number[], maxDim: number) {
       queryKey: ["volume3d", path, ch, maxDim] as const,
       queryFn: () => api.volume(path, ch, maxDim, track(keyOf(ch))),
       staleTime: Infinity,
-      gcTime: 15_000, // volumes are large: keep only what is on screen for long
+      gcTime: VOLUME_GC_MS,
       placeholderData: (prev: VolumeData | undefined, prevQuery?: { queryKey: readonly unknown[] }) =>
         prevQuery && prevQuery.queryKey[1] === path && prevQuery.queryKey[2] === ch ? prev : undefined,
     })),
@@ -60,7 +63,7 @@ export function useFoundMesh(previewId: string | null) {
     queryFn: () => api.mesh(previewId!),
     enabled: !!previewId,
     staleTime: Infinity,
-    gcTime: 15_000,
+    gcTime: VOLUME_GC_MS,
   });
 }
 

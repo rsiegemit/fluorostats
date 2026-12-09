@@ -7,6 +7,8 @@ import { safeLocalStorage } from "./storage";
 const STORE = "fluorostats.durations";
 /** Past durations kept per kind of work, newest first. */
 const KEEP = 50;
+/** How often an elapsed-time line (a preview, a stack loading) counts on. */
+export const ELAPSED_TICK_MS = 250;
 /** An estimate never shows done before the work is: the bar stops short of full. */
 const CAP = 0.95;
 /** The least a countdown shows while work is under way (fmtRemaining says "a few seconds left"). */
