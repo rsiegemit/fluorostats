@@ -25,7 +25,7 @@
   transition: border-color var(--dur-fast) var(--ease-out);
 }
 .input::placeholder {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .input:hover {
   border-color: var(--ink-off);

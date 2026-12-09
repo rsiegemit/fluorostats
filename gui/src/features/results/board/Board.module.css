@@ -67,7 +67,7 @@
   outline: none;
 }
 .unit {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .finding {
@@ -327,5 +327,5 @@
   text-align: right;
 }
 .muted {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }

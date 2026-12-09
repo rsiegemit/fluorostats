@@ -31,7 +31,7 @@
   font-variant-numeric: tabular-nums;
 }
 .hint {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .stopped {
@@ -80,7 +80,7 @@
   overflow-wrap: anywhere;
 }
 .logEmpty {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-family: var(--font);
 }
 .jump {

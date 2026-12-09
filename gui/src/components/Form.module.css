@@ -84,7 +84,7 @@
   color: var(--ink);
 }
 .text::placeholder {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 /* A bare number: the slider's value, plain text until hovered or focused */

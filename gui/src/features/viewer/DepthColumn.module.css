@@ -49,7 +49,7 @@
   position: absolute;
   left: 76px;
   transform: translateY(-50%);
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   font-variant-numeric: tabular-nums;

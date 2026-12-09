@@ -110,7 +110,7 @@
   background: var(--accent);
 }
 .today {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .today::before {
   content: "";

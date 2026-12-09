@@ -151,7 +151,7 @@
   font-variant-numeric: tabular-nums;
 }
 .missing {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .sortButton {
   display: inline-flex;
@@ -183,7 +183,7 @@ th[aria-sort="descending"] .sortButton {
 }
 .noRows {
   padding: var(--space-4);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .more {
   padding: var(--space-3) var(--space-4);
@@ -222,7 +222,7 @@ th[aria-sort="descending"] .sortButton {
   text-underline-offset: 3px;
 }
 .linkButton:disabled {
-  color: var(--ink-3);
+  color: var(--ink-2);
   cursor: default;
 }
 .pickerList {

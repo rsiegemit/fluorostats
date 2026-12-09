@@ -205,31 +205,30 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
 
 /** The picker's buttons: what choosing means depends on the mode. */
 function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
+  // the platform's order: hints and extras, then Cancel, then the action at the far right
   return (
     <div className={s.foot}>
+      {mode.kind === "stack" && <span className={s.hint}>Click a stack to choose it.</span>}
+      {mode.kind === "file" && <span className={s.hint}>Click an image or stack to choose it.</span>}
+      {mode.kind === "run" && <span className={s.hint}>Click a results folder to open it.</span>}
+      {mode.kind === "stacks" && volumes.length > 1 && (
+        <Button variant="quiet" onClick={() => setTicked(ticked.length === volumes.length ? [] : volumes)}>
+          {ticked.length === volumes.length ? "Clear" : `Choose all ${volumes.length}`}
+        </Button>
+      )}
+      <Button variant="quiet" className={s.cancel} onClick={onCancel}>
+        Cancel
+      </Button>
       {mode.kind === "folder" && (
-        <Button variant="primary" size="sm" disabled={!folder} onClick={() => folder && mode.onPick(folder)}>
+        <Button variant="primary" disabled={!folder} onClick={() => folder && mode.onPick(folder)}>
           {mode.action ?? "Use"} {folder ? `“${basename(folder)}”` : "this folder"}
         </Button>
       )}
       {mode.kind === "stacks" && (
-        <>
-          <Button variant="primary" size="sm" disabled={!ticked.length} onClick={() => mode.onPick(ticked)}>
-            {ticked.length ? `Add ${ticked.length} ${ticked.length === 1 ? "stack" : "stacks"}` : "Choose stacks"}
-          </Button>
-          {volumes.length > 1 && (
-            <Button variant="quiet" size="sm" onClick={() => setTicked(ticked.length === volumes.length ? [] : volumes)}>
-              {ticked.length === volumes.length ? "Clear" : `Choose all ${volumes.length}`}
-            </Button>
-          )}
-        </>
+        <Button variant="primary" disabled={!ticked.length} onClick={() => mode.onPick(ticked)}>
+          {ticked.length ? `Add ${ticked.length} ${ticked.length === 1 ? "stack" : "stacks"}` : "Choose stacks"}
+        </Button>
       )}
-      {mode.kind === "stack" && <span className={s.hint}>Click a stack to choose it.</span>}
-      {mode.kind === "file" && <span className={s.hint}>Click an image or stack to choose it.</span>}
-      {mode.kind === "run" && <span className={s.hint}>Click a results folder to open it.</span>}
-      <Button variant="quiet" size="sm" onClick={onCancel}>
-        Cancel
-      </Button>
     </div>
   );
 }
