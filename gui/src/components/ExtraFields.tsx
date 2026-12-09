@@ -3,16 +3,16 @@
 // may be left to the command ("Automatic"). Rendered by SettingsForm.
 
 import clsx from "clsx";
-import { useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { Param, Swatch } from "@/api/types";
 import { metricInfo } from "@/lib/metrics";
 import { Button, IconButton } from "./Button";
-import { Hint, useFieldDescription } from "./Field";
 import { Field } from "./Field";
 import { Select, Switch } from "./Form";
 import { NumberInput, Slider } from "./Slider";
 import { limitsOf, splitFilter, type TableContext } from "./settingsModel";
+import { HintedSet } from "./HintedSet";
+import { OrderField } from "./OrderField";
 import s from "./SettingsForm.module.css";
 
 export interface FieldContext {
@@ -27,31 +27,6 @@ interface FieldProps {
   value: unknown;
   onChange: (v: unknown) => void;
   context: FieldContext;
-}
-
-/** A group of controls under a legend; its help is a hint on the legend, not a line under the group. */
-function HintedSet({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
-  const legend = useRef<HTMLLegendElement>(null);
-  return (
-    <Hint help={help} anchor={legend}>
-      {(hover) => (
-        <DescribedSet>
-          <legend ref={legend} className={s.legend} {...hover}>
-            {label}
-          </legend>
-          {children}
-        </DescribedSet>
-      )}
-    </Hint>
-  );
-}
-
-function DescribedSet({ children }: { children: ReactNode }) {
-  return (
-    <fieldset className={s.checks} aria-describedby={useFieldDescription()}>
-      {children}
-    </fieldset>
-  );
 }
 
 const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
@@ -228,7 +203,7 @@ function Filters({ param: p, value, onChange, values }: Omit<FieldProps, "contex
 
 /** Whether ExtraField draws this setting (else SettingsForm's own rows do). */
 export const isExtra = (p: Param) =>
-  ["choices", "columns", "metrics", "column", "group", "color", "numbers", "filters"].includes(p.kind) || (p.default === null && (p.kind === "number" || p.kind === "integer"));
+  ["choices", "columns", "metrics", "column", "group", "color", "numbers", "filters", "order"].includes(p.kind) || (p.default === null && (p.kind === "number" || p.kind === "integer"));
 
 /** A setting of one of the extra kinds. */
 export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
@@ -236,6 +211,7 @@ export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table)} />;
   if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={table?.columns ?? []} />;
   if (p.kind === "group") return <Pick param={p} value={value} onChange={onChange} options={table?.groups ?? []} />;
+  if (p.kind === "order") return <OrderField label={p.label} help={p.help} value={value} groups={table?.groups ?? []} onChange={onChange} />;
   if (p.kind === "filters") return <Filters param={p} value={value} onChange={onChange} values={table?.values ?? {}} />;
   if (p.kind === "color")
     return (
