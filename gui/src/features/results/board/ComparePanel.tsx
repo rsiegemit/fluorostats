@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { seriesVar } from "@/lib/color";
+import { colorOf } from "./dotScales";
 import { useCopy } from "@/lib/useCopy";
 import { findingSentence } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
@@ -72,7 +72,7 @@ function OtherPairs({ ctx, pair, onPick }: { ctx: PanelContext; pair: Pair | nul
   if (!pair) return null;
   const rows = otherPairs(groups, board.testsOf(metric.column), pair);
   if (rows.length === 0) return null;
-  const dot = (name: string) => <span className={s.dot} style={{ background: seriesVar(groups.find((g) => g.name === name)?.series ?? 0) }} aria-hidden="true" />;
+  const dot = (name: string) => <span className={s.dot} style={{ background: colorOf(groups.find((g) => g.name === name)) }} aria-hidden="true" />;
   return (
     <div className={s.pairs}>
       <h3 className={s.pairsHead}>The other pairs, strongest first</h3>

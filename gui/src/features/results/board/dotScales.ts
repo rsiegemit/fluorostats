@@ -2,6 +2,7 @@
 // and the box a box-and-dots figure draws. Pure functions of the drawn numbers.
 
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
+import { seriesVar } from "@/lib/color";
 import { sigText } from "./words";
 import { tickDecimals, type StripGroup, type ValueFormat } from "../summaryModel";
 
@@ -73,3 +74,6 @@ export function countText(g: StripGroup, control: boolean, noun = "samples"): st
   const extra = g.nAux ? ` and ${g.nAux} extra` : "";
   return `${control ? "control, " : ""}${n}${extra}`;
 }
+
+/** A condition's colour: the one the user chose, else its place among the condition colours. */
+export const colorOf = (g: Pick<StripGroup, "series" | "color"> | undefined): string => g?.color ?? seriesVar(g?.series ?? 0);

@@ -3,6 +3,7 @@
 // tests (contrasts.csv) and per-sample values; runs no test.
 
 import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
+import { eachText, whyUntested } from "./findings";
 import { above, deltaText, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
@@ -31,11 +32,11 @@ export function verdict(metric: Metric, a: StripGroup, b: StripGroup, tests: rea
   const t = pairTest(tests, a.name, b.name);
   const [hi, lo] = a.mean >= b.mean ? [a, b] : [b, a];
   const every = above(hi, lo);
-  const means = `${valueText(hi.mean, metric)} against ${valueText(lo.mean, metric)}`;
-  if (t && isClear(t.q)) return every ? `Every ${hi.name} sample is above every ${lo.name} sample.` : `${hi.name} is higher than ${lo.name}: mean ${means}.`;
-  if (!t || t.q === null) return `${hi.name} has the higher mean, ${means}; these two were not tested.`;
-  if (every) return `Every ${hi.name} sample is above every ${lo.name} sample, but ${qText(t.q)} is not a clear result.`;
-  return `${hi.name} has the higher mean, ${means}, but the samples overlap and ${qText(t.q)} is not a clear result.`;
+  const means = `(${valueText(hi.mean, metric)} against ${valueText(lo.mean, metric)})`;
+  if (t && isClear(t.q)) return every ? `Every ${hi.name} sample is above every ${lo.name} sample.` : `${hi.name} is higher than ${lo.name} ${means}.`;
+  if (!t || t.q === null) return `${hi.name} has the higher mean ${means}. Not tested: ${whyUntested([a, b], t)}.`;
+  if (every) return `Every ${hi.name} sample is above every ${lo.name} sample, but with ${eachText(hi, lo)} the difference isn't clear.`;
+  return `${hi.name} has the higher mean ${means}, but the samples overlap and the difference isn't clear.`;
 }
 
 /** Cliff's δ explained once, in place. */
@@ -60,7 +61,7 @@ export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests
 export function smallSampleNote(a: StripGroup, b: StripGroup): string | null {
   if (Math.min(a.n, b.n) >= 5) return null;
   const floor = statText(minimumP(a.n, b.n));
-  return `${samplesText(a.n)} against ${b.n}: the smallest p this test can reach is ${floor}, before correcting, so few samples limit what q can show.`;
+  return `${samplesText(a.n)} against ${b.n}. The smallest p this test can reach is ${floor} before correction, so few samples limit what q can show.`;
 }
 
 export interface PairRow extends Pair {

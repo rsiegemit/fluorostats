@@ -110,7 +110,7 @@ export function ResultPanel({ board, metric, number }: { board: Board; metric: M
   const ctx: PanelContext = { board, metric, number, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null) };
   if (open === "compare") return <ComparePanel ctx={ctx} />;
   if (open === "plan") return <PlanPanel ctx={ctx} />;
-  const caption = captionLine(tests);
+  const caption = captionLine(tests, groups);
   return (
     <section id={panelId(metric.column)} className={s.panel} aria-labelledby={headId}>
       <PanelHead id={headId} number={number} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />

@@ -13,6 +13,13 @@ import s from "./FigureSheet.module.css";
 
 const pairKey = (p: Pair | null) => (p ? `${p.a}\u0000${p.b}` : "");
 
+/** Save the figure as drawn, then its caption beside it a moment later (Safari drops a second download started in the same instant). */
+async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOptions["format"], pngScale: number, caption: string): Promise<void> {
+  if (format === "svg") saveSvg(svg, title);
+  else await savePng(svg, title, pngScale);
+  window.setTimeout(() => downloadBlob(new Blob([caption], { type: "text/plain" }), `${chartFileName(title)}-caption.txt`), 400);
+}
+
 /** Make a figure: the exported figure, live, at its real proportions; export it as it looks, with a caption beside it. */
 export function FigureSheet({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
   const tests = board.testsOf(metric.column);
@@ -30,10 +37,9 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
     const svg = art.current?.querySelector<SVGSVGElement>("svg[role='img']");
     if (!svg) return setError("Nothing to export yet.");
     setError(null);
-    const name = chartFileName(metric.label);
-    downloadBlob(new Blob([figureCaption(metric, groups, marked, board.nTests)], { type: "text/plain" }), `${name}-caption.txt`);
-    if (o.format === "svg") return saveSvg(svg, metric.label);
-    savePng(svg, metric.label, size.pngScale).catch((e: unknown) => setError(`Could not export: ${e instanceof Error ? e.message : String(e)}.`));
+    exportFigure(svg, metric.label, o.format, size.pngScale, figureCaption(metric, groups, marked, board.nTests)).catch((e: unknown) =>
+      setError(`Could not export: ${e instanceof Error ? e.message : String(e)}.`),
+    );
   };
 
   const footer = (
