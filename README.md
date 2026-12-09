@@ -141,7 +141,11 @@ Then inspect:
 - `plots/summary_panel.png` — all metrics in one composite figure
 - `plots/pvalues.csv` — statistical comparisons (available when replicates are present):
   two-sided Mann-Whitney U, Cliff's δ and Benjamini–Hochberg q-values, which the
-  summary panel's stars use; pairs that cannot be tested are listed with a `reason`
+  summary panel's stars use; pairs that cannot be tested are listed with a `reason`.
+  The columns of the opt-in analyses (object shape, spacing, radial position,
+  association, texture, intensity morphometry, ring) are summarised per condition but
+  not tested here, so asking for them never moves the q-values of the standard
+  metrics; test them with `fluorostats stats per_file.csv --metric COLUMN`
 - `run_config.json` — the tool, parameters, package versions and code commit that produced the
   folder and the files it read. A run first writes it as a marker
   (`{"tool": ..., "status": "incomplete"}`) and replaces it with the full record
@@ -661,9 +665,18 @@ plots and lollipops from a results table (All CLI Options).
 | `--min-branch-length` | `5.0` | Spur-pruning length in µm (with `--prune`) |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--object-spacing` | off | Adds `nn_mean_distance_um`, `nn_median_distance_um` and `clark_evans_r` (<1 clustered, 1 random, >1 regular; `objects.nearest_neighbor_stats`); implies `--count-objects` |
+| `--radial-centre` | `off` | `image` (field centre) or `objects` (their centroid): adds `radial_mean_norm_radius`, `radial_r_max_um`, `radial_fraction_shell_1`…`_8` (inner to outer) and `angular_gini`, `angular_resultant_length`, `angular_dominant_deg` of the objects' (y, x) centres (`objects.radial_distribution`, `objects.angular_homogeneity`); implies `--count-objects` |
+| `--exclude-border-objects` | off | Leave out objects touching any border, including the first and last slice (`objects.clear_border_labels`); implies `--count-objects`; changes the counts |
+| `--associate-channel` | none | Channel index of a second structure, segmented with the same options: adds `assoc_median_distance_um`, `assoc_mean_distance_um`, `assoc_fraction_within_voxel` (`objects.object_mask_association`); implies `--count-objects` |
+| `--texture` | off | Adds `texture_coherence` and `texture_orientation_deg` of the preprocessed channel's maximum projection (`texture.orientation_anisotropy`) and the mask's `mesh_size_um` (`texture.mesh_size`) |
+| `--intensity-morphometry` | off | Adds `lateral_intensity_gini`, `lateral_intensity_cv` (`morphometry.lateral_homogeneity`), `depth_span_um` (`morphometry.depth_span`) and `depth_centroid_um`, `depth_p25_um`, `depth_p50_um`, `depth_p75_um` (`morphometry.depth_centroid`) of the preprocessed channel, no mask involved |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
+
+The options from `--object-spacing` on add columns after the others of `per_file.csv` and
+`per_condition.csv` and change no other value, except `--exclude-border-objects`.
 
 </details>
 
@@ -684,9 +697,16 @@ plots and lollipops from a results table (All CLI Options).
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--object-shape` | off | Adds `elongation`, `orientation_deg`, `solidity`, `major_axis_um`, `minor_axis_um` per object to `objects.csv` (`objects.object_shape_metrics`), and `median_elongation`, `median_solidity`, `median_major_axis_um`, `median_minor_axis_um`, `object_orientation_order`, `object_mean_orientation_deg` (`texture.orientation_order`) to `per_file.csv`; implies `--count-objects` |
+| `--object-spacing`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |
+| `--texture` | off | As quant3d, on the image itself |
+| `--ring` | off | Each image is one tube cross-section, its mask the wall (`ring.ring_morphometry`): adds `ring_outer_area_um2`, `ring_lumen_area_um2`, `ring_wall_area_um2`, `ring_wall_coverage_fraction`, `ring_outer_diameter_um`, `ring_inner_diameter_um`, `ring_wall_thickness_mean_um`, `ring_wall_thickness_cv`, `ring_lumen_circularity`, `ring_concentricity`, `ring_lumen_present` (1/0) |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
+
+As in quant3d, the options from `--object-shape` on only add columns, except
+`--exclude-border-objects`.
 
 </details>
 
