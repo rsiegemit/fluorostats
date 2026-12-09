@@ -35,6 +35,18 @@ describe("reducer", () => {
     expect(reducer(d, { type: "moveCondition", id: a!.id, delta: -1 })).toBe(d);
   });
 
+  it("places a dragged condition before the row it is dropped on, or at the end", () => {
+    const d = reducer(withTwo(), { type: "addCondition", name: "Third" });
+    const [a, b, c] = d.conditions.map((x) => x.id);
+    const order = (index: number, id: string) => reducer(d, { type: "placeCondition", id, index }).conditions.map((x) => x.id);
+    expect(order(0, c!)).toEqual([c, a, b]);
+    expect(order(3, a!)).toEqual([b, c, a]);
+    expect(order(2, a!)).toEqual([b, a, c]);
+    expect(reducer(d, { type: "placeCondition", id: b!, index: 1 })).toBe(d);
+    expect(reducer(d, { type: "placeCondition", id: b!, index: 2 })).toBe(d);
+    expect(reducer(d, { type: "placeCondition", id: "gone", index: 0 })).toBe(d);
+  });
+
   it("adds stacks once, never a blank as a sample, and a blank removes the sample", () => {
     let d = withTwo();
     const id = d.conditions[0]!.id;

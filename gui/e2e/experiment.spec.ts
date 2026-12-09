@@ -92,6 +92,28 @@ test("the jobs pill shows progress while a run is going, and lists it as finishe
   await expect(popover).toHaveCount(0);
 });
 
+test("a whole condition moves by dragging its grip, and the experiment is kept while Explore is shown", async ({ page }) => {
+  await login(page, experimentFolder());
+  await expect(tile(page, "Control", "c1")).toBeVisible();
+  const names = () => page.getByRole("region", { name: /^Condition / }).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  expect(await names()).toEqual(["Condition Control", "Condition Treated"]);
+  await page.getByRole("button", { name: "Move Treated up or down" }).dragTo(condition(page, "Control"), { targetPosition: { x: 40, y: 4 } });
+  await expect.poll(names).toEqual(["Condition Treated", "Condition Control"]);
+  await side(page).getByRole("textbox", { name: "Experiment title" }).fill("Kept while away");
+  await side(page).getByRole("textbox", { name: "Experiment title" }).blur();
+
+  // To Explore and back (G E, G X): the conditions, their order and the title are as left.
+  await page.locator("body").press("g");
+  await page.locator("body").press("e");
+  await expect(page).toHaveURL(/\/$/);
+  await page.locator("body").press("g");
+  await page.locator("body").press("x");
+  await expect(page).toHaveURL(/\/experiment$/);
+  await expect.poll(names).toEqual(["Condition Treated", "Condition Control"]);
+  await expect(tile(page, "Control", "c1")).toBeVisible();
+  await expect(side(page).getByRole("textbox", { name: "Experiment title" })).toHaveValue("Kept while away");
+});
+
 test("stacks move with the keyboard, by dragging and from the bulk bar, and the control is sent with the run", async ({ page }) => {
   await login(page, experimentFolder());
   await expect(tile(page, "Control", "c1")).toBeVisible();
