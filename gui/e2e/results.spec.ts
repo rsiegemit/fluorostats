@@ -222,6 +222,8 @@ test.describe("a finished domains run", () => {
     const saved = page.waitForEvent("download");
     await index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "Everything, as a .zip" }).click();
     const download = await saved;
+    // the menu is put away once the save starts
+    await expect(index.getByRole("menu", { name: "Export" })).toHaveCount(0);
     expect(download.suggestedFilename()).toMatch(/\.zip$/);
     const bytes = readFileSync((await download.path())!);
     // a zip archive, holding the run's record
