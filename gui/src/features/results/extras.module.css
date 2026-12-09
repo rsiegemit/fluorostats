@@ -1,0 +1,126 @@
+/* The Summary's per-analysis views: the measure picker, the failures list,
+   paired and histogram marks, and their notes. Condition colour only on marks. */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.note {
+  max-width: 72ch;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.h3 {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+.flag {
+  color: var(--warn);
+}
+
+/* measure picker */
+.picker {
+  border: 1px solid var(--line-seam);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+}
+.pickerSummary {
+  padding: var(--space-2) var(--space-4);
+  color: var(--text-1);
+  cursor: pointer;
+}
+.pickerBody {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-3);
+}
+.pickerList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pickerItem {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--text-1);
+  font-size: var(--text-sm);
+}
+.unit {
+  color: var(--text-3);
+}
+.pickerActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* failures notice */
+.failures {
+  display: grid;
+  gap: 2px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.failures li {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) 1fr;
+  gap: var(--space-3);
+}
+.file {
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* paired readouts */
+.pair {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+.pairKey {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.pairKey svg:not(:first-child) {
+  margin-left: var(--space-2);
+}
+.keyMark {
+  fill: var(--text-2);
+}
+.keyMarkOpen {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.75;
+}
+.diamond {
+  fill: var(--surface-panel);
+  stroke-width: 1.75;
+}
+.join {
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+.regime {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* size histogram */
+.bar {
+  opacity: 0.85;
+}
+.threshold {
+  stroke: var(--text-1);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+}

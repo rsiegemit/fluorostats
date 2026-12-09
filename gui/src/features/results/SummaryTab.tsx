@@ -1,23 +1,24 @@
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTable } from "@/api/hooks";
-import type { AnalysisId, Run } from "@/api/types";
-import { Button, EmptyState, Notice, Segmented, Skeleton } from "@/components";
+import type { AnalysisId, Run, Table } from "@/api/types";
+import { Button, EmptyState, Notice, Skeleton } from "@/components";
 import { ContrastsTable } from "./ContrastsTable";
-import { ProfileChart } from "./ProfileChart";
+import { FitSection, ProfilesSection } from "./DepthSections";
+import { PartitionSection, SizesSection } from "./DomainsSections";
+import { MetricPicker, useChosenMetrics } from "./MetricPicker";
 import { StripPlot } from "./StripPlot";
+import { ViabilitySection } from "./ViabilitySections";
 import {
+  chartableMetrics,
   fileNamed,
   metricsFor,
   parseContrasts,
-  profileSeries,
   smallestN,
   stripGroups,
   summarySpec,
   type MetricSpec,
-  type ProfileMeasure,
   type StripGroup,
   type SummarySpec,
-
 } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 
@@ -28,19 +29,13 @@ function manifestOrder(run: Run): string[] {
   return groups.map((g) => (g && typeof g === "object" && "name" in g ? String((g as { name: unknown }).name) : "")).filter(Boolean);
 }
 
-/** The key measures per sample by condition, depth profiles, and the two-group tests. */
+/** The measures per sample by condition, the analysis's own views, and the tests between conditions. */
 export function SummaryTab({ run, tool, onShowTables }: { run: Run; tool: AnalysisId | null; onShowTables: () => void }) {
   const spec = tool ? summarySpec(tool) : null;
   const perSample = spec ? fileNamed(run.files, spec.perSample) : null;
-  const contrastsFile = fileNamed(run.files, "contrasts.csv");
-  const profilesFile = spec?.profiles ? fileNamed(run.files, spec.profiles) : null;
   const table = useTable(perSample?.path ?? null);
-  const contrasts = useTable(contrastsFile?.path ?? null);
-  const profiles = useTable(profilesFile?.path ?? null);
-  const [measure, setMeasure] = useState<ProfileMeasure>("normalized");
-  const order = manifestOrder(run);
 
-  if (!spec || !perSample) return <NoSummary tool={tool} spec={spec} onShowTables={onShowTables} />;
+  if (!tool || !spec || !perSample) return <NoSummary tool={tool} spec={spec} onShowTables={onShowTables} />;
   if (table.isPending) {
     return (
       <div className={s.page}>
@@ -60,18 +55,28 @@ export function SummaryTab({ run, tool, onShowTables }: { run: Run; tool: Analys
       </div>
     );
   }
+  return <SummaryBody key={tool} run={run} tool={tool} spec={spec} table={table.data} />;
+}
 
-  const metrics = metricsFor(tool!, table.data.columns);
-  const strips = metrics.map((m) => ({ metric: m, groups: stripGroups(table.data, spec, m.column, order) }));
-  const minN = strips[0] ? smallestN(strips[0].groups) : Infinity;
-  const nGroups = strips[0]?.groups.length ?? 0;
+function SummaryBody({ run, tool, spec, table }: { run: Run; tool: AnalysisId; spec: SummarySpec; table: Table }) {
+  const order = manifestOrder(run);
+  const all = chartableMetrics(tool, table);
+  const { chosen, shown, choose } = useChosenMetrics(tool, all, metricsFor(tool, table.columns));
+  const strips = shown.map((m) => ({ metric: m, groups: stripGroups(table, spec, m.column, order) }));
+  // Conditions and their sizes, whatever is charted (the label column: every row counts).
+  const groups = stripGroups(table, spec, spec.labelColumn, order);
+  const minN = groups.length ? smallestN(groups) : Infinity;
 
   return (
     <div className={s.page}>
       <SmallSamplesNotice minN={minN} />
-      {profilesFile && <ProfilesSection profiles={profiles} measure={measure} onMeasure={setMeasure} order={order} />}
-      <PerSampleSection strips={strips} />
-      {contrastsFile && <ComparisonSection contrasts={contrasts} metrics={metrics} nGroups={nGroups} />}
+      {spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} />}
+      <PerSampleSection strips={strips} picker={<MetricPicker all={all} chosen={chosen} onChoose={choose} />} />
+      <FitSection table={table} order={order} config={run.config} />
+      <SizesSection run={run} spec={spec} order={order} />
+      <PartitionSection run={run} spec={spec} order={order} />
+      <ViabilitySection table={table} tool={tool} order={order} />
+      <ComparisonSection run={run} spec={spec} metrics={all} nGroups={groups.length} />
     </div>
   );
 }
@@ -104,41 +109,7 @@ function SmallSamplesNotice({ minN }: { minN: number }) {
   );
 }
 
-interface ProfilesSectionProps {
-  profiles: ReturnType<typeof useTable>;
-  measure: ProfileMeasure;
-  onMeasure: (measure: ProfileMeasure) => void;
-  order: string[];
-}
-
-function ProfilesSection({ profiles, measure, onMeasure, order }: ProfilesSectionProps) {
-  const series = profiles.data ? profileSeries(profiles.data, measure, order) : [];
-  return (
-    <section className={s.section} aria-labelledby="profiles-title">
-      <div className={s.sectionHead}>
-        <h2 id="profiles-title" className={s.h2}>
-          Depth profiles
-        </h2>
-        <Segmented
-          label="Profile measure"
-          size="sm"
-          value={measure}
-          onChange={onMeasure}
-          options={[
-            { value: "normalized", label: "Relative to surface" },
-            { value: "bg_subtracted", label: "Background-subtracted" },
-          ]}
-        />
-      </div>
-      <p className={s.lede}>Mean of each condition's primary stacks at every depth; the shaded band is ± one standard error.</p>
-      <div className={s.chartCard}>
-        {profiles.isPending ? <Skeleton height={300} /> : profiles.isError ? <p>{profiles.error.message}</p> : <ProfileChart series={series} measure={measure} />}
-      </div>
-    </section>
-  );
-}
-
-function PerSampleSection({ strips }: { strips: { metric: MetricSpec; groups: StripGroup[] }[] }) {
+function PerSampleSection({ strips, picker }: { strips: { metric: MetricSpec; groups: StripGroup[] }[]; picker: ReactNode }) {
   return (
     <section className={s.section} aria-labelledby="samples-title">
       <div className={s.sectionHead}>
@@ -151,8 +122,9 @@ function PerSampleSection({ strips }: { strips: { metric: MetricSpec; groups: St
           <span className={s.keyBar} aria-hidden="true" /> condition mean
         </span>
       </div>
+      {picker}
       {strips.length === 0 ? (
-        <p className={s.lede}>The per-sample table has none of the measures this summary charts; see the Tables tab.</p>
+        <p className={s.lede}>No measure is chosen, or the per-sample table has none of them; choose measures above, or see the Tables tab.</p>
       ) : (
         <div className={s.grid}>
           {strips.map((st) => (
@@ -164,7 +136,17 @@ function PerSampleSection({ strips }: { strips: { metric: MetricSpec; groups: St
   );
 }
 
-function ComparisonSection({ contrasts, metrics, nGroups }: { contrasts: ReturnType<typeof useTable>; metrics: MetricSpec[]; nGroups: number }) {
+/** Why there are no test rows: the source's own rule for when it tests. */
+function noTestsText(spec: SummarySpec, nGroups: number): string {
+  if (nGroups < 2) return "There is only one condition, so there is nothing to compare.";
+  if (spec.comparisons !== "contrasts.csv" || nGroups === 2) return "No test could be run (each condition needs at least two samples with a value).";
+  return `Tests are run when an experiment has exactly two conditions; this one has ${nGroups}. Compare the conditions from the per-sample values above.`;
+}
+
+function ComparisonSection({ run, spec, metrics, nGroups }: { run: Run; spec: SummarySpec; metrics: MetricSpec[]; nGroups: number }) {
+  const file = fileNamed(run.files, spec.comparisons);
+  const contrasts = useTable(file?.path ?? null);
+  if (!file) return null;
   const tests = contrasts.data ? parseContrasts(contrasts.data) : [];
   return (
     <section className={s.section} aria-labelledby="tests-title">
@@ -173,12 +155,12 @@ function ComparisonSection({ contrasts, metrics, nGroups }: { contrasts: ReturnT
       </h2>
       {contrasts.isPending ? (
         <Skeleton height={120} />
-      ) : tests.length === 0 ? (
+      ) : contrasts.isError ? (
         <p className={s.lede}>
-          {nGroups === 2
-            ? "No test could be run (each condition needs at least two samples with a value)."
-            : `Tests are run when an experiment has exactly two conditions; this one has ${nGroups}. Compare the conditions from the per-sample values above.`}
+          The tests ({spec.comparisons}) could not be read: {contrasts.error.message}.
         </p>
+      ) : tests.length === 0 ? (
+        <p className={s.lede}>{noTestsText(spec, nGroups)}</p>
       ) : (
         <ContrastsTable tests={tests} metrics={metrics} />
       )}

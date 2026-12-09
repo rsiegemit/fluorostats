@@ -18,6 +18,7 @@ import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
 import { sampleNames } from "./figures";
 import { RecordTab } from "./RecordTab";
+import { FailuresNotice } from "./FailuresNotice";
 import { isAnalysisId } from "@/lib/analyses";
 import s from "./RunView.module.css";
 
@@ -203,6 +204,7 @@ function Finished({ run, tool }: { run: Run; tool: AnalysisId | null }) {
   return (
     <>
       <RunNotices run={run} />
+      <FailuresNotice run={run} tool={tool} className={s.pad} />
       <Tabs
         label="Result views"
         value={tab}

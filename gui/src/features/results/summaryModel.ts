@@ -4,7 +4,7 @@
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { asFinite } from "@/lib/format";
-import { metricInfo, type MetricInfo, type ValueFormat } from "@/lib/metrics";
+import { columnMetric, metricInfo, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 
 export type { SummarySpec, ValueFormat };
@@ -24,6 +24,27 @@ export function metricsFor(tool: AnalysisId, columns: readonly string[]): Metric
     const info = metricInfo(column, tool);
     if (!info.perWindow) return columns.includes(column) ? [spec(column, info)] : [];
     return columns.filter((c) => c.startsWith(`${column}_`)).map((c) => spec(c, info, `${info.label}, ${windowTitle(c.slice(column.length + 1))}`));
+  });
+}
+
+/** One per-sample column in the dictionary's words (a per-window column names its window). */
+export function columnSpec(tool: AnalysisId | null, column: string): MetricSpec {
+  const { info, window } = columnMetric(column, tool);
+  return spec(column, info, window ? `${info.label}, ${windowTitle(window)}` : info.label);
+}
+
+/**
+ * Every measure a per-sample table holds, in table order: the columns with a number in
+ * some row, less the condition, sample and role columns and the dictionary's
+ * bookkeeping columns (calibration, yes/no flags).
+ */
+export function chartableMetrics(tool: AnalysisId, table: Table): MetricSpec[] {
+  const { groupColumn, labelColumn } = ANALYSES[tool].summary;
+  return table.columns.flatMap((column, i) => {
+    if (column === groupColumn || column === labelColumn || column === "role") return [];
+    if (!table.rows.some((r) => asFinite(r[i]) !== null)) return [];
+    if (columnMetric(column, tool).info.bookkeeping) return [];
+    return [columnSpec(tool, column)];
   });
 }
 
@@ -158,7 +179,19 @@ export interface ProfileSeries {
   series: number;
   n: number;
   points: { depth: number; mean: number; sem: number | null }[];
+  /** SVG stroke-dasharray: a second cue beside colour (condition of a stack's curve, or compartment). */
+  dash?: string;
 }
+
+/** Line patterns that tell series apart without colour, by index (solid first). */
+export const DASHES = ["", "7 4", "2 3", "9 3 2 3"] as const;
+export const dashFor = (i: number) => DASHES[i % DASHES.length]!;
+
+/** The y-axis title of each depth-profile measure. */
+export const PROFILE_AXES: Record<ProfileMeasure, string> = {
+  normalized: "Intensity relative to the surface",
+  bg_subtracted: "Background-subtracted intensity",
+};
 
 /** group_depth_summary.csv as one mean ± SEM series per condition. */
 export function profileSeries(table: Table, measure: ProfileMeasure, order: readonly string[] = []): ProfileSeries[] {
@@ -210,27 +243,44 @@ export interface Contrast {
   reason: string;
 }
 
-/** contrasts.csv rows (header-only files give none). */
+/**
+ * The tests between conditions (header-only files give none): contrasts.csv rows, or
+ * the quant commands' plots/pvalues.csv, which names the same facts condition_a/b,
+ * p_value and q_value and has no window.
+ */
 export function parseContrasts(table: Table): Contrast[] {
-  const at = (r: Scalar[], name: string) => {
-    const i = col(table, name);
+  const at = (r: Scalar[], ...names: string[]) => {
+    const i = names.map((n) => col(table, n)).find((k) => k >= 0) ?? -1;
     return i < 0 ? null : (r[i] ?? null);
   };
   const str = (v: Scalar | null) => (v === null ? "" : String(v));
   return table.rows.map((r) => ({
     metric: str(at(r, "metric")),
     window: str(at(r, "window")),
-    a: str(at(r, "group_a")),
-    b: str(at(r, "group_b")),
+    a: str(at(r, "group_a", "condition_a")),
+    b: str(at(r, "group_b", "condition_b")),
     nA: asFinite(at(r, "n_a") ?? undefined),
     nB: asFinite(at(r, "n_b") ?? undefined),
-    p: asFinite(at(r, "p") ?? undefined),
-    q: asFinite(at(r, "q") ?? undefined),
+    p: asFinite(at(r, "p", "p_value") ?? undefined),
+    q: asFinite(at(r, "q", "q_value") ?? undefined),
     delta: asFinite(at(r, "cliffs_delta") ?? undefined),
     test: str(at(r, "test")),
     correction: str(at(r, "correction")),
     reason: str(at(r, "reason")),
   }));
+}
+
+export interface Failure {
+  file: string;
+  condition: string;
+  error: string;
+}
+
+/** failures.csv: the files a run could not measure, and why. */
+export function parseFailures(table: Table): Failure[] {
+  const [fi, ci, ei] = ["file", "condition", "error"].map((n) => col(table, n));
+  const at = (r: Scalar[], i: number) => (i < 0 || r[i] === null || r[i] === undefined ? "" : String(r[i]));
+  return table.rows.map((r) => ({ file: at(r, fi!), condition: at(r, ci!), error: at(r, ei!) }));
 }
 
 /** Cliff's δ in words (Romano et al. thresholds), naming the condition that tends higher. */
