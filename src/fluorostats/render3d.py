@@ -15,6 +15,7 @@ default ``(1, 1, 1)`` means voxel units: the axes then count voxels and a
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -140,7 +141,7 @@ def render_isosurface(
 
 # Isosurface themes by ``style`` name: colours, and whether the axes are bare (no
 # ticks or µm labels, bounding box drawn instead) as on dark slides.
-_THEMES = {
+THEMES = {
     "light": {
         "background": "white",
         "grid": "#cccccc",
@@ -159,10 +160,20 @@ _THEMES = {
 
 
 def _theme(style: str) -> dict:
-    """The :data:`_THEMES` entry for ``style``; ValueError naming the valid styles."""
-    if style not in _THEMES:
-        raise ValueError(f"style must be one of {tuple(_THEMES)}, got {style!r}")
-    return _THEMES[style]
+    """The :data:`THEMES` entry for ``style``; ValueError naming the valid styles."""
+    if style not in THEMES:
+        raise ValueError(f"style must be one of {tuple(THEMES)}, got {style!r}")
+    return THEMES[style]
+
+
+def _surface(ds, spacing, smooth_iter: int) -> tuple[np.ndarray, np.ndarray]:
+    """Marching-cubes surface of a binary (Z, Y, X) volume with ``spacing`` per axis:
+    vertices (N, 3) as (x, y, z) and faces (M, 3) of vertex indices."""
+    padded = np.pad(ds, 1, mode="constant", constant_values=0)
+    verts, faces, _, _ = marching_cubes(padded.astype(np.float32), level=0.5, spacing=spacing)
+    if smooth_iter > 0:
+        verts = _laplacian_smooth(verts, faces, n_iter=smooth_iter)
+    return verts[:, [2, 1, 0]], faces
 
 
 def _isosurface_mesh(ds, spacing, smooth_iter: int, shade: bool, color: str, alpha: float):
@@ -171,11 +182,7 @@ def _isosurface_mesh(ds, spacing, smooth_iter: int, shade: bool, color: str, alp
     With ``shade``, each face is lit by a Lambertian dot product with a fixed
     light; otherwise it is a flat fill.
     """
-    padded = np.pad(ds, 1, mode="constant", constant_values=0)
-    verts, faces, _, _ = marching_cubes(padded.astype(np.float32), level=0.5, spacing=spacing)
-    if smooth_iter > 0:
-        verts = _laplacian_smooth(verts, faces, n_iter=smooth_iter)
-    verts_xyz = verts[:, [2, 1, 0]]
+    verts_xyz, faces = _surface(ds, spacing, smooth_iter)
     polys = verts_xyz[faces]
     if not shade:
         mesh = Poly3DCollection(polys, alpha=alpha, facecolor=color, edgecolor="none", linewidth=0)
@@ -348,21 +355,101 @@ def render_voxel_cloud(
 
 def save_isosurface(
     mask: np.ndarray,
-    out_path: str | Path,
+    out_path: str | Path | Sequence[str | Path],
     voxel_size_um: tuple[float, float, float] = (1.0, 1.0, 1.0),
     **kwargs,
 ) -> None:
-    """Render a single isosurface to disk."""
+    """Render a single isosurface (`render_isosurface`, ``kwargs`` passed on) to
+    ``out_path``: one path, or several (e.g. PNG, PDF and SVG of the same figure)."""
+    _save_render(render_isosurface, mask, out_path, voxel_size_um, kwargs)
+
+
+def save_voxel_cloud(
+    mask: np.ndarray,
+    out_path: str | Path | Sequence[str | Path],
+    voxel_size_um: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    **kwargs,
+) -> None:
+    """Render a voxel cloud (`render_voxel_cloud`) to disk, as `save_isosurface`."""
+    _save_render(render_voxel_cloud, mask, out_path, voxel_size_um, kwargs)
+
+
+def _save_render(render, mask, out_path, voxel_size_um, kwargs) -> None:
+    """``render`` drawn on one 3D axis and written to each path of ``out_path``."""
     fig = plt.figure(figsize=(6, 5))
     ax = fig.add_subplot(111, projection="3d")
-    render_isosurface(mask, voxel_size_um=voxel_size_um, ax=ax, **kwargs)
+    render(mask, voxel_size_um=voxel_size_um, ax=ax, **kwargs)
     fig.tight_layout()
-    save_figure(fig, {out_path: 180}, bbox_inches="tight")
+    paths = [out_path] if isinstance(out_path, (str, Path)) else list(out_path)
+    save_figure(fig, dict.fromkeys(paths, 180), bbox_inches="tight")
+
+
+# ---------------------------------------------------------------------------
+# Mesh export
+# ---------------------------------------------------------------------------
+
+
+def isosurface_mesh(
+    mask: np.ndarray,
+    voxel_size_um: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    downsample: tuple[int, int, int] = (1, 4, 4),
+    smooth_iter: int = 0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """The surface `render_isosurface` draws for a (Z, Y, X) ``mask`` with the same
+    ``downsample`` and ``smooth_iter``: vertices (N, 3) as (x, y, z) in µm and
+    faces (M, 3) of vertex indices. ValueError when the downsampled mask is empty."""
+    ds = block_reduce_max(mask.astype(np.uint8), downsample)
+    if not ds.any():
+        raise ValueError("the mask is empty: there is no surface to export")
+    spacing = tuple(v * d for v, d in zip(voxel_size_um, downsample))
+    return _surface(ds, spacing, smooth_iter)
+
+
+def _write_obj(path: Path, verts: np.ndarray, faces: np.ndarray) -> None:
+    """Wavefront OBJ: one ``v`` line per vertex, one 1-based ``f`` line per face."""
+    with open(path, "w", encoding="ascii") as f:
+        f.write("# fluorostats isosurface; coordinates in micrometres\n")
+        np.savetxt(f, verts, fmt="v %.4f %.4f %.4f")
+        np.savetxt(f, faces + 1, fmt="f %d %d %d")
+
+
+def _write_stl(path: Path, verts: np.ndarray, faces: np.ndarray) -> None:
+    """ASCII STL: each face with its unit normal; coordinates in micrometres."""
+    tri = verts[faces]
+    normals = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    length = np.linalg.norm(normals, axis=1, keepdims=True)
+    normals = np.divide(normals, np.where(length == 0, 1, length))
+    rows = np.concatenate([normals, tri.reshape(len(tri), 9)], axis=1)
+    vertex = "  vertex %.4f %.4f %.4f\n"
+    facet = "facet normal %.6f %.6f %.6f\n outer loop\n" + vertex * 3 + " endloop\nendfacet"
+    with open(path, "w", encoding="ascii") as f:
+        f.write("solid fluorostats\n")
+        np.savetxt(f, rows, fmt=facet)
+        f.write("endsolid fluorostats\n")
+
+
+# Mesh file formats by suffix: what `save_mesh` can write.
+MESH_WRITERS = {".obj": _write_obj, ".stl": _write_stl}
+
+
+def save_mesh(verts: np.ndarray, faces: np.ndarray, out_path: str | Path) -> None:
+    """Write a mesh (as from `isosurface_mesh`) to ``out_path``, in the format its
+    suffix names (:data:`MESH_WRITERS`: Wavefront OBJ or ASCII STL, both readable by
+    Blender, MeshLab, ParaView and slicers). ValueError for another suffix."""
+    out_path = Path(out_path)
+    writer = MESH_WRITERS.get(out_path.suffix.lower())
+    if writer is None:
+        raise ValueError(f"mesh format must be one of {tuple(MESH_WRITERS)}, got {out_path.name}")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    writer(out_path, verts, faces)
 
 
 __all__ = [
     "block_reduce_max",
+    "isosurface_mesh",
     "render_isosurface",
     "render_voxel_cloud",
     "save_isosurface",
+    "save_mesh",
+    "save_voxel_cloud",
 ]
