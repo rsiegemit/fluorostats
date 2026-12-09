@@ -62,6 +62,9 @@ test("Z, Y and X pick the plane, M the maximum projection, and the zoom is shown
   await page.locator("body").press("y");
   await viewer(page).getByRole("button", { name: "More view actions" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Side view along X (XZ)" })).toHaveAttribute("aria-checked", "true");
+  // the menu writes each shortcut at the right, as native menus do
+  await expect(page.getByRole("menuitemcheckbox", { name: "Slice (XY)" })).toContainText(/Slice \(XY\)\s*Z$/);
+  await expect(page.getByRole("menuitem", { name: "Zoom in" })).toContainText(/Zoom in\s*\+$/);
   await page.keyboard.press("Escape");
   await page.locator("body").press("z");
   await page.locator("body").press("m");
@@ -72,7 +75,7 @@ test("Z, Y and X pick the plane, M the maximum projection, and the zoom is shown
 
 test("Enter updates the preview, and ⌘O opens the library", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
-  await expect(inspector(page).getByText(/^Preview took /)).toBeVisible({ timeout: 30_000 });
+  await expect(inspector(page).getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(inspector(page).getByRole("button", { name: "Update preview" })).toHaveAttribute("aria-keyshortcuts", "Enter");
   const again = page.waitForRequest((r) => r.url().endsWith("/api/preview/domains"));
   await page.locator("body").press("Enter");

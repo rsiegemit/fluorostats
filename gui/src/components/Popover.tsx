@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } 
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import { Check, ChevronDown } from "lucide-react";
+import { capOf, isMac, SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
 import { IconButton } from "./Button";
 import { usePopoverDismissal, usePopoverPosition } from "./usePopover";
 import s from "./Popover.module.css";
@@ -110,7 +111,12 @@ export interface ActionItem {
   disabled?: boolean;
   /** A hairline above it, starting a group. */
   group?: boolean;
+  /** Its keyboard shortcut, written at the right as native menus do. */
+  shortcut?: ShortcutId;
 }
+
+/** "Z", "⌘E": a shortcut as plain menu text. */
+const shortcutText = (id: ShortcutId) => SHORTCUTS[id].keys.map((k) => capOf(k, isMac())).join("");
 
 interface ActionMenuProps {
   label: string;
@@ -154,6 +160,11 @@ export function ActionMenu({ label, icon, text, items }: ActionMenuProps) {
               >
                 <span className={s.check}>{i.checked && <Check size={14} strokeWidth={2} aria-hidden="true" />}</span>
                 <span>{i.label}</span>
+                {i.shortcut && (
+                  <span className={s.shortcut} aria-hidden="true">
+                    {shortcutText(i.shortcut)}
+                  </span>
+                )}
               </button>
             ))}
           </div>

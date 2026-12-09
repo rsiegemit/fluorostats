@@ -41,11 +41,13 @@ export function PreviewStatus({ startedAt, expected, seconds, hasResult, failed,
         : failed
           ? "Preview failed"
           : hasResult && seconds !== null
-            ? `Preview took ${fmtDuration(seconds)}`
+            ? "Up to date"
             : "Live on this stack";
+  // how long it took is not news once it is done: it stays on hover only
+  const took = startedAt === null && hasResult && seconds !== null ? `The preview took ${fmtDuration(seconds)}` : undefined;
   return (
     <div className={s.status}>
-      <span className={s.statusText} aria-live="polite">
+      <span className={s.statusText} aria-live="polite" title={took}>
         {text}
       </span>
       <IconButton size="sm" label="Update preview" shortcut="refreshPreview" icon={<RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={onUpdate} disabled={!!paused} />
