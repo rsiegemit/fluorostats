@@ -12,6 +12,10 @@
 .wide {
   width: min(720px, calc(100vw - var(--space-8)));
 }
+/* three columns a card wide each, with their gaps and the panel's padding */
+.three {
+  width: min(calc(3 * var(--card-w) + 2 * var(--space-6) + 2 * var(--space-5)), calc(100vw - var(--space-8)));
+}
 .dialog::backdrop {
   background: var(--scrim);
 }

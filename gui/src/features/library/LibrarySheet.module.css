@@ -1,8 +1,16 @@
-/* The slide-in library: 320 px from the left edge of the workspace, over everything beside it. */
+/* The slide-in library: 320 px from the left edge of the workspace, over everything beside it,
+   which the scrim dims whole, so no half-cut line of the page reads through beside the sheet. */
 .beside {
   position: absolute;
   inset: 0;
   z-index: var(--z-sheet);
+  background: var(--scrim);
+  animation: dim var(--dur) var(--ease-out);
+}
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
 }
 .sheet {
   position: absolute;

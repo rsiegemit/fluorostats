@@ -122,10 +122,15 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
 const versionPhrase = (r: RecordView) =>
   `fluorostats${r.version ? ` ${r.version}` : ""}${r.python ? ` (Python ${r.python})` : ""}`;
 
-/** " (FITC, channel 1)", " (channel 1)" or "" when the channel is not recorded. */
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+
+/** A channel by its place when it has no name: "first channel" for index 0 (the files count from 0, people from 1). */
+export const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} channel` : `channel ${ch + 1}`);
+
+/** " (FITC)" by the channel's recorded name; " (first channel)" only when no name was recorded; "" when the channel is not recorded. */
 function channelPhrase(ch: number | null, name: string | null | undefined): string {
   if (ch === null) return "";
-  return name ? ` (${name}, channel ${ch})` : ` (channel ${ch})`;
+  return name ? ` (${name})` : ` (${channelOrdinal(ch)})`;
 }
 
 const channelOf = (r: RecordView, m: Obj) => {

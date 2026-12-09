@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button, Popover, WarnMark } from "@/components";
+import { Button, Popover, Tooltip, WarnMark } from "@/components";
 import { ICON_SM } from "@/components/icon";
 import { EXTRA_FIELD_MEANING } from "./model";
 import s from "./ConditionRow.module.css";
@@ -25,10 +25,13 @@ export function SuggestionMark({ name, suggestion, onMark, onKeep, onLeaveOut }:
   const question = `${name}: ${suggestion}`;
   return (
     <>
-      <button ref={anchor} type="button" className={s.suggest} aria-label={question} aria-expanded={open} title={question} onClick={() => setOpen(!open)}>
-        {/* the same filled mark as a Notice's warning */}
-        <WarnMark size={ICON_SM.size} />
-      </button>
+      {/* the question shows on hover and focus, in the app's tooltip, before the mark is clicked */}
+      <Tooltip content={open ? null : question}>
+        <button ref={anchor} type="button" className={s.suggest} aria-label={question} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {/* the same filled mark as a Notice's warning */}
+          <WarnMark size={ICON_SM.size} />
+        </button>
+      </Tooltip>
       {open && (
         <Popover anchor={anchor} onClose={() => setOpen(false)} label={`Is ${name} an extra field?`} className={s.suggestPanel}>
           <p className={s.suggestText}>{question}</p>

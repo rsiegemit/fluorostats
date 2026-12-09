@@ -210,9 +210,9 @@ describe("settings as the analysis form labels them", () => {
   });
 
   it("names channels when the record has their names", () => {
-    expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Tracer channel", value: "FITC-dextran (channel 1)" });
+    expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Tracer channel", value: "FITC-dextran" });
     const bare = { ...domains, resolved: { ...domains.resolved, channel_names: undefined } };
-    expect(byKey(readRecord(bare, catalog)).get("channel")?.value).toBe("Channel 1");
+    expect(byKey(readRecord(bare, catalog)).get("channel")?.value).toBe("Channel 2"); // index 1, counted from 1 as the form counts
   });
 
   it("reads inverted switches the way the form shows them", () => {
@@ -233,10 +233,14 @@ describe("methodsParagraph", () => {
   it("describes a depth run from its record only", () => {
     const text = methodsParagraph(depth);
     expect(text).toContain("fluorostats 0.9.1 (Python 3.13.5)");
-    expect(text).toContain("(FITC-dextran, channel 0)");
+    expect(text).toContain("(FITC-dextran)");
+    expect(text).not.toMatch(/channel \d/);
     // the channel's own name, as the run recorded it, over the figures' default "Signal"
     const named = { ...depth, resolved: { ...depth.resolved, signal_label: "Signal", channel_names: ["Alexa Fluor 488"] } };
-    expect(methodsParagraph(named)).toContain("(Alexa Fluor 488, channel 0)");
+    expect(methodsParagraph(named)).toContain("(Alexa Fluor 488)");
+    // with no name recorded, its place in words
+    const bare = { ...depth, resolved: { ...depth.resolved, signal_label: undefined, channel_names: undefined } };
+    expect(methodsParagraph(bare)).toContain("(first channel)");
     expect(text).toContain("surface detected locally");
     expect(text).toContain("first 3 slices");
     expect(text).toContain("0–100 µm, 0–200 µm and full depth");

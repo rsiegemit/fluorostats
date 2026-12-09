@@ -5,7 +5,7 @@ import { defaultChannels, useApp } from "@/app/store";
 import { Button, Tooltip } from "@/components";
 import { fmtNumber } from "@/lib/format";
 import { SHORTCUTS, typingIn } from "@/lib/shortcuts";
-import { compareFolders, compareGrid, paneName } from "./compareModel";
+import { compareFolders, compareGrid, paneName, railOrder } from "./compareModel";
 import { ComparePane } from "./ComparePane";
 import { sliceLayout } from "./layout";
 import { StackError } from "./StackError";
@@ -13,6 +13,7 @@ import { StackLoading } from "./StackLoading";
 import { DisplayButton, FitButton } from "./StageBar";
 import { useChannelShortcuts } from "./useChannelShortcuts";
 import { useFittedView } from "./useFittedView";
+import { useElementSize } from "./useElementSize";
 import { useViewerKeys } from "./useViewerKeys";
 import s from "./CompareView.module.css";
 import b from "./StageBar.module.css";
@@ -51,7 +52,11 @@ function Comparison({ meta, paths }: { meta: StackMeta; paths: string[] }) {
   const channelKeys = useChannelShortcuts(meta.path);
   useViewerKeys({ root: column, enabled: true, stepAxis: "z", stepLen: nz, onFit: fit, onZoom: zoomBy, space, onChannel: channelKeys.toggle, onAutoContrast: channelKeys.auto });
   useEndKey(end);
-  const grid = compareGrid(paths.length);
+  const area = useRef<HTMLDivElement>(null);
+  const grid = compareGrid(paths.length, useElementSize(area), layout.width / layout.height);
+  // the panes in the rail's order; the stack opened first keeps the display, the frame and the bold name
+  const shown = railOrder(paths);
+  const last = shown[shown.length - 1];
 
   return (
     <div ref={column} className={s.compare} tabIndex={-1} onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}>
@@ -70,9 +75,9 @@ function Comparison({ meta, paths }: { meta: StackMeta; paths: string[] }) {
           </Tooltip>
         </div>
       </div>
-      <div className={s.grid} style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }}>
-        {paths.map((p, i) => (
-          <ComparePane key={p} path={p} name={paneName(p, paths[0]!)} open={i === 0} view={view} onView={changeView} space={space} frame={i === 0 ? root : undefined} scale={i === paths.length - 1} />
+      <div ref={area} className={s.grid} style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }}>
+        {shown.map((p) => (
+          <ComparePane key={p} path={p} name={paneName(p, paths[0]!)} open={p === paths[0]} view={view} onView={changeView} space={space} frame={p === paths[0] ? root : undefined} scale={p === last} />
         ))}
       </div>
       <CompareDepth nz={nz} umPerPlane={meta.voxel_size_um[0]} />

@@ -1,7 +1,7 @@
 // The command palette: ⌘K on a Mac (Ctrl+K elsewhere) from anywhere, type to filter, Enter to go, Esc to close.
 
 import type { Page } from "@playwright/test";
-import { expect, login, openStack, test } from "./fixtures";
+import { expect, login, openStack, runExperimentJob, test } from "./fixtures";
 
 const palette = (page: Page) => page.getByRole("dialog", { name: "Command palette" });
 const search = (page: Page) => palette(page).getByRole("combobox");
@@ -87,4 +87,17 @@ test("the jobs list is one click away even when nothing runs", async ({ page }) 
   await expect(page.getByRole("dialog", { name: "Runs" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Runs" })).toHaveCount(0);
+});
+
+test("from Home, with no stack ever opened, it finds a stack of a dataset a run read", async ({ page }) => {
+  test.setTimeout(150_000);
+  await runExperimentJob(`E2E palette ${Date.now()}`);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Datasets" })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  await search(page).fill("t2");
+  const stack = palette(page).getByRole("listbox", { name: "Commands" }).getByRole("option", { name: /^t2\b/ });
+  await expect(stack.first()).toBeVisible();
+  await stack.first().click();
+  await expect(page.getByRole("region", { name: "Viewer" }).getByRole("heading", { level: 1 })).toHaveText("t2");
 });

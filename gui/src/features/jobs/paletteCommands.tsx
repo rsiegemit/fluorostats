@@ -12,7 +12,7 @@ import { readRecent, withRecent, writeRecent, type PaletteItem } from "./palette
 import { safeLocalStorage } from "@/lib/storage";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { datasetName } from "@/lib/runName";
-import { topRuns, useRunLabel, type RunLabel } from "./runLabel";
+import { isSideRun, topRuns, useRunLabel, type RunLabel } from "./runLabel";
 import { useStacksUnder, useTreeStacks } from "./useTreeStacks";
 
 export interface Command extends PaletteItem {
@@ -106,8 +106,13 @@ export function useCommands(): Command[] {
   const { data: jobs } = useJobs();
   const label = useRunLabel();
   const tree = useTreeStacks();
-  // the datasets of recent stacks too, so a stack is found by name before its dataset is open again
-  const elsewhere = [...new Set(recent.map((p) => dirname(dirname(p))))].filter((d) => d !== tree.root);
+  // the datasets of recent stacks and of the latest runs too (what Home lists), so a stack is
+  // found by name from Home before its dataset is open again
+  const runData = [...(jobs ?? [])]
+    .filter((j) => !isSideRun(j) && !!j.source)
+    .sort((a, b) => b.created - a.created)
+    .map((j) => j.source!);
+  const elsewhere = [...new Set([...recent.map((p) => dirname(dirname(p))), ...runData])].filter((d) => d !== tree.root);
   const second = useStacksUnder(elsewhere[0] ?? null);
   const third = useStacksUnder(elsewhere[1] ?? null);
 

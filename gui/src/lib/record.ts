@@ -158,7 +158,8 @@ export type ParamsByName = ReadonlyMap<string, Param>;
 const channelText = (v: Json, names: readonly string[]): string => {
   if (typeof v !== "number") return v === null ? "Chosen automatically" : settingValue("channel", v);
   const name = names[v];
-  return name ? `${name} (channel ${v})` : `Channel ${v}`;
+  // as the settings form names it: the dye, else its place counted from 1
+  return name || `Channel ${v + 1}`;
 };
 
 /** One recorded setting, labelled as the analysis form labels it (catalog `Param`), else humanised. */

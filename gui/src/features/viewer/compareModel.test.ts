@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMPARE_MAX, toggleCompared } from "@/app/store";
-import { compareFolders, compareGrid, paneName, planeOf } from "./compareModel";
+import { compareFolders, compareGrid, paneName, planeOf, railOrder } from "./compareModel";
 
 describe("choosing the stacks to compare", () => {
   it("starts from the open stack, adds and takes out with each ⌘-click, and keeps the open one", () => {
@@ -25,6 +25,20 @@ describe("the compare grid", () => {
     expect(compareGrid(2)).toEqual({ columns: 2, rows: 1 });
     expect(compareGrid(3)).toEqual({ columns: 3, rows: 1 });
     expect(compareGrid(4)).toEqual({ columns: 2, rows: 2 });
+  });
+
+  it("once measured, arranges the panes so each image is drawn largest", () => {
+    // four square stacks in a wide, short area: one row, not two by two with bars beside each
+    expect(compareGrid(4, { width: 1600, height: 400 }, 1)).toEqual({ columns: 4, rows: 1 });
+    // four square stacks in a square area: two by two
+    expect(compareGrid(4, { width: 800, height: 800 }, 1)).toEqual({ columns: 2, rows: 2 });
+    // three wide stacks in a tall area: one above the other
+    expect(compareGrid(3, { width: 600, height: 900 }, 3)).toEqual({ columns: 1, rows: 3 });
+    expect(compareGrid(3, null, 1)).toEqual({ columns: 3, rows: 1 });
+  });
+
+  it("shows the panes in the rail's order, whichever was open first", () => {
+    expect(railOrder(["/d/dextran 2.oib", "/d/control.oib", "/d/dextran 10.oib", "/d/dextran 1.oib"])).toEqual(["/d/control.oib", "/d/dextran 1.oib", "/d/dextran 2.oib", "/d/dextran 10.oib"]);
   });
 
   it("shows a shorter stack's last plane past its end", () => {

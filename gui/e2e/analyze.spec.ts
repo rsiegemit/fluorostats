@@ -47,7 +47,9 @@ test("Find rounded structures previews on b1: 2 structures, their share of the g
   // The methods sentence states the settings and the version.
   const methods = panel.getByText(/^Tracer-enriched domains were segmented with fluorostats \S+ using its domain analysis\./);
   await expect(methods).toBeVisible();
-  await expect(methods).toContainText("channel 0)");
+  // the channel by its dye, or "first channel" when the file names none; never "channel 0"
+  await expect(methods).toContainText(/Each z-stack \([^)]+\)/);
+  await expect(methods).not.toContainText("channel 0");
   await expect(methods).toContainText("enrichment threshold 1.5×");
   await expect(panel.getByRole("button", { name: "Copy methods" })).toBeVisible();
 

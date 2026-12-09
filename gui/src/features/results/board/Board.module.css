@@ -329,6 +329,8 @@
 .settings {
   display: grid;
   gap: var(--space-2);
+  /* a tool's settings at a reading width, not stretched across the whole board */
+  max-width: calc(2 * var(--card-w));
 }
 .waiting {
   display: grid;

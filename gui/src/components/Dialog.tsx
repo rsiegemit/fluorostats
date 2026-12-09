@@ -13,7 +13,8 @@ interface DialogProps {
   children: ReactNode;
   /** The buttons at the bottom (e.g. Cancel and Run). */
   footer?: ReactNode;
-  wide?: boolean;
+  /** Wider than a form: true for a table or a preview; "three" for three columns of cards (the keyboard sheet). */
+  wide?: boolean | "three";
   /** A sheet slides in at the right edge, full height under the top bar; a dialog sits centred. */
   sheet?: boolean;
   /** Names the body as a region a keyboard can focus and scroll (WCAG 2.1.1), for a body of
@@ -35,7 +36,7 @@ export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet
   return (
     <dialog
       ref={ref}
-      className={sheet ? s.sheet : wide ? `${s.dialog} ${s.wide}` : s.dialog}
+      className={sheet ? s.sheet : wide ? `${s.dialog} ${wide === "three" ? s.three : s.wide}` : s.dialog}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
