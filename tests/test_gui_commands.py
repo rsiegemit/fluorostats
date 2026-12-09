@@ -262,6 +262,67 @@ def _click_limits(p: click.Parameter) -> tuple:
     return getattr(p.type, "min", None), getattr(p.type, "max", None)
 
 
+def _click_open(p: click.Parameter) -> tuple:
+    return getattr(p.type, "min_open", False), getattr(p.type, "max_open", False)
+
+
+def _inside(lo, hi):
+    """A value strictly between two limits (either may be None)."""
+    if lo is None and hi is None:
+        return 1
+    if lo is None:
+        return hi - 1
+    if hi is None:
+        return lo + 1
+    return (lo + hi) / 2
+
+
+def test_open_limits_refuse_their_end_in_the_form_and_the_server():
+    """Where the command line needs a value strictly above (or below) a limit, e.g.
+    a sensitivity > 0, the form says so and the server refuses the limit itself
+    before a job starts; the value just inside is accepted."""
+    from fluorostats.gui.catalog import catalog
+
+    every = [(a.id, a.params) for a in catalog()] + [(c.id, c.params) for c in commands()]
+    refused = 0
+    for kind, params in every:
+        options = {p.name: p for p in cli.commands[kind].params}
+        for p in params:
+            if p.kind not in ("number", "integer") or p.name not in options:
+                continue
+            assert (p.lowest_open, p.highest_open) == _click_open(options[p.name]), (kind, p.name)
+            for end, is_open in ((p.lowest, p.lowest_open), (p.highest, p.highest_open)):
+                if end is None:
+                    continue
+                if is_open:
+                    with pytest.raises(ValueError, match=p.name):
+                        option_args(kind, {p.name: end})
+                    refused += 1
+                else:
+                    assert option_args(kind, {p.name: end})[-1] == str(end), (kind, p.name)
+            assert option_args(kind, {p.name: _inside(p.lowest, p.highest)}), (kind, p.name)
+    assert refused >= 12
+    with pytest.raises(ValueError, match="threshold_scale"):
+        option_args("quant3d", {"threshold_scale": -1})
+
+
+def test_manifest_positive_settings_are_open_at_zero():
+    """The manifest drivers need these numbers > 0, so 0 itself is refused in the form."""
+    from fluorostats.gui.catalog import catalog
+
+    open_low = {
+        (a.id, p.name)
+        for a in catalog()
+        if a.input == "manifest"
+        for p in a.params
+        if p.lowest_open
+    }
+    assert ("domains", "enrich") in open_low and ("viability", "threshold_scale") in open_low
+    assert ("domains", "smooth_sigma_um") in open_low
+    assert ("depth", "fit_r2_threshold") not in open_low  # [0, 1] inclusive
+    assert ("viability", "min_size") not in open_low
+
+
 def test_every_setting_accepts_what_the_command_line_accepts():
     """A slider's range is a convenience: a typed value may be anything the command
     accepts, so each numeric setting's limits are the click option's own."""

@@ -244,6 +244,7 @@ def _domain_params() -> list[Param]:
             unit=u,
             min=lo,
             lowest=0.0,  # the manifest takes any positive number
+            lowest_open=True,
             max=hi,
             step=st,
             advanced=adv,
@@ -275,6 +276,7 @@ def _domains_run_params() -> list[Param]:
             unit="µm",
             min=5.0,
             lowest=0.0,
+            lowest_open=True,
             max=500.0,
             step=5.0,
             advanced=True,
@@ -302,6 +304,7 @@ def _domains_run_params() -> list[Param]:
             unit="µm",
             min=0.1,
             lowest=0.0,
+            lowest_open=True,
             advanced=True,
         ),
         Param(
@@ -573,6 +576,7 @@ def _viability_analysis() -> Analysis:
                 default=_BINARIZE["threshold_scale"].default,
                 min=0.1,
                 lowest=0.0,
+                lowest_open=True,
                 max=3.0,
                 step=0.05,
                 advanced=True,

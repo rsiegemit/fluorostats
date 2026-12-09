@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import { limitsOf, needsMet, shownParams, splitFilter, valuesToSend } from "./settingsModel";
+import { limitsOf, needsMet, openOf, shownParams, splitFilter, valuesToSend } from "./settingsModel";
 
 const param = (name: string, needs: string | null = null): Param => ({
   name,
@@ -53,5 +53,13 @@ describe("splitFilter", () => {
     expect(splitFilter("role=primary")).toEqual({ column: "role", value: "primary" });
     expect(splitFilter("note=a=b")).toEqual({ column: "note", value: "a=b" });
     expect(splitFilter("role")).toEqual({ column: "role", value: "" });
+  });
+});
+
+describe("openOf", () => {
+  it("reads the open ends, closed when the catalog does not say", () => {
+    expect(openOf({ lowest_open: true })).toEqual([true, false]);
+    expect(openOf({ highest_open: true, lowest_open: false })).toEqual([false, true]);
+    expect(openOf({})).toEqual([false, false]);
   });
 });
