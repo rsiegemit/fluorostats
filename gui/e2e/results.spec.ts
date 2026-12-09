@@ -170,7 +170,7 @@ test.describe("a finished domains run", () => {
     await share.getByRole("button", { name: /^c1, Control: / }).click();
     await share.getByRole("dialog", { name: "c1" }).getByRole("button", { name: "Open in Explore" }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole("contentinfo")).toContainText("c1.tif");
+    await expect(page.getByRole("heading", { level: 1, name: "c1", exact: true })).toBeVisible();
   });
 
   test("Tables lists the run's CSV files and sorts a column both ways", async ({ page }) => {
