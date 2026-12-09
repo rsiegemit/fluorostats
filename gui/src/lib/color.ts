@@ -17,11 +17,11 @@ export function cssVar(name: string, root: Element | null = documentRoot()): str
   return root ? getComputedStyle(root).getPropertyValue(name).trim() : "";
 }
 
-/** The condition colours in tokens.css, in order: Okabe–Ito lifted for dark, then the control's neutral grey. */
+/** The condition colours in tokens.css, in order: after Okabe–Ito, lifted for dark, then the control's neutral grey. */
 const SERIES_TOKENS = ["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl"] as const;
 
 /** Each condition colour's name, in SERIES_TOKENS order: what a screen reader says for a swatch. */
-export const SERIES_NAMES = ["Sky blue", "Bluish green", "Orange", "Vermillion", "Reddish purple", "Yellow", "Grey"] as const;
+export const SERIES_NAMES = ["Sky blue", "Bluish green", "Violet", "Vermillion", "Reddish purple", "Yellow", "Grey"] as const;
 
 /** How many condition colours there are. */
 export const SERIES_COUNT = SERIES_TOKENS.length;
@@ -45,7 +45,7 @@ export function conditionSeries(names: readonly string[], control: string | null
 /** The hex value of every condition colour, read from the live stylesheet (matplotlib cannot read CSS variables). */
 export const seriesHex = (root: Element | null = documentRoot()): string[] => SERIES_TOKENS.map((name) => cssVar(name, root).toLowerCase());
 
-/** The figure palette in tokens.css, in the same order: Okabe–Ito for white paper, the control's darker grey. */
+/** The figure palette in tokens.css, in the same order and hues: weighted for white paper, the control's darker grey. */
 const FIGURE_TOKENS = ["--fig-c-1", "--fig-c-2", "--fig-c-3", "--fig-c-4", "--fig-c-5", "--fig-c-6", "--fig-c-ctrl"] as const;
 
 /** The hex value of every condition colour on paper: what a run's manifest gives matplotlib, whose figures are white. */
