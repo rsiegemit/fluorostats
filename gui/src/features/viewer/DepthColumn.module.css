@@ -56,6 +56,16 @@
   white-space: nowrap;
   pointer-events: none;
 }
+/* a faint gridline from the axis, so each label reads as the depth where it stands */
+.tick::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -76px;
+  width: 72px;
+  height: 1px;
+  background: var(--line);
+}
 
 /* The plane on screen: a brass rule out from the axis, its depth to the right */
 .marker {
