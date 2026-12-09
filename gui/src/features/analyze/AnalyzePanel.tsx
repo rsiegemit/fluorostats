@@ -5,6 +5,7 @@ import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
+import { basename, fileStem } from "@/lib/format";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
@@ -56,6 +57,7 @@ export function AnalyzePanel() {
 function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
   const navigate = useNavigate();
   const setPendingRun = useApp((st) => st.setPendingRun);
+  const comparing = useApp((st) => st.compare.length > 1);
   const meta = useMeta(stackPath);
   const health = useHealth();
 
@@ -88,6 +90,8 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
     <div className={s.panel}>
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} />
+        {/* side by side, the numbers here are still the open stack's alone: say which */}
+        {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
       </div>
       <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} />

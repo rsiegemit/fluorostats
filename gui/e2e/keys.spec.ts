@@ -97,6 +97,8 @@ test("⌘-click in the rail compares stacks side by side at one depth and zoom; 
   const panes = [viewer(page).getByRole("region", { name: "b1" }), viewer(page).getByRole("region", { name: "b2" })];
   for (const pane of panes) await expect(pane.locator("canvas")).toBeVisible();
   await expect(stacks(page).getByRole("button", { name: "b2" })).toHaveAttribute("data-compared", "true");
+  // the inspector's numbers are the open stack's, and it says so
+  await expect(inspector(page).getByText("On b1, the first pane", { exact: true })).toBeVisible();
 
   // One depth for both: the keys move it once a click on a pane gives the view the keys.
   await expect(plane(page)).toHaveAttribute("aria-valuetext", "Plane 13 of 24");
@@ -116,6 +118,7 @@ test("⌘-click in the rail compares stacks side by side at one depth and zoom; 
 
   await page.keyboard.press("Escape");
   await expect(viewer(page).getByRole("heading", { level: 1, name: "b1", exact: true })).toBeVisible();
+  await expect(inspector(page).getByText("On b1, the first pane")).toHaveCount(0);
 });
 
 test("Compare with the next stack, from the view menu, and Done", async ({ page }) => {

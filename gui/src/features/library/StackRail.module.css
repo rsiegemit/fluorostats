@@ -104,6 +104,14 @@
 .tile:hover {
   color: var(--ink);
 }
+/* keyboard focus rings the picture, not the full-width row (which the rail clips into two stray rules) */
+.tile:focus-visible {
+  box-shadow: none;
+}
+.tile:focus-visible .thumb {
+  opacity: 1;
+  box-shadow: var(--focus-ring);
+}
 .label {
   max-width: 80px;
   overflow: hidden;
