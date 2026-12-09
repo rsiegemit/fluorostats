@@ -1,6 +1,7 @@
 // An exported figure's size and caption. The preview is drawn at a fixed scale of the
 // real size, so the PNG scale that reaches 600 dpi follows from it.
 
+import { figureSeriesHex } from "@/lib/color";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
@@ -52,4 +53,18 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
     lines.push(`${test.a} against ${test.b}: ${test.test || "Mann-Whitney U, two-sided"}, Cliff's δ ${deltaText(test.delta)}, ${qText(test.p, "p")}, ${qText(test.q)} (${correctionPhrase(family)}).`);
   }
   return `${lines.join(" ")}\n`;
+}
+
+/**
+ * The figure command's --order and --colors for `groups`: the board's order, each condition
+ * in its paper colour from the one condition map (a recoloured control in the user's), so
+ * the command's PDF matches the screen. A name holding a comma cannot be listed; the
+ * command then colours it itself.
+ */
+export function figureCommandColors(groups: readonly StripGroup[], paper: readonly string[] = figureSeriesHex()): { order: string; colors: string } {
+  const listable = groups.filter((g) => !g.name.includes(","));
+  return {
+    order: listable.map((g) => g.name).join(", "),
+    colors: listable.map((g) => `${g.name}=${g.color ?? paper[g.series % paper.length]}`).join(", "),
+  };
 }

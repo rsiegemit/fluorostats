@@ -68,7 +68,7 @@ export function scatterGroups(table: Table, columns: ScatterColumns, order: read
   if (xi < 0 || yi < 0) return [];
   const groupOf = (r: Scalar[]) => (gi < 0 ? allName : text(r[gi]));
   const names = groupOrder(table.rows.map(groupOf), order);
-  const colours = conditionSeries(names, control);
+  const colours = conditionSeries(names, control, order);
   return names.map((name, i) => ({
     name,
     series: colours[i]!,

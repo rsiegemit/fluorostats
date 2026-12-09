@@ -90,7 +90,7 @@ export function StackProfiles({ table, measure, order, control, ...chart }: Stac
     table.rows.map((r) => String(r[groupCol] ?? "")),
     order,
   );
-  const colours = conditionSeries(groups, control);
+  const colours = conditionSeries(groups, control, order);
   const legend = groups.map((name, i) => ({ name, series: colours[i]!, dash: dashFor(i), n: curves.filter((c) => c.series === colours[i]).length }));
   return (
     <>

@@ -33,13 +33,19 @@ export const CONTROL_SERIES = SERIES_TOKENS.indexOf("--c-ctrl");
 export const seriesVar = (i: number) => `var(${SERIES_TOKENS[i % SERIES_COUNT]})`;
 
 /**
- * The colour index of each condition, in condition order: the control, when one is named,
- * in the neutral grey and the others in turn from the first colour. With no control each
- * condition keeps its place in the order.
+ * The colour index of each condition, by its slot in the run's `order` (the manifest's;
+ * names it lacks follow in turn), so a condition keeps its colour on every chart, even one
+ * that lacks some conditions or lists them in another order: the control, when one is
+ * named, in the neutral grey and the others in turn from the first colour. With no control
+ * each condition keeps its place in the order.
  */
-export function conditionSeries(names: readonly string[], control: string | null = null): number[] {
-  const at = control === null ? -1 : names.indexOf(control);
-  return names.map((_, i) => (i === at ? CONTROL_SERIES : at >= 0 && i > at ? i - 1 : i));
+export function conditionSeries(names: readonly string[], control: string | null = null, order: readonly string[] = []): number[] {
+  const all = [...order, ...names.filter((n) => !order.includes(n))];
+  const at = control === null ? -1 : all.indexOf(control);
+  return names.map((name) => {
+    const i = all.indexOf(name);
+    return i === at ? CONTROL_SERIES : at >= 0 && i > at ? i - 1 : i;
+  });
 }
 
 /** The hex value of every condition colour, read from the live stylesheet (matplotlib cannot read CSS variables). */

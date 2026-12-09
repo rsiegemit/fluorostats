@@ -1,15 +1,31 @@
-import type { AnalysisId, RunFile, Table } from "@/api/types";
+import type { AnalysisId, Run, RunFile, Table } from "@/api/types";
+import { useRun } from "@/api/hooks";
+import { dirname } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
+import { conditionOrder, controlOf } from "./board/runFacts";
 import { metricAxis, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import st from "./SummaryTab.module.css";
 import s from "./charts.module.css";
 
+/** The conditions of the run whose table a stats run read: its order and control, so each keeps its colour from there. */
+export interface Conditions {
+  order: readonly string[];
+  control: string | null;
+}
+
+/** The conditions of the run a stats run read its table from (the table's folder); none when it is not a run's. */
+export function useSourceConditions(config: Run["config"]): Conditions {
+  const table = typeof config?.table === "string" ? config.table : null;
+  const source = useRun(table ? dirname(table) : null).data?.config ?? null;
+  return { order: conditionOrder(source), control: controlOf(source) };
+}
+
 /** One measure's group means in their order, each ± its SEM, with the trend tests above the plot. */
-function TrendChart({ means, metric, trend, tool }: { means: Table; metric: string; trend: Trend; tool: AnalysisId | null }) {
-  const rows = trendMeans(means).find((m) => m.metric === metric)?.rows ?? [];
+function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; metric: string; trend: Trend; tool: AnalysisId | null; conditions: Conditions }) {
+  const rows = trendMeans(means, conditions.order, conditions.control).find((m) => m.metric === metric)?.rows ?? [];
   const title = `${metricInfo(metric, tool).label}: means in order`;
   const tests = trendText(trend);
   const legend = (
@@ -26,7 +42,7 @@ function TrendChart({ means, metric, trend, tool }: { means: Table; metric: stri
 }
 
 /** trend.csv and trend_means.csv: per measure, the means against the order and the two trend tests. */
-export function TrendSection({ title, tests, means, tool = null }: { title: string; tests: RunFile; means: RunFile | null; tool?: AnalysisId | null }) {
+export function TrendSection({ title, tests, means, tool = null, conditions }: { title: string; tests: RunFile; means: RunFile | null; tool?: AnalysisId | null; conditions: Conditions }) {
   return (
     <section className={st.section} aria-label={title}>
       <h2 className={st.h2}>{title}</h2>
@@ -44,7 +60,7 @@ export function TrendSection({ title, tests, means, tool = null }: { title: stri
                 Whether each measure rises or falls with the groups' order: Spearman's ρ between each value and its group's place in the order, and the Jonckheere–Terpstra test of an
                 ordered trend. Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).
               </p>
-              {means && <WithTable file={means}>{(m) => found.map((tr) => <TrendChart key={tr.metric} means={m} metric={tr.metric} trend={tr} tool={tool} />)}</WithTable>}
+              {means && <WithTable file={means}>{(m) => found.map((tr) => <TrendChart key={tr.metric} means={m} metric={tr.metric} trend={tr} tool={tool} conditions={conditions} />)}</WithTable>}
               <PlainTable table={t} tool={tool} />
             </>
           );

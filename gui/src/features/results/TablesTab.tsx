@@ -66,7 +66,7 @@ function DataTable({ file, tool, perSample, run }: { file: RunFile; tool: Analys
       <TableToolbar file={file} tool={tool} perSample={perSample} run={run} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
       {charting && table.data && (
         <div className={s.chart} role="region" aria-label={`Chart of ${file.name}`}>
-          <TableChart table={table.data} tool={tool} />
+          <TableChart table={table.data} tool={tool} conditions={run} />
         </div>
       )}
       {table.data?.truncated && (

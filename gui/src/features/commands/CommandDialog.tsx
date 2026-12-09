@@ -11,10 +11,11 @@ import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
 import s from "./Commands.module.css";
 
-/** The run a table belongs to: its folder and its control condition. */
+/** The run a table belongs to: its folder, its control condition and its conditions in order (each keeps its colour). */
 export interface ParentRun {
   path: string;
   control: string | null;
+  order?: readonly string[];
 }
 
 export interface CommandDialogProps {
