@@ -2,7 +2,6 @@ import { Button, EmptyState, Notice, Section, Skeleton, Slider, Stat, Switch } f
 import { useMeta } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
-import { fmtNumber } from "@/lib/format";
 import { ChannelControls } from "./ChannelControls";
 import { describeCalibration } from "./maths";
 import { useKindLabel } from "@/lib/kindLabel";
@@ -39,23 +38,18 @@ export function DisplayPanel() {
   return <Loaded meta={meta.data} />;
 }
 
-const fmtUm = (v: number) => fmtNumber(v, v < 1 ? 3 : 2);
 
 function Loaded({ meta }: { meta: StackMeta }) {
   const channels = useApp((st) => st.channels);
   const update = useApp((st) => st.updateChannel);
-  const [, nz, ny, nx] = meta.shape;
-  const [vz, vy, vx] = meta.voxel_size_um;
   const cal = describeCalibration(meta.voxel_size_source);
   const ready = channels.length === meta.channels.length;
   const safe = ready && channels.length === 2 && channels[0]!.color === "cyan" && channels[1]!.color === "yellow";
 
   return (
     <div>
+      {/* name, size and voxel size are under the image already: only how they were calibrated here */}
       <Section title="Stack">
-        <Stat label="Name" value={<span className={s.name} title={meta.path}>{meta.name}</span>} />
-        <Stat label="Size" value={`${nx} × ${ny} × ${nz}`} unit="px" />
-        <Stat label="Voxel size" value={`${fmtUm(vx)} × ${fmtUm(vy)} × ${fmtUm(vz)}`} unit="µm" hint="x × y × z" />
         <Stat label="Calibration" value={<span className={cal.calibrated ? undefined : s.uncal}>{cal.text}</span>} />
         {meta.warnings.map((w) => (
           <Notice key={w} tone="warn">
