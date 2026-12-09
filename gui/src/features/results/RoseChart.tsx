@@ -33,11 +33,19 @@ const peak = (bins: RoundBin[]) => bins.reduce((best, b) => (b.count > best.coun
  * further the more values fall in it (its area grows with the count). An axis (0–180°)
  * draws as a half circle, since 10° and 190° are the same line; a direction as a full one.
  */
+const binnedOf = (groups: AngleGroup[], period: 180 | 360) => groups.map((g) => ({ ...g, bins: circularBins(g.values, period, BIN) }));
+const describeRose = (binned: ReturnType<typeof binnedOf>, things: string) =>
+  binned.map((g) => (g.values.length ? `${g.name}: ${g.values.length} ${things}, most between ${peak(g.bins).start}° and ${peak(g.bins).end}°` : `${g.name}: none`)).join("; ");
+
+/** The rose alone, without its frame: for a board panel, whose head names the measure already. */
+export function RoseOnly({ groups, period, title, things }: { groups: AngleGroup[]; period: 180 | 360; title: string; things: string }) {
+  const binned = binnedOf(groups, period);
+  return <RosePlot groups={binned} period={period} label={`${title}. ${describeRose(binned, things)}`} />;
+}
+
 export function RoseChart({ groups, period, title, help, things }: { groups: AngleGroup[]; period: 180 | 360; title: string; help?: string; things: string }) {
-  const binned = groups.map((g) => ({ ...g, bins: circularBins(g.values, period, BIN) }));
-  const describe = binned
-    .map((g) => (g.values.length ? `${g.name}: ${g.values.length} ${things}, most between ${peak(g.bins).start}° and ${peak(g.bins).end}°` : `${g.name}: none`))
-    .join("; ");
+  const binned = binnedOf(groups, period);
+  const describe = describeRose(binned, things);
   const data = {
     columns: ["Group", "Angle", things.charAt(0).toUpperCase() + things.slice(1)],
     rows: binned.flatMap((g) => g.bins.map((b) => [g.name, `${b.start}–${b.end}°`, b.count])),
