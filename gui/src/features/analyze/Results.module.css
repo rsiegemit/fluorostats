@@ -75,7 +75,7 @@
   justify-content: flex-end;
   gap: 3px;
   width: 100%;
-  height: 26px;
+  height: var(--row-dense);
   padding: 0 8px;
   border: 0;
   background: transparent;
@@ -128,8 +128,10 @@
   font-size: var(--text-xs);
 }
 .linkBtn {
+  align-self: center;
+  height: var(--control-sm);
   margin-left: auto;
-  padding: 2px 4px;
+  padding: 0 4px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
