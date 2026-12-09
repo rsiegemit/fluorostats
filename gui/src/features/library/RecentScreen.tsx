@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { FolderOpen } from "lucide-react";
 import { api } from "@/api/client";
-import { useFiles, useJobs } from "@/api/hooks";
+import { useFiles, useJobs, useRoots } from "@/api/hooks";
 import { Button, Tooltip } from "@/components";
 import { useApp } from "@/app/store";
 import { readRecent } from "@/features/jobs/paletteModel";
@@ -65,6 +65,20 @@ function FolderCard({ card, onBrowse }: { card: RecentCard; onBrowse: (path: str
   );
 }
 
+/** A first launch: the folders FluoroStats may read, each with what it holds; a click browses it. */
+function RootCards({ onBrowse }: { onBrowse: (path: string) => void }) {
+  const { data } = useRoots();
+  const roots = data?.roots ?? [];
+  if (roots.length === 0) return null;
+  return (
+    <ul className={s.cards} aria-label="Folders FluoroStats may read">
+      {roots.map((path) => (
+        <FolderCard key={path} card={{ path, name: basename(path) || path, context: null, opened: [] }} onBrowse={onBrowse} />
+      ))}
+    </ul>
+  );
+}
+
 /** Explore with nothing open: the datasets and stacks worked on last, newest first, and a way to open another. */
 export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => void }) {
   const [recent] = useState(() => readRecent(safeLocalStorage()));
@@ -82,7 +96,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
           Open a folder…
         </Button>
       </Tooltip>
-      {cards.length === 0 && <p className={s.empty}>Nothing opened yet.</p>}
+      {cards.length === 0 && stacks.length === 0 && <RootCards onBrowse={onBrowse} />}
       {cards.length > 0 && (
         <ul className={s.cards} aria-label="Folders">
           {cards.map((c) => (
