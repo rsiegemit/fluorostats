@@ -32,6 +32,7 @@ ParamKind = Literal[
     "order",  # groups of the group column in an order, comma-separated
     "file",  # a second input file (an image or stack), chosen in the library
     "table",  # a second input table (a CSV), chosen in the library
+    "folder",  # a second input folder, chosen in the library
 ]
 
 
@@ -63,6 +64,15 @@ class Param(BaseModel):
     needs: str | None = None
     # the manifest object this setting is written under ("params", "seg"); None: the top level
     group: str | None = None
+    # the command cannot run while this setting is unset (when it is shown): a click
+    # argument or required option, or one an analysis it is shown for needs
+    required: bool = False
+    # set by where the form is opened (e.g. scoring a folder, not a file), never shown
+    fixed: bool = False
+    # a second input ("file") that is a folder when another setting holds a value
+    folder_when: str | None = None
+    # needed when the input table has more groups than this (e.g. power's reference)
+    needed_above_groups: int | None = None
 
 
 class Text(NamedTuple):
@@ -79,6 +89,11 @@ class Text(NamedTuple):
     needs: str | None = None
     # (min, max, step) of the slider when the option has no upper bound
     range: tuple[float, float, float | None] | None = None
+    # needed whenever it is shown, though click does not require it (`Param.required`)
+    required: bool = False
+    fixed: bool = False
+    folder_when: str | None = None
+    needed_above_groups: int | None = None
 
 
 THRESHOLD_LABELS = {
@@ -175,6 +190,10 @@ def click_param(p: click.Parameter, t: Text) -> Param:
         "advanced": t.advanced,
         "unit": t.unit,
         "needs": t.needs,
+        "required": t.required or bool(getattr(p, "required", False)),
+        "fixed": t.fixed,
+        "folder_when": t.folder_when,
+        "needed_above_groups": t.needed_above_groups,
     }
     if t.kind is not None:
         return Param(kind=t.kind, default=option_default(p), **common)

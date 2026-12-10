@@ -18,6 +18,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 from fluorostats import cli_figures, cli_methods, cli_project, cli_stats, table_stats  # noqa: E402
 from fluorostats import depth_batch, domains_batch, viability_batch  # noqa: E402
 from fluorostats.cli import QUANT_OUTPUTS, cli  # noqa: E402
+from click.testing import CliRunner  # noqa: E402
+
+_cli = cli
 from fluorostats.gui.catalog import catalog  # noqa: E402
 from fluorostats.gui import create_app  # noqa: E402
 from fluorostats.gui.commands import (  # noqa: E402
@@ -87,7 +90,8 @@ def test_the_catalog_names_each_commands_output_files_from_the_command_itself():
     ]
     assert by_id["figure"].outputs == []
     assert [o.file for o in by_id["agreement"].outputs] == list(cli_methods.AGREEMENT_TABLES)
-    assert [o.file for o in by_id["validate"].outputs] == list(cli_methods.VALIDATE_TABLES)
+    validate = [*cli_methods.VALIDATE_TABLES, *cli_methods.BATCH_TABLES]
+    assert [o.file for o in by_id["validate"].outputs] == validate
 
 
 def test_the_catalog_names_each_analysis_output_files_from_its_driver():
@@ -472,3 +476,63 @@ def test_manifest_settings_accept_what_the_manifest_accepts():
         if p.kind in ("number", "integer", "numbers")
     }
     assert got == expected
+
+
+def test_every_required_setting_is_marked_so_the_dialogs_hold_run_until_it_is_set(tmp_path):
+    """A catalog guard: each click argument or required option, and each option the CLI
+    refuses to run without (stratified's --stratum, srh's --factor, trend's --order, power's
+    --reference past two groups), is a required setting the dialog checks before Run."""
+    by_id = {c.id: {p.name: p for p in c.params} for c in commands()}
+    for cid, params in by_id.items():
+        for p in _cli.commands[cid].params:
+            if p.name in params and getattr(p, "required", False):
+                assert params[p.name].required, (cid, p.name)
+    table = tmp_path / "t.csv"
+    pd.DataFrame({"group": list("AABBCC"), "x": [1.0, 2, 3, 4, 5, 6]}).to_csv(table, index=False)
+    for analysis, setting, flag in (
+        ("stratified", "strata", "--stratum"),
+        ("srh", "factor", "--factor"),
+        ("trend", "order", "--order"),
+    ):
+        args = ["stats", str(table), "--analysis", analysis, "--output", str(tmp_path / analysis)]
+        res = CliRunner().invoke(_cli, args)
+        assert res.exit_code != 0 and flag in res.output, res.output
+        p = by_id["stats"][setting]
+        assert p.required and p.needs == f"analyses={analysis}"
+    res = CliRunner().invoke(_cli, ["power", str(table), "--output", str(tmp_path / "pw")])
+    assert res.exit_code != 0 and "--reference" in res.output
+    assert by_id["power"]["reference"].needed_above_groups == 2
+    assert by_id["validate"]["batch"].fixed and by_id["validate"]["truth"].required
+    assert by_id["validate"]["truth"].folder_when == "batch=true"
+    assert by_id["validate"]["against"].kind == "folder"
+
+
+def test_validate_refuses_an_intensity_image_and_scores_a_whole_folder(env, tmp_path):
+    c, root = env["client"], env["root"]
+    raw = root / "raw.tif"
+    tifffile.imwrite(raw, np.random.default_rng(0).integers(1, 4000, (32, 32), dtype=np.uint16))
+    labels = root / "labels.tif"
+    tifffile.imwrite(labels, np.pad(np.ones((4, 4), np.uint8), 4))
+    r = c.post("/api/jobs", json={"kind": "validate", "input_file": str(raw), "params": {"truth": str(labels)}})  # fmt: skip
+    assert (
+        r.status_code == 422 and "raw.tif is an intensity image, not labels" in r.json()["detail"]
+    )
+    bad = root / "bad.tif"
+    bad.write_bytes(b"not a tiff")  # left to the command to refuse, as before
+    r = c.post("/api/jobs", json={"kind": "validate", "input_file": str(bad), "params": {"truth": str(labels)}})  # fmt: skip
+    assert r.status_code == 201
+    pred, truth = root / "pred" / "A", root / "truth"
+    pred.mkdir(parents=True)
+    truth.mkdir()
+    for name in ("a", "b"):
+        tifffile.imwrite(pred / f"{name}.tif", np.pad(np.ones((4, 4), np.uint8), 4))
+        tifffile.imwrite(truth / f"{name}_mask.tif", np.pad(np.ones((4, 4), np.uint8), 4))
+    params = {"truth": str(truth), "batch": True, "against": str(root / "pred")}
+    job = _run(c, {"kind": "validate", "input_file": str(root / "pred"), "params": params})
+    assert job["status"] == "succeeded", c.get(f"/api/jobs/{job['id']}/log").json()["text"]
+    assert len(pd.read_csv(os.path.join(job["output_dir"], "validation.csv"))) == 2
+    assert os.path.isfile(os.path.join(job["output_dir"], "validation_paired.csv"))
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    r = c.post("/api/jobs", json={"kind": "validate", "input_file": str(root / "pred"), "params": {**params, "against": str(outside)}})  # fmt: skip
+    assert r.status_code == 403  # --against is confined to the roots like the inputs

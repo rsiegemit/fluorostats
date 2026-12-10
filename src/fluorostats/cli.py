@@ -244,6 +244,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
     help="Minimum branch length in µm for spur pruning when --prune is set (CAN AFFECT RESULTS)",
 )
 @cli_measure.object_options
+@cli_measure.save_labels_option
 @cli_objects.options(3)
 @cli_field.options(3)
 @cli_options.coverage_tiling_options
@@ -268,6 +269,7 @@ def quant3d(
     min_branch_length,
     count_objects,
     split_min_distance_um,
+    save_labels,
     object_spacing,
     object_homogeneity,
     radial_centre,
@@ -298,7 +300,9 @@ def quant3d(
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
-    previous = cli_paths.claim_output(output_path, "quant3d", overwrite, not no_overlays)
+    previous = cli_paths.claim_output(
+        output_path, "quant3d", overwrite, not no_overlays or save_labels
+    )
 
     click.echo(f"Found {len(files)} volume file(s)")
 
@@ -321,6 +325,7 @@ def quant3d(
         tile_reducer=tile_reducer,
         densities=densities,
         overlay_dir=None if no_overlays else output_path / "overlays",
+        labels_dir=output_path / cli_measure.LABELS_DIR if save_labels else None,
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
@@ -400,6 +405,7 @@ def quant3d(
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
 @cli_measure.object_options
+@cli_measure.save_labels_option
 @cli_objects.options(2)
 @cli_field.options(2)
 @cli_options.coverage_tiling_options
@@ -420,6 +426,7 @@ def quant2d(
     no_plots,
     count_objects,
     split_min_distance_um,
+    save_labels,
     object_shape,
     object_spacing,
     object_homogeneity,
@@ -448,7 +455,9 @@ def quant2d(
         )
     workers = parallel.resolve_workers(workers, files)
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
-    previous = cli_paths.claim_output(output_path, "quant2d", overwrite, not no_overlays)
+    previous = cli_paths.claim_output(
+        output_path, "quant2d", overwrite, not no_overlays or save_labels
+    )
 
     click.echo(f"Found {len(files)} image file(s)")
 
@@ -467,6 +476,7 @@ def quant2d(
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,
         overlay_dir=None if no_overlays else output_path / "overlays",
+        labels_dir=output_path / cli_measure.LABELS_DIR if save_labels else None,
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(

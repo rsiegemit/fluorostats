@@ -19,7 +19,8 @@ import numpy as np
 import pandas as pd
 from skimage.measure import label as connected_objects
 
-from . import cli_options, pubfig, report, table_agreement, table_join, table_stats, validate
+from . import cli_options, pubfig, report, table_agreement, table_join, table_stats
+from . import validate_batch
 from . import io as iq_io
 from .cli_figures import figure_paths, finish_run, use_style, write_figure
 from .cli_stats import output_option, table_argument, where_option
@@ -27,6 +28,8 @@ from .cli_stats import output_option, table_argument, where_option
 AGREEMENT_TABLES = ("agreement.csv", "agreement_points.csv")
 AGREEMENT_FIGURE = "bland_altman"
 VALIDATE_TABLES = ("validation.csv", "validation_ap.csv")
+# The tables --batch writes besides VALIDATE_TABLES (the last with --against only).
+BATCH_TABLES = ("validation_summary.csv", "validation_against.csv", "validation_paired.csv")
 
 
 def _claim(output_dir: Path, tool: str, owned: list[Path], inputs: list[Path], overwrite: bool):
@@ -188,36 +191,122 @@ def load_labels(path: Path) -> np.ndarray:
     help="Overlap (intersection over union) at which a predicted object matches a true "
     "one, for F1, precision and recall (changes results)",
 )
+@click.option(
+    "--batch",
+    is_flag=True,
+    help="PRED and TRUTH are folders: score every label image of PRED (or of a quant run "
+    "saved with --save-labels) against the TRUTH image of the same name; one row per image, "
+    "and each score's mean with its 95% bootstrap interval, overall and per condition "
+    "(the sub-folder of PRED)",
+)
+@click.option(
+    "--against",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    default=None,
+    help="With --batch: a second segmentation folder or run of the same images; adds each "
+    "score's paired mean difference (PRED minus it) with its 95% bootstrap interval and "
+    "the Wilcoxon signed-rank p",
+)
 @cli_options.overwrite_option
-def validate_cmd(pred, truth, output_dir, iou, overwrite):
+def validate_cmd(pred, truth, output_dir, iou, batch, against, overwrite):
     """Segmentation accuracy against a ground truth: PRED and TRUTH are label images
     or stacks of the same shape (0 = background, each object its own number; a
-    binary mask has its connected objects numbered).
+    binary mask has its connected objects numbered), or with --batch two folders of
+    them.
 
     Writes validation.csv (foreground Dice; instance F1, precision, recall and mean
     matched IoU at --iou; mean average precision over IoU 0.5-0.9; object counts),
-    validation_ap.csv (average precision at each IoU) and run_config.json.
+    validation_ap.csv (average precision at each IoU) and run_config.json. With
+    --batch, both have a row per image, and validation_summary.csv (each score's
+    mean and interval) is added; with --against, validation_against.csv (the second
+    segmentation's rows) and validation_paired.csv (the paired differences).
     """
+    if batch:
+        _validate_batch(pred, truth, output_dir, iou, against, overwrite)
+        return
+    if against is not None:
+        raise click.UsageError("--against compares two folders of segmentations: add --batch")
     owned = [output_dir / n for n in (*VALIDATE_TABLES, "run_config.json")]
     try:
-        p, t = load_labels(pred), load_labels(truth)
-        if p.shape != t.shape:
-            raise ValueError(f"{pred.name} is {p.shape} but {truth.name} is {t.shape}")
+        p, t = _pair(pred, truth)
         previous = _claim(output_dir, "validate", owned, [pred, truth], overwrite)
     except ValueError as e:
         raise click.ClickException(str(e)) from e
     report.mark_output_dir(output_dir, "validate")
-    f1 = validate.instance_f1(p, t, iou)
-    ap = validate.average_precision(p, t)
-    row = {"pred": pred.name, "truth": truth.name, "iou_threshold": iou}
-    row |= {"dice": validate.dice(p, t), **f1, "mAP": ap["mAP"]}
+    scores, per_threshold = validate_batch.score(p, t, iou)
+    row = {"pred": pred.name, "truth": truth.name, "iou_threshold": iou, **scores}
     pd.DataFrame([row]).to_csv(output_dir / VALIDATE_TABLES[0], index=False)
-    curve = pd.DataFrame(
-        {"iou_threshold": list(ap["per_threshold"]), "ap": [*ap["per_threshold"].values()]}
-    )
+    curve = pd.DataFrame({"iou_threshold": list(per_threshold), "ap": [*per_threshold.values()]})
     curve.to_csv(output_dir / VALIDATE_TABLES[1], index=False)
-    nums = ", ".join(f"{k}={row[k]:.4g}" for k in ("dice", "f1", "precision", "recall", "mAP"))
-    report.print_stack_line(pred.name, f"vs {truth.name}: {nums}")
+    report.print_stack_line(pred.name, f"vs {truth.name}: {_numbers(row)}")
     files_read = {"pred": str(pred.resolve()), "truth": str(truth.resolve())}
     nested = {"files_read": {**files_read, "output_dir": str(output_dir.resolve())}}
     finish_run(output_dir, "validate", {"pred": pred, "truth": truth, "iou": iou}, nested, previous)
+
+
+def _numbers(row: dict) -> str:
+    return ", ".join(f"{k}={row[k]:.4g}" for k in ("dice", "f1", "precision", "recall", "mAP"))
+
+
+def _pair(pred: Path, truth: Path) -> tuple[np.ndarray, np.ndarray]:
+    """The two label images, refused (ValueError) when their shapes differ."""
+    p, t = load_labels(pred), load_labels(truth)
+    if p.shape != t.shape:
+        raise ValueError(f"{pred.name} is {p.shape} but {truth.name} is {t.shape}")
+    return p, t
+
+
+def _score_folder(pred: Path, truth: Path, iou: float):
+    """Every matched image of the prediction folder ``pred`` scored against ``truth``:
+    ``(per-image table, AP per threshold table, predictions unmatched, truths unmatched)``."""
+    if not (pred.is_dir() and truth.is_dir()):
+        raise ValueError("--batch scores folders: PRED and TRUTH must both be folders")
+    pairs, lone_p, lone_t = validate_batch.match_pairs(validate_batch.prediction_root(pred), truth)
+    rows, curves = [], []
+    for condition, p_path, t_path in pairs:
+        scores, per_threshold = validate_batch.score(*_pair(p_path, t_path), iou)
+        names = {"condition": condition, "pred": p_path.name, "truth": t_path.name}
+        rows.append({**names, "iou_threshold": iou, **scores})
+        curves += [{**names, "iou_threshold": k, "ap": v} for k, v in per_threshold.items()]
+    return pd.DataFrame(rows), pd.DataFrame(curves), lone_p, lone_t
+
+
+def _validate_batch(pred, truth, output_dir, iou, against, overwrite):
+    """`validate_cmd` --batch: score two folders image by image (`validate_batch`)."""
+    owned = [output_dir / n for n in (*VALIDATE_TABLES, *BATCH_TABLES, "run_config.json")]
+    try:
+        table, curves, lone_p, lone_t = _score_folder(pred, truth, iou)
+        other = None if against is None else _score_folder(against, truth, iou)[0]
+        compared = None if other is None else validate_batch.paired(table, other)
+        previous = _claim(output_dir, "validate", owned, [pred, truth], overwrite)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    report.mark_output_dir(output_dir, "validate")
+    table.to_csv(output_dir / VALIDATE_TABLES[0], index=False)
+    curves.to_csv(output_dir / VALIDATE_TABLES[1], index=False)
+    summary = validate_batch.summary(table)
+    summary.to_csv(output_dir / BATCH_TABLES[0], index=False)
+    if other is not None and compared is not None:
+        other.to_csv(output_dir / BATCH_TABLES[1], index=False)
+        compared.to_csv(output_dir / BATCH_TABLES[2], index=False)
+    for row in table.to_dict("records"):
+        report.print_stack_line(row["pred"], f"vs {row['truth']}: {_numbers(row)}")
+    for r in summary[summary["condition"] == validate_batch.ALL_IMAGES].to_dict("records"):
+        click.echo(
+            f"{r['measure']}: {r['mean']:.4g} ({r['ci_low']:.4g}-{r['ci_high']:.4g}) over {r['n_images']} images"
+        )
+    for lone, what in (
+        (lone_p, "segmentation(s) without a ground truth"),
+        (lone_t, "ground truth(s) without a segmentation"),
+    ):
+        if lone:
+            click.echo(f"Left out {len(lone)} {what}: {', '.join(p.name for p in lone)}")
+    files_read = {"pred": str(pred.resolve()), "truth": str(truth.resolve())}
+    files_read |= {"against": str(against.resolve())} if against is not None else {}
+    nested = {
+        "images_scored": len(table),
+        "unmatched": {"pred": [p.name for p in lone_p], "truth": [t.name for t in lone_t]},
+        "files_read": {**files_read, "output_dir": str(output_dir.resolve())},
+    }
+    params = {"pred": pred, "truth": truth, "iou": iou, "batch": True, "against": against}
+    finish_run(output_dir, "validate", params, nested, previous)

@@ -392,6 +392,11 @@
     "invert": false
    },
    {
+    "name": "save_labels",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "object_spacing",
     "group": null,
     "invert": false
@@ -531,6 +536,11 @@
    },
    {
     "name": "split_min_distance_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "save_labels",
     "group": null,
     "invert": false
    },

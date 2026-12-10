@@ -1,0 +1,158 @@
+"""``fluorostats validate --batch``: a folder of segmentations, or a quant run saved with
+--save-labels, scored image by image against a folder of ground truths matched by name
+(fluorostats.validate_batch), with each score's mean and bootstrap interval, and a paired
+comparison of two segmentations."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import tifffile
+from click.testing import CliRunner
+
+from fluorostats import stats, validate, validate_batch
+from fluorostats.cli import cli
+
+
+def _run(*args):
+    return CliRunner().invoke(cli, [str(a) for a in args])
+
+
+def _discs(shape, centres, r):
+    grid = np.indices(shape)
+    labels = np.zeros(shape, np.uint16)
+    for i, c in enumerate(centres, 1):
+        labels[sum((g - ci) ** 2 for g, ci in zip(grid, c)) <= r * r] = i
+    return labels
+
+
+TRUTHS = {
+    "img_01": [(10, 10), (10, 30), (30, 20)],
+    "img_02": [(12, 12), (30, 30)],
+    "img_03": [(20, 20), (32, 8)],
+    "img_04": [(8, 8), (30, 8), (8, 30), (30, 30)],
+}
+
+
+def _dataset(tmp_path):
+    """Truths (``<name>_mask.tif``), a perfect segmentation in two condition folders, and a
+    worse one that misses each image's last object."""
+    truth, good, worse = tmp_path / "truth", tmp_path / "good", tmp_path / "worse"
+    for d in (truth, good / "A", good / "B", worse):
+        d.mkdir(parents=True)
+    for i, (name, centres) in enumerate(TRUTHS.items()):
+        t = _discs((40, 40), centres, 5)
+        tifffile.imwrite(truth / f"{name}_mask.tif", t)
+        tifffile.imwrite(good / ("A" if i < 2 else "B") / f"{name}.tif", t)
+        tifffile.imwrite(worse / f"{name}.tif", _discs((40, 40), centres[:-1], 5))
+    return truth, good, worse
+
+
+def test_batch_scores_every_matched_image_with_intervals(tmp_path):
+    truth, good, worse = _dataset(tmp_path)
+    out = tmp_path / "out"
+    res = _run("validate", worse, truth, "--batch", "--output", out)
+    assert res.exit_code == 0, res.output
+    table = pd.read_csv(out / "validation.csv")
+    assert list(table.pred) == [f"{n}.tif" for n in TRUTHS]
+    assert list(table.truth) == [f"{n}_mask.tif" for n in TRUTHS]
+    assert set(table.condition) == {"worse"}  # images directly in the folder
+    # each image's scores, by hand: its last object missed
+    for row, centres in zip(table.itertuples(), TRUTHS.values()):
+        n = len(centres)
+        assert (row.tp, row.fn, row.fp) == (n - 1, 1, 0)
+        assert row.f1 == pytest.approx(2 * (n - 1) / (2 * (n - 1) + 1))
+        t = _discs((40, 40), centres, 5)
+        assert row.dice == pytest.approx(validate.dice(_discs((40, 40), centres[:-1], 5), t))
+    summary = pd.read_csv(out / "validation_summary.csv")
+    f1 = summary[(summary.condition == "all") & (summary.measure == "f1")].iloc[0]
+    ref = stats.bootstrap_mean_ci(table.f1.to_numpy(), n_boot=5000, ci=0.95, seed=0)
+    assert (f1["mean"], f1.ci_low, f1.ci_high) == pytest.approx(
+        (ref["mean"], ref["ci_low"], ref["ci_high"])
+    )
+    assert f1.n_images == 4 and list(summary.measure.unique()) == list(validate_batch.MEASURES)
+    ap = pd.read_csv(out / "validation_ap.csv")
+    assert len(ap) == 4 * 9
+    assert set(ap.columns) == {"condition", "pred", "truth", "iou_threshold", "ap"}
+    assert "f1: " in res.output and "over 4 images" in res.output
+    config = json.loads((out / "run_config.json").read_text())
+    assert config["batch"] is True and config["images_scored"] == 4
+
+
+def test_batch_scores_a_quant_run_per_condition_and_compares_two_segmentations(tmp_path):
+    truth, good, worse = _dataset(tmp_path)
+    (good / "run_config.json").write_text("{}")  # a run's folder: its labels/ are read
+    (good / "labels").mkdir()
+    for d in ("A", "B"):
+        (good / d).rename(good / "labels" / d)
+    tifffile.imwrite(good / "labels" / "B" / "extra.tif", np.zeros((40, 40), np.uint16))
+    out = tmp_path / "out"
+    res = _run("validate", good, truth, "--batch", "--against", worse, "--output", out)
+    assert res.exit_code == 0, res.output
+    assert "Left out 1 segmentation(s) without a ground truth: extra.tif" in res.output
+    table = pd.read_csv(out / "validation.csv")
+    assert list(table.condition) == ["A", "A", "B", "B"] and (table.f1 == 1).all()
+    summary = pd.read_csv(out / "validation_summary.csv")
+    assert list(summary.condition.unique()) == ["all", "A", "B"]
+    paired = pd.read_csv(out / "validation_paired.csv").set_index("measure")
+    other = pd.read_csv(out / "validation_against.csv")
+    diff = table.f1.to_numpy() - other.f1.to_numpy()
+    assert paired.loc["f1", "mean_difference"] == pytest.approx(diff.mean())
+    assert paired.loc["f1", "mean"] == 1.0
+    assert paired.loc["f1", "mean_other"] == pytest.approx(other.f1.mean())
+    assert paired.loc["f1", "n_images"] == 4
+    assert paired.loc["f1", "test"] == "Wilcoxon signed-rank"
+    assert paired.loc["f1", "p_value"] == pytest.approx(0.125)  # 4 differences, all positive
+    assert paired.loc["recall", "ci_low"] > 0
+
+
+def test_name_key_and_identical_segmentations():
+    assert validate_batch.name_key(Path("a/x_01_labels.tif")) == "x_01"
+    assert validate_batch.name_key(Path("_mask.png")) == "_mask"
+    assert validate_batch.wilcoxon_p(np.zeros(3)) == 1.0
+
+
+def _rename_all(folder: Path, prefix: str) -> None:
+    for f in sorted(folder.rglob("*.tif")):
+        f.rename(f.with_name(prefix + f.name))
+
+
+@pytest.mark.parametrize(
+    "case,message",
+    [
+        ("files", "--batch scores folders"),
+        ("none", "has a ground truth of the same name"),
+        ("twice", "have the same name"),
+        ("against", "add --batch"),
+        ("shape", "is (40, 40) but"),
+        ("share", "share no scored ground truth"),
+    ],
+)
+def test_batch_refusals(tmp_path, case, message):
+    truth, good, worse = _dataset(tmp_path)
+    args = [worse, truth, "--batch"]
+    if case == "files":
+        args = [worse / "img_01.tif", truth / "img_01_mask.tif", "--batch"]
+    elif case == "none":
+        _rename_all(worse, "z")
+    elif case == "twice":
+        tifffile.imwrite(truth / "img_01.tif", np.zeros((40, 40), np.uint16))
+    elif case == "against":
+        args = [worse / "img_01.tif", truth / "img_01_mask.tif", "--against", worse]
+    elif case == "shape":
+        tifffile.imwrite(truth / "img_01_mask.tif", np.zeros((8, 8), np.uint16))
+    elif case == "share":
+        other = tmp_path / "other"
+        other.mkdir()
+        tifffile.imwrite(other / "unrelated.tif", np.zeros((40, 40), np.uint16))
+        tifffile.imwrite(truth / "unrelated_gt.tif", np.zeros((40, 40), np.uint16))
+        _rename_all(worse, "z")
+        tifffile.imwrite(worse / "img_01.tif", _discs((40, 40), TRUTHS["img_01"], 5))
+        args = [worse, truth, "--batch", "--against", other]
+    res = _run("validate", *args, "--output", tmp_path / "o")
+    assert res.exit_code != 0 and message in res.output, res.output
+    assert not (tmp_path / "o").exists()

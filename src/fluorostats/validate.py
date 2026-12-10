@@ -116,4 +116,31 @@ def dice(pred: np.ndarray, gt: np.ndarray) -> float:
     return float(2 * (p & g).sum() / s) if s else 1.0
 
 
-__all__ = ["match_instances", "instance_f1", "average_precision", "dice"]
+# In a label image neighbouring object pixels nearly always share their value (they
+# differ only where two objects touch); in an intensity image most differ.
+INTENSITY_EDGE_SHARE = 0.25
+
+
+def changing_neighbours(labels: np.ndarray) -> float:
+    """The share of neighbouring pixel pairs along the last axis, both above 0, whose
+    values differ: near 0 for a label image or mask, high for an intensity image."""
+    a, b = labels[..., :-1], labels[..., 1:]
+    both = (a > 0) & (b > 0)
+    n = int(both.sum())
+    return float(((a != b) & both).sum() / n) if n else 0.0
+
+
+def looks_like_intensity(labels: np.ndarray) -> bool:
+    """Whether ``labels`` is more likely an intensity image than labels
+    (`changing_neighbours` above `INTENSITY_EDGE_SHARE`)."""
+    return changing_neighbours(labels) > INTENSITY_EDGE_SHARE
+
+
+__all__ = [
+    "match_instances",
+    "instance_f1",
+    "average_precision",
+    "dice",
+    "changing_neighbours",
+    "looks_like_intensity",
+]
