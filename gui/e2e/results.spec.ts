@@ -290,6 +290,8 @@ test.describe("a finished domains run", () => {
     test.slow();
     const index = page.getByRole("group", { name: "Run index" });
     await index.getByRole("button", { name: "Export" }).click();
+    // the menu is placed, then shown and focused: a click before that lands outside it and closes it
+    await expect(index.getByRole("menu", { name: "Export" }).getByRole("menuitem").first()).toBeFocused();
     const saved = page.waitForEvent("download");
     await index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "Everything, as a .zip" }).click();
     const download = await saved;
