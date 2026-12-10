@@ -4,11 +4,12 @@ import { GripVertical, Plus } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import { dirname } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
-import { ConditionHeader } from "./ConditionHeader";
+import { ConditionHeader, unreadableNoteId } from "./ConditionHeader";
 import type { Action, Condition, Draft } from "./model";
 import type { MappedProblem } from "./problems";
 import type { StackSelection } from "./selection";
 import { keyboardMove } from "./stackEdits";
+import { useUnreadable } from "./unreadable";
 import { StackTile } from "./StackTile";
 import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
@@ -51,6 +52,7 @@ export function ConditionRow(p: ConditionRowProps) {
   const here = c.stacks[0]?.path ?? c.blanks[0];
   const start = here ? dirname(here) : p.startFolder;
   const name = c.name || `condition ${p.index + 1}`;
+  const unreadable = useUnreadable(c.stacks.map((st) => st.path));
 
   const onGripKey = (ev: KeyboardEvent) => {
     if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
@@ -89,8 +91,9 @@ export function ConditionRow(p: ConditionRowProps) {
         blankOver={drag.blankOver === c.id}
         blankDrop={drag.blank(c)}
         onChooseBlank={() => setPicker("blank")}
+        unreadable={unreadable}
       />
-      <Tiles {...p} onAdd={() => setPicker(picker === "stacks" ? null : "stacks")} adding={picker === "stacks"} />
+      <Tiles {...p} unreadable={unreadable} onAdd={() => setPicker(picker === "stacks" ? null : "stacks")} adding={picker === "stacks"} />
       {picker && (
         <div className={s.picker}>
           <ConditionPicker kind={picker} condition={c} dispatch={dispatch} start={start} onClose={() => setPicker(null)} />
@@ -100,7 +103,7 @@ export function ConditionRow(p: ConditionRowProps) {
   );
 }
 
-function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
+function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable }: ConditionRowProps & { onAdd: () => void; adding: boolean; unreadable: ReadonlyMap<string, string> }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
@@ -126,6 +129,8 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
             slotBefore={slot === i}
             usesExtras={usesExtras}
             missing={missing.has(st.id)}
+            unreadable={unreadable.get(st.path)}
+            describedBy={unreadableNoteId(c.id)}
             drag={drag}
             onSelect={(mods) => selection.click(st.id, mods)}
             onMove={(key) => move(st.id, key)}

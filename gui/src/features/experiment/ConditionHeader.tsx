@@ -6,6 +6,7 @@ import { BlankLine } from "./BlankLine";
 import { ColorDot } from "./ColorDot";
 import { type Action, type Condition, conditionSummary } from "./model";
 import type { MappedProblem } from "./problems";
+import { unreadableSentence } from "./unreadable";
 import s from "./ConditionRow.module.css";
 
 export interface HeaderProps {
@@ -21,7 +22,12 @@ export interface HeaderProps {
   blankOver: boolean;
   blankDrop: object;
   onChooseBlank: () => void;
+  /** The condition's stacks the server cannot read, with why. */
+  unreadable: ReadonlyMap<string, string>;
 }
+
+/** The id of a condition's note on its unreadable files (each such tile is described by it). */
+export const unreadableNoteId = (conditionId: string) => `unreadable-${conditionId}`;
 
 /** The condition's colour dot, its name and how many stacks it has, its blank, and what is wrong with it. */
 export function ConditionHeader(p: HeaderProps) {
@@ -55,8 +61,9 @@ export function ConditionHeader(p: HeaderProps) {
 }
 
 /** Each problem as one sentence after a warning mark, with its one action. */
-function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlank }: HeaderProps) {
+function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlank, unreadable }: HeaderProps) {
   const suggested = usesExtras ? c.stacks.filter((st) => st.suggestion) : [];
+  const cantRead = unreadableSentence(unreadable);
   return (
     <>
       {usesBlanks && !c.blanks.length && (
@@ -72,6 +79,11 @@ function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlan
           <span title={p.missing?.join("\n")}>{p.text}</span>
         </Notice>
       ))}
+      {cantRead && (
+        <Notice>
+          <span id={unreadableNoteId(c.id)}>{cantRead}</span>
+        </Notice>
+      )}
       {suggested.length > 0 && <Notice>{extrasLine(suggested.length)}</Notice>}
     </>
   );

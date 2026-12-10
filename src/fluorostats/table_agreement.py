@@ -67,7 +67,8 @@ def agreement_tables(
 # The level of the one-sample t-test of zero bias, Bonferroni-corrected over the methods ranked.
 RANK_ALPHA = 0.05
 RANKING_COLUMNS = (
-    "method reference n mae mean_bias residual_sd bias_p bonferroni_alpha unbiased ccc spearman"
+    "method reference n mae mean_bias residual_sd bias_p bonferroni_alpha unbiased ccc spearman "
+    "bias_ci_low bias_ci_high"
 ).split()
 
 
@@ -75,7 +76,9 @@ def ranking(df: pd.DataFrame, methods: list[str], reference: str) -> pd.DataFram
     """``agreement_ranking.csv``: each method against ``reference``, best first by mean
     absolute error: n, MAE, mean bias (method - reference), residual SD (ddof 1), the
     two-sided one-sample t-test p of zero bias, its Bonferroni level (``RANK_ALPHA``
-    over the methods) and ``unbiased`` (p above it), plus Lin's CCC and Spearman's rho."""
+    over the methods) and ``unbiased`` (p above it: no significant bias, which is not
+    evidence of no bias), plus Lin's CCC, Spearman's rho and the mean bias's 95%
+    t-interval (``bias_ci_low``, ``bias_ci_high``; NaN below two samples)."""
     alpha = RANK_ALPHA / len(methods)
     rows = []
     for m in methods:
@@ -83,19 +86,27 @@ def ranking(df: pd.DataFrame, methods: list[str], reference: str) -> pd.DataFram
         x, ref = both[m].to_numpy(float), both[reference].to_numpy(float)
         res = x - ref
         p = float(sps.ttest_1samp(res, 0).pvalue) if res.size > 1 else float("nan")
+        half = (
+            float(sps.t.ppf(0.975, res.size - 1) * res.std(ddof=1) / np.sqrt(res.size))
+            if res.size > 1
+            else float("nan")
+        )
+        bias = float(res.mean()) if res.size else float("nan")
         rows.append(
             {
                 "method": m,
                 "reference": reference,
                 "n": int(res.size),
                 "mae": float(np.abs(res).mean()) if res.size else float("nan"),
-                "mean_bias": float(res.mean()) if res.size else float("nan"),
+                "mean_bias": bias,
                 "residual_sd": float(res.std(ddof=1)) if res.size > 1 else float("nan"),
                 "bias_p": p,
                 "bonferroni_alpha": alpha,
                 "unbiased": bool(p > alpha),
                 "ccc": agreement.lins_ccc(x, ref),
                 "spearman": agreement.agreement_report(x, ref)["spearman"],
+                "bias_ci_low": bias - half,
+                "bias_ci_high": bias + half,
             }
         )
     return pd.DataFrame(rows, columns=RANKING_COLUMNS).sort_values("mae", kind="stable")
