@@ -169,3 +169,23 @@ def test_concurrent_requests_load_a_stack_once(env, monkeypatch):
     with pytest.raises(ValueError):
         cache.get(bad)
     assert calls.count(bad) == 2
+
+
+def test_only_warnings_for_the_user_are_shown_and_a_library_deprecation_is_logged(caplog):
+    import logging
+    import warnings
+
+    from fluorostats.gui.stacks import user_notes
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        warnings.warn("no voxel size: 1 um assumed", UserWarning)
+        warnings.warn("Setting the shape on a NumPy array has been deprecated", DeprecationWarning)
+        warnings.warn("a later default", FutureWarning)
+        warnings.warn("soon gone", PendingDeprecationWarning)
+        warnings.warn("no voxel size: 1 um assumed", UserWarning)
+        warnings.warn("skeleton_metrics failed", RuntimeWarning)
+    with caplog.at_level(logging.WARNING, logger="fluorostats.gui.stacks"):
+        assert user_notes(caught) == ["no voxel size: 1 um assumed", "skeleton_metrics failed"]
+    logged = caplog.text
+    assert "Setting the shape" in logged and "a later default" in logged and "soon gone" in logged

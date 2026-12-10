@@ -10,10 +10,12 @@ applies contrast, gamma and colour maps to those bytes without asking again.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import threading
 import warnings
 from collections import OrderedDict
+from collections.abc import Iterable
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -65,6 +67,23 @@ def _display_range(channel: np.ndarray) -> tuple[float, float]:
     return float(lo), float(hi if hi > lo else lo + 1)
 
 
+_LOG = logging.getLogger(__name__)
+# A library's notices to developers: logged, never shown as a note on the analysis.
+DEVELOPER_WARNINGS = (DeprecationWarning, PendingDeprecationWarning, FutureWarning)
+
+
+def user_notes(caught: Iterable[warnings.WarningMessage]) -> list[str]:
+    """The distinct messages of ``caught`` for the interface to show, in order; the
+    developer warnings among them go to the engine's log only."""
+    notes = []
+    for w in caught:
+        if issubclass(w.category, DEVELOPER_WARNINGS):
+            _LOG.warning("%s: %s (%s:%s)", w.category.__name__, w.message, w.filename, w.lineno)
+        else:
+            notes.append(str(w.message))
+    return list(dict.fromkeys(notes))
+
+
 def load_stack(path: Path) -> Stack:
     """A volume (or a 2D image, as one z-slice) with its display ranges and the
     reader's warnings."""
@@ -77,7 +96,7 @@ def load_stack(path: Path) -> Stack:
             data = img[:, None]
             vs = meta.get("voxel_size_um", (1.0, 1.0))
             meta = {**meta, "voxel_size_um": (1.0, *tuple(vs)[-2:])}
-    notes = list(dict.fromkeys(str(w.message) for w in caught))
+    notes = user_notes(caught)
     return Stack(path, data, meta, [_display_range(data[c]) for c in range(data.shape[0])], notes)
 
 
