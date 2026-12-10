@@ -270,6 +270,11 @@ const METRICS: Record<string, MetricInfo> = {
   live_frac_mip: share("Live coverage, 3D then projected", "Share of the field covered by live cells when the stack is segmented in 3D and then projected."),
   live_frac_3d: share("Live volume fraction (3D)", "Share of the stack's volume segmented as live."),
   live_frac_midplane: share("Live fraction, middle slice", "Share of the stack's middle slice segmented as live (in 3D): the 2D shortcut of imaging one plane."),
+  viability_3d: share("Viability (3D, voxelwise)", "Live voxels as a share of live plus dead voxels, in the whole volume."),
+  viability_mip: share("Viability, projection", "Live as a share of live plus dead pixels in the projection of the 3D masks: the 2D shortcut of a maximum projection."),
+  viability_midplane: share("Viability, middle slice", "Live as a share of live plus dead pixels in the stack's middle slice: the 2D shortcut of imaging one plane."),
+  viability_brightest: share("Viability, brightest slice", "Live as a share of live plus dead pixels in the stack's brightest slice: the 2D shortcut of imaging the plane in focus."),
+  viability_mean_slices: share("Viability, mean of slices", "The mean of every slice's own viability (slices with a live or dead pixel)."),
   live_frac_brightest: share("Live fraction, brightest slice", "Share of the stack's brightest slice segmented as live (in 3D): the 2D shortcut of imaging the plane in focus."),
   overestimate_mip: {
     label: "Projection overstatement",
