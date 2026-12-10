@@ -58,7 +58,9 @@ def make_drawable(fig: Figure) -> None:
     for ax in fig.axes:
         for axis in (ax.xaxis, ax.yaxis):
             labels = axis.get_ticklabels()
-            if any(_fix(t) for t in labels):
+            if any([_fix(t) for t in labels]) and not isinstance(
+                axis.get_major_formatter(), _Spelled
+            ):
                 prop = labels[0].get_fontproperties()
                 axis.set_major_formatter(_Spelled(axis.get_major_formatter(), prop))
     for text in fig.findobj(Text):
@@ -80,15 +82,63 @@ def _respell(s: str, prop: FontProperties) -> tuple[str, list[str]]:
 
 
 def _fix(text: Text) -> bool:
-    """Make ``text`` drawable (`_respell`); whether its words had to change."""
+    """Make ``text`` drawable (`visual_order`, then `_respell`); whether its words had
+    to change. A text made drawable already is left as it is (its order is visual)."""
     if text.get_usetex():
         return False
     s = text.get_text()
-    spelled, extra = _respell(s, text.get_fontproperties())
+    if getattr(text, "_drawn_as", None) == s:
+        return False
+    spelled, extra = _respell(visual_order(s), text.get_fontproperties())
     if extra:
         text.set_fontfamily([*text.get_fontfamily(), *extra])
     text.set_text(spelled)
+    text._drawn_as = spelled  # type: ignore[attr-defined]
     return spelled != s
+
+
+# Bidirectional classes read right to left (Hebrew, Arabic letters and Arabic-Indic digits),
+# and left to right; every other character takes the direction around it.
+_RTL = ("R", "AL")
+_LTR = ("L", "EN")
+
+
+def visual_order(s: str) -> str:
+    """``s`` in the order its characters are drawn left to right, for a renderer with no
+    bidirectional layout (matplotlib): a name written right to left (Hebrew, Arabic) has
+    its right-to-left runs reversed and its runs laid out from the right, digits and
+    Latin words inside it kept in their own order. A text with no right-to-left
+    character is returned as it is. (Arabic letters are drawn in their isolated forms.)"""
+    kinds = [unicodedata.bidirectional(c) for c in s]
+    if not any(k in _RTL for k in kinds):
+        return s
+    # Arabic-Indic digits ("A") sit as right-to-left text does but keep their own order
+    strong = ["R" if k in _RTL else "A" if k == "AN" else "L" if k in _LTR else None for k in kinds]
+    # a separator between digits ("1.5", "١٫٥") and a sign touching European digits
+    # ("10%") belong to the number, as in the Unicode bidirectional algorithm (W4, W5)
+    for i, k in enumerate(kinds):
+        near = [kinds[j] for j in (i - 1, i + 1) if 0 <= j < len(kinds)]
+        if k in ("ES", "CS") and len(near) == 2 and near[0] == near[1] and near[0] in ("EN", "AN"):
+            strong[i] = "L" if near[0] == "EN" else "A"
+        elif k == "ET" and "EN" in near:
+            strong[i] = "L"
+    base = next(("R" if k == "A" else k) for k in strong if k)
+    # a neutral takes its neighbours' direction when they agree, else the text's own
+    resolved = []
+    for i, k in enumerate(strong):
+        if k is None:
+            before = next(("R" if x == "A" else x for x in reversed(strong[:i]) if x), base)
+            after = next(("R" if x == "A" else x for x in strong[i + 1 :] if x), base)
+            k = before if before == after else base
+        resolved.append(k)
+    runs: list[tuple[str, str]] = []
+    for c, k in zip(s, resolved):
+        if runs and runs[-1][0] == k:
+            runs[-1] = (k, runs[-1][1] + c)
+        else:
+            runs.append((k, c))
+    drawn = [text[::-1] if k == "R" else text for k, text in runs]
+    return "".join(reversed(drawn) if base == "R" else drawn)
 
 
 class _Spelled(Formatter):
@@ -98,10 +148,10 @@ class _Spelled(Formatter):
         self.inner, self.prop = inner, prop
 
     def __call__(self, x, pos=None) -> str:
-        return _respell(self.inner(x, pos), self.prop)[0]
+        return _respell(visual_order(self.inner(x, pos)), self.prop)[0]
 
     def format_ticks(self, values) -> list[str]:
-        return [_respell(s, self.prop)[0] for s in self.inner.format_ticks(values)]
+        return [_respell(visual_order(s), self.prop)[0] for s in self.inner.format_ticks(values)]
 
 
 def _spelled(c: str) -> str:
@@ -136,4 +186,4 @@ def _fallbacks() -> tuple[tuple[str, frozenset[int]], ...]:
     return tuple(out)
 
 
-__all__ = ["FALLBACK_FONTS", "make_drawable"]
+__all__ = ["FALLBACK_FONTS", "make_drawable", "visual_order"]
