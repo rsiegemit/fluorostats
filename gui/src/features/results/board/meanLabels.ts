@@ -9,7 +9,7 @@ export const DOT_R = 4.6;
 const GAP = 1;
 /** A digit's width and a line's half height, in ems of the value text (generous: a box never under-reaches the glyphs). */
 const DIGIT_EM = 0.62;
-const HALF_EM = 0.66;
+const HALF_EM = 0.8;
 /** How far a value may step away from its bar before it is left out, in ems. */
 const REACH_EM = 3;
 
