@@ -22,7 +22,8 @@ export interface NameLayout {
   depth: number;
 }
 
-const width = (text: string, px: number) => text.length * CHAR_EM * px;
+/** `text`'s estimated width in px, at `px` px. */
+export const width = (text: string, px: number) => text.length * CHAR_EM * px;
 
 /** `text` cut to `chars` characters, the last an ellipsis. */
 const ellipsis = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, Math.max(1, chars - 1)).trimEnd()}…` : text);
@@ -57,13 +58,35 @@ export function nameLayout(names: readonly string[], band: number, px: number): 
   return { mode: "angled", lines, cut: lines.some((l, i) => l[0] !== names[i]), depth: longest * CHAR_EM * Math.sin((ANGLE * Math.PI) / 180) };
 }
 
-/** A count line short enough for a narrow column: "4 of 5 samples" → "n = 4/5", "3 samples" → "n = 3". */
-export function shortCount(line: string, band: number, px: number): string {
+/**
+ * A count line short enough for a narrow column: "4 of 5 samples" → "n = 4/5", "3 samples" →
+ * "n = 3"; with `bare` (every column but the first, whose "n =" names the row), just "4/5" or
+ * "3" when even that would run into the next column's.
+ */
+export function shortCount(line: string, band: number, px: number, bare = false): string {
   if (width(line, px) <= band) return line;
-  const of = /^(\d+) of (\d+) \w+$/.exec(line);
-  if (of) return `n = ${of[1]}/${of[2]}`;
-  const n = /^(\d+) \w+$/.exec(line);
-  return n ? `n = ${n[1]}` : line;
+  const m = /^(\d+) of (\d+) \w+$/.exec(line) ?? /^(\d+) \w+$/.exec(line);
+  if (!m) return line;
+  const n = m[2] ? `${m[1]}/${m[2]}` : m[1]!;
+  return bare && width(`n = ${n}`, px) > band ? n : `n = ${n}`;
+}
+
+/** A label's box, in px. */
+export interface LabelBox {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** Which labels to draw, left to right: each that would touch none already drawn (a dropped value is still in its dots' names and the table). */
+export function unclashed(boxes: readonly (LabelBox | null)[], gap = 2): boolean[] {
+  const kept: LabelBox[] = [];
+  return boxes.map((b) => {
+    if (!b || kept.some((k) => b.x0 < k.x1 + gap && k.x0 < b.x1 + gap && b.y0 < k.y1 && k.y0 < b.y1)) return false;
+    kept.push(b);
+    return true;
+  });
 }
 
 /** Where a mean's value goes: beside its bar when the column has room on the right, else above the bar. */

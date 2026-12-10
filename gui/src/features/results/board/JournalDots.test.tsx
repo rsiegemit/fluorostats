@@ -49,3 +49,17 @@ describe("the journal dot chart by keyboard and screen reader", () => {
     expect([...container.querySelectorAll("tspan")].map((t) => t.textContent)).toEqual(expect.arrayContaining(["3 samples", "+1 extra"]));
   });
 });
+
+describe("the journal dot chart with many conditions", () => {
+  // fifteen conditions of two samples, their means close together: as on a crowded board
+  const many = Array.from({ length: 15 }, (_, i) => group(`Group ${i + 1}`, i, [3000 + i * 7, 3100 + i * 7]));
+
+  it("writes no mean value over another, and leaves the \"n =\" to the first column's count", () => {
+    const { container } = render(<JournalDots metric={metric} groups={many} control={null} height={300} width={400} />);
+    const values = [...container.querySelectorAll("text")].filter((t) => /^\d[\d,.]*$/.test(t.textContent ?? "") && t.getAttribute("text-anchor") === "middle" && !t.querySelector("tspan"));
+    expect(values.length).toBeGreaterThan(0);
+    expect(values.length).toBeLessThan(many.length);
+    const counts = [...container.querySelectorAll("tspan")].map((t) => t.textContent).filter((t) => /^(n = )?2$/.test(t ?? ""));
+    expect(counts).toEqual(["n = 2", ...Array<string>(14).fill("2")]);
+  });
+});
