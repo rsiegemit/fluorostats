@@ -35,6 +35,8 @@ const TICK_REACH = 0.34;
 const SPREAD = 0.26;
 /** On screen, room under the last line so it does not sit on the panel's edge (px, the 8-pt grid's step). */
 const FOOT_PAD = 8;
+/** On screen, the widest the rows grow (px): a panel across a wide board keeps its chart at a graph's size, the dots not spread a window apart. */
+const MOST_WIDTH = 720;
 
 interface Props {
   metric: MetricSpec;
@@ -114,7 +116,7 @@ export function JournalRows(props: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [focus, setFocus] = useState(0);
-  const w = props.width ?? Math.max(measured, 260);
+  const w = props.width ?? Math.min(MOST_WIDTH, Math.max(measured, 260));
   const L = rowsLayout(props, w);
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
