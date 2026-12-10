@@ -58,6 +58,28 @@ const APP_COMMANDS: Command[] = [
   },
 ];
 
+/** What is done to the latest run from anywhere: its figures, or the run again at other values. */
+const latestRunCommands = (go: Go): Command[] => [
+  {
+    id: "figures",
+    group: "Actions",
+    title: "Figures of the latest run",
+    keywords: "figure figures fig plot graph chart make export publication pdf png svg print journal",
+    icon: <Image {...ICON} />,
+    // the latest run's Figures tab, where each figure is saved or made again
+    run: go("/results?tab=figures"),
+  },
+  {
+    id: "sweep",
+    group: "Actions",
+    title: "Repeat the latest run at other values…",
+    keywords: "sweep parameter range vary values setting sensitivity robustness repeat",
+    icon: <Repeat {...ICON} />,
+    // the latest run's Record, its "Repeat at other values…" open
+    run: go("/results?tab=record&sweep=1"),
+  },
+];
+
 export const actionCommands = (go: Go): Command[] => [
   {
     id: "run",
@@ -85,24 +107,6 @@ export const actionCommands = (go: Go): Command[] => [
     run: go("/results?trend=1"),
   },
   {
-    id: "figures",
-    group: "Actions",
-    title: "Figures of the latest run",
-    keywords: "figure figures fig plot graph chart make export publication pdf png svg print journal",
-    icon: <Image {...ICON} />,
-    // the latest run's Figures tab, where each figure is saved or made again
-    run: go("/results?tab=figures"),
-  },
-  {
-    id: "sweep",
-    group: "Actions",
-    title: "Repeat the latest run at other values…",
-    keywords: "sweep parameter range vary values setting sensitivity robustness repeat",
-    icon: <Repeat {...ICON} />,
-    // the latest run's Record, its "Repeat at other values…" open
-    run: go("/results?tab=record&sweep=1"),
-  },
-  {
     id: "open-table",
     group: "Actions",
     title: "Open a table…",
@@ -119,6 +123,7 @@ export const actionCommands = (go: Go): Command[] => [
     // the latest 2D or 3D run's scoring, against a folder of true label images
     run: go("/results?score=1"),
   },
+  ...latestRunCommands(go),
   ...APP_COMMANDS,
   ...GO.map((g) => ({
     id: `go-${g.key}`,

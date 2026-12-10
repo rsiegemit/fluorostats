@@ -29,6 +29,8 @@ export interface ConditionRowProps {
   dispatch: (a: Action) => void;
   problems: MappedProblem[];
   usesBlanks: boolean;
+  /** No condition has a blank, which the sheet says once. */
+  noBlankSaid?: boolean;
   usesExtras: boolean;
   colorable: boolean;
   selection: StackSelection;
@@ -93,6 +95,7 @@ export function ConditionRow(p: ConditionRowProps) {
         dispatch={dispatch}
         problems={p.problems}
         usesBlanks={p.usesBlanks}
+        noBlankSaid={p.noBlankSaid}
         usesExtras={p.usesExtras}
         colorable={p.colorable}
         blankOver={drag.blankOver === c.id}

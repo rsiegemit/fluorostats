@@ -15,6 +15,8 @@ export interface HeaderProps {
   dispatch: (a: Action) => void;
   problems: MappedProblem[];
   usesBlanks: boolean;
+  /** No condition has a blank, which the sheet says once: the row does not say it again. */
+  noBlankSaid?: boolean;
   usesExtras: boolean;
   /** The analysis draws each condition in its colour (the manifest group's `color`), so it can be chosen. */
   colorable: boolean;
@@ -67,11 +69,11 @@ export function ConditionHeader(p: HeaderProps) {
 }
 
 /** Each problem as one sentence after a warning mark, with its one action. */
-function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlank, onLeaveOut }: HeaderProps) {
+function Problems({ condition: c, problems, usesBlanks, noBlankSaid, usesExtras, onChooseBlank, onLeaveOut }: HeaderProps) {
   const suggested = usesExtras ? c.stacks.filter((st) => st.suggestion) : [];
   return (
     <>
-      {usesBlanks && !c.blanks.length && (
+      {usesBlanks && !c.blanks.length && !noBlankSaid && (
         <Notice>
           No blank, so no background is subtracted.
           <NoticeActions>

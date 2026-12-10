@@ -50,14 +50,16 @@ describe("a stack too large to preview whole", () => {
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(1), { timeout: 2000 });
     expect(api.previewEstimate).toHaveBeenCalledWith("quant3d", STACK, 1);
     expect(api.preview.mock.calls[0]![1]).toMatchObject({ path: STACK, region: [400, 2348, 532, 3132] });
-    expect(screen.getByText("Previewing the central 2,600 × 1,948 pixels")).toBeInTheDocument();
+    expect(screen.getByText("Previewing the central 2,600 × 1,948 pixels.")).toBeInTheDocument();
     expect(screen.getByText(/^The whole stack would need about 34 GB of memory, more than the 24 GB this computer allows\. Set Pool pixels across to 2 or more/)).toBeInTheDocument();
-    expect(screen.getByText(/^This stack needs about 34 GB of memory/)).toBeInTheDocument();
+    // the run line, beside its button: the memory per stack, the whole sentence its description
+    expect(screen.getByText("34 GB per stack, too much here")).toBeInTheDocument();
+    expect(screen.getAllByText(/^This stack needs about 34 GB of memory/)[0]).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Preview the whole stack" }));
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(2), { timeout: 2000 });
     expect(api.preview.mock.calls[1]![1]).not.toHaveProperty("region");
-    expect(screen.getByText("The whole stack may not fit in memory")).toBeInTheDocument();
+    expect(screen.getByText("The whole stack may not fit in memory.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Preview the central region" }));
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(3), { timeout: 2000 });
     expect(api.preview.mock.calls[2]![1]).toMatchObject({ region: [400, 2348, 532, 3132] });
