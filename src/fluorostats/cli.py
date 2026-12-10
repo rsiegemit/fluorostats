@@ -47,6 +47,14 @@ _condition_option = click.option(
     help="How to assign condition labels",
 )
 _channel_option = cli_options.channel_option
+_leave_out_option = click.option(
+    "--leave-out",
+    "leave_out",
+    multiple=True,
+    type=click.Path(exists=True, path_type=Path),
+    help="A file under --input not to measure as a sample, e.g. a blank (no-dye control); "
+    "repeatable. Recorded under blanks_left_out in run_config.json",
+)
 
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
 # metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
@@ -221,6 +229,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 )
 @_quant_output_option
 @_condition_option
+@_leave_out_option
 @cli_options.segmentation_options
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
@@ -254,6 +263,7 @@ def quant3d(
     input_dir,
     output_dir,
     condition_from,
+    leave_out,
     channel,
     threshold,
     threshold_scale,
@@ -293,7 +303,8 @@ def quant3d(
     ch_override = _parse_channel(channel)
 
     # Find volume files
-    files, blanks = cli_paths.find_samples(input_path, condition_from, volumes=True)
+    found = cli_paths.find_files(input_path, iq_io.VOLUME_SUFFIXES, iq_io.DIRECTORY_FORMATS)
+    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
@@ -355,6 +366,7 @@ def quant3d(
 )
 @_quant_output_option
 @_condition_option
+@_leave_out_option
 @_channel_option
 @click.option(
     "--threshold",
@@ -409,6 +421,7 @@ def quant2d(
     input_dir,
     output_dir,
     condition_from,
+    leave_out,
     channel,
     threshold,
     threshold_scale,
@@ -440,7 +453,8 @@ def quant2d(
 
     ch_override = _parse_channel(channel)
 
-    files, blanks = cli_paths.find_samples(input_path, condition_from, volumes=False)
+    found = cli_paths.find_files(input_path, iq_io.IMAGE_SUFFIXES)
+    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
@@ -514,8 +528,8 @@ def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title):
 
 def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
     """Write ``failures.csv`` (file, condition, error) when files of the ``n`` failed;
-    unless all failed, record the run, the absolute paths it read and the blanks it left
-    out (last: the record replaces the "incomplete" marker); name the earlier outputs
+    unless all failed, record the run, the absolute paths it read and those --leave-out
+    left out, if any (last: the record replaces the "incomplete" marker); name the earlier outputs
     it removed and did not write again; then exit 1 naming the failed files."""
     if failures:
         pd.DataFrame(failures, columns=["file", "condition", "error"]).to_csv(
@@ -527,7 +541,7 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
             "output_dir": str(output_path.resolve()),
         }
         left_out = [str(f.resolve()) for f in config["blanks"]]
-        nested = {"files_read": read, "blanks_left_out": left_out}
+        nested = {"files_read": read, **({"blanks_left_out": left_out} if left_out else {})}
         report.write_run_config(output_path, config, nested, tool=tool)
     for line in report.stale_notices(previous):
         click.echo(line)
