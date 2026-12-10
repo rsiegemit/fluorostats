@@ -3,7 +3,7 @@
 // what they start at, what a table offers its column settings, and where the
 // outputs go. Pure functions; the catalog (`GET /api/commands`) owns every fact.
 
-import type { Command, CommandId, Param, Table, Variant } from "@/api/types";
+import { type Command, type CommandId, type Param, ROLE, type Table, type Variant } from "@/api/types";
 import { defaultValues, type SettingValues, type TableContext } from "@/components";
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
@@ -88,7 +88,7 @@ export function runColorsStart(cmd: Command, groups: readonly string[], run: Pic
 }
 
 /** The role column of a run's per-sample tables: its extra fields, and the samples its tests count. */
-const ROLE = { column: "role", extra: "aux", counted: "primary" } as const;
+const ROLE_COLUMN = { column: "role", extra: ROLE.aux, counted: ROLE.primary } as const;
 
 /** The measures a form's values choose: its metrics (a figure's metric), and Agreement's two methods. */
 const chosenMeasures = (values: SettingValues): string[] =>
@@ -118,8 +118,8 @@ const filterList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((f): f
 export function rowFilterStart(cmd: Command, table: Table, values: SettingValues = {}): SettingValues {
   const filter = cmd.params.find((p) => p.kind === "filters");
   if (!filter) return {};
-  const i = table.columns.indexOf(ROLE.column);
-  const role = i >= 0 && table.rows.some((r) => r[i] === ROLE.extra) ? [`${ROLE.column}=${ROLE.counted}`] : [];
+  const i = table.columns.indexOf(ROLE_COLUMN.column);
+  const role = i >= 0 && table.rows.some((r) => r[i] === ROLE_COLUMN.extra) ? [`${ROLE_COLUMN.column}=${ROLE_COLUMN.counted}`] : [];
   const where = [...role, ...validityFilters(chosenMeasures(values), table.columns)];
   return where.length ? { [filter.name]: where } : {};
 }
@@ -292,7 +292,7 @@ export function tableName(path: string): string {
 }
 
 /** Whether a form's row filters leave a run's extra fields out (`rowFilterStart`), for the dialog to say so. */
-export const leavesExtraOut = (values: SettingValues): boolean => Object.values(values).some((v) => Array.isArray(v) && v.includes(`${ROLE.column}=${ROLE.counted}`));
+export const leavesExtraOut = (values: SettingValues): boolean => Object.values(values).some((v) => Array.isArray(v) && v.includes(`${ROLE_COLUMN.column}=${ROLE_COLUMN.counted}`));
 
 /** Whether a stats form runs the trend alone. */
 const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";

@@ -1,7 +1,7 @@
 // run_config.json in plain words: what ran, with which settings, on which files,
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
-import type { Param } from "@/api/types";
+import { ROLE, type Param } from "@/api/types";
 import { isBlankName } from "@/features/library/libraryModel";
 import { kindLabel } from "./kindLabel";
 import { windowLabelOf, windowTitle } from "./windows";
@@ -181,7 +181,7 @@ function conditionsOf(resolved: Obj | null): Condition[] {
   if (!Array.isArray(groups)) return [];
   return groups.filter(isObj).map((g) => {
     const stacks = Array.isArray(g.stacks) ? g.stacks.filter(isObj) : [];
-    const aux = stacks.filter((s) => s.role === "aux").length;
+    const aux = stacks.filter((s) => s.role === ROLE.aux).length;
     const bg = g.background;
     return {
       name: str(g.name) ?? "",

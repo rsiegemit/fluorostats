@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMeta } from "@/api/hooks";
-import type { Analysis } from "@/api/types";
+import { type Analysis, ROLE } from "@/api/types";
 import { settingProblems } from "@/components";
 import { useFolderInputs } from "./FolderInput";
 import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
@@ -35,7 +35,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const firstStack = manifestKind ? (draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null) : folderInputs.first;
   const meta = useMeta(firstStack);
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
-  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => st.path));
+  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary).map((st) => st.path));
   const aboveGel = useStartsAboveGel(samples, settings, kind === "depth");
   const effectiveInput = inputDir ?? draft.folder;
   // 2D coverage reads single-plane images: the first stack's planes say whether the folder holds z-stacks

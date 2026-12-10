@@ -14,6 +14,7 @@ import numpy as np
 
 from . import stats
 from .depth import window_label, window_title
+from .manifest import ROLE_PRIMARY
 from .pubfig import PALETTE, group_colors, lighten, material_color, save_figure, tight_layout
 
 
@@ -62,7 +63,7 @@ def plot_depth_curves(
             if r["group"] != g:
                 continue
             res = r["result"]
-            faint = r["role"] != "primary"
+            faint = r["role"] != ROLE_PRIMARY
             ax.plot(
                 res["depth_um"],
                 res[ykey],
@@ -103,7 +104,7 @@ def _group_floor(rows: list[dict], group: str) -> float:
     offs = [
         r["result"]["fit"].offset
         for r in rows
-        if r["group"] == group and r["role"] == "primary" and r["result"]["fit"].fit_ok
+        if r["group"] == group and r["role"] == ROLE_PRIMARY and r["result"]["fit"].fit_ok
     ]
     return float(np.mean(offs))
 
@@ -151,7 +152,7 @@ def plot_auc(
         vals = [
             r["result"]["auc"][lab][metric]
             for r in rows
-            if r["group"] == g and r["role"] == "primary"
+            if r["group"] == g and r["role"] == ROLE_PRIMARY
         ]
         if not vals:
             continue
@@ -205,7 +206,7 @@ def plot_retention_multiwindow(
             fr = [
                 _retained(r["result"]["auc"][lab])
                 for r in rows
-                if r["group"] == g and r["role"] == "primary"
+                if r["group"] == g and r["role"] == ROLE_PRIMARY
             ]
             xc = x[wi] + (gi - (len(groups) - 1) / 2) * width
             d = stats.describe(fr)  # SEM NaN (no whisker) for a single stack

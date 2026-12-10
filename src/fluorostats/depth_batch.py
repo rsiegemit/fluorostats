@@ -95,7 +95,7 @@ from matplotlib.colors import is_color_like
 
 from . import depth, depth_blanks, depth_figures, parallel, stats, surface
 from .io import load_volume
-from .manifest import check_depth, require_groups, resolve_paths
+from .manifest import ROLE_PRIMARY, check_depth, require_groups, resolve_paths
 from . import pubfig, report
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
 from .depth_tables import (
@@ -425,9 +425,9 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
     rows: list[dict] = []
     per_group_primary: dict[str, list[dict]] = {g["name"]: [] for g in groups}
     for (grp, st, _), res in zip(jobs, results):
-        role = st.get("role", "primary")
+        role = st.get("role", ROLE_PRIMARY)
         rows.append({"group": grp["name"], "stack": st["label"], "role": role, "result": res})
-        if role == "primary":
+        if role == ROLE_PRIMARY:
             per_group_primary[grp["name"]].append(res)
     return rows, colors, per_group_primary, n_workers
 

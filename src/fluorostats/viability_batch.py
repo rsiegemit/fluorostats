@@ -132,6 +132,7 @@ from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
 from .depth_tables import common_grid
 from .manifest import (
     CHANNEL_BOUND,
+    ROLE_PRIMARY,
     NON_NEGATIVE,
     POSITIVE,
     check_groups,
@@ -161,7 +162,7 @@ MIP_COLUMNS = {
     "/ live_frac_3d)",
 }
 # Viability runs analyse every stack; there is no auxiliary stack role.
-_ROLES = ("primary",)
+STACK_ROLES = (ROLE_PRIMARY,)
 # Every field a manifest, group, stack and seg block may have (anything else is refused).
 FIELDS = (
     "title", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
@@ -228,7 +229,7 @@ def _validate(m: dict) -> None:
         problems.append(f"count_method must be one of {COUNT_MODES}, got {m['count_method']!r}")
     problems += _check_seg(m["seg"]) + _option_problems(m)
     problems += check_groups(
-        m["groups"], roles=_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
+        m["groups"], roles=STACK_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
     )
     if problems:
         raise ValueError("invalid viability manifest:\n  - " + "\n  - ".join(problems))

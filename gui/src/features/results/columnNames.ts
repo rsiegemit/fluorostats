@@ -2,7 +2,7 @@
 // "Share of gel volume" for volume_fraction, "Cliff's δ" for cliffs_delta. The raw names
 // stay in the files and show on hover; only what the screen prints changes.
 
-import type { AnalysisId, Scalar } from "@/api/types";
+import { type AnalysisId, ROLE, type Scalar } from "@/api/types";
 import { RUN_RECORD } from "@/lib/analyses";
 import { metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, statText } from "./board/words";
@@ -167,7 +167,7 @@ export function pickerLabels(columns: readonly string[], tool: AnalysisId | null
 const MINUS = "−";
 
 /** A stack's role in a run's tables, in words: a sample the tests count, or an extra field drawn beside them. */
-export const ROLE_WORDS: Record<string, string> = { primary: "Sample", aux: "Extra field" };
+export const ROLE_WORDS: Record<string, string> = { [ROLE.primary]: "Sample", [ROLE.aux]: "Extra field" };
 
 /** A Scheirer–Ray–Hare source in words: "material:day" → "material and day together". */
 export const sourceText = (source: string) => (source.includes(":") ? `${source.split(":").join(" and ")} together` : source);

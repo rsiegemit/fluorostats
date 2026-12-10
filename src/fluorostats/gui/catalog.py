@@ -25,6 +25,7 @@ from ..manifest import (
     DEPTH_BOUNDS,
     DEPTH_FIELDS,
     DEPTH_GROUP_FIELDS,
+    STACK_ROLES,
     SURFACE_MODES,
     Bound,
 )
@@ -52,6 +53,7 @@ class Analysis(BaseModel):
     tested_metrics: list[str] = []  # the per-stack metrics the run compares between conditions
     manifest_fields: list[str] = []  # the top-level keys its batch manifest accepts
     group_fields: list[str] = []  # the keys each manifest group accepts
+    roles: list[str] = []  # the roles a manifest stack may take (`manifest.STACK_ROLES`)
     # the settings its live preview takes (the request model's fields; the API fills them in)
     preview_fields: list[str] = []
     # the tables a run writes, by what each holds ("per_sample", "comparisons", ...)
@@ -393,6 +395,7 @@ def _domains_analysis() -> Analysis:
         tested_metrics=list(domains_batch.CONTRAST_METRICS),
         manifest_fields=list(domains_batch.FIELDS),
         group_fields=list(domains_batch.GROUP_FIELDS),
+        roles=list(domains_batch.ROLES),
         outputs=domains_batch.OUTPUT_FILES,
     )
 
@@ -512,6 +515,7 @@ def _depth_analysis() -> Analysis:
         tested_metrics=list(depth_contrasts.CONTRAST_METRICS),
         manifest_fields=list(DEPTH_FIELDS),
         group_fields=list(DEPTH_GROUP_FIELDS),
+        roles=list(STACK_ROLES),
         outputs=depth_batch.OUTPUT_FILES,
     )
 
@@ -666,6 +670,7 @@ def _viability_analysis() -> Analysis:
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
         manifest_fields=list(viability_batch.FIELDS),
         group_fields=list(viability_batch.GROUP_FIELDS),
+        roles=list(viability_batch.STACK_ROLES),
         outputs=viability_batch.OUTPUT_FILES,
     )
     # its segmentation settings are nested under ``seg`` in the manifest

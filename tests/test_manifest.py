@@ -284,3 +284,13 @@ def test_not_strings_names_each_present_field_that_is_not_text():
         "output_dir must be a string, got 5",
         "signal_label must be a string, got None",
     ]
+
+
+def test_stack_roles_are_one_vocabulary():
+    """Every driver's stack roles are `manifest.STACK_ROLES` (the interface's `ROLE`, pinned
+    through the served catalog by roles.test.ts), and a stack without one is a sample."""
+    from fluorostats.manifest import ROLE_AUX, ROLE_PRIMARY, STACK_ROLES
+
+    assert STACK_ROLES == (ROLE_PRIMARY, ROLE_AUX) == ("primary", "aux")
+    assert domains_batch.ROLES == STACK_ROLES
+    assert viability_batch.STACK_ROLES == (ROLE_PRIMARY,)

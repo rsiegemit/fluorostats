@@ -10,6 +10,7 @@ import { SuggestionMark } from "./SuggestionMark";
 import { Thumb } from "./Thumb";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
+import { ROLE } from "@/api/types";
 
 const MOVE_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -45,7 +46,7 @@ interface StackTileProps {
 export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, missing = false, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
-  const extra = usesExtras && stack.role === "aux";
+  const extra = usesExtras && stack.role === ROLE.aux;
   const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
     if (ev.altKey && MOVE_KEYS.includes(ev.key)) {
       ev.preventDefault();

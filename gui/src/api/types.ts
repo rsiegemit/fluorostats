@@ -166,6 +166,8 @@ export interface Analysis {
   manifest_fields: string[];
   /** The keys each manifest group accepts. */
   group_fields: string[];
+  /** The roles a manifest stack may take (`ROLE` values; [] for folder analyses). */
+  roles?: Role[];
   /** The settings its live preview takes (the preview request model's fields). */
   preview_fields?: string[];
   /** The tables a run writes, by what each holds ("per_sample", "comparisons", …), as its driver names them. */
@@ -295,11 +297,19 @@ export interface JobIn {
   params?: Record<string, unknown>;
 }
 
+/**
+ * A stack's role in a manifest group (`manifest.ROLE_PRIMARY`, `ROLE_AUX`): a sample the tests
+ * count, or an extra field measured and drawn beside them. Each analysis's allowed roles are its
+ * catalog `roles`.
+ */
+export const ROLE = { primary: "primary", aux: "aux" } as const;
+export type Role = (typeof ROLE)[keyof typeof ROLE];
+
 // A batch manifest (depth / viability / domains); the server validates it.
 export interface ManifestStack {
   label: string;
   path: string;
-  role?: "primary" | "aux";
+  role?: Role;
 }
 
 export interface ManifestGroup {
