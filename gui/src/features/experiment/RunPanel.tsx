@@ -10,9 +10,11 @@ import { SurfaceHint } from "@/features/analyze/SurfaceHint";
 import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
 import { runEstimate, runTime } from "./runEstimate";
+import { unreadableIds } from "./runReadiness";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
+import { ChannelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import s from "./RunPanel.module.css";
 
@@ -164,9 +166,31 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
   );
 }
 
+/** Why Run waits, with its one-click ways on: leave out the files that cannot be read, or show the first condition to fix. */
+function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+  const first = ex.checklist.find((item) => item.condition)?.condition;
+  const unreadable = unreadableIds(ex.mapped);
+  return (
+    <Notice>
+      <span id="run-blocked">{ex.blocked}</span>{" "}
+      {unreadable.length > 0 && (
+        <>
+          <button type="button" className={s.link} onClick={() => ex.out.leaveOut(unreadable)}>
+            {unreadable.length === 1 ? "Leave it out" : "Leave them out"}
+          </button>{" "}
+        </>
+      )}
+      {first && (
+        <button type="button" className={s.link} onClick={() => onJump(first.id)}>
+          Show {first.name || "it"}
+        </button>
+      )}
+    </Notice>
+  );
+}
+
 /** One sentence on what will run (or why it cannot yet), and Run. */
 function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
-  const first = ex.checklist.find((item) => item.condition)?.condition;
   const disabled = !!ex.blocked || ex.checking;
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
@@ -182,14 +206,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
             {ex.blocked}
           </span>
         ) : ex.blocked ? (
-          <Notice>
-            <span id="run-blocked">{ex.blocked}</span>{" "}
-            {first && (
-              <button type="button" className={s.link} onClick={() => onJump(first.id)}>
-                Show {first.name || "it"}
-              </button>
-            )}
-          </Notice>
+          <BlockedNotice ex={ex} onJump={onJump} />
         ) : q.shown ? (
           // never "Ready to run." above the question that holds the run back
           <span>One question before the run:</span>
@@ -198,7 +215,8 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
         {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
-        {(ex.channelNotes ?? []).map((line) => (
+        {/* the question about stacks on other channels says their sentences itself */}
+        {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !q.channels.odd.some((o) => o.sentence === line)).map((line) => (
           <Notice key={line}>{line}</Notice>
         ))}
         {(ex.blankNotes ?? []).map((note) => (
@@ -220,6 +238,17 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
         {q.shown === "blanks" && q.blanks && !ex.blocked && (
           <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
+        )}
+        {q.shown === "channels" && !ex.blocked && <ChannelsQuestion {...q.channels} />}
+        {q.shown === "noBlank" && !ex.blocked && (
+          <NoBlankQuestion
+            conditions={q.noBlank.conditions}
+            onRun={q.noBlank.onRun}
+            onShow={(id) => {
+              q.noBlank.onClose();
+              onJump(id);
+            }}
+          />
         )}
         {q.shown === "surface" && !ex.blocked && <SurfaceQuestion {...q.surface} />}
         {ex.submitError.length > 0 && (

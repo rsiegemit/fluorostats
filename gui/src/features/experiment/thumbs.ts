@@ -1,19 +1,31 @@
 // Stack thumbnails: each stack's plane with the most contrast, drawn by the server. Each makes the
 // server read the whole stack, so only a few are asked for at once (a lab PC's
-// memory), and each is fetched once per page and kept as an object URL.
+// memory), and each is fetched once per page and kept as an object URL. A stack the server
+// cannot read comes back without a picture and with why, which Experiment says before a run.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api } from "@/api/client";
-import { markUnreadable } from "./unreadable";
 
 /** Longest side of a thumbnail, in image pixels (a 96 px tile on a 2x screen, rounded up). */
 export const THUMB_PX = 192;
 /** Stacks read at once for thumbnails. */
 const AT_ONCE = 2;
+/** Header of the server's 204 for a stack it cannot read: why, percent-encoded. */
+const UNREADABLE_HEADER = "X-Unreadable";
+/** Said when the server gives no reason. */
+const NO_REASON = "it cannot be read";
+
+/** The channel thumbnails are drawn in: the analysis's tracer channel (0 when the setting is not a channel index). */
+export const thumbChannel = (settings: Record<string, unknown>) => (typeof settings.channel === "number" ? settings.channel : 0);
 
 const done = new Map<string, Promise<string | null>>();
 const waiting: (() => void)[] = [];
 let running = 0;
+/** Why each stack asked for could not be read, by path (the server's reason, from its thumbnail). */
+let unreadable: ReadonlyMap<string, string> = new Map();
+/** The stacks whose thumbnail was drawn: read by the server, so their metadata can be asked for without an error. */
+let readable: ReadonlySet<string> = new Set();
+const listeners = new Set<() => void>();
 
 function next() {
   if (running >= AT_ONCE) return;
@@ -23,24 +35,42 @@ function next() {
   start();
 }
 
-async function fetchThumb(url: string, path: string): Promise<string | null> {
+function noteUnreadable(path: string, reason: string | null) {
+  if (reason === null && !unreadable.has(path)) return;
+  const copy = new Map(unreadable);
+  if (reason === null) copy.delete(path);
+  else copy.set(path, reason);
+  unreadable = copy;
+  listeners.forEach((l) => l());
+}
+
+async function fetchThumb(path: string, url: string): Promise<string | null> {
   try {
     const res = await fetch(url, { credentials: "same-origin" });
-    // 204: the server cannot read the stack; the tile says so (unreadable.ts), not a broken picture
-    if (res.status === 204) markUnreadable(path);
-    return res.ok && res.status !== 204 ? URL.createObjectURL(await res.blob()) : null;
+    // 204: the server could not read the stack, and its header says why (never a broken picture)
+    const why = res.status === 204 ? (res.headers.get(UNREADABLE_HEADER) ?? "") : null;
+    noteUnreadable(path, why === null ? null : decodeURIComponent(why) || NO_REASON);
+    if (res.status === 200 && !readable.has(path)) {
+      readable = new Set([...readable, path]);
+      listeners.forEach((l) => l());
+    }
+    return res.status === 200 ? URL.createObjectURL(await res.blob()) : null;
   } catch {
-    return null; // unreadable stack or no server: the tile shows its empty square
+    return null; // no server: the tile shows its empty square
   }
 }
 
-/** The object URL of a thumbnail (null when it cannot be drawn), queued behind the others. */
-export function loadThumb(url: string, path: string): Promise<string | null> {
-  const known = done.get(url);
+const keyOf = (path: string, channel: number) => `${channel}\n${path}`;
+const pathOf = (key: string) => key.slice(key.indexOf("\n") + 1);
+
+/** The object URL of a stack's thumbnail in `channel` (null when it cannot be drawn), queued behind the others. */
+export function loadThumb(path: string, channel: number): Promise<string | null> {
+  const key = keyOf(path, channel);
+  const known = done.get(key);
   if (known) return known;
   const promise = new Promise<string | null>((resolve) => {
     waiting.push(() => {
-      void fetchThumb(url, path).then((src) => {
+      void fetchThumb(path, api.thumbUrl(path, channel, THUMB_PX)).then((src) => {
         running -= 1;
         resolve(src);
         next();
@@ -48,8 +78,41 @@ export function loadThumb(url: string, path: string): Promise<string | null> {
     });
     next();
   });
-  done.set(url, promise);
+  done.set(key, promise);
   return promise;
+}
+
+/** Ask the server again about these stacks (files fixed in place since): their thumbnails are drawn afresh. */
+export function recheck(paths: readonly string[]): void {
+  for (const key of [...done.keys()]) if (paths.includes(pathOf(key))) done.delete(key);
+  const copy = new Map(unreadable);
+  paths.forEach((p) => copy.delete(p));
+  unreadable = copy;
+  readable = new Set([...readable].filter((p) => !paths.includes(p)));
+  listeners.forEach((l) => l());
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/**
+ * Which of `paths` the server cannot read, with why, by path, and which it has read. Each is asked for its
+ * thumbnail in `channel` (the one its tile draws, so the two are one request), whether or not its tile is drawn.
+ */
+export function useStackReads(paths: readonly string[], channel: number): { unreadable: ReadonlyMap<string, string>; readable: ReadonlySet<string> } {
+  const all = useSyncExternalStore(subscribe, () => unreadable);
+  const read = useSyncExternalStore(subscribe, () => readable);
+  const key = paths.join("\n");
+  useEffect(() => {
+    // `all` changes after a recheck too: the stacks dropped from the cache are asked for again
+    if (key) key.split("\n").forEach((p) => void loadThumb(p, channel));
+  }, [key, channel, all]);
+  return useMemo(() => {
+    const mine = key ? key.split("\n") : [];
+    return { unreadable: new Map(mine.flatMap((p) => (all.has(p) ? [[p, all.get(p)!] as const] : []))), readable: new Set(mine.filter((p) => read.has(p))) };
+  }, [key, all, read]);
 }
 
 /** A stack's thumbnail for `channel`, once drawn; undefined while waiting, null when it cannot be. */
@@ -59,7 +122,7 @@ export function useThumb(path: string | null, channel: number): string | null | 
     if (!path) return setSrc(null);
     let live = true;
     setSrc(undefined);
-    void loadThumb(api.thumbUrl(path, channel, THUMB_PX), path).then((s) => live && setSrc(s));
+    void loadThumb(path, channel).then((s) => live && setSrc(s));
     return () => {
       live = false;
     };

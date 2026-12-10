@@ -46,6 +46,13 @@ const DOMAIN_SETTINGS = {
 };
 
 describe("buildManifest", () => {
+  it("names each condition without spaces around it; its stacks' paths keep the folder's own", () => {
+    let d = reducer(emptyDraft(), { type: "addCondition", name: "   leading spaces" });
+    d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/   leading spaces/s 1.tif"] });
+    const m = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: d, settings: DOMAIN_SETTINGS, title: "T", colors: COLORS });
+    expect(m.groups).toEqual([expect.objectContaining({ name: "leading spaces", stacks: [{ label: "leading spaces s 1", path: "/d/   leading spaces/s 1.tif", role: "primary" }] })]);
+  });
+
   it("writes exactly the domains keys, with hex colours and blanks", () => {
     const m = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: draft(), settings: DOMAIN_SETTINGS, title: "T", colors: COLORS });
     // the driver's own defaults (downsample, large diameter, figures) are left to it, not copied
@@ -84,7 +91,7 @@ describe("buildManifest", () => {
     expect(m.groups[0]!.background).toBe("/d/GelMA/control.oib");
   });
 
-  it("writes viability without blanks, roles, colours or empty channels", () => {
+  it("writes viability without blanks, colours or empty channels, and with roles (an extra field is kept out of the statistics)", () => {
     const m = buildManifest({ kind: "viability", analysis: analysis("viability"), draft: draft(), settings: { live_channel: null, dead_channel: 1, method: "otsu", min_size: 32 }, title: "V", colors: COLORS });
     expect(m).toEqual({
       title: "V",
@@ -94,15 +101,15 @@ describe("buildManifest", () => {
         {
           name: "GelMA",
           stacks: [
-            { label: "GelMA dextran 1", path: "/d/GelMA/dextran 1.oib" },
-            { label: "GelMA dextran 2", path: "/d/GelMA/dextran 2.oib" },
+            { label: "GelMA dextran 1", path: "/d/GelMA/dextran 1.oib", role: "primary" },
+            { label: "GelMA dextran 2", path: "/d/GelMA/dextran 2.oib", role: "primary" },
           ],
         },
         {
           name: "ALMA 1%",
           stacks: [
-            { label: "ALMA 1% dextran 1", path: "/d/A/dextran 1.oib" },
-            { label: "ALMA 1% dextran 1_2", path: "/d/A/dextran 1_2.oib" },
+            { label: "ALMA 1% dextran 1", path: "/d/A/dextran 1.oib", role: "primary" },
+            { label: "ALMA 1% dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
           ],
         },
       ],

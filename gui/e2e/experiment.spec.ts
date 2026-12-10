@@ -97,6 +97,11 @@ test("Stop the run from the keyboard keeps focus on the screen, on a heading", a
   const stop = page.getByRole("button", { name: "Stop the run" });
   await stop.focus();
   await page.keyboard.press("Enter");
+  // Stop asks first, in place (a browser has no system sheet): Keep running has the focus
+  const ask = page.getByRole("group", { name: "Stop the run?" });
+  await expect(ask.getByRole("button", { name: "Keep running" })).toBeFocused();
+  await ask.getByRole("button", { name: "Stop the run" }).focus();
+  await page.keyboard.press("Enter");
   await expect(stop).toHaveCount(0, { timeout: JOB_TIMEOUT });
   await expect(page.locator(":focus")).toHaveCount(1);
   expect(await page.evaluate(() => /^H[1-3]$/.test(document.activeElement?.tagName ?? ""))).toBe(true);
@@ -292,4 +297,5 @@ test("a folder analysis lists the channels of the folder's stacks and runs the o
   expect(body.kind).toBe("quant3d");
   expect(body.params.channel).toBe(1);
   await page.getByRole("button", { name: "Stop the run" }).click();
+  await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
 });

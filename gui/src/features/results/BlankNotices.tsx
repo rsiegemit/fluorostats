@@ -1,7 +1,8 @@
 import type { Run } from "@/api/types";
 import { Notice } from "@/components";
 import { basename, dirname, fmtNumber } from "@/lib/format";
-import { readRecord, type SizedBlank } from "@/lib/record";
+import { readRecord, type ShortBlank, type SizedBlank } from "@/lib/record";
+import { sampleName } from "./board/words";
 import x from "./extras.module.css";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
@@ -43,6 +44,31 @@ function SizedBlanks({ sized }: { sized: readonly SizedBlank[] }) {
   );
 }
 
+/** A shortfall too small to warn about: at most this share of the stack's depth. */
+const TINY_SHARE = 0.02;
+// within float error of the share: 240 − 235.2 µm is 2 %, not a hair more
+const tiny = (b: ShortBlank) => b.stackDepth > 0 && (b.stackDepth - b.blankDepth) / b.stackDepth <= TINY_SHARE * (1 + Number.EPSILON * 16);
+
+/** A stack by its own name, its condition in front only when the name does not already say it ("4h_2", "Short blank/sample 1"). */
+function stackOf(b: ShortBlank): string {
+  const says = (name: string) => name.toLowerCase().includes(b.group.toLowerCase());
+  const own = sampleName(b.stack, b.group);
+  if (says(own)) return own; // "4h 4h_2" → "4h_2"
+  return says(b.stack) ? b.stack : `${b.group}/${b.stack}`;
+}
+
+/** Every blank short by a sliver: one quiet line, not a warning. */
+function ShortNote({ short }: { short: ShortBlank[] }) {
+  const gap = Math.max(...short.map((b) => b.stackDepth - b.blankDepth));
+  const share = Math.max(...short.map((b) => (b.stackDepth - b.blankDepth) / b.stackDepth));
+  const pct = Number((share * 100).toPrecision(2));
+  return (
+    <p className={x.note} role="note">
+      {`The blank ends up to ${Number(gap.toPrecision(3))} µm (${pct}\u202f%) above the bottom of ${plural(short.length, "stack", "stacks")} (${short.map(stackOf).join(", ")}); below its last slice, that slice's level is subtracted.`}
+    </p>
+  );
+}
+
 /**
  * What a run did with blanks, above every view (run_config.json): files a folder run left
  * out of its samples, chosen as blanks before the run; files named like blanks that were
@@ -57,7 +83,7 @@ export function BlankNotices({ run, className }: { run: Run; className?: string 
     <ul className={x.failures} aria-label="Stacks deeper than their blank">
       {short.map((b) => (
         <li key={`${b.group}/${b.stack}`}>
-          <span className={x.file}>{`${b.group}/${b.stack}`}</span>
+          <span className={x.file}>{stackOf(b)}</span>
           <span>{`blank to ${fmtNumber(b.blankDepth, 1)} µm of ${fmtNumber(b.stackDepth, 1)} µm`}</span>
         </li>
       ))}
@@ -77,7 +103,8 @@ export function BlankNotices({ run, className }: { run: Run; className?: string 
           <FileList label="Files named like blanks, measured as samples" paths={kept} why="measured as a sample" />
         </Notice>
       )}
-      {short.length > 0 && (
+      {short.length > 0 && short.every(tiny) && <ShortNote short={short} />}
+      {short.length > 0 && !short.every(tiny) && (
         <Notice tone="warn" title={`The blank is shorter than ${plural(short.length, "stack", "stacks")}`}>
           <p>Below the blank&rsquo;s last slice, that slice&rsquo;s level is subtracted. Image the blank as deep as its samples to measure the background there.</p>
           {short.length > FEW ? (

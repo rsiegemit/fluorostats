@@ -104,18 +104,6 @@ function sizeNote(conditions: readonly ConditionStacks[]): BlankNote[] {
   }];
 }
 
-/**
- * Conditions with stacks but no blank, when others have one: compared with background-subtracted
- * conditions, theirs are not, which the run's results say too (`blankWarnings`). Said before the run.
- */
-export function unblankedNote(conditions: readonly { name: string; stacks: readonly unknown[]; blanks: readonly unknown[] }[]): BlankNote[] {
-  const measured = conditions.filter((c) => c.stacks.length);
-  const without = measured.filter((c) => !c.blanks.length).map((c) => c.name);
-  if (!without.length || without.length === measured.length) return [];
-  const one = without.length === 1;
-  return [{ text: `${without.join(", ")} ${one ? "has" : "have"} no blank: ${one ? "its" : "their"} values will not be background-subtracted, unlike the other conditions', so the comparison mixes the two.`, items: [], tone: "warn" }];
-}
-
 /** What the depth run will say of the blanks, one note per kind (several blanks grouped), before it runs. */
 export function blankNotes(conditions: readonly ConditionStacks[]): BlankNote[] {
   const read = conditions.filter((c) => c.stacks.length);

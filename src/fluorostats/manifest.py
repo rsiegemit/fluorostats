@@ -261,6 +261,7 @@ DEPTH_FIELDS = (
     "fit_r2_threshold",
     "parametric",
     "auc_windows_um",
+    "retention_depths_um",
     "output_dir",
     "groups",
     "sweep",
@@ -340,12 +341,38 @@ def check_depth(m: dict) -> list[str]:
     if not (is_number(r2) and 0 <= r2 <= 1):
         problems.append(f"fit_r2_threshold must be a number in [0, 1], got {r2!r}")
     problems += window_problems(m["auc_windows_um"])
+    problems += retention_problems(m.get("retention_depths_um", []))
     return problems + check_groups(
         m["groups"],
         roles=_DEPTH_ROLES,
         group_keys=DEPTH_GROUP_FIELDS,
         stack_keys=_DEPTH_STACK_FIELDS,
     )
+
+
+def retention_depths(value) -> list[float] | None:
+    """``retention_depths_um`` as a list of depths (µm): a list of numbers, or text of
+    numbers separated by commas (as the GUI's setting sends it; "" is none). None when it
+    is neither."""
+    if isinstance(value, str):
+        try:
+            return [float(t) for t in value.split(",") if t.strip()]
+        except ValueError:
+            return None
+    if isinstance(value, list) and all(is_number(v) for v in value):
+        return list(value)
+    return None
+
+
+def retention_problems(value) -> list[str]:
+    """Problems with ``retention_depths_um``: distinct depths of 0 µm or more."""
+    depths = retention_depths(value)
+    if depths is None or any(d < 0 for d in depths) or len(set(depths)) != len(depths):
+        return [
+            "retention_depths_um must be distinct depths of 0 µm or more, e.g. [96, 240], "
+            f"got {value!r}"
+        ]
+    return []
 
 
 def window_problems(windows) -> list[str]:

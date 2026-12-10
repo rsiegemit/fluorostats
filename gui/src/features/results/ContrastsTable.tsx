@@ -3,7 +3,7 @@ import { contrastLabel, deltaWords, minimumP, type Contrast, type MetricSpec } f
 import { correctionText } from "./columnNames";
 import s from "./ContrastsTable.module.css";
 
-/** p or q to two significant figures, "< 0.001" below that. */
+/** p or q to two significant figures, in scientific notation when tiny. */
 export const fmtP = statText;
 
 const REASONS: Record<string, string> = {

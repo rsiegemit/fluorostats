@@ -9,6 +9,7 @@ import { isAnalysisId } from "@/lib/analyses";
 import { basename } from "@/lib/format";
 import { CONTROL_SERIES, figureSeriesHex, seriesHex } from "@/lib/color";
 import { naturalCompare } from "@/features/library/libraryModel";
+import { orderedSeries } from "@/features/commands/commandModel";
 
 type Config = Run["config"];
 
@@ -38,7 +39,9 @@ export function conditionOrder(config: Config, tableNames: readonly string[] = [
   const files = read.filter((f): f is string => typeof f === "string");
   // the table's own names when given: a file read through a link is recorded at its target, in another folder
   const names = tableNames.length ? tableNames : files.map((f) => conditionOfFile(f, config?.condition_from));
-  return [...new Set(names)].filter(Boolean).sort(naturalCompare);
+  const sorted = [...new Set(names)].filter(Boolean).sort(naturalCompare);
+  // a dose or time series in its natural order (the base gel or control first), on every chart
+  return orderedSeries(sorted, controlOf(config)) ?? sorted;
 }
 
 /**

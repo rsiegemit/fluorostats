@@ -57,9 +57,16 @@ let seq = 0;
 /** A unique id for a condition or stack within this page. */
 export const newId = (prefix: string) => `${prefix}${(seq += 1)}`;
 
-/** The label a stack carries in the manifest and the results. */
+/** The label a stack carries in the manifest and the results: its condition and file stem, the condition once
+    when the file is already named after it ("GelMA 1 day (1)", "4h_2"). */
 export function stackLabel(condition: Condition, stack: DraftStack): string {
-  return stack.label ?? `${condition.name} ${fileStem(basename(stack.path))}`.trim();
+  if (stack.label) return stack.label;
+  const stem = fileStem(basename(stack.path));
+  const name = condition.name.trim().toLowerCase();
+  // named after it: the condition, then a break ("4h_2", "GelMA 1 day (1)"), not a longer word ("a1" in "A")
+  const rest = stem.slice(name.length);
+  const named = name !== "" && rest !== "" && stem.toLowerCase().startsWith(name) && !/^[\p{L}\p{N}]/u.test(rest);
+  return named ? stem : `${condition.name} ${stem}`.trim();
 }
 
 /** The name a stack shows beside its condition: its own label, or just its file's stem. */
