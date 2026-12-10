@@ -1,6 +1,6 @@
 import { scaleLinear } from "d3-scale";
 import { curveStepAfter, line } from "d3-shape";
-import { useWidth } from "../hooks";
+import { chartWidth, useWidth } from "../hooks";
 import { neededN, type CurvePoint } from "./plan";
 import s from "./PlanCurve.module.css";
 import { GRID, frame } from "../chartMargins";
@@ -18,7 +18,7 @@ export const stepPath = (points: CurvePoint[], x: (n: number) => number, y: (p: 
 /** The chance of a clear result against samples per condition: the curve, the chosen chance dashed, and the answer marked. */
 export function PlanCurve({ points, target, height }: { points: CurvePoint[]; target: number; height: number }) {
   const [ref, measured] = useWidth<HTMLDivElement>();
-  const w = Math.max(measured, 280);
+  const w = chartWidth(measured, 280);
   const ns = points.map((p) => p.n);
   const x = scaleLinear()
     .domain([Math.min(...ns), Math.max(...ns)])
