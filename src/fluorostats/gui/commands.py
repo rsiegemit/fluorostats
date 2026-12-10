@@ -367,7 +367,7 @@ FIGURE_KINDS = {
     "heatmap": ("Effect-size heatmap", "Effect sizes by measure and stratum, e.g. stratified.csv."),
     "forest": ("Forest plot", "Estimates with their intervals, e.g. bootstrap fold changes."),
     "lollipop": ("Lollipop", "Estimates as dots on stems, with intervals when present."),
-    "modality": ("Measures by staining", "Measures in columns, stainings in rows."),
+    "modality": ("Measures by stain", "Measures in columns, one row per stain or channel."),
 }
 
 # The column settings each figure kind reads from every row (`cli_figures`' `_need` and

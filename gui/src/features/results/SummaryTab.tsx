@@ -69,7 +69,7 @@ function SeriesPrompt({ board }: { board: Board }) {
   if (!series || !metrics.length || board.trend) return null;
   return (
     <p className={`${s.caveat} ${s.series}`}>
-      These conditions form an ordered series ({series.join(" → ")}): a trend test asks whether a measure rises or falls along it, which pairwise tests do not.
+      These conditions may form an ordered series ({series.join(" → ")}; check the order when you set up the trend): a trend test asks whether a measure rises or falls along it, which pairwise tests do not.
       <Button size="sm" onClick={() => board.setTrend(EVERY_MEASURE)}>
         {metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
       </Button>

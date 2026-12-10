@@ -2,7 +2,7 @@
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
 import type { Analysis, Param } from "@/api/types";
-import { isBlankName } from "@/features/library/libraryModel";
+import { isBlankName, namesControl } from "@/features/library/libraryModel";
 import { kindLabel } from "./kindLabel";
 import { windowLabelOf, windowTitle } from "./windows";
 
@@ -240,11 +240,11 @@ const INPUT_LABELS: Record<string, string> = { stacks: "Stacks", backgrounds: "B
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : []);
 
-/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples;
-    and the stacks of a depth run deeper than, or of another size than, their blank. */
-const blankChoices = (config: Obj, filesRead: Obj) => ({
+/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples
+    (in a run that takes blanks, a "control" too: Run asked about it); and the stacks of a depth run deeper than, or of another size than, their blank. */
+const blankChoices = (config: Obj, filesRead: Obj, usesBlank: boolean) => ({
   blanksLeftOut: strings(config.blanks_left_out),
-  blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter(isBlankName),
+  blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter((p) => isBlankName(p) || (usesBlank && namesControl(p))),
   shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   sizedBlanks: sizedBlanksOf(config.blank_size_differs),
 });
@@ -329,6 +329,7 @@ export function readRecord(
     channelNames,
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
     unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
-    ...blankChoices(config, filesRead),
+    // whether the run took blanks: the catalog says, else the record (blanks read or given to its conditions)
+    ...blankChoices(config, filesRead, catalog?.find((a) => a.id === tool)?.uses_blank ?? (backgrounds || conditions.some((c) => c.background.length > 0))),
   };
 }

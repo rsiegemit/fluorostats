@@ -7,6 +7,7 @@ import type { Analysis, Manifest } from "@/api/types";
 import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
 import { type NestMode, nothingFound } from "./fill";
+import type { Draft } from "./model";
 import { fillFromFolder } from "./fillFromFolder";
 import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
 import { exploreTune, tuneKey, type ExperimentSetup } from "./useExperimentSetup";
@@ -17,16 +18,20 @@ export interface Nesting {
   mode: NestMode;
 }
 
-/** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read). */
-export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup) {
+/** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read),
+    blanks taken by name only when the analysis `usesBlanks`. Choosing an analysis that does the other before the filled
+    conditions are changed fills them again, so blanks come and go with the analysis. */
+export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup, usesBlanks: boolean) {
   const setFolderPath = useApp((st) => st.setFolderPath);
   const [nesting, setNesting] = useState<Nesting | null>(null);
+  const last = useRef<{ folder: string; mode: NestMode; usesBlanks: boolean; draft: Draft } | null>(null);
   const fill = useCallback(
     async (folder: string, mode: NestMode = "split") => {
       setLoading(`Reading ${basename(folder)}…`);
       setStartError(null);
       try {
-        const out = await fillFromFolder(folder, mode);
+        const out = await fillFromFolder(folder, mode, usesBlanks);
+        last.current = { folder, mode, usesBlanks, draft: out.draft };
         dispatch({ type: "load", draft: out.draft });
         // a double-click that opened the folder must not leave the new rows selected
         window.getSelection()?.removeAllRanges();
@@ -43,8 +48,12 @@ export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, 
         setLoading(null);
       }
     },
-    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError],
+    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, usesBlanks],
   );
+  useEffect(() => {
+    const was = last.current;
+    if (was && was.usesBlanks !== usesBlanks && was.draft === draft) void fill(was.folder, was.mode);
+  }, [usesBlanks, draft, fill]);
   return { fill, nesting };
 }
 

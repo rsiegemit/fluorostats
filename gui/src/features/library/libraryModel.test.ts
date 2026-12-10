@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, FileFormat } from "@/api/types";
-import { breadcrumbs, filterEntries, formatsText, isBlankName, isWorkFile, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import { breadcrumbs, filterEntries, formatsText, isBlankName, isLoneControl, isWorkFile, looksLikeBlank, namesControl, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 
 const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   name,
@@ -95,9 +95,18 @@ describe("remembered folder", () => {
 });
 
 describe("isBlankName", () => {
-  it("recognises control, blank and no-fluo names", () => {
-    for (const n of ["control.oib", "Blank 2.tif", "no fluo.oib", "nofluo.czi", "no-fluo.lif"]) expect(isBlankName(`/x/${n}`)).toBe(true);
-    expect(isBlankName("/x/dextran 1.oib")).toBe(false);
+  it("recognises names that say a stack holds no dye, as whole words in any script", () => {
+    for (const n of ["Blank 2.tif", "no fluo.oib", "nofluo.czi", "no-fluo.lif", "no_fluo.tif", "NoFluorophore.tif", "Gel  no fluoro (3).oib", "1 no fluo2 30st.oib", "unstained.tif", "no dye.tif", "dye-free.tif", "background.tif", "autofluorescence.tif", "Gel_blank.tif", "blank_1.tif", "Gélatine blank.tif"])
+      expect(isBlankName(`/x/${n}`), n).toBe(true);
+    for (const n of ["sample 1.oib", "control.oib", "Control 1.tif", "ctrl-01.tif", "uncontrolled.tif", "Controlled release 1.tif", "blanket.tif", "nonfluorescent bead.tif", "对照.tif"])
+      expect(isBlankName(`/x/${n}`), n).toBe(false);
+  });
+
+  it("tells a control group's stacks from a file named just control, which may be a blank", () => {
+    expect(["control.oib", "Control 1.tif", "pH-control.tif", "neg ctrl.tif", "ctrl.tif"].map((n) => namesControl(`/x/${n}`))).toEqual([true, true, true, true, true]);
+    expect(["uncontrolled.tif", "Controlled release 1.tif", "controls_x.tif"].map((n) => namesControl(`/x/${n}`))).toEqual([false, false, false]);
+    expect(["control.oib", "Ctrl.tif", "Control 1.tif", "neg ctrl.tif"].map((n) => isLoneControl(`/x/${n}`))).toEqual([true, true, false, false]);
+    expect(["control.oib", "no fluo.oib", "Control 1.tif", "sample.tif"].map((n) => looksLikeBlank(`/x/${n}`))).toEqual([true, true, false, false]);
   });
 });
 

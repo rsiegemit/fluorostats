@@ -85,7 +85,8 @@ export function useRunQuestions(ex: Experiment) {
     press,
     extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
-    channels: { odd, onKeepOut: keepOutOdd, onRun: () => next("channels") },
+    // keeping them all out would leave nothing to count: then counting them is the answer offered first
+    channels: { odd, all: odd.length >= flatStacks(ex.draft).filter(({ stack }) => stack.role === "primary").length, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
   };
 }

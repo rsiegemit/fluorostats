@@ -116,8 +116,8 @@ function DepthResults({ out }: { out: DepthOut }) {
           ))}
       </div>
       <div className={s.block}>
-        <h4 className={s.subhead}>Gel surface</h4>
-        {surface ? <StatList rows={surface} label="Gel surface" /> : <p className={s.note}>Depth is measured from the first slice of the stack.</p>}
+        <h4 className={s.subhead}>Sample surface</h4>
+        {surface ? <StatList rows={surface} label="Sample surface" /> : <p className={s.note}>Depth is measured from the first slice of the stack.</p>}
       </div>
       <Disclosure summary={`Profile values (${out.profile.depth_um.length} slices)`}>
         <div className={s.tableScroll}>

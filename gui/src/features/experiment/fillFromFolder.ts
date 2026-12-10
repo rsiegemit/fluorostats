@@ -43,9 +43,9 @@ async function imagingOf(paths: readonly string[]): Promise<Map<string, Imaging>
  * given blanks imaged in more than one way keeps those imaged like its stacks
  * (`keepBlanksImagedLike`): the blanks are read first, and the stacks only when they differ.
  */
-export async function fillFromFolder(path: string, mode: NestMode = "split"): Promise<Filled> {
+export async function fillFromFolder(path: string, mode: NestMode = "split", usesBlanks = true): Promise<Filled> {
   const { root, subs, truncated } = await listTree(path);
-  const filled = conditionsFromFolders(root, subs, mode, truncated);
+  const filled = conditionsFromFolders(root, subs, mode, truncated, usesBlanks);
   const several = filled.draft.conditions.filter((c) => c.blanks.length > 1);
   if (!several.length) return filled;
   const blanks = await imagingOf([...new Set(several.flatMap((c) => c.blanks))]);

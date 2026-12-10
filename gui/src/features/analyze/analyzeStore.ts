@@ -4,6 +4,7 @@
 import { create } from "zustand";
 import type { AnalysisId } from "@/api/types";
 import type { SettingValues } from "@/components";
+import { rememberAnalysis } from "@/lib/defaultAnalysis";
 
 interface AnalyzeState {
   analysis: AnalysisId | null;
@@ -18,7 +19,10 @@ interface AnalyzeState {
 
 export const useAnalyze = create<AnalyzeState>((set) => ({
   analysis: null,
-  setAnalysis: (analysis) => set({ analysis }),
+  setAnalysis: (analysis) => {
+    rememberAnalysis(analysis);
+    set({ analysis });
+  },
   values: {},
   setValues: (id, v) => set((s) => ({ values: { ...s.values, [id]: v } })),
   blanks: {},

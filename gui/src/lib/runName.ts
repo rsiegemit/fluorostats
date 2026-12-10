@@ -15,13 +15,28 @@ export const isAnalysisKind = (kind: string) => isAnalysisId(kind);
 
 const capital =(s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** A date at the end of a folder name: "19.11.2026", "2026-11-19", "20261119". */
-const TRAILING_DATE = /[\s_-]+(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-?\d{2}-?\d{2})$/;
+/** What may be a date at the end of a folder name: day, month and year ("19.11.2026", "11-19-2026", "19.11.26"), or the year first ("2026-11-19", "20261119"). */
+const TRAILING_DATE = /[\s_-]+(?:(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})|(\d{4})-?(\d{2})-?(\d{2}))$/;
 
-/** A folder's name without a trailing date ("Dextran study 19.11.2026" → "Dextran study"). */
+const isYear = (y: number) => y >= 1900 && y <= 2099;
+const isDayMonth = (d: number, m: number) => d >= 1 && d <= 31 && m >= 1 && m <= 12;
+
+/** Whether the match is a calendar date: a plausible year, a month and a day (either order for day-first, as in US dates);
+    a two-digit year only with two-digit day and month ("19.11.26"), so "1-2-10" or "3.5.24" stay part of the name. */
+function isDate(m: RegExpExecArray): boolean {
+  const [, a, b, y, iy, im, id] = m;
+  if (iy) return isYear(Number(iy)) && isDayMonth(Number(id), Number(im));
+  const twoDigitYear = y!.length === 2;
+  if (twoDigitYear && (a!.length !== 2 || b!.length !== 2)) return false;
+  if (!twoDigitYear && !isYear(Number(y))) return false;
+  return isDayMonth(Number(a), Number(b)) || isDayMonth(Number(b), Number(a));
+}
+
+/** A folder's name without a trailing date ("Dextran study 19.11.2026" → "Dextran study"); numbers that are no date stay ("Doses 0.1.10"). */
 export function datasetName(folder: string): string {
   const name = basename(folder);
-  const stripped = name.replace(TRAILING_DATE, "");
+  const date = TRAILING_DATE.exec(name);
+  const stripped = date && isDate(date) ? name.slice(0, date.index) : name;
   return stripped || name;
 }
 
