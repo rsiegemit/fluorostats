@@ -1,5 +1,7 @@
 import { useSearchParams } from "react-router-dom";
+import { useRoots } from "@/api/hooks";
 import type { Run } from "@/api/types";
+import { dirname } from "@/lib/format";
 import { Button, Dialog, Notice } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { parentRunOf } from "./board/runFacts";
@@ -31,6 +33,18 @@ function NotScorable({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Whether `path` is `root` or lies inside it. */
+const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${root.replace(/[\\/]+$/, "")}\\`);
+
+/** Where the ground-truth chooser opens: the folder holding the data folder the run read, so a truth folder beside it
+    and the data folder itself (truths named apart from their images) both show; the data folder itself when the folder
+    above it cannot be browsed (a data folder at the top of an allowed folder); else the picker's own start. */
+export function truthStart(read: string | null, roots: readonly string[]): string | undefined {
+  if (!read) return undefined;
+  const up = dirname(read);
+  return roots.some((r) => within(up, r)) ? up : read;
+}
+
 /**
  * A 2D or 3D run's "Score against ground truth…", above its results when it saved its objects:
  * every label image it saved, scored against a folder of true label images matched by name
@@ -39,6 +53,7 @@ function NotScorable({ onClose }: { onClose: () => void }) {
  */
 export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const [params, setParams] = useSearchParams();
+  const roots = useRoots().data?.roots ?? [];
   // kept in the URL, not in this component: the board's views remount it when the run's tables reload
   const open = params.get("score") === "1";
   const scorable = !!run.tool && SCORABLE.includes(run.tool);
@@ -56,7 +71,7 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const close = () => setOpen(false);
   if (!scorable) return <NotScorable onClose={close} />;
   const saved = run.config?.save_labels === true;
-  // the truth is looked for in the data folder the run read, as the help says (its label images may lie beside the images)
+  // the truth is looked for beside, or in, the data folder the run read (`truthStart`)
   const read = typeof run.config?.input_dir === "string" ? run.config.input_dir : null;
   return (
     <>
@@ -68,7 +83,7 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
           </Button>
         </p>
       )}
-      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true, pair_by: "stem" }} run={parentRunOf(run)} browseFrom={read ?? undefined} onClose={close} />}
+      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true, pair_by: "stem" }} run={parentRunOf(run)} browseFrom={truthStart(read, roots)} onClose={close} />}
       {open && !saved && (
         <Dialog
           title="Score against ground truth"
