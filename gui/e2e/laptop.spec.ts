@@ -64,11 +64,11 @@ for (const viewport of [
       const keys = dialog.getByRole("group", { name: "Match rows on" });
       // the table itself shares all 18 columns: a long list of keys, the picker still usable below it
       await choose("run_table.csv");
-      await expect(keys.getByRole("checkbox")).toHaveCount(18);
+      await expect(keys.getByRole("switch")).toHaveCount(18);
       await choose("manual_counts.csv");
-      await expect(keys.getByRole("checkbox")).toHaveCount(2);
-      await expect(keys.getByRole("checkbox", { name: "stack" })).toBeChecked();
-      await expect(keys.getByRole("checkbox", { name: "condition" })).not.toBeChecked();
+      await expect(keys.getByRole("switch")).toHaveCount(2);
+      await expect(keys.getByRole("switch", { name: "stack" })).toBeChecked();
+      await expect(keys.getByRole("switch", { name: "condition" })).not.toBeChecked();
       const body = await runAndWait(page, dialog);
       expect(body).toMatchObject({ kind: "join", input_file: path.join(dataRoot(), "join", "run_table.csv"), params: { other: path.join(dataRoot(), "join", "manual_counts.csv"), keys: ["stack"] } });
 
