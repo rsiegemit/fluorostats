@@ -40,6 +40,8 @@ const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
     mapped: [],
     out: { leaveOut: () => {} },
     leaveOutUnreadable: () => {},
+    duplicates: [],
+    leaveOutPaths: () => {},
   }) as unknown as Experiment;
 
 describe("RunPanel", () => {

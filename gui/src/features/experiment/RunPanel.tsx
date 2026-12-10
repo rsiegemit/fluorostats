@@ -14,6 +14,7 @@ import { unreadableIds } from "./runReadiness";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
+import { DuplicatesQuestion } from "./Duplicates";
 import { ChannelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import s from "./RunPanel.module.css";
 
@@ -194,6 +195,7 @@ function FooterNotes({ ex, q }: { ex: Experiment; q: ReturnType<typeof useRunQue
     <>
       {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
       {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
+      {!ex.blocked && <DuplicatesQuestion groups={ex.duplicates} onLeaveOut={ex.leaveOutPaths} />}
       {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !q.channels.odd.some((o) => o.sentence === line)).map((line) => (
         <Notice key={line}>{line}</Notice>
       ))}

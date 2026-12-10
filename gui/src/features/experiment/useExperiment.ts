@@ -17,6 +17,7 @@ import { blankQuestion, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { thumbChannel, useImaging, useStackReads } from "./thumbs";
 import { imagingNotes, unmeasurable } from "./imagingChecks";
+import { useDuplicates } from "./Duplicates";
 import { folderUnreadableProblems, onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useFolderLeaveOut } from "./folderLeaveOut";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
@@ -69,6 +70,10 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const out = useLeaveOut(draft, setup.dispatch);
   /** Leave files that cannot be read out of the run: the sheet's stacks by id, a folder analysis's files by path (each with an Undo). */
   const leaveOutUnreadable = (ids: string[]) => (manifestKind ? out.leaveOut(ids) : effectiveInput && leaveOutOfFolder(effectiveInput, ids));
+  // stacks in the experiment twice (a linked folder, a copied file): Run asks before counting them again
+  const duplicates = useDuplicates(stackPaths);
+  const leaveOutPaths = (paths: string[]) =>
+    leaveOutUnreadable(manifestKind ? draft.conditions.flatMap((c) => c.stacks.filter((st) => paths.includes(st.path)).map((st) => st.id)) : paths);
 
   const plan = describeRun({
     analysis, manifestKind, blanksUsed, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, folderInputs, effectiveInput,
@@ -97,7 +102,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    mapped, unreadable, out, leaveOutUnreadable,
+    mapped, unreadable, out, leaveOutUnreadable, duplicates, leaveOutPaths,
     analyses, fill, nesting, apply, meta, channelNotes, oddChannels, memoryNote, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
