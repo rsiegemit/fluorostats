@@ -4,7 +4,7 @@ import { useWidth } from "./hooks";
 import { paddedDomain } from "./chartModel";
 import { formatTick, tickDecimals, withUnit, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
-import { FRAME } from "./chartMargins";
+import { AXIS, FRAME, LABEL_GAP, MARK_R, MIN_WIDTH, SWATCH, TICKS } from "./chartMargins";
 
 /** How a row's value is marked: a filled dot or an open dot (shape, not colour, carries the meaning). */
 export type Mark = "filled" | "hollow";
@@ -45,6 +45,8 @@ export interface Zone {
 const M = FRAME;
 const CHAR_W = 6.4;
 const NOTE_W = 260;
+/** A row's label inset from the chart's left (px); a second line's drop below the row's centre, the first's rise above it; a median tick's half-height. */
+const ROW = { inset: 8, subDrop: 8, labelRise: 6, medianHalf: 7 } as const;
 const cut = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
 /** The value axis over the plot's width: fixed, or padded round every value, interval end and reference. */
@@ -62,14 +64,14 @@ function valueScale(rows: readonly DotRow[], axis: DotAxis, x0: number, x1: numb
  */
 export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]; axis: DotAxis; zones?: Zone[]; ariaLabel: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const w = Math.max(width, 300);
+  const w = Math.max(width, MIN_WIDTH.dots);
   const rowH = rows.some((r) => r.sub) ? 34 : 26;
   const left = Math.min(220, Math.max(80, Math.max(...rows.map((r) => Math.max(r.label.length, (r.sub ?? "").length))) * CHAR_W + 16));
   const notes = w >= 600 && rows.some((r) => r.note);
   const right = w - M.right - (notes ? NOTE_W : 0);
   const h = M.top + rows.length * rowH + M.bottom;
   const x = valueScale(rows, axis, left, right);
-  const ticks = x.ticks(5);
+  const ticks = x.ticks(TICKS.value);
   const decimals = tickDecimals(ticks, axis.format === "percent" ? 100 : 1);
   const maxChars = Math.floor((left - 12) / CHAR_W);
   return (
@@ -81,14 +83,14 @@ export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]
         {ticks.map((t) => (
           <g key={t}>
             <line className={s.grid} x1={x(t)} x2={x(t)} y1={M.top} y2={h - M.bottom} />
-            <text className={s.tick} x={x(t)} y={h - M.bottom + 15} textAnchor="middle">
+            <text className={s.tick} x={x(t)} y={h - M.bottom + AXIS.xLabelDrop} textAnchor="middle">
               {formatTick(t, axis.format, decimals)}
             </text>
           </g>
         ))}
         {axis.reference !== undefined && <line className={s.reference} x1={x(axis.reference)} x2={x(axis.reference)} y1={M.top} y2={h - M.bottom} />}
         <line className={s.axis} x1={left} x2={right} y1={h - M.bottom} y2={h - M.bottom} />
-        <text className={s.axisLabel} x={(left + right) / 2} y={h - 6} textAnchor="middle">
+        <text className={s.axisLabel} x={(left + right) / 2} y={h - AXIS.titleInset} textAnchor="middle">
           {withUnit(axis.title, axis.format)}
         </text>
         {rows.map((r, i) => (
@@ -102,26 +104,26 @@ export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]
 function DotLine({ row: r, y, x, maxChars, noteX }: { row: DotRow; y: number; x: ScaleLinear<number, number>; maxChars: number; noteX: number | null }) {
   const color = r.series === undefined ? "var(--ink)" : seriesVar(r.series);
   const [x0] = x.range() as [number, number];
-  const labelY = r.sub ? y - 6 : y;
+  const labelY = r.sub ? y - ROW.labelRise : y;
   return (
     <g>
       <title>{[r.label, r.sub, r.note].filter(Boolean).join(", ")}</title>
-      <text className={s.rowLabel} x={8} y={labelY} dy="0.32em">
+      <text className={s.rowLabel} x={ROW.inset} y={labelY} dy="0.32em">
         {cut(r.label, maxChars)}
       </text>
       {r.sub && (
-        <text className={s.rowSub} x={8} y={y + 8} dy="0.32em">
+        <text className={s.rowSub} x={ROW.inset} y={y + ROW.subDrop} dy="0.32em">
           {cut(r.sub, maxChars + 4)}
         </text>
       )}
       {r.value === null ? (
-        <text className={s.rowNote} x={x0 + 6} y={y} dy="0.32em">
+        <text className={s.rowNote} x={x0 + LABEL_GAP} y={y} dy="0.32em">
           {r.note ?? "no value"}
         </text>
       ) : (
         <>
           {r.low != null && r.high != null && <line className={s.whisker} x1={x(r.low)} x2={x(r.high)} y1={y} y2={y} style={{ stroke: color }} />}
-          {r.median != null && <line className={s.median} x1={x(r.median)} x2={x(r.median)} y1={y - 7} y2={y + 7} />}
+          {r.median != null && <line className={s.median} x1={x(r.median)} x2={x(r.median)} y1={y - ROW.medianHalf} y2={y + ROW.medianHalf} />}
           <Marker mark={r.mark ?? "filled"} cx={x(r.value)} cy={y} color={color} />
         </>
       )}
@@ -136,21 +138,23 @@ function DotLine({ row: r, y, x, maxChars, noteX }: { row: DotRow; y: number; x:
 
 /** One mark; also drawn in the keys beside the charts. */
 export function Marker({ mark, cx, cy, color }: { mark: Mark; cx: number; cy: number; color: string }) {
-  if (mark === "hollow") return <circle className={s.open} cx={cx} cy={cy} r={4.5} style={{ stroke: color }} />;
-  return <circle className={s.dot} cx={cx} cy={cy} r={4.5} style={{ fill: color }} />;
+  if (mark === "hollow") return <circle className={s.open} cx={cx} cy={cy} r={MARK_R.dot} style={{ stroke: color }} />;
+  return <circle className={s.dot} cx={cx} cy={cy} r={MARK_R.dot} style={{ fill: color }} />;
 }
+
+const KEY = SWATCH.mark;
 
 /** A key entry: a mark (or a line for an interval, a tick for a median) and its words. */
 export function KeyItem({ mark, children }: { mark: Mark | "interval" | "median"; children: string }) {
   return (
     <li>
-      <svg width={16} height={14} aria-hidden="true">
+      <svg width={KEY.w} height={KEY.h} aria-hidden="true">
         {mark === "interval" ? (
-          <line className={s.whisker} x1={1} x2={15} y1={7} y2={7} style={{ stroke: "var(--ink-2)" }} />
+          <line className={s.whisker} x1={1} x2={KEY.w - 1} y1={KEY.h / 2} y2={KEY.h / 2} style={{ stroke: "var(--ink-2)" }} />
         ) : mark === "median" ? (
-          <line className={s.median} x1={8} x2={8} y1={1} y2={13} />
+          <line className={s.median} x1={KEY.w / 2} x2={KEY.w / 2} y1={1} y2={KEY.h - 1} />
         ) : (
-          <Marker mark={mark} cx={8} cy={7} color="var(--ink-2)" />
+          <Marker mark={mark} cx={KEY.w / 2} cy={KEY.h / 2} color="var(--ink-2)" />
         )}
       </svg>
       {children}

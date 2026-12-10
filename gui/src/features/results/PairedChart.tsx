@@ -7,13 +7,13 @@ import { formatTick, tickDecimals, withUnit, type MetricSpec } from "./summaryMo
 import type { PairRow } from "./viabilityModel";
 import s from "./charts.module.css";
 import x from "./extras.module.css";
-import { frame } from "./chartMargins";
+import { AXIS, LEGEND, MARK_R, MIN_WIDTH, SWATCH, TICKS, frame } from "./chartMargins";
 
 const ROW = 22;
 const M = frame(150);
 
 /** The marks: a filled circle for the first readout, an open diamond for the second (shape, not colour, tells them apart). */
-const Circle = ({ cx, cy, color }: { cx: number; cy: number; color: string }) => <circle className={s.dot} cx={cx} cy={cy} r={5} style={{ fill: color }} />;
+const Circle = ({ cx, cy, color }: { cx: number; cy: number; color: string }) => <circle className={s.dot} cx={cx} cy={cy} r={MARK_R.paired} style={{ fill: color }} />;
 const Diamond = ({ cx, cy, color }: { cx: number; cy: number; color: string }) => (
   <path className={x.diamond} d={`M${cx} ${cy - 6}L${cx + 6} ${cy}L${cx} ${cy + 6}L${cx - 6} ${cy}Z`} style={{ stroke: color }} />
 );
@@ -31,15 +31,15 @@ function lines(rows: readonly PairRow[]): Line[] {
 /** Two readouts of each stack on one axis, joined by a line, grouped by condition. */
 export function PairedChart({ rows, a, b, title }: { rows: PairRow[]; a: MetricSpec; b: MetricSpec; title: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const w = Math.max(width, 320);
+  const w = Math.max(width, MIN_WIDTH.chart);
   const values = rows.flatMap((r) => [r.a, r.b]).filter((v): v is number => v !== null);
   const ls = lines(rows);
   const h = M.top + ls.length * ROW + M.bottom;
   const xs = scaleLinear()
     .domain([0, Math.max(...values, a.format === "percent" ? 0.01 : 1)])
     .range([M.left, w - M.right])
-    .nice(5);
-  const ticks = xs.ticks(5);
+    .nice(TICKS.value);
+  const ticks = xs.ticks(TICKS.value);
   const decimals = tickDecimals(ticks, a.format === "percent" ? 100 : 1);
   return (
     <figure className={s.card} data-chart="">
@@ -52,7 +52,7 @@ export function PairedChart({ rows, a, b, title }: { rows: PairRow[]; a: MetricS
           {ticks.map((t) => (
             <g key={t}>
               <line className={s.grid} x1={xs(t)} x2={xs(t)} y1={M.top} y2={h - M.bottom} />
-              <text className={s.tick} x={xs(t)} y={h - M.bottom + 16} textAnchor="middle">
+              <text className={s.tick} x={xs(t)} y={h - M.bottom + AXIS.xLabelDrop} textAnchor="middle">
                 {formatTick(t, a.format, decimals)}
               </text>
             </g>
@@ -73,11 +73,11 @@ function PairCaption({ a, b, title }: { a: MetricSpec; b: MetricSpec; title: str
     <figcaption className={s.caption}>
       <span className={s.chartTitle}>{withUnit(title, a.format)}</span>
       <span className={x.pairKey}>
-        <svg width={12} height={12} aria-hidden="true">
-          <circle cx={6} cy={6} r={5} className={x.keyMark} />
+        <svg width={SWATCH.dot} height={SWATCH.dot} aria-hidden="true">
+          <circle cx={SWATCH.dot / 2} cy={SWATCH.dot / 2} r={MARK_R.paired} className={x.keyMark} />
         </svg>
         {a.label}
-        <svg width={14} height={14} aria-hidden="true">
+        <svg width={SWATCH.box} height={SWATCH.box} aria-hidden="true">
           <path d="M7 1L13 7L7 13L1 7Z" className={x.keyMarkOpen} />
         </svg>
         {b.label}
@@ -90,8 +90,8 @@ function PairLine({ line: l, y, xs }: { line: Line; y: number; xs: (v: number) =
   if (l.kind === "group") {
     return (
       <g>
-        <circle className={s.swatch} cx={10} cy={y} r={4} style={{ fill: seriesVar(l.series) }} />
-        <text className={s.category} x={20} y={y} dy="0.32em">
+        <circle className={s.swatch} cx={LEGEND.swatchX} cy={y} r={LEGEND.r} style={{ fill: seriesVar(l.series) }} />
+        <text className={s.category} x={LEGEND.textX} y={y} dy="0.32em">
           {l.group.length > 22 ? `${l.group.slice(0, 21)}…` : l.group}
         </text>
       </g>
@@ -101,7 +101,7 @@ function PairLine({ line: l, y, xs }: { line: Line; y: number; xs: (v: number) =
   const color = seriesVar(series);
   return (
     <g>
-      <text className={s.n} x={M.left - 10} y={y} dy="0.32em" textAnchor="end">
+      <text className={s.n} x={M.left - AXIS.yLabelGap} y={y} dy="0.32em" textAnchor="end">
         {stack.length > 20 ? `${stack.slice(0, 19)}…` : stack}
       </text>
       {a !== null && b !== null && <line className={x.join} x1={xs(a)} x2={xs(b)} y1={y} y2={y} />}

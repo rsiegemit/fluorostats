@@ -94,6 +94,29 @@ const lucideTags = (p: string): string[] => {
   return names ? [...names.split(",").map((n) => n.trim().split(" as ").pop()!).filter((n) => /^[A-Z]/.test(n)), "Icon", "I"] : [];
 };
 
+/** Glyphs drawn in their own fixed viewBox (a spinner, a mark, the chart-kind sketches): their numbers are the drawing, as path data is. */
+const ARTWORK = new Set(["Spinner.tsx", "Feedback.tsx", "VariantPicker.tsx"]);
+
+/** The geometry attributes of an SVG element. */
+const SVG_ATTR = /\b(r|cx|cy|x|y|x1|x2|y1|y2|width|height|dx|dy)=(\{((?:[^{}]|\{[^{}]*\})*)\}|"([^"]*)")/g;
+/** A number in an expression (not part of a name or a longer number). */
+const NUMBER = /(?<![\w.])(\d+\.?\d*|\.\d+)(?![\w.])/g;
+/** Numbers a chart may write: none, all, a half, and halving (`/ 2`). */
+const plain = (expr: string) => [...expr.replace(/\/\s*2(?![\d.])/g, "").matchAll(NUMBER)].every((m) => ["0", "1", "0.5", ".5"].includes(m[1]!));
+
+/** Every `file:line  attribute` of an SVG element (a lowercase tag; components are not SVG) whose geometry writes a bare number. */
+function svgOffenders(paths: string[]): string[] {
+  return paths.flatMap((p) => {
+    const text = readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/\/\/[^\n]*/g, "");
+    return [...text.matchAll(SVG_ATTR)].flatMap((m) => {
+      const tag = /<([A-Za-z][\w.]*)[^<]*$/.exec(text.slice(0, m.index))?.[1] ?? "";
+      if (!/^[a-z]/.test(tag)) return [];
+      const ok = m[3] !== undefined ? plain(m[3]) : /^(0|1|0\.32em)?$/.test(m[4]!);
+      return ok ? [] : [`${relative(SRC, p)}:${text.slice(0, m.index).split("\n").length}  <${tag} ${m[0]}`];
+    });
+  });
+}
+
 describe("code reads values from the tokens or named constants", () => {
   it("writes no hex or rgb colour in a string, whole or inside a longer one", () => {
     expect(offenders(code, /["'`][^"'`\n]*(#[0-9a-f]{3,8}\b|\brgba?\()/i)).toEqual([]);
@@ -116,6 +139,9 @@ describe("code reads values from the tokens or named constants", () => {
       return tags.length ? offenders([p], new RegExp(String.raw`<(${tags.join("|")})\b[^>]*\b(size|strokeWidth)=\{[\d.]`)) : [];
     });
     expect(bad).toEqual([]);
+  });
+  it("draws charts from named geometry: no SVG attribute holds a bare number but 0, 1, a half or a halving", () => {
+    expect(svgOffenders(code.filter((p) => p.endsWith(".tsx") && !ARTWORK.has(basename(p))))).toEqual([]);
   });
   it("sizes icon-like wrappers and thumbnails by name too (an icon-scale size, a layout token), never a bare number", () => {
     expect(offenders(code, /<(\w*(Icon|Mark|Spinner|Ring)|Thumb)\b[^>]*\bsize=\{[\d.]/)).toEqual([]);

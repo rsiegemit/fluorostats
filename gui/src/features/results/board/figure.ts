@@ -3,6 +3,7 @@
 
 import { figureHexOf, figureSeriesHex } from "@/lib/color";
 import { crowded } from "./labelLayout";
+import { columnBand, journalSides } from "./dotScales";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
@@ -36,8 +37,8 @@ export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "wi
   const order = Object.keys(FIGURE_WIDTHS) as FigureOptions["width"][];
   const fits = (width: FigureOptions["width"]) => {
     const size = figureSize({ ...o, width });
-    const left = 5.2 * size.fontPx + 4;
-    return !crowded(names, (size.w - left - 12) / Math.max(1, names.length), size.fontPx * 1.08);
+    const sides = journalSides(size.fontPx);
+    return !crowded(names, columnBand(size.w, names.length, sides), sides.namePx);
   };
   if (fits(o.width)) return null;
   const wider = order.slice(order.indexOf(o.width) + 1);
