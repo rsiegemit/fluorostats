@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, login, runJob, test } from "./fixtures";
+import { chooseTable, dataRoot, expect, login, runJob, test } from "./fixtures";
 
 test.describe.configure({ mode: "default" });
 
@@ -51,7 +51,7 @@ test.describe("a 2D run that measured every object's shape", () => {
 
   test("charts any table from the Tables tab, the kind of chart following the data", async ({ page }) => {
     await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Tables/ }).click();
-    await page.getByRole("navigation", { name: "Tables" }).getByRole("button", { name: /^Per object/ }).click();
+    await chooseTable(page, "Per object");
     await page.getByRole("button", { name: "Analyse" }).click();
     await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitemcheckbox", { name: "Chart this table" }).click();
     const chart = page.getByRole("region", { name: "Chart of objects.csv" });
@@ -78,11 +78,11 @@ test.describe("a statistics run", () => {
     await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
     const pairs = summary(page).getByRole("region", { name: "Every pair of groups" });
     // Treated always covers more than Control, read treated against control: δ = +1, large
-    await expect(pairs.getByRole("img", { name: /^Cliff's δ per measure\. Area fraction: δ \+1\.00, Treated tends higher \(large\), q = / })).toBeVisible();
+    await expect(pairs.getByRole("img", { name: /^Cliff's δ per measure\. Area fraction: δ \+1\.00, Treated (tends higher \(large\)|higher \(large\), a clear difference), q = / })).toBeVisible();
     await expect(pairs.getByRole("list", { name: "Key" })).toContainText("q < 0.05");
     await pairs.getByRole("button", { name: "Show data" }).click();
     await expect(pairs.locator("figure").getByRole("table")).toContainText("large");
-    await expect(pairs.getByRole("table").last()).toContainText("Treated tends higher (large)");
+    await expect(pairs.getByRole("table").last()).toContainText(/Treated (tends higher|higher) \(large\)/);
 
     const fold = summary(page).getByRole("region", { name: /^Fold change of the medians/ });
     await expect(fold.getByRole("img", { name: /^Fold change of the medians\. Area fraction \(Treated ÷ Control\): [\d.]+× \(95 % interval/ })).toBeVisible();

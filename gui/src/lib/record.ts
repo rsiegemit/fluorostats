@@ -56,6 +56,16 @@ export interface RecordView {
   shortBlanks: ShortBlank[];
   /** Stacks of a depth run whose blank was imaged at another (Y, X) size: only its per-slice level was subtracted. */
   sizedBlanks: SizedBlank[];
+  /** Live/Dead stacks whose live or dead channel no dye name identified (`channel_flags`): taken by position. */
+  channelFlags: ChannelFlag[];
+  /** Files a folder run left out of its samples as label images or masks (`label_images_left_out`; their paths). */
+  labelsLeftOut: string[];
+}
+
+/** A Live/Dead stack whose channels were taken by position; `kept` when it entered the means and tests (role primary). */
+export interface ChannelFlag {
+  stack: string;
+  kept: boolean;
 }
 
 /** A stack deeper than its blank (depth µm from the surface). */
@@ -147,6 +157,9 @@ const NOT_SETTINGS = new Set([
   "overwrite",
   "channel_names",
   "windows", // the depth driver's normalised copy of auc_windows_um
+  "channel_flags",
+  "label_images_left_out",
+  "label_images", // which of them a folder run left out: said with the files left out
   "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
   "blank_shorter_than_stacks",
   "blank_size_differs",
@@ -197,8 +210,8 @@ const channelText = (v: Json, names: readonly string[]): string => {
   if (typeof v === "string" && /^\d+$/.test(v)) return channelText(Number(v), names);
   if (typeof v !== "number") return v === null ? "Chosen automatically" : settingValue("channel", v);
   const name = names[v];
-  // as the settings form names it: the dye, else its place counted from 1
-  return name || `Channel ${v + 1}`;
+  // as the settings form names it: the dye, else its place counted from 1 (a reader's "Ch2" is no dye)
+  return name && !/^(ch|c)\s*\d+$/i.test(name.trim()) ? name : `Channel ${v + 1}`;
 };
 
 /** One recorded setting, labelled as the analysis form labels it (catalog `Param`), else humanised. */
@@ -251,6 +264,8 @@ const blankChoices = (config: Obj, filesRead: Obj) => ({
   blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter(isBlankName),
   shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   sizedBlanks: sizedBlanksOf(config.blank_size_differs),
+  channelFlags: (Array.isArray(config.channel_flags) ? config.channel_flags.filter(isObj) : []).map((f) => ({ stack: str(f.stack) ?? "", kept: f.role !== "aux" })),
+  labelsLeftOut: strings(config.label_images_left_out),
 });
 
 function shortBlanksOf(v: unknown): ShortBlank[] {

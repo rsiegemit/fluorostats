@@ -5,7 +5,7 @@ import { Notice, Segmented, Skeleton } from "@/components";
 import { conditionSeries } from "@/lib/color";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { metricInfo, metricValue } from "@/lib/metrics";
-import { fitRows, fitVerdict, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
+import { fitRows, fitVerdict, fitVerdictHelp, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
 import { ProfileChart } from "./ProfileChart";
 import { dashFor, fileNamed, groupOrder, PROFILE_AXES, profileSeries, type ProfileMeasure, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
@@ -167,7 +167,9 @@ function FitTableRow({ row: r, surface, threshold }: { row: FitRow; surface: boo
       {/* a rejected λ is never shown as a measurement: its value is in the verdict, marked not used */}
       {cell("lambda_um", r.ok === false ? null : r.lambda)}
       {cell("lambda_r_squared", r.r2)}
-      <td className={r.ok === false ? x.flag : undefined}>{fitVerdict(r, threshold)}</td>
+      <td className={r.ok === false ? x.flag : undefined} title={fitVerdictHelp(r)}>
+        {fitVerdict(r, threshold)}
+      </td>
       {surface && cell("surface_offset_um", r.surfaceOffset)}
       {surface && cell("surface_censored_fraction", r.censored)}
     </tr>

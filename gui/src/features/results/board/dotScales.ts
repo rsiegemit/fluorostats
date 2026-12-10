@@ -79,14 +79,20 @@ export const NO_VALUE = "no value";
  * conditions never collide: "control"; the samples counted ("3 samples", or "4 of 5
  * samples" when some have no value); the extra fields drawn but not counted ("+1
  * extra"); the extra fields left out of a depth window they stop short of ("3 extra stop
- * short"); the samples without a value and why ("1 no value", "2 no accepted fit").
+ * short"); the samples beyond the depths sampled ("2 > 92 µm (right-censored)"), and the other samples without a
+ * value and why ("1 no value", "2 no accepted fit").
  * The chart's key says what an extra field and a missing value are.
  */
 export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun = "samples"): string[] {
   const lacking = Math.max(0, g.nPrimary - g.n); // samples counted that have no value
   const counted = lacking ? `${g.n} of ${plural(g.nPrimary, noun)}` : plural(g.n, noun);
   const short = g.short ? `${g.short} extra stop short` : "";
-  return [control ? "control" : "", counted, g.nAux ? `+${g.nAux} extra` : "", short, lacking ? `${lacking} ${why}` : ""].filter(Boolean);
+  // a value beyond the depths sampled is censored, not missing: said as its bound (λ's, in µm)
+  const censored = Math.min(lacking, g.censoredAbove ?? 0);
+  const beyond = censored ? `${censored} > ${g.censorBound != null ? `${Number(g.censorBound.toPrecision(3))} µm` : "the stack"} (right-censored)` : "";
+  const empty = Math.min(lacking - censored, g.noVolume ?? 0);
+  const other = lacking - censored - empty;
+  return [control ? "control" : "", counted, g.nAux ? `+${g.nAux} extra` : "", short, beyond, empty ? `${empty} no usable volume` : "", other ? `${other} ${why}` : ""].filter(Boolean);
 }
 
 /** A condition's colour: the one the user chose, else its place among the condition colours. */
