@@ -23,6 +23,10 @@
    "control",
    "stacks"
   ],
+  "roles": [
+   "primary",
+   "aux"
+  ],
   "outputs": {
    "per_sample": "domains_per_stack.csv",
    "per_object": "domains_per_domain.csv",
@@ -103,10 +107,6 @@
     "group": null,
     "invert": false
    }
-  ],
-  "roles": [
-   "primary",
-   "aux"
   ]
  },
  {
@@ -135,6 +135,10 @@
    "background",
    "control",
    "stacks"
+  ],
+  "roles": [
+   "primary",
+   "aux"
   ],
   "outputs": {
    "stack_profiles": "depth_profiles_long.csv",
@@ -202,10 +206,6 @@
     "group": null,
     "invert": false
    }
-  ],
-  "roles": [
-   "primary",
-   "aux"
   ]
  },
  {
@@ -232,6 +232,10 @@
    "color",
    "control",
    "stacks"
+  ],
+  "roles": [
+   "primary",
+   "aux"
   ],
   "outputs": {
    "per_sample": "viability_per_stack.csv",
@@ -311,9 +315,6 @@
     "group": null,
     "invert": false
    }
-  ],
-  "roles": [
-   "primary"
   ]
  },
  {
@@ -323,6 +324,7 @@
   "previewable": true,
   "manifest_fields": [],
   "group_fields": [],
+  "roles": [],
   "outputs": {
    "per_sample": "per_file.csv",
    "group_summary": "per_condition.csv",
@@ -483,8 +485,7 @@
     "group": null,
     "invert": false
    }
-  ],
-  "roles": []
+  ]
  },
  {
   "id": "quant2d",
@@ -493,6 +494,7 @@
   "previewable": true,
   "manifest_fields": [],
   "group_fields": [],
+  "roles": [],
   "outputs": {
    "per_sample": "per_file.csv",
    "group_summary": "per_condition.csv",
@@ -637,7 +639,6 @@
     "group": null,
     "invert": false
    }
-  ],
-  "roles": []
+  ]
  }
 ]
