@@ -33,7 +33,7 @@ test("the board's trend tests every measure it tested, each with its own filter,
   const offer = summary.getByRole("button", { name: /^Test a trend( in all \d+ measures)?$/ });
   await expect(offer).toBeVisible({ timeout: JOB_TIMEOUT });
   await offer.click();
-  const dialog = page.getByRole("dialog", { name: "Compare groups" });
+  const dialog = page.getByRole("dialog", { name: "Trend across conditions" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("checkbox", { name: /^Penetration constant λ/ }).check();
   const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");

@@ -17,6 +17,29 @@ export interface OddChannels {
   stackId: string;
   label: string;
   sentence: string;
+  /** Its condition's name, and the server's note alone, for `groupedNotes`. */
+  condition: string;
+  note: string;
+}
+
+/** A stack by its condition and name, the condition once ("GelMA dextran 1", "Day 1 (2)"). */
+const fullName = (o: OddChannels) => (o.label.toLowerCase().includes(o.condition.toLowerCase()) ? o.label : `${o.condition} ${o.label}`);
+
+/** At most this many stacks are named in a grouped note; the rest are counted. */
+const NAMED = 3;
+
+/**
+ * The odd stacks' notes, one line per distinct note, not per stack: "4 stacks (GelMA dextran 1, ALMA dextran 1,
+ * ALMA dextran 2 and 1 more): no channel name shows a dead dye …", so fifteen stacks make one line, not fifteen.
+ */
+export function groupedNotes(odd: readonly OddChannels[]): string[] {
+  const byNote = new Map<string, OddChannels[]>();
+  for (const o of odd) byNote.set(o.note, [...(byNote.get(o.note) ?? []), o]);
+  return [...byNote.entries()].map(([note, all]) => {
+    if (all.length === 1) return all[0]!.sentence;
+    const more = all.length > NAMED ? ` and ${all.length - NAMED} more` : "";
+    return `${all.length} stacks (${all.slice(0, NAMED).map(fullName).join(", ")}${more}): ${note}.`;
+  });
 }
 
 /**
@@ -29,7 +52,7 @@ export function oddChannels(draft: Draft, meta: ReadonlyMap<string, Pick<StackMe
   return draft.conditions.flatMap((c) =>
     c.stacks.flatMap((st) => {
       const note = st.role === "primary" ? meta.get(st.path)?.live_dead_note : undefined;
-      return note ? [{ stackId: st.id, label: stackName(st), sentence: `${stackName(st)}: ${note}.` }] : [];
+      return note ? [{ stackId: st.id, label: stackName(st), sentence: `${stackName(st)}: ${note}.`, condition: c.name, note }] : [];
     }),
   );
 }
@@ -69,7 +92,7 @@ export function useChannelCheck(draft: Draft, kind: ManifestKind | null, explici
   const channels = !!kind && TWO_CHANNEL.includes(kind);
   const meta = useMetas(channels ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : []);
   const odd = channels ? oddChannels(draft, meta, explicitChannels) : [];
-  return { notes: odd.map((o) => o.sentence), odd };
+  return { notes: groupedNotes(odd), odd };
 }
 
 /** For a depth run with blanks: blanks that end above their condition's stacks or were imaged at another size, a note per kind. */

@@ -181,7 +181,7 @@ const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]
   stack: noStacks,
   file: noStacks,
   table: { title: "No tables here", body: () => "Open a folder holding a CSV file." },
-  run: { title: "No folders here", body: () => "A results folder holds the run_config.json a run wrote." },
+  run: { title: "No results folders here", body: () => "A results folder is one a FluoroStats run wrote, with its run record. Tables a script wrote open one at a time with Open a table…" },
 };
 
 const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", file: "Folders and images", table: "Folders and tables", run: "Folders and results" };
@@ -224,14 +224,21 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
 }
 
 /** The picker's buttons: what choosing means depends on the mode. */
-function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
+function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
+  // tables written by a script, not by a FluoroStats run (no run record): say why it does not open, and what does
+  const scriptTables = mode.kind === "run" && !!folder && !!files.data && !files.data.in_run && files.data.entries.some((e) => e.name.toLowerCase().endsWith(".csv"));
   // the platform's order: hints and extras, then Cancel, then the action at the far right
   return (
     <div className={s.foot}>
       {mode.kind === "stack" && <span className={s.hint}>Click a stack to choose it.</span>}
       {mode.kind === "file" && <span className={s.hint}>Click an image or stack to choose it.</span>}
       {mode.kind === "table" && <span className={s.hint}>Click a table to choose it.</span>}
-      {mode.kind === "run" && <span className={s.hint}>Click a results folder to open it.</span>}
+      {mode.kind === "run" && !scriptTables && <span className={s.hint}>Click a results folder to open it.</span>}
+      {scriptTables && (
+        <span className={s.hint} role="note">
+          This folder holds tables but no FluoroStats run record, so it does not open as a run. Open each table with “Open a table…” from Search in the top bar.
+        </span>
+      )}
       {mode.kind === "folder" && folder && mode.summary && <span className={s.hint}>{mode.summary(folder)}</span>}
       {mode.kind === "stacks" && volumes.length > 1 && (
         <Button variant="quiet" onClick={() => setTicked(ticked.length === volumes.length ? [] : volumes)}>

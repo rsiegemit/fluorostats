@@ -42,7 +42,7 @@ describe("a board panel", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, 0–100 µm$/);
     unmount();
     render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_full", label: "Normalised AUC, full depth", unit: "µm" })} />, { wrapper: MemoryRouter });
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, full depthµm$/);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, full depth, in µm$/);
   });
 
   it("draws any other measure as dots per condition", () => {
