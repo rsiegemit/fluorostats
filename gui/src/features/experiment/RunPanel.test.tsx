@@ -74,6 +74,15 @@ describe("RunPanel", () => {
     render(<RunPanel ex={ex} onJump={() => {}} />);
     expect(screen.getByText(/Day 5 \(1\) has DAPI and Alexa Fluor 647/)).toBeInTheDocument();
   });
+
+  it("says several short blanks once, each blank behind a disclosure", () => {
+    const items = ["The blank b1.oib of 4h has 100 slices, fewer than its 2 primaries (101 slices).", "The blank b1.oib of 12 h has 100 slices, fewer than its 2 primaries (101 slices)."];
+    const ex = { ...experiment(vi.fn(() => Promise.resolve())), blankNotes: [{ text: "1 blank ends above 4 stacks of their condition, by up to 4.8 µm (1 slice).", items, tone: "info" }] } as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getAllByText(/blank ends above/)).toHaveLength(1);
+    expect(screen.getByText("Each blank (2)")).toBeInTheDocument();
+    expect(screen.getByText(items[1]!)).toBeInTheDocument();
+  });
 });
 
 describe("RunPanel: files that look like blanks", () => {

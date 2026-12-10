@@ -200,6 +200,22 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         {(ex.channelNotes ?? []).map((line) => (
           <Notice key={line}>{line}</Notice>
         ))}
+        {(ex.blankNotes ?? []).map((note) => (
+          <Notice key={note.text} tone={note.tone}>
+            {note.text}
+            {note.items.length > 0 && (
+              // each blank on request: a time course's shared blanks would otherwise fill the sidebar
+              <details className={s.noteMore}>
+                <summary>{`Each blank (${note.items.length})`}</summary>
+                <ul className={s.askList}>
+                  {note.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </Notice>
+        ))}
         {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
         {q.shown === "blanks" && q.blanks && !ex.blocked && (
           <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
