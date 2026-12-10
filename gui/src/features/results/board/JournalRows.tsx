@@ -27,6 +27,8 @@ const MEAN_GAP_EM = 1.2;
 const TICKS_EM = 2;
 const LINE_EM = 1.4;
 const KEY_EM = 1.6;
+/** In ems: room kept inside the chart's left and right edges, for glyphs that reach past their advance (italics, some engines). */
+const EDGE_EM = 0.2;
 /** The names take at most this share of the width; a longer name is cut, whole on hover. */
 const NAME_SHARE = 0.36;
 /** A mean's tick reaches this share of the row above and below its centre. */
@@ -55,7 +57,7 @@ const ellipsis = (text: string, chars: number) => (text.length > chars ? `${text
 function rowsLayout({ metric, groups, pair = null, bracket = null, options, figure = null }: Props, w: number) {
   const em = figure ? figure.fontPx : 11;
   const namePx = figure ? figure.fontPx * 1.08 : 12;
-  const markW = figure ? 0 : 1.2 * em;
+  const markW = figure ? EDGE_EM * em : 1.2 * em;
   const longest = Math.max(...groups.map((g) => g.name.length));
   const nameChars = Math.max(4, Math.min(longest, Math.floor((w * NAME_SHARE - markW) / (CHAR_EM * namePx))));
   const nameW = markW + nameChars * CHAR_EM * namePx;
@@ -87,7 +89,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
     keyed,
     height,
     base: top + groups.length * row,
-    meanRight: w - bracketW,
+    meanRight: w - bracketW - EDGE_EM * em,
   };
 }
 

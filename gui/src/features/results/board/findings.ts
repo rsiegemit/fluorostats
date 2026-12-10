@@ -90,8 +90,14 @@ export const LONG_NAME = 40;
 const NAME_HEAD = 26;
 const NAME_TAIL = 14;
 
-/** A long condition name with its middle left out ("A very long condition name…37 °C, day 14"); a short one as it is. */
-export const shortName = (name: string) => (name.length <= LONG_NAME ? name : `${name.slice(0, NAME_HEAD).trimEnd()}…${name.slice(-NAME_TAIL).trimStart()}`);
+/** A letter of a script written right to left (Hebrew, Arabic, Syriac, Thaana); not a digit, which a name of digits alone keeps as a number. */
+const RTL = /(?=\p{L})[\p{sc=Hebrew}\p{sc=Arabic}\p{sc=Syriac}\p{sc=Thaana}]/u;
+
+/** A name written right to left, isolated (U+2068 … U+2069) so the words and numbers of the sentence around it keep their own order. */
+const isolated = (name: string) => (RTL.test(name) ? `\u2068${name}\u2069` : name);
+
+/** A long condition name with its middle left out ("A very long condition name…37 °C, day 14"); a short one as it is; either isolated when it is written right to left. */
+export const shortName = (name: string) => isolated(name.length <= LONG_NAME ? name : `${name.slice(0, NAME_HEAD).trimEnd()}…${name.slice(-NAME_TAIL).trimStart()}`);
 
 /** The conditions' names in full, one a line, for the tooltip of a sentence that shortens them; undefined when none is long. */
 export function longNames(groups: readonly Pick<StripGroup, "name">[]): string | undefined {
