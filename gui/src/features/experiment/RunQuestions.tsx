@@ -33,7 +33,7 @@ export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: 
   );
   return (
     <Notice>
-      <span id="run-channels">{`${one ? odd[0]!.label : `${odd.length} stacks`} may be measured on the wrong channels.`}</span>
+      <span id="run-channels">{`${one ? odd[0]!.label : `${odd.length} stacks`} may be measured on the wrong channels: keep ${one ? "it" : "them"} out, count ${one ? "it" : "them"} anyway, or choose the live and dead channels in the settings.`}</span>
       <ul className={s.askList} aria-label="Stacks with other channels">
         {odd.map((o) => (
           <li key={o.stackId}>{o.sentence}</li>

@@ -7,7 +7,7 @@
 import type { Entry, Listing } from "@/api/types";
 import { basename, fileStem, listed } from "@/lib/format";
 import { isBlankName, isLoneControl, looksLikeBlank, mayBeBlankName, naturalCompare } from "@/features/library/libraryModel";
-import { orderedSeries } from "@/features/commands/commandModel";
+import { orderedSeries, seriesNumbers } from "@/features/commands/commandModel";
 import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
 import { guessConditionLevel, levelNames } from "./fillLevels";
@@ -392,14 +392,37 @@ export function fillSummary(filled: Filled): string {
   return `${count(n, "condition")}, ${count(stacks, "stack")}`;
 }
 
-/** A folder name that says it is the control ("Control", "ctrl", "untreated", "vehicle", "mock"). */
-export const isControlName = (name: string) => /\b(?:control|ctrl|untreated|vehicle|mock)\b/i.test(name);
+/** Words that name a control condition, whole words in any script: control, vehicle, sham, the usual solvents,
+    the wild type, and "control" in other languages. */
+const CONTROL_WORDS =
+  /(?<![\p{L}\p{N}])(?:control|ctrl|untreated|vehicle|mock|sham|dmso|pbs|wt|wild[\s_-]?type|kontrolle|kontrol|contr[oô]le|controllo|контроль)(?!\p{L})/iu;
 
-/** The conditions with the one named as the control (if exactly one is) first and in the control's grey. */
-export function withControl(conditions: Condition[], folder: string): Draft {
+/** The same in scripts written without spaces (对照, 対照, コントロール). */
+const CONTROL_WORDS_CJK = /对照|對照|対照|コントロール/u;
+
+/** A folder name that says it is the control ("Control", "ctrl", "WT", "DMSO", "vehicle", "Kontrolle", "对照组"). */
+export const isControlName = (name: string) => CONTROL_WORDS.test(name) || CONTROL_WORDS_CJK.test(name);
+
+/** The one condition named as the control; else, in a dose or time series, the one at zero ("0 nM", "t=0"); else none. */
+function controlOf(conditions: readonly Condition[]): Condition | null {
   const named = conditions.filter((c) => isControlName(c.name));
-  if (named.length !== 1 || conditions.length < 2) return { conditions, folder, control: null };
-  const control = named[0]!;
+  if (named.length) return named.length === 1 ? named[0]! : null;
+  const numbers = seriesNumbers(conditions.map((c) => c.name));
+  const zero = numbers.flatMap((n, i) => (n === 0 ? [conditions[i]!] : []));
+  return zero.length === 1 && numbers.every((n) => n !== null) ? zero[0]! : null;
+}
+
+/** When no condition says it is the control: a sentence asking for one (Run's settings choose it), else null. */
+export function controlQuestion(draft: Draft): string | null {
+  return draft.conditions.length >= 2 && !draft.control
+    ? "No condition says it is the control (such as Control, WT, vehicle or 0 nM): choose it under Control condition, or leave none."
+    : null;
+}
+
+/** The conditions with the control (`controlOf`) first and in the control's grey. */
+export function withControl(conditions: Condition[], folder: string): Draft {
+  const control = conditions.length >= 2 ? controlOf(conditions) : null;
+  if (!control) return { conditions, folder, control: null };
   const rest = conditions.filter((c) => c !== control).map((c, i) => ({ ...c, color: colorAt(i) }));
   return { conditions: [{ ...control, color: CONTROL_SERIES }, ...rest], folder, control: control.id };
 }
