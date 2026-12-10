@@ -464,3 +464,22 @@ def test_normalize_refuses_a_nan_surface_reference():
     prof = intensity_depth_profile(_ramp([np.nan, 5.0, 5.0, 4.0]), 1.0)
     with pytest.raises(ValueError, match="near-surface reference is nan"):
         normalize_to_surface(prof, n_surface=2)
+
+
+def test_the_full_window_keyword_is_one_constant():
+    """`FULL_WINDOW` is the keyword every reader takes, the interface's, and the one the
+    settings form's example and the GUI's default windows name."""
+    import re
+    from pathlib import Path
+
+    from fluorostats import depth
+    from fluorostats.gui.catalog import GUI_AUC_WINDOWS, catalog
+
+    assert depth.parse_window("FULL") == depth.FULL == (depth.FULL_WINDOW,)
+    assert depth.window_label(depth.FULL) == depth.FULL_WINDOW
+    windows = Path(__file__).parents[1] / "gui" / "src" / "lib" / "windows.ts"
+    ts = re.search(r'export const FULL_WINDOW = "(\w+)";', windows.read_text(encoding="utf-8"))
+    assert ts is not None and ts.group(1) == depth.FULL_WINDOW
+    assert depth.FULL_WINDOW in GUI_AUC_WINDOWS
+    help_text = next(p.help for a in catalog() for p in a.params if p.name == "auc_windows_um")
+    assert "e.g. 0-100, 0-200, full; full is" in help_text
