@@ -9,6 +9,10 @@ import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
 import { columnMetric, inProse, metricInfo, validityFilters } from "@/lib/metrics";
+import { conditionSeries } from "@/lib/color";
+import { groupOrder } from "@/features/results/summaryModel";
+import { figureCommandColors } from "@/features/results/board/figure";
+import type { ParentRun } from "./CommandDialog";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -49,6 +53,24 @@ export function trendOrder(groups: readonly string[], control: string | null): s
 /** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */
 export const orderStart = (cmd: Command, groups: readonly string[], control: string | null = null): SettingValues =>
   Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, trendOrder(groups, control).join(", ")]));
+
+/**
+ * A figure's --order and --colors from the run its table is of: the table's groups in the
+ * run's order, each in its condition colour (`figureCommandColors`), so the PDF matches the
+ * screen. Every figure the GUI starts takes them here. None outside a run, when no group is
+ * one of the run's conditions, or for another command.
+ */
+export function runColorsStart(cmd: Command, groups: readonly string[], run: Pick<ParentRun, "order" | "control" | "recolour"> | undefined, paper?: readonly string[]): SettingValues {
+  const order = run?.order ?? [];
+  if (cmd.id !== "figure" || !run || !groups.some((g) => order.includes(g))) return {};
+  const names = groupOrder(groups, order);
+  const series = conditionSeries(names, run.control, order);
+  const recoloured = (name: string) => (run.recolour && name === run.control ? run.recolour : undefined);
+  return figureCommandColors(
+    names.map((name, i) => ({ name, series: series[i]!, color: recoloured(name) })),
+    paper,
+  );
+}
 
 /** The role column of a run's per-sample tables: its extra fields, and the samples its tests count. */
 const ROLE = { column: "role", extra: "aux", counted: "primary" } as const;
@@ -157,7 +179,12 @@ export function missingColumns(params: readonly Param[], values: SettingValues, 
   const shown = new Map(params.map((p) => [p.name, p]));
   return (variant?.required ?? []).flatMap((name) => {
     const p = shown.get(name);
-    const column = values[name] || variant?.defaults[name];
+    const chosen = values[name];
+    if (p && Array.isArray(chosen)) {
+      if (!chosen.length) return [`Choose ${p.label}.`];
+      return chosen.filter((c) => !columns.includes(String(c))).map((c) => `Choose ${p.label}: this table has no column “${String(c)}”.`);
+    }
+    const column = chosen || variant?.defaults[name];
     if (!p || (typeof column === "string" && columns.includes(column))) return [];
     return [column ? `Choose ${p.label}: this table has no column “${String(column)}”.` : `Choose ${p.label}.`];
   });

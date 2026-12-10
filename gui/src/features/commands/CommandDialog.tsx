@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, setti
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { defaultOutput, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName } from "./commandModel";
+import { defaultOutput, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName } from "./commandModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
@@ -16,6 +16,8 @@ export interface ParentRun {
   path: string;
   control: string | null;
   order?: readonly string[];
+  /** The colour the user chose for the control, when not the default grey (`controlColor`). */
+  recolour?: string | null;
 }
 
 export interface CommandDialogProps {
@@ -53,18 +55,21 @@ export function CommandDialog(props: CommandDialogProps) {
   );
 }
 
-/** A form's values: they start at the catalog's defaults, and an order follows the groups of the group column chosen. */
-function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, given?: SettingValues, control: string | null = null) {
+/** A form's values: they start at the catalog's defaults, and an order (and a figure's colours) follow the groups of the group column chosen. */
+function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, given?: SettingValues, parent?: ParentRun) {
   const columns = table?.columns ?? [];
+  const control = parent?.control ?? null;
   const groupsOf = (v: SettingValues) => (table ? tableContext(table, groupColumnOf(cmd, v, columns)).groups : []);
-  // the control first in a trend; extra fields and rejected values left out of the tests, as the run's own tests do
-  const starts = { ...orderStart(cmd, groupsOf(given ?? {}), control), ...(table ? rowFilterStart(cmd, table, given) : {}) };
+  // a figure of another group column starts again from its groups: the run's colours, else the command's own
+  const colorsOf = (v: SettingValues) => (cmd.id === "figure" ? { order: "", colors: "", ...runColorsStart(cmd, groupsOf(v), parent) } : {});
+  // the control first in a trend; a figure in the run's colours; extra fields and rejected values left out of the tests, as the run's own tests do
+  const starts = { ...orderStart(cmd, groupsOf(given ?? {}), control), ...runColorsStart(cmd, groupsOf(given ?? {}), parent), ...(table ? rowFilterStart(cmd, table, given) : {}) };
   const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>
     setValues((x) => {
       const next = table ? followMeasures(cmd, table, x, { ...x, [name]: v }) : { ...x, [name]: v };
-      return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next), control) } : next;
+      return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) } : next;
     });
   return { values, change, reset: (vt: Variant | null) => setValues(start(vt)) };
 }
@@ -90,7 +95,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const columns = table?.columns ?? [];
   const [variantId, setVariantId] = useState<string | null>(cmd.variants.find((v) => v.id === startVariant)?.id ?? cmd.variants[0]?.id ?? null);
   const variant = cmd.variants.find((v) => v.id === variantId) ?? null;
-  const { values, change, reset } = useCommandValues(cmd, table, variant, given, parent?.control ?? null);
+  const { values, change, reset } = useCommandValues(cmd, table, variant, given, parent);
   const parentPath = parent?.path ?? null;
   const [output, setOutput] = useState(() => defaultOutput(cmd.id, input, variantId, parentPath));
   const palette = usePalette().data ?? [];
