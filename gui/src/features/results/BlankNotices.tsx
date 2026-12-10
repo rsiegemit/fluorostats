@@ -1,7 +1,7 @@
 import type { Run } from "@/api/types";
 import { Notice } from "@/components";
 import { basename, dirname } from "@/lib/format";
-import { readRecord } from "@/lib/record";
+import { readRecord, type SizedBlank } from "@/lib/record";
 import x from "./extras.module.css";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
@@ -22,16 +22,34 @@ function FileList({ label, paths, why }: { label: string; paths: string[]; why: 
   );
 }
 
+/** Stacks of a depth run whose blank was imaged at another (Y, X) size: its per-slice level was subtracted all the same. */
+function SizedBlanks({ sized }: { sized: readonly SizedBlank[] }) {
+  const px = ([y, x]: readonly [number, number]) => `${y} × ${x}`;
+  return (
+    <Notice tone="info" title={`The blank was imaged at another size than ${plural(sized.length, "stack", "stacks")}`}>
+      <p>Only the blank&rsquo;s level in each slice is subtracted, so its size does not enter the result.</p>
+      <ul className={x.failures} aria-label="Stacks imaged at another size than their blank">
+        {sized.map((b) => (
+          <li key={`${b.group}/${b.stack}`}>
+            <span className={x.file}>{`${b.group}/${b.stack}`}</span>
+            <span>{`${px(b.stackYX)} pixels; blank ${px(b.blankYX)}`}</span>
+          </li>
+        ))}
+      </ul>
+    </Notice>
+  );
+}
+
 /**
  * What a run did with blanks, above every view (run_config.json): files a folder run left
  * out of its samples, chosen as blanks before the run; files named like blanks that were
- * measured as samples; and stacks of a depth run deeper than their blank, below whose last
- * slice that slice's level was subtracted.
+ * measured as samples; stacks of a depth run deeper than their blank, below whose last
+ * slice that slice's level was subtracted; and stacks imaged at another size than their blank.
  */
 export function BlankNotices({ run, className }: { run: Run; className?: string }) {
   const record = readRecord(run.config);
-  if (!record || (record.blanksLeftOut.length === 0 && record.blankNamedSamples.length === 0 && record.shortBlanks.length === 0)) return null;
-  const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short } = record;
+  const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short, sizedBlanks: sized } = record ?? { blanksLeftOut: [], blankNamedSamples: [], shortBlanks: [], sizedBlanks: [] };
+  if (left.length + kept.length + short.length + sized.length === 0) return null;
   return (
     <div className={className}>
       {left.length > 0 && (
@@ -59,6 +77,7 @@ export function BlankNotices({ run, className }: { run: Run; className?: string 
           </ul>
         </Notice>
       )}
+      {sized.length > 0 && <SizedBlanks sized={sized} />}
     </div>
   );
 }
