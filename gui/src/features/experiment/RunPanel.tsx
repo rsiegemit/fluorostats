@@ -195,6 +195,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
         {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
+        {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
         {(ex.channelNotes ?? []).map((line) => (
           <Notice key={line}>{line}</Notice>
         ))}

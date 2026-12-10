@@ -12,6 +12,7 @@ import { tuneHolds, useExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
 import { useChannelCheck } from "./useChannelCheck";
+import { useMemoryNote } from "./useMemoryNote";
 import { blankQuestion, runStacks } from "./blankQuestion";
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
@@ -48,13 +49,15 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   });
   const channels = meta.data?.channels ?? [];
   const channelNotes = useChannelCheck(draft, manifestKind, blanksUsed);
+  // a stack too large for this computer at these settings: Run says so, and how to fit it
+  const memoryNote = useMemoryNote(analysis, meta.data?.path ?? null, settings);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
   const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
   const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    analyses, fill, apply, meta, channelNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, apply, meta, channelNotes, memoryNote, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,
