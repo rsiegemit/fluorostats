@@ -3,6 +3,7 @@
 import type { Scalar, Table } from "@/api/types";
 import { sciText } from "@/lib/format";
 import { sigText } from "./board/words";
+import { controlSide } from "./summaryModel";
 
 export type ColumnType = "number" | "boolean" | "text";
 
@@ -12,6 +13,40 @@ export interface Column {
   type: ColumnType;
   /** Integers only (counts): shown without decimals. */
   integer: boolean;
+}
+
+/**
+ * A table of tests between two conditions read as the board reads them (`orientContrasts`):
+ * each pair treated against control, the control (else the condition earlier in `order`) second,
+ * so δ > 0 means the first-named condition tends higher. A row the file wrote the other way
+ * round has its "_a"/"_b" columns swapped and its δ negated; every U is the smaller of the
+ * pair's two, as the board gives it. Any other table is returned as it is, with no row swapped.
+ */
+export function orientTable(table: Table, order: readonly string[], control: string | null): { table: Table; swapped: number } {
+  const at = (name: string) => table.columns.indexOf(name);
+  const [ga, gb] = at("group_a") >= 0 ? [at("group_a"), at("group_b")] : [at("condition_a"), at("condition_b")];
+  if (ga < 0 || gb < 0) return { table, swapped: 0 };
+  const before = controlSide(order, control);
+  // every column with a partner: x_a beside x_b
+  const partner = table.columns.map((c, i) => {
+    const m = /^(.*)_(a|b)$/.exec(c);
+    return m ? at(`${m[1]}_${m[2] === "a" ? "b" : "a"}`) : i;
+  });
+  const [delta, u, na, nb] = [at("cliffs_delta"), at("U") >= 0 ? at("U") : at("u"), at("n_a"), at("n_b")];
+  // U as the board gives it: the smaller of the pair's two, the textbook value, which reads the same either way round
+  const smallU = (r: Scalar[], v: Scalar) => (typeof v === "number" && typeof r[na] === "number" && typeof r[nb] === "number" ? Math.min(v, r[na] * r[nb] - v) : v);
+  let swapped = 0;
+  const rows = table.rows.map((r) => {
+    const swap = before(String(r[ga] ?? ""), String(r[gb] ?? ""));
+    swapped += swap ? 1 : 0;
+    return r.map((v, i) => {
+      if (i === u) return smallU(r, v);
+      if (!swap) return v;
+      if (i === delta && typeof v === "number") return -v || 0;
+      return partner[i]! >= 0 ? (r[partner[i]!] ?? null) : v;
+    });
+  });
+  return { table: { ...table, rows }, swapped };
 }
 
 const isBoolText = (v: Scalar) => typeof v === "string" && /^(true|false)$/i.test(v);
@@ -34,7 +69,8 @@ export function formatCell(v: Scalar | undefined, column: Pick<Column, "type" | 
   if (v === null || v === undefined || v === "") return "—";
   if (typeof v === "number") {
     if (!Number.isFinite(v)) return "—";
-    if (column.integer) return v.toLocaleString("en-US", { maximumFractionDigits: 0 });
+    // grouped from 10,000 up, as `sigText` groups every other number ("7403" beside "45,818")
+    if (column.integer) return v.toLocaleString("en-US", { maximumFractionDigits: 0, useGrouping: Math.abs(v) >= 10000 });
     return formatNumber(v);
   }
   if (typeof v === "boolean") return v ? "Yes" : "No";

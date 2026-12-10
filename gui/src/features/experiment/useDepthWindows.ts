@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
+import type { Param } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { deepWindowNotes, stackDepthUm, windowsSet, withDepthWindows } from "@/lib/aucWindows";
 import { type Draft, stackName } from "./model";
@@ -17,6 +18,14 @@ export function withSignalLabel(settings: SettingValues, channels: readonly { in
   if (named || !("signal_label" in settings)) return settings;
   const name = channels?.find((c) => c.index === (typeof settings.channel === "number" ? settings.channel : 0))?.name.trim();
   return name && informativeNames([name]) ? { ...settings, signal_label: name } : settings;
+}
+
+/** `withSignalLabel` for a depth run (`depth`), the label's default from the analysis's settings (`params`); any other run's settings as they are. */
+export function useSignalLabel(depth: boolean, settings: SettingValues, channels: readonly { index: number; name: string }[] | undefined, overrides: SettingValues | undefined, params: readonly Param[]): SettingValues {
+  return useMemo(
+    () => (depth ? withSignalLabel(settings, channels, overrides, params.find((p) => p.name === "signal_label")?.default) : settings),
+    [depth, settings, channels, overrides, params],
+  );
 }
 
 /**

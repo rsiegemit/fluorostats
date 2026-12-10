@@ -42,6 +42,8 @@ Kind = Literal[
 Status = Literal["queued", "running", "succeeded", "failed", "cancelled", "interrupted"]
 FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
 MANIFEST_KINDS = ("depth", "viability", "domains")
+# folder analyses that can run on an experiment's conditions (their --conditions)
+GROUPED_KINDS = ("quant3d", "quant2d")
 KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
 _SIGKILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
 
@@ -103,6 +105,10 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
         args += [str(params[name]) for name in SECOND_INPUTS.get(kind, ())]
         return [*args, "--output", str(output_dir), *option_args(kind, params)]
     args = [kind, "--input", str(spec["input_dir"]), "--output", str(output_dir)]
+    if spec.get("groups"):  # an experiment's conditions, kept beside the job's log
+        conditions = job_dir / "conditions.json"
+        conditions.write_text(json.dumps({"groups": spec["groups"]}, indent=2), encoding="utf-8")
+        args += ["--conditions", str(conditions)]
     return args + option_args(kind, spec.get("params", {}))
 
 
@@ -201,9 +207,10 @@ def job_source(kind: Kind, spec: dict[str, Any]) -> str | None:
 def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
     """The stacks a run analyses: a manifest's, or the files a folder analysis reads
     (`cli.quant_inputs`); None for a command or a folder that cannot be read."""
-    if kind in MANIFEST_KINDS:
-        return sum(len(g.get("stacks", [])) for g in spec["manifest"].get("groups", []))
-    if kind in ("quant3d", "quant2d"):
+    if kind in MANIFEST_KINDS or spec.get("groups"):
+        groups = spec["manifest"].get("groups", []) if kind in MANIFEST_KINDS else spec["groups"]
+        return sum(len(g.get("stacks", [])) for g in groups)
+    if kind in GROUPED_KINDS:
         from ..cli import quant_inputs
 
         try:

@@ -46,6 +46,15 @@ export function defaultRunTitle(kind: string, title: string, folder: string | nu
   return folder ? `${datasetName(folder)} — ${gist}` : capital(gist);
 }
 
+/** `title`, or its first free "<title> 2", "<title> 3", … when a run in `taken` already has it, so two runs never share a name. */
+export function uniqueTitle(title: string, taken: readonly string[]): string {
+  const used = new Set(taken);
+  let n = 2;
+  let out = title;
+  while (used.has(out)) out = `${title} ${n++}`;
+  return out;
+}
+
 /** The default name runs had before 2026-12-09: "<analysis title>, 2026-12-08". */
 const LEGACY = /^(.*), \d{4}-\d{2}-\d{2}$/;
 

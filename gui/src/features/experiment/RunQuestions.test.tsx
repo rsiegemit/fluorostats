@@ -27,6 +27,7 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
     blocked: null,
     checking: false,
     manifestKind: "viability",
+    sheetKind: "viability",
     blanksUsed: false,
     counts: { conditions: 2, suggestions: 0 },
     summary: "",
@@ -42,6 +43,8 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
     oddChannels: [],
     channelNotes: [],
     out: { leaveOut: vi.fn() },
+    duplicates: [],
+    leaveOutPaths: vi.fn(),
     ...over,
   }) as unknown as Experiment;
 
@@ -90,7 +93,7 @@ describe("Run's question about a condition without a blank", () => {
 
   it("shows the condition first, and runs anyway on request", async () => {
     const onJump = vi.fn();
-    const ex = experiment({ draft, blanksUsed: true, manifestKind: "depth", kind: "depth" });
+    const ex = experiment({ draft, blanksUsed: true, manifestKind: "depth", sheetKind: "depth", kind: "depth" });
     render(<RunPanel ex={ex} onJump={onJump} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(screen.getByText(/12 h has no blank, while the other conditions have one/)).toBeInTheDocument();

@@ -4,7 +4,7 @@
 
 import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
 import { eachText, notTestedText, shortGroups, shortTests, whyUntested } from "./findings";
-import { above, deltaOf, deltaText, higherOf, isClear, runTest, qText, samplesText, statText, strongestFirst, valueText, type TestFamily } from "./words";
+import { above, deltaOf, deltaText, higherOf, isClear, runTest, qText, said, saidFirst, samplesText, statText, strongestFirst, valueText, type TestFamily } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
 
@@ -30,20 +30,20 @@ export function defaultPair(tests: readonly Contrast[], names: readonly string[]
 export function verdict(metric: Metric, fullA: StripGroup, fullB: StripGroup, fullTests: readonly Contrast[]): string {
   const [a, b] = shortGroups([fullA, fullB]) as [StripGroup, StripGroup];
   const tests = shortTests(fullTests);
-  if (a.mean === null || b.mean === null) return `${a.mean === null ? a.name : b.name} has no sample with a value.`;
+  if (a.mean === null || b.mean === null) return `${saidFirst(a.mean === null ? a.name : b.name)} has no sample with a value.`;
   const t = runTest(tests, a.name, b.name);
   const [hi, lo] = a.mean >= b.mean ? [a, b] : [b, a];
   // means equal as shown: neither is higher
   if (valueText(hi.mean, metric) === valueText(lo.mean, metric)) {
     const tail = t && t.q !== null ? ", and the samples overlap." : `. ${notTestedText(whyUntested([a, b], t))}`;
-    return `${a.name} and ${b.name} have the same mean (${valueText(a.mean, metric)})${tail}`;
+    return `${saidFirst(a.name)} and ${said(b.name)} have the same mean (${valueText(a.mean, metric)})${tail}`;
   }
   const every = above(hi, lo);
   const means = `(${valueText(hi.mean, metric)} against ${valueText(lo.mean, metric)})`;
-  if (t && isClear(t.q)) return every ? `Every ${hi.name} sample is above every ${lo.name} sample.` : `${hi.name} is higher than ${lo.name} ${means}.`;
-  if (!t || t.q === null) return `${hi.name} has the higher mean ${means}. ${notTestedText(whyUntested([a, b], t))}`;
-  if (every) return `Every ${hi.name} sample is above every ${lo.name} sample, but with ${eachText(hi, lo)} the difference isn't clear.`;
-  return `${hi.name} has the higher mean ${means}, but the samples overlap and the difference isn't clear.`;
+  if (t && isClear(t.q)) return every ? `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample.` : `${saidFirst(hi.name)} is higher than ${said(lo.name)} ${means}.`;
+  if (!t || t.q === null) return `${saidFirst(hi.name)} has the higher mean ${means}. ${notTestedText(whyUntested([a, b], t))}`;
+  if (every) return `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample, but with ${eachText(hi, lo)} the difference isn't clear.`;
+  return `${saidFirst(hi.name)} has the higher mean ${means}, but the samples overlap and the difference isn't clear.`;
 }
 
 /** Cliff's δ explained once, in place, read the way round the pair is chosen. */
@@ -56,7 +56,7 @@ function deltaLabel(t: Contrast): string {
 /** The three facts: the means, Cliff's δ and q (with p before correcting across the measure's `family`). */
 export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[], family: TestFamily): Fact[] {
   const t = runTest(tests, a.name, b.name);
-  const facts: Fact[] = [{ value: valueText(a.mean, metric), label: `mean in ${a.name}, against ${valueText(b.mean, metric)} in ${b.name}` }];
+  const facts: Fact[] = [{ value: valueText(a.mean, metric), label: `mean in ${said(a.name)}, against ${valueText(b.mean, metric)} in ${said(b.name)}` }];
   if (!t) return facts;
   facts.push({ value: deltaText(t.delta), label: deltaLabel(t) });
   const before = family.n > 1 ? `before correcting for the ${family.n} tests ${family.ofRun ? "in this run" : "corrected with it"}` : "from a single test";

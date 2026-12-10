@@ -62,6 +62,7 @@ export function useRunQuestions(ex: Experiment) {
   const answerBlanks = (choice: BlankAnswer) => {
     if (!blanks) return;
     setAnswer({ key: blanks.key, choice });
+    // a folder analysis (on a folder, or on the experiment's conditions) leaves them out as blanks (`--leave-out`) and runs
     if (!ex.manifestKind) return go(choice);
     if (choice === "samples") return next("blanks");
     // an experiment's stacks become their condition's blanks, or leave the run when the analysis takes none; Run then runs what is left

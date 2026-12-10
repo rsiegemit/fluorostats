@@ -8,7 +8,7 @@ import { SAVE_VERB } from "@/lib/download";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
-import { commandTarget, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
+import { commandTarget, nextSort, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
@@ -56,17 +56,26 @@ function DataTable({ file, tool, perSample, run }: { file: RunFile; tool: Analys
   const [chosenHidden, setHidden] = useState<Set<number> | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [charting, setCharting] = useState(false);
-  const columns = useMemo(() => (table.data ? typeColumns(table.data) : []), [table.data]);
-  const rows = useMemo(() => (table.data ? sortRows(table.data.rows, sort) : []), [table.data, sort]);
-  const hidden = useMemo(() => chosenHidden ?? emptyColumns(columns, table.data?.rows ?? []), [chosenHidden, columns, table.data]);
+  // tests between conditions read treated against control, as on the board; the file keeps its own order
+  const oriented = useMemo(() => (table.data ? orientTable(table.data, run?.order ?? [], run?.control ?? null) : null), [table.data, run?.order, run?.control]);
+  const data = oriented?.table;
+  const columns = useMemo(() => (data ? typeColumns(data) : []), [data]);
+  const rows = useMemo(() => (data ? sortRows(data.rows, sort) : []), [data, sort]);
+  const hidden = useMemo(() => chosenHidden ?? emptyColumns(columns, data?.rows ?? []), [chosenHidden, columns, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
 
   return (
     <div className={s.main}>
       <TableToolbar file={file} tool={tool} perSample={perSample} run={run} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
-      {charting && table.data && (
+      {oriented && oriented.swapped > 0 && (
+        <p className={s.orientNote}>
+          Each pair reads as on Summary: the control (or the earlier condition) second, so δ above 0 means the first condition tends higher. {file.name} lists{" "}
+          {oriented.swapped === 1 ? "one pair" : `${oriented.swapped} pairs`} the other way round, with the opposite sign.
+        </p>
+      )}
+      {charting && data && (
         <div className={s.chart} role="region" aria-label={`Chart of ${file.name}`}>
-          <TableChart table={table.data} tool={tool} conditions={run} />
+          <TableChart table={data} tool={tool} conditions={run} />
         </div>
       )}
       {table.isPending ? (

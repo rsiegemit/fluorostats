@@ -34,6 +34,12 @@ function build(a: Analysis, s: Settings, fields: readonly string[], rename: Read
 /** The preview request's settings besides the stack and its blank; unset ones are left to the server's defaults. */
 export const previewBody = (a: Analysis, s: Settings): Settings => build(a, s, a.preview_fields ?? [], PREVIEW_RENAMES);
 
+/** Whether a preview of `a` takes the setting `p` (at the top level or inside its group): one it does not take applies to the run only. */
+export const previewTakes = (a: Analysis, p: Pick<Analysis["params"][number], "name" | "group">): boolean => {
+  const fields = a.preview_fields ?? [];
+  return fields.includes(PREVIEW_RENAMES[p.name] ?? p.name) || (!!p.group && fields.includes(p.group));
+};
+
 /** The settings a batch manifest carries (manifest analyses; a folder analysis has no manifest fields). */
 export const manifestPart = (a: Analysis, s: Settings): Settings => build(a, s, a.manifest_fields, {});
 
