@@ -195,27 +195,28 @@ export function viewedJob(pathname: string, search: string): string | null {
   return new URLSearchParams(search).get("job");
 }
 
-/**
- * What to try after a run stopped, in plain words. An analysis is set up again in
- * Experiment; a table or stack command (a side run) in its own dialog, never Experiment.
- */
+/** The kinds of side run set up in a dialog on a table or stack (not in Experiment). */
+const SIDE_RUNS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"];
+
+/** What to try after a run stopped, in plain words: an analysis is set up again in Experiment, a side run where it was set up. */
 export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: string }): string {
-  const analysis = job.kind === undefined || isAnalysisKind(job.kind);
-  const again = analysis ? "from Experiment" : "from its dialog";
+  const side = SIDE_RUNS.includes(job.kind ?? "");
+  const again = side ? "Run it again from where you set it up." : "Run it again from Experiment.";
   if (job.status === "cancelled") {
-    return `You stopped this run. Outputs it had written may be incomplete; run it again ${again} to get the full results.`;
+    return `You stopped this run. Outputs it had written may be incomplete. ${again}`;
   }
-  if (job.status === "interrupted") return `FluoroStats was closed while this ran, so it stopped part-way. Run it again ${again}.`;
+  if (job.status === "interrupted") return `FluoroStats was closed while this ran, so it stopped part-way. ${again}`;
   const error = job.error ?? "";
-  if (/no (volume|image) files found/i.test(error)) {
+  if (!side && /no (volume|image) files found/i.test(error)) {
     return "Choose a folder that holds the stacks themselves (one subfolder per condition), and check that their file type is supported.";
   }
   if (/not found|no such file|does not exist/i.test(error)) {
-    return `A file the run needs was moved, renamed or is on a drive that is not connected. Check the paths ${analysis ? "in Experiment" : "in its dialog"} and run again.`;
+    return `A file the run needs was moved, renamed or is on a drive that is not connected. ${side ? "Check the files where you set it up" : "Check the paths in Experiment"} and run again.`;
   }
   if (/memory/i.test(error)) return "The computer ran out of memory. Close other programs, or run fewer stacks at a time.";
-  if (!analysis) return "The message above names the setting at fault. Change it in its dialog (from the table or stack it ran on) and run again.";
-  return "The last lines of the log below usually name the file or setting at fault. Fix it in Experiment and run again.";
+  return side
+    ? "The last lines of the log below usually name the column or setting at fault. Change it where you set it up and run again."
+    : "The last lines of the log below usually name the file or setting at fault. Fix it in Experiment and run again.";
 }
 
 /** A setting as a refusal can name it: its label, its option and its choices in words. */

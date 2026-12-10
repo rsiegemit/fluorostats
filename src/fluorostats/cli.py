@@ -296,7 +296,7 @@ def quant3d(
     ch_override = _parse_channel(channel)
 
     # Find volume files
-    files = cli_paths.find_files(input_path, iq_io.VOLUME_SUFFIXES, iq_io.DIRECTORY_FORMATS)
+    files, blanks = cli_paths.find_samples(input_path, condition_from, volumes=True)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
@@ -449,7 +449,7 @@ def quant2d(
 
     ch_override = _parse_channel(channel)
 
-    files = cli_paths.find_files(input_path, iq_io.IMAGE_SUFFIXES)
+    files, blanks = cli_paths.find_samples(input_path, condition_from, volumes=False)
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
@@ -526,9 +526,9 @@ def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title):
 
 def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
     """Write ``failures.csv`` (file, condition, error) when files of the ``n`` failed;
-    unless all failed, record the run and the absolute paths it read (last: the
-    record replaces the "incomplete" marker); name the earlier outputs it removed and
-    did not write again; then exit 1 naming the failed files."""
+    unless all failed, record the run, the absolute paths it read and the blanks it left
+    out (last: the record replaces the "incomplete" marker); name the earlier outputs
+    it removed and did not write again; then exit 1 naming the failed files."""
     if failures:
         pd.DataFrame(failures, columns=["file", "condition", "error"]).to_csv(
             output_path / QUANT_OUTPUTS["failures"], index=False
@@ -538,7 +538,9 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
             "files": [str(f.resolve()) for f in config["files"]],
             "output_dir": str(output_path.resolve()),
         }
-        report.write_run_config(output_path, config, {"files_read": read}, tool=tool)
+        left_out = [str(f.resolve()) for f in config["blanks"]]
+        nested = {"files_read": read, "blanks_left_out": left_out}
+        report.write_run_config(output_path, config, nested, tool=tool)
     for line in report.stale_notices(previous):
         click.echo(line)
     if failures:

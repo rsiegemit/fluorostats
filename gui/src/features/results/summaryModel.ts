@@ -96,6 +96,8 @@ export interface StripGroup {
   nAux: number;
   /** Samples whose value is missing (failed fit, no domains…). */
   missing: number;
+  /** Extra fields left out because they stop short of the depth window (window_complete = 0). */
+  short?: number;
 }
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
@@ -134,6 +136,11 @@ export function stripGroups(
   const ri = col(table, "role");
   if (gi < 0 || mi < 0) return [];
   const valueOf = validValue(table, metric, mi);
+  // a depth window's AUC of an extra field that stops short of the window covers less depth than the others: not drawn
+  const window = columnMetric(metric).window;
+  const ci = window === null ? -1 : col(table, `window_complete_${window}`);
+  const isAux = (r: Scalar[]) => ri >= 0 && r[ri] === "aux";
+  const isShort = (r: Scalar[]) => ci >= 0 && isAux(r) && asFinite(r[ci]) === 0;
   const names = groupOrder(
     table.rows.map((r) => String(r[gi] ?? "")),
     order,
@@ -141,13 +148,14 @@ export function stripGroups(
   const colours = conditionSeries(names, control, order);
   return names.map((name, i) => {
     const series = colours[i]!;
-    const rows = table.rows.filter((r) => String(r[gi] ?? "") === name);
+    const all = table.rows.filter((r) => String(r[gi] ?? "") === name);
+    const rows = all.filter((r) => !isShort(r));
     const points: StripPoint[] = [];
     let missing = 0;
     for (const r of rows) {
       const value = valueOf(r);
       if (value === null) missing += 1;
-      else points.push({ label: String(li >= 0 ? (r[li] ?? "") : ""), value, aux: ri >= 0 && r[ri] === "aux" });
+      else points.push({ label: String(li >= 0 ? (r[li] ?? "") : ""), value, aux: isAux(r) });
     }
     const primary = points.filter((p) => !p.aux);
     return {
@@ -156,9 +164,10 @@ export function stripGroups(
       points,
       mean: primary.length ? primary.reduce((a, p) => a + p.value, 0) / primary.length : null,
       n: primary.length,
-      nPrimary: rows.filter((r) => !(ri >= 0 && r[ri] === "aux")).length,
+      nPrimary: rows.filter((r) => !isAux(r)).length,
       nAux: points.length - primary.length,
       missing,
+      short: all.length - rows.length,
     };
   });
 }
@@ -320,11 +329,17 @@ export interface Failure {
   error: string;
 }
 
+/** A failure's reason in words: without the Python error type, and without the file's name, which its row shows. */
+function reasonOf(error: string, file: string): string {
+  const words = error.replace(/^\w*(Error|Exception): /, "");
+  return file && words.startsWith(`${file}: `) ? words.slice(file.length + 2) : words;
+}
+
 /** failures.csv: the files a run could not measure, and why. */
 export function parseFailures(table: Table): Failure[] {
   const [fi, ci, ei] = ["file", "condition", "error"].map((n) => col(table, n));
   const at = (r: Scalar[], i: number) => (i < 0 || r[i] === null || r[i] === undefined ? "" : String(r[i]));
-  return table.rows.map((r) => ({ file: at(r, fi!), condition: at(r, ci!), error: at(r, ei!) }));
+  return table.rows.map((r) => ({ file: at(r, fi!), condition: at(r, ci!), error: reasonOf(at(r, ei!), at(r, fi!)) }));
 }
 
 /** Where |δ| turns small, medium and large (Romano et al. 2006). */

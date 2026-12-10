@@ -33,7 +33,7 @@
 .grid {
   --mat-aspect: 4 / 3;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-w)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--contact-w)), 1fr));
   align-items: start;
   gap: var(--space-5) var(--space-4);
   margin: 0;
@@ -42,33 +42,32 @@
 }
 .grid[data-shape="strip"] {
   --mat-aspect: 7 / 2;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(1.5 * var(--card-w))), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(1.5 * var(--contact-w))), 1fr));
 }
 .card {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
 }
-/* The mat: a quiet raised ground the print sits on with an even margin, like a print on a
-   light table. The print is the file as written, on its own white paper with a hairline
-   shadow; nothing is dimmed or recoloured. */
+/* The mat: a mid-tone ground the print sits on with an even margin, as on a photo app's
+   contact sheet, so white paper does not glare from the dark surface. The print is the
+   file as written, with a thin paper edge, held a little under full white; hovered, and
+   in the lightbox, it shows at full brightness. Nothing is recoloured. */
 .thumb {
   display: grid;
+  /* one definite cell, so the print's max-width and max-height hold it whole inside the mat */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: 100%;
   aspect-ratio: var(--mat-aspect);
   padding: var(--space-3);
   overflow: hidden;
-  border: 1px solid var(--line-soft);
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--raise);
+  background: var(--mat);
   color: var(--ink-2);
   text-decoration: none;
   cursor: zoom-in;
-  transition: border-color var(--dur-fast) var(--ease-out);
-}
-.thumb:hover {
-  border-color: var(--line);
 }
 .thumb:focus-visible {
   box-shadow: var(--focus-ring);
@@ -80,8 +79,16 @@
   max-height: 100%;
   border-radius: var(--radius-hair);
   background: var(--fig-paper);
-  box-shadow: var(--e2);
+  box-shadow:
+    0 0 0 1px var(--print-edge),
+    var(--e1);
   object-fit: contain;
+  filter: var(--print-dim);
+  transition: filter var(--dur-fast) var(--ease-out);
+}
+.thumb:hover img,
+.thumb:focus-visible img {
+  filter: none;
 }
 .broken {
   display: grid;

@@ -17,6 +17,8 @@
   --press: #34302b; /* pressed control, slider and switch track, key caps */
   --tooltip: #22201d; /* tooltips and floating bars */
   --scrim: rgb(8 7 6 / 0.58); /* behind a sheet */
+  --scrim-drawer: rgb(8 7 6 / 0.8); /* beside the library drawer: the page behind it dims whole, no half line reads through */
+  --scrim-blur: blur(6px); /* and blurs, so cut words do not read */
   --knob: #f3efe7; /* a slider's knob */
   --knob-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
   --on-image: #ffffff; /* scale bars and labels drawn over the image */
@@ -27,6 +29,9 @@
   --image-edge: rgb(0 0 0 / 0.4); /* the dark hairline that keeps a swatch or a knob apart from any colour */
   --tile-scrim: rgb(20 19 17 / 0.6); /* --chrome at alpha: a quiet plate on a thumbnail */
   --tile-scrim-strong: rgb(20 19 17 / 0.86); /* the same plate, hovered or holding text */
+  --mat: #3a3732; /* the contact sheet's mat under a figure's print: a mid tone, so white paper does not glare */
+  --print-edge: #d8d2c7; /* a print's thin paper edge on the mat */
+  --print-dim: brightness(0.82); /* a print on the contact sheet, held under full white; hovered, and in the lightbox, it shows as written */
 
   /* Rules */
   --line: #35312c; /* a rule that must be seen: popover border, focused-panel ring */
@@ -195,6 +200,7 @@
   --popover-w: 320px; /* the widest a popover, a tooltip or the library sheet gets */
   --hit-min: 24px; /* the smallest pointer target (WCAG 2.5.8) */
   --card-w: 320px; /* the narrowest a card in a grid of cards gets */
+  --contact-w: 232px; /* the narrowest a print on a contact sheet gets (a QC strip: half as much again) */
   --menu-w: 280px; /* a menu or picker list hanging from a button */
   --key-w: 88px; /* the key column of a key / value table */
   --log-max-h: 320px; /* a run's log, open, before it scrolls */

@@ -18,7 +18,8 @@ export function Volume3D({ adaptive = true }: { adaptive?: boolean }) {
 
   const nChannels = meta.data?.shape[0] ?? 0;
   // until the viewer has set display settings for this stack, show every channel plainly
-  const channels = useMemo(() => (stored.length === nChannels ? stored : defaultChannels(nChannels)), [stored, nChannels]);
+  const names = meta.data?.channels;
+  const channels = useMemo(() => (stored.length === nChannels ? stored : defaultChannels(nChannels, names?.map((c) => c.name))), [stored, nChannels, names]);
   const visibleKey = channels.map((c) => (c.visible ? 1 : 0)).join("");
   // a stable list that changes only when visibility does (contrast edits must not refetch)
   const drawn = useMemo(() => drawnChannels([...visibleKey].map((v) => ({ visible: v === "1" }))), [visibleKey]);

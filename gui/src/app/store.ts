@@ -106,6 +106,10 @@ interface AppState {
   overlay: Overlay | null;
   setOverlay: (o: Overlay | null) => void;
 
+  /** A depth preview's signal per z slice (top first), drawn in the depth column; null without one. */
+  signal: number[] | null;
+  setSignal: (s: number[] | null) => void;
+
   cursor: Cursor | null;
   setCursor: (c: Cursor | null) => void;
 
@@ -119,21 +123,31 @@ interface AppState {
 
 const DEFAULT_COLORS: ChannelColor[] = ["green", "cyan", "yellow", "blue", "red"];
 
-export function defaultChannels(n: number): ChannelDisplay[] {
-  return Array.from({ length: n }, (_, i) => ({
-    visible: true,
-    color: n === 1 ? "gray" : (DEFAULT_COLORS[i % DEFAULT_COLORS.length] ?? "gray"),
-    min: 0,
-    max: 255,
-    gamma: 1,
-  }));
+/** The colour a dye is usually shown in, by the name the file gives its channel. */
+const DYE_COLORS: [RegExp, ChannelColor][] = [
+  [/dapi|hoechst/i, "blue"],
+  [/gfp|fitc|488|calcein|alexa ?fluor ?488|af ?488/i, "green"],
+  [/rfp|mcherry|tritc|cy3|568|594|propidium|\bpi\b|texas red|tdtomato/i, "red"],
+];
+
+/** Display settings for a stack's `n` channels: a dye the file names in its colour (DAPI blue, GFP
+    green…), every other channel the colour of its place, no two channels sharing one; one channel grey. */
+export function defaultChannels(n: number, names: readonly string[] = []): ChannelDisplay[] {
+  const dye = names.map((name) => DYE_COLORS.find(([re]) => re.test(name))?.[1] ?? null);
+  const colors: ChannelColor[] = [];
+  for (let i = 0; i < n; i++) {
+    const own = dye[i];
+    const free = DEFAULT_COLORS.filter((c) => !colors.includes(c) && !dye.slice(i + 1).includes(c));
+    colors.push(own && !colors.includes(own) ? own : (free[0] ?? DEFAULT_COLORS[i % DEFAULT_COLORS.length] ?? "gray"));
+  }
+  return colors.map((color) => ({ visible: true, color: n === 1 ? "gray" : color, min: 0, max: 255, gamma: 1 }));
 }
 
 export const useApp = create<AppState>((set) => ({
   stackPath: null,
   folderPath: null,
   setFolderPath: (folderPath) => set({ folderPath }),
-  openStack: (path) => set({ stackPath: path, overlay: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 }, camera3d: null, compare: [] }),
+  openStack: (path) => set({ stackPath: path, overlay: null, signal: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 }, camera3d: null, compare: [] }),
   compare: [],
   setCompare: (compare) => set({ compare }),
 
@@ -151,6 +165,8 @@ export const useApp = create<AppState>((set) => ({
 
   overlay: null,
   setOverlay: (overlay) => set({ overlay }),
+  signal: null,
+  setSignal: (signal) => set({ signal }),
 
   cursor: null,
   setCursor: (cursor) => set({ cursor }),

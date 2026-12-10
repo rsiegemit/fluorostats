@@ -61,7 +61,7 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
  * the command's PDF matches the screen. A name holding a comma cannot be listed; the
  * command then colours it itself.
  */
-export function figureCommandColors(groups: readonly StripGroup[], paper: readonly string[] = figureSeriesHex()): { order: string; colors: string } {
+export function figureCommandColors(groups: readonly Pick<StripGroup, "name" | "series" | "color">[], paper: readonly string[] = figureSeriesHex()): { order: string; colors: string } {
   const listable = groups.filter((g) => !g.name.includes(","));
   return {
     order: listable.map((g) => g.name).join(", "),

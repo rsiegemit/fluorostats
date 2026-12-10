@@ -3,6 +3,7 @@ import type { Run } from "@/api/types";
 import { Button, Dialog, Notice } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { dirname } from "@/lib/format";
+import { parentRunOf } from "./board/runFacts";
 import s from "./RunView.module.css";
 
 /** The runs whose objects can be scored against a ground truth: 2D and 3D runs, which can save them as label images. */
@@ -45,7 +46,7 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
           </Button>
         </p>
       )}
-      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true }} run={{ path, control: null }} browseFrom={read ? dirname(read) : undefined} onClose={close} />}
+      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true }} run={parentRunOf(run)} browseFrom={read ? dirname(read) : undefined} onClose={close} />}
       {open && !saved && (
         <Dialog
           title="Score against ground truth"

@@ -6,6 +6,7 @@ import { scaleLinear } from "d3-scale";
 import type { Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
 import { conditionSeries } from "@/lib/color";
+import { extent } from "./chartModel";
 import { dashFor, groupOrder, meanSem, type ProfileSeries } from "./summaryModel";
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
@@ -85,9 +86,9 @@ export function sizeGroups(
  * for measures that can be negative); the threshold widens the range to show its line.
  */
 export function binEdges(groups: readonly SizeGroup[], threshold: number | null, target = 16, from: number | null = 0): number[] {
-  const all = groups.flatMap((g) => g.values);
-  const start = from ?? Math.min(...all);
-  const hi = Math.max(threshold ?? start, ...all);
+  const [lo, top] = extent(groups.flatMap((g) => g.values));
+  const start = from ?? lo;
+  const hi = Math.max(threshold ?? start, top);
   if (!(hi > start)) return [];
   const t = scaleLinear().domain([start, hi]).ticks(target);
   const step = t.length > 1 ? t[1]! - t[0]! : hi - start;

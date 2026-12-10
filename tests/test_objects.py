@@ -548,3 +548,27 @@ def test_radial_distribution_points_at_the_centre_fill_the_inner_shell():
 def test_radial_distribution_rejects_a_non_positive_r_max():
     with pytest.raises(ValueError, match="r_max"):
         objects.radial_distribution(np.array([[1.0, 2.0]]), (0, 0), r_max=0.0)
+
+
+def test_watershed_split_hides_numpy_shape_deprecation_from_reconstruction(monkeypatch):
+    """scikit-image's reconstruction sets an array's .shape, which NumPy 2.5 deprecates:
+    not ours to show, and the split is unchanged."""
+    import warnings
+
+    want, n_want = objects.watershed_split(_touching_discs())
+    real = objects.reconstruction
+
+    def warns(*a, **kw):
+        warnings.warn(
+            "Setting the shape on a NumPy array has been deprecated in NumPy 2.5.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return real(*a, **kw)
+
+    monkeypatch.setattr(objects, "reconstruction", warns)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        got, n = objects.watershed_split(_touching_discs())
+    assert n == n_want
+    np.testing.assert_array_equal(got, want)

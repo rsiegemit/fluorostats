@@ -9,6 +9,8 @@ const viewer = (page: Page) => page.getByRole("region", { name: "Viewer" });
 const depthSlider = (page: Page) => viewer(page).getByRole("slider", { name: "Depth", exact: true });
 const rail = (page: Page, folder: string) => page.getByRole("navigation", { name: "Stacks" }).getByRole("list", { name: `Stacks in ${folder}` });
 const title = (page: Page) => viewer(page).getByRole("heading", { level: 1 });
+/** The inspector's word that the open stack's preview is in (the view then settles on its plane with the most found). */
+const settled = (page: Page) => page.getByRole("complementary", { name: "Inspector" }).getByText("Up to date", { exact: true });
 /** The display settings, in their popover above the image. */
 async function openDisplay(page: Page) {
   await viewer(page).getByRole("toolbar", { name: "View" }).getByRole("button", { name: "Display" }).click();
@@ -40,12 +42,14 @@ test("opening b1.tif names it over the image, places it in its folder and gives 
   await expect(viewer(page).locator("canvas").first()).toBeVisible();
   await expect(title(page)).toHaveText("b1");
   await expect(viewer(page).getByText("B · 1 of 2", { exact: true })).toBeVisible();
-  // 96 × 96 px, 24 planes, 2.5 µm in x and y, 4.8 µm between planes; opens at the middle plane.
+  // 96 × 96 px, 24 planes, 2.5 µm in x and y, 4.8 µm between planes; once its preview is in,
+  // it shows the first plane with the most structures found (slice 7), not the middle one.
   await expect(viewer(page).getByText("96 × 96 × 24 px, 2.5 µm per pixel, 4.8 µm between slices", { exact: true })).toBeVisible();
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "12");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "57.6 µm, slice 13 of 24");
+  await expect(settled(page)).toBeVisible({ timeout: 30_000 });
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "6");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "28.8 µm, slice 7 of 24");
   // The depth is shown once, in the column beside the image; there is no status bar.
-  await expect(viewer(page).getByText("57.6 µm", { exact: true })).toHaveCount(1);
+  await expect(viewer(page).getByText("28.8 µm", { exact: true })).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
   // The rail lists the folder's stacks with this one current.
   await expect(rail(page, "B").getByRole("button", { name: "b1" })).toHaveAttribute("aria-current", "true");
@@ -53,16 +57,18 @@ test("opening b1.tif names it over the image, places it in its folder and gives 
 
 test("↑ and ↓ step one plane and a click on the depth column jumps to a depth", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "12");
+  // the preview in, the view has settled on the plane with the most found
+  await expect(settled(page)).toBeVisible({ timeout: 30_000 });
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "6");
 
   // Keys act once the viewer has the focus (a click on the image gives it).
   const image = (await viewer(page).locator("canvas").first().boundingBox())!;
   await page.mouse.click(image.x + image.width / 2, image.y + image.height / 2);
   await page.keyboard.press("ArrowDown");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "62.4 µm, slice 14 of 24");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "33.6 µm, slice 8 of 24");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "11");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "5");
 
   // A click at the top of the column is the first plane, at the bottom the last.
   const box = (await depthSlider(page).boundingBox())!;

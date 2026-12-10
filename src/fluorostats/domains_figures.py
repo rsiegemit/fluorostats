@@ -16,7 +16,7 @@ import numpy as np
 from skimage.segmentation import find_boundaries
 
 from .domains import DomainSegmentation
-from .pubfig import save_figure
+from .pubfig import save_figure, tight_layout
 from .qc import FOUND_COLOR
 from .render3d import render_isosurface
 from .report import safe_name
@@ -54,7 +54,7 @@ def _qc_figure(label: str, volume: np.ndarray, seg: DomainSegmentation, path: Pa
     xz.set_title("XZ section (depth ↓)", fontsize=9)
     xz.axis("off")
     fig.suptitle(f"{label}: domains (magenta), tracer-depleted (cyan)", fontsize=10)
-    fig.tight_layout()
+    tight_layout(fig)
     save_figure(fig, {path: 110})
 
 

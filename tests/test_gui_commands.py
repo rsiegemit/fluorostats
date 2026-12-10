@@ -140,6 +140,8 @@ def test_figure_kinds_name_the_columns_they_cannot_draw_without():
     assert kinds["lollipop"].required == ["label", "value"]  # its interval is optional
     assert kinds["forest"].required == ["label", "value", "low", "high"]
     assert kinds["heatmap"].required == ["rows", "value"]
+    # a figure of groups cannot be drawn without a measure (the command says "--metric is required")
+    assert all("metric" in kinds[k].required for k in ("strip", "box", "modality"))
     assert all(set(v.required) <= set(v.takes) for v in figure.variants)
     # an empty Labels falls back on the kind's own column, then on metric (pairwise.csv)
     assert figure.column_defaults["label"] == ["metric"]

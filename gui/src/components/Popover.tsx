@@ -20,10 +20,10 @@ interface PopoverProps {
   className?: string;
 }
 
-/** A floating panel under its anchor (right edges aligned): takes focus, closes on Escape or a press outside. */
+/** A floating panel under its anchor (right edges aligned; above it, or shifted, to stay in the window): takes focus, closes on Escape or a press outside. */
 export function Popover({ anchor, onClose, label, role = "dialog", children, className }: PopoverProps) {
   const panel = useRef<HTMLDivElement>(null);
-  const pos = usePopoverPosition(anchor);
+  const pos = usePopoverPosition(anchor, panel);
   usePopoverDismissal(panel, anchor, onClose);
   return createPortal(
     <div

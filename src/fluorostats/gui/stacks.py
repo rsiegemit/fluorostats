@@ -10,10 +10,12 @@ applies contrast, gamma and colour maps to those bytes without asking again.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import threading
 import warnings
 from collections import OrderedDict
+from collections.abc import Iterable
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,13 +47,25 @@ class Stack:
 
     def channel8(self, c: int) -> np.ndarray:
         """Channel ``c`` as uint8 over its display range (computed once, cached;
-        concurrent requests for it wait for the one computing it)."""
+        concurrent requests for it wait for the one computing it). Mapped one z-slice at
+        a time, so a full-resolution stack never needs a float copy of a whole channel."""
         with self._lock:
             if c not in self._bytes:
-                lo, hi = self.display[c]
-                scaled = (self.data[c].astype(np.float32) - lo) * (255.0 / max(hi - lo, 1e-12))
-                self._bytes[c] = np.clip(scaled, 0, 255).astype(np.uint8)
+                out = np.empty(self.data.shape[1:], np.uint8)
+                for z in range(self.data.shape[1]):
+                    out[z] = self.slice8(c, z)
+                self._bytes[c] = out
             return self._bytes[c]
+
+    def slice8(self, c: int, z: int) -> np.ndarray:
+        """One z-slice of `channel8`, from its copy when made, else mapped on its own: the
+        first plane of a large stack is shown without waiting for the whole channel."""
+        made = self._bytes.get(c)
+        if made is not None:
+            return made[z]
+        lo, hi = self.display[c]
+        scaled = (self.data[c, z].astype(np.float32) - lo) * (255.0 / max(hi - lo, 1e-12))
+        return np.clip(scaled, 0, 255).astype(np.uint8)
 
     @property
     def nbytes(self) -> int:
@@ -63,6 +77,23 @@ def _display_range(channel: np.ndarray) -> tuple[float, float]:
     sample = channel.ravel()[:: max(1, channel.size // 2_000_000)].astype(np.float32)
     lo, hi = np.percentile(sample, [0.1, 99.9])
     return float(lo), float(hi if hi > lo else lo + 1)
+
+
+_LOG = logging.getLogger(__name__)
+# A library's notices to developers: logged, never shown as a note on the analysis.
+DEVELOPER_WARNINGS = (DeprecationWarning, PendingDeprecationWarning, FutureWarning)
+
+
+def user_notes(caught: Iterable[warnings.WarningMessage]) -> list[str]:
+    """The distinct messages of ``caught`` for the interface to show, in order; the
+    developer warnings among them go to the engine's log only."""
+    notes = []
+    for w in caught:
+        if issubclass(w.category, DEVELOPER_WARNINGS):
+            _LOG.warning("%s: %s (%s:%s)", w.category.__name__, w.message, w.filename, w.lineno)
+        else:
+            notes.append(str(w.message))
+    return list(dict.fromkeys(notes))
 
 
 def load_stack(path: Path) -> Stack:
@@ -77,7 +108,7 @@ def load_stack(path: Path) -> Stack:
             data = img[:, None]
             vs = meta.get("voxel_size_um", (1.0, 1.0))
             meta = {**meta, "voxel_size_um": (1.0, *tuple(vs)[-2:])}
-    notes = list(dict.fromkeys(str(w.message) for w in caught))
+    notes = user_notes(caught)
     return Stack(path, data, meta, [_display_range(data[c]) for c in range(data.shape[0])], notes)
 
 
@@ -219,7 +250,11 @@ def get_meta(request: Request, path: str) -> StackMeta:
 @router.get("/plane")
 def get_plane(request: Request, path: str, channel: int = 0, axis: Axis = "z", index: int = 0):
     st = request_stack(request, path)
-    return png(take_plane(st.channel8(_channel(st, channel)), axis, index))
+    c = _channel(st, channel)
+    if axis == "z":  # one slice: no need to map the whole channel first
+        take_plane(st.data[c], axis, index)  # HTTP 400 when out of range
+        return png(st.slice8(c, index))
+    return png(take_plane(st.channel8(c), axis, index))
 
 
 @router.get("/mip")
@@ -283,7 +318,10 @@ class Histogram(BaseModel):
 def get_histogram(request: Request, path: str, channel: int = 0) -> Histogram:
     st = request_stack(request, path)
     c = _channel(st, channel)
-    counts = np.bincount(st.channel8(c).ravel(), minlength=256)
+    # slice by slice: bincount widens its input to 8-byte integers, 8x a whole channel
+    counts = np.zeros(256, np.int64)
+    for plane in st.channel8(c):
+        counts += np.bincount(plane.ravel(), minlength=256)
     return Histogram(
         counts=counts.tolist(), display_min=st.display[c][0], display_max=st.display[c][1]
     )

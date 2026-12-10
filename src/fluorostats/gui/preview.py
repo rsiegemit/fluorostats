@@ -38,7 +38,7 @@ from ..manifest import depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
 from .catalog import GUI_AUC_WINDOWS, click_defaults
 from .security import confine
-from .stacks import Axis, png, request_stack, take_plane
+from .stacks import Axis, png, request_stack, take_plane, user_notes
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 
@@ -52,9 +52,16 @@ class Result:
     scale: int
 
 
+PREVIEW_BUDGET = 2**30  # bytes of found arrays kept; a full-resolution stack's mask is ~0.4 GB
+
+
 class PreviewStore:
-    def __init__(self, size: int = 4):
+    """The latest ``size`` previews, as many as fit in ``max_bytes`` (the newest is kept
+    even when larger), for their overlays and meshes."""
+
+    def __init__(self, size: int = 4, max_bytes: int = PREVIEW_BUDGET):
         self.size = size
+        self.max_bytes = max_bytes
         self._items: OrderedDict[str, Result] = OrderedDict()
         self._lock = threading.Lock()
 
@@ -62,8 +69,9 @@ class PreviewStore:
         key = uuid.uuid4().hex[:12]
         with self._lock:
             self._items[key] = result
-            while len(self._items) > self.size:
-                self._items.popitem(last=False)
+            total = sum(r.found.nbytes for r in self._items.values())
+            while len(self._items) > 1 and (len(self._items) > self.size or total > self.max_bytes):
+                total -= self._items.popitem(last=False)[1].found.nbytes
         return key
 
     def get(self, key: str) -> Result:
@@ -140,7 +148,7 @@ def _run(fn, *args, notes: list[str] | None = None, **kw):
     except READ_ERRORS as e:
         raise HTTPException(422, str(e)) from e
     if notes is not None:
-        notes.extend(dict.fromkeys(str(w.message) for w in caught))
+        notes.extend(user_notes(caught))
     return out
 
 

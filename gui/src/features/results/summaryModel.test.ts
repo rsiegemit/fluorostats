@@ -128,6 +128,26 @@ describe("stripGroups", () => {
     expect(stripGroups(old, summarySpec("depth", TEST_CATALOG)!, "lambda_um")[0]).toMatchObject({ n: 2 });
   });
 
+  it("draws an extra field only in the depth windows it reaches, and counts the ones it does not", () => {
+    // short extra fields (139 µm deep) beside deep stacks: their 0–200 µm AUC covers only 139 µm
+    const auc: Table = {
+      columns: ["group", "stack", "role", "auc_normalized_0_100um", "auc_normalized_0_200um", "window_complete_0_100um", "window_complete_0_200um"],
+      rows: [
+        ["Gel", "deep 1", "primary", 100, 204, 1, 1],
+        ["Gel", "deep 2", "primary", 98, 203, 1, 1],
+        ["Gel", "short 1", "aux", 99, 138, 1, 0],
+        ["Gel", "short 2", "aux", 97, 140, 1, 0],
+      ],
+      truncated: false,
+    };
+    const depth = summarySpec("depth", TEST_CATALOG)!;
+    const [reached] = stripGroups(auc, depth, "auc_normalized_0_100um");
+    expect(reached).toMatchObject({ n: 2, nAux: 2, short: 0 });
+    const [cut] = stripGroups(auc, depth, "auc_normalized_0_200um");
+    expect(cut).toMatchObject({ n: 2, nAux: 0, short: 2, mean: 203.5 });
+    expect(cut!.points.map((p) => p.label)).toEqual(["deep 1", "deep 2"]);
+  });
+
   it("returns nothing for a missing column", () => {
     expect(stripGroups(perStack, spec, "nope")).toEqual([]);
   });
@@ -266,11 +286,17 @@ describe("failures", () => {
   it("lists each file not measured with its condition and reason", () => {
     const table: Table = {
       columns: ["file", "condition", "error"],
-      rows: [["broken.tif", "Treated", "TiffFileError: not a TIFF file"], ["x.tif", null, null]],
+      rows: [
+        ["broken.tif", "Treated", "TiffFileError: not a TIFF file"],
+        ["cut.tif", "A", "ValueError: cut.tif: the file is truncated or damaged"],
+        ["x.tif", null, null],
+      ],
       truncated: false,
     };
+    // the reason in words: no Python error type, no repeat of the file's name
     expect(parseFailures(table)).toEqual([
-      { file: "broken.tif", condition: "Treated", error: "TiffFileError: not a TIFF file" },
+      { file: "broken.tif", condition: "Treated", error: "not a TIFF file" },
+      { file: "cut.tif", condition: "A", error: "the file is truncated or damaged" },
       { file: "x.tif", condition: "", error: "" },
     ]);
   });

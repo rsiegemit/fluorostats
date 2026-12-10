@@ -60,6 +60,8 @@ describe("settingText and changedSettings", () => {
     expect(settingText(undefined, null)).toBe("none");
     expect(settingText(undefined, [1, 2])).toBe("1, 2");
     expect(settingText(undefined, "otsu")).toBe("otsu");
+    // AUC depth windows stay ranges, never a flat list of numbers
+    expect(settingText(undefined, [[0, 100], [0, 200], "full"])).toBe("0–100 µm, 0–200 µm, full depth");
   });
   it("ignores the stack path", () => {
     expect(changedSettings({ kind: "domains", body: { path: "/a", channel: 0 } }, { kind: "domains", body: { path: "/b", channel: 1 } })).toEqual([
