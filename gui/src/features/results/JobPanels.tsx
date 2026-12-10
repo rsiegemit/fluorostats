@@ -4,11 +4,12 @@ import { ArrowDown } from "lucide-react";
 import { ICON } from "@/components/icon";
 import clsx from "clsx";
 import type { Job } from "@/api/types";
-import { Button, Notice, ProgressLine } from "@/components";
+import { Button, Disclosure, Notice, ProgressLine } from "@/components";
 import { useCommandCatalog } from "@/api/hooks";
-import { durationText, errorInWords, failureAdvice, isActive, progress, progressText, remainingText } from "@/features/jobs/jobModel";
+import { durationText, errorInWords, failureAdvice, isActive, progress, progressText, remainingText, stoppedSummary } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
 import { useJobStream } from "@/features/jobs/useJobStream";
+import { readableLog } from "@/features/experiment/runProgress";
 import { isAnalysisId } from "@/lib/analyses";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import s from "./JobPanels.module.css";
@@ -35,16 +36,18 @@ export function LivePanel({ job }: { job: Job }) {
             : "You can keep working elsewhere: the top bar shows how long is left, and you will be told when it ends."}
         </p>
       </div>
-      <LogView text={stream.log} live={!stream.ended} />
+      <LogView text={readableLog(stream.log)} live={!stream.ended} />
     </div>
   );
 }
 
-/** A failed, cancelled or interrupted job: what happened, what to try, and the log's end. */
+/** A failed, stopped or interrupted job: what happened, what to try, and its log (folded away unless it failed:
+    a stopped run's log says nothing the summary does not). */
 export function StoppedPanel({ job }: { job: Job }) {
   const stream = useJobStream(job.id, false);
   const navigate = useNavigate();
   const failed = job.status === "failed";
+  const stopped = job.status === "cancelled";
   // a table or stack command's refusal names its settings by their labels, not their options
   const params = useCommandCatalog().data?.find((c) => c.id === job.kind)?.params ?? [];
   return (
@@ -52,9 +55,10 @@ export function StoppedPanel({ job }: { job: Job }) {
       <div className={s.stopped}>
         <Notice
           tone={failed ? "error" : job.status === "interrupted" ? "warn" : "info"}
-          title={failed ? "The run failed" : job.status === "cancelled" ? "The run was cancelled" : "The run was interrupted"}
+          title={failed ? "The run failed" : stopped ? "The run was stopped" : "The run was interrupted"}
         >
           {failed && job.error && <span className={s.error}>{errorInWords(job.error, params)}</span>}
+          {stopped && <span className={s.error}>{stoppedSummary(job)}</span>}
           <span className={s.advice}>{failureAdvice(job)}</span>
         </Notice>
         <div className={s.actions}>
@@ -72,12 +76,17 @@ export function StoppedPanel({ job }: { job: Job }) {
           )}
         </div>
       </div>
-      {stream.log && (
-        <>
-          <h2 className={s.logTitle}>Log</h2>
-          <LogView text={stream.log} live={false} />
-        </>
-      )}
+      {stream.log &&
+        (failed ? (
+          <>
+            <h2 className={s.logTitle}>Log</h2>
+            <LogView text={readableLog(stream.log)} live={false} />
+          </>
+        ) : (
+          <Disclosure summary="Show log" openSummary="Hide log">
+            <LogView text={readableLog(stream.log)} live={false} />
+          </Disclosure>
+        ))}
     </div>
   );
 }

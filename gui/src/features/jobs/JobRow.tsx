@@ -1,4 +1,5 @@
-import { Badge, Button, ProgressLine } from "@/components";
+import { Badge, ProgressLine } from "@/components";
+import { StopRun } from "./StopRun";
 import type { Job } from "@/api/types";
 import { durationText, fmtWhen, isActive, progress, progressText, remainingText, runStart, statusLabel, statusTone } from "./jobModel";
 import { useRunLabel } from "./runLabel";
@@ -7,7 +8,7 @@ import s from "./JobsIndicator.module.css";
 /** What opening a job's row does, in words. */
 export const openWords = (job: Job) => (isActive(job.status) ? "Watch progress" : job.status === "succeeded" ? "Open results" : "See what happened");
 
-/** One job in the popover: the whole row opens it; a running one can also be cancelled. */
+/** One job in the popover: the whole row opens it; a running one can also be stopped. */
 export function JobRow({
   job,
   now,
@@ -51,9 +52,7 @@ export function JobRow({
       )}
       {active && (
         <div className={s.itemActions}>
-          <Button variant="secondary" size="sm" loading={cancelling} onClick={onCancel}>
-            Stop
-          </Button>
+          <StopRun size="sm" label="Stop" loading={cancelling} onStop={onCancel} />
         </div>
       )}
     </li>

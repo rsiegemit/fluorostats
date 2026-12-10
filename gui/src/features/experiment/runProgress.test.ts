@@ -12,6 +12,20 @@ describe("the log as read on the Running screen", () => {
     expect(readableLog(log)).toBe("Reading the manifest\nMeasured GelMA d1 (GelMA)\nsome warning\nMeasured GelMA d2 (GelMA, extra field)\n");
     expect(readableLog("  [ALMA 1%] ALMA 1% d2\r\n")).toBe("Measured ALMA 1% d2 (ALMA 1%)\n");
   });
+
+  it("leaves out Python's own warnings from tearing its worker processes down, never the analysis's", () => {
+    const teardown =
+      "  [Cond 1/primary] c1\n" +
+      "/opt/python3.13/multiprocessing/resource_tracker.py:301: UserWarning: resource_tracker: There appear to be 5 leaked semaphore objects to clean up at shutdown: {'/mp-a'}\n" +
+      "  warnings.warn(\n" +
+      "C:\\Python\\Lib\\multiprocessing\\resource_tracker.py:254: UserWarning: resource_tracker: process died unexpectedly\r\n" +
+      "  warnings.warn('resource_tracker: process died unexpectedly, '\n" +
+      "/src/fluorostats/cli_measure.py:138: RuntimeWarning: no channel name identifies the green channel\n" +
+      "  metrics, vol, mask = measure_loaded_volume(\n";
+    expect(readableLog(teardown)).toBe(
+      "Measured c1 (Cond 1)\n/src/fluorostats/cli_measure.py:138: RuntimeWarning: no channel name identifies the green channel\n  metrics, vol, mask = measure_loaded_volume(\n",
+    );
+  });
 });
 
 describe("each stack's state", () => {

@@ -198,13 +198,19 @@ export function viewedJob(pathname: string, search: string): string | null {
 /** The kinds of side run set up in a dialog on a table or stack (not in Experiment). */
 const SIDE_RUNS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"];
 
+/** A stopped run in one sentence: how far an analysis got (its tables are written only at the end, so none were), or that a side run did not finish. */
+export function stoppedSummary(job: Pick<Job, "status" | "done" | "total"> & { kind?: string }): string {
+  if (job.kind && !isAnalysisKind(job.kind)) return "Stopped before it finished, so nothing was written.";
+  const { done, total } = progress(job);
+  const far = total === null ? (done ? `after ${done} ${done === 1 ? "stack" : "stacks"}` : "before any stack was measured") : `after ${done} of ${total} ${total === 1 ? "stack" : "stacks"}`;
+  return `Stopped ${far}; no tables were written.`;
+}
+
 /** What to try after a run stopped, in plain words: an analysis is set up again in Experiment, a side run where it was set up. */
 export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: string }): string {
   const side = SIDE_RUNS.includes(job.kind ?? "");
   const again = side ? "Run it again from where you set it up." : "Run it again from Experiment.";
-  if (job.status === "cancelled") {
-    return `You stopped this run. Outputs it had written may be incomplete. ${again}`;
-  }
+  if (job.status === "cancelled") return `You stopped this run. ${again}`;
   if (job.status === "interrupted") return `FluoroStats was closed while this ran, so it stopped part-way. ${again}`;
   const error = job.error ?? "";
   if (!side && /no (volume|image) files found/i.test(error)) {

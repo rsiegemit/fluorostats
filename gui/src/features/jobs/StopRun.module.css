@@ -1,0 +1,22 @@
+/* Stop's question, asked in place in a browser: its two answers as links in the sentence's notice, as
+   Run's questions are (RunPanel.module.css), each on its own line, the safe one first. */
+.answers {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer; /* a hyperlink in running text: the one place the hand belongs */
+  color: var(--ink);
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+}
+.link:hover {
+  text-decoration-color: var(--accent);
+}

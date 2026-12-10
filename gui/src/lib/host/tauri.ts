@@ -9,7 +9,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Menu, MenuItem, PredefinedMenuItem, Submenu, type PredefinedMenuItemOptions } from "@tauri-apps/api/menu";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { message, open } from "@tauri-apps/plugin-dialog";
+import { ask, message, open } from "@tauri-apps/plugin-dialog";
 import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { platformOf } from "./browser";
 import { loadPrefs, PrefsStorage, sendPrefs } from "./prefsStorage";
@@ -159,5 +159,6 @@ export function tauriHost(): Host {
       return () => void listening.then((stop) => stop());
     },
     notify: (text) => message(text, { title: "FluoroStats", kind: "info" }).then(() => undefined),
+    confirm: (q) => thenRefocus(ask(q.message, { title: q.title, kind: "warning", okLabel: q.ok, cancelLabel: q.cancel })),
   };
 }
