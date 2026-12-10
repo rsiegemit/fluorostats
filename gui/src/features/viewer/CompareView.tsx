@@ -90,8 +90,8 @@ function useSharedChannels(meta: StackMeta) {
   const setChannels = useApp((st) => st.setChannels);
   const nc = meta.shape[0];
   useEffect(() => {
-    if (useApp.getState().channels.length !== nc) setChannels(defaultChannels(nc));
-  }, [nc, setChannels]);
+    if (useApp.getState().channels.length !== nc) setChannels(defaultChannels(nc, meta.channels.map((c) => c.name)));
+  }, [nc, meta, setChannels]);
 }
 
 /** Under the panes: the shared plane as a slider, and where it is. */
