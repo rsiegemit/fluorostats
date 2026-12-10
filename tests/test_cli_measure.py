@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+import tifffile
 from click.testing import CliRunner
 
 from cli_data import blob_2d, blob_3d, make_dataset
@@ -115,3 +116,32 @@ def test_quantify_files_records_a_failed_file_and_measures_the_rest():
     assert failures == [
         {"file": "bad.lif", "condition": "A", "error": "ValueError: cannot read this LIF"}
     ]
+
+
+def test_quant3d_leaves_out_blanks_and_refuses_2d_images_with_a_reason(tmp_path):
+    make_dataset(tmp_path / "in", blob_3d)
+    tifffile.imwrite(tmp_path / "in" / "GelMA" / "blank.tif", np.full((8, 48, 48), 30, np.uint16))
+    tifffile.imwrite(tmp_path / "in" / "Hybrid" / "flat.tif", blob_2d(7))
+    out = tmp_path / "out"
+    args = ["quant3d", "--input", str(tmp_path / "in"), "--output", str(out), "--workers", "1"]
+    r = CliRunner().invoke(cli, [*args, "--no-plots", "--no-overlays"])
+    assert r.exit_code == 1  # a file could not be measured
+    assert "Left out 1 file named as a blank" in r.output and "GelMA/blank.tif" in r.output
+    df = pd.read_csv(out / "per_file.csv")
+    assert sorted(df["file"]) == [f"s{i}.tif" for i in range(3) for _ in (0, 1)]
+    failures = pd.read_csv(out / "failures.csv")
+    assert list(failures["file"]) == ["flat.tif"]
+    assert "a single 2D plane, not a z-stack" in failures["error"][0]
+    record = json.loads((out / "run_config.json").read_text())
+    blank = str((tmp_path / "in" / "GelMA" / "blank.tif").resolve())
+    assert record["blanks_left_out"] == [blank]
+    assert blank not in record["files_read"]["files"]
+
+
+def test_a_one_slice_volume_is_refused_by_the_3d_measures():
+    arr = np.zeros((1, 1, 32, 32), np.uint16)
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "channel_names": []}
+    with pytest.raises(ValueError, match="a single 2D plane, not a z-stack"):
+        cli_measure.measure_loaded_volume(
+            arr, meta, ch_override=None, no_skeleton=True, prune=False, min_branch_length=0, **SEG3D
+        )

@@ -187,7 +187,16 @@ Then inspect:
   says so and is still recognised as that tool's on rerun. When every file fails, the
   run writes only `failures.csv` and the marker
 - `failures.csv` — only when a file could not be read or measured: the file and the error; the
-  other files are still measured and the command exits with status 1
+  other files are still measured and the command exits with status 1. An empty file, a
+  file that is not a TIFF and a truncated or damaged TIFF are named as such (a cut-short
+  stack is never read as fewer slices), and `quant3d` refuses a 2D image (one plane) with
+  the reason: measure 2D images with `quant2d`
+
+A file named as a blank (no-dye control: `control`, `blank` or `no fluo` in its name, the
+rule the interface's fill uses) is not a sample: the quant commands leave it out, name it
+on the console and record it under `blanks_left_out` in `run_config.json`. When every
+file of a condition is so named (a "Control" condition of "control 1", "control 2"), they
+are that condition's samples.
 
 Watch the console too: fluorostats warns, rather than guessing silently, when a
 file lacks calibration, when the channel is chosen by position because no name
