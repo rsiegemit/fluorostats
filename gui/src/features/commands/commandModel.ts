@@ -342,10 +342,10 @@ export const leavesExtraOut = (values: SettingValues): boolean => Object.values(
 /** Whether a stats form runs the trend alone. */
 const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";
 
-/** A command's dialog heading: a Compare groups set to the trend alone is titled as the trend it runs, not as Compare groups. */
+/** A command's dialog heading: a Compare groups set to the trend alone is titled as the action it runs ("Test a trend"), not as Compare groups. */
 export function commandHeading(cmd: Pick<Command, "id" | "title" | "summary">, values: SettingValues): { title: string; summary: string } {
   if (cmd.id === "stats" && trendOnly(values)) {
-    return { title: "Trend across conditions", summary: "Whether each measure rises or falls along the conditions' order: Spearman's ρ and the Jonckheere–Terpstra test." };
+    return { title: "Test a trend", summary: "Spearman’s ρ and the Jonckheere–Terpstra test along the conditions’ order." };
   }
   return { title: cmd.title, summary: cmd.summary };
 }
