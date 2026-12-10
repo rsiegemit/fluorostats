@@ -138,7 +138,7 @@ const listText = (items: readonly string[]) => (items.length < 2 ? items.join(""
 const SEP = " · ";
 
 /** Hebrew, Arabic, Syriac, Thaana and their presentation forms: the scripts written right to left. */
-const RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
+const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 /**
  * A right-to-left name set apart from the sentence around it (Unicode first-strong isolate),
