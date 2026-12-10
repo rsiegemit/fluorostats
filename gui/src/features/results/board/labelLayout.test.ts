@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crowded, meanPlace, nameLayout, shortCount } from "./labelLayout";
+import { countCaption, crowded, nameLayout } from "./labelLayout";
 import { startWidth, widerFigure } from "./figure";
 
 const NINE = ["GelMA 1D", "GelMA 7D", "GelMA 14D", "Hybrid 1D", "Hybrid 7D", "Hybrid 14D", "Z-stacks µ 14D", "immuno 14D (100%)", "14 Days middle regions – new acquisition, 10 % w/v GelMA at 37 °C on µ-slide"];
@@ -23,15 +23,16 @@ describe("condition names under their columns", () => {
     expect(l.lines[7]).toEqual(["immuno 14D (100%)"]);
     expect(l.depth).toBeGreaterThan(0);
   });
-  it("say a count in fewer words when the column is narrow", () => {
-    expect(shortCount("2 samples", 200, 11)).toBe("2 samples");
-    expect(shortCount("2 samples", 30, 11)).toBe("n = 2");
-    expect(shortCount("4 of 5 samples", 30, 11)).toBe("n = 4/5");
-    expect(shortCount("+1 extra", 20, 11)).toBe("+1 extra");
+  it("angle when a column's count does not fit under it, however short the names", () => {
+    expect(nameLayout(["A", "B"], 40, 12, [["2 samples"], ["2 samples"]], 11).mode).toBe("angled");
+    expect(nameLayout(["A", "B"], 200, 12, [["2 samples"], ["4 of 5 samples", "1 no value"]], 11).mode).toBe("flat");
   });
-  it("write a mean beside its bar when there is room, else above it", () => {
-    expect(meanPlace("13.5", 120, 11, 20)).toBe("beside");
-    expect(meanPlace("148,567", 60, 11, 18)).toBe("above");
+  it("say every count once, in a column's words, when the names are angled", () => {
+    const g = (n: number, nPrimary = n, nAux = 0, short = 0) => ({ n, nPrimary, nAux, short });
+    expect(countCaption([g(2), g(2), g(2)])).toBe("2 samples in each condition");
+    expect(countCaption([g(1)])).toBe("1 sample in each condition");
+    expect(countCaption([g(1, 4), g(3), g(2, 2, 1)])).toBe("1 to 3 samples per condition, 3 no value, +1 extra");
+    expect(countCaption([g(2, 3), g(2, 2, 0, 2)], "no accepted fit")).toBe("2 samples in each condition, 1 no accepted fit, 2 extra stop short");
   });
 });
 

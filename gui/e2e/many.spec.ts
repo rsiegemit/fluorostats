@@ -70,7 +70,7 @@ function expectReadable(l: Awaited<ReturnType<typeof layout>>) {
     if (n.angled) expect(step * LEAN, "angled names a line apart").toBeGreaterThanOrEqual(n.px);
     else expect(n.width, "a flat name within its column").toBeLessThanOrEqual(step + 1);
   }
-  expect(l.names.some((n) => n.title === NAMES[8])).toBe(true); // the long name, cut, keeps its whole text
+  expect(l.names.some((n) => n.title?.startsWith(NAMES[8]!))).toBe(true); // the long name, cut, keeps its whole text (and its count, when angled)
   for (const [i, a] of l.means.entries()) {
     expect(a.left).toBeGreaterThanOrEqual(l.svg.left - 1);
     expect(a.right).toBeLessThanOrEqual(l.svg.right + 1);
