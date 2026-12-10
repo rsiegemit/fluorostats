@@ -46,7 +46,9 @@ function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, ma
   } else {
     summary = folderInputs.pending ? "Counting stacks…" : `${plural(folderInputs.stacks, "stack")} in ${plural(folderInputs.conditions, "folder")}`;
     if (!effectiveInput) blocked = "Choose the folder to analyse.";
-    else if (!folderInputs.pending && !folderInputs.stacks) blocked = "The folder has no stacks or images to analyse.";
+    // until the files are listed, what Run would ask about them (files named like blanks) is unknown
+    else if (folderInputs.pending) blocked = "Counting stacks…";
+    else if (!folderInputs.stacks) blocked = "The folder has no stacks or images to analyse.";
   }
   return { blocked: blocked ?? settingProblems[0] ?? null, summary };
 }

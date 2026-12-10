@@ -34,6 +34,11 @@ describe("describeRun", () => {
     expect(describeRun(folderRun({ analysis: analysis("quant3d", "3D network and coverage"), firstPlanes: 12 })).warning).toBeNull();
   });
 
+  it("waits until the folder's files are listed: what it would ask about (files named like blanks) is known only then", () => {
+    const counting = folderRun({ folderInputs: { stacks: 0, conditions: 0, pending: true, first: null, names: [], paths: [] } });
+    expect(describeRun(counting).blocked).toBe("Counting stacks…");
+  });
+
   it("will not start with a typed setting the command would refuse", () => {
     const problem = "Stacks at once: type auto, or a whole number of 1 or more.";
     expect(describeRun(folderRun({ settingProblems: [problem] })).blocked).toBe(problem);
