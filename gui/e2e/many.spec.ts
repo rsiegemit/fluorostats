@@ -107,6 +107,12 @@ test("the figure of nine conditions starts two columns wide, its names readable,
   const figure = sheet.getByRole("img", { name: /^Area fraction\. Blend 1 d: mean/ });
   await expect(figure).toBeVisible();
   expectReadable(await layout(figure));
+  // the two-column preview fits the sheet: no column cut off at its right edge
+  const edges = await figure.evaluate((svg) => {
+    const paper = svg.closest("[aria-label$=' figure']")!;
+    return { paper: paper.getBoundingClientRect().right, board: paper.parentElement!.getBoundingClientRect().right };
+  });
+  expect(edges.paper).toBeLessThanOrEqual(edges.board + 1);
   await sheet.getByRole("combobox", { name: "Width" }).selectOption({ label: "One column, 85 mm" });
   expectReadable(await layout(figure));
   const crowded = sheet.getByText("The names are crowded at this width");
