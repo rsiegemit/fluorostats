@@ -29,15 +29,20 @@ pub fn show_window(app: &AppHandle) {
     }
 }
 
-/// Out of the way, still running: hidden on macOS (the Dock icon brings it back),
-/// minimised elsewhere (where a hidden window could not be found again).
+/// Out of the way, still running. On macOS the whole app is hidden, as ⌘H hides it: the next
+/// app comes forward, and the Dock icon, ⌘Tab or the notification when the run ends
+/// (finished.rs) brings the window back. Elsewhere the window is minimised (a hidden one
+/// could not be found again).
 fn to_background(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.run_on_main_thread(|| {
+        if let Some(mtm) = objc2::MainThreadMarker::new() {
+            objc2_app_kit::NSApplication::sharedApplication(mtm).hide(None);
+        }
+    });
+    #[cfg(not(target_os = "macos"))]
     if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
-        let _ = if cfg!(target_os = "macos") {
-            window.hide()
-        } else {
-            window.minimize()
-        };
+        let _ = window.minimize();
     }
 }
 

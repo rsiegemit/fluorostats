@@ -19,13 +19,14 @@ const calls = vi.hoisted(() => ({
   predefinedNew: vi.fn(),
   setAsAppMenu: vi.fn(),
   windowFocus: vi.fn(),
+  windowClose: vi.fn(),
   webviewFocus: vi.fn(),
   listen: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: calls.invoke, isTauri: () => false }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: calls.version }));
-vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ setTitle: calls.setTitle, setFocus: calls.windowFocus }) }));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ setTitle: calls.setTitle, setFocus: calls.windowFocus, close: calls.windowClose }) }));
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: calls.dragDrop, setFocus: calls.webviewFocus }) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: calls.listen }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: calls.open, message: calls.message, ask: calls.ask }));
@@ -37,7 +38,7 @@ vi.mock("@tauri-apps/api/menu", () => ({
   PredefinedMenuItem: { new: calls.predefinedNew },
 }));
 
-import { buildMenu, dispositionName, tauriHost } from "./tauri";
+import { buildMenu, dispositionName, isZoomInKey, tauriHost } from "./tauri";
 import type { AppMenu } from "./types";
 
 const fetchMock = vi.fn();
@@ -174,11 +175,13 @@ describe("the desktop host", () => {
     const host = tauriHost();
     host.setTitle("Gels — FluoroStats");
     host.setBusy(true);
+    host.runFinished("j1", "Gels finished", "Open FluoroStats to see its results.");
     host.reconnect();
     calls.version.mockResolvedValueOnce("0.9.1");
     expect(await host.version()).toBe("0.9.1");
     expect(calls.setTitle).toHaveBeenCalledWith("Gels — FluoroStats");
     expect(calls.invoke).toHaveBeenCalledWith("set_busy", { busy: true });
+    expect(calls.invoke).toHaveBeenCalledWith("run_finished", { id: "j1", title: "Gels finished", body: "Open FluoroStats to see its results." });
     expect(calls.invoke).toHaveBeenCalledWith("restart_engine");
   });
 
@@ -243,7 +246,13 @@ describe("the menu bar", () => {
     expect(calls.itemNew).toHaveBeenCalledWith(expect.objectContaining({ id: "run", enabled: false }));
     expect(calls.itemNew).toHaveBeenCalledWith(expect.objectContaining({ id: "openFolder", enabled: true }));
     expect(file!.items[0]).toMatchObject({ kind: "item", text: "Open Folder…" });
-    expect(file!.items.map((i) => i.item)).toContain("CloseWindow");
+    // the app's own Close Window, which closes through the shell; not the system's, which brings Close All (⌥⌘W) along
+    expect(file!.items.map((i) => i.item)).not.toContain("CloseWindow");
+    const close = calls.itemNew.mock.calls.map((c) => c[0] as { id: string; text: string; accelerator: string; action: () => void }).find((o) => o.id === "closeWindow")!;
+    expect(close).toMatchObject({ text: "Close Window", accelerator: "CmdOrCtrl+W" });
+    expect(file!.items.at(-1)).toMatchObject({ kind: "item", text: "Close Window" });
+    close.action();
+    expect(calls.windowClose).toHaveBeenCalled();
     expect(edit!.items.map((i) => i.item)).toEqual(["Undo", "Redo", "Separator", "Cut", "Copy", "Paste", "SelectAll"]);
     const opts = calls.itemNew.mock.calls.map((c) => c[0] as { id: string; accelerator: string; action: () => void }).find((o) => o.id === "openFolder")!;
     expect(opts).toMatchObject({ id: "openFolder", accelerator: "CmdOrCtrl+O" });
@@ -310,6 +319,17 @@ describe("the menu bar", () => {
     expect(press("0", mod)).toBe(false);
     expect(press("k", mod)).toBe(false);
     expect(calls.invoke.mock.calls.filter((c) => c[0] === "zoom_window").map((c) => c[1])).toEqual([{ step: "in" }]);
+  });
+
+  it("takes a real ⌘⇧= for ⌘+: WebKit reports the = key with Shift, not the + it types", () => {
+    const key = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
+    expect(isZoomInKey(key({ key: "=", code: "Equal", shiftKey: true, metaKey: true }), true)).toBe(true);
+    expect(isZoomInKey(key({ key: "+", code: "Equal", shiftKey: true, metaKey: true }), true)).toBe(true);
+    // ⌘= is the menu's own, unshifted
+    expect(isZoomInKey(key({ key: "=", code: "Equal", metaKey: true }), true)).toBe(false);
+    expect(isZoomInKey(key({ key: "=", code: "Equal", shiftKey: true, ctrlKey: true }), false)).toBe(true);
+    expect(isZoomInKey(key({ key: "=", code: "Equal", shiftKey: true, metaKey: true }), false)).toBe(false);
+    expect(isZoomInKey(key({ key: "=", code: "Equal", shiftKey: true, metaKey: true, altKey: true }), true)).toBe(false);
   });
 
   it("is set as the app's menu", async () => {

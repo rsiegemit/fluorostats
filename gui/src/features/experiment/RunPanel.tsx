@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
-import { Button, Field, Menu, Notice, Segmented, SettingsForm, TextInput } from "@/components";
+import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename } from "@/lib/format";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
@@ -35,7 +35,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
                 {ex.tuneHolds ? `As tuned on ${basename(ex.tunedOn)} in Explore` : `Tuned on ${basename(ex.tunedOn)} in Explore, then changed here`}
               </p>
             )}
-            <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.meta.data?.channels ?? []} onReset={ex.resetSettings} />
+            <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} />
             {ex.manifestKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
             {ex.aboveGel.length > 0 && <SurfaceHint stacks={ex.aboveGel} onDetect={() => ex.setSetting("surface", "detect")} />}
           </section>
@@ -149,20 +149,20 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
   // each answer carries the question, so a screen reader reads it with the focused button
   const question = left.length > 0 ? "run-extras run-extras-left" : "run-extras";
   const mark = (
-    <button key="mark" ref={thin ? undefined : firstAnswer} type="button" className={s.link} onClick={onMark} aria-describedby={question}>
+    <Button key="mark" size="sm" ref={thin ? undefined : firstAnswer} onClick={onMark} aria-describedby={question}>
       {n === 1 ? "Mark it as an extra field" : "Mark them as extra fields"}
-    </button>
+    </Button>
   );
   const runAnyway = (
-    <button key="run" ref={thin ? firstAnswer : undefined} type="button" className={s.link} onClick={onRun} aria-describedby={question}>
+    <Button key="run" size="sm" ref={thin ? firstAnswer : undefined} onClick={onRun} aria-describedby={question}>
       Run anyway
-    </button>
+    </Button>
   );
   return (
     <Notice>
       <span id="run-extras">{`${extrasLine(n)} would be counted as samples.`}</span>{" "}
       {left.length > 0 && <span id="run-extras-left">{`Marking ${n === 1 ? "it" : "them"} would leave ${left.join(", ")}.`} </span>}
-      {thin ? [runAnyway, " ", mark] : [mark, " ", runAnyway]}
+      <NoticeActions>{thin ? [runAnyway, mark] : [mark, runAnyway]}</NoticeActions>
     </Notice>
   );
 }
@@ -173,18 +173,20 @@ function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: s
   const unreadable = unreadableIds(ex.mapped);
   return (
     <Notice>
-      <span id="run-blocked">{ex.blocked}</span>{" "}
-      {unreadable.length > 0 && (
-        <>
-          <button type="button" className={s.link} onClick={() => ex.out.leaveOut(unreadable)}>
-            {unreadable.length === 1 ? "Leave it out" : "Leave them out"}
-          </button>{" "}
-        </>
-      )}
-      {first && (
-        <button type="button" className={s.link} onClick={() => onJump(first.id)}>
-          Show {first.name || "it"}
-        </button>
+      <span id="run-blocked">{ex.blocked}</span>
+      {(unreadable.length > 0 || first) && (
+        <NoticeActions>
+          {unreadable.length > 0 && (
+            <Button size="sm" onClick={() => ex.out.leaveOut(unreadable)}>
+              {unreadable.length === 1 ? "Leave it out" : "Leave them out"}
+            </Button>
+          )}
+          {first && (
+            <Button size="sm" onClick={() => onJump(first.id)}>
+              Show {first.name || "it"}
+            </Button>
+          )}
+        </NoticeActions>
       )}
     </Notice>
   );

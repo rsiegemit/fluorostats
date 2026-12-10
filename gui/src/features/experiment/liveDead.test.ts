@@ -10,7 +10,7 @@ describe("Live/Dead channels, checked before the run", () => {
     expect(sameChannelProblem({ live_channel: 1, dead_channel: 1 }, names)).toBe("Live and dead are the same channel (PI): choose Alexa Fluor 488 for live.");
     expect(sameChannelProblem({ live_channel: 0, dead_channel: 1 }, names)).toBeNull();
     expect(sameChannelProblem({ live_channel: null, dead_channel: 0 }, names)).toBeNull();
-    expect(sameChannelProblem({ live_channel: 2, dead_channel: 2 }, [])).toBe("Live and dead are the same channel (channel 3): choose another for dead.");
+    expect(sameChannelProblem({ live_channel: 2, dead_channel: 2 }, [])).toBe("Live and dead are the same channel (Channel 3): choose another for dead.");
   });
 
   it("marks each condition's stacks with one channel, which have no live and dead to count", () => {

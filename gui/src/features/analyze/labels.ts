@@ -131,6 +131,17 @@ export interface Quant3DView {
   channel: string | null;
 }
 
+/** A channel as people see it everywhere: its name as the stack's menus give it (the dye, when the file
+    names it), else "Channel N" counted from 1, as the menus count. `channel_used` in a run's record is "<0-based index> (<name>)"; it is read
+    here, never shown as it is. */
+export function channelUsed(value: Scalar | undefined): string | null {
+  if (typeof value !== "string" || !value) return null;
+  const m = /^(\d+)(?: \((.*)\))?$/.exec(value);
+  if (!m) return value;
+  const name = m[2]?.trim();
+  return name || `Channel ${Number(m[1]) + 1}`;
+}
+
 /** Labelled quant3d metrics; skeleton rows only when the skeleton was measured. */
 export function quant3dView(summary: Record<string, Scalar>): Quant3DView {
   const known = new Set(QUANT3D.map((q) => q.key));
@@ -144,7 +155,7 @@ export function quant3dView(summary: Record<string, Scalar>): Quant3DView {
     rows: present.filter((q) => !q.skeleton).map(toRow),
     skeleton: skeletonMeasured ? present.filter((q) => q.skeleton).map(toRow) : [],
     other,
-    channel: typeof summary.channel_used === "string" ? summary.channel_used : null,
+    channel: channelUsed(summary.channel_used),
   };
 }
 

@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { ariaKeys, type ShortcutId } from "@/lib/shortcuts";
 import { ICON } from "./icon";
 import { Spinner } from "./Spinner";
@@ -20,10 +20,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
-/** The one button. Its words are a verb on the thing ("Run the experiment"). */
-export function Button({ variant = "secondary", size = "md", icon, loading, children, className, disabled, ...rest }: ButtonProps) {
+/** The one button. Its words are a verb on the thing ("Run the experiment"). It takes a ref, so a
+    question's first answer can take focus. */
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = "secondary", size = "md", icon, loading, children, className, disabled, ...rest },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type="button"
       className={clsx(s.button, s[variant], s[size], className)}
       disabled={disabled || loading}
@@ -34,7 +39,7 @@ export function Button({ variant = "secondary", size = "md", icon, loading, chil
       {children && <span>{children}</span>}
     </button>
   );
-}
+});
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** Its accessible name and tooltip. */

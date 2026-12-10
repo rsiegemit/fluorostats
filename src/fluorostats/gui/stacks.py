@@ -234,7 +234,10 @@ def unreadable_reason(e: HTTPException) -> str:
 
 def _channel(stack: Stack, c: int) -> int:
     if not 0 <= c < stack.data.shape[0]:
-        raise HTTPException(400, f"channel {c} is outside 0..{stack.data.shape[0] - 1}")
+        # counted from 1, as the interface counts channels
+        raise HTTPException(
+            400, f"there is no channel {c + 1}: this stack has {stack.data.shape[0]}"
+        )
     return c
 
 

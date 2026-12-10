@@ -358,7 +358,14 @@ and stops it when you quit. The engine may read your home folder and keeps its r
 remembered state (recent stacks, the open stack, the experiment being set up) in the
 app's data folder: `~/Library/Application Support/FluoroStats` on macOS,
 `%APPDATA%\FluoroStats` on Windows. Closing the window while an analysis runs asks
-whether to keep it running in the background or to stop it.
+whether to keep it running in the background or to stop it. Kept running on macOS, the app
+steps into the background (as ⌘H hides it) and does not quit: when the run ends, its Dock
+icon shows a badge and bounces once, and macOS shows a notification (in a signed build, once
+allowed; an unsigned build cannot post one, so it has the badge and bounce only); clicking either brings
+the window back on the results. macOS asks before the app first reads your Downloads,
+Documents or Desktop folder or an external drive; if that was refused, the app says which
+setting to turn on (System Settings › Privacy & Security › Files and Folders) and can open
+it. Help › FluoroStats Help is the app's own help and works offline.
 
 Only one FluoroStats runs at a time: opening it again brings the window forward. Stacks and
 dataset folders open from Finder's Open With, from a drop on the Dock icon, or with

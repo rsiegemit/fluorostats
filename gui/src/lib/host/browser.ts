@@ -68,6 +68,7 @@ export function browserHost(): Host {
       document.title = title;
     },
     setBusy: () => {},
+    runFinished: () => {},
     setMenu: async () => {},
     onDrop: () => () => {},
     onOpened: () => () => {},
