@@ -307,3 +307,20 @@ describe("a right-censored measure (λ longer than the stack)", () => {
     expect(findingSentence(lambda, [c7], [])).toContain("No sample has a value for this measure. The value lies beyond the depths sampled in 3 of 3 Cond 7 samples");
   });
 });
+
+describe("conditions named by a number", () => {
+  const one = group("1", 6, [10, 18, 26]);
+  const two = group("2", 2, [250, 309, 368]);
+
+  it("are said as conditions, in every generated sentence, never as bare numbers", () => {
+    expect(verdict(metric, one, two, [test("2", "1", 0.01, 1)])).toBe("Every condition 2 sample is above every condition 1 sample.");
+    expect(verdict(metric, one, two, [test("2", "1", 0.3, 1)])).toBe("Every condition 2 sample is above every condition 1 sample, but with 3 samples each the difference isn't clear.");
+    expect(verdict(metric, one, two, [])).toBe("Condition 2 has the higher mean (309 against 18.0). Not tested.");
+    expect(gist([one, two], [test("2", "1", 0.01, 1)])).toBe("Highest in condition 2");
+    expect(findingSentence(metric, [one, two], [test("2", "1", 0.01, 1)])).toContain("Higher mean in condition 2 (309) than in condition 1 (18.0)");
+  });
+
+  it("keep a name with letters as written", () => {
+    expect(verdict(metric, gel, overlap, [test("ALMA 1%", "GelMA", 0.01, 0.6)])).toBe("ALMA 1% is higher than GelMA (200 against 18.0).");
+  });
+});
