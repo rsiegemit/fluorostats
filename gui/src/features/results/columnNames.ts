@@ -192,7 +192,13 @@ export function bootstrapPhrase(facts: Record<string, Scalar | undefined>): stri
 
 /** A correction as the commands write it, in words: the en dash in Benjamini–Hochberg, "1 measure" not "1 metrics". */
 export const correctionText = (v: string) =>
-  v.replace("Benjamini-Hochberg", "Benjamini–Hochberg").replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`);
+  v
+    .replace("Benjamini-Hochberg", "Benjamini–Hochberg")
+    .replace(/across (\d+) metric x group-pair tests/, (_, n: string) => `across ${n} tests (measure × condition pair)`)
+    .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`);
+
+/** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
+export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
 
 /** A cell for display: p and q to two significant figures, δ signed, a measure's name in words, true minus signs. */
 export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId | null): string {
@@ -201,6 +207,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
   if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
+  if (column.name === "test" && typeof v === "string") return testText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
   if (column.name === "source" && typeof v === "string") return sourceText(v);
   if (column.name === "measure" && typeof v === "string" && v) return COLUMN_WORDS[v] ?? v;

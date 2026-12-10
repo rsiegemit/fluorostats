@@ -498,8 +498,7 @@ def commands() -> list[Command]:
         Command(
             id="stats",
             title="Compare groups",
-            summary="Tests between groups on a results table, with effect sizes, "
-            "corrected for the number of tests.",
+            summary="Tests between groups, with effect sizes, corrected for multiple tests.",
             input="table",
             params=_params("stats", STATS_TEXT),
             column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
@@ -508,8 +507,7 @@ def commands() -> list[Command]:
         Command(
             id="power",
             title="Plan sample size",
-            summary="How many samples per group a test needs to detect the differences "
-            "in a pilot table.",
+            summary="The samples per group a test needs, from a pilot table.",
             input="table",
             params=_params("power", POWER_TEXT),
             column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
@@ -527,8 +525,7 @@ def commands() -> list[Command]:
         Command(
             id="agreement",
             title="Agreement of two methods",
-            summary="Whether two methods measure the same samples alike: Bland-Altman bias "
-            "and limits of agreement, concordance (Lin's CCC) and ICC, with 95% intervals.",
+            summary="Bland–Altman bias and limits, Lin's CCC and ICC, with 95% intervals.",
             input="table",
             params=_params("agreement", AGREEMENT_TEXT),
             outputs=_method_outputs(
@@ -538,16 +535,14 @@ def commands() -> list[Command]:
         Command(
             id="join",
             title="Add another table's columns",
-            summary="Puts a second table's values beside this one's, row by matching row "
-            "(e.g. manual counts beside a run's), so that two methods can be compared.",
+            summary="A second table's values beside this one's, row by matching row.",
             input="table",
             params=_params("join", JOIN_TEXT),
         ),
         Command(
             id="validate",
             title="Score a segmentation",
-            summary="How well a segmentation finds the objects of a ground truth: Dice, "
-            "F1, precision, recall and average precision.",
+            summary="Dice, F1, precision, recall and average precision against a ground truth.",
             input="labels",
             params=_params("validate", VALIDATE_TEXT),
             outputs=_method_outputs((*cli_methods.VALIDATE_TABLES, *cli_methods.BATCH_TABLES)),
