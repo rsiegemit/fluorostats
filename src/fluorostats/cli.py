@@ -255,6 +255,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @_leave_out_option
 @_label_images_option
 @cli_options.segmentation_options
+@cli_options.downsample_xy_option
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
 @click.option(
@@ -298,6 +299,7 @@ def quant3d(
     sigma,
     bg_radius,
     opening,
+    downsample_xy,
     no_overlays,
     no_plots,
     no_skeleton,
@@ -356,6 +358,7 @@ def quant3d(
         threshold=threshold,
         threshold_scale=threshold_scale,
         min_size=min_size,
+        downsample_xy=downsample_xy,
         no_skeleton=no_skeleton,
         prune=prune,
         min_branch_length=min_branch_length,

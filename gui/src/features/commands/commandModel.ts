@@ -3,7 +3,7 @@
 // what they start at, what a table offers its column settings, and where the
 // outputs go. Pure functions; the catalog (`GET /api/commands`) owns every fact.
 
-import type { Command, CommandId, Param, Table, Variant } from "@/api/types";
+import type { AnalysisId, Command, CommandId, Param, Table, Variant } from "@/api/types";
 import { defaultValues, type SettingValues, type TableContext } from "@/components";
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
@@ -112,10 +112,10 @@ const chosenMeasures = (values: SettingValues): string[] =>
  * the measure's name and unit as the value axis and "Condition" under the groups. Nothing
  * for another command, or a figure with no measure chosen.
  */
-export function figureLook(cmd: Command, values: SettingValues): SettingValues {
+export function figureLook(cmd: Command, values: SettingValues, tool: AnalysisId | null = null): SettingValues {
   const measures = Array.isArray(values.metric) ? values.metric.filter((m): m is string => typeof m === "string") : [];
   if (cmd.id !== "figure" || measures.length === 0) return {};
-  const infos = measures.map((m) => metricInfo(m));
+  const infos = measures.map((m) => metricInfo(m, tool));
   return { center: "mean", percent: infos.every((i) => i.format === "percent"), xlabel: "Condition", ylabel: infos.length === 1 ? axisTitle(infos[0]!) : "" };
 }
 
@@ -147,10 +147,10 @@ function swapFilters(after: SettingValues, name: string, old: string[], now: str
 
 /** A form's values after a change (`before` to `after`): the validity filters follow the measures chosen (each measure's own when the
     command filters per measure), and every other filter stays. */
-export function followMeasures(cmd: Command, table: Table, before: SettingValues, after: SettingValues): SettingValues {
+export function followMeasures(cmd: Command, table: Table, before: SettingValues, after: SettingValues, tool: AnalysisId | null = null): SettingValues {
   const filter = cmd.params.find((p) => p.kind === "filters");
   const perMeasure = cmd.params.find((p) => p.kind === "measure_filters");
-  if (JSON.stringify(before.metric) !== JSON.stringify(after.metric)) after = { ...after, ...figureLook(cmd, after) };
+  if (JSON.stringify(before.metric) !== JSON.stringify(after.metric)) after = { ...after, ...figureLook(cmd, after, tool) };
   if (perMeasure) return swapFilters(after, perMeasure.name, measureValidityFilters(chosenMeasures(before), table.columns), measureValidityFilters(chosenMeasures(after), table.columns));
   if (!filter) return after;
   return swapFilters(after, filter.name, validityFilters(chosenMeasures(before), table.columns), validityFilters(chosenMeasures(after), table.columns));

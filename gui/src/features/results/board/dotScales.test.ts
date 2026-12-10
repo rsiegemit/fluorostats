@@ -1,4 +1,4 @@
-import { bareValue, countLines, tickText } from "./dotScales";
+import { bareValue, countLines, dotScales, tickText } from "./dotScales";
 import type { StripGroup } from "../summaryModel";
 
 const g = (n: number, nAux = 0, missing = 0): StripGroup => ({ name: "A", series: 0, points: [], mean: 1, n, nPrimary: n + missing, nAux, missing });
@@ -18,6 +18,16 @@ describe("what each condition's count counts", () => {
     // no usable volume is said as that, not as a value missing for no reason
     expect(countLines({ ...g(0, 0, 3), noVolume: 3 }, false)).toEqual(["0 of 3 samples", "3 no usable volume"]);
     expect(countLines({ ...g(1, 0, 2), noVolume: 1 }, false)).toEqual(["1 of 3 samples", "1 no usable volume", "1 no value"]);
+  });
+});
+
+describe("the dot chart's value axis", () => {
+  const at = (values: number[]): StripGroup => ({ name: "A", series: 0, points: values.map((value, i) => ({ label: `a${i}`, value, aux: false })), mean: values[0]!, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 }) as StripGroup;
+  const m = { top: 10, right: 10, bottom: 10, left: 10 };
+  it("stops a share at 100 %, never 120 %", () => {
+    expect(dotScales([at([0.5, 0.97, 1])], "percent", 300, 200, m).y.domain()[1]).toBe(1);
+    // a number is padded and rounded as it is
+    expect(dotScales([at([50, 97, 100])], "number", 300, 200, m).y.domain()[1]).toBeGreaterThan(100);
   });
 });
 

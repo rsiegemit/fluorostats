@@ -40,6 +40,9 @@ def test_figures_draw_each_stack_and_each_compared_measure(tmp_path):
     assert names == sorted(stacks + boxes)
     config = json.loads((out / "run_config.json").read_text())
     assert len(config["figures"]) == len(names)
+    # each stack figure's stem names the label it was drawn from, for the figures' captions
+    assert config["figure_labels"]["dense_dense_4_livedead"] == "dense #4"
+    assert len(config["figure_labels"]) == len(stacks)
     # a rerun without figures removes them: an earlier run's figures never sit beside new tables
     viability_batch.run(_with(tmp_path))
     assert not any((out / "figures").glob("*.png"))
@@ -108,3 +111,8 @@ def test_2d_shortcuts_write_viability_by_each_reduction(tmp_path):
 def test_the_options_must_be_true_or_false(tmp_path, key):
     with pytest.raises(ValueError, match=f"{key} must be true or false"):
         viability_batch.run(_with(tmp_path, **{key: "yes"}))
+
+
+def test_a_stack_figure_title_names_the_group_once():
+    assert viability_batch._figure_title("GelMA 1 day", "GelMA 1 day (1)") == "GelMA 1 day (1)"
+    assert viability_batch._figure_title("Day 1", "Day1 #1") == "Day 1: Day1 #1"

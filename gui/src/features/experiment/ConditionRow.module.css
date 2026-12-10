@@ -230,19 +230,6 @@
   color: var(--ink);
 }
 
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer; /* a hyperlink in running text: the one place the hand belongs */
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--accent-line);
-  text-underline-offset: 3px;
-}
-.link:hover {
-  text-decoration-color: var(--accent);
-}
 /* A tile that may be an extra field: an amber corner mark opening its question */
 .suggest {
   position: absolute;

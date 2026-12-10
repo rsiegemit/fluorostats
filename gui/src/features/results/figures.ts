@@ -64,8 +64,10 @@ const SUMMARY_TITLES: Record<string, string> = {
 export function figureTitle(stem: string): string {
   const base = stem.split("/").pop() ?? stem;
   const key = base.replace(/^fig_/, "");
-  const measure = metricInfo(key).label;
-  const named = SUMMARY_TITLES[key] ?? (measure !== humanise(key) ? measure : null);
+  // a plot of one measure by its kind ("live_cov_frac_box", "strip_volume_fraction") is titled by the measure
+  const measureKey = key.replace(/_(box|bar|strip)$/, "").replace(/^(box|bar|strip)_/, "");
+  const measure = metricInfo(measureKey).label;
+  const named = SUMMARY_TITLES[key] ?? (measure !== humanise(measureKey) ? measure : null);
   if (named) return named;
   const liveDead = LIVEDEAD.test(key);
   const words = onceOver(key.replace(LIVEDEAD, "").replace(/_/g, " ").trim());
@@ -79,7 +81,8 @@ const LIVEDEAD = /_livedead$/i;
 function onceOver(text: string): string {
   const w = text.split(" ");
   for (let k = Math.floor(w.length / 2); k >= 1; k--) {
-    if (w.slice(0, k).join(" ").toLowerCase() === w.slice(k, 2 * k).join(" ").toLowerCase()) return w.slice(k).join(" ");
+    // said once however often it repeats ("GelMA 1 day GelMA 1 day GelMA 1 day 1", from runs before labels dropped it)
+    if (w.slice(0, k).join(" ").toLowerCase() === w.slice(k, 2 * k).join(" ").toLowerCase()) return onceOver(w.slice(k).join(" "));
   }
   return text;
 }
