@@ -3,7 +3,7 @@ import { useState } from "react";
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
-import { useWidth } from "./hooks";
+import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { extent } from "./chartModel";
 import { formatTick, jitter, tickDecimals, withUnit, type MetricSpec, type StripGroup } from "./summaryModel";
@@ -63,7 +63,7 @@ function stripScales(groups: StripGroup[], all: number[], metric: MetricSpec, w:
 export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: StripGroup[] }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<Hover | null>(null);
-  const w = Math.max(width, 240);
+  const w = chartWidth(width, 240);
   const all = groups.flatMap((g) => g.points.map((p) => p.value));
 
   if (all.length === 0) {
@@ -174,30 +174,33 @@ function StripTooltip({ hover, metric }: { hover: Hover; metric: MetricSpec }) {
 /** Every sample's value as a table, for screen readers. */
 function StripSampleTable({ groups, metric }: { groups: StripGroup[]; metric: MetricSpec }) {
   return (
-    <table className="visually-hidden">
-      <caption>{metric.label} per sample</caption>
-      <thead>
-        <tr>
-          <th>Condition</th>
-          <th>Sample</th>
-          <th>Value</th>
-        </tr>
-      </thead>
-      <tbody>
-        {groups.flatMap((g) =>
-          g.points.map((p, i) => (
-            <tr key={`${g.name}-${i}`}>
-              <td>{g.name}</td>
-              <td>
-                {p.label}
-                {p.aux ? " (extra field)" : ""}
-              </td>
-              <td>{formatValue(p.value, metric.format, metric.unit)}</td>
-            </tr>
-          )),
-        )}
-      </tbody>
-    </table>
+    <div className="visually-hidden">
+      {/* in a clipped box: a table keeps its own width, so hidden alone it would widen its page (WebKit) */}
+      <table>
+        <caption>{metric.label} per sample</caption>
+        <thead>
+          <tr>
+            <th>Condition</th>
+            <th>Sample</th>
+            <th>Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.flatMap((g) =>
+            g.points.map((p, i) => (
+              <tr key={`${g.name}-${i}`}>
+                <td>{g.name}</td>
+                <td>
+                  {p.label}
+                  {p.aux ? " (extra field)" : ""}
+                </td>
+                <td>{formatValue(p.value, metric.format, metric.unit)}</td>
+              </tr>
+            )),
+          )}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
