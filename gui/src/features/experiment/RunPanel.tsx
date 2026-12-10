@@ -20,6 +20,7 @@ import { groupedNotes, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { BlankNoteList } from "./BlankNoteList";
 import s from "./RunPanel.module.css";
+import { shownConditionNames } from "./naming";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
 export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
@@ -75,6 +76,10 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
 /** Which condition is the control: the others are read against it, and it is drawn in grey. */
 function ControlRow({ ex }: { ex: Experiment }) {
   const none = "";
+  const { conditions, control } = ex.draft;
+  // closed, the control shows as its header does: cut apart from the others, never two alike
+  const at = conditions.findIndex((c) => c.id === control);
+  const shown = at >= 0 && conditions[at]!.name ? shownConditionNames(conditions.map((c) => c.name))[at] : undefined;
   return (
     <Field label="Control condition" help="The condition the others are read against (not the blank, which is a background image). It is drawn in grey.">
       <Menu
@@ -82,6 +87,7 @@ function ControlRow({ ex }: { ex: Experiment }) {
         value={ex.draft.control ?? none}
         items={[{ value: none, label: "None" }, ...ex.draft.conditions.map((c) => ({ value: c.id, label: c.name || "Unnamed condition" }))]}
         onChange={(id) => ex.dispatch({ type: "setControl", id: id || null })}
+        shown={shown}
       />
     </Field>
   );

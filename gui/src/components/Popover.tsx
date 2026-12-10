@@ -53,18 +53,21 @@ interface MenuProps<T extends string> {
   onChange: (v: T) => void;
   /** The trigger's words; the current item's label by default. */
   children?: ReactNode;
+  /** The current choice as the closed trigger shows it, cut to stay apart from the others (a long condition
+      name); its accessible name and tooltip keep the whole label. */
+  shown?: string;
   className?: string;
 }
 
 /** A quiet pop-up menu: the trigger shows the choice with a chevron, the menu marks the current item with a brass check. */
-export function Menu<T extends string>({ label, value, items, onChange, children, className }: MenuProps<T>) {
+export function Menu<T extends string>({ label, value, items, onChange, children, shown, className }: MenuProps<T>) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const current = items.find((i) => i.value === value);
   return (
     <>
-      <button ref={trigger} type="button" className={clsx(s.trigger, className)} aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${current?.label ?? ""}${typeof children === "string" ? `, ${children}` : ""}`} onClick={() => setOpen(!open)}>
-        <span>{children ?? current?.label}</span>
+      <button ref={trigger} type="button" className={clsx(s.trigger, className)} aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${current?.label ?? ""}${typeof children === "string" ? `, ${children}` : ""}`} title={shown && shown !== current?.label ? current?.label : undefined} onClick={() => setOpen(!open)}>
+        <span>{children ?? shown ?? current?.label}</span>
         <ChevronDown {...ICON} aria-hidden="true" />
       </button>
       {open && (
