@@ -2,6 +2,7 @@
 
 import type { RunFile } from "@/api/types";
 import { fileStem } from "@/lib/format";
+import { metricInfo } from "@/lib/metrics";
 
 export interface Figure {
   /** Name without extension, relative to the run folder ("figures/GelMA_1_qc"). */
@@ -48,10 +49,12 @@ const GROUPS: { id: string; title: string; description: string; test: (stem: str
 ];
 
 
-/** "figures/GelMA-ALMA_1_2_qc" → "GelMA-ALMA 1 2 qc"; "fig_auc_normalized_0_100um" → "Auc normalized 0 100um". */
+/** "figures/GelMA-ALMA_1_2_qc" → "GelMA-ALMA 1 2 qc"; a measure's figure by the metric dictionary's name: "fig_auc_normalized_0_100um" → "Normalised AUC, 0–100 µm". */
 export function figureTitle(stem: string): string {
-  const base = stem.split("/").pop() ?? stem;
-  const words = base.replace(/^fig_/, "").replace(/_/g, " ").trim();
+  const base = (stem.split("/").pop() ?? stem).replace(/^fig_/, "");
+  const measure = metricInfo(base);
+  if (measure.help) return measure.label;
+  const words = base.replace(/_/g, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
