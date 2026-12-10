@@ -248,6 +248,8 @@ def test_network_volumes_are_listed_by_name_without_being_read(tmp_path, monkeyp
     listing = files.list_folder(tmp_path, (tmp_path,))
     assert [(e.name, e.kind, e.modified) for e in listing.entries] == [("share", "folder", 0.0)]
     assert read == []
+    # marked, so a fill that reads sub-folders on its own never opens it unasked
+    assert listing.entries[0].network
 
 
 def test_mount_tables_are_read_without_touching_volumes(tmp_path, monkeypatch):

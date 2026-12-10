@@ -73,3 +73,18 @@
 .file svg {
   color: var(--ink-2);
 }
+
+/* the one-click answer in a notice: a link in its sentence */
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer; /* a hyperlink in running text: the one place the hand belongs */
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+}
+.link:hover {
+  text-decoration-color: var(--accent);
+}

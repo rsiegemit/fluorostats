@@ -15,6 +15,8 @@ export interface Entry {
   derived?: boolean;
   /** A label image or mask: ground truth to score a segmentation against, never a sample. */
   labels?: boolean;
+  /** A network volume mounted here, listed by name only: read only when the user opens it. */
+  network?: boolean;
 }
 
 /** A readable file format (`io.FORMATS`); `name` is what `Entry.format` names. */

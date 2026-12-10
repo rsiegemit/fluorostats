@@ -17,6 +17,8 @@ export interface MappedProblem {
   blank: boolean;
   /** The files it says are missing (their full paths, for the tooltip), when that is what it is about. */
   missing?: string[];
+  /** True when it is about stacks the server cannot read (`unreadable.ts`): Leave them out is its action. */
+  unreadable?: boolean;
 }
 
 const GROUP_PREFIX = /^group '((?:[^']|'(?!:))*)': /;
@@ -35,7 +37,7 @@ export function mapProblem(raw: string, draft: Draft): MappedProblem {
     /^group name '(.*)' is used by more than one group/.exec(raw)?.[1];
   const index = /^group (\d+) has no 'name'/.exec(raw)?.[1];
   const matches =
-    named !== undefined ? draft.conditions.filter((c) => c.name === named) : index !== undefined ? draft.conditions.slice(Number(index), Number(index) + 1) : [];
+    named !== undefined ? draft.conditions.filter((c) => c.name.trim() === named) : index !== undefined ? draft.conditions.slice(Number(index), Number(index) + 1) : [];
   const condition = matches[0];
   out.conditionIds = matches.map((c) => c.id);
   if (condition) out.conditionId = condition.id;

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Button, IconButton } from "@/components";
-import { type Action, type Draft, stackName } from "./model";
+import { useModKey } from "@/lib/useModKey";
+import { type Action, count, type Draft, stackName } from "./model";
 import { flatStacks } from "./stackEdits";
 import s from "./BulkBar.module.css";
 
@@ -14,7 +15,8 @@ interface Undo {
   text: string;
 }
 
-/** Leave stacks out of the run in one step, with the draft as it was kept for an Undo. */
+/** Leave stacks out of the run, or remove a whole condition, in one step, with the draft as it
+    was kept for an Undo (the bar's button, or ⌘Z while it shows). */
 export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
   const [undo, setUndo] = useState<Undo | null>(null);
   useEffect(() => {
@@ -28,11 +30,19 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
     setUndo({ draft, text: gone.length === 1 ? `${stackName(gone[0]!.stack)} left out` : `${gone.length} stacks left out` });
     dispatch({ type: "removeStacks", stackIds: ids });
   };
+  const removeCondition = (id: string) => {
+    const c = draft.conditions.find((x) => x.id === id);
+    if (!c) return;
+    const name = c.name.trim() || "The condition";
+    setUndo({ draft, text: c.stacks.length ? `${name} removed, with its ${count(c.stacks.length, "stack")}` : `${name} removed` });
+    dispatch({ type: "removeCondition", id });
+  };
   const restore = () => {
     if (undo) dispatch({ type: "load", draft: undo.draft });
     setUndo(null);
   };
-  return { leaveOut, undo: undo?.text ?? null, restore, dismiss: () => setUndo(null) };
+  useModKey("z", () => undo && restore());
+  return { leaveOut, removeCondition, undo: undo?.text ?? null, restore, dismiss: () => setUndo(null) };
 }
 
 /** The bar after stacks were left out: what went, and Undo. */

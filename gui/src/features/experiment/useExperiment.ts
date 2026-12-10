@@ -12,15 +12,18 @@ import { tuneHolds, useExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
 import { useChannelCheck } from "./useChannelCheck";
-import { unreadableSentence, useUnreadable } from "./unreadable";
 import { blankQuestion, runStacks } from "./blankQuestion";
+import { useLeaveOut } from "./LeaveOut";
+import { thumbChannel, useStackReads } from "./thumbs";
+import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
+import { useLiveDeadCheck } from "./useLiveDeadCheck";
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
     analysis chosen for it, whether it can run, and running it. `firstRoot` is where
     pickers start before any stack has been chosen. */
 export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string | null) {
   const setup = useExperimentSetup();
-  const fill = useFillFromFolder(setup);
+  const { fill, nesting } = useFillFromFolder(setup);
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
   const [outputBase, setOutputBase] = useState<string | null>(null);
@@ -31,33 +34,47 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { analysis, kind, manifestKind, blanksUsed, settings } = choice;
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
 
-  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id);
-  // the channels the settings list: the first stack's, of the experiment or of the folder a folder analysis reads
-  const firstStack = manifestKind ? (draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null) : folderInputs.first;
+  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
+  // stacks the server cannot read, known from their thumbnails: never counted, and the run waits until they are left out
+  const stackPaths = manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : [];
+  const { unreadable, readable } = useStackReads(stackPaths, thumbChannel(settings));
+  // the channels the settings list: the first stack's, of the experiment or of the folder a folder analysis reads,
+  // asked for once the server has read it for its thumbnail, so never of a file it cannot read
+  const firstStack = manifestKind ? (stackPaths.find((p) => readable.has(p)) ?? null) : folderInputs.first;
   const meta = useMeta(firstStack);
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
-  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => st.path));
+  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary" && readable.has(st.path)).map((st) => st.path));
   const aboveGel = useStartsAboveGel(samples, settings, kind === "depth");
   const effectiveInput = inputDir ?? draft.folder;
   // 2D coverage reads single-plane images: the first stack's planes say whether the folder holds z-stacks
   const firstMeta = analysis?.id === "quant2d" ? meta : null;
 
+  // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
+  const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
+  const mapped = useMemo(() => [...check.mapped, ...unreadableProblems(draft, unreadable), ...liveDead.problems], [check.mapped, draft, unreadable, liveDead.problems]);
+  const out = useLeaveOut(draft, setup.dispatch);
+
   const plan = describeRun({
-    analysis, manifestKind, blanksUsed, draft, validation: check.validation, mapped: check.mapped, folderInputs, effectiveInput,
-    settingProblems: settingProblems(choice.params, settings),
+    analysis, manifestKind, blanksUsed, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, folderInputs, effectiveInput,
+    settingProblems: [...settingProblems(choice.params, settings), ...(liveDead.setting ? [liveDead.setting] : [])],
     firstPlanes: firstMeta?.data?.shape[1] ?? null,
   });
   const channels = meta.data?.channels ?? [];
-  // files the server cannot read: the footer says so beside "Ready", not only each condition
-  const cantRead = unreadableSentence(useUnreadable(manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : []));
-  const channelNotes = [...useChannelCheck(draft, manifestKind, blanksUsed), ...(cantRead ? [cantRead] : [])];
+  // each stack's metadata is asked for once the server has read it for its thumbnail: never one it cannot read
+  const { notes: channelNotes, odd: oddChannels } = useChannelCheck(
+    onlyRead(draft, readable),
+    manifestKind,
+    blanksUsed,
+    Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel),
+  );
   // files the run would measure as samples whose names look like blanks: Run asks about them first
   const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
   const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    analyses, fill, apply, meta, channelNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    mapped, unreadable, out,
+    analyses, fill, nesting, apply, meta, channelNotes, oddChannels, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,

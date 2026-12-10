@@ -1,3 +1,4 @@
+import { StopRun } from "@/features/jobs/StopRun";
 import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download, TriangleAlert } from "lucide-react";
@@ -26,7 +27,7 @@ import { blankWarnings, channelFlagWarnings, conditionOrder, stackPaths, stackWa
 import { fileLabel } from "./columnNames";
 import s from "./RunView.module.css";
 
-/** Cancel a job, keeping the jobs list current with the server's answer. */
+/** Stop a job, keeping the jobs list current with the server's answer. */
 function useCancelRun(job: Job | null) {
   const queryClient = useQueryClient();
   const [cancelling, setCancelling] = useState(false);
@@ -39,7 +40,7 @@ function useCancelRun(job: Job | null) {
       const updated = await api.cancelJob(job.id);
       queryClient.setQueryData<Job[]>(keys.jobs, (old) => upsertJob(old, updated));
     } catch (e) {
-      setCancelError(`Could not cancel: ${e instanceof Error ? e.message : String(e)}. Try again.`);
+      setCancelError(`Could not stop the run: ${e instanceof Error ? e.message : String(e)}. Try again.`);
     } finally {
       setCancelling(false);
     }
@@ -66,7 +67,7 @@ function usePerSample(run: Run | null, tool: string | null) {
   return useTable(file?.path ?? null).data ?? null;
 }
 
-/** The run block: its title and one line of facts (what ran, on what, when, how long); Cancel while it runs. */
+/** The run block: its title and one line of facts (what ran, on what, when, how long); Stop while it runs. */
 export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
   const now = useNow();
   const kindLabel = useKindLabel();
@@ -118,9 +119,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
         </details>
       ))}
       {job && isActive(job.status) && (
-        <Button variant="secondary" size="sm" loading={cancelling} onClick={() => void cancel()} className={s.cancel}>
-          Cancel run
-        </Button>
+        <StopRun size="sm" loading={cancelling} onStop={() => void cancel()} className={s.cancel} />
       )}
       {cancelError && (
         <p className={s.cancelError} role="alert">

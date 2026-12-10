@@ -18,7 +18,7 @@ PREFS_FILE = "prefs.json"
 MAX_BYTES = 4_000_000  # the interface keeps a few hundred KB (thumbnails are the most)
 
 router = APIRouter(prefix="/api", tags=["prefs"])
-_lock = threading.Lock()
+LOCK = threading.Lock()  # held while prefs.json is read and rewritten
 
 
 def prefs_path(request: Request) -> Path:
@@ -42,6 +42,16 @@ def apply_changes(prefs: dict[str, str], changes: dict[str, str | None]) -> dict
     return {**kept, **{k: v for k, v in changes.items() if v is not None}}
 
 
+def write_prefs(path: Path, prefs: dict[str, str]) -> None:
+    """Write ``prefs`` whole (a crash never leaves half); the caller holds `LOCK`."""
+    text = json.dumps(prefs)
+    if len(text.encode("utf-8")) > MAX_BYTES:
+        raise HTTPException(413, "too much remembered state")
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
 @router.get("/prefs")
 def get_prefs(request: Request) -> dict[str, str]:
     return read_prefs(prefs_path(request))
@@ -51,15 +61,18 @@ def get_prefs(request: Request) -> dict[str, str]:
 def set_prefs(request: Request, changes: dict[str, str | None]) -> dict[str, str]:
     """Merge ``changes`` into the saved values (written whole, so a crash never leaves half)."""
     path = prefs_path(request)
-    with _lock:
+    with LOCK:
         prefs = apply_changes(read_prefs(path), changes)
-        text = json.dumps(prefs)
-        if len(text.encode("utf-8")) > MAX_BYTES:
-            raise HTTPException(413, "too much remembered state")
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(text, encoding="utf-8")
-        os.replace(tmp, path)
+        write_prefs(path, prefs)
     return prefs
 
 
-__all__ = ["MAX_BYTES", "PREFS_FILE", "apply_changes", "read_prefs", "router"]
+__all__ = [
+    "LOCK",
+    "MAX_BYTES",
+    "PREFS_FILE",
+    "apply_changes",
+    "read_prefs",
+    "router",
+    "write_prefs",
+]

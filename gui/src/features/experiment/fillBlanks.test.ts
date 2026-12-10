@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import type { Entry, Listing } from "@/api/types";
+import { conditionsFromFolders, keepBlanksImagedLike } from "./fill";
+import { emptyDraft, reducer } from "./model";
+import { flatStacks } from "./stackEdits";
+
+const listing = (path: string, names: string[]): Listing => ({
+  path,
+  parent: null,
+  entries: names.map((name): Entry => ({ name, path: `${path}/${name}`, kind: "volume", size: null, modified: 0, format: null, reader_missing: null })),
+});
+const last = (path: string) => path.split("/").pop();
+/** Each condition as [name, stacks, its blanks' file names]. */
+const shape = (d: { conditions: { name: string; stacks: unknown[]; blanks: string[] }[] }) => d.conditions.map((c) => [c.name, c.stacks.length, c.blanks.map(last)]);
+
+describe("a flat folder's conditions and their blanks", () => {
+  it("splits by material, not by imaging depth, and gives each its numbered blanks", () => {
+    const flat = listing("/d/Extruded", ["1_1.oib", "1_2.oib", "1_3.oib", "1_3 deep.oib", "1_3 deep2.oib", "2_1.oib", "2_2.oib", "2_3 deep.oib", "2_3 deep2.oib"]);
+    const blanks = ["1 no fluo.oib", "1 no fluo2 30st.oib", "2 no fluoro 30.oib", "2 no fluoro 100.oib"];
+    const out = conditionsFromFolders(listing("/d/Extruded", [...flat.entries.map((e) => e.name), ...blanks]), []);
+    expect(shape(out.draft)).toEqual([
+      ["1", 5, ["1 no fluo.oib", "1 no fluo2 30st.oib"]],
+      ["2", 4, ["2 no fluoro 30.oib", "2 no fluoro 100.oib"]],
+    ]);
+  });
+
+  it("splits by a shared first word when the full names do not group, and by the same words in any order", () => {
+    const flat = listing("/d/Gels", ["Lab Gel Dextra.oib", "Lab Gel Dextran deep (1).oib", "Hybrid Dextran deep.oib", "Hybrid Dextran deep2 (1).oib", "Hybrid Dextran.oib", "Lab no fluo.oib", "Hybrid no fluo.oib"]);
+    expect(shape(conditionsFromFolders(flat, []).draft)).toEqual([
+      ["Hybrid", 3, ["Hybrid no fluo.oib"]],
+      ["Lab", 2, ["Lab no fluo.oib"]],
+    ]);
+    const bag = conditionsFromFolders(listing("/d/H", ["Hybrid 14D middle new1.tif", "Hybrid 14D new middle3.tif", "Hybrid 7D a.tif", "Hybrid 7D a (2).tif"]), []);
+    expect(shape(bag.draft)).toEqual([
+      ["Hybrid 7D a", 2, []],
+      ["Hybrid 14D middle new", 2, []],
+    ]);
+  });
+
+  it("keeps the blanks imaged like most of a condition's stacks, and says which were set aside", () => {
+    const names = ["1_1", "1_2", "1_3 deep", "2_1", "2_2", "1 no fluo", "1 no fluo2 30st", "1 no fluo2", "2 no fluoro 30"];
+    const filled = conditionsFromFolders(listing("/d/Extruded", names.map((n) => `${n}.oib`)), []);
+    const at = (n: string) => `/d/Extruded/${n}.oib`;
+    const imaging = new Map([
+      ...["1_1", "1_2", "2_1", "2_2", "2 no fluoro 30"].map((n) => [at(n), { slices: 30, yx: [1024, 1024] as const }] as const),
+      [at("1_3 deep"), { slices: 100, yx: [512, 512] as const }],
+      [at("1 no fluo"), { slices: 55, yx: [1024, 1024] as const }],
+      [at("1 no fluo2 30st"), { slices: 31, yx: [1024, 1024] as const }],
+      [at("1 no fluo2"), { slices: 100, yx: [512, 512] as const }],
+    ]);
+    const out = keepBlanksImagedLike(filled, imaging);
+    expect(shape(out.draft)).toEqual([
+      ["1", 3, ["1 no fluo2 30st.oib"]],
+      ["2", 2, ["2 no fluoro 30.oib"]],
+    ]);
+    expect(out.notes.at(-1)).toBe("1 takes 1 no fluo2 30st, imaged like most of its stacks (31 slices of 1024 × 1024); 1 no fluo and 1 no fluo2 were set aside.");
+    // a file not read leaves the fill as it is
+    expect(keepBlanksImagedLike(filled, new Map())).toBe(filled);
+  });
+});
+
+describe("blanks moving with their stacks", () => {
+  it("takes the blanks named for the moved stacks with them, and leaves unnamed blanks where they are", () => {
+    let d = reducer(emptyDraft(), { type: "addCondition", name: "Gels" });
+    const gels = d.conditions[0]!.id;
+    d = reducer(d, { type: "addStacks", id: gels, paths: ["/Lab Gel deep (1).oib", "/Hybrid deep (1).oib", "/Hybrid deep (2).oib"] });
+    for (const b of ["/Lab Gel no fluo.oib", "/Hybrid no fluo.oib", "/blank.oib"]) d = reducer(d, { type: "addBlank", id: gels, path: b });
+    d = reducer(d, { type: "addCondition", name: "Hybrid" });
+    const ids = flatStacks(d).flatMap(({ stack }) => (stack.path.startsWith("/Hybrid") ? [stack.id] : []));
+    const next = reducer(d, { type: "moveStacks", stackIds: ids, to: d.conditions[1]!.id, index: 0 });
+    expect(next.conditions.map((c) => c.blanks)).toEqual([
+      ["/blank.oib", "/Lab Gel no fluo.oib"],
+      ["/blank.oib", "/Hybrid no fluo.oib"],
+    ]);
+  });
+
+  it("leaves the blanks as they were when no blank names the stacks", () => {
+    let d = reducer(emptyDraft(), { type: "addCondition", name: "A" });
+    d = reducer(d, { type: "addCondition", name: "B" });
+    d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/4h_1.oib", "/4h_2.oib"] });
+    d = reducer(d, { type: "addBlank", id: d.conditions[0]!.id, path: "/Lab Gel no fluo.oib" });
+    const moved = reducer(d, { type: "moveStacks", stackIds: [d.conditions[0]!.stacks[0]!.id], to: d.conditions[1]!.id, index: 0 });
+    expect(moved.conditions.map((c) => c.blanks)).toEqual([["/Lab Gel no fluo.oib"], []]);
+  });
+});
