@@ -259,6 +259,15 @@ def test_quant2d_preview_runs_measure_image_and_outlines_the_mask(env):
     assert stack.status_code == 422 and "2D images" in stack.json()["detail"]
 
 
+@pytest.mark.parametrize("kind", ["domains", "depth", "quant3d"])
+def test_an_analysis_of_depth_refuses_a_single_2d_image(env, kind):
+    """The reverse of 2D coverage refusing a z-stack: one slice has no depth, so no
+    share of gel volume or penetration is reported for it."""
+    c, image = env["client"], env["paths"]["image"]
+    r = c.post(f"/api/preview/{kind}", json={"path": image})
+    assert r.status_code == 422 and ("z-stack" in r.json()["detail"])
+
+
 def test_viability_preview_runs_the_driver_per_stack_function(env):
     from fluorostats import viability_batch
 

@@ -15,6 +15,8 @@ import { listTree } from "./fillFromFolder";
 import { useFolderLeaveOut, useFolderLeftOut } from "./folderLeaveOut";
 import { useUnreadable } from "./thumbs";
 import { useModKey } from "@/lib/useModKey";
+import { useApp } from "@/app/store";
+import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { folderConditions, mixedConditions } from "./folderReads";
 import s from "./FolderInput.module.css";
 
@@ -40,6 +42,8 @@ interface FolderInputProps {
 export function FolderInput({ analysis, folder, onFolder, conditionParam, conditionFrom, onConditionFrom }: FolderInputProps) {
   const [picking, setPicking] = useState(!folder);
   const inputs = useFolderInputs(folder, analysis, conditionFrom);
+  // with no folder yet, the picker opens on the open stack's dataset (the folder of condition folders), never inside one condition
+  const dataset = useDatasetOf(useApp((st) => st.stackPath));
 
   return (
     <div className={s.wrap}>
@@ -57,7 +61,7 @@ export function FolderInput({ analysis, folder, onFolder, conditionParam, condit
       {picking && (
         <FolderPicker
           title="Folder to analyse"
-          start={folder}
+          start={folder ?? dataset}
           tall
           mode={{
             kind: "folder",
