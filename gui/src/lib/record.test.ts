@@ -313,6 +313,26 @@ describe("methodsParagraph", () => {
     expect(methodsParagraph({ ...viability, live_channel: 0, dead_channel: 1, resolved: { ...viability.resolved, live_channel: 0, dead_channel: 1 }, channel_flags: four })).not.toContain("taken by position");
   });
 
+  it("never says the channels were identified by dye names when no name showed one, nor writes a placeholder as a dye", () => {
+    const stacks = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `s${i}`, path: `/d/s${i}.tif` }));
+    const run = (n: number, extra: Record<string, unknown> = {}) => ({ tool: "viability", status: "complete", resolved: { groups: [{ name: "A", stacks: stacks(n) }], ...extra } });
+    const flags = (n: number) => Array.from({ length: n }, (_, i) => ({ group: "A", stack: `s${i}`, role: "primary", note: "no channel name shows a live or dead dye (channels: none)" }));
+    // no names at all (an ImageJ file), every stack by position
+    const all = methodsParagraph({ ...run(2), channel_flags: flags(2) });
+    expect(all).toContain("(live and dead channels taken by position, as no channel name showed a live or dead dye)");
+    expect(all).not.toContain("identified by their dye names");
+    // some stacks by name, some by position
+    expect(methodsParagraph({ ...run(3), channel_flags: flags(1) })).toContain("(live and dead channels identified by their dye names except in the stacks named below, taken by position)");
+    expect(methodsParagraph(run(2))).toContain("(live and dead channels identified by their dye names)");
+    // one channel set, the other found: said apart
+    expect(methodsParagraph({ ...run(2, { live_channel: 4 }), channel_flags: flags(2) })).toContain("(live channel 5, dead channel taken by position, as no channel name showed a live or dead dye)");
+    expect(methodsParagraph(run(2, { dead_channel: 1 }))).toContain("(dead channel 2, live channel identified by its dye name)");
+    // six channels named only "Ch1"…"Ch6": the numbers, never the placeholders, as if they were dyes
+    const six = { ...run(2, { live_channel: 4, dead_channel: 5 }), channel_names: ["Ch1", "Ch2", "Ch3", "Ch4", "C5", "Channel 6"] };
+    expect(methodsParagraph(six)).toContain("(live channel 5, dead channel 6)");
+    expect(methodsParagraph({ ...six, channel_names: ["DAPI", "Ch2", "Ch3", "Ch4", "Calcein", "EthD-1"] })).toContain("(live channel Calcein, dead channel EthD-1)");
+  });
+
   it("says when files named like blanks were measured as samples, in a folder run or an experiment", () => {
     const kept = { ...quant3d, files_read: { files: ["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/B/b1.tif"], output_dir: "/out" } };
     expect(readRecord(kept)!.blankNamedSamples).toEqual(["/d/Control/Control 1.tif", "/d/Control/Control 2.tif"]);

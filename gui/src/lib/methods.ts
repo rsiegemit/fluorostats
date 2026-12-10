@@ -264,7 +264,25 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
 };
 
 /** A channel as the interface names it: its recorded name, else its number counted from 1. */
-const channelWord = (r: RecordView, i: number) => r.channelNames[i] || String(i + 1);
+/** A recorded channel name that names no dye, only a number ("Ch1", "C2", "Channel 3", "ch01"): never written as a dye. */
+const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;
+const channelWord = (r: RecordView, i: number) => {
+  const name = (r.channelNames[i] ?? "").trim();
+  return name && !PLACEHOLDER.test(name) ? name : String(i + 1);
+};
+
+/** How the live and dead channels were chosen, for the Methods' first sentence: as set, by a dye name in the channel
+    names, or by position where no name showed a dye (`flagged` of the run's `total` stacks; run_config's channel_flags). */
+function liveDeadChoice(r: RecordView, live: number | null, dead: number | null): string {
+  if (live !== null && dead !== null) return `live channel ${channelWord(r, live)}, dead channel ${channelWord(r, dead)}`;
+  const set = live !== null ? `live channel ${channelWord(r, live)}, ` : dead !== null ? `dead channel ${channelWord(r, dead)}, ` : "";
+  const what = live !== null ? "dead channel" : dead !== null ? "live channel" : "live and dead channels";
+  const flagged = r.channelFlags.length;
+  const total = r.conditions.reduce((a, c) => a + c.primary + c.aux, 0);
+  if (!flagged) return `${set}${what} identified by ${live !== null || dead !== null ? "its dye name" : "their dye names"}`;
+  if (flagged >= total) return `${set}${what} taken by position, as no channel name showed a live or dead dye`;
+  return `${set}${what} identified by ${live !== null || dead !== null ? "its dye name" : "their dye names"} except in the stacks named below, taken by position`;
+}
 
 /** Live/Dead stacks whose channels no dye name identified, so were taken by position, and whether they entered the statistics; or "". */
 function byPositionSentence(flags: readonly ChannelFlag[]): string {
@@ -293,7 +311,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   ].join("");
   const attenuation = str(m.attenuation_correction);
   return [
-    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${live !== null && dead !== null ? `live channel ${channelWord(r, live)}, dead channel ${channelWord(r, dead)}` : "live and dead channels identified by their dye names"}).`,
+    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${liveDeadChoice(r, live, dead)}).`,
     live !== null && dead !== null ? "" : byPositionSentence(r.channelFlags),
     attenuation
       ? `Before any measurement, every z slice of both channels was scaled so that its mean intensity matched a reference slice (${inProse(choiceWord(analysis, "attenuation_correction", attenuation))}), to correct for signal lost with depth.`
