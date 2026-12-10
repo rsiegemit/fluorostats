@@ -6,7 +6,7 @@ import { startsAboveGel } from "@/lib/depthSurface";
 import { basename, dirname, fileStem } from "@/lib/format";
 
 /**
- * Depth measured from the first slice of a stack that seems to start above the gel: say so,
+ * Depth measured from the first slice of a stack that seems to start above the sample: say so,
  * and switch the gel surface to "Detect automatically" in one click.
  */
 export function SurfaceHint({
@@ -25,12 +25,12 @@ export function SurfaceHint({
       tone="warn"
       title={
         one
-          ? "This stack seems to start above the gel"
-          : `${stacks.length} stacks seem to start above the gel`
+          ? "This stack seems to start above the sample"
+          : `${stacks.length} stacks seem to start above the sample`
       }
     >
       {one ? "Its" : "Their"} brightest slice lies well below the first, so
-      taking the first slice as the surface also measures what is above the gel
+      taking the first slice as the surface also measures what is above the sample
       and inflates the area under the curve ({names}).{" "}
       <Button size="sm" onClick={onDetect}>
         Detect automatically
@@ -57,7 +57,7 @@ export function PreviewSurfaceHint({
   return <SurfaceHint stacks={[stack]} onDetect={onDetect} />;
 }
 
-/** The stacks of a depth run that, measured from their first slice, seem to start above the gel (each checked once, by its live preview). */
+/** The stacks of a depth run that, measured from their first slice, seem to start above the sample (each checked once, by its live preview). */
 export function useStartsAboveGel(
   stacks: readonly string[],
   settings: Record<string, unknown>,

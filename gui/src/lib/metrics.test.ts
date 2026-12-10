@@ -14,7 +14,7 @@ describe("the metric dictionary", () => {
   });
 
   it("reads a column by what it means in the analysis that wrote it", () => {
-    expect(metricInfo("volume_fraction", "domains").label).toBe("Share of gel volume");
+    expect(metricInfo("volume_fraction", "domains").label).toBe("Share of material volume");
     expect(metricInfo("volume_fraction", "quant3d").label).toBe("Volume fraction");
     expect(metricInfo("n_components", "domains").label).toBe("Separate pieces");
   });

@@ -320,6 +320,20 @@ def test_live_dead_by_count_auto_fills_the_chosen_methods_columns():
         (["Propidium iodide", "Alexa Fluor 488"], (1, 0)),
         (["DAPI", "FITC", "EthD-1"], (1, 2)),
         (["GFP", "ethidium homodimer"], (0, 1)),
+        # how microscopes name channels by default: laser line, colour, the role itself
+        (["488 nm", "561 nm"], (0, 1)),
+        (["Ex561/Em610", "Ex488/Em520"], (1, 0)),
+        (["Green", "Red"], (0, 1)),
+        (["Live", "Dead"], (0, 1)),
+        (["EGFP", "mCherry"], (0, 1)),
+        (["FITC", "TRITC"], (0, 1)),
+        (["Fluorescein", "Ethidium homodimer"], (0, 1)),
+        (["Calcein", "SYTOX Orange"], (0, 1)),
+        (["Calcein AM", "7-AAD"], (0, 1)),
+        (["AF488", "DRAQ7"], (0, 1)),
+        (["CF488A", "Texas Red"], (0, 1)),
+        (["TO-PRO-3", "Calcein"], (1, 0)),
+        (["Hoechst", "CellTracker Green", "640 nm"], (1, 2)),
     ],
 )
 def test_live_dead_channels_from_dye_names(names, expected):
@@ -342,12 +356,28 @@ def test_live_dead_channels_explicit_and_fallback():
         viability.live_dead_channels(["a", "b"], live=0, dead=2)
 
 
-@pytest.mark.parametrize("names", [["TRITC", "FITC"], ["Ch1", "GFP"], ["PI", "Ch2"]])
+@pytest.mark.parametrize("names", [["DAPI", "FITC"], ["Ch1", "GFP"], ["PI", "Ch2"]])
 def test_live_dead_channels_guess_takes_the_channel_left_over(names):
     """One dye recognised: the other role takes the remaining channel (with the
     positional-guess warning) instead of colliding with the recognised one."""
     with pytest.warns(RuntimeWarning, match="by position"):
         assert viability.live_dead_channels(names) == (1, 0)
+
+
+@pytest.mark.parametrize(
+    "names, expected",
+    [
+        # the dead guess skips the nuclear stain and lands on the next channel
+        (["DAPI", "AF488", "Cy3", "Cy5", "SiR-actin", "Brightfield"], (1, 2)),
+        (["Hoechst 33342", "Cy3", "GFP"], (2, 1)),
+        # no channel but the nuclear one is left for the dead guess: the old position
+        (["DAPI", "Alexa Fluor 647"], (1, 0)),
+        (["BF", "Ch2", "Ch3"], (1, 2)),
+    ],
+)
+def test_live_dead_guesses_never_take_a_nuclear_stain_or_transmitted_light(names, expected):
+    with pytest.warns(RuntimeWarning, match="by position"):
+        assert viability.live_dead_channels(names) == expected
 
 
 def test_live_dead_channels_rejects_negative_indices():

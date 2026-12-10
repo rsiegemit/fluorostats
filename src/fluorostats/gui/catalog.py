@@ -213,7 +213,7 @@ def click_defaults(command: str) -> dict[str, Any]:
 DOMAIN_SETTINGS = {
     "enrich": (
         "Brighter than surroundings by",
-        "How much brighter than the gel around it a region must be.",
+        "How much brighter than the material around it a region must be.",
         False,
         "×",
         1.1,
@@ -240,7 +240,7 @@ DOMAIN_SETTINGS = {
     ),
     "n_sigma": (
         "Noise margin",
-        "How many noise levels above the gel a region must also be.",
+        "How many noise levels above the material around it a region must also be.",
         True,
         "σ",
         1.0,
@@ -364,20 +364,20 @@ def _domains_analysis() -> Analysis:
     return Analysis(
         id="domains",
         title="Find rounded structures",
-        summary="Count and measure regions brighter than the gel around them, such as dextran-rich droplets: size, number, depth, and fluorescence inside versus outside.",
+        summary="Count and measure regions that take up more tracer than the material around them (for example phase-separated domains): size, number, depth, and fluorescence inside versus outside. To count cells or nuclei, use 3D network and coverage with Count objects.",
         input="manifest",
         needs="Stacks grouped by condition, ideally with a blank (no-dye) stack per condition.",
         params=[
             Param(
                 name="channel",
                 label="Tracer channel",
-                help="The channel with the soaked dye.",
+                help="The channel with the tracer.",
                 kind="channel",
                 default=domains_batch.DEFAULTS["channel"],
             ),
             Param(
                 name="surface",
-                label="Gel surface",
+                label="Sample surface",
                 help="Where depth 0 is.",
                 kind="choice",
                 default=domains_batch.DEFAULTS["surface"],
@@ -468,8 +468,8 @@ def _depth_analysis() -> Analysis:
             ),
             Param(
                 name="surface",
-                label="Gel surface",
-                help="Detect it when stacks start above the gel or the gel is tilted.",
+                label="Sample surface",
+                help="Detect it when stacks start above the sample or the sample is tilted.",
                 kind="choice",
                 default=_DEPTH["surface"],
                 choices=list(SURFACE_MODES),
@@ -487,7 +487,7 @@ def _depth_analysis() -> Analysis:
             Param(
                 name="retention_depths_um",
                 label="Signal left at depths",
-                help="Depths below the surface in µm, separated by commas, e.g. 96, 240: each "
+                help="Depths below the surface in µm, separated by commas, e.g. 50, 150: each "
                 "stack's signal there as a share of its surface signal. Empty for none.",
                 kind="text",
                 default="",
@@ -552,7 +552,7 @@ def _viability_depth_params() -> list[Param]:
             name="depth_profile",
             label="Live and dead by depth",
             help="Also measures live, dead and viability in every slice, to show whether "
-            "cells die deeper in the gel.",
+            "cells die deeper in the sample.",
             kind="boolean",
             default=False,
             advanced=True,
@@ -604,14 +604,14 @@ def _viability_analysis() -> Analysis:
             Param(
                 name="live_channel",
                 label="Live channel",
-                help="Calcein or similar; leave empty to detect from channel names.",
+                help="Calcein or similar; leave empty to choose from channel names.",
                 kind="channel",
                 default=None,
             ),
             Param(
                 name="dead_channel",
                 label="Dead channel",
-                help="Propidium iodide or similar; leave empty to detect.",
+                help="Propidium iodide or similar; leave empty to choose from channel names.",
                 kind="channel",
                 default=None,
             ),
@@ -695,11 +695,9 @@ def _optional(command: str) -> dict[str, list[str]]:
 
 
 def catalog() -> list[Analysis]:
-    """Every analysis the GUI offers, in the order the UI lists them."""
+    """Every analysis the GUI offers, in the order the UI lists them: the general
+    ones first, the ones made for one kind of experiment after."""
     return [
-        _domains_analysis(),
-        _depth_analysis(),
-        _viability_analysis(),
         Analysis(
             id="quant3d",
             title="3D network and coverage",
@@ -724,6 +722,9 @@ def catalog() -> list[Analysis]:
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant2d"),
         ),
+        _viability_analysis(),
+        _depth_analysis(),
+        _domains_analysis(),
     ]
 
 

@@ -13,29 +13,33 @@ function useFirstAnswer() {
 }
 
 /**
- * Run's question about stacks whose channel names show no live or dead dye (a DAPI stack among
- * Live/Dead stacks): keeping them out of the statistics is offered first (they are still measured
- * and listed, as extra fields), and nothing counts them without a click.
+ * Run's question about stacks whose channel names show no live or dead dye and differ from the
+ * others' (a DAPI stack among Live/Dead stacks): keeping them out of the statistics is offered
+ * first (they are still measured and listed, as extra fields), unless that would keep out every
+ * counted stack (`all`): counting them comes first then. Nothing counts them without a click.
  */
-export function ChannelsQuestion({ odd, onKeepOut, onRun }: { odd: readonly OddChannels[]; onKeepOut: () => void; onRun: () => void }) {
+export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: readonly OddChannels[]; all?: boolean; onKeepOut: () => void; onRun: () => void }) {
   const first = useFirstAnswer();
   const one = odd.length === 1;
+  const keepOut = (
+    <Button key="out" size="sm" ref={all ? undefined : first} onClick={onKeepOut}>
+      {one ? "Keep it out of the statistics" : "Keep them out of the statistics"}
+    </Button>
+  );
+  const count = (
+    <Button key="count" size="sm" ref={all ? first : undefined} onClick={onRun}>
+      {one ? "Count it anyway" : "Count them anyway"}
+    </Button>
+  );
   return (
     <Notice>
-      <span id="run-channels">{`${one ? odd[0]!.label : `${odd.length} stacks`} would be measured on the wrong channels.`}</span>
+      <span id="run-channels">{`${one ? odd[0]!.label : `${odd.length} stacks`} may be measured on the wrong channels: keep ${one ? "it" : "them"} out, count ${one ? "it" : "them"} anyway, or choose the live and dead channels in the settings.`}</span>
       <ul className={s.askList} aria-label="Stacks with other channels">
         {odd.map((o) => (
           <li key={o.stackId}>{o.sentence}</li>
         ))}
       </ul>
-      <NoticeActions>
-        <Button size="sm" ref={first} onClick={onKeepOut}>
-          {one ? "Keep it out of the statistics" : "Keep them out of the statistics"}
-        </Button>
-        <Button size="sm" onClick={onRun}>
-          {one ? "Count it anyway" : "Count them anyway"}
-        </Button>
-      </NoticeActions>
+      <NoticeActions>{all ? [count, keepOut] : [keepOut, count]}</NoticeActions>
     </Notice>
   );
 }

@@ -104,10 +104,29 @@ COUNT_METHODS = tuple(_COUNTERS)
 
 
 # Well-known Live/Dead dyes, matched in channel names when a run does not give its
-# channel indices. Live: calcein, FITC, GFP, Alexa Fluor 488. Dead: propidium iodide,
-# ethidium homodimer. Other dyes (e.g. DAPI, far-red labels) are never guessed.
-LIVE_DYES = re.compile(r"calcein|fitc|gfp|alexa.*488|af\s*488", re.IGNORECASE)
-DEAD_DYES = re.compile(r"propidium|\bpi\b|ethd|ethidium", re.IGNORECASE)
+# channel indices. Live: calcein, FITC/fluorescein, GFP/EGFP, 488 nm dyes (Alexa Fluor,
+# CF), the words "live" and "green". Dead: propidium iodide, ethidium homodimer, SYTOX,
+# 7-AAD, DRAQ7, TO-PRO, mCherry and TRITC-type reds, 561/594/640 nm lines, the words "dead" and
+# "red". A laser line or colour is only how the microscope names a channel: a match is
+# the likely role, never proof. Other dyes (DAPI, Hoechst, Alexa Fluor 647) are never
+# guessed. A digit or letter never touches a matched number ("1488" is no 488).
+LIVE_DYES = re.compile(
+    r"calcein|fitc|fluorescein|gfp|alexa.*488|af\s*488|cf\s*488|(?<!\d)488(?!\d)|\blive\b|\bgreen\b",
+    re.IGNORECASE,
+)
+DEAD_DYES = re.compile(
+    r"propidium|\bpi\b|ethd|ethidium|sytox|7-?aad|draq\s*7|to-?pro|mcherry|tritc|"
+    r"(?<!\d)(?:561|594|640)(?!\d)|\bdead\b|\bred\b",
+    re.IGNORECASE,
+)
+
+
+# Channels that are never live or dead stains: nuclear counterstains and transmitted light.
+# A positional guess skips them.
+NOT_VIABILITY = re.compile(
+    r"dapi|hoechst|draq\s*5|\bbf\b|brightfield|bright[\s_-]?field|\bdic\b|phase|transmitted|\btl\b",
+    re.IGNORECASE,
+)
 
 
 def channel_note(channel_names: list[str], live: int | None = None, dead: int | None = None) -> str:
@@ -137,8 +156,8 @@ def live_dead_channels(
 
     An index given explicitly is used as is. Otherwise the first channel whose name
     matches `LIVE_DYES` / `DEAD_DYES` is chosen; with no match the channel is a guess
-    by position (live 0, dead 1; the other of the two when that one is already the
-    other role's channel), announced with a RuntimeWarning. Raises ValueError if both resolve to one channel or an
+    by position (live 0, dead 1, else the next channel that is neither the other role's nor
+    a nuclear stain or transmitted light, `NOT_VIABILITY`), announced with a RuntimeWarning. Raises ValueError if both resolve to one channel or an
     index is negative or past the channel count.
     """
 
@@ -148,7 +167,15 @@ def live_dead_channels(
         return next((i for i, name in enumerate(channel_names) if pattern.search(name)), None)
 
     def guess(role, preferred, taken):
-        default = preferred if preferred != taken else 1 - preferred
+        # the preferred position, else the next channel, never the other role's nor a nuclear
+        # stain or transmitted light (DAPI, Hoechst, brightfield); with none left, 0 or 1
+        order = [preferred] + [i for i in range(len(channel_names)) if i != preferred]
+        fits = [
+            i
+            for i in order
+            if i < len(channel_names) and i != taken and not NOT_VIABILITY.search(channel_names[i])
+        ]
+        default = fits[0] if fits else (preferred if preferred != taken else 1 - preferred)
         warnings.warn(
             f"no channel name identifies the {role} channel among "
             f"{channel_names}; using channel {default} by position. Set "
