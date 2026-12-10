@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { SIGNIFICANT, above, deltaText, isClear, runTest, capitalFirst, said, samplesText, sigText, statText, strongestFirst, valueText } from "./words";
+import { SIGNIFICANT, above, deltaText, isClear, runTest, capitalFirst, said, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -160,7 +160,7 @@ export const isolate = (name: string) => (RTL.test(name) ? `\u2068${name}\u2069`
  * the tables name each statistic in full).
  */
 const testText = (t: Contrast) =>
-  [`${t.a} vs ${t.b}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${sigText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
+  [`${t.a} vs ${t.b}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${uText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
 
 /** " · means ×5.45": the higher mean over the lower, when both are above 0. */
 const foldText = (top: StripGroup, bottom: StripGroup) =>
