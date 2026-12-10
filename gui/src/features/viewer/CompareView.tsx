@@ -5,7 +5,8 @@ import { defaultChannels, useApp } from "@/app/store";
 import { Button, Tooltip } from "@/components";
 import { fmtNumber } from "@/lib/format";
 import { SHORTCUTS, typingIn } from "@/lib/shortcuts";
-import { compareFolders, compareGrid, paneName, railOrder } from "./compareModel";
+import { cssVar } from "@/lib/color";
+import { compareFolders, compareGrid, compareWidth, paneName, railOrder } from "./compareModel";
 import { ComparePane } from "./ComparePane";
 import { sliceLayout } from "./layout";
 import { StackError } from "./StackError";
@@ -53,7 +54,10 @@ function Comparison({ meta, paths }: { meta: StackMeta; paths: string[] }) {
   useViewerKeys({ root: column, enabled: true, stepAxis: "z", stepLen: nz, onFit: fit, onZoom: zoomBy, space, onChannel: channelKeys.toggle, onAutoContrast: channelKeys.auto });
   useEndKey(end);
   const area = useRef<HTMLDivElement>(null);
-  const grid = compareGrid(paths.length, useElementSize(area), layout.width / layout.height);
+  const room = useElementSize(area);
+  const grid = compareGrid(paths.length, room, layout.width / layout.height);
+  // the panes narrowed to their images (each under its name row), centred in the room
+  const width = compareWidth(room, grid, layout.width / layout.height, parseFloat(cssVar("--row")) || 0);
   // the panes in the rail's order; the stack opened first keeps the display, the frame and the bold name
   const shown = railOrder(paths);
   const last = shown[shown.length - 1];
@@ -75,10 +79,12 @@ function Comparison({ meta, paths }: { meta: StackMeta; paths: string[] }) {
           </Tooltip>
         </div>
       </div>
-      <div ref={area} className={s.grid} style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }}>
-        {shown.map((p) => (
-          <ComparePane key={p} path={p} name={paneName(p, paths[0]!)} open={p === paths[0]} view={view} onView={changeView} space={space} frame={p === paths[0] ? root : undefined} scale={p === last} />
-        ))}
+      <div ref={area} className={s.room}>
+        <div className={s.grid} style={{ width: width ?? undefined, gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }}>
+          {shown.map((p) => (
+            <ComparePane key={p} path={p} name={paneName(p, paths[0]!)} open={p === paths[0]} view={view} onView={changeView} space={space} frame={p === paths[0] ? root : undefined} scale={p === last} />
+          ))}
+        </div>
       </div>
       <CompareDepth nz={nz} umPerPlane={meta.voxel_size_um[0]} />
     </div>
@@ -90,8 +96,8 @@ function useSharedChannels(meta: StackMeta) {
   const setChannels = useApp((st) => st.setChannels);
   const nc = meta.shape[0];
   useEffect(() => {
-    if (useApp.getState().channels.length !== nc) setChannels(defaultChannels(nc));
-  }, [nc, setChannels]);
+    if (useApp.getState().channels.length !== nc) setChannels(defaultChannels(nc, meta.channels.map((c) => c.name)));
+  }, [nc, meta, setChannels]);
 }
 
 /** Under the panes: the shared plane as a slider, and where it is. */

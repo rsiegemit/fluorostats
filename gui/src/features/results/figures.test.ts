@@ -84,8 +84,21 @@ describe("captions from sample names", () => {
 
 describe("figure titles and navigation", () => {
   it("turns file names into readable titles", () => {
-    expect(figureTitle("fig_auc_normalized_0_100um")).toBe("Auc normalized 0 100um");
+    // a figure of a measure is captioned with the metric dictionary's name
+    expect(figureTitle("fig_auc_normalized_0_100um")).toBe("Normalised AUC, 0–100 µm");
+    expect(figureTitle("figures/auc_absolute_0_200um")).toBe("Absolute AUC, 0–200 µm");
+    expect(figureTitle("fig_lambda_um")).toBe("Penetration constant λ");
     expect(figureTitle("figures/GelMA-ALMA_1_2_qc")).toBe("GelMA-ALMA 1 2 qc");
+  });
+
+  it("names a summary figure by the measure it draws, as the dictionary does, not by its file name", () => {
+    expect(figureTitle("fig_auc_normalized_0_100um")).toBe("Normalised AUC, 0–100 µm");
+    expect(figureTitle("fig_auc_absolute_0_100um")).toBe("Absolute AUC, 0–100 µm");
+    expect(figureTitle("fig_depth_absolute")).toBe("Intensity against depth");
+    expect(figureTitle("fig_depth_normalized")).toBe("Normalised intensity against depth");
+    expect(figureTitle("fig_auc_retention_multiwindow")).toBe("Signal retained, window by window");
+    // a figure of no known measure keeps its name in words
+    expect(figureTitle("fig_overview_panel")).toBe("Overview panel");
   });
 
   it("wraps around", () => {

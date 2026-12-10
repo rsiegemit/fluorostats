@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMPARE_MAX, toggleCompared } from "@/app/store";
-import { compareFolders, compareGrid, paneName, planeOf, railOrder } from "./compareModel";
+import { compareFolders, compareGrid, compareWidth, paneName, planeOf, railOrder } from "./compareModel";
 
 describe("choosing the stacks to compare", () => {
   it("starts from the open stack, adds and takes out with each ⌘-click, and keeps the open one", () => {
@@ -35,6 +35,14 @@ describe("the compare grid", () => {
     // three wide stacks in a tall area: one above the other
     expect(compareGrid(3, { width: 600, height: 900 }, 3)).toEqual({ columns: 1, rows: 3 });
     expect(compareGrid(3, null, 1)).toEqual({ columns: 3, rows: 1 });
+  });
+
+  it("narrows the panes to their images, so no black bars stand beside them", () => {
+    // four square stacks two by two in a wide room: each pane as wide as its image (its height under the name row)
+    expect(compareWidth({ width: 1650, height: 1220 }, { columns: 2, rows: 2 }, 1, 28)).toBe(2 * (610 - 28) + 1);
+    // a room narrower than the images keeps its width
+    expect(compareWidth({ width: 600, height: 1220 }, { columns: 2, rows: 2 }, 1, 28)).toBe(600);
+    expect(compareWidth(null, { columns: 2, rows: 2 }, 1, 28)).toBeNull();
   });
 
   it("shows the panes in the rail's order, whichever was open first", () => {

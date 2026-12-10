@@ -97,6 +97,8 @@ type DraftAction =
   | { type: "dismissSuggestion"; id: string; stackId: string }
   | { type: "acceptSuggestions" }
   | { type: "addBlank"; id: string; path: string }
+  /** Give every condition this condition's blanks. */
+  | { type: "blanksToAll"; id: string }
   | { type: "removeBlank"; id: string; path: string };
 
 export type Action = DraftAction | StackAction;
@@ -137,6 +139,13 @@ function addStacks(c: Condition, paths: string[]): Condition {
 const addBlank = (c: Condition, path: string): Condition =>
   c.blanks.includes(path) ? c : { ...c, blanks: [...c.blanks, path], stacks: c.stacks.filter((s) => s.path !== path) };
 
+/** The blanks every condition shares (none when they differ, or there are no conditions). */
+function sharedBlanks(d: Draft): string[] {
+  const [first, ...rest] = d.conditions;
+  const key = (c: Condition) => [...c.blanks].sort().join("\n");
+  return first && rest.every((c) => key(c) === key(first)) ? [...first.blanks] : [];
+}
+
 const acceptSuggestions = (d: Draft): Draft => ({
   ...d,
   conditions: d.conditions.map((c) => ({
@@ -145,12 +154,19 @@ const acceptSuggestions = (d: Draft): Draft => ({
   })),
 });
 
+/** What marking every suggested extra field leaves each condition that has one: "4 h with 1 sample", and whether any keeps fewer than three. */
+export function afterMarking(d: Draft): { left: string[]; thin: boolean } {
+  const affected = d.conditions.filter((c) => c.stacks.some((s) => s.suggestion));
+  const kept = affected.map((c) => c.stacks.filter((s) => s.role === "primary" && !s.suggestion).length);
+  return { left: affected.map((c, i) => `${c.name} with ${count(kept[i]!, "sample")}`), thin: kept.some((n) => n < 3) };
+}
+
 function conditionEdit(d: Draft, a: DraftAction): Draft {
   switch (a.type) {
     case "load":
       return a.draft;
     case "addCondition": {
-      const c = { id: newId("c"), name: a.name ?? freshName(d.conditions), color: nextColor(d.conditions), blanks: [], stacks: [] };
+      const c = { id: newId("c"), name: a.name ?? freshName(d.conditions), color: nextColor(d.conditions), blanks: sharedBlanks(d), stacks: [] };
       return { ...d, conditions: [...d.conditions, c] };
     }
     case "renameCondition":
@@ -167,6 +183,10 @@ function conditionEdit(d: Draft, a: DraftAction): Draft {
       return mapCondition(d, a.id, (c) => addStacks(c, a.paths));
     case "addBlank":
       return mapCondition(d, a.id, (c) => addBlank(c, a.path));
+    case "blanksToAll": {
+      const from = d.conditions.find((c) => c.id === a.id);
+      return from ? { ...d, conditions: d.conditions.map((c) => from.blanks.reduce(addBlank, { ...c, blanks: [] })) } : d;
+    }
     case "removeBlank":
       return mapCondition(d, a.id, (c) => ({ ...c, blanks: c.blanks.filter((b) => b !== a.path) }));
     case "acceptSuggestions":

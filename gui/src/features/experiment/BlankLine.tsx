@@ -52,6 +52,18 @@ export function BlankLine({ condition: c, dispatch, channel, over, drop, onChoos
           >
             {c.blanks.length ? "Add another blank…" : "Choose a blank…"}
           </button>
+          {c.blanks.length > 0 && (
+            <button
+              type="button"
+              className={s.blankChoose}
+              onClick={() => {
+                setOpen(false);
+                dispatch({ type: "blanksToAll", id: c.id });
+              }}
+            >
+              {c.blanks.length === 1 ? "Use this blank for every condition" : "Use these blanks for every condition"}
+            </button>
+          )}
         </Popover>
       )}
     </div>

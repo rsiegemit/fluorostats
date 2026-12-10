@@ -5,6 +5,7 @@ import { seriesVar } from "@/lib/color";
 import { fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
+import { extent } from "./chartModel";
 import { formatTick, jitter, tickDecimals, withUnit, type MetricSpec, type StripGroup } from "./summaryModel";
 import s from "./charts.module.css";
 import { frame } from "./chartMargins";
@@ -42,8 +43,7 @@ interface StripScales {
 
 /** The value (y) and condition (x) scales for a plot `w` px wide; `all` is every dot's value. */
 function stripScales(groups: StripGroup[], all: number[], metric: MetricSpec, w: number): StripScales {
-  const lo = Math.min(...all);
-  const hi = Math.max(...all);
+  const [lo, hi] = extent(all);
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.12;
   const y = scaleLinear()
     .domain([lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad])

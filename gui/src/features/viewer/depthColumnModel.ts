@@ -28,6 +28,11 @@ export function countsPath(counts: readonly number[], width: number, height: num
   return `M0,0 L${pts.join(" L")} L0,${height} Z`;
 }
 
+/** A depth preview's mean signal above the blank per slice, top first, for the column's area (below the blank, or none, as 0). */
+export function profileSignal(profile: { bg_subtracted: readonly (number | null)[] }): number[] {
+  return profile.bg_subtracted.map((v) => (v !== null && Number.isFinite(v) && v > 0 ? v : 0));
+}
+
 /** The plane where the most was found (the first of a tie), or null when nothing was found. */
 export function peakPlane(counts: readonly number[]): number | null {
   const most = Math.max(0, ...counts);

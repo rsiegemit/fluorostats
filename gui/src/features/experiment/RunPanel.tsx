@@ -9,6 +9,7 @@ import { FolderPicker } from "@/features/library/FolderPicker";
 import { SurfaceHint } from "@/features/analyze/SurfaceHint";
 import { extrasLine } from "./ConditionHeader";
 import { usesExtras } from "./manifest";
+import { afterMarking } from "./model";
 import { runEstimate, runTime } from "./runEstimate";
 import type { Experiment } from "./useExperiment";
 import s from "./RunPanel.module.css";
@@ -135,19 +136,26 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
 }
 
 /** Run's one question before counting possible extra fields as samples. */
-function ExtrasQuestion({ n, onMark, onRun }: { n: number; onMark: () => void; onRun: () => void }) {
-  // the question answers the Run press: focus moves to its first answer, so the keyboard is where the choice is
+function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: string[]; thin: boolean; onMark: () => void; onRun: () => void }) {
+  // the question answers the Run press: focus moves to its first answer, so the keyboard is where the choice is;
+  // when marking would leave a condition thin, running as it is comes first
   const firstAnswer = useRef<HTMLButtonElement>(null);
   useEffect(() => firstAnswer.current?.focus(), []);
+  const mark = (
+    <button key="mark" ref={thin ? undefined : firstAnswer} type="button" className={s.link} onClick={onMark}>
+      {n === 1 ? "Mark it as an extra field" : "Mark them as extra fields"}
+    </button>
+  );
+  const runAnyway = (
+    <button key="run" ref={thin ? firstAnswer : undefined} type="button" className={s.link} onClick={onRun}>
+      Run anyway
+    </button>
+  );
   return (
     <Notice>
       <span id="run-extras">{`${extrasLine(n)} would be counted as samples.`}</span>{" "}
-      <button ref={firstAnswer} type="button" className={s.link} onClick={onMark}>
-        {n === 1 ? "Mark it as an extra field" : "Mark them as extra fields"}
-      </button>{" "}
-      <button type="button" className={s.link} onClick={onRun}>
-        Run anyway
-      </button>
+      {left.length > 0 && <span>{`Marking ${n === 1 ? "it" : "them"} would leave ${left.join(", ")}.`} </span>}
+      {thin ? [runAnyway, " ", mark] : [mark, " ", runAnyway]}
     </Notice>
   );
 }
@@ -195,7 +203,10 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
         {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
-        {asking && unanswered > 0 && !ex.blocked && <ExtrasQuestion n={unanswered} onMark={() => ex.dispatch({ type: "acceptSuggestions" })} onRun={run} />}
+        {(ex.channelNotes ?? []).map((line) => (
+          <Notice key={line}>{line}</Notice>
+        ))}
+        {asking && unanswered > 0 && !ex.blocked && <ExtrasQuestion n={unanswered} {...afterMarking(ex.draft)} onMark={() => ex.dispatch({ type: "acceptSuggestions" })} onRun={run} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}

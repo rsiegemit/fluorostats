@@ -8,13 +8,20 @@ outputs before a rerun).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from pathlib import Path
 
 import click
 
 from . import report
-from .io import IMAGE_ONLY_SUFFIXES, VOLUME_SUFFIXES, DirectoryFormat
+from .io import (
+    DIRECTORY_FORMATS,
+    IMAGE_ONLY_SUFFIXES,
+    IMAGE_SUFFIXES,
+    VOLUME_SUFFIXES,
+    DirectoryFormat,
+)
 
 
 def _stem(path: Path) -> str:
@@ -46,6 +53,55 @@ def is_companion_folder(d: Path) -> bool:
 def get_condition(fpath: Path, mode: str) -> str:
     """Derive the experimental condition label from the file path (:data:`CONDITION_FROM`)."""
     return CONDITION_FROM[mode](fpath)
+
+
+# A blank (no-dye) control, by its file name: the rule the interface's fill uses too
+# (``isBlankName`` in gui/src/features/library/libraryModel.ts; a test keeps them equal).
+BLANK_NAME = re.compile(r"control|blank|no.?fluo", re.IGNORECASE)
+
+
+def split_blanks(files: list[Path], condition_from: str) -> tuple[list[Path], list[Path]]:
+    """``files`` as ``(samples, blanks)``, each in input order. A file named as a blank
+    (:data:`BLANK_NAME`) is a blank, not a sample, unless every file of its condition
+    (``condition_from``) is so named: then they are that condition's samples (e.g. a
+    "Control" condition of "control 1", "control 2")."""
+    named = {f: bool(BLANK_NAME.search(f.name)) for f in files}
+    only_blanks = {
+        c
+        for c in {get_condition(f, condition_from) for f in files}
+        if all(named[f] for f in files if get_condition(f, condition_from) == c)
+    }
+    blanks = [f for f in files if named[f] and get_condition(f, condition_from) not in only_blanks]
+    return [f for f in files if f not in blanks], blanks
+
+
+def find_samples(
+    root: Path, condition_from: str, volumes: bool, echo: bool = True
+) -> tuple[list[Path], list[Path]]:
+    """The samples a quant command measures under ``root`` (`find_inputs`: volumes,
+    folder volumes included, or 2D images; never a preview or an earlier output) and
+    the files it leaves out as blanks (`split_blanks`); with ``echo`` it names both on
+    the console."""
+    found, derived = (
+        find_inputs(root, VOLUME_SUFFIXES, DIRECTORY_FORMATS)
+        if volumes
+        else find_inputs(root, IMAGE_SUFFIXES)
+    )
+    samples, blanks = split_blanks(found, condition_from)
+    if derived and echo:
+        names = ", ".join(f.relative_to(root).as_posix() for f in derived)
+        click.echo(
+            f"Left out {len(derived)} image(s) derived from raw data (previews beside a raw "
+            f"stack, or an earlier run's outputs): {names}"
+        )
+    if blanks and echo:
+        s = "" if len(blanks) == 1 else "s"
+        click.echo(
+            f"Left out {len(blanks)} file{s} named as a blank (no-dye control), not a sample:"
+        )
+        for b in blanks:
+            click.echo(f"  {b.relative_to(root).as_posix()}")
+    return samples, blanks
 
 
 def find_files(

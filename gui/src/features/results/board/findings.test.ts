@@ -77,6 +77,14 @@ describe("finding sentences", () => {
     expect(findingSentence(metric, [low, five], tests)).toMatch(/Their samples don't overlap\.$/);
   });
 
+  it("never calls a tie a difference: equal means, as shown, are the same mean", () => {
+    const a = group("Gel A", 0, [12.32, 12.32]);
+    const b = group("Gel B", 1, [12.32, 12.32]);
+    expect(findingSentence(metric, [a, b], [test("Gel A", "Gel B", 1, 0)])).toBe("The same mean in Gel A and Gel B (12.3). Their samples overlap.");
+    const c = group("Gel C", 2, [12.318, 12.322]);
+    expect(findingSentence(metric, [a, b, c], [])).toBe("The same mean in every condition (12.3).");
+  });
+
   it("leaves why a measure was not tested to the caption, saying it once", () => {
     expect(findingSentence(metric, [gel, low, high], [])).toBe("Highest in ALMA 1.5% (309), lowest in GelMA (18.0).");
     const one = group("GelMA", 6, [18]);
@@ -100,6 +108,9 @@ describe("finding sentences", () => {
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
     expect(gist([gel, high], tests)).toBe("No clear difference");
     expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest in ALMA 1.5%");
+    // a condition with no value at all (no accepted fit) is never passed over in silence
+    const flat = { ...group("24 h", 3, []), nPrimary: 6 };
+    expect(gist([gel, high, flat], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest measured in ALMA 1.5%, none in 24 h");
     expect(gist([gel, high], [])).toBe("Not tested");
   });
 
@@ -149,6 +160,9 @@ describe("Compare conditions", () => {
     expect(verdict(metric, overlap, gel, [test("ALMA 1%", "GelMA", 0.01, 0.6)])).toBe("ALMA 1% is higher than GelMA (200 against 18.0).");
     expect(verdict(metric, gel, high, [test("ALMA 1.5%", "GelMA", 0.01, 1)])).toBe("Every ALMA 1.5% sample is above every GelMA sample.");
     expect(verdict(metric, gel, low, [])).toBe("ALMA 0.5% has the higher mean (112 against 18.0). Not tested.");
+    // a tie is not a higher mean
+    const twin = group("Twin", 3, [10, 18, 26]);
+    expect(verdict(metric, gel, twin, [test("GelMA", "Twin", 1, 0)])).toBe("GelMA and Twin have the same mean (18.0), and the samples overlap.");
     for (const v of [verdict(metric, high, gel, tests), verdict(metric, gel, low, [])]) {
       expect(v).not.toMatch(CLAIM);
       expect(v).not.toMatch(STYLE);
@@ -220,7 +234,7 @@ describe("Plan sample size", () => {
       ["measures", "Benjamini–Hochberg across 3 measures, this pair"],
     ]);
     expect(options[0]).toMatchObject({ alpha: 0.05 / 18, fdr: false });
-    expect(options[0]!.meaning).toBe("q < 0.05 among this run's 18 tests, taken at its strictest: p < 0.0028");
+    expect(options[0]!.meaning).toBe("q < 0.05 after correcting for this run's 18 tests, which at worst means p < 0.0028");
     expect(options[1]).toMatchObject({ alpha: 0.05, fdr: false, meaning: "p < 0.05 in a single test" });
     expect(options[2]).toMatchObject({ alpha: 0.05, fdr: true });
     // a run of one test, or one that corrected nothing, starts at a single test
@@ -239,5 +253,15 @@ describe("number words", () => {
     expect(deltaText(-0.333)).toBe("−0.33");
     expect(deltaText(1)).toBe("+1.00");
     expect(testsOf([{ ...test("a", "b", 0.1, 0), metric: "auc", window: "0_100um" }], "auc_0_100um")).toHaveLength(1);
+  });
+});
+
+describe("conditions with no value", () => {
+  it("are named in the finding with the measure's reason", () => {
+    const flat = (name: string) => ({ ...group(name, 3, []), nPrimary: 6 });
+    const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", format: "number", unit: "µm", help: "" };
+    const text = findingSentence(lambda, [group("4 h", 0, [90, 95, 100]), group("12 h", 1, [200, 210, 220]), flat("24 h"), flat("72 h")], []);
+    expect(text).toContain("24 h and 72 h have no accepted fit, so they are left out.");
+    expect(text).not.toMatch(/;/);
   });
 });

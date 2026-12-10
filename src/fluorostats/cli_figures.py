@@ -188,7 +188,7 @@ def _lollipop(df, o, title, figsize):
     ax.set_xlabel(o["value"])
     if title:
         ax.set_title(title)
-    fig.tight_layout()
+    pubfig.tight_layout(fig)
     return [("lollipop", fig)]
 
 
@@ -212,7 +212,7 @@ def _strip(df, o, title, figsize):
         if title:
             ax.set_title(title)
         fig = figure_of(ax)
-        fig.tight_layout()
+        pubfig.tight_layout(fig)
         out.append((f"strip_{report.safe_name(metric)}", fig))
     return out
 

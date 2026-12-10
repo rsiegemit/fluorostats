@@ -9,6 +9,10 @@ import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
 import { axisTitle, columnMetric, inProse, metricInfo, validityFilters } from "@/lib/metrics";
+import { conditionSeries } from "@/lib/color";
+import { groupOrder } from "@/features/results/summaryModel";
+import { figureCommandColors } from "@/features/results/board/figure";
+import type { ParentRun } from "./CommandDialog";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -49,6 +53,24 @@ export function trendOrder(groups: readonly string[], control: string | null): s
 /** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */
 export const orderStart = (cmd: Command, groups: readonly string[], control: string | null = null): SettingValues =>
   Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, trendOrder(groups, control).join(", ")]));
+
+/**
+ * A figure's --order and --colors from the run its table is of: the table's groups in the
+ * run's order, each in its condition colour (`figureCommandColors`), so the PDF matches the
+ * screen. Every figure the GUI starts takes them here. None outside a run, when no group is
+ * one of the run's conditions, or for another command.
+ */
+export function runColorsStart(cmd: Command, groups: readonly string[], run: Pick<ParentRun, "order" | "control" | "recolour"> | undefined, paper?: readonly string[]): SettingValues {
+  const order = run?.order ?? [];
+  if (cmd.id !== "figure" || !run || !groups.some((g) => order.includes(g))) return {};
+  const names = groupOrder(groups, order);
+  const series = conditionSeries(names, run.control, order);
+  const recoloured = (name: string) => (run.recolour && name === run.control ? run.recolour : undefined);
+  return figureCommandColors(
+    names.map((name, i) => ({ name, series: series[i]!, color: recoloured(name) })),
+    paper,
+  );
+}
 
 /** The role column of a run's per-sample tables: its extra fields, and the samples its tests count. */
 const ROLE = { column: "role", extra: "aux", counted: "primary" } as const;
@@ -105,6 +127,63 @@ export function rejectedOut(values: SettingValues): string[] {
     const { info } = columnMetric(m);
     return info.validWhen && where.includes(`${info.validWhen}=1`) ? [`Rows where ${inProse(info.label)} has ${info.missingWhy ?? "no value"} are left out, as in the run’s own tests.`] : [];
   });
+}
+
+/** A filter "column=value" or "column!=value" as its parts. */
+const FILTER = /^([^!=]+)(!?=)(.*)$/;
+
+/** Whether a table cell equals a filter's value as the command compares them (1 is "1", true is "True"). */
+const sameValue = (cell: unknown, value: string) =>
+  String(cell) === value || (typeof cell === "number" && value.trim() !== "" && cell === Number(value)) || (typeof cell === "boolean" && (cell ? ["1", "True", "true"] : ["0", "False", "false"]).includes(value));
+
+/** Whether a row passes every filter of `where` (filters on a column the table lacks pass). */
+function passes(table: Table, row: readonly unknown[], where: readonly string[]): boolean {
+  return where.every((f) => {
+    const m = FILTER.exec(f);
+    const i = m ? table.columns.indexOf(m[1]!.trim()) : -1;
+    if (!m || i < 0) return true;
+    return sameValue(row[i], m[3]!.trim()) === (m[2] === "=");
+  });
+}
+
+const isValue = (v: unknown) => v !== null && v !== undefined && v !== "" && !(typeof v === "number" && !Number.isFinite(v));
+
+/**
+ * The groups of the form's group column that its row filters and measures leave with no
+ * value (a time point where no λ fit was accepted): a trend or test cannot use them, and
+ * their rejected values are never averaged instead. In the table's order.
+ */
+export function emptyGroups(table: Table, values: SettingValues): string[] {
+  const gi = typeof values.group === "string" ? table.columns.indexOf(values.group) : -1;
+  if (gi < 0) return [];
+  const where = Object.values(values).flatMap(filterList).filter((f) => FILTER.test(f));
+  const measures = chosenMeasures(values).map((m) => table.columns.indexOf(m)).filter((i) => i >= 0);
+  const kept = table.rows.filter((r) => passes(table, r, where) && (!measures.length || measures.some((i) => isValue(r[i]))));
+  const left = new Set(kept.map((r) => String(r[gi])));
+  return distinct(table, gi).filter((g) => !left.has(g));
+}
+
+/** A form's values with `groups` taken out of its order. */
+export function withoutGroups(values: SettingValues, groups: readonly string[]): SettingValues {
+  if (typeof values.order !== "string" || !groups.length) return values;
+  return { ...values, order: values.order.split(",").map((g) => g.trim()).filter((g) => g && !groups.includes(g)).join(", ") };
+}
+
+const andList = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * What the dialog says about the groups left out (`emptyGroups`): which, and why, in one
+ * sentence; and, for a trend left with fewer than three groups (`left`), why it cannot run.
+ */
+export function emptyGroupsNote(empty: readonly string[], values: SettingValues, left: number): { note: string | null; problem: string | null } {
+  const trend = trendOnly(values);
+  const problem = trend && left < 3 ? `A trend needs three or more groups with values; only ${left} ${left === 1 ? "is" : "are"} left. Compare them on the board instead.` : null;
+  if (!empty.length) return { note: null, problem };
+  const measure = chosenMeasures(values)[0];
+  const info = measure ? columnMetric(measure).info : null;
+  const why = info ? `${info.missingWhy ?? "no value"} of ${inProse(info.label)}` : "no rows";
+  const one = empty.length === 1;
+  return { note: `${andList(empty)} ${one ? "has" : "have"} ${why} and ${one ? "is" : "are"} left out of the ${trend ? "trend" : "tests"}.`, problem };
 }
 
 /** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups, then `starts` (e.g. `rowFilterStart`) and what the caller gives. */
@@ -172,7 +251,12 @@ export function missingColumns(params: readonly Param[], values: SettingValues, 
   const shown = new Map(params.map((p) => [p.name, p]));
   return (variant?.required ?? []).flatMap((name) => {
     const p = shown.get(name);
-    const column = values[name] || variant?.defaults[name];
+    const chosen = values[name];
+    if (p && Array.isArray(chosen)) {
+      if (!chosen.length) return [`Choose ${p.label}.`];
+      return chosen.filter((c) => !columns.includes(String(c))).map((c) => `Choose ${p.label}: this table has no column “${String(c)}”.`);
+    }
+    const column = chosen || variant?.defaults[name];
     if (!p || (typeof column === "string" && columns.includes(column))) return [];
     return [column ? `Choose ${p.label}: this table has no column “${String(column)}”.` : `Choose ${p.label}.`];
   });

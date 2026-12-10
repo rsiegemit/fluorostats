@@ -20,11 +20,12 @@ import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
 import { sampleNames } from "./figures";
 import { RecordTab } from "./RecordTab";
+import { BlankNotices } from "./BlankNotices";
 import { FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
-import { conditionOrder, controlOf } from "./board/runFacts";
+import { parentRunOf } from "./board/runFacts";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
 import s from "./RunView.module.css";
 
@@ -219,6 +220,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
     <RunLayout runs={runs} header={header} list={list?.(() => setTab("summary"))} footer={footer}>
       <RunNotices run={run} />
       <FailuresNotice run={run} tool={tool} className={s.pad} />
+      <BlankNotices run={run} className={s.pad} />
       <Tabs
         label="Result views"
         value={tab}
@@ -236,7 +238,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
         ) : (
           <>
             {tab === "summary" && summary()}
-            {tab === "tables" && <TablesTab files={tables} tool={tool} run={{ path: run.path, control: controlOf(run.config), order: conditionOrder(run.config) }} />}
+            {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} />}
             {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
             {tab === "record" && <RecordTab run={run} />}
           </>

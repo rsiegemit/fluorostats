@@ -21,6 +21,9 @@ export interface MappedProblem {
 
 const GROUP_PREFIX = /^group '((?:[^']|'(?!:))*)': /;
 
+/** A condition's blank by its file, and by the condition when the problem names one. */
+const blankOf = (condition: string | undefined, file: string) => (condition === undefined ? `The blank ${file}` : `The blank of “${condition}” (${file})`);
+
 export function mapProblem(raw: string, draft: Draft): MappedProblem {
   const out: MappedProblem = { text: raw, conditionId: null, conditionIds: [], stackIds: [], blank: false };
   let rest = raw;
@@ -64,6 +67,12 @@ export function mapProblem(raw: string, draft: Draft): MappedProblem {
     out.text = "This condition needs a name.";
   } else if (/^manifest needs a non-empty 'groups' list/.test(raw)) {
     out.text = "Add at least one condition with stacks.";
+  } else if ((m = /^blank (.+?): no slice has a mean > 0/.exec(rest))) {
+    out.blank = true;
+    out.text = `${blankOf(named, m[1]!)} is empty or all zero, so there is no background to subtract. Remove it to analyse the condition without a blank, or choose another.`;
+  } else if ((m = /^blank (.+?): (.+?)(; remove it to analyse the condition without a blank, or choose another)?$/.exec(rest))) {
+    out.blank = true;
+    out.text = `${blankOf(named, m[1]!)} cannot be used: ${m[2]}. Remove it, or choose another.`;
   } else if (windowProblem(raw)) {
     out.text = windowProblem(raw)!;
   } else if (prefixed) {

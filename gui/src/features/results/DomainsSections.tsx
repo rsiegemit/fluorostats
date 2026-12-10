@@ -53,7 +53,6 @@ export function SizesSection({ run, tool, spec, order, control }: { run: Run; to
           words={{ things: "structures", thing: "Structure", diameterTitle: "Structure diameters" }}
         />
       )}
-      {table.data?.truncated && <p className={x.note}>Only the first {table.data.rows.length} structures are counted.</p>}
     </section>
   );
 }

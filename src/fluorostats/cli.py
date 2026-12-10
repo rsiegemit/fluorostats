@@ -62,12 +62,10 @@ QUANT_OUTPUTS = {
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
 
 
-def quant_inputs(kind: str, root: Path) -> tuple[list[Path], list[Path]]:
-    """The files quant3d or quant2d (``kind``) reads under ``root``, and the derived
-    images it leaves out (`cli_paths.find_inputs`): the GUI counts these too."""
-    if kind == "quant3d":
-        return cli_paths.find_inputs(root, iq_io.VOLUME_SUFFIXES, iq_io.DIRECTORY_FORMATS)
-    return cli_paths.find_inputs(root, iq_io.IMAGE_SUFFIXES)
+def quant_inputs(kind: str, root: Path, condition_from: str = "parent") -> list[Path]:
+    """The samples quant3d or quant2d (``kind``) measures under ``root``
+    (`cli_paths.find_samples`, said nothing about): the GUI counts these too."""
+    return cli_paths.find_samples(root, condition_from, kind == "quant3d", echo=False)[0]
 
 
 @click.group()
@@ -305,8 +303,7 @@ def quant3d(
     ch_override = _parse_channel(channel)
 
     # Find volume files
-    files, derived = quant_inputs("quant3d", input_path)
-    _echo_left_out(derived, input_path)
+    files, blanks = cli_paths.find_samples(input_path, condition_from, volumes=True)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
@@ -458,8 +455,7 @@ def quant2d(
 
     ch_override = _parse_channel(channel)
 
-    files, derived = quant_inputs("quant2d", input_path)
-    _echo_left_out(derived, input_path)
+    files, blanks = cli_paths.find_samples(input_path, condition_from, volumes=False)
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
@@ -554,9 +550,9 @@ def _plot_order(df: pd.DataFrame, given: str | None) -> list[str] | None:
 
 def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
     """Write ``failures.csv`` (file, condition, error) when files of the ``n`` failed;
-    unless all failed, record the run and the absolute paths it read (last: the
-    record replaces the "incomplete" marker); name the earlier outputs it removed and
-    did not write again; then exit 1 naming the failed files."""
+    unless all failed, record the run, the absolute paths it read and the blanks it left
+    out (last: the record replaces the "incomplete" marker); name the earlier outputs
+    it removed and did not write again; then exit 1 naming the failed files."""
     if failures:
         pd.DataFrame(failures, columns=["file", "condition", "error"]).to_csv(
             output_path / QUANT_OUTPUTS["failures"], index=False
@@ -566,7 +562,9 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
             "files": [str(f.resolve()) for f in config["files"]],
             "output_dir": str(output_path.resolve()),
         }
-        report.write_run_config(output_path, config, {"files_read": read}, tool=tool)
+        left_out = [str(f.resolve()) for f in config["blanks"]]
+        nested = {"files_read": read, "blanks_left_out": left_out}
+        report.write_run_config(output_path, config, nested, tool=tool)
     for line in report.stale_notices(previous):
         click.echo(line)
     if failures:
@@ -620,16 +618,6 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LO
             click.echo(f"\nStatistical comparisons: {plot_dir / _PVALUES.name}")
 
     click.echo(f"Plots saved to {plot_dir}")
-
-
-def _echo_left_out(derived: list[Path], input_path: Path) -> None:
-    """Name the derived images a quant run leaves out (`cli_paths.find_inputs`)."""
-    if derived:
-        names = ", ".join(str(f.relative_to(input_path)) for f in derived)
-        click.echo(
-            f"Left out {len(derived)} image(s) derived from raw data (previews beside a raw "
-            f"stack, or an earlier run's outputs): {names}"
-        )
 
 
 def _analyses(config: dict) -> dict:

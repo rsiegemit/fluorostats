@@ -4,7 +4,8 @@
   position: absolute;
   inset: 0;
   z-index: var(--z-sheet);
-  background: var(--scrim);
+  background: var(--scrim-drawer);
+  backdrop-filter: var(--scrim-blur);
   animation: dim var(--dur) var(--ease-out);
 }
 @keyframes dim {

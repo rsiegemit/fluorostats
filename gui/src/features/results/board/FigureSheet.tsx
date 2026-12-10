@@ -6,7 +6,8 @@ import { downloadBlob } from "@/lib/download";
 import type { MetricSpec } from "../summaryModel";
 import type { Pair } from "./compare";
 import { axisTitle } from "@/lib/metrics";
-import { figureCaption, figureCommandColors, FIGURE_WIDTHS, figureSize, startWidth, widerFigure, type FigureOptions } from "./figure";
+import { figureCaption, FIGURE_WIDTHS, figureSize, startWidth, widerFigure, type FigureOptions } from "./figure";
+import { parentRunOf } from "./runFacts";
 import { JournalDots } from "./JournalDots";
 import type { Board } from "./useBoard";
 import { qText, runTest, strongestFirst } from "./words";
@@ -54,7 +55,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
   };
 
   const footer = <FigureFooter format={o.format} onFormat={(v) => set("format", v)} onPdf={() => setPdf(true)} onSave={save} />;
-  if (pdf) return <CommandDialog command="figure" input={board.perSamplePath} run={{ path: board.run.path, control: board.control }} given={{ group: board.spec.groupColumn, metric: [metric.column], ...figureCommandColors(groups) }} onClose={onClose} />;
+  if (pdf) return <CommandDialog command="figure" input={board.perSamplePath} run={parentRunOf(board.run)} given={{ group: board.spec.groupColumn, metric: [metric.column] }} onClose={onClose} />;
   return (
     <Dialog sheet title={TOOLS.figure.name} subtitle={`from ${metric.label}`} onClose={onClose} footer={footer}>
       <Segmented label="Kind of figure" value={o.kind} onChange={(v) => set("kind", v)} options={[{ value: "dots", label: "Dots and means" }, { value: "box", label: "Box and dots" }]} />

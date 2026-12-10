@@ -232,6 +232,32 @@ test.describe("a finished domains run", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("Tables › Make a figure keeps the run's condition colours and waits for a measure", async ({ page }) => {
+    await tab(page, /^Tables/).click();
+    await tabPanel(page).getByRole("navigation", { name: "Tables" }).locator('[title="domains_per_stack.csv"]').click();
+    await tabPanel(page).getByRole("button", { name: "Analyse", exact: true }).click();
+    await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Make a figure…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Make a figure" });
+    const run = dialog.getByRole("button", { name: "Run" });
+    await expect(dialog.getByText("Choose Measures to plot.")).toBeVisible();
+    await expect(run).toBeDisabled();
+    await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("checkbox").first().check();
+    await expect(run).toBeEnabled();
+    // the request is what is checked: it is not sent on, so no figure job runs beside the other tests
+    const submitted = new Promise<Record<string, unknown>>((resolve) =>
+      void page.route("**/api/jobs", (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        resolve(route.request().postDataJSON() as Record<string, unknown>);
+        return route.abort();
+      }),
+    );
+    await run.click();
+    const body = (await submitted) as { kind: string; params: Record<string, unknown> };
+    expect(body.kind).toBe("figure");
+    expect(body.params.order).toBe("Control, Treated");
+    expect(body.params.colors).toMatch(/^Control=#[0-9a-f]{6}, Treated=#[0-9a-f]{6}$/);
+  });
+
   test("a dot opens its stack in Explore", async ({ page }) => {
     const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
     await share.getByRole("button", { name: /^c1, Control: / }).click();
@@ -346,6 +372,14 @@ test.describe("a finished domains run", () => {
     const img = thumbs.first().locator("img");
     await expect(img).toBeVisible();
     await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    // every thumbnail shows its whole figure, inside its mat: nothing cropped
+    for (const thumb of await thumbs.all()) {
+      const [mat, print] = [(await thumb.boundingBox())!, (await thumb.locator("img").boundingBox())!];
+      expect(print.x).toBeGreaterThanOrEqual(mat.x);
+      expect(print.y).toBeGreaterThanOrEqual(mat.y);
+      expect(print.x + print.width).toBeLessThanOrEqual(mat.x + mat.width + 0.5);
+      expect(print.y + print.height).toBeLessThanOrEqual(mat.y + mat.height + 0.5);
+    }
 
     const title = (await thumbs.first().getAttribute("aria-label"))!.replace(/^Enlarge /, "");
     await thumbs.first().click();

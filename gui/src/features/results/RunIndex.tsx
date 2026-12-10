@@ -6,7 +6,10 @@ import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { host } from "@/lib/host";
 import { SaveLink } from "@/lib/host/SaveLink";
-import { keys } from "@/api/hooks";
+import { keys, useAnalyses, useTable } from "@/api/hooks";
+import { isAnalysisId, summarySpec } from "@/lib/analyses";
+import { channelTableWarning } from "@/lib/channels";
+import { fileNamed } from "./summaryModel";
 import type { Job, Run } from "@/api/types";
 import { Button, Tooltip, usePopoverDismissal } from "@/components";
 import { durationText, fmtWhen, isActive, runStart, statusLabel, upsertJob } from "@/features/jobs/jobModel";
@@ -55,6 +58,14 @@ function runSize(run: Run | null): string | null {
   return `${stacks ? `${stacks} stacks in ` : ""}${counted(conditions, "condition")}`;
 }
 
+/** The run's per-sample table, when its analysis has one: its stacks' channels are checked from it. */
+function usePerSample(run: Run | null, tool: string | null) {
+  const catalog = useAnalyses();
+  const spec = tool && isAnalysisId(tool) ? summarySpec(tool, catalog.data) : null;
+  const file = spec && run ? fileNamed(run.files, spec.perSample) : null;
+  return useTable(file?.path ?? null).data ?? null;
+}
+
 /** The run block: its title and one line of facts (what ran, on what, when, how long); Cancel while it runs. */
 export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
   const now = useNow();
@@ -70,7 +81,10 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // one fact per line, so a narrow rail never leaves a separator dangling at a line end
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   const facts = [gist, runSize(run), status, timing].filter((f): f is string => !!f);
-  const notes = [...(job ? stackWarnings(job) : []), ...blankWarnings(run?.config ?? null)];
+  // the stacks a run measured on other channels than the rest are said here, never only in the log
+  const perSample = usePerSample(run, tool);
+  const odd = perSample ? channelTableWarning(perSample) : null;
+  const notes = [...(job ? stackWarnings(job) : []), ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.
