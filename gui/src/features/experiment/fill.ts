@@ -9,6 +9,7 @@ import { isBlankName, naturalCompare } from "@/features/library/libraryModel";
 import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
 import { colorAt } from "./stackEdits";
+import { blanksImagedLike, blanksNamedFor, type Imaging, imagingWords, nameOf } from "@/lib/blankMatch";
 
 /** Entries that can be a sample in a batch analysis (z-stacks). */
 const isVolume = (e: Entry) => e.kind === "volume";
@@ -57,33 +58,47 @@ export const MIN_SAMPLES = 3;
 /** A stack's name without its replicate number: "12 h (2)" → "12 h", "4h_3" → "4h", "Day 1 (1)" → "Day 1". */
 const replicateGroup = (path: string) => fileStem(basename(path)).replace(/[\s_-]*(?:\(\d+\)|\d+)$/, "").trim();
 
-/**
- * A flat folder's samples split into conditions by name ("4h_1…", "12 h (1)…"): only
- * when that makes two or more conditions of at least two stacks each, else null.
- */
-function splitByName(samples: string[]): [string, string[]][] | null {
-  const groups = new Map<string, string[]>();
-  for (const p of samples) {
-    const key = replicateGroup(p);
-    groups.set(key, [...(groups.get(key) ?? []), p]);
-  }
-  const named = [...groups].filter(([key]) => key);
-  if (named.length < 2 || named.length !== groups.size || named.some(([, ps]) => ps.length < 2)) return null;
-  return named.sort(([a], [b]) => naturalCompare(a, b));
+/** The words of a sample's name that name its condition: without its replicate number or its imaging-depth word
+    ("12 h (2)" → "12 h", "4h_3" → "4h", "1_3 deep2" → "1", "Hybrid 14D middle new1" → "Hybrid 14D middle new"). */
+function sampleGroup(path: string): string {
+  const stem = fileStem(basename(path));
+  // one replicate number: "(2)" at the end, else a trailing number once the depth word is gone
+  const numbered = /\(\d+\)\s*$/.test(stem);
+  const rest = stem
+    .replace(/\s*\(\d+\)\s*$/, "")
+    .replace(/\b(?:deep|short)\d*\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return numbered ? rest : rest.replace(/[\s_-]*\d+$/, "").trim();
 }
 
-/** The words of a blank's name that can name a material ("Lab Gel blank (2)" → lab, gel). */
-const materialWords = (path: string) =>
-  fileStem(basename(path))
-    .toLowerCase()
-    .split(/[^a-z]+/)
-    .filter((w) => w.length > 1 && !/^(?:blank|control|ctrl|no|fluo|fluoro|fluorescence)$/.test(w));
+/** Names that hold the same words in any order are one group ("middle new" and "new middle"). */
+const wordBag = (name: string) => name.toLowerCase().split(/\s+/).sort().join(" ");
 
-/** The shared blanks a condition takes: those whose names share a word with the condition's (its material), else all of them. */
-function blanksNamedFor(condition: string, blanks: string[]): string[] {
-  const words = new Set(condition.toLowerCase().split(/[^a-z]+/));
-  const named = blanks.filter((b) => materialWords(b).some((w) => words.has(w)));
-  return named.length ? named : blanks;
+/** `samples` grouped by `key`, named by their first member's `name`, when that makes two or more groups of at least two stacks each; else null. */
+function groupsBy(samples: readonly string[], key: (p: string) => string, name: (p: string) => string): [string, string[]][] | null {
+  const groups = new Map<string, { name: string; paths: string[] }>();
+  for (const p of [...samples].sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))))) {
+    const k = key(p);
+    const g = groups.get(k);
+    groups.set(k, g ? { ...g, paths: [...g.paths, p] } : { name: name(p), paths: [p] });
+  }
+  const named = [...groups.values()].filter((g) => g.name);
+  if (named.length < 2 || named.length !== groups.size || named.some((g) => g.paths.length < 2)) return null;
+  return named.map((g): [string, string[]] => [g.name, g.paths]).sort(([a], [b]) => naturalCompare(a, b));
+}
+
+/** A name's first word ("Lab Gel Dextran deep (1)" → "Lab", "1_3 deep" → "1"): most often its material. */
+const firstWord = (path: string) => fileStem(basename(path)).trim().split(/[\s_]+/)[0] ?? "";
+
+/**
+ * A flat folder's samples split into conditions by name ("4h_1…", "12 h (1)…", "1_3 deep"), the
+ * words in any order; failing that, by their first word when it is shared ("Lab Gel Dextra" with
+ * "Lab Gel Dextran deep (1)"). Only when that makes two or more conditions of at least two stacks
+ * each, else null.
+ */
+function splitByName(samples: string[]): [string, string[]][] | null {
+  return groupsBy(samples, (p) => wordBag(sampleGroup(p)), sampleGroup) ?? groupsBy(samples, (p) => firstWord(p).toLowerCase(), firstWord);
 }
 
 /** A stack's name ends in a replicate number ("Control 2", "control (2)", "s3"). */
@@ -133,7 +148,7 @@ function conditionFrom(name: string, color: number, volumes: string[], sharedBla
     id: newId("c"),
     name: name.trim(),
     color: colorAt(color),
-    blanks: blanks.length ? blanks : blanksNamedFor(name, sharedBlanks),
+    blanks: blanks.length ? blanks : blanksNamedFor([name, ...samples.map(nameOf)], sharedBlanks),
     stacks: samples.map((p) => makeStack(p, extras.get(fileStem(basename(p))) ?? null)),
   };
 }
@@ -178,7 +193,7 @@ function groupedCondition(name: string, color: number, leaves: Leaf[], ownBlanks
       .sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))))
       .map((p) => ({ ...makeStack(p), label: `${l.rel.join(" ")} ${fileStem(basename(p))}` })),
   );
-  return { id: newId("c"), name: name.trim(), color: colorAt(color), blanks: blanks.length ? blanks : blanksNamedFor(name, sharedBlanks), stacks };
+  return { id: newId("c"), name: name.trim(), color: colorAt(color), blanks: blanks.length ? blanks : blanksNamedFor([name, ...stacks.map((st) => nameOf(st.path))], sharedBlanks), stacks };
 }
 
 /** The conditions a first folder makes whose stacks lie in its sub-folders: one per deepest folder, or one for it all. */
@@ -241,6 +256,27 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
       );
   }
   return { draft: withControl(conditions, root.path), notes, ...(nested.length ? { nested: mode } : {}), ...(truncated ? { truncated } : {}) };
+}
+
+/**
+ * Each condition holding several blanks keeps those imaged like most of its stacks (`blanksImagedLike`: a 30-slice
+ * blank for 30-slice stacks, not a 100-slice one of another field), the others set aside with a note. `imaging`
+ * holds what was read of each file; a condition with a file not read is left as it is.
+ */
+export function keepBlanksImagedLike(filled: Filled, imaging: ReadonlyMap<string, Imaging>): Filled {
+  const notes: string[] = [];
+  const conditions = filled.draft.conditions.map((c) => {
+    const stacks = c.stacks.filter((st) => st.role === "primary").map((st) => imaging.get(st.path));
+    const blanks = c.blanks.map((path) => ({ path, im: imaging.get(path) }));
+    if (stacks.some((st) => !st) || blanks.some((b) => !b.im)) return c;
+    const kept = blanksImagedLike(stacks as Imaging[], blanks.map((b) => ({ ...b.im!, path: b.path })));
+    if (!kept) return c;
+    const aside = c.blanks.filter((b) => !kept.some((k) => k.path === b)).map(nameOf);
+    const was = aside.length === 1 ? "was" : "were";
+    notes.push(`${c.name} takes ${listed(kept.map((k) => nameOf(k.path)))}, imaged like most of its stacks (${imagingWords(kept[0]!)}); ${listed(aside)} ${was} set aside.`);
+    return { ...c, blanks: kept.map((k) => k.path) };
+  });
+  return notes.length ? { ...filled, draft: { ...filled.draft, conditions }, notes: [...filled.notes, ...notes] } : filled;
 }
 
 /** Why a fill found nothing, never claiming more than was read. */

@@ -1,6 +1,7 @@
 import { api } from "@/api/client";
 import type { Listing } from "@/api/types";
-import { conditionsFromFolders, type Filled, NEST_LEVELS, type NestMode } from "./fill";
+import { type Imaging, imagedLike } from "@/lib/blankMatch";
+import { conditionsFromFolders, type Filled, keepBlanksImagedLike, NEST_LEVELS, type NestMode } from "./fill";
 
 /** The most folders one fill lists: a dataset is small, but a fill can be counted on any folder being browsed. */
 export const MAX_LISTINGS = 200;
@@ -24,8 +25,35 @@ export async function listTree(path: string): Promise<{ root: Listing; subs: Lis
   return { root, subs, truncated };
 }
 
-/** List a data folder and the folders under it, then group them into conditions. */
+/** How each file was imaged, from the server's metadata; a file it cannot read is left out. */
+async function imagingOf(paths: readonly string[]): Promise<Map<string, Imaging>> {
+  const read = await Promise.all(
+    paths.map((p) =>
+      api.meta(p).then(
+        (m): [string, Imaging][] => [[p, { slices: m.shape[1], yx: [m.shape[2], m.shape[3]] }]],
+        (): [string, Imaging][] => [],
+      ),
+    ),
+  );
+  return new Map(read.flat());
+}
+
+/**
+ * List a data folder and the folders under it, then group them into conditions. A condition
+ * given blanks imaged in more than one way keeps those imaged like its stacks
+ * (`keepBlanksImagedLike`): the blanks are read first, and the stacks only when they differ.
+ */
 export async function fillFromFolder(path: string, mode: NestMode = "split"): Promise<Filled> {
   const { root, subs, truncated } = await listTree(path);
-  return conditionsFromFolders(root, subs, mode, truncated);
+  const filled = conditionsFromFolders(root, subs, mode, truncated);
+  const several = filled.draft.conditions.filter((c) => c.blanks.length > 1);
+  if (!several.length) return filled;
+  const blanks = await imagingOf([...new Set(several.flatMap((c) => c.blanks))]);
+  const mixed = several.filter((c) => {
+    const [first, ...rest] = c.blanks.map((b) => blanks.get(b));
+    return first && rest.some((im) => im && !imagedLike(im, first));
+  });
+  if (!mixed.length) return filled;
+  const stacks = await imagingOf([...new Set(mixed.flatMap((c) => c.stacks.map((st) => st.path)))]);
+  return keepBlanksImagedLike(filled, new Map([...blanks, ...stacks]));
 }
