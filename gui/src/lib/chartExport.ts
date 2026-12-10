@@ -3,6 +3,8 @@
 
 import { cssVar } from "./color";
 import { downloadBlob } from "./download";
+import { buildPdf, parseColor, pdfBytes } from "./pdf";
+import { svgMarks } from "./pdfMarks";
 
 /** The style properties a chart's marks and text use; copied from the page onto each element. */
 const PROPS = [
@@ -122,6 +124,12 @@ export function composeSvg(parts: { svg: SVGSVGElement; label: string }[]): Char
 /** Save the chart (or a composed set) as an SVG file. */
 export function saveSvg(src: SVGSVGElement | ChartSource, title: string): Promise<void> {
   return downloadBlob(new Blob([asSource(src).markup], { type: "image/svg+xml" }), `${chartFileName(title)}.svg`);
+}
+
+/** Save a drawn figure as a vector PDF, `ptScale` points to its px (a page of its printed size), its text in Helvetica. */
+export function savePdf(svg: SVGSVGElement, title: string, ptScale: number): Promise<void> {
+  const page = { ...sizeOf(svg), scale: ptScale, background: parseColor(backdrop(svg)) };
+  return downloadBlob(new Blob([pdfBytes(buildPdf(svgMarks(svg), page))], { type: "application/pdf" }), `${chartFileName(title)}.pdf`);
 }
 
 /** Download the chart (or a composed set) as a PNG at `scale` times its on-screen size (sharp when printed or zoomed). */

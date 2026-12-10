@@ -1,109 +1,127 @@
 import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
-import { ChevronLeft, ChevronRight, Download, FileText, ImageOff, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, FileText, ImageOff, Maximize2, X } from "lucide-react";
 import { ICON_LG, ICON_SM, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
 import { host } from "@/lib/host";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
 import type { RunFile } from "@/api/types";
-import { EmptyState, IconButton } from "@/components";
+import { IconButton } from "@/components";
 import { groupFigures, neighbour, sheetCaption, type Figure } from "./figures";
 import s from "./FiguresTab.module.css";
 
-/** The run's figures, grouped (QC overlays, 3D renders, summary figures), with a lightbox. */
+/**
+ * The run's figures as a viewer does them (Preview's sidebar, FlowJo's layout list): every
+ * figure a row in a list on the left, grouped (QC overlays, 3D renders, summary figures),
+ * the chosen one large on paper beside it, with its files; Enlarge opens the lightbox.
+ * ↑ / ↓ step through the list.
+ */
 export function FiguresTab({ files, names }: { files: RunFile[]; names?: ReadonlyMap<string, string> }) {
   const groups = groupFigures(files, names);
-  const viewable = groups.flatMap((g) => g.figures.filter((f) => f.image));
-  const groupOf = new Map(groups.flatMap((g) => g.figures.map((f) => [f, g.title] as const)));
-  const [open, setOpen] = useState<number | null>(null);
+  const all = groups.flatMap((g) => g.figures);
+  const viewable = all.filter((f) => f.image);
+  const groupOf = new Map(groups.flatMap((g) => g.figures.map((f) => [f, g] as const)));
+  const [at, setAt] = useState(0);
+  const [enlarged, setEnlarged] = useState(false);
+  const list = useRef<HTMLElement>(null);
 
-  if (groups.length === 0) {
-    return (
-      <EmptyState title="No figures">
-        This run wrote no images. Some analyses only draw figures when “Figures” is switched on in their settings.
-      </EmptyState>
-    );
-  }
+  // nothing to show: one line at the top left, never a centred hero
+  if (all.length === 0) return <p className={s.none}>This run wrote no images. Some analyses draw figures only when “Figures” is on in their settings.</p>;
+  const current = all[Math.min(at, all.length - 1)]!;
+  const step = (to: number) => {
+    const next = Math.max(0, Math.min(all.length - 1, to));
+    setAt(next);
+    list.current?.querySelectorAll<HTMLElement>("[data-figure]")[next]?.focus();
+  };
   return (
-    <div className={s.page}>
-      {groups.map((g) => (
-        <section key={g.id} className={s.group} aria-labelledby={`fig-${g.id}`}>
-          <div className={s.groupHead}>
-            <h2 id={`fig-${g.id}`} className={s.h2}>
+    <div className={s.browser}>
+      <nav
+        ref={list}
+        className={s.list}
+        aria-label="Figures"
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            step(all.indexOf(current) + (e.key === "ArrowDown" ? 1 : -1));
+          }
+        }}
+      >
+        {groups.map((g) => (
+          <section key={g.id} aria-labelledby={`fig-${g.id}`}>
+            <h2 id={`fig-${g.id}`} className={s.listHead}>
               {g.title}
               <span className={s.count}>{g.figures.length}</span>
             </h2>
-            {g.description && <p className={s.lede}>{g.description}</p>}
-          </div>
-          <ul className={s.grid} data-shape={g.id === "qc" ? "strip" : "page"}>
-            {g.figures.map((f) => (
-              <FigureCard key={f.stem} figure={f} onOpen={() => setOpen(viewable.indexOf(f))} />
-            ))}
-          </ul>
-        </section>
-      ))}
-      {open !== null && viewable[open] && (
+            <ul className={s.rows}>
+              {g.figures.map((f) => (
+                <li key={f.stem}>
+                  <FigureRow figure={f} current={f === current} onPick={() => setAt(all.indexOf(f))} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </nav>
+      <FigureView figure={current} group={groupOf.get(current)} onEnlarge={current.image ? () => setEnlarged(true) : undefined} />
+      {enlarged && current.image && (
         <Lightbox
           figures={viewable}
-          groupOf={(f) => groupOf.get(f) ?? ""}
-          index={open}
-          onIndex={setOpen}
-          onClose={() => setOpen(null)}
+          groupOf={(f) => groupOf.get(f)?.title ?? ""}
+          index={viewable.indexOf(current)}
+          onIndex={(i) => setAt(all.indexOf(viewable[i]!))}
+          onClose={() => setEnlarged(false)}
         />
       )}
     </div>
   );
 }
 
-/**
- * One figure on the contact sheet: the print centred on a mat of one shape for its whole
- * group (so rows line up whatever the PNG's size), its name below in the app's type.
- */
-function FigureCard({ figure, onOpen }: { figure: Figure; onOpen: () => void }) {
-  const [broken, setBroken] = useState(false);
+/** A figure's row in the list: a small print and its name; the chosen one marked, as a source list marks it. */
+function FigureRow({ figure, current, onPick }: { figure: Figure; current: boolean; onPick: () => void }) {
   return (
-    <li className={s.card}>
-      {figure.image ? (
-        <button
-          type="button"
-          className={s.thumb}
-          onClick={onOpen}
-          title={figure.title}
-          aria-label={`Enlarge ${figure.title}`}
-        >
-          {broken ? (
-            <span className={s.broken}>
-              <ImageOff {...ICON_XL} aria-hidden="true" />
-              Could not load
-            </span>
-          ) : (
-            <img
-              src={api.rawUrl(figure.image.path)}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              onError={() => setBroken(true)}
-            />
-          )}
-        </button>
-      ) : (
-        <a className={s.thumb} href={api.rawUrl(figure.pdf!.path)} aria-label={`Open ${figure.title} (PDF)`} onClick={openPdf(figure.pdf!.path)}>
-          <span className={s.broken}>
-            <FileText {...ICON_XL} aria-hidden="true" />
-            PDF only
-          </span>
-        </a>
-      )}
-      <div className={s.meta}>
-        <span className={s.title} title={figure.title}>
+    <button type="button" data-figure className={s.row} aria-current={current || undefined} tabIndex={current ? 0 : -1} title={figure.title} onClick={onPick}>
+      <span className={s.rowThumb} aria-hidden="true">
+        {figure.image ? <img src={api.rawUrl(figure.image.path)} alt="" loading="lazy" decoding="async" /> : <FileText {...ICON_LG} />}
+      </span>
+      <span className={s.rowName}>{sheetCaption(figure.title)}</span>
+    </button>
+  );
+}
+
+/** The chosen figure large on paper, its name, group and files above it. */
+function FigureView({ figure, group, onEnlarge }: { figure: Figure; group: { title: string; description?: string } | undefined; onEnlarge?: () => void }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  return (
+    <section className={s.viewer} aria-label={figure.title}>
+      <div className={s.viewerBar}>
+        <h2 className={s.viewerTitle} title={figure.title}>
           {sheetCaption(figure.title)}
-        </span>
+        </h2>
         <span className={s.links}>
           {figure.image && <DownloadLink file={figure.image} label="PNG" />}
           {figure.pdf && <DownloadLink file={figure.pdf} label="PDF" />}
+          {onEnlarge && <IconButton size="sm" label={`Enlarge ${figure.title}`} icon={<Maximize2 {...ICON_LG} />} onClick={onEnlarge} />}
         </span>
       </div>
-    </li>
+      {group?.description && <p className={s.lede}>{group.description}</p>}
+      <div className={s.stage}>
+        {figure.image ? (
+          broken === figure.image.path ? (
+            <span className={s.broken}>
+              <ImageOff {...ICON_XL} aria-hidden="true" />
+              This figure could not be loaded. Its file may have moved; save it with PNG to check.
+            </span>
+          ) : (
+            <img key={figure.image.path} className={s.print} src={api.rawUrl(figure.image.path)} alt={figure.title} onDoubleClick={onEnlarge} onError={() => setBroken(figure.image!.path)} />
+          )
+        ) : (
+          <a className={s.broken} href={api.rawUrl(figure.pdf!.path)} onClick={openPdf(figure.pdf!.path)}>
+            <FileText {...ICON_XL} aria-hidden="true" />
+            This figure was saved as a PDF only. Open it
+          </a>
+        )}
+      </div>
+    </section>
   );
 }
 
