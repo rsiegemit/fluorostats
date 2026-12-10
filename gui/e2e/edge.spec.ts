@@ -1,5 +1,5 @@
 // Inputs the analyses refuse or flag, file by file, in plain words: a depth experiment
-// whose blank is all zero is refused before it starts, naming the condition; a folder run
+// whose blank is all zero is held back before Run, naming the condition; a folder run
 // leaves out the blank it is told to (--leave-out) and names a truncated stack and a 2D
 // image it could not measure, above every view and in Methods.
 
@@ -19,12 +19,11 @@ test("a depth experiment with an all-zero blank is refused before it starts, nam
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await page.getByRole("menuitemradio", { name: "Dye penetration with depth" }).click();
   await side.getByRole("textbox", { name: "Run name" }).fill(`E2E zero blank ${Date.now()}`);
-  const run = side.getByRole("button", { name: "Run the experiment" });
-  await expect(run).toBeEnabled({ timeout: 15_000 });
-  await run.click();
-  const refused = side.getByRole("alert").filter({ hasText: "The run did not start." });
-  await expect(refused).toContainText("The blank of “All zero” (blank.tif) is empty or all zero, so there is no background to subtract.");
-  await expect(refused).not.toContainText("Normal");
+  // the pre-check says what the run would refuse, so Run is held back before it is pressed
+  const zero = page.getByText("The blank of “All zero” (blank.tif) is empty or all zero, so there is no background to subtract.");
+  await expect(zero.first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/The blank of “Normal”/)).toHaveCount(0);
+  await expect(side.getByRole("button", { name: "Run the experiment" })).toBeDisabled();
   await expect(page).toHaveURL(/\/experiment\?folder=/); // no run started
 });
 
