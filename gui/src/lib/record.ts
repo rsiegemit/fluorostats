@@ -2,6 +2,7 @@
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
 import type { Analysis, Param } from "@/api/types";
+import { isBlankName } from "@/features/library/libraryModel";
 import { kindLabel } from "./kindLabel";
 import { windowLabelOf, windowTitle } from "./windows";
 
@@ -43,8 +44,12 @@ export interface RecordView {
   channelNames: string[];
   /** A blank (no-dye) stack was subtracted: a condition or the files read name one. */
   blanked: boolean;
-  /** Files a folder run found but left out of its samples, being named as blanks (their paths). */
+  /** When others had a blank, the conditions that had none, so were not background-subtracted. */
+  unblanked: string[];
+  /** Files a folder run found but left out of its samples, chosen as blanks before the run (`--leave-out`; their paths). */
   blanksLeftOut: string[];
+  /** Files measured as samples whose names look like blanks (no-dye controls): kept as samples (their paths). */
+  blankNamedSamples: string[];
   /** Stacks of a depth run deeper than their blank reaches: past it, the blank's last level was subtracted. */
   shortBlanks: ShortBlank[];
 }
@@ -83,6 +88,9 @@ const LABELS: Record<string, string> = {
   opening: "Noise opening",
   no_overlays: "Skip overlays",
   no_plots: "Skip plots",
+  plot_order: "Plots: condition order",
+  plot_colors: "Plots: condition colours",
+  plot_percent: "Plots: fractions in %",
   no_skeleton: "Skip skeleton",
   prune: "Prune spurs",
   pruning: "Pruning",
@@ -221,6 +229,12 @@ const INPUT_LABELS: Record<string, string> = { stacks: "Stacks", backgrounds: "B
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : []);
 
+/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples. */
+const blankChoices = (config: Obj, filesRead: Obj) => ({
+  blanksLeftOut: strings(config.blanks_left_out),
+  blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter(isBlankName),
+});
+
 function shortBlanksOf(v: unknown): ShortBlank[] {
   if (!Array.isArray(v)) return [];
   return v.filter(isObj).flatMap((r) =>
@@ -287,7 +301,8 @@ export function readRecord(
     readers: Object.entries(readers).map(([k, v]) => [k, v === true] as [string, boolean]),
     channelNames,
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
-    blanksLeftOut: strings(config.blanks_left_out),
+    unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
+    ...blankChoices(config, filesRead),
     shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   };
 }

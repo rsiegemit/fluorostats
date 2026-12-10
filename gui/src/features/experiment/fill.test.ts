@@ -127,6 +127,24 @@ describe("conditionsFromFolders", () => {
     ]);
   });
 
+  it("never takes a numbered Control N among numbered siblings for a blank: it stays a sample, and Run asks", () => {
+    const r: Listing = { path: "/d", parent: null, entries: ["Control", "Treated"].map((f) => e("/d", f, "folder")) };
+    const out = conditionsFromFolders(r, [listing("/d/Control", ["Control 2.tif", "Control 1.tif"]), listing("/d/Treated", ["t1.tif", "t2.tif", "control (1).tif"])]);
+    expect(out.draft.conditions.map((c) => [c.name, names(c.stacks), c.blanks])).toEqual([
+      ["Control", ["Control 1.tif", "Control 2.tif"], []],
+      ["Treated", ["control (1).tif", "t1.tif", "t2.tif"], []],
+    ]);
+    // a flat folder of numbered Control and Treated stacks splits into both conditions
+    const flat = conditionsFromFolders(listing("/d/Gel", ["Control 1.tif", "Control 2.tif", "Treated 1.tif", "Treated 2.tif", "blank.tif"]), []);
+    expect(flat.draft.conditions.map((c) => [c.name, names(c.stacks), names(c.blanks.map((path) => ({ path })))])).toEqual([
+      ["Control", ["Control 1.tif", "Control 2.tif"], ["blank.tif"]],
+      ["Treated", ["Treated 1.tif", "Treated 2.tif"], ["blank.tif"]],
+    ]);
+    // unnumbered, or alone, or a numbered blank by another word: still the blank
+    expect(conditionsFromFolders(listing("/d/A", ["control 1.tif"]), []).draft.conditions[0]!.blanks).toEqual(["/d/A/control 1.tif"]);
+    expect(conditionsFromFolders(listing("/d/A", ["no fluo control 1.tif", "s1.tif"]), []).draft.conditions[0]!.blanks).toEqual(["/d/A/no fluo control 1.tif"]);
+  });
+
   it("says in one line how many folders had no stacks", () => {
     const r: Listing = { path: "/d", parent: null, entries: ["A", "E1", "E2", "E3"].map((f) => e("/d", f, "folder")) };
     const empty = (f: string): Listing => ({ path: `/d/${f}`, parent: "/d", entries: [] });

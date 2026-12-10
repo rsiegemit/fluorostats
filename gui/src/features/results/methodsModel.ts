@@ -6,7 +6,7 @@
 import type { AnalysisId, Scalar, Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
 import { asFinite, fmtValue } from "@/lib/format";
-import { inProse, metricInfo } from "@/lib/metrics";
+import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, isClear, qText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
@@ -337,7 +337,7 @@ export function trendMeans(t: Table, order: readonly string[] = [], control: str
 /** A measure's axis title, with its unit. */
 export const metricAxis = (metric: string, tool: AnalysisId | null = null) => {
   const info = metricInfo(metric, tool);
-  return { title: info.unit && info.format === "number" ? `${info.label} (${info.unit})` : info.label, format: info.format };
+  return { title: (info.format === "number" ? labelWithUnit(info.label, info.unit) : info.label), format: info.format };
 };
 
 /** A yes/no cell as pandas writes it ("True") or the table reads it back (true). */

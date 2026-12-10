@@ -12,6 +12,7 @@ import { MethodsNote } from "./MethodsNote";
 import { analyzeRecord } from "./methods";
 import { PreviewHeader } from "./PreviewHeader";
 import { buildPreviewRequest } from "./requests";
+import { PreviewSurfaceHint } from "./SurfaceHint";
 import { ResultsSection } from "./ResultsSection";
 import { RunCost } from "./RunCost";
 import { SettingsSection } from "./SettingsSection";
@@ -97,6 +98,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
       </div>
       <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} onReset={() => setValues(id, defaultValues(analysis.params))} />
+      {id === "depth" && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
       <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
       <Section title="Methods">
         <MethodsNote text={methods} />

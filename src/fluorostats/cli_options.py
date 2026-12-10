@@ -3,13 +3,14 @@
 ``--overwrite`` (every command that writes an output folder), the segmentation
 options ``quant3d`` and ``render`` share (so a render shows the mask quant3d
 measures), the coverage-uniformity tiling of ``quant2d`` and ``quant3d`` and
-``quant3d``'s ``--densities``, the figure theme options of the figure commands, and the parsing of a
-``--channel`` value.
+``quant3d``'s ``--densities``, the look of their comparison plots, the figure theme options of
+the figure commands, and the parsing of a ``--channel`` value and of ``GROUP=#RRGGBB`` colours.
 """
 
 from __future__ import annotations
 
 import functools
+import re
 
 import click
 
@@ -155,6 +156,57 @@ densities_option = click.option(
 )
 
 
+_HEX = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def parse_colors(given: str | None, option: str = "--colors") -> dict[str, str]:
+    """``GROUP=#RRGGBB, ...`` ("GelMA=#5e5a54, Hybrid=#3584c9") as group -> colour;
+    empty when unset; a usage error naming ``option`` for an item of another shape."""
+    out = {}
+    for item in filter(None, (s.strip() for s in (given or "").split(","))):
+        name, _, color = item.rpartition("=")
+        if not name.strip() or not _HEX.fullmatch(color.strip()):
+            raise click.UsageError(f"{option}: {item!r} is not GROUP=#RRGGBB")
+        out[name.strip()] = color.strip()
+    return out
+
+
+def _plot_colors(ctx, param, value: str | None) -> str | None:
+    """``--plot-colors``, checked as it is read and kept as given (run_config.json)."""
+    try:
+        parse_colors(value, "--plot-colors")
+    except click.UsageError as e:
+        raise click.BadParameter(e.message) from e
+    return value
+
+
+# quant2d and quant3d's comparison plots: how they look, opt-in. They change the PNGs
+# under plots/ only, never a table or a test; left out, the plots are as before.
+_PLOT_LOOK = (
+    click.option(
+        "--plot-order",
+        default=None,
+        metavar="CONDITIONS",
+        help="Conditions in the comparison plots, comma-separated, left to right "
+        "(default: sorted; conditions not named follow, sorted)",
+    ),
+    click.option(
+        "--plot-colors",
+        default=None,
+        metavar="CONDITION=COLOR",
+        callback=_plot_colors,
+        help="Condition colours in the comparison plots, comma-separated "
+        "CONDITION=#RRGGBB (default: the theme's colours)",
+    ),
+    click.option(
+        "--plot-percent",
+        is_flag=True,
+        help="Draw the fractions (volume, area, largest piece) as percentages, 0-100, in "
+        "the comparison plots; the tables keep fractions",
+    ),
+)
+
+
 def _stack(options):
     """One decorator applying ``options`` so they list in the given order."""
     return lambda f: functools.reduce(lambda g, option: option(g), reversed(options), f)
@@ -165,6 +217,7 @@ segmentation_options = _stack(_SEGMENTATION)
 channel_option = _SEGMENTATION[0]
 style_options = _stack(_STYLE)
 coverage_tiling_options = _stack(_COVERAGE_TILING)
+plot_look_options = _stack(_PLOT_LOOK)
 
 
 def parse_channel(channel: str | None) -> int | str | None:

@@ -118,7 +118,8 @@ def test_quantify_files_records_a_failed_file_and_measures_the_rest():
     ]
 
 
-def test_quant3d_leaves_out_blanks_and_refuses_2d_images_with_a_reason(tmp_path):
+def test_quant3d_measures_blank_named_files_and_refuses_2d_images_with_a_reason(tmp_path):
+    # a file is never left out for its name: a blank is left out only when --leave-out names it
     make_dataset(tmp_path / "in", blob_3d)
     tifffile.imwrite(tmp_path / "in" / "GelMA" / "blank.tif", np.full((8, 48, 48), 30, np.uint16))
     tifffile.imwrite(tmp_path / "in" / "Hybrid" / "flat.tif", blob_2d(7))
@@ -126,16 +127,26 @@ def test_quant3d_leaves_out_blanks_and_refuses_2d_images_with_a_reason(tmp_path)
     args = ["quant3d", "--input", str(tmp_path / "in"), "--output", str(out), "--workers", "1"]
     r = CliRunner().invoke(cli, [*args, "--no-plots", "--no-overlays"])
     assert r.exit_code == 1  # a file could not be measured
-    assert "Left out 1 file named as a blank" in r.output and "GelMA/blank.tif" in r.output
+    assert "Left out" not in r.output
     df = pd.read_csv(out / "per_file.csv")
-    assert sorted(df["file"]) == [f"s{i}.tif" for i in range(3) for _ in (0, 1)]
+    assert "blank.tif" in set(df["file"])
     failures = pd.read_csv(out / "failures.csv")
     assert list(failures["file"]) == ["flat.tif"]
     assert "a single 2D plane, not a z-stack" in failures["error"][0]
+    assert "blanks_left_out" not in json.loads((out / "run_config.json").read_text())
+
+
+@pytest.mark.parametrize("cmd, maker", [("quant3d", blob_3d), ("quant2d", blob_2d)])
+def test_leave_out_leaves_the_named_files_out_and_records_them(tmp_path, cmd, maker):
+    make_dataset(tmp_path / "in", maker)
+    blank = tmp_path / "in" / "GelMA" / "blank.tif"
+    tifffile.imwrite(blank, maker(9))
+    out = _quant(tmp_path, cmd, maker, "--leave-out", str(blank))
+    df = pd.read_csv(out / "per_file.csv")
+    assert sorted(df["file"]) == [f"s{i}.tif" for i in range(3) for _ in (0, 1)]
     record = json.loads((out / "run_config.json").read_text())
-    blank = str((tmp_path / "in" / "GelMA" / "blank.tif").resolve())
-    assert record["blanks_left_out"] == [blank]
-    assert blank not in record["files_read"]["files"]
+    assert record["blanks_left_out"] == [str(blank.resolve())]
+    assert str(blank.resolve()) not in record["files_read"]["files"]
 
 
 def test_a_one_slice_volume_is_refused_by_the_3d_measures():

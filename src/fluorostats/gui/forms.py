@@ -24,6 +24,7 @@ ParamKind = Literal[
     "choices",  # several of the choices
     "numbers",  # a fixed count of numbers (``count``), e.g. a display range
     "column",  # one column of the input table
+    "metric",  # one numeric column of the input table (a measure)
     "columns",  # several columns of the input table
     "metrics",  # several numeric columns of the input table
     "group",  # one value of the group column

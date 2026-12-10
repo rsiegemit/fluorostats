@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import { folderOptions, jobOptions } from "./useSubmitRun";
+import { folderOptions, jobOptions, withLeftOut } from "./useSubmitRun";
 
 describe("jobOptions", () => {
   it("sends a manifest run's command options that are set, and none of its manifest settings", () => {
     expect(jobOptions({ workers: "2", channel: 0, surface: "detect" })).toEqual({ workers: "2" });
     expect(jobOptions({ workers: "", channel: 0 })).toEqual({});
     expect(jobOptions({ channel: 0 })).toEqual({});
+  });
+});
+
+describe("withLeftOut", () => {
+  it("sends the files chosen as blanks as --leave-out, and nothing when none were", () => {
+    expect(withLeftOut({ channel: 1 }, ["/d/A/blank.tif"])).toEqual({ channel: 1, leave_out: ["/d/A/blank.tif"] });
+    expect(withLeftOut({ channel: 1 }, [])).toEqual({ channel: 1 });
   });
 });
 

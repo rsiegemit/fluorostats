@@ -9,6 +9,7 @@ import { extent } from "./chartModel";
 import { formatTick, jitter, tickDecimals, withUnit, type MetricSpec, type StripGroup } from "./summaryModel";
 import s from "./charts.module.css";
 import { frame } from "./chartMargins";
+import { SeriesMark } from "./SeriesMark";
 
 const H = 216;
 const M = frame(56);
@@ -134,7 +135,7 @@ function StripGroupMarks({
         const py = y(p.value);
         return (
           <g key={`${p.label}-${i}`}>
-            <circle className={p.aux ? s.dotAux : s.dot} cx={px} cy={py} r={R} style={p.aux ? { stroke: color } : { fill: color }} />
+            <SeriesMark series={g.series} className={p.aux ? s.dotAux : s.dot} cx={px} cy={py} r={R} style={p.aux ? { stroke: color } : { fill: color }} />
             <circle
               className={s.hit}
               cx={px}
@@ -145,7 +146,7 @@ function StripGroupMarks({
           </g>
         );
       })}
-      <circle className={s.swatch} cx={cx - textHalf(name) - 5} cy={H - M.bottom + 17} r={4} style={{ fill: color }} />
+      <SeriesMark series={g.series} className={s.swatch} cx={cx - textHalf(name) - 5} cy={H - M.bottom + 17} r={4} style={{ fill: color }} />
       <text className={s.category} x={cx + 5} y={H - M.bottom + 17} dy="0.32em" textAnchor="middle">
         {name}
       </text>

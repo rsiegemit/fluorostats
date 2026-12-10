@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needs
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { defaultOutput, emptyGroups, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
@@ -74,7 +74,7 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
   // the control first in a trend; a figure in the run's colours; extra fields and rejected values left out of the tests, as the run's own tests do
   const filters = table ? rowFilterStart(cmd, table, given) : {};
   const startGroups = groupsOf({ ...given, ...filters });
-  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters };
+  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters, ...figureLook(cmd, given ?? {}) };
   const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>

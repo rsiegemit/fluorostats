@@ -86,6 +86,7 @@ function SheetContent({ ex }: { ex: Experiment }) {
   if (!manifestKind && analysis)
     return (
       <FolderInput
+        analysis={analysis.id}
         folder={ex.effectiveInput}
         onFolder={ex.setInputDir}
         conditionParam={conditionParam}

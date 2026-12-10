@@ -9,28 +9,41 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` :
 /** A file by its folder and name, as a condition names it. */
 const shortPath = (path: string) => `${basename(dirname(path))}/${basename(path)}`;
 
+function FileList({ label, paths, why }: { label: string; paths: string[]; why: string }) {
+  return (
+    <ul className={x.failures} aria-label={label}>
+      {paths.map((p) => (
+        <li key={p}>
+          <span className={x.file}>{shortPath(p)}</span>
+          <span>{why}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * What a run did with blanks, above every view (run_config.json): files a folder run left
- * out of its samples because they are named as blanks, and stacks of a depth run deeper
- * than their blank, below whose last slice that slice's level was subtracted.
+ * out of its samples, chosen as blanks before the run; files named like blanks that were
+ * measured as samples; and stacks of a depth run deeper than their blank, below whose last
+ * slice that slice's level was subtracted.
  */
 export function BlankNotices({ run, className }: { run: Run; className?: string }) {
   const record = readRecord(run.config);
-  if (!record || (record.blanksLeftOut.length === 0 && record.shortBlanks.length === 0)) return null;
-  const { blanksLeftOut: left, shortBlanks: short } = record;
+  if (!record || (record.blanksLeftOut.length === 0 && record.blankNamedSamples.length === 0 && record.shortBlanks.length === 0)) return null;
+  const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short } = record;
   return (
     <div className={className}>
       {left.length > 0 && (
         <Notice tone="info" title={`${plural(left.length, "file", "files")} left out as ${left.length === 1 ? "a blank" : "blanks"}`}>
-          <p>Named as a blank (no-dye control), so not measured as a sample. If one is a sample, rename it and run the analysis again.</p>
-          <ul className={x.failures} aria-label="Files left out as blanks">
-            {left.map((p) => (
-              <li key={p}>
-                <span className={x.file}>{shortPath(p)}</span>
-                <span>named as a blank</span>
-              </li>
-            ))}
-          </ul>
+          <p>Chosen as {left.length === 1 ? "a blank" : "blanks"} (no-dye control) before the run, so not measured as samples. If one is a sample, run the analysis again and keep it.</p>
+          <FileList label="Files left out as blanks" paths={left} why="chosen as a blank" />
+        </Notice>
+      )}
+      {kept.length > 0 && (
+        <Notice tone="info" title={`${plural(kept.length, "file", "files")} named like ${kept.length === 1 ? "a blank" : "blanks"}, measured as ${kept.length === 1 ? "a sample" : "samples"}`}>
+          <p>Their names look like blanks (no-dye controls), and they were measured as samples. If one is a blank, run the analysis again and use it as one.</p>
+          <FileList label="Files named like blanks, measured as samples" paths={kept} why="measured as a sample" />
         </Notice>
       )}
       {short.length > 0 && (

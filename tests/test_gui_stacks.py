@@ -90,6 +90,10 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     (root / "garbage.tif").write_bytes(b"not a tiff")
     r = c.get("/api/stack/meta", params={"path": str(root / "garbage.tif")})
     assert r.status_code == 422 and "garbage.tif" in r.json()["detail"]
+    # a list's picture of it is quietly absent: no error in the browser's console (M7)
+    thumb = c.get("/api/stack/thumb", params={"path": str(root / "garbage.tif")})
+    assert thumb.status_code == 204 and not thumb.content
+    assert c.get("/api/stack/thumb", params={"path": str(root / "nope.tif")}).status_code == 404
 
 
 def test_stack_cache_is_lru_and_flat_channels_get_a_range(env, tmp_path):

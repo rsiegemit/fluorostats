@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { metricInfo } from "@/lib/metrics";
+import { metricInfo, labelWithUnit } from "@/lib/metrics";
 import { ChartFrame, type ChartData } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
 import type { SamplesNeeded } from "./commandModel";
@@ -87,7 +87,7 @@ export function MeanForests({ table }: { table: Table }) {
         const title = `${info.label}: group means`;
         return (
           <ChartFrame key={metric} title={title} help="Each group's mean; the line through it is its bootstrap interval." data={tableData({ ...table, rows: table.rows.filter((r) => r[table.columns.indexOf("metric")] === metric) })}>
-            <DotChart rows={rows} axis={{ title: info.unit && info.format === "number" ? `${info.label} (${info.unit})` : info.label, format: info.format }} ariaLabel={`${title}. ${describe(rows)}`} />
+            <DotChart rows={rows} axis={{ title: (info.format === "number" ? labelWithUnit(info.label, info.unit) : info.label), format: info.format }} ariaLabel={`${title}. ${describe(rows)}`} />
           </ChartFrame>
         );
       })}

@@ -1,3 +1,4 @@
+import { labelWithUnit } from "@/lib/metrics";
 import { useState } from "react";
 import type { AnalysisId, Table } from "@/api/types";
 import { Field, Segmented, Select } from "@/components";
@@ -51,7 +52,7 @@ export function ObjectsView({ table, tool, group, order, control, controlColor, 
   const [pair, setPair] = useState<[string, string]>(["eq_diameter_um", columns.find((c) => c !== "eq_diameter_um" && c.includes("elongation")) ?? columns[1] ?? ""]);
   const find = (c: string) => measures.find((m) => m.column === c) ?? measures[0]!;
   if (measures.length === 0) return <p className={x.note}>No {words.things} were measured.</p>;
-  const label = (m: MetricSpec) => (m.unit && m.format === "number" ? `${m.label} (${m.unit})` : m.label);
+  const label = (m: MetricSpec) => ((m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label));
   const menu = (value: string, onChange: (v: string) => void, name: string) => (
     <Field label={name}>
       <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={name} title={find(value).help}>
