@@ -13,10 +13,11 @@ function useFirstAnswer() {
 }
 
 /**
- * Run's question about stacks whose channels are not the others' (a DAPI stack among Live/Dead
- * stacks): leaving them out is offered first, and nothing is run with them without a click.
+ * Run's question about stacks whose channel names show no live or dead dye (a DAPI stack among
+ * Live/Dead stacks): keeping them out of the statistics is offered first (they are still measured
+ * and listed, as extra fields), and nothing counts them without a click.
  */
-export function ChannelsQuestion({ odd, onLeaveOut, onRun }: { odd: readonly OddChannels[]; onLeaveOut: () => void; onRun: () => void }) {
+export function ChannelsQuestion({ odd, onKeepOut, onRun }: { odd: readonly OddChannels[]; onKeepOut: () => void; onRun: () => void }) {
   const first = useFirstAnswer();
   const one = odd.length === 1;
   return (
@@ -28,11 +29,11 @@ export function ChannelsQuestion({ odd, onLeaveOut, onRun }: { odd: readonly Odd
         ))}
       </ul>
       <span className={s.answers}>
-        <button ref={first} type="button" className={s.link} onClick={onLeaveOut}>
-          {one ? "Leave it out" : "Leave them out"}
+        <button ref={first} type="button" className={s.link} onClick={onKeepOut}>
+          {one ? "Keep it out of the statistics" : "Keep them out of the statistics"}
         </button>{" "}
         <button type="button" className={s.link} onClick={onRun}>
-          {one ? "Run with it" : "Run with them"}
+          {one ? "Count it anyway" : "Count them anyway"}
         </button>
       </span>
     </Notice>

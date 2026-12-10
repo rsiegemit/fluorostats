@@ -61,7 +61,12 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   });
   const channels = meta.data?.channels ?? [];
   // each stack's metadata is asked for once the server has read it for its thumbnail: never one it cannot read
-  const { notes: channelNotes, odd: oddChannels } = useChannelCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
+  const { notes: channelNotes, odd: oddChannels } = useChannelCheck(
+    onlyRead(draft, readable),
+    manifestKind,
+    blanksUsed,
+    Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel),
+  );
   // files the run would measure as samples whose names look like blanks: Run asks about them first
   const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
   const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });

@@ -4,10 +4,11 @@ import { vi } from "vitest";
 import { RunPanel } from "./RunPanel";
 import type { Experiment } from "./useExperiment";
 import { unblanked } from "./useRunQuestions";
+import { oddChannels } from "./useChannelCheck";
 
 const stack = (id: string) => ({ id, path: `/d/${id}.tif`, label: null, role: "primary", suggestion: null });
 const cond = (id: string, blanks: string[], ids: string[]) => ({ id, name: id, color: 0, blanks, stacks: ids.map(stack) });
-const ODD = { stackId: "d5", label: "Day 5 (1)", sentence: "Day 5 (1) has DAPI and Alexa Fluor 647, not Alexa Fluor 488 and PI like the other stacks: its live and dead channels would be wrong." };
+const ODD = { stackId: "d5", label: "Day 5 (1)", sentence: "Day 5 (1): no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain." };
 
 // only what the panel reads
 const experiment = (over: Partial<Record<string, unknown>>) =>
@@ -36,7 +37,7 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
     submitting: false,
     runLabel: "Run",
     run: vi.fn(() => Promise.resolve()),
-    dispatch: () => {},
+    dispatch: vi.fn(),
     mapped: [],
     oddChannels: [],
     channelNotes: [],
@@ -45,7 +46,7 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
   }) as unknown as Experiment;
 
 describe("Run's question about stacks on other channels", () => {
-  it("offers leaving them out first, and runs with them only when asked", async () => {
+  it("offers keeping them out of the statistics first, and counts them only when asked", async () => {
     const ex = experiment({ oddChannels: [ODD], channelNotes: [ODD.sentence] });
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
@@ -53,20 +54,20 @@ describe("Run's question about stacks on other channels", () => {
     expect(screen.getByText("Day 5 (1) would be measured on the wrong channels.")).toBeInTheDocument();
     // said once, in the question
     expect(screen.getAllByText(ODD.sentence)).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Leave it out" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Keep it out of the statistics" })).toHaveFocus();
     // Run again does not skip the question
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(ex.run).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Leave it out" }));
-    expect(ex.out.leaveOut).toHaveBeenCalledWith(["d5"]);
+    await userEvent.click(screen.getByRole("button", { name: "Keep it out of the statistics" }));
+    expect(ex.dispatch).toHaveBeenCalledWith({ type: "setRoles", stackIds: ["d5"], role: "aux" });
     expect(ex.run).not.toHaveBeenCalled();
   });
 
-  it("runs with them on Run with it", async () => {
+  it("runs counting them on Count it anyway", async () => {
     const ex = experiment({ oddChannels: [ODD] });
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
-    await userEvent.click(screen.getByRole("button", { name: "Run with it" }));
+    await userEvent.click(screen.getByRole("button", { name: "Count it anyway" }));
     expect(ex.run).toHaveBeenCalledOnce();
   });
 });
@@ -93,5 +94,19 @@ describe("Run's question about a condition without a blank", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await userEvent.click(screen.getByRole("button", { name: "Run anyway" }));
     expect(ex.run).toHaveBeenCalledOnce();
+  });
+});
+
+describe("stacks whose channel names show no live or dead dye", () => {
+  it("are the counted stacks the server notes, unless both channels are set", () => {
+    const draft = { conditions: [{ ...cond("Day 5", [], ["d5", "c"]), stacks: [stack("d5"), stack("c"), { ...stack("x"), role: "aux" }] }], folder: null, control: null };
+    const note = "no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain";
+    const meta = new Map([
+      ["/d/d5.tif", { live_dead_note: note }],
+      ["/d/c.tif", { live_dead_note: "" }],
+      ["/d/x.tif", { live_dead_note: note }],
+    ]);
+    expect(oddChannels(draft as never, meta)).toEqual([{ stackId: "d5", label: "d5", sentence: `d5: ${note}.` }]);
+    expect(oddChannels(draft as never, meta, true)).toEqual([]);
   });
 });
