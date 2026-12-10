@@ -131,9 +131,11 @@ from . import stats
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
 from .depth_tables import common_grid
 from .manifest import (
+    CHANNEL_BOUND,
+    NON_NEGATIVE,
+    POSITIVE,
     check_groups,
     is_int,
-    is_number,
     not_strings,
     require_groups,
     resolve_paths,
@@ -173,6 +175,13 @@ FIGURES_DIR = "figures"
 GROUP_FIELDS = ("name", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
+# The values each numeric field accepts (``seg`` fields included).
+BOUNDS = {
+    "live_channel": CHANNEL_BOUND,
+    "dead_channel": CHANNEL_BOUND,
+    "min_size": NON_NEGATIVE,
+    "threshold_scale": POSITIVE,
+}
 # The metrics of the two-group contrast (console and contrasts.csv).
 CONTRAST_METRICS = ("live_cov_frac", "live_density_permm2", "viability_area")
 # Every table a run writes, by what it holds (the GUI reads them by role).
@@ -211,7 +220,7 @@ def _validate(m: dict) -> None:
     problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
     for key in ("live_channel", "dead_channel"):
         v = m[key]
-        if v is not None and (not is_int(v) or v < 0):
+        if v is not None and (not is_int(v) or not BOUNDS[key].accepts(v)):
             problems.append(f"{key} must be a non-negative integer, got {v!r}")
     if m["live_channel"] is not None and m["live_channel"] == m["dead_channel"]:
         problems.append(f"live_channel and dead_channel are both {m['live_channel']}")
@@ -249,14 +258,14 @@ def _check_seg(seg) -> list[str]:
     if "method" in seg and seg["method"] not in segment.METHODS:
         problems.append(f"seg.method must be one of {segment.METHODS}, got {seg['method']!r}")
     ms = seg.get("min_size", 0)
-    if not is_int(ms) or ms < 0:
+    if not is_int(ms) or not BOUNDS["min_size"].accepts(ms):
         problems.append(f"seg.min_size must be a non-negative integer, got {ms!r}")
     if seg.get("opening", "ball") not in segment.OPENINGS:
         problems.append(
             f"seg.opening must be one of {tuple(segment.OPENINGS)}, got {seg['opening']!r}"
         )
     ts = seg.get("threshold_scale", 1.0)
-    if not is_number(ts) or ts <= 0:
+    if not BOUNDS["threshold_scale"].accepts(ts):
         problems.append(f"seg.threshold_scale must be a positive number, got {ts!r}")
     return problems
 
