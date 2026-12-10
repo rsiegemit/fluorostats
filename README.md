@@ -176,7 +176,8 @@ fluorostats validate ./run/ ./truth/ --batch --against ./other_tool_labels/ --ou
   extension and a trailing `_labels`, `_label`, `_mask`, `_masks`, `_gt` or `_truth`) in
   the same sub-folder of TRUTH (`crowded/img_1.tif` with `truth/crowded/img_1_mask.tif`),
   else the only TRUTH image of that name, so condition folders may reuse names. Both tables then have a row per image and a `condition` column (the sub-folder of
-  PRED, or its own name), and `validation_summary.csv` gives each score's mean with its
+  PRED, or its own name; for a run's images saved straight into `labels/`, the condition
+  its `per_file.csv` gives them), and `validation_summary.csv` gives each score's mean with its
   95% percentile-bootstrap interval (5,000 resamples, seed 0) over every image (`all`)
   and per condition. Unmatched images are left out and named. A truth that reads as an
   intensity image is refused. `--pair-by stem` (opt-in) pairs by the part of the names an
