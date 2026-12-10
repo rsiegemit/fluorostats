@@ -46,13 +46,22 @@ import pandas as pd
 
 from . import stats, stats_trend
 from .depth_contrasts import mann_whitney_contrasts
+from .table_io import read_table
 
 # Columns that identify a row rather than measure it, so a default metric list leaves
 # them out even when they hold numbers (``replicate``).
 ID_COLUMNS = ("file", "condition", "replicate", "group", "stack", "role")
 # The group column when none is named: the first of these the table has (the batch
 # drivers' tables use ``group``, the quant commands' ``per_file.csv`` ``condition``).
-GROUP_COLUMNS = ("group", "condition")
+# The column a table's groups are taken from when none is named, matched in any case
+# ("Condition", "GROUP"): FluoroStats' own tables' names, then the same word in other
+# languages a lab's sheet is written in. A table with none of them is asked (--group).
+GROUP_COLUMNS = (
+    "group", "condition",
+    "gruppe", "bedingung", "groupe", "grupo", "condición", "condicion", "gruppo",
+    "condizione", "groep", "conditie", "grupa", "warunek",
+    "グループ", "条件", "群", "组", "組", "그룹", "조건",
+)  # fmt: skip
 # Bootstrap intervals are central 95% intervals (the `stats` default).
 CI = 0.95
 
@@ -80,7 +89,7 @@ def load_table(path: Path, where: Sequence[str] = ()) -> pd.DataFrame:
     (``"COLUMN=VALUE"``, compared as text, e.g. ``"role=primary"``; ``"COLUMN!=VALUE"``
     keeps the rows that differ). ValueError for a malformed filter, an unknown column or
     no row left."""
-    df = pd.read_csv(path)
+    df = read_table(path)
     for spec in where:
         df = df[_filter_mask(df, spec, "--where", "COLUMN=VALUE, e.g. role=primary")]
     if df.empty:
@@ -117,17 +126,18 @@ def measure_where(df: pd.DataFrame, specs: Sequence[str]) -> pd.DataFrame:
 
 
 def resolve_group(df: pd.DataFrame, group: str | None) -> str:
-    """``group``, checked to be a column; when None, the first of :data:`GROUP_COLUMNS`
-    the table has."""
+    """``group``, checked to be a column; when None, the table's column named like the
+    first of :data:`GROUP_COLUMNS` it has, in any case."""
     if group is not None:
         _require_columns(df, [group], "--group")
         return group
+    by_name = {str(c).strip().casefold(): str(c) for c in df.columns}
     for col in GROUP_COLUMNS:
-        if col in df.columns:
-            return col
+        if col.casefold() in by_name:
+            return by_name[col.casefold()]
     raise ValueError(
-        f"the table has no {' or '.join(GROUP_COLUMNS)} column; name the column that "
-        f"holds each row's group with --group (columns: {', '.join(map(str, df.columns))})"
+        "no column says which group each row is in; name it with --group "
+        f"(columns: {', '.join(map(str, df.columns))})"
     )
 
 

@@ -93,8 +93,69 @@ def test_resolve_group_named_and_default():
     assert table_stats.resolve_group(per_file, None) == "condition"
     with pytest.raises(ValueError, match="--group material: no such column"):
         table_stats.resolve_group(df, "material")
-    with pytest.raises(ValueError, match="name the column that holds each row's group"):
+    with pytest.raises(ValueError, match="no column says which group each row is in"):
         table_stats.resolve_group(df.drop(columns="group"), None)
+    # in any case, and in the language a lab's sheet is written in
+    assert (
+        table_stats.resolve_group(df.rename(columns={"group": " Condition "}), None)
+        == " Condition "
+    )
+    assert table_stats.resolve_group(df.rename(columns={"group": "Gruppe"}), None) == "Gruppe"
+    assert table_stats.resolve_group(df.rename(columns={"group": "条件"}), None) == "条件"
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "columns", "first"),
+    [
+        # a European spreadsheet's CSV: semicolons, decimal commas, units in brackets
+        (
+            "de.csv",
+            "Probe;Gruppe;Fläche [µm²]\nK1;Kontrolle;89,25\nB1;Behandelt;106,5\n",
+            ["Probe", "Gruppe", "Fläche [µm²]"],
+            89.25,
+        ),
+        ("tab.tsv", "well\tgroup\tsignal\nA1\tA\t1.5\n", ["well", "group", "signal"], 1.5),
+        (
+            "bom.csv",
+            "﻿サンプル,条件,面積 (µm²)\n対照1,対照,83.88\n",
+            ["サンプル", "条件", "面積 (µm²)"],
+            83.88,
+        ),
+        # spaces around names, an empty and a repeated one
+        ("odd.csv", " name ,,name\nx,1,2.5\n", ["name", "column 2", "name (2)"], "x"),
+    ],
+)
+def test_a_table_written_elsewhere_is_read_whatever_its_dialect(
+    tmp_path, name, text, columns, first
+):
+    from fluorostats import table_io
+
+    p = tmp_path / name
+    p.write_text(text, encoding="utf-8")
+    df = table_io.read_table(p)
+    assert (
+        list(df.columns) == columns and df.iloc[0, -1 if isinstance(first, float) else 0] == first
+    )
+    cols, rows, _ = table_io.read_rows(p)
+    assert cols == columns and len(rows) == len(df)
+
+
+def test_a_windows_encoded_table_and_a_plain_one_read_as_pandas_reads_them(tmp_path):
+    from fluorostats import table_io
+
+    win = tmp_path / "win.csv"
+    win.write_bytes("Gruppe;Wert\nK\xe4se;1,5\n".encode("cp1252"))
+    assert table_io.read_table(win).iloc[0].tolist() == ["Käse", 1.5]
+    latin = tmp_path / "latin.csv"
+    latin.write_bytes(b"a\n\x81\n")  # a byte no Windows code page has: read as Latin-1
+    assert table_io.table_format(latin).encoding == "latin-1"
+    plain = tmp_path / "plain.csv"
+    plain.write_text("group,value\nA,1.5\nB,2\n")
+    assert table_io.table_format(plain).plain
+    pd.testing.assert_frame_equal(table_io.read_table(plain), pd.read_csv(plain))
+    empty = tmp_path / "empty.csv"
+    empty.write_text("")
+    assert table_io.read_rows(empty)[:2] == ([], [])
 
 
 def test_split_groups_drops_unlabelled_rows_and_keeps_order():

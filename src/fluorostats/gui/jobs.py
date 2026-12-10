@@ -15,6 +15,7 @@ files (or is another pending job's) is replaced by a free sibling (``<name> 2``,
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -44,6 +45,7 @@ FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
 MANIFEST_KINDS = ("depth", "viability", "domains")
 # folder analyses that can run on an experiment's conditions (their --conditions)
 GROUPED_KINDS = ("quant3d", "quant2d")
+SPEC_FILE = "spec.json"  # what a job ran, kept in its folder
 KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
 _SIGKILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
 
@@ -110,6 +112,42 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
         conditions.write_text(json.dumps({"groups": spec["groups"]}, indent=2), encoding="utf-8")
         args += ["--conditions", str(conditions)]
     return args + option_args(kind, spec.get("params", {}))
+
+
+def rerun_spec(
+    kind: str, spec: dict[str, Any], skip: list[tuple[str, str]]
+) -> tuple[dict[str, Any], list[str]]:
+    """``spec`` again without the stacks ``skip`` names, each by its (condition, file
+    name) as failures.csv does, and the paths left out: dropped from a manifest's or an
+    experiment's groups, or added to a folder run's --leave-out. ValueError when one
+    names no stack of the run, or none would be left."""
+    wanted = set(skip)
+    if kind in MANIFEST_KINDS or spec.get("groups"):
+        holder = copy.deepcopy(spec["manifest"] if kind in MANIFEST_KINDS else spec)
+        gone = []
+        for g in holder["groups"]:
+            hit = [st for st in g["stacks"] if (g["name"], Path(st["path"]).name) in wanted]
+            gone += [str(st["path"]) for st in hit]
+            g["stacks"] = [st for st in g["stacks"] if st not in hit]
+        holder["groups"] = [g for g in holder["groups"] if g["stacks"]]
+        out = {**spec, "manifest": holder} if kind in MANIFEST_KINDS else holder
+        groups = holder["groups"]
+    else:
+        from ..cli import quant_inputs
+        from ..cli_paths import get_condition
+
+        params = spec.get("params", {})
+        before = list(params.get("leave_out") or [])
+        mode = params.get("condition_from", "parent")
+        found = quant_inputs(kind, Path(spec["input_dir"]), before)
+        gone = [str(f) for f in found if (get_condition(f, mode), f.name) in wanted]
+        out = {**spec, "params": {**params, "leave_out": [*before, *gone]}}
+        groups = [found] if len(found) > len(gone) else []
+    if len(gone) < len(wanted):
+        raise ValueError("a file to leave out is not one of the run's stacks")
+    if not groups:
+        raise ValueError("leaving these out would leave no stack to run")
+    return out, gone
 
 
 def unique_output_dir(requested: Path, taken: set[str]) -> Path:
@@ -304,6 +342,8 @@ class JobManager:
         job_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         job_dir = self.dir(job_id)
         job_dir.mkdir(parents=True)
+        # what it ran, so it can be run again without some of its stacks (`rerun_spec`)
+        (job_dir / SPEC_FILE).write_text(json.dumps(spec, indent=2), encoding="utf-8")
         with self._lock:
             if output_dir is None:
                 out = job_dir / "output"
@@ -324,7 +364,7 @@ class JobManager:
                 key=key,
                 flagged=(notes or {}).get("flagged", []),
                 left_out=(notes or {}).get("left_out", []),
-                sweep=spec.get("manifest", {}).get("sweep") if kind in MANIFEST_KINDS else None,
+                sweep=(spec.get("manifest", {}) if kind in MANIFEST_KINDS else spec).get("sweep"),
             )
             self._args[job_id] = cli_args(kind, job_dir, out, spec)
             self._save(job)

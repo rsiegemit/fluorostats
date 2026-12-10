@@ -21,18 +21,31 @@ export const isCommandId = (t: unknown): t is CommandId => typeof t === "string"
 
 /**
  * The first of `candidates` that `columns` has, spelt as the table spells it: an exact match
- * first, else one that differs only in case ("Condition" for "condition"), as a table written
- * by hand or another program may name it.
+ * first, else one that differs only in case or in spaces around it ("Condition", " GROUP "),
+ * as a table written by hand or another program may name it.
  */
 export function firstPresent(candidates: readonly unknown[], columns: readonly string[]): string | null {
   const names = candidates.filter((c): c is string => typeof c === "string");
   const exact = names.find((c) => columns.includes(c));
   if (exact !== undefined) return exact;
+  const fold = (s: string) => s.trim().toLocaleLowerCase();
   for (const c of names) {
-    const found = columns.find((col) => col.toLowerCase() === c.toLowerCase());
+    const found = columns.find((col) => fold(col) === fold(c));
     if (found !== undefined) return found;
   }
   return null;
+}
+
+/**
+ * The column a table's groups most likely come from when none is named like one: a text column
+ * whose values repeat (more than one group, fewer groups than rows), the one with the fewest
+ * groups; null when no column looks like it, and the user is asked.
+ */
+export function guessGroupColumn(table: Table): string | null {
+  const text = typeColumns(table).filter((c) => c.type === "text");
+  const counted = text.map((c) => ({ name: c.name, n: distinct(table, c.index).length })).filter(({ n }) => n >= 2 && n < table.rows.length);
+  counted.sort((a, b) => a.n - b.n);
+  return counted[0]?.name ?? null;
 }
 
 /** The settings a command (or one of its figure kinds) shows. */
