@@ -539,6 +539,9 @@ def test_validate_refuses_an_intensity_image_and_scores_a_whole_folder(env, tmp_
     outside.mkdir()
     r = c.post("/api/jobs", json={"kind": "validate", "input_file": str(root / "pred"), "params": {**params, "against": str(outside)}})  # fmt: skip
     assert r.status_code == 403  # --against is confined to the roots like the inputs
+    gone = {**params, "against": str(root / "none")}
+    r = c.post("/api/jobs", json={"kind": "validate", "input_file": str(root / "pred"), "params": gone})  # fmt: skip
+    assert r.status_code == 404
 
 
 # The input table's own columns, which the command tables carry through (not theirs to name).

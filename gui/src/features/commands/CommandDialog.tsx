@@ -32,6 +32,8 @@ export interface CommandDialogProps {
   channels?: ChannelInfo[];
   /** The run whose table this is: its folder (the side run is written beside it) and its control (a trend starts there). */
   run?: ParentRun;
+  /** Where a second input's browser starts (default: the input's folder), e.g. the data a run read. */
+  browseFrom?: string;
 }
 
 /** Set up one table or stack command and run it as a job; its results open in Results. */
@@ -87,7 +89,7 @@ function useJoinColumns(cmd: Command, table: Table | null, values: SettingValues
   return cmd.id === "join" ? shared : undefined;
 }
 
-function CommandForm({ cmd, table, input, onClose, given, channels, run: parent, variant: startVariant }: CommandDialogProps & { cmd: Command; table: Table | null }) {
+function CommandForm({ cmd, table, input, onClose, given, channels, run: parent, variant: startVariant, browseFrom }: CommandDialogProps & { cmd: Command; table: Table | null }) {
   const columns = table?.columns ?? [];
   const [variantId, setVariantId] = useState<string | null>(cmd.variants.find((v) => v.id === startVariant)?.id ?? cmd.variants[0]?.id ?? null);
   const variant = cmd.variants.find((v) => v.id === variantId) ?? null;
@@ -124,7 +126,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
       {shownParams(params, values)
         .filter((p) => isPath(p) && !p.fixed)
         .map((p) => (
-          <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={dirname(input)} />
+          <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} />
         ))}
       {leavesExtraOut(values) && <p className={s.note}>Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.</p>}
       {rejectedOut(values).map((line) => (

@@ -261,3 +261,14 @@
   flex: none;
   color: var(--warn);
 }
+
+/* A 2D or 3D run that saved its objects: scoring them against a ground truth (ScoreRun). */
+.scoreBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}

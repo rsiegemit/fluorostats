@@ -32,6 +32,7 @@ and a two-condition folder of 2D images for the per-object shape measures, round
 objects pointing every way against long ones sharing a direction::
 
     cells2d/{Round,Long}/{round,long}{1,2,3}.tif
+    cells2d truth/{round,long}{1,2,3}_mask.tif
 
 and, for join, a run's per-stack table of 18 columns and manual counts of six of its
 eight stacks (sharing condition and stack)::
@@ -49,6 +50,7 @@ sys.path.insert(0, str(REPO / "tests"))
 
 import numpy as np  # noqa: E402
 import tifffile  # noqa: E402
+from skimage.measure import label  # noqa: E402
 from gui_data import SHAPE, XY_UM, Z_UM, droplets, make_tree, write_stack  # noqa: E402
 
 EXPERIMENT = {"Control": ("c1", "c2"), "Treated": ("t1", "t2")}
@@ -186,6 +188,11 @@ def make_livedead(root: Path) -> dict[str, str]:
 CELLS2D = {"Round": (1.2, None), "Long": (2.6, 30.0)}  # axis ratio, shared direction (deg) or None
 
 
+# The ellipses' brightness and a level between it and the background, for their true labels.
+ELLIPSE_VALUE = 400.0
+ELLIPSE_LEVEL = 200.0
+
+
 def ellipses(seed: int, ratio: float, direction: float | None) -> np.ndarray:
     """(Y, X): bright ellipses on a dim background, ``ratio`` long to short, pointing
     near ``direction`` degrees (random when None), apart from one another."""
@@ -200,7 +207,7 @@ def ellipses(seed: int, ratio: float, direction: float | None) -> np.ndarray:
         u = (x - cx) * np.cos(angle) + (y - cy) * np.sin(angle)
         v = -(x - cx) * np.sin(angle) + (y - cy) * np.cos(angle)
         b = 3.5 + rng.uniform(0, 1.5)
-        img[(u / (b * ratio)) ** 2 + (v / b) ** 2 <= 1] = 400.0
+        img[(u / (b * ratio)) ** 2 + (v / b) ** 2 <= 1] = ELLIPSE_VALUE
     return img.astype(np.float32)
 
 
@@ -218,6 +225,10 @@ def make_cells2d(root: Path) -> dict[str, str]:
                 path, img, resolution=(1 / XY_UM, 1 / XY_UM), metadata={"unit": "um"}, imagej=True
             )
             paths[f"cells2d/{condition}/{path.stem}"] = str(path)
+            # the true objects of each image, named as it, for scoring a run's own objects
+            truth = root / "cells2d truth" / f"{path.stem}_mask.tif"
+            truth.parent.mkdir(exist_ok=True)
+            tifffile.imwrite(truth, label(img > ELLIPSE_LEVEL).astype(np.uint16))
     return paths
 
 

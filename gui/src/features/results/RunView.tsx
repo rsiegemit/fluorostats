@@ -204,7 +204,6 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list }: Layout
   const footer = (
     <>
       <ExportMenu run={run} path={path} />
-      <ScoreRun run={run} path={path} />
       <Button variant="quiet" onClick={() => setTab("record")}>
         Run record
       </Button>
@@ -213,6 +212,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list }: Layout
   return (
     <RunLayout runs={runs} header={header} list={list?.(() => setTab("summary"))} footer={footer}>
       <RunNotices run={run} />
+      <ScoreRun run={run} path={path} />
       <FailuresNotice run={run} tool={tool} className={s.pad} />
       <Tabs
         label="Result views"
