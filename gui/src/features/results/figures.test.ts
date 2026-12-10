@@ -102,6 +102,13 @@ describe("figure titles and navigation", () => {
     expect(figureTitle("figures/Day_1_Day_1_GelMA_1_day_1_livedead")).toBe("Day 1 GelMA 1 day 1, live/dead");
     expect(figureTitle("figures/GelMA_1_day_GelMA_1_day_1_livedead")).toBe("GelMA 1 day 1, live/dead");
     expect(figureTitle("figures/dense_dense_4_livedead")).toBe("Dense 4, live/dead");
+    // a viability run records each stem's label: the caption is the label, the condition once
+    const config = { figure_labels: { "GelMA_1_day_GelMA_1_day_1_livedead": "GelMA 1 day (1)" }, resolved: { groups: [{ name: "GelMA 1 day", stacks: [{ label: "GelMA 1 day (1)" }] }] } };
+    expect(figureCaption("figures/GelMA_1_day_GelMA_1_day_1_livedead", "stack", sampleNames(config))).toBe("GelMA 1 day (1)");
+  });
+
+  it("titles a box, bar or strip plot of one measure by the measure", () => {
+    expect(["figures/live_cov_frac_box", "figures/viability_area_box", "figures/live_frac_3d_box", "strip_live_density_permm2"].map(figureTitle)).toEqual(["Live coverage", "Viability (by area)", "Live volume fraction (3D)", "Live cells per mm²"]);
   });
 
   it("names a summary figure by the measure it draws, as the dictionary does, not by its file name", () => {
