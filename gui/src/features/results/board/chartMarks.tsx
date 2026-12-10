@@ -80,13 +80,13 @@ export function Dot({ p, x, y, color, series, group, summary, metric, pointer, o
   );
 }
 
-/** The key under the chart when it draws extra fields: what a hollow dot is. */
+/** The key under an exported figure that draws extra fields: what a hollow dot is, in a few words (its caption says the rest). */
 export function Key({ x, y }: { x: number; y: number }) {
   return (
     <g>
       <circle className={s.keyDot} cx={x + R} cy={y - R + 1} r={R - 0.5} />
       <text className={s.key} x={x + 2 * R + 6} y={y}>
-        extra field: drawn, not in the means or tests
+        extra field (not in the means)
       </text>
     </g>
   );
