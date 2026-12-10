@@ -16,7 +16,6 @@
   line-height: var(--leading-sm);
   text-align: left;
   white-space: normal;
-  pointer-events: none;
 }
 .tip b,
 .tip strong {

@@ -199,3 +199,17 @@
   padding-left: var(--space-4);
   overflow-wrap: anywhere;
 }
+
+/* Phone-wide (300 % and 400 % zoom): the head's actions wrap under the title */
+@media (max-width: 480px) {
+  .headActions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+  .saveRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .saveMsg {
+    grid-column: auto;
+  }
+}

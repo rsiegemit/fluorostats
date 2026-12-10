@@ -96,7 +96,14 @@ test("Dye penetration with depth on b1 draws the depth profile and reports AUC v
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
 
   // 24 slices, 4.8 µm apart: the last is at 110.4 µm.
-  await expect(panel.getByRole("img", { name: /^Intensity against depth, 24 slices to 110\.4 µm/ })).toBeVisible();
+  // a slider over the slices: its value, and the readout there from the start, say the values in words
+  const chart = panel.getByRole("slider", { name: /^Intensity against depth, 24 slices to 110\.4 µm/ });
+  await expect(chart).toBeVisible();
+  await expect(chart).toHaveAttribute("aria-valuetext", "No slice read yet");
+  await chart.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(chart).toHaveAttribute("aria-valuetext", /^[\d.,]+ µm deep, [\d.,−-]+ measured/);
+  await expect(panel.getByRole("status").filter({ hasText: / µm deep, / })).toHaveCount(1);
   const auc = panel.getByRole("group", { name: "Area under the normalised curve" });
   for (const window of ["0–100 µm", "0–200 µm", "Full depth"]) {
     await expect(stat(auc, window)).toHaveText(new RegExp(`^${window}\\s*\\d[\\d,.]*\\s*µm$`));

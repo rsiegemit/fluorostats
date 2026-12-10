@@ -4,6 +4,7 @@
 }
 /* docked on the section's hairline, not boxed as a card */
 .scroll {
+  min-width: 0;
   overflow-x: auto;
   border-top: 1px solid var(--line-soft);
   background: var(--paper);

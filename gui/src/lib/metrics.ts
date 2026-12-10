@@ -29,6 +29,8 @@ export interface MetricInfo {
   validWhen?: string;
   /** Why a value is missing, in the few words under a condition ("no accepted fit"; default "no value"). */
   missingWhy?: string;
+  /** The columns (of the same row) saying a missing value is right-censored, not absent: `above` reads "above" where the value lies beyond `bound` (e.g. λ longer than the stack is deep). */
+  censored?: { above: string; bound: string };
 }
 
 const count = (label: string, help: string): MetricInfo => ({ label, format: "number", digits: 0, help });
@@ -37,6 +39,8 @@ const share = (label: string, help: string): MetricInfo => ({ label, format: "pe
 const num = (label: string, help: string, unit?: string, digits?: number): MetricInfo => ({ label, unit, format: "number", help, digits });
 const ratio = (label: string, help: string): MetricInfo => num(label, help, undefined, 2);
 const angle = (label: string, help: string, circular: 180 | 360): MetricInfo => ({ ...num(label, help, "°", 0), circular });
+// point_patterns.MIN_POINTS: below it the point-pattern statistics are not reported (too few for a pattern)
+const FEW_CENTRES = "fewer than 10 objects";
 
 // The quant commands' opt-in per-file columns (report.OPTIONAL_METRICS, quant3d
 // --densities) and objects.csv's per-object columns.
@@ -62,11 +66,11 @@ const QUANT_OPTIONAL: Record<string, MetricInfo> = {
   object_centroid_gini: ratio("Unevenness of object spread (Gini)", "How unevenly the objects' centres fall over a grid of equal tiles: 0 is the same number in every tile, towards 1 all in a few."),
   object_centroid_cv: ratio("Variation of object spread", "Tile-to-tile coefficient of variation (CV) of the number of object centres over a grid of equal tiles: 0 is even."),
   // Measure clustering of objects (the classical point-pattern statistics)
-  morisita_index: ratio("Clustering of objects (Morisita)", "Morisita's index of the object centres over a grid of equal tiles: about 1 is random, above 1 clustered, below 1 evenly spread."),
-  quadrat_vmr: ratio("Tile count variance-to-mean", "Variance of the number of object centres per tile over its mean: about 1 is random, above 1 clustered, below 1 evenly spread."),
-  lacunarity: ratio("Gappiness (lacunarity)", "Gliding-box lacunarity of the object centres: 1 is evenly filled; higher means larger gaps between clusters."),
-  ripley_l_minus_r_um: num("Clustering at a scale (Ripley's L − r)", "Ripley's L(r) minus r, at r a tenth of the field's shorter side: above 0 the objects cluster at that scale, below 0 they keep apart.", "µm"),
-  clark_evans_field: ratio("Spacing over the field (Clark–Evans)", "Nearest-neighbour distance over what randomly placed objects in the whole field would give: below 1 clustered, about 1 random, above 1 evenly spaced."),
+  morisita_index: { ...ratio("Clustering of objects (Morisita)", "Morisita's index of the object centres over a grid of equal tiles: about 1 is random, above 1 clustered, below 1 evenly spread."), missingWhy: FEW_CENTRES },
+  quadrat_vmr: { ...ratio("Tile count variance-to-mean", "Variance of the number of object centres per tile over its mean: about 1 is random, above 1 clustered, below 1 evenly spread."), missingWhy: FEW_CENTRES },
+  lacunarity: { ...ratio("Gappiness (lacunarity)", "Gliding-box lacunarity of the object centres: 1 is evenly filled; higher means larger gaps between clusters."), missingWhy: FEW_CENTRES },
+  ripley_l_minus_r_um: { ...num("Clustering at a scale (Ripley's L − r)", "Ripley's L(r) minus r, at r a tenth of the field's shorter side: above 0 the objects cluster at that scale, below 0 they keep apart.", "µm"), missingWhy: FEW_CENTRES },
+  clark_evans_field: { ...ratio("Spacing over the field (Clark–Evans)", "Nearest-neighbour distance over what randomly placed objects in the whole field would give: below 1 clustered, about 1 random, above 1 evenly spaced."), missingWhy: FEW_CENTRES },
   // Position around a centre
   radial_mean_norm_radius: ratio("Distance from the centre", "Mean distance of the objects from the centre, as a share of the farthest object's: 0 is at the centre, 1 at the edge."),
   radial_r_max_um: num("Farthest object from the centre", "Distance from the centre to the farthest object: the radius the positions are measured against.", "µm"),
@@ -227,7 +231,10 @@ const METRICS: Record<string, MetricInfo> = {
     help: "Depth at which the signal falls to 1/e (37 %) of its surface value, from an exponential fit. Missing where the fit was not accepted.",
     validWhen: "lambda_fit_ok",
     missingWhy: "no accepted fit",
+    censored: { above: "lambda_censored", bound: "lambda_bound_um" },
   },
+  lambda_censored: record("λ beyond the depths sampled", "“above” when the fitted λ is longer than the stack is deep (right-censored: the true λ is longer still), “below” when shorter than a z-step."),
+  lambda_bound_um: record("λ censoring bound", "The depth λ is censored at: the stack's depth (above) or its z-step (below).", "µm"),
   auc_absolute: {
     label: "Absolute AUC",
     format: "number",

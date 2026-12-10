@@ -43,6 +43,11 @@ describe("why a fit was not accepted", () => {
   it("is read from the run's columns: a λ past the stack's depth, or an R² below the threshold", () => {
     expect(fitVerdict(row(82, 0.97, true), 0.85)).toBe("Yes");
     expect(fitVerdict(row(null, 1, false, true), 0.85)).toBe("No: λ outside the depths sampled (longer than the stack, or shorter than a step)");
+    // M1: a table that says which side gets a verdict that says which
+    expect(fitVerdict({ ...row(null, 0.98, false, true), lambdaBeyond: { side: "above", bound: 92 } }, 0.85)).toBe(
+      "No: λ is longer than the stack is deep (> 92 µm), right-censored: the signal falls too little to measure λ",
+    );
+    expect(fitVerdict({ ...row(null, 0.9, false, true), lambdaBeyond: { side: "below", bound: 2 } }, 0.85)).toBe("No: λ is shorter than one z-step (< 2 µm), not resolved");
     expect(fitVerdict(row(null, 0.815, false), 0.85)).toBe("No: R² 0.815 below 0.85");
     expect(fitVerdict(row(null, 0.815, false), null)).toBe("No: R² too low");
     expect(fitVerdict(row(null, null, false), 0.85)).toBe("No: the fit did not converge");

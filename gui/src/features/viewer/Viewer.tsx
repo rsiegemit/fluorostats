@@ -23,8 +23,22 @@ import s from "./Viewer.module.css";
 import { StackLoading, useListedSize, useReadSpeed } from "./StackLoading";
 import { StackError } from "./StackError";
 
-/** The depth column's width and its gap from the image. */
-const DEPTH_ROOM = 140 + 20;
+/** The depth column's gap from the image, and its width with that gap. */
+const DEPTH_GAP = 20;
+const DEPTH_ROOM = 140 + DEPTH_GAP;
+
+/**
+ * The image's box in the row's `room`, and the depth column's height when it does not simply
+ * match the image: at 300 % and 400 % zoom the row stacks (Viewer.module.css), and the column
+ * goes under the image, the two sharing the height, rather than beside it.
+ */
+function stageBox(layout: Parameters<typeof fittedBox>[0], room: { width: number; height: number }, depth: boolean, stacked: boolean) {
+  if (stacked && depth) {
+    const height = (room.height - DEPTH_GAP) / 2;
+    return { box: fittedBox(layout, room.width, height), depthHeight: height };
+  }
+  return { box: fittedBox(layout, room.width - (depth ? DEPTH_ROOM : 0), room.height), depthHeight: null };
+}
 
 /** The centre of Explore: the open stack, its name and view tools above it, its depth beside it. */
 /** The 2D image as a focus stop for the viewer's keys, named with what they do. */
@@ -68,7 +82,8 @@ function StackView({ meta }: { meta: StackMeta }) {
   const depth = mode !== "3d" && !mip && step.length > 1;
   const row = useRef<HTMLDivElement>(null);
   const room = useElementSize(row);
-  const box = mode === "3d" || !room ? null : fittedBox(layout, room.width - (depth ? DEPTH_ROOM : 0), room.height);
+  const stacked = !!row.current && getComputedStyle(row.current).flexDirection === "column";
+  const { box, depthHeight } = mode === "3d" || !room ? { box: null, depthHeight: null } : stageBox(layout, room, depth, stacked);
   const { root, view, fit, changeView, zoomBy } = useFittedView(layout, `${mode}|${axis}`, 0);
 
   const column = useRef<HTMLDivElement>(null);
@@ -102,7 +117,7 @@ function StackView({ meta }: { meta: StackMeta }) {
           {mode !== "3d" && <StackFoot view={view} loading={status.loading && !status.error} zoom={view && Math.round(view.zoom * layout.panes[0]!.geo.umPerCol * 100)} />}
           {mode !== "3d" && <StackAlert channelCount={meta.shape[0]} stageError={status.error} saveError={saveError} />}
         </div>
-        {depth && box && <DepthColumn step={step} height={box.height} />}
+        {depth && box && <DepthColumn step={step} height={depthHeight ?? box.height} />}
       </div>
       {/* in every view, so the layout does not jump when 3D opens */}
       <PointerLine meta={meta} withDepth={ortho || axis !== "z"} projection={mip && mode !== "3d" ? `Maximum projection of ${axisLength(meta.shape, layout.panes[0]!.axis)} slices` : null} />

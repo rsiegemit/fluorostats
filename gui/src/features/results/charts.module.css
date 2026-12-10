@@ -309,3 +309,11 @@
   fill: var(--ink-2);
   font-size: var(--text-xs);
 }
+
+/* Phone-wide (300 % and 400 % zoom): a chart wider than the window scrolls sideways on its own,
+   as an image may (WCAG 1.4.10), and the page around it does not */
+@media (max-width: 480px) {
+  .plot {
+    overflow-x: auto;
+  }
+}

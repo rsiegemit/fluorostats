@@ -83,14 +83,14 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The top bar's "?" and the sheet it opens. */
-export function ShortcutsButton() {
+/** The top bar's "?" and the sheet it opens; `className` places the "?" (the sheet opens whether or not it shows). */
+export function ShortcutsButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const show = useCallback(() => setOpen(true), []);
   useShortcutsKey(show);
   return (
     <>
-      <Tooltip content="Keyboard shortcuts" shortcut="shortcuts">
+      <Tooltip content="Keyboard shortcuts" shortcut="shortcuts" className={className}>
         <button type="button" className={s.help} aria-label="Keyboard shortcuts" aria-keyshortcuts="?" onClick={show}>
           ?
         </button>

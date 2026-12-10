@@ -32,7 +32,7 @@
 /* small multiples: one panel per condition, two across, on one shared scale */
 .multiples {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
   gap: var(--space-4) var(--space-6);
 }
 .h3 {
@@ -50,7 +50,7 @@
 }
 .pickerList {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: var(--space-1) var(--space-4);
   margin: 0;
   padding: 0;

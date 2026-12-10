@@ -21,6 +21,7 @@ domain-specific column names baked in.
 
 from __future__ import annotations
 
+import os
 import warnings
 from collections.abc import Callable, Sequence
 from itertools import combinations
@@ -211,8 +212,60 @@ def welch_t(x: Sequence[float] | np.ndarray, y: Sequence[float] | np.ndarray) ->
 MIN_N = 2
 _ALTERNATIVES = ("two-sided", "less", "greater")
 
+# How `mann_whitney` computes p. "exact" (the default): the exact permutation
+# distribution of the rank sum, ties included, whenever the two groups hold at most
+# `EXACT_MAX_N` values together; scipy's tie-corrected normal approximation above
+# that. "scipy": scipy's own default (exact only without ties and with 8 or fewer
+# per group, else the normal approximation), the method before 0.10. With ties and
+# few samples the normal approximation gives p below the smallest p the sample sizes
+# allow (2 / C(n_x + n_y, n_x): 0.1 for 3 vs 3). The environment variable
+# FLUOROSTATS_MWU_METHOD sets the method for every caller that does not pass one.
+MWU_METHODS = ("exact", "scipy")
+MWU_METHOD_ENV = "FLUOROSTATS_MWU_METHOD"
+# Up to 50 values the permutation counts (at most C(50, 25), about 1.3e14) are exact in float64.
+EXACT_MAX_N = 50
 
-def mann_whitney(x: ArrayLike, y: ArrayLike, alternative: str = "two-sided") -> dict:
+
+def mwu_method(method: str | None = None) -> str:
+    """The Mann-Whitney p method in force: ``method`` when given, else the
+    ``FLUOROSTATS_MWU_METHOD`` environment variable, else ``"exact"``. ValueError
+    for a name not in :data:`MWU_METHODS`."""
+    chosen = method if method is not None else os.environ.get(MWU_METHOD_ENV) or "exact"
+    if chosen not in MWU_METHODS:
+        raise ValueError(f"Mann-Whitney method must be one of {MWU_METHODS}, got {chosen!r}")
+    return chosen
+
+
+def _exact_rank_sum_p(xa: np.ndarray, ya: np.ndarray, alternative: str) -> float:
+    """Exact permutation p of the rank sum of ``xa`` over every way of drawing
+    ``len(xa)`` of the pooled values, with mid-ranks for ties. Two-sided is twice the
+    smaller one-sided p, capped at 1 (scipy's convention for its exact and
+    permutation tests)."""
+    weights = np.rint(2 * sps.rankdata(np.concatenate([xa, ya]))).astype(
+        int
+    )  # mid-ranks are halves
+    m = xa.size
+    # counts[k, s]: the ways k of the values seen so far have a doubled rank sum s;
+    # after each value only the sums reached so far (`top`) can be non-zero
+    counts = np.zeros((m + 1, int(weights.sum()) + 1))
+    counts[0, 0] = 1.0
+    top = 0
+    for w in weights:
+        top += w
+        counts[1:, w : top + 1] += counts[:-1, : top + 1 - w].copy()
+    dist = counts[m] / counts[m].sum()
+    observed = int(weights[:m].sum())
+    greater, less = float(dist[observed:].sum()), float(dist[: observed + 1].sum())
+    if alternative == "greater":
+        return greater
+    if alternative == "less":
+        return less
+    return min(1.0, 2 * min(greater, less))
+
+
+def mann_whitney(
+    x: ArrayLike, y: ArrayLike, alternative: str = "two-sided", method: str | None = None
+) -> dict:
     """Mann-Whitney U test with effect size and sample sizes.
 
     NaN values are dropped. Returns ``u``, ``p``, ``cliffs_delta``, ``n_x``, ``n_y``
@@ -222,9 +275,17 @@ def mann_whitney(x: ArrayLike, y: ArrayLike, alternative: str = "two-sided") -> 
     scipy says (scipy < 1.18 returned 1.0 there, later versions NaN).
     ``"test not computable"``: scipy returned NaN. ``alternative`` is
     ``"two-sided"``, ``"less"`` or ``"greater"``; anything else is a ValueError.
+
+    ``method`` is how p is computed (`mwu_method`; None reads the
+    ``FLUOROSTATS_MWU_METHOD`` environment variable). ``"exact"``, the default: the
+    exact permutation distribution, ties included, for up to :data:`EXACT_MAX_N`
+    values in all, so p never falls below what the sample sizes allow; above that,
+    scipy's normal approximation. ``"scipy"``: scipy's default, the method before
+    0.10.
     """
     if alternative not in _ALTERNATIVES:
         raise ValueError(f"alternative must be one of {_ALTERNATIVES}, got {alternative!r}")
+    exact = mwu_method(method) == "exact"
     xa: np.ndarray = np.asarray(x, dtype=float)
     ya: np.ndarray = np.asarray(y, dtype=float)
     xa = xa[~np.isnan(xa)]
@@ -237,6 +298,8 @@ def mann_whitney(x: ArrayLike, y: ArrayLike, alternative: str = "two-sided") -> 
     reason = ""
     if np.ptp(np.concatenate([xa, ya])) == 0:  # all tied: no information
         p, reason = nan, "all values tied"
+    elif exact and xa.size + ya.size <= EXACT_MAX_N:
+        p = _exact_rank_sum_p(xa, ya, alternative)
     elif np.isnan(p):
         reason = "test not computable"
     delta = cliffs_delta(xa, ya)
@@ -503,6 +566,10 @@ __all__ = [
     "welch_t",
     "MIN_N",
     "mann_whitney",
+    "mwu_method",
+    "MWU_METHODS",
+    "MWU_METHOD_ENV",
+    "EXACT_MAX_N",
     "stratified_mann_whitney",
     "bootstrap_fold_change_ci",
     "bootstrap_mean_ci",
