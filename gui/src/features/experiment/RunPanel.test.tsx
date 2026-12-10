@@ -4,9 +4,13 @@ import { vi } from "vitest";
 import { RunPanel } from "./RunPanel";
 import type { Experiment } from "./useExperiment";
 
+const stack = (id: string, suggestion: string | null = null) => ({ id, path: `/d/${id}.tif`, label: null, role: "primary", suggestion });
+const OK_DRAFT = { conditions: [{ id: "c1", name: "Gel", color: 0, blanks: [], stacks: [stack("a"), stack("b"), stack("c"), stack("a_2", "second field of a?")] }], folder: null, control: null };
+
 // only what the panel reads: a domains run with one stack suggested as an extra field
-const experiment = (run: () => Promise<void>) =>
+const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
   ({
+    draft,
     analysis: { id: "domains", title: "Structures", summary: "" },
     analyses: [],
     params: [],
@@ -46,5 +50,14 @@ describe("RunPanel", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Run anyway" }));
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("says when marking would leave a condition thin and puts Run anyway first", async () => {
+    const run = vi.fn(() => Promise.resolve());
+    const thin = { conditions: [{ id: "c1", name: "4 h", color: 0, blanks: [], stacks: [stack("a"), stack("a_2", "second field of a?")] }], folder: null, control: null };
+    render(<RunPanel ex={experiment(run, thin)} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByText(/would leave 4 h with 1 sample/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run anyway" })).toHaveFocus();
   });
 });

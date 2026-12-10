@@ -34,12 +34,29 @@ describe("suggestExtras", () => {
   it("suggests underscore repeats, numbered fields and second images of a sample", () => {
     const s = suggestExtras(["dextran 1", "dextran 1_2", "dextran 3", "dextran 3 better", "sample field 2", "sample field 1", "x_1"]);
     expect(s.get("dextran 1_2")).toBe("second field of dextran 1?");
-    expect(s.get("dextran 3 better")).toBe("another field of dextran 3?");
+    // "better" names the keeper: its plain sibling is the extra field
+    expect(s.get("dextran 3")).toBe("an earlier image of dextran 3 better?");
+    expect(s.has("dextran 3 better")).toBe(false);
     expect(s.get("sample field 2")).toMatch(/field 2/);
     expect(s.has("sample field 1")).toBe(false);
     expect(s.has("x_1")).toBe(false);
     expect(s.has("dextran 1")).toBe(false);
-    expect(s.has("dextran 3")).toBe(false);
+  });
+
+  it("keeps the image named best, good or final and suggests its sibling", () => {
+    const s = suggestExtras(["gel 1", "gel 1 final", "gel 2", "gel 2 best", "gel 3", "gel 4 good", "gel 4", "gel 5 dim", "gel 5"]);
+    expect([...s.keys()].sort()).toEqual(["gel 1", "gel 2", "gel 4", "gel 5 dim"]);
+    expect(s.get("gel 2")).toBe("an earlier image of gel 2 best?");
+  });
+
+  it("never suggests numbered replicates with no base sample (a time point's 4h_1…4h_7)", () => {
+    expect(suggestExtras(["4h_1", "4h_2", "4h_3", "4h_4", "4h_5", "4h_6", "4h_7"]).size).toBe(0);
+    expect(suggestExtras(["Gel 2_1", "Gel 2_2", "Gel 2_3"]).size).toBe(0);
+  });
+
+  it("suggests nothing when marking would leave the condition with fewer than three samples", () => {
+    expect(suggestExtras(["a 1", "a 1_2", "a 2", "a 2_2"]).size).toBe(0);
+    expect(suggestExtras(["a 1", "a 1_2", "a 2", "a 3"]).get("a 1_2")).toBe("second field of a 1?");
   });
 });
 
@@ -65,7 +82,7 @@ describe("conditionsFromFolders", () => {
     expect(names(a15.stacks)).toEqual(["dextran 1.oib", "dextran 1_2.oib", "dextran 2.oib", "dextran 2_2.oib", "dextran 3.oib"]);
     expect(a15.stacks.every((s) => s.role === "primary")).toBe(true);
     expect(names(a15.stacks.filter((s) => s.suggestion))).toEqual(["dextran 1_2.oib", "dextran 2_2.oib"]);
-    expect(names(draft.conditions[1]!.stacks.filter((s) => s.suggestion))).toEqual(["dextran 3 better.oib"]);
+    expect(names(draft.conditions[1]!.stacks.filter((s) => s.suggestion))).toEqual(["dextran 3.oib"]);
     expect(draft.conditions[0]!.stacks.some((s) => s.suggestion)).toBe(false);
   });
 
@@ -89,6 +106,21 @@ describe("conditionsFromFolders", () => {
     expect(out.draft.conditions[0]!.name).toBe("GelMA");
     expect(out.draft.conditions[0]!.stacks.map((s) => s.path)).toEqual(["/d/GelMA/dextran 1.tif", "/d/GelMA/dextran 2.tif"]);
     expect(out.draft.conditions[0]!.blanks).toEqual(["/d/GelMA/control.tif"]);
+  });
+
+  it("splits a flat folder into conditions by name prefix, each with the shared blanks", () => {
+    const flat = listing("/d/Time course", ["12 h (2).oib", "4h_1.oib", "4h_2.oib", "12 h (1).oib", "4h_3.oib", "Lab Gel no fluoro (1).oib", "Lab Gel no fluoro (2).oib", "12 h (3).oib"]);
+    const out = conditionsFromFolders(flat, []);
+    expect(out.draft.conditions.map((c) => c.name)).toEqual(["4h", "12 h"]);
+    expect(names(out.draft.conditions[0]!.stacks)).toEqual(["4h_1.oib", "4h_2.oib", "4h_3.oib"]);
+    for (const c of out.draft.conditions) expect(names(c.blanks.map((path) => ({ path })))).toEqual(["Lab Gel no fluoro (1).oib", "Lab Gel no fluoro (2).oib"]);
+    expect(out.draft.conditions.some((c) => c.stacks.some((st) => st.suggestion))).toBe(false);
+    expect(out.notes).toEqual(["The folder has no sub-folders, so its stacks were split into conditions by name: 4h, 12 h."]);
+  });
+
+  it("splits by name only when every group has at least two stacks", () => {
+    const out = conditionsFromFolders(listing("/d/Gel", ["Day 1 (1).tif", "Day 1 (2).tif", "Day 5 (1).tif", "odd.tif"]), []);
+    expect(out.draft.conditions.map((c) => c.name)).toEqual(["Gel"]);
   });
 
   it("ignores images and other files as samples", () => {
