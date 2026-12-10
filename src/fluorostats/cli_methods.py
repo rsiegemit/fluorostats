@@ -69,7 +69,8 @@ def _claim(output_dir: Path, tool: str, owned: list[Path], inputs: list[Path], o
     help="Another method's column, compared with --b the same way (repeatable): adds its "
     "rows to agreement.csv and writes agreement_ranking.csv, every method ranked by mean "
     "absolute error against --b, with a one-sample t-test of zero bias at a Bonferroni "
-    "level (unbiased: not significantly biased)",
+    "level and the bias's 95% CI (unbiased: no significant bias, which is not evidence "
+    "of no bias)",
 )
 @click.option(
     "--ratio",
@@ -117,9 +118,11 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, also, ratio, where,
         ranked.to_csv(output_dir / AGREEMENT_EXTRA_TABLES[0], index=False)
         click.echo(f"{len(methods)} methods ranked against {method_b} by mean absolute error:")
         for r in ranked.to_dict("records"):
-            verdict = "unbiased" if r["unbiased"] else "biased"
+            verdict = "no significant bias" if r["unbiased"] else "significant bias"
             click.echo(
-                f"  {r['method']}: MAE {r['mae']:.4g}, bias {r['mean_bias']:.4g} ({verdict})"
+                f"  {r['method']}: MAE {r['mae']:.4g}, bias {r['mean_bias']:.4g} "
+                f"(95% CI {r['bias_ci_low']:.4g} to {r['bias_ci_high']:.4g}; {verdict}, "
+                f"p={r['bias_p']:.3g}, Bonferroni level {r['bonferroni_alpha']:.3g})"
             )
     if ratio:
         ratios = table_agreement.ratio_table(df, method_a, method_b, by)
