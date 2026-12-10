@@ -124,6 +124,14 @@ export interface GroupSummary {
   points: SummaryPoint[];
 }
 
+/**
+ * A condition mean's note: "1542 ± 210 (SD), 3 samples"; with no spread (one sample) the
+ * "±" part is left out, "1542 (1 sample)", never "± —".
+ */
+export function meanNote(mean: string, spread: string | null, kind: Spread, count: string): string {
+  return spread === null ? `${mean} (${count})` : `${mean} ± ${spread} (${kind}), ${count}`;
+}
+
 /** A long group table (group, n, metric, mean, sem): the manifest drivers' *_group_summary.csv. */
 function longSummaries(table: Table, order: readonly string[]): GroupSummary[] {
   const [gi, ni, mi, ai, si] = ["group", "n", "metric", "mean", "sem"].map((c) => col(table, c)) as number[];

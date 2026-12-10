@@ -315,3 +315,51 @@ def test_a_plot_without_labels_draws_no_legend(tmp_path, last_axes):
     plot_depth_curves(rows, {"A": None}, {"A": "#3F6AB3"}, "normalized", "y", "t", tmp_path / "c")
     assert last_axes().get_legend() is None
     assert last_axes().figure.get_figwidth() == pytest.approx(4.6)
+
+
+def _auc_names(tmp_path, last_axes, names, stem):
+    """Draw the AUC figure of one stack per condition named ``names``; its axes and figure width."""
+    window = parse_window([0, 10])
+    rows = [_auc_row(n, 0, [window], 0.5) for n in names]
+    plot_auc(rows, dict.fromkeys(names, "#3F6AB3"), window, tmp_path / stem)
+    ax = last_axes()
+    return ax, [t.get_text() for t in ax.get_xticklabels()], ax.figure.get_figwidth()
+
+
+def test_auc_names_that_fit_are_left_as_they_are(tmp_path, last_axes):
+    ax, texts, width = _auc_names(tmp_path, last_axes, ["A", "B", "C", "D"], "fit")
+    assert texts == ["A", "B", "C", "D"]
+    assert {t.get_rotation() for t in ax.get_xticklabels()} == {0.0}
+    assert width == pytest.approx(3.6)
+
+
+def test_auc_names_that_run_into_each_other_wrap_between_words(tmp_path, last_axes):
+    names = ["Has blank", "No blank", "Short blank", "Wrong-size blank"]
+    ax, texts, width = _auc_names(tmp_path, last_axes, names, "wrap")
+    assert [t.replace("-\n", "-").replace("\n", " ") for t in texts] == names
+    assert any("\n" in t for t in texts)
+    assert {t.get_rotation() for t in ax.get_xticklabels()} == {0.0}
+    assert width == pytest.approx(3.6)
+
+
+def test_many_auc_names_are_angled_cut_and_given_room(tmp_path, last_axes):
+    names = [f"Group {i:02d}" for i in range(1, 13)]
+    ax, texts, width = _auc_names(tmp_path, last_axes, names, "angled")
+    assert texts == names
+    assert {t.get_rotation() for t in ax.get_xticklabels()} == {40.0}
+    assert width > 3.6  # widened until neighbours stand apart
+
+
+def test_an_auc_name_too_long_to_wrap_is_angled_and_cut(tmp_path, last_axes):
+    long = "A very long condition name that keeps going well past any reasonable chart label width"
+    ax, texts, width = _auc_names(tmp_path, last_axes, [long, "B"], "long")
+    assert texts == [long[:27].rstrip() + "…", "B"]
+    assert {t.get_rotation() for t in ax.get_xticklabels()} == {40.0}
+    assert width == pytest.approx(3.6)  # two names already stand apart
+
+
+def test_an_unbreakable_auc_name_that_still_does_not_fit_is_angled(tmp_path, last_axes):
+    names = [f"Supercalifragilistic{i}" for i in range(4)]
+    ax, texts, _ = _auc_names(tmp_path, last_axes, names, "word")
+    assert texts == names
+    assert {t.get_rotation() for t in ax.get_xticklabels()} == {40.0}
