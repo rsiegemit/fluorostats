@@ -64,10 +64,15 @@ CONDITION_LABELS = {
 READING_TEXT: dict[str, Text] = {
     "time_points": Text(
         "Time-lapse files",
-        "Which time of a time-lapse is measured: its first time point, or the brightest "
-        "value over time at every voxel. Files that are not time-lapses are not affected.",
+        "Which time of a time-lapse is measured: its first time point, the brightest value "
+        "over time at every voxel, or each time point as a sample of its own (a folder "
+        "analysis; an experiment asks before its run). Other files are not affected.",
         True,
-        labels={"first": "First time point", "max": "Maximum over time"},
+        labels={
+            "first": "First time point",
+            "max": "Maximum over time",
+            "each": "Each time point, as a sample",
+        },
     ),
     "pixel_size_um": Text(
         "Pixel size, for files without one",

@@ -35,25 +35,30 @@ __all__ = [
 TIME_POINT = "time point"
 # How a time-lapse is read, set for a whole run (and its worker processes) by the
 # analysis commands' --time-points: "first" (the first time point, the default) or
-# "max" (the maximum over time, voxel by voxel).
+# "max" (the maximum over time, voxel by voxel). One file's frame (`time_points` with
+# a 0-based index, a `Frame`) is read on its own.
 TIME_POINTS_ENV = "FLUOROSTATS_TIME_POINTS"
 
 
 # The same choice for one thread's reads (the GUI's previews), before the run's.
-_time_points: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+_time_points: contextvars.ContextVar[str | int | None] = contextvars.ContextVar(
     "time_points", default=None
 )
 
 
-def time_points_mode() -> str:
-    """How a time-lapse is read: "max" when this thread (`time_points`) or else the
-    run asks for it, otherwise "first"."""
-    return "max" if (_time_points.get() or os.environ.get(TIME_POINTS_ENV)) == "max" else "first"
+def time_points_mode() -> str | int:
+    """How a time-lapse is read: a frame's index, or "max", when this thread
+    (`time_points`) or else the run asks for it; otherwise "first"."""
+    mode = _time_points.get()
+    if isinstance(mode, int):
+        return mode
+    return "max" if (mode or os.environ.get(TIME_POINTS_ENV)) == "max" else "first"
 
 
 @contextlib.contextmanager
-def time_points(mode: str) -> Iterator[None]:
-    """Read time-lapses in this thread by ``mode`` ("first" or "max") while the block runs."""
+def time_points(mode: str | int) -> Iterator[None]:
+    """Read time-lapses in this thread by ``mode`` ("first", "max", or a 0-based time
+    point) while the block runs."""
     token = _time_points.set(mode)
     try:
         yield
@@ -107,9 +112,14 @@ def _by_axis_names(arr: np.ndarray, axes: str, index_axes: dict[str, str]) -> np
         return None
     if any(n > 1 and a not in _CANONICAL_AXES and a not in index_axes for a, n in sizes.items()):
         return None
-    over_time = time_points_mode() == "max"
+    mode = time_points_mode()
+    over_time = mode == "max"
+    frame = mode if isinstance(mode, int) else None
     for a, n in sizes.items():
-        if a in index_axes and n > 1:
+        if a in index_axes and index_axes[a] == TIME_POINT and frame is not None:
+            if frame >= n:
+                raise ValueError(f"time point {frame + 1} was asked for; the file has {n}")
+        elif a in index_axes and n > 1:
             if over_time and index_axes[a] == TIME_POINT:
                 text = f"a time-lapse of {n} time points: taking the maximum over time."
             elif index_axes[a] == TIME_POINT:
@@ -118,10 +128,11 @@ def _by_axis_names(arr: np.ndarray, axes: str, index_axes: dict[str, str]) -> np
                 text = f"keeping only {index_axes[a]} 0 of {n} (axis {a!r} of the file)."
             code = "time_points" if index_axes[a] == TIME_POINT else "index_axis"
             warnings.warn(DataNote(text, code), stacklevel=4)
-    if over_time:  # every time point reduced to its maximum, before the other axes are taken
-        for i in reversed(range(len(axes))):
-            if index_axes.get(axes[i]) == TIME_POINT:
-                arr = arr.max(axis=i, keepdims=True)
+    for i in reversed(range(len(axes))):  # time first: the maximum over it, or one frame
+        if index_axes.get(axes[i]) == TIME_POINT and over_time:
+            arr = arr.max(axis=i, keepdims=True)
+        elif index_axes.get(axes[i]) == TIME_POINT and frame is not None:
+            arr = np.take(arr, [frame], axis=i)
     arr = arr[tuple(slice(None) if a in _CANONICAL_AXES else 0 for a in axes)]
     order = [a for a in "CSZ" if a not in sizes] + [a for a in axes if a in _CANONICAL_AXES]
     arr = arr[(np.newaxis,) * (len(order) - arr.ndim)]

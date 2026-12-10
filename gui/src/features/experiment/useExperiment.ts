@@ -55,7 +55,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // a folder analysis on the experiment's conditions reads their stacks, not a folder by itself
   const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
   // stacks the server cannot read or the analysis cannot measure (the sheet's or the folder's): never counted, the run waits until they are left out
-  const stackPaths = sheetKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : folderInputs.paths;
+  // each file once: a time-lapse measured time point by time point is one file
+  const stackPaths = sheetKind ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : folderInputs.paths;
   const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates, asks: imagingAsks } = useStackChecks(stackPaths, settings, analysis?.id);
   // the first stack's channels, asked for once the server has read it: never of a file it cannot read
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;

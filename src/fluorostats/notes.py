@@ -50,10 +50,13 @@ def note(text: str, code: str, stacklevel: int = 2) -> None:
 
 
 @contextlib.contextmanager
-def about(path: Path) -> Iterator[None]:
+def about(path: str | Path) -> Iterator[None]:
     """The block reads the file ``path``: its `DataNote` warnings start with the file's
     folder and name ("Day 1/s1.tif: …"), so a run's notes say which file each is about."""
+    path = path if isinstance(path, Path) else Path(path)
     label = f"{path.parent.name}/{path.name}" if path.parent.name else path.name
+    frame = getattr(path, "frame", None)  # one time point of a time-lapse (`io.Frame`)
+    label += "" if frame is None else f" [t {frame + 1}]"
     caught: list[warnings.WarningMessage] = []
     try:
         with warnings.catch_warnings(record=True) as caught:

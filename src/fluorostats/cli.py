@@ -363,6 +363,7 @@ def quant3d(
     found, labels_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = _grouped(files, conditions, condition_from)
+    files = cli_measure.each_time_point(files)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
@@ -534,6 +535,7 @@ def quant2d(
     found, labels_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = _grouped(files, conditions, condition_from)
+    files = cli_measure.each_time_point(files)
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "

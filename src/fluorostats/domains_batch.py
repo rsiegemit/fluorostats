@@ -65,7 +65,7 @@ import numpy as np
 
 from . import domains, notes, objects, parallel, report, surface
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
-from .io import load_volume
+from .io import frame_of, load_volume
 from .manifest import (
     channel_problems,
     check_groups,
@@ -94,7 +94,7 @@ FIELDS = (
     "figures", "output_dir", "groups", "sweep",
 )  # fmt: skip
 GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
-_STACK_FIELDS = ("label", "path", "role")
+_STACK_FIELDS = ("label", "path", "role", "time_point")
 _ROLES = ("primary", "aux")
 _NUMBER_PARAMS = (
     "enrich", "n_sigma", "min_signal_fraction", "min_diameter_um",
@@ -163,8 +163,8 @@ def param_problems(params) -> list[str]:
 
 def analyse_stack(path: Path, blank: float, cfg: dict) -> dict:
     """Segment one stack; return its summary row, domain table, partition and arrays."""
-    with notes.about(Path(path)):  # its notes on the data name the file
-        vol, meta = load_volume(Path(path))
+    with notes.about(path):  # its notes on the data name the file (and its time point)
+        vol, meta = load_volume(path)  # a Frame keeps its time point
         return analyse_volume(vol, meta, blank, cfg, Path(path).name)
 
 
@@ -290,7 +290,10 @@ def run(
         report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
 
     fig_dir = out / "figures" if m["figures"] else None  # drawn by the worker of each stack
-    args = [(Path(st["path"]), blank, cfg, fig_dir, st["label"]) for _, st, blank in jobs]
+    args = [
+        (frame_of(st["path"], st.get("time_point")), blank, cfg, fig_dir, st["label"])
+        for _, st, blank in jobs
+    ]
     results = parallel.map_stacks(_analyse_for_run, args, n_workers, announce)
     rows, tables, parts = [], [], []
     channel_names: list[str] = []
