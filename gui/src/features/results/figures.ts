@@ -67,8 +67,21 @@ export function figureTitle(stem: string): string {
   const measure = metricInfo(key).label;
   const named = SUMMARY_TITLES[key] ?? (measure !== humanise(key) ? measure : null);
   if (named) return named;
-  const words = key.replace(/_/g, " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  const liveDead = LIVEDEAD.test(key);
+  const words = onceOver(key.replace(LIVEDEAD, "").replace(/_/g, " ").trim());
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${liveDead ? ", live/dead" : ""}`;
+}
+
+/** A per-stack live/dead figure's ending (`viability_batch`: `<condition>_<label>_livedead`). */
+const LIVEDEAD = /_livedead$/i;
+
+/** Words whose opening phrase comes twice running said once: "Day 1 Day 1 GelMA" → "Day 1 GelMA" (a condition before a label that starts with it). */
+function onceOver(text: string): string {
+  const w = text.split(" ");
+  for (let k = Math.floor(w.length / 2); k >= 1; k--) {
+    if (w.slice(0, k).join(" ").toLowerCase() === w.slice(k, 2 * k).join(" ").toLowerCase()) return w.slice(k).join(" ");
+  }
+  return text;
 }
 
 /** Sample names by figure file stem, from run_config.json's `figure_labels` (stem → stack
@@ -103,11 +116,22 @@ const SUFFIX: Record<string, { re: RegExp; what: string }> = {
 /** A per-stack figure's caption: the sample's name and what it shows ("GelMA S1, quality check"). */
 export function figureCaption(stem: string, groupId: string, names: ReadonlyMap<string, string>): string {
   const base = stem.split("/").pop() ?? stem;
+  if (groupId === "overlay") return overlayCaption(stem);
   const suffix = SUFFIX[groupId];
   const key = suffix ? base.replace(suffix.re, "") : base;
   const name = names.get(key);
   if (!name) return figureTitle(stem);
   return suffix ? `${name}, ${suffix.what}` : name;
+}
+
+/** A segmentation overlay (`overlays/<condition>/<file>_overlay`, the run's input folders mirrored) by its condition and
+    sample, the condition once: "Tube A · 1", "GelMA 2"; an overlay outside a condition folder by its sample. */
+function overlayCaption(stem: string): string {
+  const parts = stem.split("/");
+  const sample = (parts.pop() ?? stem).replace(/[_-]overlay$/i, "").replace(/_/g, " ");
+  const condition = parts.length > 1 ? parts[parts.length - 1]! : null;
+  if (!condition || sample.toLowerCase().startsWith(condition.toLowerCase())) return sample;
+  return `${condition} · ${sample}`;
 }
 
 /** A caption on the contact sheet, under its group's title: without the ", quality check" the title already says. */

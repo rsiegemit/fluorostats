@@ -131,7 +131,11 @@ describe("finding sentences", () => {
   it("captions the pair the finding names, highest against lowest, even when another pair ties on q", () => {
     // the sentence says "Highest in ALMA 1.5%, lowest in GelMA": the caption is that pair, its δ as the run's tables give it
     const ties = [test("ALMA 0.5%", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1.5%", 0.094, -1)];
-    expect(captionLine(ties, [gel, low, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094.");
+    expect(captionLine(ties, [gel, low, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094; ALMA 1.5% averages 17.2× GelMA.");
+    // with the run's U, and no fold change across a sign
+    const withU = [{ ...test("GelMA", "ALMA 1.5%", 0.0012, -1), u: 0 }];
+    expect(captionLine(withU, [gel, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), U = 0, q = 0.0012; ALMA 1.5% averages 17.2× GelMA.");
+    expect(captionLine(withU, [{ ...gel, mean: -1 }, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), U = 0, q = 0.0012.");
     // the finding's pair was not tested: the strongest pair, named as such
     expect(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high])).toBe("Strongest pair: Cliff's δ of ALMA 0.5% against ALMA 1.5% −0.50 (ALMA 1.5% higher), q = 0.2.");
   });
@@ -263,7 +267,9 @@ describe("number words", () => {
     expect(valueText(-2.5, { format: "number", unit: "µm" })).toBe("−2.50\u202fµm");
     expect(valueText(1.68, { format: "fold" })).toBe("1.68\u202f×");
     expect(statText(0.0935065)).toBe("0.094");
-    expect(qText(0.0002)).toBe("q < 0.001");
+    expect(qText(0.0002)).toBe("q = 2×10⁻⁴");
+    expect(statText(7.59e-11)).toBe("7.6×10⁻¹¹");
+    expect(statText(0)).toBe("< 10⁻¹⁵");
     expect(deltaText(-0.333)).toBe("−0.33");
     expect(deltaText(1)).toBe("+1.00");
     expect(testsOf([{ ...test("a", "b", 0.1, 0), metric: "auc", window: "0_100um" }], "auc_0_100um")).toHaveLength(1);

@@ -53,7 +53,9 @@ Manifest schema (all fields except groups/stacks optional)::
                                   # (viability.attenuation_correct) before ANY readout
                                   # is measured (CHANGES RESULTS); null = off
       "shortcuts_2d": false,      # true: also write live_frac_midplane and
-                                  # live_frac_brightest (viability.shortcut_fractions)
+                                  # live_frac_brightest (viability.shortcut_fractions),
+                                  # and viability_3d/_mip/_midplane/_brightest/
+                                  # _mean_slices (viability.shortcut_viability)
       "figures": false,           # true: figures/<group>_<label>_livedead.png per stack
                                   # (projections.live_dead_mip) and <measure>_box.png
                                   # per FIGURE_METRICS measure (plots.boxplot_by_condition)
@@ -324,6 +326,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     regime = viab.choose_count_method(live_mip, **seg)  # transparent regime
     bias = viab.viability_2d_vs_3d(live, **seg)  # MIP vs full 3D
     shortcuts = viab.shortcut_fractions(live, **seg) if cfg.get("shortcuts_2d") else None
+    viabilities = viab.shortcut_viability(live, dead, **seg) if shortcuts else {}
     if cfg.get("figure"):
         _livedead_figure(live, dead, cfg["figure"])
 
@@ -348,6 +351,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
             {
                 "live_frac_midplane": shortcuts["live_fraction_midplane"],
                 "live_frac_brightest": shortcuts["live_fraction_brightest"],
+                **viabilities,
             }
             if shortcuts
             else {}

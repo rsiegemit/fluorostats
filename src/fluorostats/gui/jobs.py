@@ -32,6 +32,7 @@ from pydantic import BaseModel
 
 from .. import parallel
 from ..report import STACK_LINE
+from ..validate_batch import RUN_LABELS
 from .commands import COMMAND_KINDS, SECOND_INPUTS
 
 Kind = Literal[
@@ -63,6 +64,9 @@ class Job(BaseModel):
     error: str | None = None
     # the run recorded itself (run_config.json): a failed one may still have results
     record: bool = False
+    # it saved its objects as label images (`--save-labels`): another run can be scored
+    # against it
+    labels: bool = False
     # what it read: a manifest's data folder, a folder analysis's folder, a command's file
     source: str | None = None
     # the run whose outputs a table or stack command read (a side run of that run)
@@ -457,6 +461,7 @@ class JobManager:
                 else ("cancelled" if job.status == "cancelled" else "failed")
             )
             error = None if status != "failed" else (error or f"exited with status {code}")
+            out = Path(job.output_dir)
             self._save(
                 job.model_copy(
                     update={
@@ -464,7 +469,8 @@ class JobManager:
                         "finished": time.time(),
                         "returncode": code,
                         "error": error,
-                        "record": (Path(job.output_dir) / "run_config.json").is_file(),
+                        "record": (out / "run_config.json").is_file(),
+                        "labels": (out / RUN_LABELS).is_dir(),
                     }
                 )
             )

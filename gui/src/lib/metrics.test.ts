@@ -23,6 +23,15 @@ describe("the metric dictionary", () => {
     expect(metricInfo("porosity_pct")).toMatchObject({ label: "Porosity (%)", format: "number" });
     expect(humanise("mean_cluster_area_px")).toBe("Mean cluster area (px)");
     expect(humanise("clark_evans")).toBe("Clark evans");
+    // another table's stems: acronyms and dyes kept, short forms spelt out, the unit last in brackets
+    expect(["nn_dist", "gfp_coverage", "dapi_mean", "nucleus_vol_um3_median"].map(humanise)).toEqual(["NN distance", "GFP coverage", "DAPI mean", "Nucleus volume median (µm³)"]);
+    expect(humanise("density_per_mm3")).toBe("Density per mm³");
+    expect(humanise("pct")).toBe("%");
+  });
+
+  it("uses an analysis's own word only for that analysis's runs", () => {
+    expect(metricInfo("density_per_mm3", "domains").label).toBe("Structures per mm³");
+    expect(metricInfo("density_per_mm3", null).label).toBe("Density per mm³");
   });
 
   it("formats values in the column's format", () => {
