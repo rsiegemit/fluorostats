@@ -67,6 +67,16 @@
   font-weight: var(--weight-strong);
   line-height: var(--leading-lg);
 }
+/* each measure's verdict under the headline: body text, one line each */
+.verdicts {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 72ch;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  list-style: none;
+}
 .chartCard {
   min-width: 0;
 }

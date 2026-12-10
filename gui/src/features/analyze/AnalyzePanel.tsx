@@ -60,11 +60,16 @@ export function AnalyzePanel() {
 }
 
 /** Whose numbers these are: the first pane's when comparing, and the run's settings when opened from a result. */
-function TopNotes({ comparing, stackPath, fromRunName }: { comparing: boolean; stackPath: string; fromRunName: string | null }) {
+function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: boolean; stackPath: string; fromRunName: string | null; blanks: number }) {
   return (
     <>
       {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
-      {fromRunName !== null && <p className={s.comparing}>Settings from run {fromRunName}</p>}
+      {fromRunName !== null && (
+        <p className={s.comparing}>
+          Settings from run {fromRunName}
+          {blanks > 1 && `; background: the mean of its ${blanks} blanks, as the run subtracted it`}
+        </p>
+      )}
     </>
   );
 }
@@ -85,7 +90,10 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
   // a stack too large for this computer is previewed on a central region (`RegionNote` says so)
   const budget = usePreviewBudget(analysis, values, stackPath);
-  const request = withRegion(blankSettled && budget.settled ? buildPreviewRequest(analysis, values, stackPath, blank) : null, budget.region);
+  // opened from a run whose condition had several blanks: their mean, as the run subtracted it (until the blank is changed here)
+  const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
+  const runBlanks = ofRun?.blanks ?? [];
+  const request = withRegion(blankSettled && budget.settled ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
@@ -107,7 +115,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
     <div className={s.panel}>
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} />
-        <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun.name : null} />
+        <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
