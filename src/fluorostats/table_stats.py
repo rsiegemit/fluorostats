@@ -364,7 +364,9 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
     means = []
     for m in d.metrics:
         samples = [d.values(g, m) for g in d.order]
-        rows += _trend_tests(m, " < ".join(d.order), samples)
+        # the order the test ran on: a group with no value of this metric is not in it
+        tested_order = " < ".join(g for g, v in zip(d.order, samples) if v.size)
+        rows += _trend_tests(m, tested_order, samples)
         for i, (g, v) in enumerate(zip(d.order, samples), start=1):
             mean = float(v.mean()) if v.size else np.nan
             sem = float(v.std(ddof=1) / np.sqrt(v.size)) if v.size > 1 else np.nan
