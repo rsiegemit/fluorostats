@@ -44,7 +44,8 @@
   stroke-linejoin: round;
   paint-order: stroke;
 }
-.name {
+.name,
+.nameMark {
   fill: var(--ink);
   font-size: var(--text-sm);
 }
@@ -221,6 +222,7 @@
 .meanValue,
 .box,
 .name,
+.nameMark,
 .count {
   pointer-events: none;
 }
