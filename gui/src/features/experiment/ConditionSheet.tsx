@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Notice } from "@/components";
 import { BulkBar } from "./BulkBar";
+import { FillChoices } from "./FillChoices";
 import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
 import type { AnalysisId } from "@/api/types";
@@ -10,7 +11,6 @@ import type { Experiment } from "./useExperiment";
 import { thumbChannel } from "./thumbs";
 import { useConditionDrag } from "./useConditionDrag";
 import { useTileDrag } from "./useTileDrag";
-import row from "./ConditionRow.module.css";
 import s from "./ExperimentWorkspace.module.css";
 
 /** Bring a condition into view and focus its name: the footer's link to a problem. */
@@ -86,21 +86,14 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
 function SheetNotices({ ex }: { ex: Experiment }) {
   const { notes, ignoredExtras, analysis, nesting } = ex;
   if (!notes.length && !(ignoredExtras > 0 && analysis)) return null;
-  // stacks in sub-folders of the condition folders: the other way to read them, one click away
-  const other = nesting && nesting.folder === ex.draft.folder ? (nesting.mode === "split" ? "group" : "split") : null;
+  // stacks in sub-folders of the condition folders, or a sample sheet: the other ways to read them, one click away
+  const current = nesting && nesting.folder === ex.draft.folder ? nesting : null;
   return (
     <div className={s.notes}>
       {notes.length > 0 && (
         <Notice tone="info">
           {notes.join(" ")}
-          {other && nesting && (
-            <>
-              {" "}
-              <button type="button" className={row.link} onClick={() => void ex.fill(nesting.folder, other)}>
-                {other === "group" ? "Make one condition of each first folder instead" : "Make each sub-folder a condition instead"}
-              </button>
-            </>
-          )}
+          {current && <FillChoices nesting={current} onFill={(mode) => void ex.fill(current.folder, mode)} />}
         </Notice>
       )}
       {ignoredExtras > 0 && analysis && (

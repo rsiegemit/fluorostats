@@ -90,7 +90,14 @@ def test_several_methods_are_ranked_by_mae_with_the_bonferroni_bias_test(methods
     summary = pd.read_csv(out / "agreement.csv")
     assert list(summary.method_a) == ["under", "good", "scaled"]
     assert "ranked against manual" in res.output
-    assert "no significant bias" in res.output and "unbiased" not in res.output  # M2
+    assert "no bias detected" in res.output and "unbiased" not in res.output  # M2
+    # never "no significant bias" beside a 95% CI that excludes 0
+    row = {"unbiased": True, "bias_ci_low": 0.001, "bias_ci_high": 0.03}
+    assert table_agreement.bias_verdict(row) == (
+        "bias by the 95% CI only, not significant after Bonferroni"
+    )
+    assert table_agreement.bias_verdict({**row, "bias_ci_high": -0.002, "bias_ci_low": -0.03})
+    assert table_agreement.bias_verdict({**row, "unbiased": False}) == "significant bias"
     config = json.loads((out / "run_config.json").read_text())
     assert config["also"] == ["good", "scaled"]
 

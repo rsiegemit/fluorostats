@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { Analysis } from "@/api/types";
 import { defaultValues } from "@/components";
+import { defaultAnalysis } from "@/lib/defaultAnalysis";
 import { isGroupedKind, isManifestKind } from "./manifest";
 import type { ExperimentSetup } from "./useExperimentSetup";
 
@@ -8,7 +9,7 @@ import type { ExperimentSetup } from "./useExperimentSetup";
     `sheetKind`: the analysis when it runs on the experiment's conditions (a manifest analysis, or a
     folder analysis once the experiment has stacks), null when it reads a folder by itself. */
 export function useAnalysisChoice(analyses: Analysis[], { analysisId, overrides, setOverrides, draft }: ExperimentSetup) {
-  const analysis = analyses.find((a) => a.id === analysisId) ?? analyses[0];
+  const analysis = analyses.find((a) => a.id === analysisId) ?? defaultAnalysis(analyses);
   const kind = analysis?.id ?? null;
   const manifestKind = kind && isManifestKind(kind) ? kind : null;
   const grouped = !!kind && isGroupedKind(kind) && draft.conditions.some((c) => c.stacks.length > 0);

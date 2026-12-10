@@ -13,6 +13,10 @@ describe("Cliff's δ sizes", () => {
     expect(deltaSize(1)).toBe("large");
     expect(deltaWords(-0.5, "A", "B")).toBe("B tends higher (large)");
     expect(deltaWords(0.1, "A", "B")).toBe("no clear tendency");
+    // a clear test is never "tends": the words are the board's
+    expect(deltaWords(0.78, "12 h", "4 h", 0.0095)).toBe("12 h higher (large), a clear difference");
+    expect(deltaWords(-0.5, "A", "B", 0.2)).toBe("B tends higher (large)");
+    expect(deltaWords(0, "A", "B", 0.01)).toBe("no clear tendency");
   });
 
   it("shades the small, medium and large zones on both sides of 0, darker further out", () => {
@@ -46,7 +50,7 @@ describe("effect-size rows", () => {
       ["Density per mm³", 0.25, "hollow"], // no analysis: not the domains word
       ["Structures found", null, "hollow"],
     ]);
-    expect(rows[0]!.note).toBe("Treated tends higher (large), q = 0.04");
+    expect(rows[0]!.note).toBe("Treated higher (large), a clear difference, q = 0.04");
     expect(rows[2]!.note).toMatch(/^not tested: a condition has fewer than two samples/);
     expect(rows[0]!.sub).toBeUndefined(); // one pair: the chart's help names it
     expect(significant(0.05)).toBe(false);

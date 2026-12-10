@@ -11,7 +11,13 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
           <dt className={s.liveLabel}>{r.label}</dt>
           <dd className={s.liveValue}>
             {r.value}
-            {r.unit && r.value !== "—" && <span className={s.liveUnit}>{r.unit}</span>}
+            {/* a real space, so the value reads and copies as "22.4 µm", as Stat writes it */}
+            {r.unit && r.value !== "—" && (
+              <>
+                {" "}
+                <span className={s.liveUnit}>{r.unit}</span>
+              </>
+            )}
           </dd>
         </div>
       ))}

@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { dataRoot, expect, fileRow, libraryList, login, runJob, showLibrary, showOtherFiles, test } from "./fixtures";
+import { chooseTable, dataRoot, expect, fileRow, libraryList, login, runJob, showLibrary, showOtherFiles, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const runHeader = (page: Page) => page.getByRole("region", { name: "Run" }).locator("header");
@@ -25,7 +25,7 @@ async function runAndWait(page: Page, dialog: Locator) {
 /** In Results, open the Tables tab's table `name` and its Analyse menu item `item`; resolves to the dialog titled `title`. */
 async function analyseTable(page: Page, name: string, item: string, title: string) {
   await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Tables/ }).click();
-  await tabPanel(page).getByRole("navigation", { name: "Tables" }).locator(`[title="${name}"]`).click();
+  await chooseTable(tabPanel(page), name);
   await tabPanel(page).getByRole("button", { name: "Analyse" }).click();
   await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: item }).click();
   const dialog = page.getByRole("dialog", { name: title });
@@ -64,17 +64,17 @@ for (const viewport of [
       const keys = dialog.getByRole("group", { name: "Match rows on" });
       // the table itself shares all 18 columns: a long list of keys, the picker still usable below it
       await choose("run_table.csv");
-      await expect(keys.getByRole("checkbox")).toHaveCount(18);
+      await expect(keys.getByRole("switch")).toHaveCount(18);
       await choose("manual_counts.csv");
-      await expect(keys.getByRole("checkbox")).toHaveCount(2);
-      await expect(keys.getByRole("checkbox", { name: "stack" })).toBeChecked();
-      await expect(keys.getByRole("checkbox", { name: "condition" })).not.toBeChecked();
+      await expect(keys.getByRole("switch")).toHaveCount(2);
+      await expect(keys.getByRole("switch", { name: "stack" })).toBeChecked();
+      await expect(keys.getByRole("switch", { name: "condition" })).not.toBeChecked();
       const body = await runAndWait(page, dialog);
       expect(body).toMatchObject({ kind: "join", input_file: path.join(dataRoot(), "join", "run_table.csv"), params: { other: path.join(dataRoot(), "join", "manual_counts.csv"), keys: ["stack"] } });
 
       // six of the eight stacks have a manual count; the joined table holds both methods
       const agreement = await analyseTable(page, "joined.csv", "Agreement of two methods…", "Agreement of two methods");
-      await expect(tabPanel(page).getByText(/^6 rows, 20 columns$/)).toBeVisible();
+      await expect(tabPanel(page).getByText(/^6 rows · 20 columns$/)).toBeVisible();
       await agreement.getByRole("combobox", { name: "First method" }).selectOption("auto_count");
       await agreement.getByRole("combobox", { name: "Second method" }).selectOption("manual_count");
       const second = await runAndWait(page, agreement);
@@ -91,7 +91,11 @@ for (const viewport of [
       expect(stats.status).toBe("succeeded");
       await login(page, `/results?path=${encodeURIComponent(stats.output_dir)}`);
       const dialog = await analyseTable(page, "pairwise.csv", "Make a figure…", "Make a figure");
+      // the heatmap is previewed live while it is set up, as the command will draw it
+      await dialog.getByRole("radio", { name: /Heatmap/ }).click();
+      await expect(dialog.getByRole("img", { name: /^Heatmap of / })).toBeVisible();
       await dialog.getByRole("radio", { name: /Lollipop/ }).click();
+      await expect(dialog.getByRole("img", { name: /^Heatmap of / })).toHaveCount(0);
       const labels = dialog.getByRole("combobox", { name: "Labels" });
       await expect(labels).toHaveValue("metric");
       const run = dialog.getByRole("button", { name: "Run" });

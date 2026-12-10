@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => login(page));
 
 test("1 and 2 show or hide those channels and A auto-contrasts them, but not while typing in a field", async ({ page }) => {
   await openStack(page, ["B"], "b2.tif");
-  const shown = (display: ReturnType<Page["getByRole"]>, ch: number) => display.getByRole("switch", { name: `Show Ch${ch}` });
+  const shown = (display: ReturnType<Page["getByRole"]>, ch: number) => display.getByRole("switch", { name: `Show Channel ${ch}` });
   await image(page).press("2");
   await inDisplay(page, async (d) => {
     await expect(shown(d, 1)).toHaveAttribute("aria-checked", "true");
@@ -40,7 +40,7 @@ test("1 and 2 show or hide those channels and A auto-contrasts them, but not whi
   await inDisplay(page, async (d) => expect(shown(d, 1)).toHaveAttribute("aria-checked", "true"));
 
   // A stretches each shown channel to its histogram, as Display's Auto does: note Auto's window, move it, then press A.
-  const low = (d: ReturnType<Page["getByRole"]>) => d.getByRole("slider", { name: "Ch1 minimum" });
+  const low = (d: ReturnType<Page["getByRole"]>) => d.getByRole("slider", { name: "Channel 1 minimum" });
   let auto = "";
   await inDisplay(page, async (d) => {
     await d.getByRole("button", { name: "Auto" }).first().click();

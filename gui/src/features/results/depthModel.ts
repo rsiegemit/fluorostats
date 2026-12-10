@@ -92,17 +92,27 @@ export function fitVerdict(row: FitRow, threshold: number | null): string {
   if (row.ok === null) return "—";
   if (row.ok) return "Yes";
   if (row.r2 === null) return "No: the fit did not converge";
-  const bound = (sign: string) => (row.lambdaBeyond?.bound != null ? ` (${sign} ${fmtNumber(row.lambdaBeyond.bound)} µm)` : "");
-  if (row.lambdaBeyond?.side === "above") return `No: λ is longer than the stack is deep${bound(">")}, right-censored: the signal falls too little to measure λ`;
-  if (row.lambdaBeyond?.side === "below") return `No: λ is shorter than one z-step${bound("<")}, not resolved`;
-  if (row.lambdaOutOfRange) return "No: λ outside the depths sampled (longer than the stack, or shorter than a step)";
+  // short enough for its table cell; the cell's tooltip says it in full (`fitVerdictHelp`)
+  const bound = (sign: string, fallback: string) => (row.lambdaBeyond?.bound != null ? `${sign} ${fmtNumber(row.lambdaBeyond.bound)} µm` : fallback);
+  if (row.lambdaBeyond?.side === "above") return `No: λ ${bound(">", "> the stack")} (right-censored)`;
+  if (row.lambdaBeyond?.side === "below") return `No: λ ${bound("<", "< a z-step")} (not resolved)`;
+  if (row.lambdaOutOfRange) return "No: λ outside the depths sampled";
   return threshold === null ? "No: R² too low" : `No: R² ${fmtNumber(row.r2)} below ${fmtNumber(threshold)}`;
+}
+
+/** The full reason behind a short `fitVerdict` of a λ out of range, for its cell's tooltip; undefined for the others. */
+export function fitVerdictHelp(row: FitRow): string | undefined {
+  if (row.ok !== false) return undefined;
+  if (row.lambdaBeyond?.side === "above") return "λ is longer than the stack is deep: the signal falls too little over the stack to measure λ. Right-censored, not missing; compare the AUC.";
+  if (row.lambdaBeyond?.side === "below") return "λ is shorter than one z-step, so the slices cannot resolve it.";
+  if (row.lambdaOutOfRange) return "λ is longer than the stack, or shorter than a step.";
+  return undefined;
 }
 
 /**
  * A depth run measured from the first slice whose stacks (primaries) seem to start above the
  * gel, by their own raw profile (depth_profiles_long.csv): a caveat naming them, since their
- * area under the curve also measures what is above the gel. Empty otherwise.
+ * area under the curve also measures what is above the sample. Empty otherwise.
  */
 export function firstSliceWarnings(surface: unknown, profiles: Table | null): { summary: string; detail: string }[] {
   if (surface !== "first_slice" || !profiles) return [];
@@ -115,8 +125,8 @@ export function firstSliceWarnings(surface: unknown, profiles: Table | null): { 
   const one = above.length === 1;
   return [
     {
-      summary: `${above.length} ${one ? "stack seems" : "stacks seem"} to start above the gel, measured from the first slice`,
-      detail: `${above.join(", ")}: ${one ? "its" : "their"} brightest slice lies well below the first, so ${one ? "its" : "their"} area under the curve also measures what is above the gel. Run again with the gel surface detected automatically to measure from the gel.`,
+      summary: `${above.length} ${one ? "stack seems" : "stacks seem"} to start above the sample, measured from the first slice`,
+      detail: `${above.join(", ")}: ${one ? "its" : "their"} brightest slice lies well below the first, so ${one ? "its" : "their"} area under the curve also measures what is above the sample. Run again with the sample surface detected automatically to measure from the surface.`,
     },
   ];
 }

@@ -527,6 +527,9 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
                 "I0": fit.I0,
                 "r_squared": fit.r_squared,
                 "fit_ok": fit.fit_ok,
+                # why λ is out of range ("above": right-censored, past the stack), as the run says
+                "censored": fit.censored,
+                "bound_um": fit.bound_um,
             }
         ),
         surface=clean(

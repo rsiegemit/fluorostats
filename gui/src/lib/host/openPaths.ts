@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { keys, useFormats, useRoots } from "@/api/hooks";
 import type { FileFormat, Listing, Roots } from "@/api/types";
 import { useApp } from "@/app/store";
-import { isBlankName, naturalCompare, rootOf } from "@/features/library/libraryModel";
+import { looksLikeBlank, naturalCompare, rootOf } from "@/features/library/libraryModel";
 import { folderStacks } from "@/features/library/stackModel";
 import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/features/jobs/paletteModel";
 import { safeLocalStorage } from "../storage";
@@ -122,10 +122,14 @@ export function chooseTarget(targets: OpenTarget[]): OpenTarget | null {
   return targets[0] ?? null;
 }
 
+/** A readable folder as the reader knows it: a home folder by that name (never the account's name), else its own name. */
+const rootWords = (root: string) => (/^(\/Users|\/home|[A-Za-z]:\\Users)[\\/][^\\/]+[\\/]?$/.test(root) ? "your home folder" : `‘${basename(root)}’`);
+
 /** Why a path cannot be opened, in words; null when it can. */
 export function refusal(target: OpenTarget, roots: string[]): string | null {
   if (target.kind === "outside") {
-    const where = roots.map(basename).join(", ");
+    const names = roots.map(rootWords);
+    const where = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join("");
     return `‘${basename(target.path)}’ is outside ${where}; FluoroStats can open files and folders only inside ${roots.length === 1 ? "it" : "those"}.`;
   }
   if (target.kind === "unsupported") return `${basename(target.path)} is not a stack or a folder FluoroStats can open.`;
@@ -146,7 +150,7 @@ export function stackExtensions(formats: FileFormat[]): string[] {
 export async function firstStackOf(folder: string, list: (folder: string) => Promise<Listing>): Promise<string | null> {
   const first = (l: Listing) => {
     const stacks = folderStacks(l.entries);
-    return (stacks.find((e) => !isBlankName(e.path)) ?? stacks[0])?.path ?? null;
+    return (stacks.find((e) => !looksLikeBlank(e.path)) ?? stacks[0])?.path ?? null;
   };
   const top = await list(folder);
   const own = first(top);
