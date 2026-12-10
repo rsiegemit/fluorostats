@@ -453,6 +453,9 @@ const PIXEL_UNITS: [RegExp, string][] = [
 ];
 const inPixelWords = (text: string) => PIXEL_UNITS.reduce((t, [unit, px]) => t.replace(unit, px), text);
 
+/** Words that name a unit ("Depth (µm)"), in pixels while a run of uncalibrated files shows (`setPixelUnits`). */
+export const shownUnits = (text: string) => (inPixels ? inPixelWords(text) : text);
+
 /** A measure's words with its units in pixels. */
 function pixelUnits(info: MetricInfo): MetricInfo {
   return { ...info, label: inPixelWords(info.label), ...(info.unit ? { unit: inPixelWords(info.unit) } : {}) };

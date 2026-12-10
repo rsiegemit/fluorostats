@@ -72,6 +72,11 @@ def test_quant3d_measures_each_time_point_as_a_sample(tmp_path):
     ]
     assert (out / "overlays" / "A" / "s0_t2_overlay.png").is_file()
     assert (out / "labels" / "A" / "s0_t3.tif").is_file()
+    # honest: the time points of one file are repeated measures, not independent samples
+    noted = json.loads((out / "run_config.json").read_text())["notes"]
+    assert any(
+        n["code"] == "time_points_as_samples" and "pseudo-replication" in n["text"] for n in noted
+    )
 
 
 def test_a_manifest_names_its_time_point_and_each_is_for_folders(tmp_path):
@@ -88,6 +93,18 @@ def test_a_manifest_names_its_time_point_and_each_is_for_folders(tmp_path):
     table = pd.read_csv(out / "auc_per_stack.csv")
     assert list(table["stack"]) == ["t0", "t1", "t2"]
     assert table["surface_intensity_subtracted"].is_monotonic_increasing  # t + 1 in each
+    codes = {n["code"] for n in json.loads((out / "run_config.json").read_text())["notes"]}
+    assert "time_points_as_samples" in codes
+    # time as the condition: the same file in each condition, said too
+    by_time = {
+        "auc_windows_um": ["full"],
+        "groups": [{"name": f"t{t + 1}", "stacks": [stacks[t]]} for t in range(3)],
+    }
+    manifest.write_text(json.dumps(by_time))
+    r = CliRunner().invoke(cli, ["depth", str(manifest), "--output", str(out), "--overwrite"])
+    assert r.exit_code == 0, r.output
+    noted = json.loads((out / "run_config.json").read_text())["notes"]
+    assert any(n["code"] == "time_points_as_conditions" for n in noted)
     each = ["depth", str(manifest), "--output", str(out), "--time-points", "each"]
     r = CliRunner().invoke(cli, each)
     assert r.exit_code != 0 and "--time-points each is for the folder analyses" in r.output

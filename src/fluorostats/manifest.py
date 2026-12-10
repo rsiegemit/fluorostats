@@ -16,6 +16,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
+from . import notes
 from .depth import parse_window, window_label
 from .stats import REDUCERS
 
@@ -84,6 +85,36 @@ def resolve_path(manifest_path: str | Path | None, value: str, *, check_cwd: boo
             "absolute path."
         )
     return str(resolved)
+
+
+def note_repeated_samples(m: dict) -> None:
+    """Say (`notes.DataNote`) which files a manifest measures at several time points
+    (stacks naming a ``time_point``): within one condition they are repeated measures of
+    one sample that the tests treat as independent samples (pseudo-replication); across
+    conditions (time as the condition) the same sample is in each, and the comparisons
+    between them do not pair it."""
+    seen: dict[str, list[str]] = {}
+    for grp in m.get("groups") or []:
+        for st in (grp.get("stacks") or []) if isinstance(grp, dict) else []:
+            if isinstance(st, dict) and isinstance(st.get("time_point"), int):
+                seen.setdefault(str(st.get("path")), []).append(str(grp.get("name")))
+    for path, groups in seen.items():
+        if len(groups) < 2:
+            continue
+        name = f"{Path(path).parent.name}/{Path(path).name}"
+        if len(set(groups)) == 1:
+            notes.note(
+                f"{name}: {len(groups)} of its time points are samples of {groups[0]}: they "
+                "are repeated measures of one sample, and the tests treat them as independent "
+                "samples (pseudo-replication).",
+                "time_points_as_samples",
+            )
+        else:
+            notes.note(
+                f"{name}: measured at a time point in each of {len(set(groups))} conditions: "
+                "the same sample is in each, and the comparisons between them do not pair it.",
+                "time_points_as_conditions",
+            )
 
 
 def resolve_paths(m: dict, manifest_path: str | Path) -> dict:

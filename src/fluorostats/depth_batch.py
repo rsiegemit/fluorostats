@@ -97,7 +97,8 @@ from matplotlib.colors import is_color_like
 
 from . import depth, depth_blanks, depth_figures, notes, parallel, stats, surface
 from .io import frame_of, load_volume
-from .manifest import check_depth, require_groups, resolve_paths, retention_depths
+from .manifest import check_depth, note_repeated_samples, require_groups, resolve_paths
+from .manifest import retention_depths
 from . import pubfig, report
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
 from .depth_tables import (
@@ -159,6 +160,7 @@ def load_manifest(path: Path) -> dict:
     require_groups(m)
     m.setdefault("output_dir", "depth_output")
     m = resolve_paths(m, path)
+    note_repeated_samples(m)
     for k, v in DEFAULTS.items():
         m.setdefault(k, copy.deepcopy(v))
     _validate(m)

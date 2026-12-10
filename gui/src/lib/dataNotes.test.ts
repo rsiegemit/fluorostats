@@ -14,6 +14,17 @@ const config = {
   ],
 };
 
+describe("time points counted as samples, or time as the condition", () => {
+  it("says the repeated measures in the header and in Methods", () => {
+    const each = { notes: [{ code: "time_points_as_samples", text: "A/s1.tif: its 5 time points are 5 samples of one condition: pseudo-replication." }] };
+    expect(dataNoteWarnings(each)[0]!.summary).toBe("1 time-lapse file counted as several samples: repeated measures of one sample, tested as independent");
+    expect(dataNoteSentences(each)[0]).toContain("pseudo-replication");
+    const byTime = { notes: [{ code: "time_points_as_conditions", text: "A/s1.tif: measured at a time point in each of 3 conditions." }, { code: "time_points_as_conditions", text: "A/s2.tif: measured at a time point in each of 3 conditions." }] };
+    expect(dataNoteWarnings(byTime)[0]!.summary).toBe("2 files in every time-point condition: the comparisons do not pair them");
+    expect(dataNoteSentences(byTime)).toEqual(["Two files were measured at each time point, time being the condition; the same samples were in every condition, and the comparisons between time points did not pair them."]);
+  });
+});
+
 describe("what a run noted about its data", () => {
   it("reads only well-formed notes", () => {
     expect(runDataNotes(config)).toHaveLength(7);

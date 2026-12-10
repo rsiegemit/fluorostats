@@ -121,6 +121,24 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     expect(screen.getByRole("button", { name: "Each time point, as a sample" })).toBeInTheDocument();
   });
 
+  it("offers time as the condition, first when the files are a time series of the same samples", async () => {
+    const series = { ...asks, timeLapse: { n: 2, points: 4, byPath: { "/d/a.tif": 4, "/d/b.tif": 4 } }, uncalibrated: { n: 0, z: false, paths: [] } };
+    const ex = experiment({ imagingAsks: series });
+    const { unmount } = render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByRole("button", { name: "Time as the condition" })).toHaveFocus();
+    expect(screen.getByText(/which the tests take as independent samples/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Time as the condition" }));
+    expect(ex.dispatch).toHaveBeenCalledWith({ type: "timeAsCondition", points: { "/d/a.tif": 4, "/d/b.tif": 4 } });
+    expect(ex.run).not.toHaveBeenCalled();
+    unmount();
+    window.localStorage.clear();
+    // files of other lengths are no one series: the first time point keeps the focus
+    render(<RunPanel ex={experiment({ imagingAsks: { ...asks, uncalibrated: { n: 0, z: false, paths: [] } } })} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByRole("button", { name: "The first time point" })).toHaveFocus();
+  });
+
   it("in an experiment, splits each time-lapse into a stack per time point, for Run to be pressed again", async () => {
     const ex = experiment({ imagingAsks: { ...asks, uncalibrated: { n: 0, z: false, paths: [] } } });
     render(<RunPanel ex={ex} onJump={() => {}} />);

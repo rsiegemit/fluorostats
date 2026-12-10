@@ -73,6 +73,30 @@ export function eachTimePoint(d: Draft, points: Readonly<Record<string, number>>
   return { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: c.stacks.flatMap(split) })) };
 }
 
+/**
+ * The draft with time as the condition: each condition's time-lapse stacks (`points`: their time points, by path) become
+ * one condition per time point ("t1", "t2"…; "A t1" when several conditions hold time-lapses), each holding every file at
+ * that time point under the label it had, so a file is one sample in each time point's condition. Other stacks stay
+ * where they were; a condition left with none goes, and the control with it.
+ */
+export function timeAsCondition(d: Draft, points: Readonly<Record<string, number>>): Draft {
+  const lapse = (st: DraftStack) => st.timePoint === undefined && (points[st.path] ?? 1) > 1;
+  const several = d.conditions.filter((c) => c.stacks.some(lapse)).length > 1;
+  const out: Condition[] = [];
+  for (const c of d.conditions) {
+    const lapses = c.stacks.filter(lapse);
+    const kept = c.stacks.filter((st) => !lapse(st));
+    if (kept.length || !lapses.length) out.push({ ...c, stacks: kept });
+    const n = Math.max(0, ...lapses.map((st) => points[st.path]!));
+    for (let t = 0; t < n; t += 1) {
+      const stacks = lapses.filter((st) => points[st.path]! > t).map((st) => ({ ...st, id: newId("s"), timePoint: t, label: stackLabel(c, st) }));
+      out.push({ id: newId("c"), name: several ? `${c.name} t${t + 1}` : `t${t + 1}`, color: colorAt(out.length), blanks: [...c.blanks], stacks });
+    }
+  }
+  const control = out.some((c) => c.id === d.control) ? d.control : null;
+  return { ...d, conditions: out, control };
+}
+
 let seq = 0;
 /** A unique id for a condition or stack within this page. */
 export const newId = (prefix: string) => `${prefix}${(seq += 1)}`;
@@ -132,7 +156,8 @@ type DraftAction =
   | { type: "removeBlank"; id: string; path: string }
   /** These stacks become their own condition's blanks (the answer to Run's question about files that look like blanks). */
   | { type: "stacksToBlanks"; paths: string[] }
-  | { type: "eachTimePoint"; points: Record<string, number> };
+  | { type: "eachTimePoint"; points: Record<string, number> }
+  | { type: "timeAsCondition"; points: Record<string, number> };
 
 export type Action = DraftAction | StackAction;
 
@@ -239,6 +264,8 @@ function conditionEdit(d: Draft, a: DraftAction): Draft {
       return acceptSuggestions(d);
     case "eachTimePoint":
       return eachTimePoint(d, a.points);
+    case "timeAsCondition":
+      return timeAsCondition(d, a.points);
     default:
       return stackEdit(d, a);
   }

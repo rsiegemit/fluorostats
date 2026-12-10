@@ -52,6 +52,8 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> =
   negative: (n) => `${files(n)} with values below zero`,
   no_contrast: (n) => `${files(n)} with no contrast (one value everywhere)`,
   lossy: (n) => `${files(n, "lossy JPEG")} measured`,
+  time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample, tested as independent`,
+  time_points_as_conditions: (n) => `${files(n)} in every time-point condition: the comparisons do not pair them`,
 };
 
 /** The notes as one warning per kind (how many files, and each note behind it); a kind this interface does not know is said as written. */
@@ -78,6 +80,10 @@ const SENTENCE: Record<string, (n: number, texts: readonly string[]) => string> 
   negative: (n, texts) => (texts.some((t) => /set to 0/.test(t)) ? `In ${files(n)}, values below zero (signed data) were set to 0 before the depth profiles were measured.` : `${Files(n)} held values below zero (signed data).`),
   no_contrast: (n) => `${Files(n)} held one value everywhere (no contrast).`,
   lossy: (n) => `${Files(n, "lossily compressed JPEG")} ${was(n)} measured; JPEG intensities are not those imaged.`,
+  time_points_as_samples: (n) =>
+    `The time points of ${n === 1 ? "one time-lapse file were" : `${n} time-lapse files were each`} counted as samples of one condition; they are repeated measures of the same sample, and the tests treated them as independent samples (pseudo-replication), so their p-values are too small.`,
+  time_points_as_conditions: (n) =>
+    `${Files(n)} ${was(n)} measured at each time point, time being the condition; the same samples were in every condition, and the comparisons between time points did not pair them.`,
 };
 
 /** The Methods paragraph's sentences on the run's data, one per kind of note it knows. */

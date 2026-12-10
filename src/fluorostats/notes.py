@@ -24,6 +24,8 @@ CODES = (
     "pixel_size_given",  # the pixel size (or z-step) the user gave for a file that has none
     "time_points",  # a time-lapse read as one time point, or as the maximum over time
     "index_axis",  # another axis (a position, a lambda step) read at its first index only
+    "time_points_as_samples",  # a file's time points measured as samples of one condition
+    "time_points_as_conditions",  # a file measured at a time point in each of several conditions
     "channel_position",  # the measured channel was taken by its position, not its name
     "saturated",  # pixels at the largest value the file's data type holds
     "nan",  # voxels that are not a number
