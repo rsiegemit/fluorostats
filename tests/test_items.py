@@ -16,7 +16,26 @@ NAMES = [
     '"quoted"',
     "plain",
     "日本語",
+    "ג'ל שלט, 10 %",  # Hebrew, right to left, with a comma
+    "هلام ١٢",  # Arabic, right to left, Arabic-Indic digits
+    "明胶 水凝胶",
+    "한국어 샘플",
+    "12",
+    "0.5",
+    "-3",
+    "it's 'single'",
+    "a; b; c",
+    ";",
 ]
+
+
+def test_thirty_conditions_of_every_kind_round_trip():
+    names = [*NAMES, *(f"{n} #{i}" for i, n in enumerate(NAMES))][:30]
+    assert len(set(names)) == 30
+    assert split_items(join_items(names)) == names
+    assert split_pairs(", ".join(f"{list_item(n)}=#112233" for n in names)) == [
+        (n, "#112233") for n in names
+    ]
 
 
 @pytest.mark.parametrize("name", NAMES)
