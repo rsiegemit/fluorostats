@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import type { Draft } from "./model";
+import { MAX_SAVED_DRAFTS, draftSummary, draftToOffer, parseDrafts, restorable, withDraft } from "./savedDrafts";
+
+const draft = (folder: string, stacks = 2): Draft => ({
+  folder,
+  control: "kept-1",
+  conditions: [{ id: "kept-1", name: "4 h", color: 0, blanks: [], stacks: Array.from({ length: stacks }, (_, i) => ({ id: `s${i}`, path: `${folder}/4h_${i}.tif`, label: null, role: "primary" as const, suggestion: null })) }],
+});
+
+describe("experiments saved per dataset", () => {
+  it("saves a draft under its dataset, newest first, and drops one emptied of stacks", () => {
+    let saved = withDraft({}, { draft: draft("/d/time course") }, 1);
+    saved = withDraft(saved, { draft: draft("/d/huvec") }, 2);
+    expect(Object.keys(saved)).toEqual(["/d/huvec", "/d/time course"]);
+    saved = withDraft(saved, { draft: draft("/d/time course", 0) }, 3);
+    expect(Object.keys(saved)).toEqual(["/d/huvec"]);
+    expect(withDraft(saved, { draft: { conditions: [], folder: null, control: null } }, 4)).toBe(saved);
+  });
+
+  it("keeps the newest few datasets only", () => {
+    let saved = {};
+    for (let i = 0; i < MAX_SAVED_DRAFTS + 3; i++) saved = withDraft(saved, { draft: draft(`/d/set ${i}`) }, i);
+    expect(Object.keys(saved)).toHaveLength(MAX_SAVED_DRAFTS);
+    expect(Object.keys(saved)[0]).toBe(`/d/set ${MAX_SAVED_DRAFTS + 2}`);
+  });
+
+  it("offers the dataset at hand's draft, else the newest, with what it holds", () => {
+    const saved = withDraft(withDraft({}, { draft: draft("/d/a") }, 1), { draft: draft("/d/b", 3) }, 2);
+    expect(draftToOffer(saved, "/d/a")?.folder).toBe("/d/a");
+    expect(draftToOffer(saved, "/d/a/4 h")?.folder).toBe("/d/a");
+    expect(draftToOffer(saved, "/elsewhere")?.folder).toBe("/d/b");
+    expect(draftToOffer(saved, null)?.folder).toBe("/d/b");
+    expect(draftToOffer({}, "/d/a")).toBeNull();
+    expect(draftSummary(draft("/d/b", 3))).toBe("1 condition, 3 stacks");
+  });
+
+  it("reads back what it wrote, ignores anything else, and restores with fresh ids", () => {
+    const saved = withDraft({}, { draft: draft("/d/a") }, 5);
+    expect(parseDrafts(JSON.stringify(saved))).toEqual(saved);
+    expect(parseDrafts("not json")).toEqual({});
+    expect(parseDrafts(JSON.stringify({ x: { savedAt: "no" }, y: [] }))).toEqual({});
+    expect(parseDrafts(null)).toEqual({});
+    const back = restorable(saved["/d/a"]!);
+    expect(back.draft.conditions[0]!.stacks.map((s) => s.path)).toEqual(["/d/a/4h_0.tif", "/d/a/4h_1.tif"]);
+    expect(back.draft.conditions[0]!.id).not.toBe("kept-1");
+    expect(back.draft.control).toBe(back.draft.conditions[0]!.id);
+  });
+});

@@ -5,6 +5,8 @@ import { Button, Tooltip } from "@/components";
 import { basename, dirname } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { FillCount } from "./FillCount";
+import type { Draft } from "./model";
+import { draftSummary, draftToOffer, restorable, useSavedDrafts } from "./savedDrafts";
 import s from "./StartPanel.module.css";
 
 interface StartPanelProps {
@@ -13,6 +15,8 @@ interface StartPanelProps {
   tunedOn: string | null;
   onFill: (folder: string) => void;
   onEmpty: () => void;
+  /** Continue an experiment saved earlier (savedDrafts.ts), as it was kept. */
+  onContinue?: (kept: { draft: Draft }) => void;
 }
 
 /** How a folder fills the conditions, behind the button that does it. */
@@ -20,12 +24,22 @@ const FILL_RULES =
   "Each sub-folder becomes a condition. Stacks named control, blank or no fluo become its blank; second fields such as “dextran 1_2” are suggested as extra fields.";
 
 /** The ways into an empty experiment: one line and the buttons. */
-export function StartPanel({ startFolder, tunedOn, onFill, onEmpty }: StartPanelProps) {
+export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue }: StartPanelProps) {
   const [picking, setPicking] = useState(false);
   // A tuned stack usually sits in its condition's folder, inside the experiment folder.
   const experimentFolder = tunedOn ? dirname(dirname(tunedOn)) : null;
+  const saved = useSavedDrafts().data;
+  const offer = saved && onContinue ? draftToOffer(saved, experimentFolder ?? startFolder) : null;
   return (
     <div className={s.start}>
+      {offer && onContinue && (
+        <p className={s.lead}>
+          You were setting up an experiment on {basename(offer.folder)} ({draftSummary(offer.kept.draft)}).{" "}
+          <Button size="sm" variant="primary" onClick={() => onContinue(restorable(offer))}>
+            Continue it
+          </Button>
+        </p>
+      )}
       <p className={s.lead}>Choose a folder that holds one sub-folder per condition.</p>
       <div className={s.actions}>
         <Tooltip content={FILL_RULES}>

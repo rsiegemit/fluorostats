@@ -8,6 +8,7 @@ import { ConditionSheet } from "./ConditionSheet";
 import { FolderInput } from "./FolderInput";
 import type { ManifestKind } from "./manifest";
 import { StartPanel } from "./StartPanel";
+import type { Kept } from "./useExperimentSetup";
 import type { Experiment } from "./useExperiment";
 import type { KindChoice } from "./useExperimentSetup";
 import s from "./ExperimentWorkspace.module.css";
@@ -99,6 +100,7 @@ function SheetContent({ ex }: { ex: Experiment }) {
       <StartPanel
         startFolder={ex.startFolder}
         tunedOn={ex.tunedOn ?? openStack}
+        onContinue={(kept) => ex.restore(kept as Kept)}
         onFill={(p) => void ex.fill(p)}
         onEmpty={() => {
           ex.dispatch({ type: "addCondition" });
