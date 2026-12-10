@@ -1,6 +1,6 @@
 import type { DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { depthChartModel, depthPoints, nearestIndex, surfaceReference } from "./depthGeometry";
-import { aucRows, besideReadout, domainStats, lambdaText, liveReadout, measuredRows, quant3dView, sliceOf, sortStructures, structurePoints, surfaceRows, toStructures, uniqueWarnings } from "./labels";
+import { aucRows, besideReadout, channelUsed, domainStats, lambdaText, liveReadout, measuredRows, quant3dView, sliceOf, sortStructures, structurePoints, surfaceRows, toStructures, uniqueWarnings } from "./labels";
 
 const found = (summary: Record<string, Scalar>) => ({ summary }) as PreviewOut;
 
@@ -108,7 +108,16 @@ describe("quant3dView", () => {
     expect(v.rows[0]).toMatchObject({ value: "3.6", unit: "%" });
     expect(v.skeleton).toEqual([]);
     expect(v.other).toEqual([]);
-    expect(v.channel).toBe("0 (Ch1)");
+    expect(v.channel).toBe("Ch1");
+  });
+
+  it("names the channel measured as the menus do: its name, else Channel N counted from 1", () => {
+    expect(channelUsed("0 (Alexa Fluor 488)")).toBe("Alexa Fluor 488");
+    expect(channelUsed("1 ()")).toBe("Channel 2");
+    expect(channelUsed("2")).toBe("Channel 3");
+    expect(channelUsed("FITC")).toBe("FITC");
+    expect(channelUsed(null)).toBeNull();
+    expect(channelUsed("")).toBeNull();
   });
 
   it("shows skeleton metrics when measured and unknown keys under other", () => {

@@ -344,7 +344,14 @@ def get_files(request: Request, path: str) -> Listing:
         raise HTTPException(
             404, f"{folder} {'is not a folder' if folder.exists() else 'does not exist'}"
         )
-    return list_folder(folder, s.readable)
+    try:
+        return list_folder(folder, s.readable)
+    except PermissionError as e:
+        # the system refused (macOS privacy settings, or the folder's own permissions): a
+        # reason of its own, so the interface says what to allow rather than "not a folder"
+        raise HTTPException(
+            403, {"reason": "permission", "message": f"{folder} could not be read: {e.strerror}"}
+        ) from e
 
 
 __all__ = [

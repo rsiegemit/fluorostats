@@ -4,7 +4,7 @@ import { CircleAlert, CircleCheck, X } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import clsx from "clsx";
 import type { Job } from "@/api/types";
-import { IconButton } from "@/components";
+import { Button, IconButton } from "@/components";
 import { resultsHref } from "./jobModel";
 import { openWords } from "./JobRow";
 import { useRunLabel } from "./runLabel";
@@ -17,6 +17,10 @@ export interface Toast {
 
 const LIFETIME_MS = { ok: 7000, error: 14000 };
 const MAX_TOASTS = 3;
+
+/** How a run ended, after its title: "finished", "failed", "was stopped", "stopped part-way". */
+export const endWord = (job: Job) =>
+  job.status === "succeeded" ? "finished" : job.status === "failed" ? "failed" : job.status === "cancelled" ? "was stopped" : "stopped part-way";
 
 /** Finish notifications, newest last. */
 export function useToasts() {
@@ -56,7 +60,7 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
 
   const Icon = failed ? CircleAlert : CircleCheck;
   const title = useRunLabel()(job).title;
-  const verb = ok ? "finished" : failed ? "failed" : job.status === "cancelled" ? "was stopped" : "stopped part-way";
+  const verb = endWord(job);
   return (
     <div
       className={clsx(s.toast, failed && s.failed)}
@@ -71,16 +75,16 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
           <strong>{title}</strong> {verb}
         </p>
         {failed && job.error && <p className={s.error}>{job.error}</p>}
-        <button
-          type="button"
-          className={s.link}
+        <Button
+          size="sm"
+          className={s.open}
           onClick={() => {
             onDismiss();
             navigate(resultsHref(job.id));
           }}
         >
           {openWords(job)}
-        </button>
+        </Button>
       </div>
       <IconButton size="sm" label="Dismiss" icon={<X {...ICON} />} onClick={onDismiss} />
     </div>

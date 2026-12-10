@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMeta } from "@/api/hooks";
+import { useApp } from "@/app/store";
 import type { Analysis } from "@/api/types";
 import { settingProblems } from "@/components";
 import { useFolderInputs } from "./FolderInput";
@@ -50,6 +51,10 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   useEffect(() => {
     if (!analysisId && liveDeadNames && analyses.some((a) => a.id === "viability")) setAnalysisId("viability");
   }, [analysisId, liveDeadNames, analyses, setAnalysisId]);
+  // the settings name channels as the stacks do ("Alexa Fluor 488"): before the experiment holds one, as the
+  // stack the settings were tuned on (or the one open in Explore) names them, never "Channel 1" for the same channel
+  const openStack = useApp((st) => st.stackPath);
+  const settingsMeta = useMeta(firstStack ?? setup.tunedOn ?? openStack);
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary" && readable.has(st.path)).map((st) => st.path));
   const aboveGel = useStartsAboveGel(samples, settings, kind === "depth");
@@ -85,7 +90,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
     mapped, unreadable, out,
-    analyses, fill, nesting, apply, meta, channelNotes, oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, nesting, apply, meta, settingsChannels: settingsMeta.data?.channels ?? [], channelNotes, oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,
