@@ -70,9 +70,13 @@ export const libraryList = (page: Page, folder: string) => page.getByRole("listb
 export const fileRow = (list: Locator, name: string) =>
   list.getByRole("option").filter({ has: list.page().getByText(name, { exact: true }) });
 
-/** In the library, list the files it keeps back (a CSV outside a run is one: it may be any download). */
+/** In the library, list the files it keeps back (a CSV beside stacks, outside a run: it may be any download); a folder
+    of tables lists its tables already. */
 export async function showOtherFiles(page: Page): Promise<void> {
-  await page.getByRole("dialog", { name: "Library" }).getByRole("button", { name: /^Show (1 other file|\d+ other files)$/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Library" });
+  await sheet.getByRole("listbox").first().waitFor();
+  const more = sheet.getByRole("button", { name: /^Show (1 other file|\d+ other files)$/ });
+  if (await more.count()) await more.click();
 }
 
 /** In Explore, slide the library in: "Open a folder…" with nothing open, "Library" from the rail with a stack open. */
