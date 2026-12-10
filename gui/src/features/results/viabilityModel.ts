@@ -148,16 +148,22 @@ export function shortcutBias(table: Table, readouts: readonly string[]): string 
   return `Against 3D ${metricInfo(readouts[0]!).label.split(" (")[0]!.toLowerCase()} (${fmtPercent(mean, 1, true)}, ${stacks(refValues.length)}): ${parts.join(", ")}.`;
 }
 
-/** How far the flattened (MIP) readout overstates the 3D live fraction, on average over the stacks that have both. */
-export function shortcutVerdict(table: Table): string {
-  const [m, d] = [col(table, "live_frac_mip"), col(table, "live_frac_3d")];
+/**
+ * How far the flattened (MIP) readout overstates the 3D live fraction, on average over the stacks
+ * that have both, and, with more than one condition, in each (in `order`): "2.11× in Day 1, 2.90× in Day 5".
+ */
+export function shortcutVerdict(table: Table, order: readonly string[] = []): string {
+  const [m, d, g] = [col(table, "live_frac_mip"), col(table, "live_frac_3d"), col(table, "group")];
   if (m < 0 || d < 0) return "";
   const ratios = table.rows.flatMap((r) => {
     const [a, b] = [asFinite(r[m]), asFinite(r[d])];
-    return a !== null && b !== null && b > 0 ? [a / b] : [];
+    return a !== null && b !== null && b > 0 ? [{ group: g < 0 ? "" : String(r[g] ?? ""), ratio: a / b }] : [];
   });
   if (ratios.length === 0) return "";
-  const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length;
+  const meanOf = (xs: readonly { ratio: number }[]) => xs.reduce((a, x) => a + x.ratio, 0) / xs.length;
+  const mean = meanOf(ratios);
   const how = mean >= 1 ? "overstates" : "understates";
-  return `Flattening ${how} live coverage: the projection reads ${fmtFold(mean)} the 3D live fraction on average (${ratios.length} stack${ratios.length === 1 ? "" : "s"}).`;
+  const groups = groupOrder(ratios.map((x) => x.group), order).filter(Boolean);
+  const each = groups.length > 1 ? `: ${groups.map((n) => `${fmtFold(meanOf(ratios.filter((x) => x.group === n)))} in ${n}`).join(", ")}` : "";
+  return `Flattening ${how} live coverage: the projection reads ${fmtFold(mean)} the 3D live fraction on average (${ratios.length} stack${ratios.length === 1 ? "" : "s"})${each}.`;
 }
