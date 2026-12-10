@@ -13,7 +13,9 @@ The analyses, by name (:data:`ANALYSES`), and the tables they return:
 - ``pairs`` — ``pairwise.csv``: two-sided Mann-Whitney U with Cliff's δ for every
   pair of groups and metric, BH-FDR across that whole grid.
 - ``welch`` — ``welch.csv``: Welch's t-test in the same layout; parametric, so run
-  only when asked for (and labelled so in ``test``).
+  only when asked for (and labelled so in ``test``). Its last columns are the effect
+  it tests: the difference of the means (group_a − group_b), its 95% confidence
+  interval and the Welch-Satterthwaite df.
 - ``stratified`` — ``stratified.csv``: the Mann-Whitney test within each stratum
   (``strata`` columns), BH-FDR across every stratum, metric and pair; and
   ``stouffer.csv``: each metric and pair's per-stratum p-values pooled by Stouffer's
@@ -67,6 +69,8 @@ JT_TEST = "Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"
 TWO_GROUP_COLUMNS = (
     "metric group_a group_b n_a n_b statistic p q cliffs_delta test correction reason".split()
 )
+# welch.csv's effect, after the two-group columns (`stats.welch_t`)
+WELCH_EFFECT = ["mean_difference", "ci_low", "ci_high", "df"]
 
 
 def load_table(path: Path, where: Sequence[str] = ()) -> pd.DataFrame:
@@ -238,11 +242,11 @@ def welch(d: Design) -> dict[str, pd.DataFrame]:
                 "cliffs_delta": stats.cliffs_delta(va, vb),
                 "test": WELCH_TEST,
                 "reason": r["reason"],
+                **{k: r[k] for k in WELCH_EFFECT},
             }
         )
-    return {
-        "welch.csv": pd.DataFrame(_with_bh(rows, "metric x group-pair tests"))[TWO_GROUP_COLUMNS]
-    }
+    welch_rows = _with_bh(rows, "metric x group-pair tests")
+    return {"welch.csv": pd.DataFrame(welch_rows)[TWO_GROUP_COLUMNS + WELCH_EFFECT]}
 
 
 def stratified(d: Design) -> dict[str, pd.DataFrame]:

@@ -184,14 +184,24 @@ def welch_t(x: Sequence[float] | np.ndarray, y: Sequence[float] | np.ndarray) ->
     Parametric, so not this package's default (see `mann_whitney`); provided for
     descriptive contrasts that name it. Returns ``t``, ``p``, ``n_x``, ``n_y`` and
     ``reason``: empty when tested, ``"n<2"`` when a group has fewer than
-    :data:`MIN_N` values (``t`` and ``p`` NaN, not tested). Values are passed to
-    scipy unchanged, so NaN propagates into the result.
+    :data:`MIN_N` values (``t`` and ``p`` NaN, not tested); and the effect the test is
+    about: ``mean_difference`` (mean x − mean y), its 95% confidence interval
+    ``ci_low``/``ci_high`` and the Welch-Satterthwaite ``df`` (NaN when not tested).
+    Values are passed to scipy unchanged, so NaN propagates into the result.
     """
+    nan = float("nan")
     n = {"n_x": len(x), "n_y": len(y)}
     if min(len(x), len(y)) < MIN_N:
-        return {"t": float("nan"), "p": float("nan"), **n, "reason": f"n<{MIN_N}"}
+        effect = dict.fromkeys(("mean_difference", "ci_low", "ci_high", "df"), nan)
+        return {"t": nan, "p": nan, **n, **effect, "reason": f"n<{MIN_N}"}
     t, p = sps.ttest_ind(x, y, equal_var=False)
-    return {"t": float(t), "p": float(p), **n, "reason": ""}
+    xa, ya = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    vx, vy = xa.var(ddof=1) / xa.size, ya.var(ddof=1) / ya.size
+    diff, se = float(xa.mean() - ya.mean()), float(np.sqrt(vx + vy))
+    df = float((vx + vy) ** 2 / (vx**2 / (xa.size - 1) + vy**2 / (ya.size - 1)))
+    half = float(sps.t.ppf(0.975, df)) * se
+    effect = {"mean_difference": diff, "ci_low": diff - half, "ci_high": diff + half, "df": df}
+    return {"t": float(t), "p": float(p), **n, **effect, "reason": ""}
 
 
 # The fewest values per group a two-group test is run on: a group of one has no spread.

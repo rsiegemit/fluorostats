@@ -46,9 +46,13 @@ test("Compare groups on a table picked in the library runs the statistics and sh
   await expect(runHeader(page).getByRole("heading", { level: 1 })).toHaveText("Compare groups: Area fraction");
   await expect(summary(page).getByRole("heading", { name: "Every pair of groups" })).toBeVisible();
   await expect(summary(page).getByRole("heading", { name: "Welch t-test (parametric)" })).toBeVisible();
-  // Treated always covers more than Control: Cliff's δ is −1, "always lower" in words.
+  // Treated always covers more than Control, read treated against control: Cliff's δ is +1.
   const pairs = summary(page).getByRole("region", { name: "Every pair of groups" });
-  await expect(pairs.getByRole("row").filter({ hasText: "Area fraction" })).toContainText(/[−-]1(?!\d)/);
+  await expect(pairs.getByRole("row").filter({ hasText: "Area fraction" })).toContainText(/\+1(?!\d)/);
+  // Welch's test answers with the difference of the means and its interval, not δ
+  const welch = summary(page).getByRole("region", { name: "Welch t-test (parametric)" });
+  await expect(welch).toContainText(/Area fraction: means differ by Treated − Control [\d.]+ percentage points \(95% CI /);
+  await expect(welch.getByRole("img", { name: /^Area fraction: difference of the means\. Treated − Control: q = / })).toBeVisible();
 });
 
 test("Make a figure draws a box plot from the table and offers it as PNG, SVG and PDF", async ({ page }) => {

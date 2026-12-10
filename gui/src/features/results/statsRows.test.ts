@@ -1,6 +1,6 @@
 import type { Contrast, MetricSpec } from "./summaryModel";
 import type { Table } from "@/api/types";
-import { DELTA_ZONES, effectRows, foldRows, meanForests, neededRows, significant, statisticRows, rowsVerdict, testsVerdict } from "./statsRows";
+import { DELTA_ZONES, effectRows, foldRows, meanForests, neededRows, significant, statisticRows, rowsVerdict, testsVerdict, welchEffects, welchForests, welchVerdict } from "./statsRows";
 import { deltaSize, deltaWords, parseContrasts } from "./summaryModel";
 
 describe("Cliff's δ sizes", () => {
@@ -150,5 +150,35 @@ describe("the answer of a two-factor, pooled or bootstrap table, first", () => {
     ];
     expect(rowsVerdict(folds, "interval", 1)).toBe("Clear (95% interval leaves out 1): Area 3 ÷ 1. Not clear: 1 other.");
     expect(rowsVerdict([], "q")).toBe("");
+  });
+});
+
+describe("Welch's t-test as the difference of the means", () => {
+  const table: Table = {
+    columns: ["metric", "group_a", "group_b", "n_a", "n_b", "statistic", "p", "q", "cliffs_delta", "test", "correction", "reason", "mean_difference", "ci_low", "ci_high", "df"],
+    rows: [
+      ["area_fraction", "Control", "Treated", 4, 4, -5.2, 0.002, 0.004, -1, "Welch", "BH", null, -0.21, -0.31, -0.11, 5.6],
+      ["n_objects", "Control", "Treated", 4, 1, null, null, null, null, "Welch", "BH", "n<2", null, null, null, null],
+    ],
+    truncated: false,
+  };
+
+  it("reads each pair treated against control, its difference, interval and t negated with it", () => {
+    const [area, count] = welchEffects(table, ["Control", "Treated"], "Control");
+    expect(area).toMatchObject({ a: "Treated", b: "Control", difference: 0.21, low: 0.11, high: 0.31, t: 5.2, df: 5.6, q: 0.004 });
+    expect(count).toMatchObject({ a: "Treated", b: "Control", difference: null, reason: "n<2" });
+    // a pair already written treated first stays as it is
+    expect(welchEffects(table, ["Treated", "Control"])[0]).toMatchObject({ a: "Control", difference: -0.21 });
+  });
+
+  it("charts each measure's difference with its interval and answers in the measure's own units", () => {
+    const effects = welchEffects(table, [], "Control");
+    const [forest] = welchForests(effects);
+    expect(forest!.rows[0]).toMatchObject({ label: "Treated − Control", value: 0.21, low: 0.11, high: 0.31, mark: "filled" });
+    expect(forest!.rows[0]!.note).toBe("q = 0.004; t = 5.20, df = 5.60");
+    // a share in percentage points
+    expect(welchVerdict(effects)).toBe("Area fraction: means differ by Treated − Control 21.0 percentage points (95% CI 11.0 to 31.0 percentage points), t = 5.20, df = 5.60, q = 0.004.");
+    expect(welchVerdict([{ ...effects[0]!, q: 0.2 }])).toMatch(/^No clear difference of the means \(every q ≥ 0\.05; the closest: Area fraction/);
+    expect(welchVerdict([effects[1]!])).toBe("No pair could be tested.");
   });
 });
