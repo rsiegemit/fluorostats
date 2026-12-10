@@ -1,5 +1,6 @@
 // "Fill from folders": a data folder whose sub-folders are conditions becomes an
-// experiment draft. Blanks are recognised by name, extra fields are suggested
+// experiment draft. Blanks are recognised by name (never a numbered "Control 2" among
+// numbered siblings: Run asks about those), extra fields are suggested
 // (never applied without a click) and everything is in natural order.
 
 import type { Entry, Listing } from "@/api/types";
@@ -85,8 +86,24 @@ function blanksNamedFor(condition: string, blanks: string[]): string[] {
   return named.length ? named : blanks;
 }
 
+/** A stack's name ends in a replicate number ("Control 2", "control (2)", "s3"). */
+const isNumbered = (path: string) => replicateGroup(path) !== fileStem(basename(path));
+
+/** "Control 2" among numbered siblings ("Control 1", "s3"): a Control condition's sample, as likely as a blank, so fill
+    never takes it for a blank by its name; it stays a sample and Run asks which it is. */
+function numberedControl(path: string, siblings: readonly string[]): boolean {
+  const stem = fileStem(basename(path));
+  return /control/i.test(stem) && !/blank|no.?fluo/i.test(stem) && isNumbered(path) && siblings.some((p) => p !== path && isNumbered(p));
+}
+
+/** The stacks of one folder that fill takes for blanks by their names. */
+const blanksAmong = (paths: readonly string[]) => paths.filter((p) => isBlankName(p) && !numberedControl(p, paths));
+
 /** Whether a flat folder's stacks name two or more conditions ("Day 1 (1)", "Day 5 (1)", …). */
-export const splitsByName = (paths: readonly string[]) => splitByName(paths.filter((p) => !isBlankName(p))) !== null;
+export const splitsByName = (paths: readonly string[]) => {
+  const blanks = blanksAmong(paths);
+  return splitByName(paths.filter((p) => !blanks.includes(p))) !== null;
+};
 
 export interface Filled {
   draft: Draft;
@@ -95,8 +112,8 @@ export interface Filled {
 }
 
 function conditionFrom(name: string, color: number, volumes: string[], sharedBlanks: string[]): Condition {
-  const blanks = volumes.filter(isBlankName);
-  const samples = volumes.filter((p) => !isBlankName(p)).sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))));
+  const blanks = blanksAmong(volumes);
+  const samples = volumes.filter((p) => !blanks.includes(p)).sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))));
   const extras = suggestExtras(samples.map((p) => fileStem(basename(p))));
   return {
     id: newId("c"),
@@ -122,7 +139,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[]): Filled {
     .filter((e) => e.kind === "folder")
     .sort((a, b) => naturalCompare(a.name, b.name));
   const topVolumes = root.entries.filter(isVolume).map((e) => e.path);
-  const sharedBlanks = topVolumes.filter(isBlankName);
+  const sharedBlanks = blanksAmong(topVolumes);
 
   const conditions: Condition[] = [];
   const empty: string[] = [];
@@ -137,14 +154,14 @@ export function conditionsFromFolders(root: Listing, subs: Listing[]): Filled {
   }
 
   if (empty.length) notes.push(empty.length === 1 ? `${empty[0]} has no stacks, so it was left out.` : `${empty.length} folders have no stacks, so they were left out.`);
-  const split = conditions.length ? null : splitByName(topVolumes.filter((p) => !isBlankName(p)));
+  const split = conditions.length ? null : splitByName(topVolumes.filter((p) => !sharedBlanks.includes(p)));
   if (split) {
     for (const [name, paths] of split) conditions.push(conditionFrom(name, conditions.length, paths, sharedBlanks));
     notes.push(`The folder has no sub-folders, so its stacks were split into conditions by name: ${split.map(([n]) => n).join(", ")}.`);
   } else if (!conditions.length && topVolumes.length) {
     conditions.push(conditionFrom(basename(root.path), 0, topVolumes, []));
   } else {
-    const ignored = topVolumes.filter((p) => !isBlankName(p));
+    const ignored = topVolumes.filter((p) => !sharedBlanks.includes(p));
     if (ignored.length && conditions.length)
       notes.push(
         `${ignored.length === 1 ? basename(ignored[0]!) : `${ignored.length} stacks`} beside the condition folders ${ignored.length === 1 ? "was" : "were"} left out.`,
