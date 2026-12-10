@@ -61,9 +61,10 @@ and a folder whose names look like blanks: a Control condition's samples and a b
     named/Control/{Control 1,Control 2}.tif, named/Treated/{t1,t2,blank}.tif
 
 and layouts a fill must read honestly (`make_layouts`): files that cannot be read, stacks two
-levels down, and the same condition names under two batches::
+levels down, the same condition names under two batches, and twelve conditions of 2D images::
 
     corrupt/{Good,Mixed}/…, nested/{Control,Treated}/{day 1,day 7}/…, batches/{batch A,batch B}/…
+    twelve/{Group 01,…,Group 12}/{a,b}.tif
 """
 
 from __future__ import annotations
@@ -368,12 +369,13 @@ def make_named_like_blanks(root: Path) -> dict[str, str]:
 
 def make_layouts(root: Path) -> dict[str, str]:
     """Layouts a fill must read honestly: files that cannot be read beside good stacks, stacks
-    two levels down under each condition (a blank at the condition level), and a second level
-    repeating the same condition names under two batches::
+    two levels down under each condition (a blank at the condition level), a second level
+    repeating the same condition names under two batches, and twelve conditions on one chart::
 
         corrupt/Good/{g1,g2}.tif, corrupt/Mixed/{m1,m2,zero bytes,not a tiff,truncated}.tif
         nested/{Control,Treated}/blank.tif, nested/{Control,Treated}/{day 1,day 7}/{s1,s2}.tif
         batches/{batch A,batch B}/{Control,Treated}/{blank,s1,s2}.tif
+        twelve/{Group 01,…,Group 12}/{a,b}.tif
     """
     paths: dict[str, str] = {}
     corrupt = root / "corrupt"
@@ -405,6 +407,17 @@ def make_layouts(root: Path) -> dict[str, str]:
                 vol = droplets(seed=170 + 10 * i + 3 * j + k, factor=1.5 + j)
                 write_stack(folder / f"s{k}.tif", vol)
     paths["batches"] = str(root / "batches")
+    # twelve conditions of two 2D images each: the most a chart is laid out for at once
+    rng = np.random.default_rng(12)
+    for i in range(12):
+        folder = root / "twelve" / f"Group {i + 1:02d}"
+        folder.mkdir(parents=True)
+        for j, stem in enumerate(("a", "b")):
+            img = rng.normal(20.0, 2.0, (64, 64))
+            side = 10 + 3 * i + 2 * j
+            img[4 : 4 + side, 4 : 4 + side] = 400.0
+            tifffile.imwrite(folder / f"{stem}.tif", img.astype(np.float32))
+    paths["twelve"] = str(root / "twelve")
     return paths
 
 

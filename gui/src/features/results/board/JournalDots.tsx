@@ -101,7 +101,8 @@ export function JournalDots(props: Props) {
   };
   return (
     <div ref={ref} className={clsx(s.wrap, figure && s.figure)} style={figure ? { fontSize: figure.fontPx } : undefined} onMouseLeave={() => setTip((t) => (t?.pinned ? t : null))}>
-      <svg ref={svg} width={w} height={height} role={figure ? "img" : "group"} aria-label={`${metric.label}. ${describe}`} onClick={(e) => e.target === e.currentTarget && setTip(null)}>
+      {/* a figure keeps its real size (what it exports at), with a viewBox so its preview can scale down to fit */}
+      <svg ref={svg} width={w} height={height} viewBox={figure ? `0 0 ${w} ${height}` : undefined} role={figure ? "img" : "group"} aria-label={`${metric.label}. ${describe}`} onClick={(e) => e.target === e.currentTarget && setTip(null)}>
         <Axis sc={sc} w={w} m={m} format={metric.format} figure={figure} height={height} />
         {groups.map((g, i) => (
           <Column
