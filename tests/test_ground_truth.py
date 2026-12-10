@@ -247,6 +247,26 @@ def test_validate_batch_names_how_each_pair_was_found(tmp_path):
     assert set(pd.read_csv(tmp_path / "o2" / "validation.csv")["paired_by"]) == {"name"}
 
 
+def test_condition_folders_pair_with_one_flat_folder_of_truths_by_name_only(tmp_path):
+    # a run's labels/Long, labels/Round scored against one flat folder of truths
+    p = [
+        touch(tmp_path / "p" / c / f"{c.lower()}{i}.tif") for c in ("Long", "Round") for i in (1, 2)
+    ]
+    t = [touch(tmp_path / "t" / f"{c}{i}_mask.tif") for c in ("long", "round") for i in (1, 2)]
+    extra = touch(tmp_path / "p" / "Round" / "a.tif")  # nothing in its name: never paired by order
+    lone = touch(tmp_path / "t" / "mask.tif")
+    pairs, lone_p, lone_t = ground_truth.propose_pairs(
+        [*p, extra], tmp_path / "p", [*t, lone], tmp_path / "t"
+    )
+    assert [(c, a.name, b.name, how) for c, a, b, how in pairs] == [
+        ("Long", "long1.tif", "long1_mask.tif", "stem"),
+        ("Long", "long2.tif", "long2_mask.tif", "stem"),
+        ("Round", "round1.tif", "round1_mask.tif", "stem"),
+        ("Round", "round2.tif", "round2_mask.tif", "stem"),
+    ]
+    assert lone_p == [extra] and lone_t == [lone]
+
+
 def test_unequal_leftovers_are_not_paired_by_order(tmp_path):
     a, b = touch(tmp_path / "p" / "a.tif"), touch(tmp_path / "p" / "b.tif")
     c = touch(tmp_path / "t" / "c_mask.tif")

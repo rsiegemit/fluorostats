@@ -214,16 +214,19 @@ def _say_nothing(preds: list[Path], truths: list[Path]) -> bool:
     return not (p_words & t_words) and not (numbered(p_words) and numbered(t_words))
 
 
-def _pair_folder(preds: list[Path], truths: list[Path]) -> list[tuple[Path, Path, str]]:
-    """One folder's pairs: by shared `stem_key`, then the rest by order only when as
-    many predictions as truths are left and their names say nothing (`_say_nothing`);
-    names that differ are never paired by order (they are reported as unpaired)."""
+def _pair_folder(
+    preds: list[Path], truths: list[Path], by_order: bool = True
+) -> list[tuple[Path, Path, str]]:
+    """One folder's pairs: by shared `stem_key`, then (``by_order``) the rest by order
+    only when as many predictions as truths are left and their names say nothing
+    (`_say_nothing`); names that differ are never paired by order (they are reported
+    as unpaired)."""
     p_keys, t_keys = _unique_keys(preds), _unique_keys(truths)
     pairs = [(p, t_keys[k], BY_NAME) for k, p in p_keys.items() if k in t_keys]
     used = {p for p, _, _ in pairs} | {t for _, t, _ in pairs}
     rest_p = [p for p in preds if p not in used]
     rest_t = [t for t in truths if t not in used]
-    if len(rest_p) == len(rest_t) and _say_nothing(rest_p, rest_t):
+    if by_order and len(rest_p) == len(rest_t) and _say_nothing(rest_p, rest_t):
         pairs += [(p, t, BY_POSITION) for p, t in zip(rest_p, rest_t)]
     return sorted(pairs, key=lambda x: _natural(x[0]))
 
@@ -235,14 +238,20 @@ def propose_pairs(
     is ``(condition, prediction, truth, how)``, ``how`` `BY_NAME` or `BY_POSITION`.
     Predictions and truths pair within the same sub-folder of their roots, so the same
     image number in two conditions never crosses (one folder of each pair whatever their
-    names); the condition is that sub-folder (the prediction root's own name for ``"."``)."""
+    names); the condition is that sub-folder (the prediction root's own name for ``"."``).
+    A sub-folder of predictions with no truth sub-folder of its name (a run's condition
+    folders scored against one flat folder of truths) pairs with the truths straight in
+    the truth root, by name only: those are shared, so never paired by order."""
     p_by, t_by = _by_folder(preds, pred_root), _by_folder(truths, truth_root)
     if len(p_by) == 1 and len(t_by) == 1:  # one folder each (images/ beside labels/): they pair
         t_by = {next(iter(p_by)): next(iter(t_by.values()))}
-    pairs = []
+    pairs: list[tuple[str, Path, Path, str]] = []
     for folder, ps in sorted(p_by.items(), key=lambda kv: _natural(Path(kv[0]))):
         condition = pred_root.name if folder == "." else folder
-        pairs += [(condition, p, t, how) for p, t, how in _pair_folder(ps, t_by.get(folder, []))]
+        shared = folder not in t_by and folder != "."
+        taken = {t for _, _, t, _ in pairs}
+        ts = [t for t in t_by.get(".", []) if t not in taken] if shared else t_by.get(folder, [])
+        pairs += [(condition, p, t, how) for p, t, how in _pair_folder(ps, ts, not shared)]
     paired = {p for _, p, _, _ in pairs} | {t for _, _, t, _ in pairs}
     lone_p = [p for ps in p_by.values() for p in ps if p not in paired]
     lone_t = [t for ts in t_by.values() for t in ts if t not in paired]
