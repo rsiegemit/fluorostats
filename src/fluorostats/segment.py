@@ -140,6 +140,36 @@ def _scaled(thresh: float, threshold_scale: float) -> float:
     return thresh * threshold_scale
 
 
+def _threshold(method: str, arr: np.ndarray) -> float:
+    """``THRESHOLD_METHODS[method](arr)``; Otsu's of a z-stack by `otsu_by_slice`."""
+    if method == "otsu" and arr.ndim == 3 and arr.shape[-1] not in (3, 4):
+        return otsu_by_slice(arr)  # (skimage warns on a last axis of 3 or 4: RGB-like)
+    return THRESHOLD_METHODS[method](arr)
+
+
+# The histogram bins of `skimage.filters.threshold_otsu`'s default.
+OTSU_BINS = 256
+
+
+def otsu_by_slice(stack: np.ndarray) -> float:
+    """``skimage.filters.threshold_otsu(stack)`` of a finite float (Z, Y, X) stack, with
+    its 256-bin histogram counted one z-slice at a time over the stack's range.
+
+    The same counts, bin centres and so the same threshold (np.histogram bins each value
+    on its own), without the whole-stack copy skimage flattens it into first (8 bytes a
+    voxel, the largest allocation of a default quant3d run)."""
+    lo = min(plane.min() for plane in stack)
+    hi = max(plane.max() for plane in stack)
+    if lo == hi:  # one value throughout: skimage returns it
+        return stack.reshape(-1)[0]
+    counts = np.zeros(OTSU_BINS, np.int64)
+    for plane in stack:
+        n, edges = np.histogram(plane, bins=OTSU_BINS, range=(lo, hi))
+        counts += n
+    centres = (edges[:-1] + edges[1:]) / 2.0
+    return threshold_otsu(hist=(counts, centres))
+
+
 def binarize(
     arr: np.ndarray,
     method: str = "otsu",
@@ -179,7 +209,9 @@ def binarize(
         ValueError (the thresholds are undefined on non-finite data).
     """
     arr_float = np.asarray(arr, dtype=np.float64)  # no copy of an already float64 image
-    if not np.isfinite(arr_float).all():
+    # checked a z-slice at a time: no whole-volume boolean copy
+    planes = arr_float if arr_float.ndim == 3 else (arr_float,)
+    if not all(np.isfinite(plane).all() for plane in planes):
         raise ValueError(
             "binarize: the image has NaN or infinite pixels; thresholds need finite data"
         )
@@ -205,7 +237,7 @@ def binarize(
             method = choose_threshold_method(arr_float)["method"]
         if method not in THRESHOLD_METHODS:
             raise ValueError(f"Unknown threshold method: {method!r}")
-        thresh = _scaled(THRESHOLD_METHODS[method](arr_float), threshold_scale)
+        thresh = _scaled(_threshold(method, arr_float), threshold_scale)
         mask = arr_float > thresh
 
     if opening not in OPENINGS:
@@ -228,7 +260,37 @@ def remove_small(mask: np.ndarray, min_size: int) -> np.ndarray:
     """
     if min_size <= 0:
         return mask
-    return remove_small_labels(ndi.label(mask)[0], min_size)[0] > 0
+    labels, n = label_compact(mask)
+    keep = label_sizes(labels, n) >= min_size
+    keep[0] = False  # background
+    return keep[labels]  # the survivors' voxels, without a relabelled copy
+
+
+# The label image dtypes `label_compact` tries, smallest first.
+_LABEL_DTYPES = (np.uint16, np.int32)
+
+
+def label_compact(mask: np.ndarray) -> tuple[np.ndarray, int]:
+    """``scipy.ndimage.label(mask)`` (face-connected) in the smallest of `_LABEL_DTYPES`
+    that holds its count: the same labels and count, at half the memory of int32 for up
+    to 65,535 objects (a larger count is labelled again in int32)."""
+    for dtype in _LABEL_DTYPES[:-1]:
+        try:
+            return ndi.label(mask, output=dtype)
+        except RuntimeError:  # scipy: "insufficient bit-depth in requested output type"
+            continue
+    return ndi.label(mask, output=_LABEL_DTYPES[-1])
+
+
+def label_sizes(labels: np.ndarray, n: int) -> np.ndarray:
+    """Voxels of each label 0..``n`` of ``labels`` (``np.bincount(labels.ravel())`` with
+    ``n + 1`` bins), counted a z-slice at a time: bincount's int64 copy of a whole
+    volume is never made."""
+    planes = labels if labels.ndim == 3 else (labels,)
+    sizes = np.zeros(n + 1, np.int64)
+    for plane in planes:
+        sizes += np.bincount(plane.ravel(), minlength=n + 1)
+    return sizes
 
 
 def remove_small_labels(labels: np.ndarray, min_size: int) -> tuple[np.ndarray, int]:
