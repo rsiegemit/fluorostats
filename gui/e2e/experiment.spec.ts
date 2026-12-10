@@ -59,7 +59,11 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
   const run = side(page).getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });
   // pressed from the keyboard, focus lands on the Running screen's title, not the page
-  await run.focus();
+  // (another test's finished-run toast may land meanwhile: Enter goes only once Run has the focus)
+  await expect(async () => {
+    await run.focus();
+    await expect(run).toBeFocused({ timeout: 500 });
+  }).toPass();
   await page.keyboard.press("Enter");
 
   // The Running screen: every stack in a row, the log folded away, and Stop.
