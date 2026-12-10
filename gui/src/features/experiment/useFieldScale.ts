@@ -11,10 +11,18 @@ import type { Draft } from "./model";
  * A "Find rounded structures" experiment's settings with its structure sizes fitted to its counted stacks' narrowest
  * field and coarsest pixel (`withFieldScale`), and `notes`: that they were fitted, or that the smallest structure is wider
  * than the field. Sizes the user set (`overrides`) are kept as set. Any other analysis's settings as they are; the stacks'
- * metadata is asked for only for this one, and the sizes stay the catalog's until every counted stack has been read.
+ * metadata is asked for only for this one, of its readable stacks, and the sizes stay the catalog's until each has been read.
  */
-export function useFieldScale(settings: SettingValues, draft: Draft, domains: boolean, overrides: SettingValues | undefined, params: readonly Param[]): { settings: SettingValues; notes: string[] } {
-  const paths = domains ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => st.path)) : [];
+export function useFieldScale(
+  settings: SettingValues,
+  draft: Draft,
+  readable: ReadonlySet<string>,
+  domains: boolean,
+  overrides: SettingValues | undefined,
+  params: readonly Param[],
+): { settings: SettingValues; notes: string[] } {
+  // only stacks the server has read: never asked of a file it cannot read
+  const paths = domains ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary" && readable.has(st.path)).map((st) => st.path)) : [];
   const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
   const settled = paths.length > 0 && metas.every((m) => m.data || m.isError);
   const geometry = settled ? narrowest(metas.map((m) => (m.data ? fieldOf(m.data) : null))) : null;

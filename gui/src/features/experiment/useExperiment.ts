@@ -49,14 +49,14 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
   const { settings: windowed, deep } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
-  // structure sizes fitted to the stacks' pixels and field, said so (a smallest structure wider than the field, too)
-  const { settings: fitted, notes: sized } = useFieldScale(windowed, draft, kind === "domains", overrides, choice.params);
 
   // a folder analysis on the experiment's conditions reads their stacks, not a folder by itself
-  const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(fitted.condition_from ?? "parent"));
+  const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(windowed.condition_from ?? "parent"));
   // stacks the server cannot read or the analysis cannot measure (the sheet's or the folder's): never counted, the run waits until they are left out
   const stackPaths = sheetKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : folderInputs.paths;
-  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates } = useStackChecks(stackPaths, fitted, analysis?.id);
+  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates } = useStackChecks(stackPaths, windowed, analysis?.id);
+  // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
+  const { settings: fitted, notes: sized } = useFieldScale(windowed, draft, readable, kind === "domains", overrides, choice.params);
   // the first stack's channels, asked for once the server has read it: never of a file it cannot read
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
