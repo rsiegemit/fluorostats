@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileStack, FlaskConical, FolderOpen, LayoutGrid, Microscope, Play, Table2, TrendingUp } from "lucide-react";
+import { FileStack, FlaskConical, FolderOpen, LayoutGrid, Microscope, Play, Table2, Target, TrendingUp } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
@@ -58,6 +58,15 @@ const actionCommands = (go: Go): Command[] => [
     icon: <TrendingUp {...ICON} />,
     // the latest run's board, its trend set up on the first measure it tested
     run: go("/results?trend=1"),
+  },
+  {
+    id: "score",
+    group: "Actions",
+    title: "Score a run against ground truth…",
+    keywords: "validate segmentation accuracy f1 dice precision recall average precision labels truth benchmark",
+    icon: <Target {...ICON} />,
+    // the latest 2D or 3D run's scoring, against a folder of true label images
+    run: go("/results?score=1"),
   },
   ...GO.map((g) => ({
     id: `go-${g.key}`,

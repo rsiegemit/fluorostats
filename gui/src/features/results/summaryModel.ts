@@ -283,6 +283,8 @@ export interface Contrast {
   correction: string;
   /** Why the test was not computed (e.g. "n<2"). */
   reason: string;
+  /** The stratum a stratified test ran within, in words ("day 14"). */
+  stratum?: string;
 }
 
 /**
@@ -359,9 +361,10 @@ export function minimumP(nA: number, nB: number): number {
 }
 
 /** Contrast metric names in words ("auc_normalized" + "0_100um" → "Normalised AUC, 0–100 µm"). */
-export function contrastLabel(c: Pick<Contrast, "metric" | "window">, metrics: readonly MetricSpec[]): string {
+export function contrastLabel(c: Pick<Contrast, "metric" | "window" | "stratum">, metrics: readonly MetricSpec[]): string {
+  const within = c.stratum ? ` · ${c.stratum}` : "";
   const direct = metrics.find((m) => m.column === c.metric || (c.window && m.column === `${c.metric}_${c.window}`));
-  if (direct) return direct.label;
+  if (direct) return `${direct.label}${within}`;
   const text = metricInfo(c.metric).label;
-  return c.window ? `${text}, ${windowTitle(c.window)}` : text;
+  return `${c.window ? `${text}, ${windowTitle(c.window)}` : text}${within}`;
 }

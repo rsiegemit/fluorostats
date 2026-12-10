@@ -78,15 +78,11 @@ export function above(hi: StripGroup, lo: StripGroup): boolean {
 export const testsOf = (tests: readonly Contrast[], column: string): Contrast[] =>
   tests.filter((t) => t.metric === column || (t.window !== "" && `${t.metric}_${t.window}` === column));
 
-/** The test between `a` and `b`, turned so that its δ reads "a against b". */
-export function pairTest(tests: readonly Contrast[], a: string, b: string): Contrast | null {
-  const t = tests.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
-  if (!t) return null;
-  if (t.a === a) return t;
-  return { ...t, a, b, nA: t.nB, nB: t.nA, delta: t.delta === null ? null : -t.delta };
-}
-
-/** The test between `a` and `b` as the run wrote it: δ always reads the same way round, whichever way the pair is chosen. */
+/**
+ * The test between `a` and `b` as the run wrote it: δ always reads the same way round (its
+ * first condition against its second, as in the tables and the δ chart), whichever way the
+ * pair is chosen, so that one pair never shows δ with two signs.
+ */
 export const runTest = (tests: readonly Contrast[], a: string, b: string): Contrast | null => tests.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a)) ?? null;
 
 /** The condition a test's δ says tends higher ("" for none). */

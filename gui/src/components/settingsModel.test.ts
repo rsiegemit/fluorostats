@@ -85,6 +85,25 @@ describe("settingProblem", () => {
   });
 });
 
+describe("required settings", () => {
+  const strata = { ...param("strata", "analyses=stratified"), label: "Compare within each", kind: "columns" as const, required: true };
+  const reference = { ...param("reference"), label: "Compare against", kind: "group" as const, needed_above_groups: 2 };
+  const truth = { ...param("truth"), label: "Ground truth", kind: "file" as const, required: true };
+
+  it("holds Run until a required setting that is shown is set, and says which in words", () => {
+    expect(settingProblems([strata], { analyses: ["stratified"], strata: [] })).toEqual(["Choose “Compare within each” before running."]);
+    expect(settingProblems([strata], { analyses: ["stratified"], strata: ["day"] })).toEqual([]);
+    expect(settingProblems([strata], { analyses: ["pairs"] })).toEqual([]);
+    expect(settingProblems([truth], {})).toEqual(["Choose “Ground truth” before running."]);
+  });
+
+  it("asks for a reference group only when the table has more groups than it can do without", () => {
+    expect(settingProblems([reference], { reference: "" }, { groups: 3 })).toEqual(["Choose “Compare against”: with 3 groups, name the one each other group is compared with."]);
+    expect(settingProblems([reference], { reference: "" }, { groups: 2 })).toEqual([]);
+    expect(settingProblems([reference], { reference: "A" }, { groups: 3 })).toEqual([]);
+  });
+});
+
 describe("column names", () => {
   it("reads a column as the table context names it, else as it is", () => {
     const table = { columns: ["group", "n"], numeric: ["n"], groups: [], columnLabels: { group: "Condition" } };

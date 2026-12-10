@@ -505,6 +505,7 @@ def test_every_required_setting_is_marked_so_the_dialogs_hold_run_until_it_is_se
     assert by_id["validate"]["batch"].fixed and by_id["validate"]["truth"].required
     assert by_id["validate"]["truth"].folder_when == "batch=true"
     assert by_id["validate"]["against"].kind == "folder"
+    assert by_id["stats"]["strata"].flag == "--stratum" and by_id["validate"]["truth"].flag is None
 
 
 def test_validate_refuses_an_intensity_image_and_scores_a_whole_folder(env, tmp_path):

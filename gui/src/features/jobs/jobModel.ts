@@ -195,19 +195,46 @@ export function viewedJob(pathname: string, search: string): string | null {
   return new URLSearchParams(search).get("job");
 }
 
-/** What to try after a run stopped, in plain words. */
-export function failureAdvice(job: Pick<Job, "status" | "error">): string {
+/**
+ * What to try after a run stopped, in plain words. An analysis is set up again in
+ * Experiment; a table or stack command (a side run) in its own dialog, never Experiment.
+ */
+export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: string }): string {
+  const analysis = job.kind === undefined || isAnalysisKind(job.kind);
+  const again = analysis ? "from Experiment" : "from its dialog";
   if (job.status === "cancelled") {
-    return "You stopped this run. Outputs it had written may be incomplete; run it again from Experiment to get the full results.";
+    return `You stopped this run. Outputs it had written may be incomplete; run it again ${again} to get the full results.`;
   }
-  if (job.status === "interrupted") return "FluoroStats was closed while this ran, so it stopped part-way. Run it again from Experiment.";
+  if (job.status === "interrupted") return `FluoroStats was closed while this ran, so it stopped part-way. Run it again ${again}.`;
   const error = job.error ?? "";
   if (/no (volume|image) files found/i.test(error)) {
     return "Choose a folder that holds the stacks themselves (one subfolder per condition), and check that their file type is supported.";
   }
   if (/not found|no such file|does not exist/i.test(error)) {
-    return "A file the run needs was moved, renamed or is on a drive that is not connected. Check the paths in Experiment and run again.";
+    return `A file the run needs was moved, renamed or is on a drive that is not connected. Check the paths ${analysis ? "in Experiment" : "in its dialog"} and run again.`;
   }
   if (/memory/i.test(error)) return "The computer ran out of memory. Close other programs, or run fewer stacks at a time.";
+  if (!analysis) return "The message above names the setting at fault. Change it in its dialog (from the table or stack it ran on) and run again.";
   return "The last lines of the log below usually name the file or setting at fault. Fix it in Experiment and run again.";
+}
+
+/** A setting as a refusal can name it: its label, its option and its choices in words. */
+export type NamedSetting = { label: string; flag?: string | null; choice_labels?: Record<string, string> | null };
+
+/**
+ * A command's refusal with every command-line option it names given as the setting's label
+ * (“--stratum COLUMN” → “Compare within each”; “--analysis stratified” → that choice's words),
+ * without click's “Error: ”. Options no setting has stay as they are.
+ */
+export function errorInWords(error: string, params: readonly NamedSetting[]): string {
+  let text = error.replace(/^Error:\s*/, "");
+  for (const p of params) {
+    if (!p.flag) continue;
+    const flag = p.flag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    text = text.replace(new RegExp(`${flag}(?: ([a-z][\\w-]*)| [A-Z][A-Z_]*)?(?![\\w-])`, "g"), (_, choice: string | undefined) => {
+      const words = choice ? p.choice_labels?.[choice] : undefined;
+      return words ? `“${words}”` : choice ? `“${p.label}” ${choice}` : `“${p.label}”`;
+    });
+  }
+  return text;
 }

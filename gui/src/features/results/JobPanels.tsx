@@ -5,7 +5,8 @@ import { ICON } from "@/components/icon";
 import clsx from "clsx";
 import type { Job } from "@/api/types";
 import { Button, Notice, ProgressLine } from "@/components";
-import { durationText, failureAdvice, isActive, progress, progressText, remainingText } from "@/features/jobs/jobModel";
+import { useCommandCatalog } from "@/api/hooks";
+import { durationText, errorInWords, failureAdvice, isActive, progress, progressText, remainingText } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
 import { useJobStream } from "@/features/jobs/useJobStream";
 import { isAnalysisId } from "@/lib/analyses";
@@ -44,6 +45,8 @@ export function StoppedPanel({ job }: { job: Job }) {
   const stream = useJobStream(job.id, false);
   const navigate = useNavigate();
   const failed = job.status === "failed";
+  // a table or stack command's refusal names its settings by their labels, not their options
+  const params = useCommandCatalog().data?.find((c) => c.id === job.kind)?.params ?? [];
   return (
     <div className={s.panel}>
       <div className={s.stopped}>
@@ -51,7 +54,7 @@ export function StoppedPanel({ job }: { job: Job }) {
           tone={failed ? "error" : job.status === "interrupted" ? "warn" : "info"}
           title={failed ? "The run failed" : job.status === "cancelled" ? "The run was cancelled" : "The run was interrupted"}
         >
-          {failed && job.error && <span className={s.error}>{job.error}</span>}
+          {failed && job.error && <span className={s.error}>{errorInWords(job.error, params)}</span>}
           <span className={s.advice}>{failureAdvice(job)}</span>
         </Notice>
         <div className={s.actions}>

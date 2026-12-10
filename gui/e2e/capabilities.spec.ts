@@ -70,7 +70,7 @@ test("Export panels from the viewer writes the grey projection of the open stack
   await page.getByRole("menu", { name: "More view actions" }).getByRole("menuitem", { name: "Export panels…" }).click();
   const dialog = page.getByRole("dialog", { name: "Export panels" });
   await dialog.getByRole("checkbox", { name: "Grey projection (MIP)" }).check();
-  await expect(dialog.getByRole("textbox", { name: "Output folder" })).toHaveValue(/\/B\/b1 panels$/);
+  await expect(dialog.getByRole("textbox", { name: "Output folder" })).toHaveValue("");
   await runAndWait(page, dialog);
   await expect(summary(page).getByRole("img", { name: "mip" })).toBeVisible();
 });

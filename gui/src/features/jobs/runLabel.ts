@@ -58,4 +58,4 @@ export function todayText(jobs: readonly Job[], now: Date = new Date()): string 
 }
 
 /** The run Results opens on when none is chosen: the newest analysis run, never a side run. */
-export const defaultRun = (jobs: readonly Job[]): Job | undefined => jobs.find((j) => !isSideRun(j));
+export const defaultRun = (jobs: readonly Job[], kinds?: readonly string[]): Job | undefined => jobs.find((j) => !isSideRun(j) && (!kinds || kinds.includes(j.kind)));

@@ -4,6 +4,7 @@ import {
   remainingText,
   durationSeconds,
   emptyStream,
+  errorInWords,
   failureAdvice,
   fmtWhen,
   isActive,
@@ -195,6 +196,30 @@ describe("failure advice", () => {
     expect(failureAdvice({ status: "failed", error: "boom" })).toMatch(/last lines of the log/);
     expect(failureAdvice({ status: "cancelled", error: null })).toMatch(/You stopped/);
     expect(failureAdvice({ status: "interrupted", error: null })).toMatch(/closed while this ran/);
+  });
+
+  it("never sends a table or stack command back to Experiment: its settings are in its own dialog", () => {
+    for (const status of ["failed", "cancelled", "interrupted"] as const) {
+      for (const error of ["boom", "File not found: a.csv", null]) {
+        const advice = failureAdvice({ status, error, kind: "stats" });
+        expect(advice).not.toMatch(/Experiment/);
+      }
+    }
+    expect(failureAdvice({ status: "failed", error: "boom", kind: "stats" })).toMatch(/in its dialog/);
+    expect(failureAdvice({ status: "failed", error: "boom", kind: "quant3d" })).toMatch(/Experiment/);
+  });
+});
+
+describe("errorInWords", () => {
+  const params = [
+    { name: "analyses", label: "Tests", flag: "--analysis", choice_labels: { stratified: "Within each stratum, pooled (Stouffer)" } },
+    { name: "strata", label: "Compare within each", flag: "--stratum", choice_labels: null },
+    { name: "reference", label: "Compare against", flag: "--reference", choice_labels: null },
+  ];
+  it("names each setting a refusal gives as a command-line option by its label", () => {
+    expect(errorInWords("Error: --analysis stratified needs --stratum COLUMN (one or more)", params)).toBe("“Within each stratum, pooled (Stouffer)” needs “Compare within each” (one or more)");
+    expect(errorInWords("the table has 3 groups (A, B, C); name the --reference group to compare with each of the others", params)).toBe("the table has 3 groups (A, B, C); name the “Compare against” group to compare with each of the others");
+    expect(errorInWords("Error: --nope 3 is odd", params)).toBe("--nope 3 is odd");
   });
 });
 

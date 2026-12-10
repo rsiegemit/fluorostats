@@ -6,7 +6,7 @@ import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict, type F
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
 import { useOpenInExplore, WidePanel, type PanelContext } from "./ResultPanel";
-import { above, correctionPhrase, pairTest, qText } from "./words";
+import { above, correctionPhrase, runTest, qText } from "./words";
 import { COPY_SENTENCE, PANEL_CHART_H, TOOLS } from "./tools";
 import s from "./Board.module.css";
 
@@ -34,7 +34,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const onOpen = useOpenInExplore();
   const a = groups.find((g) => g.name === pair?.a);
   const b = groups.find((g) => g.name === pair?.b);
-  const t = pair ? pairTest(tests, pair.a, pair.b) : null;
+  const t = pair ? runTest(tests, pair.a, pair.b) : null;
   const bracket = t ? `${a && b && (above(a, b) || above(b, a)) ? "no overlap, " : ""}${qText(t.q)}` : null;
   const said = a && b ? verdict(metric, a, b, tests) : "Choose two conditions to compare.";
   const family = board.familyOf(metric.column);

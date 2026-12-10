@@ -162,6 +162,86 @@ export function objectCounts(t: Table): { tp: number | null; fp: number | null; 
   return { tp: num(t, r, "tp"), fp: num(t, r, "fp"), fn: num(t, r, "fn"), iou: num(t, r, "iou_threshold") };
 }
 
+/** A score's name in words ("F1 (objects found)"), or its column when it is not one of the scores. */
+const scoreLabel = (column: string) => SCORES.find((s) => s.column === column)?.label ?? column;
+/** A score's short name, for sentences: "F1", "Dice". */
+const scoreShort = (column: string) => scoreLabel(column).replace(/ \(.*\)$/, "");
+
+/** The answer of one image's scores, in words: what was found, then F1 and Dice at the overlap asked. */
+export function validationVerdict(t: Table): string {
+  const r = t.rows[0];
+  if (!r) return "";
+  const { tp, fp, fn, iou } = objectCounts(t);
+  const truth = tp !== null && fn !== null ? tp + fn : null;
+  return `Found ${tp ?? "—"} of ${truth ?? "—"} true objects, with ${fp ?? "—"} extra (F1 ${fmtValue(num(t, r, "f1"))}, Dice ${fmtValue(num(t, r, "dice"))} at an overlap of ${iou ?? "—"}).`;
+}
+
+/** Whether validation.csv scored a whole folder (a row per image, with its condition). */
+export const isBatch = (t: Table) => t.columns.includes("condition");
+
+/** The summary's name for every image together (`validate_batch.ALL_IMAGES`). */
+const ALL_IMAGES = "all";
+
+const interval = (low: number | null, high: number | null) => (low !== null && high !== null ? `${signed(low)} to ${signed(high)}` : null);
+
+/** A whole folder's answer: F1 and Dice over every image, each mean with its 95% interval (validation_summary.csv). */
+export function batchVerdict(summary: Table, iou: number | null): string {
+  const all = summary.rows.filter((r) => str(summary, r, "condition") === ALL_IMAGES);
+  const of = (m: string) => all.find((r) => str(summary, r, "measure") === m);
+  const f1 = of("f1");
+  if (!f1) return "";
+  const ci = (r: Scalar[]) => interval(num(summary, r, "ci_low"), num(summary, r, "ci_high"));
+  const dice = of("dice");
+  const tail = dice ? `; Dice ${fmtValue(num(summary, dice, "mean"))} (${ci(dice) ?? "—"})` : "";
+  return `F1 ${fmtValue(num(summary, f1, "mean"))} (95% CI ${ci(f1) ?? "—"}) over ${num(summary, f1, "n_images") ?? "—"} images at an overlap of ${iou ?? "—"}${tail}.`;
+}
+
+/** validation_summary.csv as dot-chart rows: each score's mean and interval, over every image and per condition. */
+export function summaryScoreRows(summary: Table): DotRow[] {
+  return summary.rows.map((r) => {
+    const condition = str(summary, r, "condition");
+    const [value, low, high] = [num(summary, r, "mean"), num(summary, r, "ci_low"), num(summary, r, "ci_high")];
+    const n = num(summary, r, "n_images");
+    return { key: `${str(summary, r, "measure")}-${condition}`, label: scoreLabel(str(summary, r, "measure")), sub: condition === ALL_IMAGES ? "All images" : condition, value, low, high, note: value === null ? "not measured" : `${fmtValue(value)}, n = ${n ?? "—"}` };
+  });
+}
+
+/** validation_ap.csv of a folder: each condition's mean average precision at each overlap, overlaps in order. */
+export function apByCondition(t: Table): DotRow[] {
+  const sums = new Map<string, { iou: number; condition: string; total: number; n: number }>();
+  for (const r of t.rows) {
+    const [iou, ap] = [num(t, r, "iou_threshold"), num(t, r, "ap")];
+    if (iou === null || ap === null) continue;
+    const condition = str(t, r, "condition");
+    const key = `${iou}|${condition}`;
+    const prev = sums.get(key) ?? { iou, condition, total: 0, n: 0 };
+    sums.set(key, { ...prev, total: prev.total + ap, n: prev.n + 1 });
+  }
+  return [...sums.values()]
+    .sort((a, b) => a.iou - b.iou)
+    .map((x) => ({ key: `ap-${x.iou}-${x.condition}`, label: `IoU ${x.iou.toFixed(2)}`, sub: x.condition, value: x.total / x.n, note: `${fmtValue(x.total / x.n)}, ${x.n} image${x.n === 1 ? "" : "s"}` }));
+}
+
+/** validation_paired.csv as dot-chart rows: each score's paired mean difference and its 95% interval. */
+export function pairedRows(t: Table): DotRow[] {
+  return t.rows.map((r) => {
+    const [value, low, high] = [num(t, r, "mean_difference"), num(t, r, "ci_low"), num(t, r, "ci_high")];
+    return { key: `paired-${str(t, r, "measure")}`, label: scoreLabel(str(t, r, "measure")), value, low, high, note: value === null ? "—" : `${signed(value)} (${interval(low, high) ?? "—"})` };
+  });
+}
+
+/** The comparison's answer for F1 (else its first score): a difference called clear only when its interval leaves out 0. */
+export function pairedVerdict(t: Table): string {
+  const r = t.rows.find((x) => str(t, x, "measure") === "f1") ?? t.rows[0];
+  if (!r) return "";
+  const name = scoreShort(str(t, r, "measure"));
+  const [d, low, high] = [num(t, r, "mean_difference"), num(t, r, "ci_low"), num(t, r, "ci_high")];
+  const facts = `Wilcoxon ${qText(num(t, r, "p_value"), "p")}, n = ${num(t, r, "n_images") ?? "—"} images`;
+  const clear = d !== null && low !== null && high !== null && (low > 0 || high < 0);
+  if (!clear) return `No clear difference in ${name} from the other segmentation (${signed(d)}, 95% CI ${interval(low, high) ?? "—"}; ${facts}).`;
+  return `${name} is ${d > 0 ? "higher" : "lower"} than the other segmentation's by ${fmtValue(Math.abs(d))} (95% CI ${interval(low, high)}; ${facts}).`;
+}
+
 /** validation_ap.csv: average precision at each overlap threshold. */
 export function apRows(t: Table): DotRow[] {
   return t.rows.map((r, i) => {

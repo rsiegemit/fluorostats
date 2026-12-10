@@ -129,8 +129,6 @@ export function tableContext(table: Table, groupColumn: string | null): TableCon
 export const groupColumnOf = (cmd: Command, values: SettingValues, columns: readonly string[]): string | null =>
   typeof values.group === "string" && values.group ? values.group : firstPresent(cmd.column_defaults.group ?? [], columns);
 
-const stem = (path: string) => basename(path).replace(/\.[^.]+$/, "");
-
 /** What a command's folder is called after its input's name: "statistics", "box", "3D". */
 const OUTPUT_SUFFIX: Record<Exclude<CommandId, "figure">, string> = {
   stats: "statistics",
@@ -143,13 +141,13 @@ const OUTPUT_SUFFIX: Record<Exclude<CommandId, "figure">, string> = {
 };
 
 /**
- * The folder a run writes (the server picks "<name> 2", … when it is taken): beside its
- * input, or for a table of a run (`runFolder`) beside that run, so that a side run never
- * changes the run's own files.
+ * The folder a run writes (the server picks "<name> 2", … when it is taken): for a table of
+ * a run (`runFolder`) beside that run, so that a side run never changes the run's own files;
+ * else none, so that FluoroStats keeps it with its own runs and never writes into a data folder.
  */
-export function defaultOutput(id: CommandId, input: string, variant: string | null, runFolder: string | null = null): string {
+export function defaultOutput(id: CommandId, variant: string | null, runFolder: string | null = null): string {
   const suffix = id === "figure" ? (variant ?? "figure") : OUTPUT_SUFFIX[id];
-  return runFolder ? `${dirname(runFolder)}/${basename(runFolder)} ${suffix}` : `${dirname(input)}/${stem(input)} ${suffix}`;
+  return runFolder ? `${dirname(runFolder)}/${basename(runFolder)} ${suffix}` : "";
 }
 
 /** The column settings a figure kind cannot draw without that name no column of the table, as what to do. */

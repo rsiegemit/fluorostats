@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useAnalyses, useCommandCatalog, usePalette, useTable } from "@/api/hooks";
-import type { ChannelInfo, Command, CommandId, Table, Variant } from "@/api/types";
-import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, settingProblems, valuesToSend, type SettingValues } from "@/components";
+import type { ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
+import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
 import { defaultOutput, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName } from "./commandModel";
+import { errorInWords } from "@/features/jobs/jobModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
@@ -92,18 +93,20 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const variant = cmd.variants.find((v) => v.id === variantId) ?? null;
   const { values, change, reset } = useCommandValues(cmd, table, variant, given, parent?.control ?? null);
   const parentPath = parent?.path ?? null;
-  const [output, setOutput] = useState(() => defaultOutput(cmd.id, input, variantId, parentPath));
+  const [output, setOutput] = useState(() => defaultOutput(cmd.id, variantId, parentPath));
   const palette = usePalette().data ?? [];
   const { submit, submitting, error } = useSubmitCommand(onClose);
   const shared = useJoinColumns(cmd, table, values, change);
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
   const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
   const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette };
-  const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values)];
+  const groups = context.table?.groups.length;
+  const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values, { groups })];
+  const isPath = (p: Param) => p.kind === "file" || p.kind === "table" || p.kind === "folder";
   const chooseVariant = (id: string) => {
     setVariantId(id);
     reset(cmd.variants.find((v) => v.id === id) ?? null);
-    setOutput(defaultOutput(cmd.id, input, id, parentPath));
+    setOutput(defaultOutput(cmd.id, id, parentPath));
   };
   const run = () =>
     void submit({
@@ -118,10 +121,10 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   return (
     <Dialog wide title={cmd.title} subtitle={`${cmd.summary} On ${tableName(input)}.`} onClose={onClose} footer={footer}>
       {variant && <VariantPicker variants={cmd.variants} value={variant.id} onChange={chooseVariant} />}
-      {params
-        .filter((p) => p.kind === "file" || p.kind === "table")
+      {shownParams(params, values)
+        .filter((p) => isPath(p) && !p.fixed)
         .map((p) => (
-          <FileSetting key={p.name} param={p} value={values[p.name]} onChange={(v) => change(p.name, v)} start={dirname(input)} />
+          <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={dirname(input)} />
         ))}
       {leavesExtraOut(values) && <p className={s.note}>Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.</p>}
       {rejectedOut(values).map((line) => (
@@ -129,15 +132,15 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
           {line}
         </p>
       ))}
-      <SettingsForm params={params.filter((p) => p.kind !== "file" && p.kind !== "table")} values={values} onChange={change} channels={channels} context={context} />
+      <SettingsForm params={params.filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
       <div className={s.output}>
-        <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used." htmlFor="command-output" inline={false}>
-          <TextInput id="command-output" value={output} onChange={setOutput} />
+        <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, FluoroStats keeps the files with its other runs, never in a data folder." htmlFor="command-output" inline={false}>
+          <TextInput id="command-output" value={output} onChange={setOutput} placeholder="With FluoroStats's runs" />
         </Field>
       </div>
       {error && (
         <Notice tone="error" title="The run did not start">
-          {error}
+          {errorInWords(error, cmd.params)}
         </Notice>
       )}
     </Dialog>

@@ -9,11 +9,11 @@ import { parseContrasts, type Contrast } from "./summaryModel";
 const col = (t: Table, name: string) => t.columns.indexOf(name);
 const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
 
-/** stratified.csv's tests, each named by its stratum ("day=1"), which comes before the metric column. */
+/** stratified.csv's tests, each with its stratum in words ("day 14"), from the columns before the metric column. */
 export function stratifiedContrasts(t: Table): Contrast[] {
   const strata = t.columns.slice(0, Math.max(0, col(t, "metric")));
   const tests = parseContrasts(t);
-  return tests.map((c, i) => ({ ...c, window: strata.map((k) => `${k}=${text(t.rows[i]![col(t, k)])}`).join(", ") }));
+  return tests.map((c, i) => ({ ...c, window: "", stratum: strata.map((k) => `${k} ${text(t.rows[i]![col(t, k)])}`).join(", ") }));
 }
 
 export interface PowerSeries {

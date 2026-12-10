@@ -64,15 +64,15 @@ describe("command forms", () => {
   });
 
   it("names a run's folder beside its input and its label by what it did", () => {
-    expect(defaultOutput("stats", "/d/run/per_file.csv", null)).toBe("/d/run/per_file statistics");
-    expect(defaultOutput("figure", "/d/run/per_file.csv", "box")).toBe("/d/run/per_file box");
-    expect(defaultOutput("render", "/d/A/s1.tif", null)).toBe("/d/A/s1 3D");
+    expect(defaultOutput("stats", null)).toBe("");
+    expect(defaultOutput("figure", "box")).toBe("");
+    expect(defaultOutput("render", null)).toBe("");
     expect(jobLabel(figure, "/d/t.csv", figure.variants[0]!)).toBe("Make a figure (Box plot): t.csv");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv")).toBe("Compare groups: t.csv");
     expect(isCommandId("power") && !isCommandId("quant3d")).toBe(true);
     expect(isCommandId("agreement") && isCommandId("validate")).toBe(true);
-    expect(defaultOutput("agreement", "/d/counts.csv", null)).toBe("/d/counts agreement");
-    expect(defaultOutput("validate", "/d/A/pred.tif", null)).toBe("/d/A/pred scores");
+    expect(defaultOutput("agreement", null)).toBe("");
+    expect(defaultOutput("validate", null)).toBe("");
   });
 
   it("starts a trend's order at the table's groups, in the order they first appear", () => {
@@ -127,8 +127,8 @@ describe("command forms", () => {
   });
 
   it("writes a side run of a run beside that run, never inside it", () => {
-    expect(defaultOutput("stats", "/d/runs/Dextran 2026-12-09/domains_per_stack.csv", null, "/d/runs/Dextran 2026-12-09")).toBe("/d/runs/Dextran 2026-12-09 statistics");
-    expect(defaultOutput("figure", "/d/runs/R/per_file.csv", "box", "/d/runs/R")).toBe("/d/runs/R box");
+    expect(defaultOutput("stats", null, "/d/runs/Dextran 2026-12-09")).toBe("/d/runs/Dextran 2026-12-09 statistics");
+    expect(defaultOutput("figure", "box", "/d/runs/R")).toBe("/d/runs/R box");
   });
 
   it("names a side run by the table in words", () => {

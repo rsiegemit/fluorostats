@@ -60,9 +60,27 @@ export function settingProblem(p: Param, value: unknown): string | null {
   return `${p.label}: ${rule.fix}`;
 }
 
-/** The problems of the settings shown. */
-export const settingProblems = (params: readonly Param[], values: SettingValues): string[] =>
-  shownParams(params, values).flatMap((p) => settingProblem(p, values[p.name]) ?? []);
+/** What the form knows about its input that a setting's need depends on: the input table's number of groups. */
+export interface ProblemContext {
+  groups?: number;
+}
+
+/** Why a setting the command cannot run without is missing, or null: a required one unset, or a reference group a table of many groups needs. */
+export function missingProblem(p: Param, value: unknown, context: ProblemContext = {}): string | null {
+  if (!unset(value)) return null;
+  if (p.required) return `Choose “${p.label}” before running.`;
+  const above = p.needed_above_groups;
+  if (typeof above === "number" && context.groups !== undefined && context.groups > above) {
+    return `Choose “${p.label}”: with ${context.groups} groups, name the one each other group is compared with.`;
+  }
+  return null;
+}
+
+/** The problems of the settings shown: missing required ones first, then refused values. */
+export const settingProblems = (params: readonly Param[], values: SettingValues, context: ProblemContext = {}): string[] => {
+  const shown = shownParams(params, values);
+  return [...shown.flatMap((p) => missingProblem(p, values[p.name], context) ?? []), ...shown.flatMap((p) => settingProblem(p, values[p.name]) ?? [])];
+};
 
 /** What a table offers the column settings: its columns, the numeric ones, and the values of its group column. */
 export interface TableContext {
