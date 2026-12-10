@@ -32,8 +32,8 @@ function analyseItems({ file, table, target, charting, onChart }: AnalyseMenuPro
   const preset = isResultsTable(file.name, table) ? resultFigure(table) : null;
   const ofResults: Chosen | null = preset ? { command: "figure", input: file.path, variant: preset.variant, given: preset.values } : null;
   const commands: ActionItem[] = TABLE_COMMANDS.flatMap((c) => {
-    const chosen = c.id === "figure" && ofResults ? ofResults : target ? { command: c.id, input: target } : null;
-    return chosen ? [{ key: c.id, label: c.text, onSelect: () => choose(chosen) }] : [];
+    const chosen = c.id === "figure" && ofResults ? ofResults : target ? { command: c.id, input: target, given: c.given } : null;
+    return chosen ? [{ key: c.key, label: c.text, onSelect: () => choose(chosen) }] : [];
   });
   return [...commands, { key: "chart", label: "Chart this table", checked: charting, group: commands.length > 0, onSelect: () => onChart(!charting) }];
 }

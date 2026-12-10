@@ -181,7 +181,7 @@ STATS_TEXT = {
     ),
     "order": Text(
         "Groups, in order",
-        "The order the trend runs in, top to bottom, e.g. from no additive to the most. "
+        "The order the trend runs in, top to bottom, e.g. from the lowest dose or earliest time to the highest. "
         "Check it: move a group with its arrows, untick it to leave it out of the trend.",
         kind="order",
         needs="analyses=trend",

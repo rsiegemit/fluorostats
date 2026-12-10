@@ -24,6 +24,7 @@ from . import ground_truth, validate, validate_batch
 from . import io as iq_io
 from .cli_figures import figure_paths, finish_run, use_style, write_figure
 from .cli_stats import output_option, table_argument, where_option
+from .table_io import read_table
 from .validate_batch import TRUTH_PATH
 
 AGREEMENT_TABLES = ("agreement.csv", "agreement_points.csv")
@@ -175,7 +176,7 @@ def join_cmd(table, other, output_dir, keys, overwrite):
     owned = [output_dir / JOINED_TABLE, output_dir / "run_config.json"]
     try:
         joined = table_join.join_tables(
-            pd.read_csv(table), pd.read_csv(other), list(keys), other.stem
+            read_table(table), read_table(other), list(keys), other.stem
         )
         previous = _claim(output_dir, "join", owned, [table, other], overwrite)
     except ValueError as e:

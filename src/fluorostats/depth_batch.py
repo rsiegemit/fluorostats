@@ -81,6 +81,13 @@ Relative paths (stack ``path``, ``background``, ``output_dir``, whose default is
 working directory (`manifest.resolve_path`); a relative path found only relative to
 the working directory is refused, naming both places. ``--output`` / ``output_override``
 is not a manifest value and stays relative to the working directory.
+
+A stack that cannot be read or analysed (a damaged file, a profile with no
+signal at its surface) is skipped, not the run: the others are analysed and
+written as usual, ``failures.csv`` (``file``, ``condition``, ``stack``,
+``error``) names each skipped stack and why, and the run then ends with an error
+naming them (exit status 1, as quant3d's). A run where every stack fails, or
+where none does, is unchanged: the first error, or no ``failures.csv``.
 """
 
 from __future__ import annotations
@@ -96,7 +103,7 @@ import numpy as np
 from matplotlib.colors import is_color_like
 
 from . import depth, depth_blanks, depth_figures, parallel, stats, surface
-from .io import load_volume
+from .io import READ_ERRORS, load_volume
 from .manifest import check_depth, require_groups, resolve_paths, retention_depths
 from . import pubfig, report
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
@@ -131,6 +138,8 @@ OUTPUT_FILES = {
     "per_sample": "auc_per_stack.csv",
     "profiles": "group_depth_summary.csv",
     "comparisons": "contrasts.csv",
+    # written only when a stack was skipped (module docstring)
+    "failures": "failures.csv",
 }
 
 # The value of every optional manifest field a manifest leaves out (``output_dir``,
@@ -361,9 +370,13 @@ def run(
         )
     }
     windows = cfg["windows"]
-    rows, colors, per_group_primary, n_workers = _analyse_groups(m["groups"], cfg, workers)
+    rows, colors, per_group_primary, n_workers, failures = _analyse_groups(
+        m["groups"], cfg, workers
+    )
     aggregates = {g: aggregate_group(ps) for g, ps in per_group_primary.items()}
     report.mark_output_dir(out_dir, "depth")  # only now: a failed run leaves no new folder
+    if failures:
+        _write_failures(out_dir / OUTPUT_FILES["failures"], failures)
 
     write_profiles_csv(out_dir / OUTPUT_FILES["stack_profiles"], rows)
     write_auc_csv(out_dir / OUTPUT_FILES["per_sample"], rows, windows, cfg["retention_depths_um"])
@@ -388,7 +401,33 @@ def run(
     for line in report.stale_notices(previous):
         print(line)
     print(f"\nOutputs written to {out_dir}/")
+    if failures:
+        total = len(failures) + len(rows)
+        listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
+        raise ValueError(
+            f"{len(failures)} of {total} file(s) could not be measured "
+            f"({OUTPUT_FILES['failures']}):{listed}"
+        )
     return out_dir
+
+
+def _write_failures(path: Path, failures: list[dict]) -> None:
+    """``failures.csv``: each skipped stack's file, condition, label and why."""
+    import csv
+
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["file", "condition", "stack", "error"])
+        w.writeheader()
+        w.writerows(failures)
+
+
+def analyse_or_failure(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> dict:
+    """`analyse_stack`, or ``{"error": why, "exception": e}`` for a stack that cannot
+    be read or analysed, so one bad stack never stops the others (module docstring)."""
+    try:
+        return analyse_stack(path, blank, cfg)
+    except READ_ERRORS as e:
+        return {"error": str(e).removeprefix(f"{Path(path).name}: "), "exception": e}
 
 
 def _files_read(groups: list[dict], out_dir: Path) -> dict:
@@ -433,16 +472,26 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
         report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
 
     args = [(Path(st["path"]), blank, cfg) for _, st, blank in jobs]
-    results = parallel.map_stacks(analyse_stack, args, n_workers, announce)
+    results = parallel.map_stacks(analyse_or_failure, args, n_workers, announce)
+    failed = [(grp, st, res) for (grp, st, _), res in zip(jobs, results) if "error" in res]
+    if failed and len(failed) == len(jobs):
+        # nothing to write: the run fails as it always has, on the first stack's own error
+        raise failed[0][2]["exception"]
     rows: list[dict] = []
     per_group_primary: dict[str, list[dict]] = {g["name"]: [] for g in groups}
     for (grp, st, _), res in zip(jobs, results):
+        if "error" in res:
+            continue
         role = st.get("role", "primary")
         rows.append({"group": grp["name"], "stack": st["label"], "role": role, "result": res})
         if role == "primary":
             per_group_primary[grp["name"]].append(res)
     depth_blanks.warn_sizes(rows, groups)
-    return rows, colors, per_group_primary, n_workers
+    failures = [
+        {"file": Path(st["path"]).name, "condition": grp["name"], "stack": st["label"], "error": res["error"]}
+        for grp, st, res in failed
+    ]  # fmt: skip
+    return rows, colors, per_group_primary, n_workers, failures
 
 
 def load_blanks(groups: list[dict], cfg: dict) -> list[depth.DepthProfile | None]:

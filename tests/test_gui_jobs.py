@@ -492,9 +492,16 @@ def test_run_listing_is_bounded_and_survives_a_bad_record(env, monkeypatch):
 def test_bad_input_is_a_client_error_not_a_crash(env):
     c, run, root = env["client"], env["paths"]["run"], env["root"]
     assert c.get("/api/run/table", params={"path": f"{run}/missing.csv"}).status_code == 404
+    # a spreadsheet's Windows encoding is read, not refused (`table_io`)
     (root / "latin1.csv").write_bytes("name\ncaf\xe9\n".encode("latin-1"))
     r = c.get("/api/run/table", params={"path": str(root / "latin1.csv")})
-    assert r.status_code == 422 and "latin1.csv" in r.json()["detail"]
+    assert r.status_code == 200 and r.json()["rows"] == [["café"]]
+    locked = root / "locked.csv"
+    locked.write_text("a\n1\n")
+    locked.chmod(0)
+    r = c.get("/api/run/table", params={"path": str(locked)})
+    locked.chmod(0o644)
+    assert r.status_code == 422 and "locked.csv" in r.json()["detail"]
     job = c.app.state.jobs
     j = job.submit("quant3d", {"input_dir": str(root)}, None, "x")
     job.wait(j.id, timeout=120)
@@ -787,3 +794,65 @@ def test_job_events_say_they_are_alive_while_a_job_is_silent(tmp_path, sleeper, 
     threading.Timer(0.8, app.state.jobs.cancel, args=(job.id,)).start()
     text = client.get(f"/api/jobs/{job.id}/events", params={"interval": 0.1}).text
     assert ": still here\n\n" in text and '"cancelled"' in text
+
+
+def test_a_run_runs_again_without_the_stacks_it_could_not_measure(tmp_path, sleeper):
+    """Leave out and run again: the same analysis and settings without the skipped
+    stacks (by condition and file, as failures.csv names them), beside the first run,
+    the stacks left out recorded as such; a manifest's, an experiment's grouped folder
+    run's and a plain folder run's alike."""
+    from pathlib import Path
+
+    root = tmp_path / "data"
+    root.mkdir()
+    p = make_tree(root)
+    settings = GuiSettings.create([root], tmp_path / "work")
+    app = create_app(settings)
+    jobs = app.state.jobs = JobManager(settings.workdir, max_jobs=1, python=sleeper)
+    c = TestClient(app, base_url="http://localhost")
+    c.headers[TOKEN_HEADER] = settings.token
+    manifest = {"manifest": domains_manifest(p), "params": {}}
+    first = jobs.submit("domains", manifest, root / "results", "Exp")
+    r = c.post(f"/api/jobs/{first.id}/rerun", json={"skip": [{"condition": "B", "file": "b1.tif"}]})
+    assert r.status_code == 201, r.text
+    again = r.json()
+    spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
+    assert [g["name"] for g in spec["manifest"]["groups"]] == ["A"]
+    assert again["left_out"] == [p["b1"]] and again["label"] == "Exp"
+    assert again["output_dir"] == str(root / "results 2")  # beside the first run
+
+    grouped = {"input_dir": str(root), "params": {}, "groups": [
+        {"name": "A", "stacks": [{"path": p["a1"]}]},
+        {"name": "B", "stacks": [{"path": p["b1"]}, {"path": p["b2"]}]},
+    ]}  # fmt: skip
+    g = jobs.submit("quant3d", grouped, None, "Grouped")
+    skip = {"skip": [{"condition": "B", "file": "b2.tif"}]}
+    again = c.post(f"/api/jobs/{g.id}/rerun", json=skip).json()
+    spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
+    assert [len(x["stacks"]) for x in spec["groups"]] == [1, 1]
+    assert Path(again["output_dir"]).parent == jobs.dir(again["id"])  # its own new folder
+
+    plain = {"input_dir": str(root), "params": {"leave_out": [p["blank"]]}}
+    folder = jobs.submit("quant3d", plain, None, "Folder")
+    skip = {"skip": [{"condition": "B", "file": "b1.tif"}]}
+    again = c.post(f"/api/jobs/{folder.id}/rerun", json=skip).json()
+    spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
+    assert spec["params"]["leave_out"] == [p["blank"], str(Path(p["b1"]).resolve())]
+
+    def refused(job_id, skip):
+        r = c.post(f"/api/jobs/{job_id}/rerun", json={"skip": skip})
+        assert r.status_code == 422
+        return r.json()["detail"]
+
+    assert "not one of the run's stacks" in refused(first.id, [{"condition": "A", "file": "x.tif"}])
+    both = [{"condition": "A", "file": "a1.tif"}, {"condition": "B", "file": "b1.tif"}]
+    assert "no stack to run" in refused(first.id, both)
+    every = [
+        {"condition": n, "file": f} for n, f in (("A", "a1.tif"), ("B", "b1.tif"), ("B", "b2.tif"))
+    ]
+    assert "no stack to run" in refused(folder.id, every)
+    (jobs.dir(first.id) / "spec.json").unlink()
+    assert "settings were not kept" in refused(first.id, [{"condition": "B", "file": "b1.tif"}])
+    assert c.post("/api/jobs/nope/rerun", json={"skip": []}).status_code == 404
+    for j in jobs.list():
+        jobs.cancel(j.id)

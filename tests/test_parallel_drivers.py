@@ -64,13 +64,19 @@ def test_depth_workers_write_identical_tables_and_pass_on_warnings(tmp_path, cap
     assert (_workers_recorded(one), _workers_recorded(two)) == (1, 2)
 
 
-def test_depth_workers_raise_the_error_one_process_raises(tmp_path):
+def test_depth_workers_skip_the_stacks_one_process_skips(tmp_path):
+    """Stacks that cannot be analysed are skipped alike in one process or several: the
+    same tables for the rest, the same failures.csv, the same error naming them."""
     mpath = _depth_manifest(tmp_path, short_stack=True)
     for workers in (1, 2):
         out = tmp_path / f"out{workers}"
-        with pytest.raises(ValueError, match="slow_0.tif: has 1 z-slice"):
+        with pytest.raises(ValueError, match="2 of 4 file\\(s\\) could not be measured") as e:
             depth_batch.run(mpath, str(out), workers=workers)
-        assert not out.exists()  # a failed run leaves no folder
+        assert "\n  slow/slow_0.tif: has 1 z-slice" in str(e.value)
+    _same_csvs(tmp_path / "out1", tmp_path / "out2")
+    assert (tmp_path / "out1" / "failures.csv").read_text() == (
+        tmp_path / "out2" / "failures.csv"
+    ).read_text()
 
 
 def _viability_manifest(tmp_path):

@@ -160,11 +160,11 @@ def test_olympus_axis_letters_in_the_file_prefix_are_not_axes(monkeypatch, tmp_p
 
 def test_olympus_planes_that_disagree_with_the_mainfile_raise(monkeypatch, tmp_path):
     files = _plane_files(C=2, Z=3)
-    with pytest.raises(ValueError, match="Z: 3 planes, mainfile 4"):
+    with pytest.raises(ValueError, match="image files saved with it hold 3 of its 4 Z planes"):
         _load_olympus(monkeypatch, tmp_path, _axis_sections(C=2, Z=4), files)
-    with pytest.raises(ValueError, match="T: 0 planes, mainfile 2"):
+    with pytest.raises(ValueError, match="0 of its 2 T planes, so it is incomplete"):
         _load_olympus(monkeypatch, tmp_path, _axis_sections(C=2, Z=3, T=2), files)
-    with pytest.raises(ValueError, match="5 plane files"):  # one plane file missing
+    with pytest.raises(ValueError, match="5 image files"):  # one plane file missing
         _load_olympus(monkeypatch, tmp_path, _axis_sections(C=2, Z=3), files[:2] + files[3:])
 
 
