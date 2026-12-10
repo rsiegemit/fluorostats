@@ -200,6 +200,25 @@ def test_preview_store_keeps_the_newest():
         store.get(first)
 
 
+def test_preview_store_is_bounded_by_bytes_too():
+    """Full-resolution masks are hundreds of MB each: the store holds as many previews as
+    fit in its byte budget, and always the newest."""
+    from fluorostats.gui.preview import PreviewStore, Result
+
+    def result(n):
+        return Result(np.zeros((1, 1, n), bool), (1.0, 1.0, 1.0), 1)
+
+    store = PreviewStore(size=8, max_bytes=100)
+    a, b = store.put(result(60)), store.put(result(30))
+    assert store.get(a) and store.get(b)
+    c = store.put(result(50))  # 140 bytes: the oldest goes
+    with pytest.raises(Exception, match="expired"):
+        store.get(a)
+    assert store.get(b) and store.get(c)
+    big = store.put(result(500))  # larger than the budget alone: kept, the rest go
+    assert store.get(big) is not None and len(store._items) == 1
+
+
 def test_clean_makes_json_safe():
     data = {
         "a": np.float32("nan"),
