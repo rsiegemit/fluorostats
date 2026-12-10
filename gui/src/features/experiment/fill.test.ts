@@ -194,3 +194,64 @@ describe("fillSummary", () => {
     expect(fillSummary(conditionsFromFolders(listing("/data/none", ["notes"], "other"), []))).toBe("No stacks here or in its sub-folders");
   });
 });
+
+describe("folder names with spaces around them", () => {
+  it("are trimmed as condition names, the folders' paths kept as they are, and a clash it would make is said", () => {
+    const R = "/data/names";
+    const root: Listing = { path: R, parent: "/data", entries: ["   leading", "trailing ", "Gel", "Gel "].map((n) => e(R, n, "folder")) };
+    const subs = ["   leading", "trailing ", "Gel", "Gel "].map((n) => listing(`${R}/${n}`, ["s1.tif"]));
+    const { draft, notes } = conditionsFromFolders(root, subs);
+    expect(draft.conditions.map((c) => c.name)).toEqual(["Gel", "Gel", "leading", "trailing"]);
+    expect(draft.conditions[2]!.stacks[0]!.path).toBe(`${R}/   leading/s1.tif`);
+    expect(notes).toContain("The folders “Gel” and “Gel ” both read “Gel” without the spaces around them: rename one condition.");
+  });
+});
+
+describe("nested folders", () => {
+  // Control/{blank, day 1/{s1,s2}, day 7/{s1,s2}}, Treated likewise: the stacks are two levels down
+  const N = "/data/nested";
+  const nestedRoot: Listing = { path: N, parent: "/data", entries: [e(N, "Control", "folder"), e(N, "Treated", "folder")] };
+  const level = (cond: string): Listing => ({ path: `${N}/${cond}`, parent: N, entries: [e(`${N}/${cond}`, "blank.tif"), e(`${N}/${cond}`, "day 1", "folder"), e(`${N}/${cond}`, "day 7", "folder")] });
+  const leaves = ["Control", "Treated"].flatMap((c) => ["day 1", "day 7"].map((d) => listing(`${N}/${c}/${d}`, ["s1.tif", "s2.tif"])));
+  const tree = [level("Control"), level("Treated"), ...leaves];
+
+  it("makes each deepest folder a condition named by its path (Control › day 1), its parent's blank shared", () => {
+    const filled = conditionsFromFolders(nestedRoot, tree);
+    const { draft, notes, nested } = filled;
+    expect(draft.conditions.map((c) => c.name)).toEqual(["Control › day 1", "Control › day 7", "Treated › day 1", "Treated › day 7"]);
+    expect(draft.conditions[0]!.blanks).toEqual([`${N}/Control/blank.tif`]);
+    expect(draft.conditions[2]!.blanks).toEqual([`${N}/Treated/blank.tif`]);
+    expect(names(draft.conditions[1]!.stacks)).toEqual(["s1.tif", "s2.tif"]);
+    expect(nested).toBe("split");
+    expect(notes).toContain("Control and Treated hold their stacks in sub-folders, so each sub-folder is a condition.");
+    expect(fillSummary(filled)).toBe("4 conditions, 8 stacks");
+  });
+
+  it("or, when chosen, groups everything under each first folder into one condition, its stacks labelled by sub-folder", () => {
+    const { draft, nested, notes } = conditionsFromFolders(nestedRoot, tree, "group");
+    expect(nested).toBe("group");
+    expect(draft.conditions.map((c) => c.name)).toEqual(["Control", "Treated"]);
+    expect(draft.control).toBe(draft.conditions[0]!.id);
+    const control = draft.conditions[0]!;
+    expect(control.blanks).toEqual([`${N}/Control/blank.tif`]);
+    expect(control.stacks.map((s) => s.label)).toEqual(["day 1 s1", "day 1 s2", "day 7 s1", "day 7 s2"]);
+    expect(notes).toContain("Control and Treated hold their stacks in sub-folders: each condition takes the stacks of all its sub-folders.");
+  });
+
+  it("reads a two-level layout whose second level repeats the same names (batch A › Control, batch B › Control)", () => {
+    const D = "/data/dup";
+    const dupRoot: Listing = { path: D, parent: "/data", entries: [e(D, "batch A", "folder"), e(D, "batch B", "folder")] };
+    const batches = ["batch A", "batch B"].map((b): Listing => ({ path: `${D}/${b}`, parent: D, entries: [e(`${D}/${b}`, "Control", "folder"), e(`${D}/${b}`, "Treated", "folder")] }));
+    const cells = ["batch A", "batch B"].flatMap((b) => ["Control", "Treated"].map((c) => listing(`${D}/${b}/${c}`, ["blank.tif", "sample 1.tif", "sample 2.tif"])));
+    const filled = conditionsFromFolders(dupRoot, [...batches, ...cells]);
+    expect(filled.draft.conditions.map((c) => c.name)).toEqual(["batch A › Control", "batch A › Treated", "batch B › Control", "batch B › Treated"]);
+    expect(filled.draft.conditions.every((c) => c.stacks.length === 2 && c.blanks.length === 1)).toBe(true);
+    expect(fillSummary(filled)).toBe("4 conditions, 8 stacks");
+  });
+
+  it("never says there are no stacks when it did not read every level: it says how deep it read", () => {
+    const deep: Listing = { path: "/data/deep", parent: "/data", entries: [e("/data/deep", "a", "folder")] };
+    const a: Listing = { path: "/data/deep/a", parent: "/data/deep", entries: [e("/data/deep/a", "b", "folder")] };
+    expect(fillSummary(conditionsFromFolders(deep, [a], "split", true))).toBe("No stacks in its first 3 levels of sub-folders");
+  });
+});
