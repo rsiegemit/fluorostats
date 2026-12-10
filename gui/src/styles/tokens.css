@@ -134,6 +134,9 @@
   --lut-yellow: #ffd43f;
   --lut-red: #ff5a4f;
   --lut-blue: #4f7dff;
+  --lut-orange: #ff9a3c;
+  /* far red: a lavender, never the magenta of --found */
+  --lut-violet: #b49cff;
   --lut-gray: #ffffff;
 
   /* Type: the platform's own UI face (SF Pro on macOS, Segoe UI Variable on Windows).

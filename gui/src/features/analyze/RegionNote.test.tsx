@@ -19,7 +19,7 @@ const STACK = "/data/Tubes/tube 1.tif";
 const META: StackMeta = { path: STACK, name: "tube 1.tif", shape: [2, 106, 2748, 3664], dtype: "uint16", voxel_size_um: [2.5, 0.4, 0.4], voxel_size_source: "file", channels: [{ index: 0, name: "DAPI", display_min: 0, display_max: 1 }], warnings: [] };
 const LISTING: Listing = { path: "/data/Tubes", parent: "/data", entries: [] };
 const OUT: PreviewOut = { id: "p1", seconds: 30, scale: 1, summary: { volume_fraction: 0.2 }, table: [], warnings: [] };
-const TOO_BIG: PreviewEstimate = { peak_bytes: 34 * GB, limit_bytes: 24 * GB, seconds: 128, fits: false, downsample_xy: 2, region: [400, 2348, 532, 3132], region_seconds: 60 };
+const TOO_BIG: PreviewEstimate = { peak_bytes: 34 * GB, analysis_bytes: 34 * GB, limit_bytes: 24 * GB, seconds: 128, fits: false, downsample_xy: 2, region: [400, 2348, 532, 3132], region_seconds: 60 };
 
 function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -71,7 +71,7 @@ describe("a stack too large to preview whole", () => {
     renderPanel();
     expect(await screen.findByText("Checking the size of the stack")).toBeInTheDocument();
     expect(api.preview).not.toHaveBeenCalled();
-    answer({ ...TOO_BIG, peak_bytes: 2 * GB, fits: true, region: null, region_seconds: null, downsample_xy: 1 });
+    answer({ ...TOO_BIG, peak_bytes: 2 * GB, analysis_bytes: 2 * GB, fits: true, region: null, region_seconds: null, downsample_xy: 1 });
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(1), { timeout: 2000 });
     expect(api.preview.mock.calls[0]![1]).not.toHaveProperty("region");
     expect(screen.queryByText(/Previewing the central/)).toBeNull();

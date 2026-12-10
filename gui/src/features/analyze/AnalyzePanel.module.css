@@ -146,7 +146,6 @@
   font-weight: var(--weight-regular);
 }
 .liveUnit {
-  margin-left: var(--space-1);
   color: var(--ink-2);
   font-family: var(--font);
   font-size: var(--text-md);

@@ -63,6 +63,7 @@ beforeEach(() => {
   api.preview.mockResolvedValue(OUT);
   useApp.setState({ stackPath: null, overlay: null, pendingRun: null, index: { z: 0, y: 0, x: 0 } });
   useAnalyze.setState({ analysis: null, values: {}, blanks: {} });
+  window.localStorage.clear(); // the analysis chosen last is remembered
 });
 afterEach(() => vi.clearAllMocks());
 

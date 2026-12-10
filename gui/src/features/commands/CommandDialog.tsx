@@ -6,7 +6,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needs
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { censoredNote, commandHeading, defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { censoredNote, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
@@ -22,7 +22,7 @@ export interface ParentRun {
   order?: readonly string[];
   /** The colour the user chose for the control, when not the default grey (`controlColor`). */
   recolour?: string | null;
-  /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of gel volume"). */
+  /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of material volume"). */
   tool?: AnalysisId | null;
 }
 
@@ -167,7 +167,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} runLabel={embed?.run} />;
   const body = (
     <>
-      {variant && !embed && <VariantPicker variants={cmd.variants} value={variant.id} onChange={chooseVariant} />}
+      {variant && !embed && <VariantPicker variants={drawableVariants(cmd, columns, variant.id)} value={variant.id} onChange={chooseVariant} />}
       {shownParams(params, values)
         .filter((p) => isPath(p) && !p.fixed)
         .map((p) => (

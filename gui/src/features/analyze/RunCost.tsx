@@ -2,7 +2,7 @@ import type { PreviewEstimate } from "@/api/types";
 import { Tooltip } from "@/components";
 import { estimateText } from "@/features/experiment/runEstimate";
 import { useTreeStacks } from "@/features/jobs/useTreeStacks";
-import { isBlankName } from "@/features/library/libraryModel";
+import { looksLikeBlank } from "@/features/library/libraryModel";
 import { fmtBytes } from "@/lib/format";
 import { memoryText } from "./budgetText";
 import s from "./AnalyzePanel.module.css";
@@ -12,7 +12,7 @@ import s from "./AnalyzePanel.module.css";
     needs about 615.5 MB of memory"). The time shows once a run of this analysis has finished on this
     computer; the memory for analyses that can pool pixels (`estimate`, of the open stack). */
 export function RunCost({ kind, estimate }: { kind: string; estimate?: PreviewEstimate | null }) {
-  const stacks = useTreeStacks().paths.filter((p) => !isBlankName(p)).length;
+  const stacks = useTreeStacks().paths.filter((p) => !looksLikeBlank(p)).length;
   const time = estimateText(kind, stacks);
   const count = stacks < 1 ? null : `${stacks} ${stacks === 1 ? "stack" : "stacks"}`;
   const dataset = count && `${count} in this dataset${time ? `, ${time} here` : ""}`;
@@ -20,7 +20,9 @@ export function RunCost({ kind, estimate }: { kind: string; estimate?: PreviewEs
   if (!dataset && !memory) return null;
   const full = [dataset, memory].filter(Boolean).join("; ");
   // the memory alone when known (the line is narrow beside the button), else the count and the time
-  const short = estimate ? `${fmtBytes(estimate.peak_bytes)} per stack${estimate.fits || estimate.limit_bytes === null ? "" : ", too much here"}` : [count, time].filter(Boolean).join(" · ");
+  // the same bytes the sentence names: the analysis's own when it fits, the peak when it does not
+  const fits = !estimate || estimate.fits || estimate.limit_bytes === null;
+  const short = estimate ? `${fmtBytes(fits ? estimate.analysis_bytes : estimate.peak_bytes)} per stack${fits ? "" : ", too much here"}` : [count, time].filter(Boolean).join(" · ");
   return (
     <Tooltip content={`${full.charAt(0).toUpperCase()}${full.slice(1)}.`} className={s.costTip}>
       <p className={s.cost} tabIndex={0}>

@@ -6,7 +6,7 @@ import { CommandDialog } from "@/features/commands/CommandDialog";
 import type { Axis, StackMeta } from "@/api/types";
 import { ActionMenu, IconButton, Popover, Segmented, Switch, Tooltip, type ActionItem } from "@/components";
 import { useApp, type ViewMode } from "@/app/store";
-import { isBlankName } from "@/features/library/libraryModel";
+import { looksLikeBlank } from "@/features/library/libraryModel";
 import { folderStacks, positionText, stepStack } from "@/features/library/stackModel";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
@@ -41,8 +41,8 @@ function usePlace(path: string): { place: string; neighbour: string | null } {
   const paths = stacks.map((e) => e.path);
   const neighbour = at < 0 ? null : (stepStack(paths, path, 1) ?? stepStack(paths, path, -1));
   // counted as the dataset counts them: among the samples, the blank (no-dye) stacks apart
-  const samples = paths.filter((p) => !isBlankName(p));
-  const counter = at < 0 ? "" : isBlankName(path) ? "blank" : positionText(samples.indexOf(path), samples.length);
+  const samples = paths.filter((p) => !looksLikeBlank(p));
+  const counter = at < 0 ? "" : looksLikeBlank(path) ? "blank" : positionText(samples.indexOf(path), samples.length);
   return { place: counter ? `${basename(folder)} · ${counter}` : basename(folder), neighbour };
 }
 

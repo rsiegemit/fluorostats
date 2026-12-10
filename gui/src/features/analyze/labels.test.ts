@@ -27,7 +27,7 @@ describe("domainStats", () => {
     expect(rows.map((r) => r.label)).toEqual([
       "Structures found",
       "Structures ≥ 50 µm",
-      "Share of gel volume",
+      "Share of material volume",
       "Typical diameter",
       "Roundness",
       "Brightness inside vs outside",
@@ -214,7 +214,7 @@ describe("liveReadout", () => {
     const rows = liveReadout("domains", found(domainsSummary));
     expect(rows.map((r) => [r.label, r.value, r.unit])).toEqual([
       ["Structures found", "3", undefined],
-      ["Share of gel volume", "3.1", "%"],
+      ["Share of material volume", "3.1", "%"],
       ["Typical diameter", "58.0", "µm"],
       ["Brightness inside vs outside", "2.46", "×"],
     ]);
