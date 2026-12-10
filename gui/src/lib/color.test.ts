@@ -150,10 +150,8 @@ describe("the figure palette", () => {
     );
   });
 
-  it("draws the violet at 3:1 or more on white paper, and edges exported dots in ink while any colour is under 3:1", () => {
+  it("draws every slot, the yellow included, at 3:1 or more on white paper, so no dot fades into the page", () => {
     const contrast = (hex: string) => 1.05 / (luminance(hex) + 0.05);
-    expect(contrast(token("--fig-c-3")!)).toBeGreaterThanOrEqual(3);
-    const dots = readFileSync(join(process.cwd(), "src/features/results/board/JournalDots.module.css"), "utf8");
-    if (paper.some((hex) => contrast(hex) < 3)) expect(dots).toMatch(/\.figure \.dot \{[^}]*stroke: var\(--fig-ink\);/);
+    SLOTS.forEach((slot, i) => expect(contrast(paper[i]!), `figure slot ${slot} (${paper[i]}) on white`).toBeGreaterThanOrEqual(3));
   });
 });

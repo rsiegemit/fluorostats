@@ -101,9 +101,10 @@
 
   /* Exported figures: light paper. Dots, then text labels per condition. Each slot keeps its screen
      hue, so a condition is the same colour on the board and in print: Okabe–Ito where it matches,
-     a print violet in the third slot, and a deeper sky blue so it stays apart from the bluish green
-     under tritanopia. Every pair, the grey included, is CIELAB ΔE ≥ 12 apart under simulated
-     deuteranopia, protanopia and tritanopia (Machado 2009); the violet is ≥ 3:1 on white. */
+     a print violet in the third slot, a deeper sky blue so it stays apart from the bluish green
+     under tritanopia, and a mustard yellow and deeper orange so every slot is ≥ 3:1 on white.
+     Every pair, the grey included, is CIELAB ΔE ≥ 12 apart under simulated deuteranopia,
+     protanopia and tritanopia (Machado 2009). */
   --fig-paper: #ffffff;
   --fig-ink: #111111;
   --fig-grid: #e3e1dc;
@@ -112,13 +113,13 @@
   --fig-c-1: #3584c9;
   --fig-c-2: #009e73;
   --fig-c-3: #5a52d5;
-  --fig-c-4: #d55e00;
+  --fig-c-4: #bc4f00;
   --fig-c-5: #cc79a7;
-  --fig-c-6: #f0e442;
+  --fig-c-6: #9c9900;
   /* conditions 7 to 12 in print: the screen slot's hue, ≥ 3:1 on white, ΔE ≥ 10 from every other
      slot as seen and under the three simulated deficiencies */
-  --fig-c-7: #f34b43;
-  --fig-c-8: #8b7532;
+  --fig-c-7: #f54c43;
+  --fig-c-8: #937a37;
   --fig-c-9: #075e1e;
   --fig-c-10: #03747b;
   --fig-c-11: #1b4995;
