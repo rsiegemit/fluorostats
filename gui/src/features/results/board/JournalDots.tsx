@@ -23,6 +23,8 @@ const R = 4.6;
 const LINE = 1.4;
 const KEY = 1.6;
 const BASE_BOTTOM = 4;
+/** On screen, room under the last count line, so "1 no value" does not sit on the panel's edge (px, the 8-pt grid's step). */
+const FOOT_PAD = 8;
 
 /** Where a chart's single tab stop is among its samples, and how the arrows move it. */
 interface Roving {
@@ -60,7 +62,7 @@ export function JournalDots(props: Props) {
   const em = figure ? figure.fontPx : 11; // label spacing follows the text size
   const lines = options.counts ? Math.max(1, ...groups.map((g) => countLines(g, g.name === props.control, metric.missingWhy).length)) : 0;
   const keyed = groups.some((g) => g.nAux > 0);
-  const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em;
+  const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + (figure ? 0 : FOOT_PAD);
   // the plot keeps its height; the counts and the key take the room they need below it
   const height = props.height + Math.max(0, bottom - BASE_BOTTOM * em);
   const m: Margins = { top: pair ? 3 * em : 14, right: 12, bottom, left: figure ? 5.2 * em + 4 : 44 };
