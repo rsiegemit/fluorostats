@@ -41,6 +41,13 @@ describe("the run's conditions", () => {
     expect(stackPaths(record()).get("g1")).toBe("/d/g1.tif");
   });
 
+  it("keeps a folder run's dose series in its natural order, the base gel first, on every chart", () => {
+    const folder = { tool: "quant3d", condition_from: "parent" };
+    expect(conditionOrder(folder, ["ALMA 1.5%", "ALMA 0.5%", "GelMA", "ALMA 1%"])).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"]);
+    // not a series: names sorted
+    expect(conditionOrder(folder, ["Treated", "Control"])).toEqual(["Control", "Treated"]);
+  });
+
   it("gives the control the grey unless the user recoloured it", () => {
     expect(controlColor(record({ control: true }))).toBeNull();
     expect(controlColor(record({ control: true, color: "#c9c4bb" }))).toBeNull();
