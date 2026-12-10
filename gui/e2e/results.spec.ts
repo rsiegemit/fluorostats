@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { apiClient, dataRoot, expect, login, panelAction, runExperimentJob, test } from "./fixtures";
+import { apiClient, chooseTable, dataRoot, expect, login, panelAction, runExperimentJob, test } from "./fixtures";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VERSION = /^version = "(.+)"$/m.exec(readFileSync(path.resolve(here, "..", "..", "pyproject.toml"), "utf8"))![1]!;
@@ -249,7 +249,7 @@ test.describe("a finished domains run", () => {
 
   test("Tables › Make a figure keeps the run's condition colours and waits for a measure", async ({ page }) => {
     await tab(page, /^Tables/).click();
-    await tabPanel(page).getByRole("navigation", { name: "Tables" }).locator('[title="domains_per_stack.csv"]').click();
+    await chooseTable(tabPanel(page), "Per stack");
     await tabPanel(page).getByRole("button", { name: "Analyse", exact: true }).click();
     await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Make a figure…" }).click();
     const dialog = page.getByRole("dialog", { name: "Make a figure" });
@@ -331,7 +331,6 @@ test.describe("a finished domains run", () => {
 
   test("Tables runs Compare groups on the open table of structures, and on the per-sample table while the tests are open", async ({ page }) => {
     await tab(page, /^Tables/).click();
-    const files = tabPanel(page).getByRole("navigation", { name: "Tables" });
     const compareOn = async (name: string) => {
       await tabPanel(page).getByRole("button", { name: "Analyse" }).click();
       await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Compare groups…" }).click();
@@ -342,29 +341,28 @@ test.describe("a finished domains run", () => {
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     };
-    await files.getByRole("button", { name: /^Per structure/ }).click();
+    await chooseTable(tabPanel(page), "Per structure");
     await compareOn("the per structure table");
-    await files.getByRole("button", { name: /^Comparisons/ }).click();
+    await chooseTable(tabPanel(page), "Comparisons");
     await compareOn("the per stack table");
   });
 
   test("Tables lists the run's CSV files and sorts a column both ways", async ({ page }) => {
     await tab(page, /^Tables/).click();
     await expect(page).toHaveURL(/tab=tables/);
-    const files = tabPanel(page).getByRole("navigation", { name: "Tables" });
-    // each file named in words, its file name on hover
-    for (const [words, name] of [
-      ["Per stack", "domains_per_stack.csv"],
-      ["Per structure", "domains_per_domain.csv"],
-      ["Per condition", "domains_group_summary.csv"],
-      ["Comparisons", "contrasts.csv"],
-    ] as const) {
-      await expect(files.getByRole("button", { name: new RegExp(`^${words.replace(/[()]/g, "\\$&")}`) })).toHaveAttribute("title", name);
-    }
+    // each file named in words in the toolbar, no column of names beside the table
+    const files = tabPanel(page).getByRole("radiogroup", { name: "Tables" }).or(tabPanel(page).getByRole("combobox", { name: "Tables" }));
+    for (const words of ["Per stack", "Per structure", "Per condition", "Comparisons"]) await expect(files).toContainText(words);
+    await expect(tabPanel(page).getByRole("navigation", { name: "Tables" })).toHaveCount(0);
 
-    await files.getByRole("button", { name: /^Per stack/ }).click();
+    // the test every comparison shares is said once above the table, not repeated down a column
+    await chooseTable(tabPanel(page), "Comparisons");
+    await expect(tabPanel(page).getByText(/^Mann–Whitney U, two-sided · Benjamini–Hochberg FDR/)).toBeVisible();
+    await expect(tabPanel(page).getByRole("columnheader", { name: "Test", exact: true })).toHaveCount(0);
+
+    await chooseTable(tabPanel(page), "Per stack");
     const table = tabPanel(page).getByRole("table");
-    await expect(tabPanel(page).getByText(/^4 rows, \d+ columns$/)).toBeVisible();
+    await expect(tabPanel(page).getByText(/^4 rows · \d+ columns$/)).toBeVisible();
     const header = table.getByRole("columnheader", { name: "Stack", exact: true });
     const firstStack = async () => {
       const col = await table.getByRole("columnheader").allInnerTexts();
