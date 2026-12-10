@@ -31,6 +31,32 @@
   "mean",
   "difference"
  ],
+ "agreement_ranking.csv": [
+  "method",
+  "reference",
+  "n",
+  "mae",
+  "mean_bias",
+  "residual_sd",
+  "bias_p",
+  "bonferroni_alpha",
+  "unbiased",
+  "ccc",
+  "spearman"
+ ],
+ "agreement_ratio.csv": [
+  "subset",
+  "method_a",
+  "method_b",
+  "n",
+  "n_left_out",
+  "ratio",
+  "ratio_ci_low",
+  "ratio_ci_high",
+  "loa_ratio_lower",
+  "loa_ratio_upper",
+  "ci"
+ ],
  "bootstrap_fold_change.csv": [
   "metric",
   "group_a",

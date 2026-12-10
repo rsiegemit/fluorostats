@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, validationVerdict, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
+import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, validationVerdict, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -15,7 +15,7 @@ const AGREEMENT = table(
 describe("agreement", () => {
   it("reads each subset's estimates with their intervals", () => {
     const [all, a] = agreementRows(AGREEMENT);
-    expect(all).toMatchObject({ subset: "all rows", a: "auto", b: "manual", n: 30 });
+    expect(all).toMatchObject({ subset: "All samples", a: "auto", b: "manual", n: 30 });
     expect(all!.bias).toEqual({ value: -0.25, low: -0.5, high: 0.004 });
     expect(all!.upper).toEqual({ value: 1.08, low: 0.64, high: 1.52 });
     expect(a!.ccc).toEqual({ value: null, low: null, high: null });
@@ -33,12 +33,12 @@ describe("agreement", () => {
 
   it("charts each subset's bias with its limits of agreement as the whisker, and both correlations", () => {
     const bias = biasRows(agreementRows(AGREEMENT));
-    expect(bias[0]).toMatchObject({ label: "all rows", value: -0.25, low: -1.58, high: 1.08, note: "bias −0.250, limits −1.58 to 1.08" });
+    expect(bias[0]).toMatchObject({ label: "All samples", value: -0.25, low: -1.58, high: 1.08, note: "bias −0.250, limits −1.58 to 1.08" });
     expect(bias[1]).toMatchObject({ value: 0.2, low: null, high: null, note: "bias 0.200, too few samples for limits" });
     const r = correlationRows(agreementRows(AGREEMENT));
     expect(r.map((x) => [x.label, x.sub, x.value])).toEqual([
-      ["all rows", "Pearson r", 0.93],
-      ["all rows", "Spearman ρ", 0.9],
+      ["All samples", "Pearson r", 0.93],
+      ["All samples", "Spearman ρ", 0.9],
       ["A", "Pearson r", null],
       ["A", "Spearman ρ", null],
     ]);
@@ -54,7 +54,7 @@ describe("agreement", () => {
 
   it("charts CCC per subset with its interval, and says when a subset has too few samples", () => {
     const rows = concordanceRows(agreementRows(AGREEMENT), "ccc");
-    expect(rows[0]).toMatchObject({ label: "all rows", value: 0.91, low: 0.82, high: 0.95 });
+    expect(rows[0]).toMatchObject({ label: "All samples", value: 0.91, low: 0.82, high: 0.95 });
     expect(rows[1]).toMatchObject({ value: null, note: "too few samples" });
   });
 
@@ -183,5 +183,27 @@ describe("trend", () => {
       ["2. 12h", 1, 2, 1.5, 2.5, "n = 5"],
       ["3. 24h", 2, null, null, null, "no values"],
     ]);
+  });
+});
+
+describe("several methods against one reference, and ratios", () => {
+  const RANK = table("method reference n mae mean_bias residual_sd bias_p bonferroni_alpha unbiased ccc spearman".split(" "), [
+    ["REAVER", "manual_GT", 36, 0.0165, 0.0043, 0.0232, 0.27, 0.0083, "True", 0.98, 0.97],
+    ["fluorostats", "manual_GT", 36, 0.0758, -0.0758, 0.055, 1e-9, 0.0083, "False", 0.7, 0.9],
+  ]);
+
+  it("ranks the methods by their error, each with its spread, and says which are unbiased", () => {
+    expect(rankingRows(RANK).map((r) => [r.label, r.value, r.low, r.high, r.mark, r.note])).toEqual([
+      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.017, unbiased (p = 0.27)"],
+      ["fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.076, biased (bias −0.076, p < 0.001)"],
+    ]);
+    expect(rankingVerdict(RANK)).toBe("Closest to manual GT: REAVER (mean absolute error 0.017). Unbiased (mean error not significantly different from 0, one-sample t, Bonferroni): REAVER; biased: fluorostats.");
+    expect(rankingVerdict(table(RANK.columns, []))).toBe("");
+  });
+
+  it("says a proportional offset as a ratio, with its interval and limits", () => {
+    const ratio = table("subset method_a method_b n n_left_out ratio ratio_ci_low ratio_ci_high loa_ratio_lower loa_ratio_upper ci".split(" "), [["all rows", "ve", "ours", 30, 1, 1.71, 1.6, 1.83, 1.3, 2.2, 0.95]]);
+    expect(ratioVerdict(ratio, "VesselExpress", "FluoroStats")).toBe("VesselExpress reads 1.71× FluoroStats on average (95% CI 1.60× to 1.83×); for about 95% of samples the ratio is 1.30× to 2.20× (n = 30; 1 sample with a value not above 0 left out).");
+    expect(ratioVerdict(table(ratio.columns, []), "a", "b")).toBe("");
   });
 });

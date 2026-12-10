@@ -165,27 +165,21 @@ export function useExperimentSetup() {
     setPendingRun(null);
   }, [pendingRun, setPendingRun]);
 
+  /** Load a kept experiment, every field as it was kept. */
+  const load = (back: Kept) => {
+    dispatch({ type: "load", draft: back.draft });
+    applyKept(back, { started: setStarted, analysisId: setAnalysisId, overrides: setOverrides, titleEdit: setTitleEdit, extras: setExtras, inputDir: setInputDir, tunedOn: setTunedOn, tuneSeen: setTuneSeen, tuned: setTuned, notes: setNotes });
+  };
   /** Set the experiment aside under `folder` (its data folder), and bring back the one set aside under `next`: whether there was one. */
   const swap = (folder: string | null, next: string): boolean => {
     const back = swapParked(folder, next, { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes });
-    if (back) {
-      dispatch({ type: "load", draft: back.draft });
-      const set: Setters = { started: setStarted, analysisId: setAnalysisId, overrides: setOverrides, titleEdit: setTitleEdit, extras: setExtras };
-      applyKept(back, { ...set, inputDir: setInputDir, tunedOn: setTunedOn, tuneSeen: setTuneSeen, tuned: setTuned, notes: setNotes });
-    }
+    if (back) load(back);
     return !!back;
   };
-
-  /** Load an experiment saved earlier (savedDrafts.ts), every field as it was kept. */
-  const restore = (back: Kept) => {
-    dispatch({ type: "load", draft: back.draft });
-    const set: Setters = { started: setStarted, analysisId: setAnalysisId, overrides: setOverrides, titleEdit: setTitleEdit, extras: setExtras };
-    applyKept({ ...back, started: true }, { ...set, inputDir: setInputDir, tunedOn: setTunedOn, tuneSeen: setTuneSeen, tuned: setTuned, notes: setNotes });
-  };
-
   return {
     swap,
-    restore,
+    // continue an experiment saved earlier (savedDrafts.ts)
+    restore: (back: Kept) => load({ ...back, started: true }),
     draft, dispatch, started, setStarted, analysisId, setAnalysisId, overrides, setOverrides, titleEdit, setTitleEdit,
     extras, setExtras, inputDir, setInputDir, tunedOn, setTunedOn, setTuneSeen, tuned, setTuned, notes, setNotes, loading, setLoading, startError, setStartError, kindChoice, setKindChoice,
   };

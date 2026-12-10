@@ -112,6 +112,8 @@ def _stats_outputs() -> list[Output]:
 METHOD_OUTPUT_TITLES = {
     "agreement.csv": "Agreement of the two methods",
     "agreement_points.csv": "Each sample's two values",
+    "agreement_ranking.csv": "Methods ranked against the reference",
+    "agreement_ratio.csv": "Agreement as ratios",
     "validation.csv": "Segmentation scores",
     "validation_ap.csv": "Average precision by overlap",
     "validation_summary.csv": "Mean scores, with 95% intervals",
@@ -228,6 +230,18 @@ AGREEMENT_TEXT = {
         "The column of the other method's value, often the reference; differences are first "
         "minus second.",
         kind="column",
+    ),
+    "also": Text(
+        "Also rank these methods",
+        "Further methods' columns, each compared with the second method the same way: every "
+        "method is then ranked by its mean absolute error, and marked unbiased when its mean "
+        "error is not significantly different from 0 (one-sample t-test, Bonferroni).",
+        kind="columns",
+    ),
+    "ratio": Text(
+        "Also compare as ratios",
+        "Bland-Altman on the log scale, for a proportional offset (one method reading, say, "
+        "1.7 times the other): the ratio of the two methods with its interval.",
     ),
     "by": Text(
         "Also within each",
@@ -482,7 +496,9 @@ def commands() -> list[Command]:
             "and limits of agreement, concordance (Lin's CCC) and ICC, with 95% intervals.",
             input="table",
             params=_params("agreement", AGREEMENT_TEXT),
-            outputs=_method_outputs(cli_methods.AGREEMENT_TABLES),
+            outputs=_method_outputs(
+                (*cli_methods.AGREEMENT_TABLES, *cli_methods.AGREEMENT_EXTRA_TABLES)
+            ),
         ),
         Command(
             id="join",
