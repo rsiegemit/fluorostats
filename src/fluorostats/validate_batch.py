@@ -87,9 +87,7 @@ def _index(files: list[Path], root: Path) -> dict[tuple[str, str], Path]:
     return by_key
 
 
-def _truth_for(
-    key: tuple[str, str], preds: dict, truths: dict, truth_root: Path
-) -> Path | None:
+def _truth_for(key: tuple[str, str], preds: dict, truths: dict, truth_root: Path) -> Path | None:
     """The truth of the prediction at ``key``: the one at the same sub-folder and name,
     else the only truth of that name anywhere when no other prediction has it.
     ValueError when the name is ambiguous."""
