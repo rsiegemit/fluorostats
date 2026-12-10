@@ -44,9 +44,18 @@ export interface Board {
   setOpen: (o: OpenTool | null) => void;
   figure: string | null;
   setFigure: (column: string | null) => void;
-  /** The measure whose trend across the conditions is being set up (the stats command's trend), or null. */
+  /** The measure whose trend across the conditions is being set up (the stats command's trend), `EVERY_MEASURE`, or null. */
   trend: string | null;
   setTrend: (column: string | null) => void;
+}
+
+/** `Board.trend` for a trend of every measure on the board the run tested at once. */
+export const EVERY_MEASURE = "*";
+
+/** The measures a trend of the whole board tests: those on it the run tested, else every one on it. */
+export function trendMetrics(shown: readonly MetricSpec[], tested: (column: string) => boolean): string[] {
+  const own = shown.filter((m) => tested(m.column));
+  return (own.length ? own : shown).map((m) => m.column);
 }
 
 export type BoardState = { status: "none" } | { status: "loading" } | { status: "error"; message: string; file: string } | { status: "ready"; args: BoardTables };
@@ -83,9 +92,9 @@ export function useBoardState(args: BoardTables): Board {
   const { shown, choose, toggle } = useChosenMetrics(tool, all, metricsFor(tool, table.columns));
   const [open, setOpen] = useState<OpenTool | null>(null);
   const [figure, setFigure] = useState<string | null>(null);
-  // ?trend=1 (the palette's "Trend across conditions") opens it on the first measure the run tested
+  // ?trend=1 (the palette's "Trend across conditions") opens it on every measure the run tested
   const [params] = useSearchParams();
-  const [trend, setTrend] = useState<string | null>(() => (params.get("trend") ? (shown.find((m) => testsOf(tests, m.column).length)?.column ?? shown[0]?.column ?? null) : null));
+  const [trend, setTrend] = useState<string | null>(() => (params.get("trend") ? EVERY_MEASURE : null));
   const recolour = controlColor(run.config);
   const groupsOf = (column: string) => stripGroups(table, spec, column, order, control).map((g) => (recolour && g.name === control ? { ...g, color: recolour } : g));
   const labelGroups = groupsOf(spec.labelColumn);

@@ -307,6 +307,30 @@ export function trendVerdict(tr: Trend, label: string): string {
   return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
+const trendTested = (tr: Trend) => tr.rhoP !== null || tr.jtP !== null;
+/** The q a trend is called by (the ordered-trend test's; Spearman's when it alone ran) and its direction. */
+const trendQ = (tr: Trend) => (tr.jtQ !== null ? tr.jtQ : tr.rhoQ);
+const trendSign = (tr: Trend) => Math.sign((tr.jtQ !== null ? tr.z : tr.rho) ?? 0);
+const isClearTrend = (tr: Trend) => isClear(trendQ(tr)) && trendSign(tr) !== 0;
+const rhoText = (rho: number | null) => (rho === null ? "—" : rho.toFixed(3).replace(/^-/, "−"));
+
+/**
+ * Several measures' trends in one line, the strongest first (smallest q, then largest |ρ|): "Clear rising trend
+ * in AUC 0–200 (ρ 0.913, q = 7.6×10⁻¹¹); also clear in …; not clear in …". Null for a single measure tested,
+ * whose own verdict says it all.
+ */
+export function trendHeadline(found: readonly Trend[], labelOf: (metric: string) => string): string | null {
+  const tested = found.filter(trendTested).sort((a, b) => (trendQ(a) ?? 1) - (trendQ(b) ?? 1) || Math.abs(b.rho ?? 0) - Math.abs(a.rho ?? 0));
+  const best = tested[0];
+  if (!best || found.length < 2) return null;
+  const facts = `ρ ${rhoText(best.rho)}, ${qText(trendQ(best))}`;
+  if (!isClearTrend(best)) return `No clear trend in any of the ${tested.length} measures; the strongest is ${labelOf(best.metric)} (${facts}).`;
+  const list = (trs: Trend[]) => trs.map((tr) => `${labelOf(tr.metric)} (${qText(trendQ(tr))})`).join(", ");
+  const also = tested.slice(1).filter(isClearTrend);
+  const not = tested.filter((tr) => !isClearTrend(tr));
+  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.`;
+}
+
 /**
  * trend_means.csv: per measure, each group's mean ± SEM in its order, each in its colour
  * in the run the table came from (its conditions' `order` and `control`), not its place here.
