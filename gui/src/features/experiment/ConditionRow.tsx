@@ -16,6 +16,10 @@ import { StackTile } from "./StackTile";
 import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
+import { distinctNames } from "@/lib/distinctNames";
+
+/** About as many characters of a condition's name as its header shows beside its dot and remove button (15 px strong). */
+const NAME_CHARS = 16;
 
 export interface ConditionRowProps {
   draft: Draft;
@@ -88,6 +92,7 @@ export function ConditionRow(p: ConditionRowProps) {
       </button>
       <ConditionHeader
         condition={c}
+        shownName={distinctNames(draft.conditions.map((x) => x.name), NAME_CHARS)[p.index] ?? c.name}
         isControl={draft.control === c.id}
         dispatch={dispatch}
         problems={p.problems}
@@ -156,7 +161,13 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
         <button type="button" className={s.add} aria-expanded={adding} aria-label={`Add stacks to ${c.name || "this condition"}`} onClick={onAdd}>
           <Plus {...ICON_LG} aria-hidden="true" />
         </button>
-        <span className={s.addText}>Add stacks</span>
+        <span className={s.addText}>
+          <span className={s.addLong}>Add stacks</span>
+          {/* a compact tile has room for the verb alone; the button names the condition in full */}
+          <span className={s.addShort} aria-hidden="true">
+            Add
+          </span>
+        </span>
       </div>
     </div>
   );

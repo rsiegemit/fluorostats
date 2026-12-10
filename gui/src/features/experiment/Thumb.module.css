@@ -53,3 +53,11 @@
 .missingWord {
   font-size: var(--text-xs);
 }
+
+/* a short window: Experiment's compact tiles (ConditionRow.module.css) */
+@media (max-height: 899px) {
+  .tile {
+    width: var(--tile-compact);
+    height: var(--tile-compact);
+  }
+}
