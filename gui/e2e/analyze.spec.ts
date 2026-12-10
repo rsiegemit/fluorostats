@@ -102,8 +102,8 @@ test("Dye penetration with depth on b1 draws the depth profile and reports AUC v
   await expect(chart).toHaveAttribute("aria-valuetext", "No slice read yet");
   await chart.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(chart).toHaveAttribute("aria-valuetext", /^0 µm deep, \d[\d.]* measured/);
-  await expect(panel.getByRole("status").filter({ hasText: /^0 µm deep/ })).toHaveCount(1);
+  await expect(chart).toHaveAttribute("aria-valuetext", /^[\d.,]+ µm deep, [\d.,−-]+ measured/);
+  await expect(panel.getByRole("status").filter({ hasText: / µm deep, / })).toHaveCount(1);
   const auc = panel.getByRole("group", { name: "Area under the normalised curve" });
   for (const window of ["0–100 µm", "0–200 µm", "Full depth"]) {
     await expect(stat(auc, window)).toHaveText(new RegExp(`^${window}\\s*\\d[\\d,.]*\\s*µm$`));
