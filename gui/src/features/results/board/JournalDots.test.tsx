@@ -70,8 +70,13 @@ describe("the journal dot chart with many conditions", () => {
     const names = [...container.querySelectorAll("text.name")];
     expect(names.map((t) => t.lastChild?.textContent)).toEqual(many.map((g) => g.name));
     expect(names.every((t) => !t.getAttribute("transform"))).toBe(true);
-    const eight = render(<JournalDots metric={metric} groups={many.slice(0, 8)} control={null} height={300} width={400} />);
+    // eight short names stand level under their columns; eight that would have to lean take rows
+    const short = many.slice(0, 8).map((g, i) => ({ ...g, name: String.fromCharCode(65 + i) }));
+    const eight = render(<JournalDots metric={metric} groups={short} control={null} height={300} width={800} />);
     expect(rowsOf(eight.container)).toHaveLength(0);
+    const leaning = render(<JournalDots metric={metric} groups={many.slice(0, 8)} control={null} height={300} width={400} />);
+    expect(rowsOf(leaning.container)).toHaveLength(8);
+    expect([...leaning.container.querySelectorAll("text.name")].every((t) => !t.getAttribute("transform"))).toBe(true);
   });
 
   it("writes every mean in one column at the right, and says the counts once, in words", () => {

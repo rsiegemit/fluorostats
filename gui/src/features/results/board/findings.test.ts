@@ -45,7 +45,7 @@ const CLAIM = /significan|differs|is higher than|clear difference|difference is 
 // The house style: short sentences, numbers in parentheses, no semicolons.
 const STYLE = /;/;
 // A caption as read: the Unicode isolates that keep a right-to-left name in place are invisible.
-const plain = (s: string) => s.replace(/[⁨⁩]/g, "");
+const plain = (s: string) => s.replace(/[\u2068\u2069]/g, "");
 
 describe("finding sentences", () => {
   it("says a clear result plainly, with the means in parentheses; its q is the caption's, said once", () => {
@@ -60,6 +60,13 @@ describe("finding sentences", () => {
     // Regression (L4): "Highest in immuno 14D (100%) (33.0 %)"
     const bracketed = group("immuno 14D (100%)", 1, [300, 310, 320]);
     expect(findingSentence(metric, [gel, low, bracketed], [])).toMatch(/^Highest in immuno 14D \(100%\): 310, lowest in GelMA \(18\.0\)\./);
+  });
+
+  it("sets a right-to-left name apart, so its value in brackets stays after it", () => {
+    // Regression (OOD naming/multilingual): "Highest in (9042) مجموعة المعالجة" — the bracket ran into the Arabic name
+    const arabic = group("مجموعة المعالجة", 1, [9000, 9084]);
+    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9042) than in GelMA (18.0).");
+    expect(findingSentence(metric, [gel, low], [])).not.toMatch(/[⁨⁩]/); // a left-to-right name is left as it is
   });
 
   it("never claims a difference when q is not below 0.05, and says the difference isn't clear", () => {
@@ -107,7 +114,7 @@ describe("finding sentences", () => {
     expect(plain(captionLine(tests))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · q 0.094");
     expect(plain(captionLine([test("A", "B", 0.5, 0)]))).toBe("A vs B · δ 0.00 · q 0.5");
     // a right-to-left name is set apart, so "vs" and the numbers keep their places beside it
-    expect(captionLine([test("ג׳ל א", "B", 0.5, 0)])).toBe("⁨ג׳ל א⁩ vs ⁨B⁩ · δ 0.00 · q 0.5");
+    expect(captionLine([test("ג׳ל א", "B", 0.5, 0)])).toBe("\u2068ג׳ל א\u2069 vs B · δ 0.00 · q 0.5");
     expect(captionLine([], [gel, high])).toBe(""); // the results list already says "Not tested"
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: too few samples in GelMA.");
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
