@@ -357,7 +357,7 @@ class JobManager:
                 key=key,
                 flagged=(notes or {}).get("flagged", []),
                 left_out=(notes or {}).get("left_out", []),
-                sweep=spec.get("manifest", {}).get("sweep") if kind in MANIFEST_KINDS else None,
+                sweep=(spec.get("manifest", {}) if kind in MANIFEST_KINDS else spec).get("sweep"),
             )
             self._args[job_id] = cli_args(kind, job_dir, out, spec)
             self._save(job)

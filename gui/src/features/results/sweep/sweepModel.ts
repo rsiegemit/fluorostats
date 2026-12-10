@@ -14,9 +14,9 @@ export const MAX_VALUES = 12;
 /** Significant digits a swept value is written with. */
 const VALUE_DIGITS = 4;
 
-/** The settings a run can be repeated at other values of: its number settings. */
+/** The settings a run can be repeated at other values of: its number settings (an analysis of conditions: a manifest's, or a folder analysis's, whose settings are its command's options). */
 export const sweepable = (analysis: Analysis | undefined): Param[] =>
-  (analysis?.params ?? []).filter((p) => (p.kind === "number" || p.kind === "integer") && !JOB_OPTIONS.has(p.name) && analysis?.input === "manifest");
+  (analysis?.params ?? []).filter((p) => (p.kind === "number" || p.kind === "integer") && !JOB_OPTIONS.has(p.name));
 
 /** A swept value as people write it: 1.3, 2, 0.25. */
 export const valueText = (v: number) => String(Number(v.toPrecision(VALUE_DIGITS)));
