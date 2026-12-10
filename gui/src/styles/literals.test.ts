@@ -121,6 +121,9 @@ describe("code reads values from the tokens or named constants", () => {
   it("writes no hex or rgb colour in a string, whole or inside a longer one", () => {
     expect(offenders(code, /["'`][^"'`\n]*(#[0-9a-f]{3,8}\b|\brgba?\()/i)).toEqual([]);
   });
+  it("writes no colour as a number either (three.js takes 0xRRGGBB)", () => {
+    expect(offenders(code, /(?<![\w.])0x[0-9a-f]{6}\b/i)).toEqual([]);
+  });
   it("writes no px length inside a string (CSS written from code reads the tokens)", () => {
     expect(offenders(code, /["'`][^"'`\n]*(?<![\w.-])\d+(\.\d+)?px\b[^"'`\n]*["'`]/)).toEqual([]);
   });

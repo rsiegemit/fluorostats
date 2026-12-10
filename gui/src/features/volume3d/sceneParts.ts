@@ -4,15 +4,21 @@
 import * as THREE from "three";
 import { outlineFragment, outlineVertex, volumeFragment, volumeVertex } from "./shaders";
 
-/** A hemisphere light on the scene, and a key and a fill light carried by the camera. */
-export function addLights(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x404048, 1.1));
-  const key = new THREE.DirectionalLight(0xffffff, 2.4);
-  key.position.set(-0.6, 1, 0.8);
-  camera.add(key);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.6);
-  fill.position.set(0.8, -0.4, 0.5);
-  camera.add(fill);
+/** The lights' strengths, and where the camera carries its key (upper left, in front) and fill (lower right). */
+const LIGHT = {
+  hemisphere: 1.1,
+  key: { intensity: 2.4, at: [-0.6, 1, 0.8] },
+  fill: { intensity: 0.6, at: [0.8, -0.4, 0.5] },
+} as const;
+
+/** A hemisphere light on the scene, and a key and a fill light carried by the camera, in the theme's light colours. */
+export function addLights(scene: THREE.Scene, camera: THREE.PerspectiveCamera, colours: { sky: string; lightGround: string; key: string }) {
+  scene.add(new THREE.HemisphereLight(new THREE.Color(colours.sky), new THREE.Color(colours.lightGround), LIGHT.hemisphere));
+  for (const { intensity, at } of [LIGHT.key, LIGHT.fill]) {
+    const light = new THREE.DirectionalLight(new THREE.Color(colours.key), intensity);
+    light.position.set(at[0], at[1], at[2]);
+    camera.add(light);
+  }
 }
 
 /** The ray-marching material of the volume box; every volume slot starts on `dummy`. */
