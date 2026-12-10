@@ -40,7 +40,7 @@ test("1 and 2 show or hide those channels and A auto-contrasts them, but not whi
   await inDisplay(page, async (d) => expect(shown(d, 1)).toHaveAttribute("aria-checked", "true"));
 
   // A stretches each shown channel to its histogram, as Display's Auto does: note Auto's window, move it, then press A.
-  const low = (d: ReturnType<Page["getByRole"]>) => d.getByRole("slider", { name: "Ch1 minimum" });
+  const low = (d: ReturnType<Page["getByRole"]>) => d.getByRole("slider", { name: "Channel 1 minimum" });
   let auto = "";
   await inDisplay(page, async (d) => {
     await d.getByRole("button", { name: "Auto" }).first().click();

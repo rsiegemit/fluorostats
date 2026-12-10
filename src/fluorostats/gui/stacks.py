@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import logging
 import os
+import re
 import threading
 import warnings
 from collections import OrderedDict
@@ -222,6 +223,19 @@ def _channel(stack: Stack, c: int) -> int:
     return c
 
 
+_PLACEHOLDER = re.compile(r"(?i)^(ch|c)\s*\d+$")
+
+
+def channel_label(names: list[str], c: int) -> str:
+    """Channel ``c`` by its dye when the file names one, else "Channel 1", "Channel 2"…
+
+    A reader's stand-in ("Ch1", "CH0") is not a dye; its number may count from 0 or 1,
+    so the label counts from 1 by place.
+    """
+    name = names[c].strip() if c < len(names) else ""
+    return f"Channel {c + 1}" if not name or _PLACEHOLDER.match(name) else name
+
+
 @router.get("/meta", response_model=StackMeta)
 def get_meta(request: Request, path: str) -> StackMeta:
     st = request_stack(request, path)
@@ -237,7 +251,7 @@ def get_meta(request: Request, path: str) -> StackMeta:
         channels=[
             ChannelInfo(
                 index=c,
-                name=names[c] if c < len(names) else f"Channel {c}",
+                name=channel_label(names, c),
                 display_min=st.display[c][0],
                 display_max=st.display[c][1],
             )
