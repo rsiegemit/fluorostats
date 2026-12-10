@@ -297,3 +297,24 @@ def test_the_stack_line_is_what_the_gui_counts(capsys):
     out = capsys.readouterr().out
     assert out == "  [Day 1/aux] Day1 #2\n" and report.STACK_LINE.match(out)
     assert not report.STACK_LINE.match("Outputs written to out/")
+
+
+def test_a_runs_folder_names_are_written_once():
+    """The quant run's overlays/, plots/ and labels/ folders are `report`'s constants: no
+    other library module names one as a string (a second copy would drift)."""
+    import re
+
+    from fluorostats.cli import QUANT_OUTPUTS
+
+    assert QUANT_OUTPUTS["comparisons"] == f"{report.PLOTS_DIR}/pvalues.csv"
+    pkg = Path(fluorostats.__file__).parent
+    names = "|".join((report.OVERLAYS_DIR, report.PLOTS_DIR, report.LABELS_DIR))
+    literal = re.compile(rf"[\"']({names})[\"'/]")
+    found = [
+        f"{p.name}:{i}"
+        for p in sorted(pkg.glob("*.py"))  # the library (the gui names an input kind "labels")
+        if p.name not in ("report.py", "__init__.py")  # __init__ lists the plots module
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if literal.search(line)
+    ]
+    assert found == []
