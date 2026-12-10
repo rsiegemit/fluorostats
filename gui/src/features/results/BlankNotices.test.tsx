@@ -53,7 +53,7 @@ describe("BlankNotices", () => {
     unfold();
     expect(screen.getByText("The blank was imaged at another size than 1 stack")).toBeInTheDocument();
     const item = within(screen.getByRole("list", { name: "Stacks imaged at another size than their blank" })).getByRole("listitem");
-    expect(item).toHaveTextContent("GelMA/GelMA short 11024 × 1024 pixels; blank 512 × 512");
+    expect(item).toHaveTextContent("GelMA short 11024 × 1024 pixels; blank 512 × 512");
   });
 
   it("folds each notice to its title until Show opens it", () => {

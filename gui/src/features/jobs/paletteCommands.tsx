@@ -5,8 +5,10 @@ import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { openSettings } from "@/app/SettingsSheet";
 import { pressShortcut } from "@/lib/host/appMenu";
 import { ICON_LG } from "@/components/icon";
-import { useJobs } from "@/api/hooks";
-import type { Job } from "@/api/types";
+import { useAnalyses, useJobs } from "@/api/hooks";
+import type { Analysis, Job } from "@/api/types";
+import { useAnalyze } from "@/features/analyze/analyzeStore";
+import { metricInfo } from "@/lib/metrics";
 import { useApp } from "@/app/store";
 import { Badge } from "@/components";
 import { basename, dirname } from "@/lib/format";
@@ -111,6 +113,28 @@ const actionCommands = (go: Go): Command[] => [
   })),
 ];
 
+/**
+ * Each analysis, found by its name, what it does, its settings and the measures it reports ("lambda",
+ * "volume fraction", "smallest structure"): chosen, it opens on the open stack in Explore.
+ */
+const analysisCommands = (analyses: readonly Analysis[], go: Go): Command[] =>
+  analyses.map((a) => {
+    const measures = [...a.tested_metrics, ...Object.values(a.optional_metrics ?? {}).flat()];
+    const words = [a.summary, ...a.params.map((p) => p.label), ...measures.map((m) => `${metricInfo(m, a.id).label} ${m.replace(/_/g, " ")}`)];
+    return {
+      id: `analysis:${a.id}`,
+      group: "Analyses",
+      title: a.title,
+      detail: "In Explore, on the open stack",
+      keywords: words.join(" "),
+      icon: <Microscope {...ICON} />,
+      run: () => {
+        useAnalyze.getState().setAnalysis(a.id);
+        go("/")();
+      },
+    };
+  });
+
 const stackCommands = (paths: string[], group: string, openStack: (path: string) => void, navigate: (to: string) => void): Command[] =>
   paths.map((path) => ({
     id: `stack:${path}`,
@@ -145,6 +169,7 @@ export function useCommands(): Command[] {
   const recent = useRecentStacks();
   const openStack = useApp((st) => st.openStack);
   const { data: jobs } = useJobs();
+  const { data: analyses } = useAnalyses();
   const label = useRunLabel();
   const tree = useTreeStacks();
   // the datasets of recent stacks and of the latest runs too (what Home lists), so a stack is
@@ -161,13 +186,14 @@ export function useCommands(): Command[] {
     const go: Go = (to) => () => navigate(to);
     return [
       ...actionCommands(go),
+      ...analysisCommands(analyses ?? [], go),
       ...stackCommands(recent, "Recent stacks", openStack, navigate),
       ...[tree, second, third].flatMap((t) =>
         t.root ? stackCommands(t.paths.filter((p) => !recent.includes(p)), `Stacks in ${datasetName(t.root)}`, openStack, navigate) : [],
       ),
       ...runCommands(jobs ?? [], go, label),
     ];
-  }, [recent, tree, second, third, jobs, navigate, openStack, label]);
+  }, [recent, tree, second, third, jobs, navigate, openStack, label, analyses]);
 }
 
 /** Recent stacks, kept in localStorage and updated whenever a stack is opened. */

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState, type RefObject } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { ArrowRight, Check, CircleAlert, History } from "lucide-react";
@@ -95,6 +95,26 @@ export const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function Ru
   );
 });
 
+/**
+ * The ref for the Runs button, kept in `button`: when a run starts or ends and the quiet button and the pill trade
+ * places under the user's focus, the one that comes in takes the focus, so a key pressed next still opens the list.
+ * (A ref is let go before its element leaves the page, and given to the new one after it is in.)
+ */
+function useKeptFocus(button: { current: HTMLButtonElement | null }) {
+  const held = useRef(false);
+  return useCallback(
+    (el: HTMLButtonElement | null) => {
+      if (el === null) held.current = !!button.current && document.activeElement === button.current;
+      else if (held.current) {
+        held.current = false;
+        el.focus({ preventScroll: true });
+      }
+      button.current = el;
+    },
+    [button],
+  );
+}
+
 /** The top bar's jobs pill: shown only while analyses run (and briefly after), with a
  * brass ring and the time left; it opens the list of runs. A notice says when one finishes. */
 export function JobsIndicator() {
@@ -102,6 +122,7 @@ export function JobsIndicator() {
   useLiveJobs(jobs);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const trigger = useKeptFocus(button);
   const { toasts, dismiss } = useFinishToasts(jobs);
   const now = useNow();
 
@@ -130,12 +151,12 @@ export function JobsIndicator() {
     <>
       {!shown && (
         <Tooltip content="Runs so far">
-          <button ref={button} type="button" className={s.quietTrigger} aria-expanded={open} aria-haspopup="dialog" aria-label="Runs" onClick={toggle}>
+          <button ref={trigger} type="button" className={s.quietTrigger} aria-expanded={open} aria-haspopup="dialog" aria-label="Runs" onClick={toggle}>
             <History {...ICON_LG} aria-hidden="true" />
           </button>
         </Tooltip>
       )}
-      {shown && <RunsPill ref={button} running={running} queued={queued} last={lastEnded(sorted)} now={now} open={open} onToggle={toggle} />}
+      {shown && <RunsPill ref={trigger} running={running} queued={queued} last={lastEnded(sorted)} now={now} open={open} onToggle={toggle} />}
       {open && (
         <JobsPopover
           anchor={button}
