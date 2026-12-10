@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ActionMenu, Menu } from "./Popover";
+import { placePopover } from "./usePopover";
 import { Dialog } from "./Dialog";
 
 function Picker() {
@@ -87,5 +88,27 @@ describe("ActionMenu", () => {
     act(() => void vi.runAllTimers());
     expect(trigger).toHaveFocus();
     vi.useRealTimers();
+  });
+});
+
+describe("placePopover", () => {
+  const view = { width: 1440, height: 900 };
+  const rect = (top: number, right: number, h = 24) => ({ top, bottom: top + h, right });
+
+  it("hangs below its anchor, right edges aligned, when it fits", () => {
+    expect(placePopover(rect(100, 1000), { width: 200, height: 150 }, view)).toEqual({ top: 130, right: 440 });
+  });
+
+  it("flips above an anchor near the bottom of the window", () => {
+    // a fourth condition's blank: its last item would sit below a 900 px window
+    expect(placePopover(rect(820, 1000), { width: 200, height: 120 }, view)).toEqual({ top: 820 - 6 - 120, right: 440 });
+  });
+
+  it("shifts into the window when it fits neither below nor above", () => {
+    expect(placePopover(rect(400, 1000), { width: 200, height: 600 }, { width: 1440, height: 800 })).toEqual({ top: 192, right: 440 });
+  });
+
+  it("keeps a wide panel off the left edge", () => {
+    expect(placePopover(rect(100, 150), { width: 300, height: 100 }, view)).toEqual({ top: 130, right: 1440 - 8 - 300 });
   });
 });

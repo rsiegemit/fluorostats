@@ -183,6 +183,7 @@ pub fn start(app: &AppHandle) {
                     *done.lock().unwrap() = true;
                     signal.notify_all();
                     engine.child.lock().unwrap().take();
+                    engine.ended();
                     ENGINE_GROUP.store(0, Ordering::SeqCst);
                     if !engine.quitting.load(Ordering::SeqCst) {
                         show_splash(&app, SPLASH_STOPPED, (!ready).then_some(WHY_NOT_READY));
@@ -246,9 +247,9 @@ pub fn forward_termination() {
 #[tauri::command]
 pub async fn restart_engine(app: AppHandle) {
     stop(&app);
-    app.state::<Engine>()
-        .quitting
-        .store(false, Ordering::SeqCst);
+    let engine = app.state::<Engine>();
+    engine.ended();
+    engine.quitting.store(false, Ordering::SeqCst);
     show_splash(&app, SPLASH_STARTING, None);
     start(&app);
 }

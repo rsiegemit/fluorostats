@@ -20,7 +20,7 @@ export function useOpenDefaults(meta: StackMeta) {
   const setIndex = useApp((st) => st.setIndex);
   const nc = meta.shape[0];
   useEffect(() => {
-    if (useApp.getState().channels.length !== nc) setChannels(defaultChannels(nc));
+    if (useApp.getState().channels.length !== nc) setChannels(defaultChannels(nc, meta.channels.map((c) => c.name)));
     const [, z, y, x] = meta.shape;
     setIndex("z", Math.floor(z / 2));
     setIndex("y", Math.floor(y / 2));

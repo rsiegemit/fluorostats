@@ -41,11 +41,39 @@ describe("a board panel", () => {
     expect(screen.queryByRole("img", { name: /most between/ })).toBeNull();
   });
 
+  it("offers a test of a measure the run did not test (a quant run's object counts), and Compare once it was tested", () => {
+    // the run's tests cover the network measures only: n_objects has none
+    const { unmount } = render(<ResultPanel board={board()} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("button", { name: "Test the conditions on this measure" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Compare conditions" })).toBeNull();
+    unmount();
+    const tested = { ...board(), testsOf: () => [{ a: "Control", b: "Treated", q: 0.2, p: 0.2, delta: 1 }] } as unknown as Board;
+    render(<ResultPanel board={tested} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("button", { name: "Compare conditions" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Test the conditions on this measure" })).toBeNull();
+  });
+
+  it("offers no test where too few samples leave nothing to compare", () => {
+    const one = { ...board(), groupsOf: () => [group("Control", 6, [2]), group("Treated", 0, [9])] } as unknown as Board;
+    render(<ResultPanel board={one} metric={metric({ column: "n_objects" })} />, { wrapper: MemoryRouter });
+    expect(screen.queryByRole("button", { name: "Test the conditions on this measure" })).toBeNull();
+  });
+
   it("offers the agreement with another measure only when the run has one", () => {
     const { unmount } = render(<ResultPanel board={board()} metric={metric({})} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("button", { name: "Agree with another measure" })).toBeInTheDocument();
     unmount();
     render(<ResultPanel board={{ ...board(), all: [metric({})] } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
     expect(screen.queryByRole("button", { name: "Agree with another measure" })).toBeNull();
+  });
+
+  it("offers a trend only across three or more conditions that have a value", () => {
+    const saturated = [group("4 h", 0, [90]), group("12 h", 1, [200]), group("24 h", 2, []), group("72 h", 3, [])];
+    const { unmount } = render(<ResultPanel board={{ ...board(), groupsOf: () => saturated } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
+    expect(screen.queryByRole("button", { name: "Trend across conditions" })).toBeNull();
+    unmount();
+    const three = [...saturated.slice(0, 2), group("24 h", 2, [300])];
+    render(<ResultPanel board={{ ...board(), groupsOf: () => three } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("button", { name: "Trend across conditions" })).toBeInTheDocument();
   });
 });

@@ -198,15 +198,13 @@ describe("failure advice", () => {
     expect(failureAdvice({ status: "interrupted", error: null })).toMatch(/closed while this ran/);
   });
 
-  it("never sends a table or stack command back to Experiment: its settings are in its own dialog", () => {
+  it("never sends a side run (a trend, a plan, a figure) back to Experiment", () => {
     for (const status of ["failed", "cancelled", "interrupted"] as const) {
-      for (const error of ["boom", "File not found: a.csv", null]) {
-        const advice = failureAdvice({ status, error, kind: "stats" });
-        expect(advice).not.toMatch(/Experiment/);
-      }
+      const advice = failureAdvice({ status, error: "--order 24 h: no such group", kind: "stats" });
+      expect(advice).not.toMatch(/Experiment/);
     }
-    expect(failureAdvice({ status: "failed", error: "boom", kind: "stats" })).toMatch(/in its dialog/);
-    expect(failureAdvice({ status: "failed", error: "boom", kind: "quant3d" })).toMatch(/Experiment/);
+    expect(failureAdvice({ status: "failed", error: "boom", kind: "stats" })).toMatch(/where you set it up/);
+    expect(failureAdvice({ status: "failed", error: "boom", kind: "depth" })).toMatch(/Experiment/);
   });
 });
 

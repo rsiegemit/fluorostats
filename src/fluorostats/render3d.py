@@ -24,7 +24,7 @@ from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from mpl_toolkits.mplot3d import Axes3D
 from skimage.measure import marching_cubes
 
-from .pubfig import DARK_PALETTE, PALETTE, save_figure
+from .pubfig import DARK_PALETTE, PALETTE, save_figure, tight_layout
 
 
 # ---------------------------------------------------------------------------
@@ -379,7 +379,7 @@ def _save_render(render, mask, out_path, voxel_size_um, kwargs) -> None:
     fig = plt.figure(figsize=(6, 5))
     ax = fig.add_subplot(111, projection="3d")
     render(mask, voxel_size_um=voxel_size_um, ax=ax, **kwargs)
-    fig.tight_layout()
+    tight_layout(fig)
     paths = [out_path] if isinstance(out_path, (str, Path)) else list(out_path)
     save_figure(fig, dict.fromkeys(paths, 180), bbox_inches="tight")
 

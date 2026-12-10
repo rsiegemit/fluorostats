@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { fitRows, hasSurfaceDetail, stackCurves } from "./depthModel";
+import { fitRows, fitVerdict, hasSurfaceDetail, stackCurves } from "./depthModel";
 import { DASHES } from "./summaryModel";
 
 describe("stackCurves", () => {
@@ -38,6 +38,18 @@ describe("stackCurves", () => {
   });
 });
 
+describe("why a fit was not accepted", () => {
+  const row = (lambda: number | null, r2: number | null, ok: boolean | null, lambdaOutOfRange = false) => ({ group: "g", stack: "s", aux: false, lambda, r2, ok, lambdaOutOfRange, surfaceOffset: null, censored: null });
+  it("is read from the run's columns: a λ past the stack's depth, or an R² below the threshold", () => {
+    expect(fitVerdict(row(82, 0.97, true), 0.85)).toBe("Yes");
+    expect(fitVerdict(row(null, 1, false, true), 0.85)).toBe("No: λ outside the depths sampled (longer than the stack, or shorter than a step)");
+    expect(fitVerdict(row(null, 0.815, false), 0.85)).toBe("No: R² 0.815 below 0.85");
+    expect(fitVerdict(row(null, 0.815, false), null)).toBe("No: R² too low");
+    expect(fitVerdict(row(null, null, false), 0.85)).toBe("No: the fit did not converge");
+    expect(fitVerdict(row(null, null, null), 0.85)).toBe("—");
+  });
+});
+
 describe("fitRows", () => {
   const auc: Table = {
     columns: ["group", "stack", "role", "lambda_um", "lambda_r_squared", "lambda_fit_ok", "surface_offset_um", "surface_censored_fraction"],
@@ -55,6 +67,30 @@ describe("fitRows", () => {
       ["t1", null, 0.6, false],
     ]);
     expect(hasSurfaceDetail(rows)).toBe(true);
+  });
+
+  it("shows no λ for a fit not accepted, and says why it was not", () => {
+    const rejected: Table = {
+      columns: ["group", "stack", "lambda_um", "lambda_r_squared", "lambda_fit_ok"],
+      rows: [
+        ["A", "kept-r2", 96.2, 0.62, 0],
+        ["A", "out-of-range", null, 0.91, 0],
+        ["A", "no-fit", null, null, 0],
+        ["A", "good", 81.9, 0.98, 1],
+      ],
+      truncated: false,
+    };
+    const rows = fitRows(rejected);
+    // the CSV keeps an in-range λ whose R² is too low; it is never shown as if usable
+    expect(rows.map((r) => r.lambda)).toEqual([null, null, null, 81.9]);
+    expect(rows.map((r) => fitVerdict(r, 0.85))).toEqual([
+      "No: R² 0.62 below 0.85",
+      "No: λ outside the depths sampled (longer than the stack, or shorter than a step)",
+      "No: the fit did not converge",
+      "Yes",
+    ]);
+    expect(fitVerdict(rows[0]!, null)).toBe("No: R² too low");
+    expect(fitVerdict({ ...rows[3]!, ok: null }, 0.85)).toBe("—");
   });
 
   it("says nothing about acceptance or the surface when the table does not", () => {

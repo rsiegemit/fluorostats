@@ -78,6 +78,19 @@ def check_manifest(kind: str, manifest: dict[str, Any]) -> tuple[dict | None, li
             return None, (lines[1:] if len(lines) > 1 else lines)
 
 
+def blank_problems(kind: str, loaded: dict) -> list[str]:
+    """Every blank of a driver-read depth manifest that the run would refuse
+    (`depth_batch.load_blanks`, which reads them), so the run is refused before it
+    starts with each problem pinned to its condition; empty for other kinds."""
+    if kind != "depth":
+        return []
+    try:
+        _driver(kind).load_blanks(loaded["groups"], loaded)
+    except ValueError as e:
+        return str(e).split("\n  - ")[1:]
+    return []
+
+
 def manifest_problems(kind: str, manifest: dict[str, Any]) -> list[str]:
     """Every problem the batch driver finds in ``manifest`` (empty when it would run)."""
     return check_manifest(kind, manifest)[1]
@@ -236,6 +249,9 @@ def submit_job(request: Request, body: JobIn) -> Job:
         if loaded is None:
             raise HTTPException(422, {"problems": problems})
         confine_manifest(loaded, s.readable)
+        problems = blank_problems(body.kind, loaded)
+        if problems:
+            raise HTTPException(422, {"problems": problems})
         try:
             option_args(body.kind, body.params)  # the job options, e.g. --workers
         except ValueError as e:
@@ -458,6 +474,7 @@ class Table(BaseModel):
     columns: list[str]
     rows: list[list[Any]]
     truncated: bool
+    total: int  # data rows in the file, of which ``rows`` are the first
 
 
 def _cell(v: str) -> Any:
@@ -469,7 +486,9 @@ def _cell(v: str) -> Any:
 
 
 @router.get("/run/table", response_model=Table)
-def get_table(request: Request, path: str, max_rows: int = 5000) -> Table:
+def get_table(request: Request, path: str, max_rows: int = Query(5000, ge=0)) -> Table:
+    """A run table's first ``max_rows`` rows (0: every row, which charts draw), and how many
+    it holds."""
     p = confine(path, request.app.state.settings.readable)
     if p.suffix.lower() != ".csv":
         raise HTTPException(400, "only .csv tables can be read")
@@ -486,11 +505,12 @@ def _read_table(p: Path, max_rows: int) -> Table:
         reader = csv.reader(f)
         columns = next(reader, [])
         rows: list[list[Any]] = []
-        for i, r in enumerate(reader):
-            if i >= max_rows:
-                return Table(columns=columns, rows=rows, truncated=True)
-            rows.append([_cell(v) for v in r])
-    return Table(columns=columns, rows=rows, truncated=False)
+        total = 0
+        for r in reader:
+            if not max_rows or total < max_rows:
+                rows.append([_cell(v) for v in r])
+            total += 1
+    return Table(columns=columns, rows=rows, truncated=len(rows) < total, total=total)
 
 
 @router.get("/raw")

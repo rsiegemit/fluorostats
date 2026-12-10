@@ -5,7 +5,7 @@ import { Notice, Segmented, Skeleton } from "@/components";
 import { conditionSeries } from "@/lib/color";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { metricInfo, metricValue } from "@/lib/metrics";
-import { fitRows, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
+import { fitRows, fitVerdict, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
 import { ProfileChart } from "./ProfileChart";
 import { dashFor, fileNamed, groupOrder, PROFILE_AXES, profileSeries, type ProfileMeasure, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
@@ -92,12 +92,7 @@ export function StackProfiles({ table, measure, order, control, ...chart }: Stac
   );
   const colours = conditionSeries(groups, control, order);
   const legend = groups.map((name, i) => ({ name, series: colours[i]!, dash: dashFor(i), n: curves.filter((c) => c.series === colours[i]).length }));
-  return (
-    <>
-      <ProfileChart series={curves} legend={legend} {...chart} />
-      {table.truncated && <p className={x.note}>Only the first {table.rows.length} rows of the per-stack profiles are drawn.</p>}
-    </>
-  );
+  return <ProfileChart series={curves} legend={legend} {...chart} />;
 }
 
 /** Each stack's exponential fit (λ, R², accepted or not) and surface detection, flagging stacks whose fit failed. */
@@ -126,7 +121,7 @@ export function FitSection({ table, order, config }: { table: Table; order: stri
           <FitHead surface={surface} />
           <tbody>
             {rows.map((r, i) => (
-              <FitTableRow key={`${r.group}-${r.stack}-${i}`} row={r} surface={surface} />
+              <FitTableRow key={`${r.group}-${r.stack}-${i}`} row={r} surface={surface} threshold={threshold} />
             ))}
           </tbody>
         </table>
@@ -160,7 +155,7 @@ function FitHead({ surface }: { surface: boolean }) {
   );
 }
 
-function FitTableRow({ row: r, surface }: { row: FitRow; surface: boolean }) {
+function FitTableRow({ row: r, surface, threshold }: { row: FitRow; surface: boolean; threshold: number | null }) {
   const cell = (column: string, v: number | null) => <td className={t.r}>{metricValue(metricInfo(column), v).value}</td>;
   return (
     <tr>
@@ -169,9 +164,10 @@ function FitTableRow({ row: r, surface }: { row: FitRow; surface: boolean }) {
         {r.aux ? " (extra field)" : ""}
       </th>
       <td>{r.group}</td>
-      {cell("lambda_um", r.lambda)}
+      {/* a rejected λ is never shown as a measurement: its value is in the verdict, marked not used */}
+      {cell("lambda_um", r.ok === false ? null : r.lambda)}
       {cell("lambda_r_squared", r.r2)}
-      <td className={r.ok === false ? x.flag : undefined}>{r.ok === null ? "—" : r.ok ? "Yes" : "No: λ left blank"}</td>
+      <td className={r.ok === false ? x.flag : undefined}>{fitVerdict(r, threshold)}</td>
       {surface && cell("surface_offset_um", r.surfaceOffset)}
       {surface && cell("surface_censored_fraction", r.censored)}
     </tr>

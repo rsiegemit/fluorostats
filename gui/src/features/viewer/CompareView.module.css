@@ -9,10 +9,17 @@
   background: var(--sunk);
   user-select: none;
 }
+/* The room the panes are measured in; the grid sits centred in it, as wide as its images. */
+.room {
+  display: flex;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+}
 .grid {
   display: grid;
   gap: 1px;
-  flex: 1;
+  width: 100%;
   min-height: 0;
   background: var(--line);
 }

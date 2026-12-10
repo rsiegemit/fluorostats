@@ -10,6 +10,8 @@ describe("what each condition's count counts", () => {
     expect(countLines(g(3, 1), false)).toEqual(["3 samples", "+1 extra"]);
     expect(countLines(g(4, 0, 1), false)).toEqual(["4 of 5 samples", "1 no value"]);
     expect(countLines(g(1, 2, 2), false, "no accepted fit")).toEqual(["1 of 3 samples", "+2 extra", "2 no accepted fit"]);
+    // extra fields that stop short of a depth window are left out of it, and said so
+    expect(countLines({ ...g(2, 1), short: 3 }, false)).toEqual(["2 samples", "+1 extra", "3 extra stop short"]);
   });
 });
 

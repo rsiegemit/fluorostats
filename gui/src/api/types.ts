@@ -340,4 +340,6 @@ export interface Table {
   columns: string[];
   rows: Scalar[][];
   truncated: boolean;
+  /** The file's data rows, of which `rows` are the first (as the server reads them). */
+  total?: number;
 }

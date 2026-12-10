@@ -81,11 +81,22 @@ export function scatterGroups(table: Table, columns: ScatterColumns, order: read
   }));
 }
 
+/** The smallest and largest of `values` ([Infinity, -Infinity] for none), by a loop: spreading
+    hundreds of thousands of objects into Math.min overflows the engine's stack. */
+export function extent(values: readonly number[]): [number, number] {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of values) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return [lo, hi];
+}
+
 /** A round-number axis domain holding every value, padded a little so no point sits on the frame; 0 kept when the values are near it. */
 export function paddedDomain(values: readonly number[]): [number, number] {
   if (values.length === 0) return [0, 1];
-  let lo = Math.min(...values);
-  let hi = Math.max(...values);
+  let [lo, hi] = extent(values);
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.06;
   lo = lo >= 0 && lo - pad < 0 ? 0 : lo - pad;
   hi += pad;

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { FolderInput, Plus } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
 import { Button, Tooltip } from "@/components";
-import { basename, dirname } from "@/lib/format";
+import { basename } from "@/lib/format";
+import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { FillCount } from "./FillCount";
 import type { Draft } from "./model";
@@ -21,13 +22,14 @@ interface StartPanelProps {
 
 /** How a folder fills the conditions, behind the button that does it. */
 const FILL_RULES =
-  "Each sub-folder becomes a condition. Stacks named control, blank or no fluo become its blank; second fields such as “dextran 1_2” are suggested as extra fields.";
+  "Each sub-folder becomes a condition; a folder without sub-folders is split by name (“Day 1 (1)”, “Day 5 (1)”). Stacks named control, blank or no fluo become its blank; second fields such as “dextran 1_2” are suggested as extra fields.";
 
 /** The ways into an empty experiment: one line and the buttons. */
 export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue }: StartPanelProps) {
   const [picking, setPicking] = useState(false);
-  // A tuned stack usually sits in its condition's folder, inside the experiment folder.
-  const experimentFolder = tunedOn ? dirname(dirname(tunedOn)) : null;
+  // A tuned stack sits in its condition's folder inside the experiment folder, or in a flat
+  // experiment folder: never fill from a library root's unrelated stacks.
+  const experimentFolder = useDatasetOf(tunedOn);
   const saved = useSavedDrafts().data;
   const offer = saved && onContinue ? draftToOffer(saved, experimentFolder ?? startFolder) : null;
   return (
@@ -40,7 +42,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue }
           </Button>
         </p>
       )}
-      <p className={s.lead}>Choose a folder that holds one sub-folder per condition.</p>
+      <p className={s.lead}>Choose a folder that holds one sub-folder per condition, or stacks named by condition.</p>
       <div className={s.actions}>
         <Tooltip content={FILL_RULES}>
           <Button icon={<FolderInput {...ICON_LG} />} onClick={() => setPicking(!picking)} aria-expanded={picking}>
