@@ -29,7 +29,9 @@ test("a depth experiment with an all-zero blank is refused before it starts, nam
 
 test("an unreadable stack is named on its tile, in its condition and by Run, with why", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "edge", "quant"))}`);
-  const why = /^cut\.tif cannot be read: the file is truncated or damaged \(invalid page offset \d+\)\. Leave it out to run the rest\.$/;
+  // the 2D image beside it is named too: an analysis of depth cannot measure one slice (said before the run, not after)
+  const why =
+    /^2 files cannot be used: cut\.tif \(the file is truncated or damaged, invalid page offset \d+\) and flat\.tif \(it is a single 2D image, and this analysis measures z-stacks\)\. Leave them out to run the rest\.$/;
   const row = page.getByRole("region", { name: /^Condition B/ });
   const tile = row.getByRole("button", { name: "cut, unreadable" });
   await expect(tile).toBeVisible({ timeout: 15_000 });
@@ -38,9 +40,10 @@ test("an unreadable stack is named on its tile, in its condition and by Run, wit
   const described = await tile.getAttribute("aria-describedby");
   await expect(page.locator(`[id="${described}"]`)).toHaveText(why);
   const side = page.getByRole("complementary", { name: "Analysis and run" });
-  await expect(side.getByText("A file cannot be read. Leave it out to run the rest.")).toBeVisible();
-  // a readable stack is not flagged
+  await expect(side.getByText("2 files cannot be used. Leave them out to run the rest.")).toBeVisible();
+  // the 2D image was read: its tile says it cannot be measured, never that it cannot be read; a readable stack is not flagged
   await expect(page.getByRole("button", { name: /, unreadable$/ })).toHaveCount(1);
+  await expect(row.getByRole("button", { name: "flat, cannot be measured" })).toContainText("Not measurable");
 });
 
 test.describe("a folder run with a blank, a truncated stack and a 2D image", () => {

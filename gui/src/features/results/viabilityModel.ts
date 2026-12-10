@@ -149,6 +149,26 @@ export function shortcutBias(table: Table, readouts: readonly string[]): string 
 }
 
 /**
+ * Why the headline viability and the projected 3D masks read differently, with each condition's two
+ * means (in `order`): "Viability (by area) segments the maximum projection itself; …: Day 1 50.3 %
+ * against 70.6 %, …". Empty unless the run wrote both.
+ */
+export function projectionNote(table: Table, order: readonly string[] = []): string {
+  const [area, mip, gi] = [col(table, "viability_area"), col(table, "viability_mip"), col(table, "group")];
+  if (area < 0 || mip < 0 || gi < 0) return "";
+  const meanOf = (g: string, c: number) => {
+    const xs = table.rows.filter((r) => text(r[gi]) === g).flatMap((r) => asFinite(r[c]) ?? []);
+    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+  };
+  const each = groupOrder(table.rows.map((r) => text(r[gi])), order).flatMap((g) => {
+    const [a, m] = [meanOf(g, area), meanOf(g, mip)];
+    return a === null || m === null ? [] : [`${g} ${fmtPercent(a, 1, true)} against ${fmtPercent(m, 1, true)}`];
+  });
+  if (!each.length) return "";
+  return `${metricInfo("viability_area").label} segments the maximum projection itself; “${metricInfo("viability_mip").label.replace(/^[^,]+, /, "")}” segments the stack in 3D and then flattens the masks, so the two differ: ${each.join(", ")}.`;
+}
+
+/**
  * How far the flattened (MIP) readout overstates the 3D live fraction, on average over the stacks
  * that have both, and, with more than one condition, in each (in `order`): "2.11× in Day 1, 2.90× in Day 5".
  */

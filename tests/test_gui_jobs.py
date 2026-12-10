@@ -307,6 +307,34 @@ def test_manifest_validate_save_load(env):
     assert c.get("/api/manifests/load", params={"path": str(root / "bad.json")}).status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("files", "tool"),
+    [
+        ({"per_file.csv": "file,condition,volume_fraction\n"}, "quant3d"),
+        ({"per_file.csv": "file,condition,area_fraction\n"}, "quant2d"),
+        ({"auc_per_stack.csv": "stack\n"}, "depth"),
+        ({"per_file.csv": "file,condition\n"}, None),
+        ({}, None),
+    ],
+)
+def test_an_older_record_without_its_analysis_is_read_from_its_tables(env, files, tool):
+    """A v0.9.1 run_config.json names no tool: the analysis is read from the tables in
+    its folder, and said to be inferred; the record on disk is untouched."""
+    c, root = env["client"], env["root"]
+    run = root / "older"
+    run.mkdir()
+    (run / "run_config.json").write_text(json.dumps({"input_dir": "/d", "no_skeleton": True}))
+    for name, text in files.items():
+        (run / name).write_text(text)
+    info = c.get("/api/run", params={"path": str(run)}).json()
+    assert info["tool"] == tool and info["tool_inferred"] is (tool is not None)
+    assert info["config"].get("tool") == tool and info["config"]["no_skeleton"] is True
+    assert "tool" not in json.loads((run / "run_config.json").read_text())
+    (run / "per_file.csv").write_bytes(b"\xff\xfe")  # unreadable as text: nothing inferred
+    if "per_file.csv" in files:
+        assert c.get("/api/run", params={"path": str(run)}).json()["tool"] is None
+
+
 def test_results_tables_and_raw_files(env):
     c, run = env["client"], env["paths"]["run"]
     info = c.get("/api/run", params={"path": run}).json()
