@@ -1,11 +1,12 @@
 // "Fill from folders": a data folder whose sub-folders are conditions becomes an
-// experiment draft. Blanks are recognised by name (never a numbered "Control 2" among
-// numbered siblings: Run asks about those), extra fields are suggested
-// (never applied without a click) and everything is in natural order.
+// experiment draft. For an analysis that takes blanks, blanks are recognised by names that
+// say so ("blank", "no fluo", "unstained"; never "control", a condition: Run asks about
+// those), extra fields are suggested (never applied without a click) and everything is in
+// natural order.
 
 import type { Entry, Listing } from "@/api/types";
 import { basename, fileStem, listed } from "@/lib/format";
-import { isBlankName, naturalCompare } from "@/features/library/libraryModel";
+import { isBlankName, isLoneControl, looksLikeBlank, naturalCompare } from "@/features/library/libraryModel";
 import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
 import { colorAt } from "./stackEdits";
@@ -21,7 +22,7 @@ const isVolume = (e: Entry) => e.kind === "volume" && !e.labels;
  * - an underscore repeat ("dextran 1_2") of a sample that is there ("dextran 1"); numbered
  *   replicates with no such sample ("4h_1", "4h_2", …) are samples, never extra fields;
  * - another image of a numbered sample ("dextran 3 dim" beside "dextran 3"); when the other
- *   image's name says it is the one to keep ("dextran 3 better", "best", "good", "final"),
+ *   image's name says it is the one to keep ("dextran 3 better", "best", "final", "redo", "retake"),
  *   the plain sample is the extra field instead.
  * Nothing is suggested when marking it all would leave fewer than three samples.
  */
@@ -41,7 +42,7 @@ export function suggestExtras(stems: string[]): Map<string, string> {
     }
     const sample = /^(\D*\d+)\b/.exec(stem)?.[1];
     if (sample && sample.length < stem.length && have.has(sample.toLowerCase())) {
-      // a "better", "best", "good" or "final" image is the one kept: the plain one is the extra field
+      // a "better", "best", "final", "redo" or "retake" image is the one kept: the plain one is the extra field
       const keeper = KEEPER.test(stem.slice(sample.length));
       out.set(keeper ? (stems.find((st) => st.toLowerCase() === sample.toLowerCase()) ?? sample) : stem, keeper ? `an earlier image of ${stem}?` : `another field of ${sample}?`);
     }
@@ -49,27 +50,42 @@ export function suggestExtras(stems: string[]): Map<string, string> {
   return stems.length - out.size < MIN_SAMPLES ? new Map() : out;
 }
 
-/** Words in a second image's name that mark it as the one kept. */
-const KEEPER = /\b(?:better|best|good|final)\b/i;
+/** Words in a second image's name that mark it as the one kept (a suggestion: the user confirms it). */
+const KEEPER = /\b(?:better|best|final|redo|retake)\b/i;
 
 /** The fewest samples a condition keeps when its suggested extra fields are marked. */
 export const MIN_SAMPLES = 3;
 
-/** A stack's name without its replicate number: "12 h (2)" → "12 h", "4h_3" → "4h", "Day 1 (1)" → "Day 1". */
-const replicateGroup = (path: string) => fileStem(basename(path)).replace(/[\s_-]*(?:\(\d+\)|\d+)$/, "").trim();
+/** A replicate word and its number at the end of a name ("Sample_A_rep1", "WT r2", "KO n3"). */
+const REPLICATE = /[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\d+$/i;
 
-/** The words of a sample's name that name its condition: without its replicate number or its imaging-depth word
-    ("12 h (2)" → "12 h", "4h_3" → "4h", "1_3 deep2" → "1", "Hybrid 14D middle new1" → "Hybrid 14D middle new"). */
-function sampleGroup(path: string): string {
-  const stem = fileStem(basename(path));
-  // one replicate number: "(2)" at the end, else a trailing number once the depth word is gone
+/** The words of a name that name its condition: without its replicate number
+    ("12 h (2)" → "12 h", "4h_3" → "4h", "Sample_A_rep1" → "Sample_A", "Hybrid 14D middle new1" → "Hybrid 14D middle new"). */
+function groupOfStem(stem: string): string {
+  // one replicate number: "(2)" at the end, else a trailing number
   const numbered = /\(\d+\)\s*$/.test(stem);
-  const rest = stem
-    .replace(/\s*\(\d+\)\s*$/, "")
-    .replace(/\b(?:deep|short)\d*\b/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return numbered ? rest : rest.replace(/[\s_-]*\d+$/, "").trim();
+  const rest = stem.replace(/\s*\(\d+\)\s*$/, "").replace(/\s+/g, " ").trim();
+  return numbered ? rest : rest.replace(REPLICATE, "").replace(/[\s_-]*\d+$/, "").trim();
+}
+
+/** A word after a name's replicate number ("1_3 deep2", "dextran 3 retake"): the name before it ("1_3"). */
+const AFTER_NUMBER = /^(.*\d)[\s_-]+\p{L}+\d*$/u;
+
+/**
+ * Each sample's condition words (`groupOfStem`). A word after the replicate number ("1_3 deep2" beside "1_1",
+ * "1_2") notes how that one was imaged, not another condition: such a sample joins the group of the name before
+ * the word when other samples make that group. No word list decides it ("short fibre 1" stays "short fibre").
+ */
+function sampleGroups(samples: readonly string[]): Map<string, string> {
+  const own = new Map(samples.map((p) => [p, groupOfStem(fileStem(basename(p)))]));
+  const bags = new Set([...own.values()].map(wordBag));
+  return new Map(
+    samples.map((p) => {
+      const before = AFTER_NUMBER.exec(fileStem(basename(p)))?.[1];
+      const joined = before ? groupOfStem(before) : "";
+      return [p, joined && bags.has(wordBag(joined)) ? joined : own.get(p)!];
+    }),
+  );
 }
 
 /** Names that hold the same words in any order are one group ("middle new" and "new middle"). */
@@ -98,27 +114,22 @@ const firstWord = (path: string) => fileStem(basename(path)).trim().split(/[\s_]
  * each, else null.
  */
 function splitByName(samples: string[]): [string, string[]][] | null {
-  return groupsBy(samples, (p) => wordBag(sampleGroup(p)), sampleGroup) ?? groupsBy(samples, (p) => firstWord(p).toLowerCase(), firstWord);
+  const groups = sampleGroups(samples);
+  const group = (p: string) => groups.get(p)!;
+  return groupsBy(samples, (p) => wordBag(group(p)), group) ?? groupsBy(samples, (p) => firstWord(p).toLowerCase(), firstWord);
 }
 
-/** A stack's name ends in a replicate number ("Control 2", "control (2)", "s3"). */
-const isNumbered = (path: string) => replicateGroup(path) !== fileStem(basename(path));
+/** The stacks of one folder that a fill takes for blanks. */
+type BlanksOf = (paths: readonly string[]) => string[];
 
-/** "Control 2" among numbered siblings ("Control 1", "s3"): a Control condition's sample, as likely as a blank, so fill
-    never takes it for a blank by its name; it stays a sample and Run asks which it is. */
-function numberedControl(path: string, siblings: readonly string[]): boolean {
-  const stem = fileStem(basename(path));
-  return /control/i.test(stem) && !/blank|no.?fluo/i.test(stem) && isNumbered(path) && siblings.some((p) => p !== path && isNumbered(p));
-}
+/** For an analysis that takes blanks: the stacks whose names say they hold no dye. */
+const namedBlanks: BlanksOf = (paths) => paths.filter(isBlankName);
 
-/** The stacks of one folder that fill takes for blanks by their names. */
-const blanksAmong = (paths: readonly string[]) => paths.filter((p) => isBlankName(p) && !numberedControl(p, paths));
+/** For an analysis that takes none: every stack is a sample (Run asks about those named like blanks). */
+const noBlanks: BlanksOf = () => [];
 
-/** Whether a flat folder's stacks name two or more conditions ("Day 1 (1)", "Day 5 (1)", …). */
-export const splitsByName = (paths: readonly string[]) => {
-  const blanks = blanksAmong(paths);
-  return splitByName(paths.filter((p) => !blanks.includes(p))) !== null;
-};
+/** Whether a flat folder's stacks name two or more conditions ("Day 1 (1)", "Day 5 (1)", …), files that may be blanks aside. */
+export const splitsByName = (paths: readonly string[]) => splitByName(paths.filter((p) => !looksLikeBlank(p))) !== null;
 
 /** How a dataset whose stacks lie deeper than its first folders is read: each deepest folder a
     condition ("Control › day 1"), or each first folder one condition holding all below it. */
@@ -140,8 +151,8 @@ export interface Filled {
   truncated?: boolean;
 }
 
-function conditionFrom(name: string, color: number, volumes: string[], sharedBlanks: string[]): Condition {
-  const blanks = blanksAmong(volumes);
+function conditionFrom(name: string, color: number, volumes: string[], sharedBlanks: string[], blanksOf: BlanksOf): Condition {
+  const blanks = blanksOf(volumes);
   const samples = volumes.filter((p) => !blanks.includes(p)).sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))));
   const extras = suggestExtras(samples.map((p) => fileStem(basename(p))));
   return {
@@ -165,8 +176,8 @@ function trimClashes(folders: readonly string[]): string[] {
     .filter(([, raw]) => raw.length > 1 && new Set(raw).size > 1)
     .map(([name, raw]) => `The folders ${listed(raw.map((r) => `“${r}”`))} both read “${name}” without the spaces around them: rename one condition.`);
 }
-const samplesAmong = (volumes: string[]) => {
-  const blanks = blanksAmong(volumes);
+const samplesAmong = (volumes: string[], blanksOf: BlanksOf) => {
+  const blanks = blanksOf(volumes);
   return volumes.filter((p) => !blanks.includes(p));
 };
 
@@ -177,19 +188,19 @@ interface Leaf {
 }
 
 /** The folders under `listing` holding stacks, depth first in natural order (a folder with stacks is not read further). */
-function leavesUnder(listing: Listing | undefined, byPath: ReadonlyMap<string, Listing>, rel: string[] = []): Leaf[] {
+function leavesUnder(listing: Listing | undefined, byPath: ReadonlyMap<string, Listing>, blanksOf: BlanksOf, rel: string[] = []): Leaf[] {
   return foldersOf(listing).flatMap((f) => {
     const sub = byPath.get(f.path);
     const volumes = volumesOf(sub);
-    return samplesAmong(volumes).length ? [{ rel: [...rel, f.name], volumes }] : leavesUnder(sub, byPath, [...rel, f.name]);
+    return samplesAmong(volumes, blanksOf).length ? [{ rel: [...rel, f.name], volumes }] : leavesUnder(sub, byPath, blanksOf, [...rel, f.name]);
   });
 }
 
 /** One condition holding the stacks of every folder below its first one, each labelled by its sub-folders ("day 1 s1"). */
-function groupedCondition(name: string, color: number, leaves: Leaf[], ownBlanks: string[], sharedBlanks: string[]): Condition {
-  const blanks = ownBlanks.length ? ownBlanks : [...new Set(leaves.flatMap((l) => blanksAmong(l.volumes)))];
+function groupedCondition(name: string, color: number, leaves: Leaf[], ownBlanks: string[], sharedBlanks: string[], blanksOf: BlanksOf): Condition {
+  const blanks = ownBlanks.length ? ownBlanks : [...new Set(leaves.flatMap((l) => blanksOf(l.volumes)))];
   const stacks = leaves.flatMap((l) =>
-    samplesAmong(l.volumes)
+    samplesAmong(l.volumes, blanksOf)
       .sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))))
       .map((p) => ({ ...makeStack(p), label: `${l.rel.join(" ")} ${fileStem(basename(p))}` })),
   );
@@ -197,9 +208,18 @@ function groupedCondition(name: string, color: number, leaves: Leaf[], ownBlanks
 }
 
 /** The conditions a first folder makes whose stacks lie in its sub-folders: one per deepest folder, or one for it all. */
-function nestedConditions(name: string, at: number, leaves: Leaf[], ownBlanks: string[], sharedBlanks: string[], mode: NestMode): Condition[] {
-  if (mode === "group") return [groupedCondition(name, at, leaves, ownBlanks, sharedBlanks)];
-  return leaves.map((l, i) => conditionFrom([name, ...l.rel].map((n) => n.trim()).join(NEST_SEPARATOR), at + i, l.volumes, ownBlanks.length ? ownBlanks : sharedBlanks));
+function nestedConditions(name: string, at: number, leaves: Leaf[], ownBlanks: string[], sharedBlanks: string[], mode: NestMode, blanksOf: BlanksOf): Condition[] {
+  if (mode === "group") return [groupedCondition(name, at, leaves, ownBlanks, sharedBlanks, blanksOf)];
+  return leaves.map((l, i) => conditionFrom([name, ...l.rel].map((n) => n.trim()).join(NEST_SEPARATOR), at + i, l.volumes, ownBlanks.length ? ownBlanks : sharedBlanks, blanksOf));
+}
+
+/** A split's groups with the files set aside from it added by their names: to the group of that name, else as a group of their own. */
+function withAside(split: [string, string[]][], aside: readonly string[]): [string, string[]][] {
+  return aside.reduce<[string, string[]][]>((groups, p) => {
+    const name = groupOfStem(nameOf(p));
+    const at = groups.findIndex(([n]) => wordBag(n) === wordBag(name));
+    return at < 0 ? [...groups, [name, [p]]] : groups.map(([n, ps], i): [string, string[]] => [n, i === at ? [...ps, p] : ps]);
+  }, split);
 }
 
 /** The note on folders that hold their stacks in sub-folders, saying how they were read. */
@@ -218,12 +238,15 @@ function nestedNote(names: string[], mode: NestMode): string {
  * them all. A folder of stacks with no sub-folders is split by name ("4h_1", "12 h (1)") when the
  * names make two or more groups of replicates, each sharing the folder's blanks; otherwise
  * it becomes a single condition. `truncated`: deeper folders were not listed.
+ * Blanks are taken only for an analysis that `usesBlanks`, and only from names that say so (`isBlankName`):
+ * otherwise, and for any "control", the stack is a sample (in a split folder, a lone "control" is its own condition).
  */
-export function conditionsFromFolders(root: Listing, subs: Listing[], mode: NestMode = "split", truncated = false): Filled {
+export function conditionsFromFolders(root: Listing, subs: Listing[], mode: NestMode = "split", truncated = false, usesBlanks = true): Filled {
+  const blanksOf = usesBlanks ? namedBlanks : noBlanks;
   const notes: string[] = [];
   const byPath = new Map(subs.map((l) => [l.path, l]));
   const topVolumes = volumesOf(root);
-  const sharedBlanks = blanksAmong(topVolumes);
+  const sharedBlanks = blanksOf(topVolumes);
 
   const conditions: Condition[] = [];
   const empty: string[] = [];
@@ -231,23 +254,26 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   for (const f of foldersOf(root)) {
     const listing = byPath.get(f.path);
     const volumes = volumesOf(listing);
-    const leaves = samplesAmong(volumes).length ? [] : leavesUnder(listing, byPath);
+    const leaves = samplesAmong(volumes, blanksOf).length ? [] : leavesUnder(listing, byPath, blanksOf);
     if (leaves.length) {
       nested.push(f.name);
-      conditions.push(...nestedConditions(f.name, conditions.length, leaves, blanksAmong(volumes), sharedBlanks, mode));
-    } else if (volumes.length) conditions.push(conditionFrom(f.name, conditions.length, volumes, sharedBlanks));
+      conditions.push(...nestedConditions(f.name, conditions.length, leaves, blanksOf(volumes), sharedBlanks, mode, blanksOf));
+    } else if (volumes.length) conditions.push(conditionFrom(f.name, conditions.length, volumes, sharedBlanks, blanksOf));
     else empty.push(f.name);
   }
 
   if (nested.length) notes.push(nestedNote(nested, mode));
   notes.push(...trimClashes(foldersOf(root).map((f) => f.name)));
   if (empty.length) notes.push(empty.length === 1 ? `${empty[0]} has no stacks, so it was left out.` : `${empty.length} folders have no stacks, so they were left out.`);
-  const split = conditions.length ? null : splitByName(topVolumes.filter((p) => !sharedBlanks.includes(p)));
+  // files that may be blanks yet are samples here ("control", or "blank" for an analysis without blanks) never stop a split: each name is its own condition
+  const aside = topVolumes.filter((p) => !sharedBlanks.includes(p) && (isLoneControl(p) || isBlankName(p)));
+  const split = conditions.length ? null : splitByName(topVolumes.filter((p) => !sharedBlanks.includes(p) && !aside.includes(p)));
   if (split) {
-    for (const [name, paths] of split) conditions.push(conditionFrom(name, conditions.length, paths, sharedBlanks));
-    notes.push(`The folder has no sub-folders, so its stacks were split into conditions by name: ${split.map(([n]) => n).join(", ")}.`);
+    const groups = withAside(split, aside);
+    for (const [name, paths] of groups) conditions.push(conditionFrom(name, conditions.length, paths, sharedBlanks, blanksOf));
+    notes.push(`The folder has no sub-folders, so its stacks were split into conditions by name: ${groups.map(([n]) => n).join(", ")}.`);
   } else if (!conditions.length && topVolumes.length) {
-    conditions.push(conditionFrom(basename(root.path), 0, topVolumes, []));
+    conditions.push(conditionFrom(basename(root.path), 0, topVolumes, [], blanksOf));
   } else {
     const ignored = topVolumes.filter((p) => !sharedBlanks.includes(p));
     if (ignored.length && conditions.length)

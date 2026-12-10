@@ -17,31 +17,36 @@ import { useLeaveOut } from "./LeaveOut";
 import { thumbChannel, useStackReads } from "./thumbs";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
+import { useDepthWindows, withSignalLabel } from "./useDepthWindows";
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
     analysis chosen for it, whether it can run, and running it. `firstRoot` is where
     pickers start before any stack has been chosen. */
 export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string | null) {
   const setup = useExperimentSetup();
-  const { fill, nesting } = useFillFromFolder(setup);
+  const analyses = useMemo(() => catalog ?? [], [catalog]);
+  const choice = useAnalysisChoice(analyses, setup);
+  const { analysis, kind, manifestKind, blanksUsed } = choice;
+  const { fill, nesting } = useFillFromFolder(setup, blanksUsed);
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
   const [outputBase, setOutputBase] = useState<string | null>(null);
   const { draft, inputDir, titleEdit, extras } = setup;
+  // a depth run's AUC windows fit its stacks: never a 0-200 µm window on 144 µm stacks
+  const overrides = kind ? setup.overrides[kind] : undefined;
+  const fitted = useDepthWindows(choice.settings, draft, kind === "depth");
 
-  const analyses = useMemo(() => catalog ?? [], [catalog]);
-  const choice = useAnalysisChoice(analyses, setup);
-  const { analysis, kind, manifestKind, blanksUsed, settings } = choice;
-  const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
-
-  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
+  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id, String(fitted.condition_from ?? "parent"));
   // stacks the server cannot read, known from their thumbnails: never counted, and the run waits until they are left out
   const stackPaths = manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : [];
-  const { unreadable, readable } = useStackReads(stackPaths, thumbChannel(settings));
+  const { unreadable, readable } = useStackReads(stackPaths, thumbChannel(fitted));
   // the channels the settings list: the first stack's, of the experiment or of the folder a folder analysis reads,
   // asked for once the server has read it for its thumbnail, so never of a file it cannot read
   const firstStack = manifestKind ? (stackPaths.find((p) => readable.has(p)) ?? null) : folderInputs.first;
   const meta = useMeta(firstStack);
+  // a depth run's figures name the dye by its channel's name, not "Signal", unless the user named it
+  const settings = useMemo(() => (kind === "depth" ? withSignalLabel(fitted, meta.data?.channels, overrides, choice.params.find((p) => p.name === "signal_label")?.default) : fitted), [kind, fitted, meta.data?.channels, overrides, choice.params]);
+  const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary" && readable.has(st.path)).map((st) => st.path));
   const aboveGel = useStartsAboveGel(samples, settings, kind === "depth");
@@ -66,14 +71,16 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     manifestKind,
     blanksUsed,
     Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel),
+    // for one-channel stacks, the first analysis that reads a folder of single-stain stacks
+    analyses.find((a) => a.input === "folder")?.title ?? null,
   );
   // files the run would measure as samples whose names look like blanks: Run asks about them first
-  const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
+  const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")), blanksUsed);
   const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    mapped, unreadable, out,
+    settings, mapped, unreadable, out,
     analyses, fill, nesting, apply, meta, channelNotes, oddChannels, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,

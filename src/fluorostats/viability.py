@@ -104,10 +104,21 @@ COUNT_METHODS = tuple(_COUNTERS)
 
 
 # Well-known Live/Dead dyes, matched in channel names when a run does not give its
-# channel indices. Live: calcein, FITC, GFP, Alexa Fluor 488. Dead: propidium iodide,
-# ethidium homodimer. Other dyes (e.g. DAPI, far-red labels) are never guessed.
-LIVE_DYES = re.compile(r"calcein|fitc|gfp|alexa.*488|af\s*488", re.IGNORECASE)
-DEAD_DYES = re.compile(r"propidium|\bpi\b|ethd|ethidium", re.IGNORECASE)
+# channel indices. Live: calcein, FITC/fluorescein, GFP/EGFP, 488 nm dyes (Alexa Fluor,
+# CF), the words "live" and "green". Dead: propidium iodide, ethidium homodimer, SYTOX,
+# 7-AAD, DRAQ7, TO-PRO, mCherry and TRITC-type reds, 561/594/640 nm lines, the words "dead" and
+# "red". A laser line or colour is only how the microscope names a channel: a match is
+# the likely role, never proof. Other dyes (DAPI, Hoechst, Alexa Fluor 647) are never
+# guessed. A digit or letter never touches a matched number ("1488" is no 488).
+LIVE_DYES = re.compile(
+    r"calcein|fitc|fluorescein|gfp|alexa.*488|af\s*488|cf\s*488|(?<!\d)488(?!\d)|\blive\b|\bgreen\b",
+    re.IGNORECASE,
+)
+DEAD_DYES = re.compile(
+    r"propidium|\bpi\b|ethd|ethidium|sytox|7-?aad|draq\s*7|to-?pro|mcherry|tritc|"
+    r"(?<!\d)(?:561|594|640)(?!\d)|\bdead\b|\bred\b",
+    re.IGNORECASE,
+)
 
 
 def channel_note(channel_names: list[str], live: int | None = None, dead: int | None = None) -> str:

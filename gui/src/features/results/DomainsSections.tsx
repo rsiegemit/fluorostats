@@ -60,7 +60,7 @@ export function SizesSection({ run, tool, spec, order, control }: { run: Run; to
 /** The compartments as a panel's end labels name them. */
 const SHORT: Record<PartitionColumn, string> = { mean_domain: "inside", mean_matrix: "surrounding", mean_depleted: "darker" };
 
-/** Mean intensity inside structures and in the surrounding gel against depth: one panel per condition on one shared scale,
+/** Mean intensity inside structures and in the surrounding material against depth: one panel per condition on one shared scale,
     the compartment as the line pattern; "darker than around it" on request. */
 export function PartitionSection({ run, spec, order, control }: { run: Run; spec: SummarySpec; order: string[]; control: string | null }) {
   const file = spec.partition ? fileNamed(run.files, spec.partition) : null;
@@ -82,15 +82,15 @@ export function PartitionSection({ run, spec, order, control }: { run: Run; spec
     <section className={s.section} aria-labelledby="partition-title" data-chart-set="">
       <div className={x.headRow}>
         <h2 id="partition-title" className={s.h2}>
-          Inside structures and surrounding gel, by depth
+          Inside structures and surrounding material, by depth
         </h2>
         {/* one SVG / PNG for the whole set of panels, each named by its condition */}
         <span className={x.headTools}>
-          <ChartActions title="Inside structures and surrounding gel, by depth" set />
+          <ChartActions title="Inside structures and surrounding material, by depth" set />
           {hasDepleted && <Switch label="Darker than around it" showLabel checked={depleted} onChange={setDepleted} />}
         </span>
       </div>
-      <p className={s.lede}>Mean blank-subtracted intensity inside structures (solid) and in the gel around them (dashed), shaded ± SEM.</p>
+      <p className={s.lede}>Mean blank-subtracted intensity inside structures (solid) and in the material around them (dashed), shaded ± SEM.</p>
       {table.isPending ? (
         <Skeleton height={300} />
       ) : table.isError ? (

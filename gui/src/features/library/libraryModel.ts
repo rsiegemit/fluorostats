@@ -55,11 +55,25 @@ export function filterEntries(entries: Entry[], query: string): Entry[] {
   });
 }
 
-/** A blank (no-dye) control, by its file name. */
 /** The one way a folder that cannot be read is named, wherever a listing is shown. */
 export const FOLDER_UNLISTED = "This folder could not be listed";
 
-export const isBlankName = (path: string) => /control|blank|no.?fluo/i.test(basename(path));
+/** Whole words that say a file holds no dye ("blank 2", "GelMA no fluoro (3)", "unstained", "no_dye"), in any script:
+    a letter or digit never touches the word's start, nor a letter its end. */
+const BLANK_WORDS = /(?<![\p{L}\p{N}])(?:blanks?|background|bkgd?|autofluo\p{L}*|unstained|unlabell?ed|dye[\s_-]?free|no[\s_-]?(?:fluo\p{L}*|dyes?|stain\p{L}*|label\p{L}*))(?!\p{L})/iu;
+
+/** A blank (no-dye) stack, by its file name: only words that say so. "Control" never does (a control group is a condition). */
+export const isBlankName = (path: string) => BLANK_WORDS.test(fileStem(basename(path)));
+
+/** "control" or "ctrl" as a whole word of a file's name ("Control 2", "neg ctrl", never "uncontrolled"). */
+export const namesControl = (path: string) => /(?<![\p{L}\p{N}])(?:control|ctrl)(?!\p{L})/iu.test(fileStem(basename(path)));
+
+/** A file named just "control" (or "ctrl"): beside a folder's samples, most often its no-dye control, so it is
+    offered first as a blank where one is chosen; it is never taken for one without the user's say. */
+export const isLoneControl = (path: string) => /^\s*(?:control|ctrl)\s*$/i.test(fileStem(basename(path)));
+
+/** A file that may be a blank: named so, or named just "control". */
+export const looksLikeBlank = (path: string) => isBlankName(path) || isLoneControl(path);
 
 /** Stacks open in the viewer; everything else does something else. */
 export const isStack = (e: Entry) => e.kind === "volume" || e.kind === "image";

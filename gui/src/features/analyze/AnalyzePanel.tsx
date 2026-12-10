@@ -5,6 +5,8 @@ import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
+import { defaultAnalysis } from "@/lib/defaultAnalysis";
+import { stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
 import { basename, fileStem } from "@/lib/format";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
@@ -65,9 +67,11 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const health = useHealth();
 
   const { analysis: chosen, setAnalysis, values: allValues, setValues, blanks, setBlank } = useAnalyze();
-  const analysis = analyses.find((a) => a.id === chosen) ?? analyses[0]!;
+  const analysis = analyses.find((a) => a.id === chosen) ?? defaultAnalysis(analyses, meta.data?.shape[1] ?? null)!;
   const id = analysis.id;
-  const values = useMemo(() => allValues[id] ?? defaultValues(analysis.params), [allValues, id, analysis.params]);
+  // the AUC windows of a depth preview fit the open stack (`withDepthWindows`) until the user sets them
+  const defaults = useMemo(() => withDepthWindows(defaultValues(analysis.params), meta.data ? stackDepthUm(meta.data) : null), [analysis.params, meta.data]);
+  const values = useMemo(() => allValues[id] ?? defaults, [allValues, id, defaults]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
   const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
@@ -97,7 +101,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
         {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
       </div>
-      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} onReset={() => setValues(id, defaultValues(analysis.params))} />
+      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} onReset={() => setValues(id, defaults)} />
       {id === "depth" && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
       <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
       <Section title="Methods">

@@ -13,6 +13,7 @@ import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
 import { figureCommandColors } from "@/features/results/board/figure";
 import type { ParentRun } from "./CommandDialog";
+import { type Quantity, quantitiesIn } from "./quantities";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -31,21 +32,35 @@ function columnStart(cmd: Command, variant: Variant | null, name: string, column
   return firstPresent([variant?.defaults[name], ...(cmd.column_defaults[name] ?? [])], columns);
 }
 
-/** The numbers in a group's name, in order ("ALMA 1.5%" → [1.5], "Run024_c25" → [24, 25]). */
-const numbersIn = (name: string): number[] => (name.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+/**
+ * The kinds of figure `columns` can draw: a kind is left out when a column it cannot draw without names a
+ * column of its own ("modality" for Measures by stain) that the table lacks, with no fallback the table has.
+ * Every kind with no table (`columns` empty), and the chosen one (`keep`), always stays.
+ */
+export function drawableVariants(cmd: Command, columns: readonly string[], keep: string | null = null): Variant[] {
+  if (!columns.length) return cmd.variants;
+  return cmd.variants.filter((v) => {
+    const named = (v.required ?? []).filter((name) => v.defaults[name] !== undefined || cmd.column_defaults[name]?.length);
+    return v.id === keep || named.every((name) => columnStart(cmd, v, name, columns) !== null);
+  });
+}
 
 /**
- * Each group's number in the series: the first place in their names where the numbers
- * differ ("ALMA 1.5%" → 1.5; "Run024", "Run024_c25" → none, 25, where every name shares
- * 024); none for a name without one there (a base gel, a blank).
+ * Each group's quantity in the series (`quantitiesIn`, units converted: "4 h" and "1 day" are 4 and 24 hours):
+ * the first place in their names where the quantities differ ("ALMA 1.5%" → 1.5 %; "Run024", "Run024_c25" →
+ * none, 25); none for a name without one there (a base material, a blank).
  */
-export function seriesNumbers(groups: readonly string[]): (number | null)[] {
-  const all = groups.map(numbersIn);
-  const at = (i: number) => all.map((ns) => ns[i] ?? null);
-  const longest = Math.max(0, ...all.map((ns) => ns.length));
-  const place = Array.from({ length: longest }, (_, i) => i).find((i) => new Set(at(i)).size > 1);
-  return place === undefined ? at(0) : at(place);
+function seriesQuantities(groups: readonly string[]): (Quantity | null)[] {
+  const all = groups.map(quantitiesIn);
+  const at = (i: number) => all.map((qs) => qs[i] ?? null);
+  const longest = Math.max(0, ...all.map((qs) => qs.length));
+  const differ = (i: number) => new Set(at(i).map((q) => (q ? `${q.kind} ${q.value}` : null))).size > 1;
+  const place = Array.from({ length: longest }, (_, i) => i).find(differ);
+  return at(place ?? 0);
 }
+
+/** Each group's number in the series, in its kind's base unit (hours, mol/L, %, °C); none for a name without one. */
+export const seriesNumbers = (groups: readonly string[]): (number | null)[] => seriesQuantities(groups).map((q) => q?.value ?? null);
 
 /**
  * The order a trend starts in, for the user to check: the control first, then the groups
@@ -65,15 +80,17 @@ export function trendOrder(groups: readonly string[], control: string | null): s
 const SERIES_MIN = 3;
 
 /**
- * The conditions in order when they form a dose or time series (`trendOrder`): three or more,
- * at most one (a base gel, or the control) without a number, the rest numbered apart. Null otherwise.
+ * The conditions in order when they may form a dose or time series (`trendOrder`): three or more, at most
+ * one (a base material, or the control) without a number, the rest numbered apart in one kind of unit
+ * ("4 h", "1 day"; never "4 h" beside "10 nM"; a clone or batch number is no dose: `quantitiesIn`).
+ * Null otherwise. It is a suggestion: the user checks the order.
  */
 export function orderedSeries(groups: readonly string[], control: string | null): string[] | null {
-  const numbers = seriesNumbers(groups);
-  const unnumbered = numbers.filter((n) => n === null).length;
-  const numbered = numbers.filter((n): n is number => n !== null);
-  if (groups.length < SERIES_MIN || unnumbered > 1 || numbered.length < SERIES_MIN - 1 || new Set(numbered).size < numbered.length) return null;
-  return trendOrder(groups, control);
+  const numbered = seriesQuantities(groups).filter((q): q is Quantity => q !== null);
+  const values = numbered.map((q) => q.value);
+  const unnumbered = groups.length - numbered.length;
+  if (groups.length < SERIES_MIN || unnumbered > 1 || numbered.length < SERIES_MIN - 1 || new Set(values).size < values.length) return null;
+  return new Set(numbered.map((q) => q.kind)).size === 1 ? trendOrder(groups, control) : null;
 }
 
 /** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */

@@ -10,7 +10,7 @@ import { inSingleKeyScope } from "@/lib/shortcuts";
 import { toggleCompared, useApp } from "@/app/store";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { THUMB_SIZE, requestThumb, useThumbPending, useThumbs } from "@/lib/thumbs";
-import { isBlankName, rootOf } from "./libraryModel";
+import { looksLikeBlank, rootOf } from "./libraryModel";
 import { folderStacks, shortNames, siblingFolders, stepStack } from "./stackModel";
 import s from "./StackRail.module.css";
 
@@ -107,9 +107,9 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
   const paths = useMemo(() => stacks.map((e) => e.path), [stacks]);
   useStepKeys(paths, stackPath, openStack);
 
-  const samples = stacks.filter((e) => !isBlankName(e.path));
+  const samples = stacks.filter((e) => !looksLikeBlank(e.path));
   const short = shortNames(samples.map((e) => fileStem(e.name)));
-  const labelOf = (e: Entry) => (isBlankName(e.path) ? fileStem(e.name) : (short[samples.indexOf(e)] ?? e.name));
+  const labelOf = (e: Entry) => (looksLikeBlank(e.path) ? fileStem(e.name) : (short[samples.indexOf(e)] ?? e.name));
 
   return (
     <nav className={s.rail} aria-label="Stacks">

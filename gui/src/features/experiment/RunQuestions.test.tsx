@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { RunPanel } from "./RunPanel";
 import type { Experiment } from "./useExperiment";
 import { unblanked } from "./useRunQuestions";
-import { oddChannels } from "./useChannelCheck";
+import { informativeNames, oddChannels, positionNote } from "./useChannelCheck";
 
 const stack = (id: string) => ({ id, path: `/d/${id}.tif`, label: null, role: "primary", suggestion: null });
 const cond = (id: string, blanks: string[], ids: string[]) => ({ id, name: id, color: 0, blanks, stacks: ids.map(stack) });
@@ -51,7 +51,7 @@ describe("Run's question about stacks on other channels", () => {
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(ex.run).not.toHaveBeenCalled();
-    expect(screen.getByText("Day 5 (1) would be measured on the wrong channels.")).toBeInTheDocument();
+    expect(screen.getByText("Day 5 (1) may be measured on the wrong channels.")).toBeInTheDocument();
     // said once, in the question
     expect(screen.getAllByText(ODD.sentence)).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Keep it out of the statistics" })).toHaveFocus();
@@ -69,6 +69,13 @@ describe("Run's question about stacks on other channels", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await userEvent.click(screen.getByRole("button", { name: "Count it anyway" }));
     expect(ex.run).toHaveBeenCalledOnce();
+  });
+
+  it("offers counting them first when keeping them out would leave nothing to count", async () => {
+    const ex = experiment({ draft: { conditions: [cond("Day 5", [], ["d5"])], folder: null, control: null }, oddChannels: [ODD] });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByRole("button", { name: "Count it anyway" })).toHaveFocus();
   });
 });
 
@@ -98,15 +105,38 @@ describe("Run's question about a condition without a blank", () => {
 });
 
 describe("stacks whose channel names show no live or dead dye", () => {
-  it("are the counted stacks the server notes, unless both channels are set", () => {
-    const draft = { conditions: [{ ...cond("Day 5", [], ["d5", "c"]), stacks: [stack("d5"), stack("c"), { ...stack("x"), role: "aux" }] }], folder: null, control: null };
-    const note = "no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain";
+  const note = "no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain";
+  const ch = (...names: string[]) => names.map((name) => ({ name }));
+  const draft = { conditions: [{ ...cond("Day 5", [], ["d5", "c", "e"]), stacks: [stack("d5"), stack("c"), stack("e"), { ...stack("x"), role: "aux" }] }], folder: null, control: null };
+
+  it("are the counted stacks the server notes whose names differ from most stacks', unless both channels are set", () => {
     const meta = new Map([
-      ["/d/d5.tif", { live_dead_note: note }],
-      ["/d/c.tif", { live_dead_note: "" }],
-      ["/d/x.tif", { live_dead_note: note }],
+      ["/d/d5.tif", { live_dead_note: note, channels: ch("DAPI", "Alexa Fluor 647") }],
+      ["/d/c.tif", { live_dead_note: "", channels: ch("Alexa Fluor 488", "PI") }],
+      ["/d/e.tif", { live_dead_note: "", channels: ch("Alexa Fluor 488", "PI") }],
+      ["/d/x.tif", { live_dead_note: note, channels: ch("DAPI", "Alexa Fluor 647") }],
     ]);
     expect(oddChannels(draft as never, meta)).toEqual([{ stackId: "d5", label: "d5", sentence: `d5: ${note}.` }]);
     expect(oddChannels(draft as never, meta, true)).toEqual([]);
+    expect(positionNote(draft as never, meta, oddChannels(draft as never, meta))).toBeNull();
+  });
+
+  it("are none when the names say nothing (Ch1, Ch2) or every stack is named alike: one note says the channels go by position", () => {
+    for (const names of [ch("Ch1-T1", "Ch2-T2"), ch("C1", "C2"), ch("Channel 0", "Channel 1"), ch("DAPI", "Alexa Fluor 647")]) {
+      const meta = new Map(["d5", "c", "e", "x"].map((id) => [`/d/${id}.tif`, { live_dead_note: "no channel name shows a live or dead dye", channels: names }]));
+      const odd = oddChannels(draft as never, meta);
+      expect(odd).toEqual([]);
+      expect(positionNote(draft as never, meta, odd)).toBe(
+        `The channel names (${names.map((n) => n.name).join(", ")}) do not show a live and a dead dye, so the run takes those channels by position: set the live and dead channels if that may be wrong.`,
+      );
+      expect(positionNote(draft as never, meta, odd, true)).toBeNull();
+    }
+  });
+
+  it("tells names that say what a channel holds from generic ones", () => {
+    expect(informativeNames(["Ch1", "Ch2"])).toBe(false);
+    expect(informativeNames(["", "CH 2-T1"])).toBe(false);
+    expect(informativeNames(["488 nm", "Ch2"])).toBe(true);
+    expect(informativeNames(["Green", "Red"])).toBe(true);
   });
 });

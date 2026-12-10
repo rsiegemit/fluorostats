@@ -3,7 +3,7 @@
 // A "Control" condition's "Control 1", "Control 2" are samples; "blank.tif" beside them may not be.
 
 import { basename, dirname, fileStem } from "@/lib/format";
-import { isBlankName } from "@/features/library/libraryModel";
+import { isBlankName, namesControl } from "@/features/library/libraryModel";
 import type { Draft } from "./model";
 
 /** The user's answer: the files are blanks, or samples. */
@@ -51,14 +51,16 @@ function suggestion(stacks: readonly RunStack[], flagged: ReadonlySet<string>): 
   const folders = [...new Set(files.map(dirname))];
   const they = files.length === 1 ? "it is" : "they are";
   // a folder named "Control" is the ambiguous case itself (a Control condition): only "blank" or "no fluo" names a blanks folder
-  if (folders.every((f) => /blank|no.?fluo/i.test(basename(f)) && !othersIn(f))) return `${they} alone in a folder named like a blank (${folders.map((f) => basename(f)).join(", ")})`;
+  if (folders.every((f) => isBlankName(f) && !othersIn(f))) return `${they} alone in a folder named like a blank (${folders.map((f) => basename(f)).join(", ")})`;
   if (files.every((p) => /^control$/i.test(fileStem(basename(p))) && othersIn(dirname(p)))) return `${they} named just “control”, beside other stacks`;
   return null;
 }
 
-/** The question to ask before a run of `stacks`, or null when no file looks like a blank. */
-export function blankQuestion(stacks: readonly RunStack[]): BlankQuestion | null {
-  const files = stacks.filter((s) => isBlankName(s.path)).map((s) => s.path);
+/** The question to ask before a run of `stacks`, or null when no file looks like a blank: named as one, or, for an
+    analysis that takes blanks (`blanksUsed`), with "control" in its name ("Control 1", "control"); a run without blanks
+    measures a Control group's stacks as the samples they are. */
+export function blankQuestion(stacks: readonly RunStack[], blanksUsed = true): BlankQuestion | null {
+  const files = stacks.filter((s) => isBlankName(s.path) || (blanksUsed && namesControl(s.path))).map((s) => s.path);
   if (!files.length) return null;
   const flagged = new Set(files);
   const names = [...new Set(stacks.filter((s) => flagged.has(s.path)).map((s) => s.condition))];

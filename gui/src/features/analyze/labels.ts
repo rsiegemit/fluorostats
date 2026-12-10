@@ -195,7 +195,7 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
   }
   return {
     value: null,
-    explanation: "The signal does not fall with depth, so no exponential can be fitted. This is usual when the dye has filled the whole gel; use the AUC values instead.",
+    explanation: "The signal does not fall with depth, so no exponential can be fitted. This is usual when the dye has filled the whole sample; use the AUC values instead.",
   };
 }
 
@@ -210,11 +210,11 @@ export function surfaceRows(surface: DepthOut["surface"]): StatRow[] | null {
       label: "Median surface depth in the stack",
       value: fmtNumber(surface.surface_offset_um),
       unit: "µm",
-      hint: "How far below the first slice the gel surface lies, median over the field.",
+      hint: "How far below the first slice the sample surface lies, median over the field.",
     },
     {
       key: "surface_censored_fraction",
-      label: "Field already inside the gel",
+      label: "Field already inside the sample",
       value: percent(surface.surface_censored_fraction),
       unit: "%",
       hint: "Share of the field where the stack starts at or below the surface, so the true surface was not imaged there.",

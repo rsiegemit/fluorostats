@@ -4,13 +4,13 @@
 
 import type { Entry } from "@/api/types";
 import { basename, dirname, fileStem } from "@/lib/format";
-import { isBlankName, isStack, naturalCompare } from "./libraryModel";
+import { looksLikeBlank, isStack, naturalCompare } from "./libraryModel";
 
 /** The stacks of a folder listing: blanks first, then natural order by name. */
 export function folderStacks(entries: readonly Entry[]): Entry[] {
   return entries
     .filter(isStack)
-    .sort((a, b) => Number(isBlankName(b.path)) - Number(isBlankName(a.path)) || naturalCompare(fileStem(a.name), fileStem(b.name)));
+    .sort((a, b) => Number(looksLikeBlank(b.path)) - Number(looksLikeBlank(a.path)) || naturalCompare(fileStem(a.name), fileStem(b.name)));
 }
 
 /** The folders of a listing other than `except`, in natural order (the sibling conditions). */

@@ -1,0 +1,80 @@
+// Filling from folders named in many ways, beyond any one lab's naming.
+import { describe, expect, it } from "vitest";
+import type { Entry, Listing } from "@/api/types";
+import { conditionsFromFolders, splitsByName } from "./fill";
+
+const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: null, modified: 0, format: null, reader_missing: null });
+const listing = (path: string, files: string[]): Listing => ({ path, parent: null, entries: files.map((n) => e(path, n)) });
+const names = (paths: readonly string[]) => paths.map((p) => p.split("/").pop());
+
+/** A flat folder's fill: each condition's name, stacks and blanks. */
+const split = (files: string[], usesBlanks = true) =>
+  conditionsFromFolders(listing("/d/Flat", files), [], "split", false, usesBlanks).draft.conditions.map((c) => [c.name, names(c.stacks.map((s) => s.path)), names(c.blanks)]);
+
+describe("a flat folder split by name", () => {
+  it.each([
+    [["Sample_A_rep1.tif", "Sample_A_rep2.tif", "Sample_B_rep1.tif", "Sample_B_rep2.tif"], ["Sample_A", "Sample_B"]],
+    [["ctrl-01.tif", "ctrl-02.tif", "drug-01.tif", "drug-02.tif"], ["ctrl", "drug"]],
+    [["WT_1.tif", "WT_2.tif", "KO_1.tif", "KO_2.tif"], ["KO", "WT"]],
+    [["0nM_1.tif", "0nM_2.tif", "10nM_1.tif", "10nM_2.tif"], ["0nM", "10nM"]],
+    [["t=0_1.tif", "t=0_2.tif", "t=24_1.tif", "t=24_2.tif"], ["t=0", "t=24"]],
+    [["4 h (1).tif", "4 h (2).tif", "1 day (1).tif", "1 day (2).tif"], ["1 day", "4 h"]],
+    [["-20C_1.tif", "-20C_2.tif", "4C_1.tif", "4C_2.tif", "37C_1.tif", "37C_2.tif"], ["4C", "37C", "-20C"]], // natural order: a trend orders them by value
+    [["Gélatine 1.tif", "Gélatine 2.tif", "Agarose 1.tif", "Agarose 2.tif"], ["Agarose", "Gélatine"]],
+    [["明胶_1.tif", "明胶_2.tif", "对照_1.tif", "对照_2.tif"], ["对照", "明胶"]],
+    [["ゼラチン 1.tif", "ゼラチン 2.tif", "コントロール 1.tif", "コントロール 2.tif"], ["コントロール", "ゼラチン"]],
+    // "short" or "deep" name the material unless they follow the replicate number
+    [["short fibre 1.tif", "short fibre 2.tif", "long fibre 1.tif", "long fibre 2.tif"], ["long fibre", "short fibre"]],
+    [["deep 1.tif", "deep 2.tif", "shallow 1.tif", "shallow 2.tif"], ["deep", "shallow"]],
+  ])("splits %j by name", (files, conditions) => {
+    expect(split(files).map(([n]) => n)).toEqual(conditions);
+    expect(splitsByName(files.map((f) => `/d/Flat/${f}`))).toBe(true);
+  });
+
+  it("keeps a sample re-imaged under a word after its number (1_3 deep2) in its own condition", () => {
+    expect(split(["1_1.tif", "1_2.tif", "1_3.tif", "1_3 deep.tif", "1_3 deep2.tif", "2_1.tif", "2_2.tif", "2_3 deep.tif"]).map(([n, s]) => [n, s])).toEqual([
+      ["1", ["1_1.tif", "1_2.tif", "1_3.tif", "1_3 deep.tif", "1_3 deep2.tif"]],
+      ["2", ["2_1.tif", "2_2.tif", "2_3 deep.tif"]],
+    ]);
+  });
+});
+
+describe("blanks in a fill", () => {
+  const files = ["A_1.tif", "A_2.tif", "B_1.tif", "B_2.tif", "no dye.tif"];
+
+  it("are taken for an analysis that takes them, by a name that says so", () => {
+    expect(split(files)).toEqual([
+      ["A", ["A_1.tif", "A_2.tif"], ["no dye.tif"]],
+      ["B", ["B_1.tif", "B_2.tif"], ["no dye.tif"]],
+    ]);
+  });
+
+  it("are never taken for an analysis without blanks: the stack is a sample (its own condition), and Run asks about it", () => {
+    expect(split(files, false)).toEqual([
+      ["A", ["A_1.tif", "A_2.tif"], []],
+      ["B", ["B_1.tif", "B_2.tif"], []],
+      ["no dye", ["no dye.tif"], []],
+    ]);
+    const r: Listing = { path: "/d", parent: null, entries: [e("/d", "A", "folder")] };
+    const one = conditionsFromFolders(r, [listing("/d/A", ["s1.tif", "blank.tif"])], "split", false, false).draft.conditions[0]!;
+    expect([names(one.stacks.map((s) => s.path)), one.blanks]).toEqual([["blank.tif", "s1.tif"], []]);
+  });
+
+  it("are never a Control condition's stacks, and a lone control never stops a split", () => {
+    const r: Listing = { path: "/d", parent: null, entries: ["Control", "Treated"].map((f) => e("/d", f, "folder")) };
+    const out = conditionsFromFolders(r, [listing("/d/Control", ["control_a.tif", "control_b.tif", "control_c.tif"]), listing("/d/Treated", ["treated_a.tif", "treated_b.tif"])]);
+    expect(out.draft.conditions.map((c) => [c.name, names(c.stacks.map((s) => s.path)), c.blanks])).toEqual([
+      ["Control", ["control_a.tif", "control_b.tif", "control_c.tif"], []],
+      ["Treated", ["treated_a.tif", "treated_b.tif"], []],
+    ]);
+    expect(split(["control.tif", "A_1.tif", "A_2.tif", "B_1.tif", "B_2.tif"]).map(([n, s]) => [n, s])).toEqual([
+      ["control", ["control.tif"]], // named as the control: first
+      ["A", ["A_1.tif", "A_2.tif"]],
+      ["B", ["B_1.tif", "B_2.tif"]],
+    ]);
+    expect(split(["uncontrolled_1.tif", "uncontrolled_2.tif", "controlled_1.tif", "controlled_2.tif"]).map(([n, , b]) => [n, b])).toEqual([
+      ["controlled", []],
+      ["uncontrolled", []],
+    ]);
+  });
+});

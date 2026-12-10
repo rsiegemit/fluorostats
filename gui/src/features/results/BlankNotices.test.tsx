@@ -13,10 +13,10 @@ describe("BlankNotices", () => {
   });
 
   it("names each file named like a blank that was measured as a sample", () => {
-    const files = ["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/B/b1.tif"];
+    const files = ["/d/Control/Control 1.tif", "/d/A/blank 1.tif", "/d/A/blank 2.tif", "/d/B/b1.tif"];
     render(<BlankNotices run={run({ tool: "quant3d", files_read: { files } })} />);
     const list = screen.getByRole("list", { name: "Files named like blanks, measured as samples" });
-    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Control/Control 1.tifmeasured as a sample", "Control/Control 2.tifmeasured as a sample"]);
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["A/blank 1.tifmeasured as a sample", "A/blank 2.tifmeasured as a sample"]);
     expect(screen.getByText("2 files named like blanks, measured as samples")).toBeInTheDocument();
   });
 
