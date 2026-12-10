@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useMeta } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { defaultChannels, useApp } from "@/app/store";
-import { Button, Tooltip } from "@/components";
+import { Button, focusOnPress, Tooltip } from "@/components";
 import { fmtNumber } from "@/lib/format";
 import { SHORTCUTS, typingIn } from "@/lib/shortcuts";
 import { cssVar } from "@/lib/color";
@@ -117,6 +117,7 @@ function CompareDepth({ nz, umPerPlane }: { nz: number; umPerPlane: number }) {
         step={1}
         value={at}
         disabled={nz < 2}
+        onPointerUp={focusOnPress}
         onChange={(e) => setIndex("z", Number(e.target.value))}
       />
       <span className={s.depthText}>

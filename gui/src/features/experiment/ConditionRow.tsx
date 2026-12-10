@@ -40,8 +40,10 @@ export interface ConditionRowProps {
   onLeaveOut: (stackIds: string[]) => void;
   /** Remove this condition and its stacks (with an Undo). */
   onRemove: () => void;
-  /** Why the server cannot read a stack, by path. */
+  /** Why the server cannot read a stack, or the analysis cannot measure one (`unfit`), by path. */
   unreadable: ReadonlyMap<string, string>;
+  /** The stacks read that the analysis cannot measure (a 2D image for an analysis of depth, a flat stack). */
+  unfit?: ReadonlySet<string>;
 }
 
 /** The line showing where a dragged condition would land: above this row, or below the last. */
@@ -109,7 +111,7 @@ export function ConditionRow(p: ConditionRowProps) {
   );
 }
 
-function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
+function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable, unfit }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
@@ -137,6 +139,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
             usesExtras={usesExtras}
             missing={missing.has(st.id)}
             unreadable={unreadable.get(st.path)}
+            unfit={unfit?.has(st.path)}
             describedBy={unreadableNoteId(c.id)}
             drag={drag}
             onSelect={(mods) => selection.click(st.id, mods)}

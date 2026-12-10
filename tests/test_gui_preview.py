@@ -297,6 +297,22 @@ def test_viability_preview_runs_the_driver_per_stack_function(env):
     assert odd.status_code == 422 and "attenuation_correction" in odd.json()["detail"]
 
 
+def test_depth_preview_subtracts_the_mean_of_a_runs_blanks(env):
+    """A stack opened from a run whose condition had several blanks previews with their
+    slice-by-slice mean, as the run subtracted it, not with the first blank alone."""
+    c, p = env["client"], env["paths"]
+
+    def sub(**blank):
+        r = c.post("/api/preview/depth", json={"path": p["b1"], "surface": "first_slice", **blank})
+        assert r.status_code == 200, r.text
+        return np.array(r.json()["profile"]["bg_subtracted"], dtype=float)
+
+    one = sub(blank=p["blank"])
+    np.testing.assert_allclose(sub(blanks=[p["blank"], p["blank"]]), one)
+    # the list wins over ``blank``, and its mean is not its first blank's level
+    assert not np.allclose(sub(blanks=[p["blank"], p["a1"]], blank=p["blank"]), one)
+
+
 def test_depth_preview_takes_the_fit_settings(env):
     c, p = env["client"], env["paths"]
     body = {"path": p["b1"], "blank": p["blank"], "fit_r2_threshold": 0.0, "fit_offset": True}

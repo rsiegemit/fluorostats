@@ -66,6 +66,7 @@ export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestK
             onLeaveOut={leaveOut}
             onRemove={() => out.removeCondition(c.id)}
             unreadable={ex.unreadable}
+            unfit={ex.unfitPaths}
           />
         ))}
       </div>

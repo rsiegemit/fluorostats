@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
-import type { Analysis } from "@/api/types";
+import type { Analysis, ChannelInfo } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
@@ -59,6 +59,24 @@ export function AnalyzePanel() {
   return <Analyze stackPath={stackPath} analyses={analyses.data} />;
 }
 
+/** Whose numbers these are: the first pane's when comparing, and the run's settings when opened from a result. */
+function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: boolean; stackPath: string; fromRunName: string | null; blanks: number }) {
+  return (
+    <>
+      {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
+      {fromRunName !== null && (
+        <p className={s.comparing}>
+          Settings from run {fromRunName}
+          {blanks > 1 && `; background: the mean of its ${blanks} blanks, as the run subtracted it`}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Each channel's name at its index ("" where the stack names none). */
+const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
+
 function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
   const navigate = useNavigate();
   const setPendingRun = useApp((st) => st.setPendingRun);
@@ -66,7 +84,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const meta = useMeta(stackPath);
   const health = useHealth();
 
-  const { analysis: chosen, setAnalysis, values: allValues, setValues, blanks, setBlank } = useAnalyze();
+  const { analysis: chosen, setAnalysis, values: allValues, setValues, blanks, setBlank, fromRun } = useAnalyze();
   const analysis = analyses.find((a) => a.id === chosen) ?? analyses[0]!;
   const id = analysis.id;
   const values = useMemo(() => allValues[id] ?? defaultValues(analysis.params), [allValues, id, analysis.params]);
@@ -75,15 +93,16 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
   // a stack too large for this computer is previewed on a central region (`RegionNote` says so)
   const budget = usePreviewBudget(analysis, values, stackPath);
-  // a 2D image for an analysis of depth (or a z-stack for 2D coverage) is said here, never sent to be refused
+  // opened from a run whose condition had several blanks: their mean, as the run subtracted it (until the blank is changed here)
+  const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
+  const runBlanks = ofRun?.blanks ?? [];
   const mismatch = sliceMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1]);
-  const request = withRegion(blankSettled && budget.settled && mismatch === null ? buildPreviewRequest(analysis, values, stackPath, blank) : null, budget.region);
+  const request = withRegion(blankSettled && budget.settled && mismatch === null ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
 
-  const channels = meta.data?.channels ?? [];
-  const channelNames = Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
+  const channelNames = namesByIndex(meta.data?.channels ?? []);
   const record = analyzeRecord(analysis, values, { channelNames, blank, version: health.data?.version ?? null, result: preview.result });
   const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings);
@@ -99,8 +118,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
     <div className={s.panel}>
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} />
-        {/* side by side, the numbers here are still the open stack's alone: say which */}
-        {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
+        <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         <RegionNote budget={budget} analysis={analysis} />
       </div>

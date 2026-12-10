@@ -41,8 +41,9 @@ test("an unreadable stack is named on its tile, in its condition and by Run, wit
   await expect(page.locator(`[id="${described}"]`)).toHaveText(why);
   const side = page.getByRole("complementary", { name: "Analysis and run" });
   await expect(side.getByText("2 files cannot be used. Leave them out to run the rest.")).toBeVisible();
-  // a readable stack is not flagged
-  await expect(page.getByRole("button", { name: /, unreadable$/ })).toHaveCount(2);
+  // the 2D image was read: its tile says it cannot be measured, never that it cannot be read; a readable stack is not flagged
+  await expect(page.getByRole("button", { name: /, unreadable$/ })).toHaveCount(1);
+  await expect(row.getByRole("button", { name: "flat, cannot be measured" })).toContainText("Not measurable");
 });
 
 test.describe("a folder run with a blank, a truncated stack and a 2D image", () => {
@@ -73,6 +74,7 @@ test.describe("a folder run with a blank, a truncated stack and a 2D image", () 
   test("leaves the blank chosen out of the samples and says so, above every view and in Methods", async ({ page }) => {
     const notice = page.getByRole("region", { name: "Run" }).getByRole("note").filter({ hasText: "left out as a blank" });
     await expect(notice).toContainText("1 file left out as a blank");
+    await notice.getByRole("button", { name: "Show" }).click();
     await expect(notice.getByRole("list", { name: "Files left out as blanks" }).getByRole("listitem")).toHaveText(["A/blank.tifchosen as a blank"]);
     await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Record/ }).click();
     await expect(notice).toBeVisible();

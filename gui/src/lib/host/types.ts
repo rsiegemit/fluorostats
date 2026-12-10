@@ -82,6 +82,9 @@ export interface Host {
   setTitle(title: string): void;
   /** Whether an analysis is running, so closing the window can ask first. */
   setBusy(busy: boolean): void;
+  /** A run ended (`id`, its job): the desktop app, when its window is not in front, badges and bounces
+      its Dock icon and shows a notification of `title` and `body`; elsewhere nothing (the page's toast says it). */
+  runFinished(id: string, title: string, body: string): void;
   setMenu(menu: AppMenu): Promise<void>;
   /** Files and folders dropped on the window, as paths; returns the way to stop listening. */
   onDrop(handler: (paths: string[]) => void): () => void;

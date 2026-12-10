@@ -11,10 +11,12 @@ export interface PreviewRequest {
   body: Record<string, unknown>;
 }
 
-/** The preview request for an analysis, or null when it has no live preview. */
-export function buildPreviewRequest(analysis: Analysis, values: SettingValues, path: string, blank: string | null): PreviewRequest | null {
+/** The preview request for an analysis, or null when it has no live preview. `runBlanks`, a depth run's several
+    blanks for the stack opened from it, are averaged as the run averaged them. */
+export function buildPreviewRequest(analysis: Analysis, values: SettingValues, path: string, blank: string | null, runBlanks: readonly string[] = []): PreviewRequest | null {
   if (!analysis.previewable) return null;
-  return { kind: analysis.id, body: { path, ...(analysis.uses_blank && { blank }), ...previewBody(analysis, values) } };
+  const several = analysis.id === "depth" && runBlanks.length > 1 ? { blanks: [...runBlanks] } : {};
+  return { kind: analysis.id, body: { path, ...(analysis.uses_blank && { blank }), ...several, ...previewBody(analysis, values) } };
 }
 
 /** The analyses that measure through depth: one 2D image has none. */

@@ -6,6 +6,7 @@
 
 mod close;
 mod engine;
+mod finished;
 mod opened;
 mod save;
 #[cfg(all(feature = "snapshot", target_os = "macos"))]
@@ -35,7 +36,8 @@ fn build_window(app: &tauri::AppHandle) -> tauri::Result<()> {
         .title(APP_TITLE)
         .inner_size(DEFAULT_WINDOW.0, DEFAULT_WINDOW.1)
         .min_inner_size(MIN_WINDOW.0, MIN_WINDOW.1)
-        .on_navigation(move |url| engine::allow_navigation(&nav, url));
+        .on_navigation(move |url| engine::allow_navigation(&nav, url))
+        .on_page_load(|window, payload| engine::on_page_load(&window, &payload));
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -81,10 +83,12 @@ fn main() {
         .manage(engine::Engine::default())
         .manage(opened::Opened::default())
         .manage(zoom::Zoom::default())
+        .manage(finished::Unseen::default())
         .invoke_handler(tauri::generate_handler![
             save::save_file,
             close::set_busy,
             engine::restart_engine,
+            finished::run_finished,
             opened::take_opened,
             zoom::zoom_window
         ])
@@ -109,6 +113,11 @@ fn main() {
             event: WindowEvent::CloseRequested { api, .. },
             ..
         } if label == MAIN_WINDOW => close::on_close_requested(handle, &api),
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::Focused(true),
+            ..
+        } if label == MAIN_WINDOW => finished::seen(handle),
         RunEvent::ExitRequested { api, .. } => close::on_exit_requested(handle, &api),
         RunEvent::Exit => engine::stop(handle),
         #[cfg(target_os = "macos")]

@@ -4,6 +4,7 @@ import { usesExtras } from "./manifest";
 import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
+import { useFirstSliceAsk } from "./SurfaceQuestion";
 
 /** Stacks that may be extra fields, still unanswered: Run asks once before counting them as samples. */
 const openSuggestions = (ex: Experiment) => (ex.manifestKind && usesExtras(ex.manifestKind) ? ex.counts.suggestions : 0);
@@ -22,13 +23,14 @@ export function unblanked(draft: Draft, blanksUsed: boolean): Unblanked[] {
   return without.length && without.length < measured.length ? without.map((c) => ({ id: c.id, name: c.name })) : [];
 }
 
-type Step = "extras" | "blanks" | "channels" | "noBlank";
-const ORDER: readonly Step[] = ["extras", "blanks", "channels", "noBlank"];
+type Step = "extras" | "blanks" | "channels" | "noBlank" | "surface";
+const ORDER: readonly Step[] = ["extras", "blanks", "channels", "noBlank", "surface"];
 
 /**
  * The questions Run asks before it starts, one at a time: possible extra fields, files that
  * look like blanks, stacks whose channel names show no live or dead dye (kept out of the
- * statistics as extra fields unless the user runs them anyway), then conditions without a blank beside conditions with one. Run (and ⌘R, which
+ * statistics as extra fields unless the user runs them anyway), conditions without a blank beside conditions with one, then
+ * depth taken from the first slice of stacks that seem to start above the gel (asked once for those stacks). Run (and ⌘R, which
  * presses it) goes through the same questions. Files that look like blanks are never taken for
  * blanks or samples without an answer, and that answer holds for those files until they change;
  * the other questions are asked at every run.
@@ -41,8 +43,9 @@ export function useRunQuestions(ex: Experiment) {
   const [step, setStep] = useState<Step | null>(null);
   const [answer, setAnswer] = useState<{ key: string; choice: BlankAnswer } | null>(null);
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
+  const firstSlice = useFirstSliceAsk(ex);
 
-  const due: Record<Step, boolean> = { extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, noBlank: noBlank.length > 0 };
+  const due: Record<Step, boolean> = { extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null) => {
     setStep(null);
     // a folder run leaves the files chosen as blanks out of its samples (--leave-out)
@@ -79,6 +82,9 @@ export function useRunQuestions(ex: Experiment) {
     setStep(null);
   };
 
+  // detecting closes the question (Run then runs with the surface detected); running from the first slice is not asked again
+  const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => setStep(null)), onRun: () => firstSlice.accept(() => next("surface")) };
+
   const shown = step && due[step] ? step : null;
   return {
     shown,
@@ -87,5 +93,6 @@ export function useRunQuestions(ex: Experiment) {
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
     channels: { odd, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
+    surface,
   };
 }

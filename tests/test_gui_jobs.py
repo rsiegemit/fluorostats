@@ -757,3 +757,24 @@ def test_event_stream_waits_between_polls_until_the_job_ends(tmp_path, sleeper):
     text = client.get(f"/api/jobs/{job.id}/events", params={"interval": 0.1}).text
     assert text.count("event: job") >= 2  # running, then cancelled
     assert '"running"' in text and '"cancelled"' in text
+
+
+def test_job_events_say_they_are_alive_while_a_job_is_silent(tmp_path, sleeper, monkeypatch):
+    """A job that writes nothing for a while (queued, or a long step) still sends a comment
+    line now and then, so a browser never drops the stream as timed out."""
+    import threading
+
+    from fluorostats.gui import routes
+
+    monkeypatch.setattr(routes, "EVENTS_HEARTBEAT_S", 0.15)
+    root = tmp_path / "data"
+    root.mkdir()
+    settings = GuiSettings.create([root], tmp_path / "work")
+    app = create_app(settings)
+    app.state.jobs = JobManager(settings.workdir, python=sleeper)
+    client = TestClient(app, base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    job = app.state.jobs.submit("quant3d", {"input_dir": str(root)}, None, "slow")
+    threading.Timer(0.8, app.state.jobs.cancel, args=(job.id,)).start()
+    text = client.get(f"/api/jobs/{job.id}/events", params={"interval": 0.1}).text
+    assert ": still here\n\n" in text and '"cancelled"' in text

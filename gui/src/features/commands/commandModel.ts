@@ -3,7 +3,7 @@
 // what they start at, what a table offers its column settings, and where the
 // outputs go. Pure functions; the catalog (`GET /api/commands`) owns every fact.
 
-import type { Command, CommandId, Param, Table, Variant } from "@/api/types";
+import type { AnalysisId, Command, CommandId, Param, Table, Variant } from "@/api/types";
 import { defaultValues, type SettingValues, type TableContext } from "@/components";
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
@@ -112,10 +112,10 @@ const chosenMeasures = (values: SettingValues): string[] =>
  * the measure's name and unit as the value axis and "Condition" under the groups. Nothing
  * for another command, or a figure with no measure chosen.
  */
-export function figureLook(cmd: Command, values: SettingValues): SettingValues {
+export function figureLook(cmd: Command, values: SettingValues, tool: AnalysisId | null = null): SettingValues {
   const measures = Array.isArray(values.metric) ? values.metric.filter((m): m is string => typeof m === "string") : [];
   if (cmd.id !== "figure" || measures.length === 0) return {};
-  const infos = measures.map((m) => metricInfo(m));
+  const infos = measures.map((m) => metricInfo(m, tool));
   return { center: "mean", percent: infos.every((i) => i.format === "percent"), xlabel: "Condition", ylabel: infos.length === 1 ? axisTitle(infos[0]!) : "" };
 }
 
@@ -147,10 +147,10 @@ function swapFilters(after: SettingValues, name: string, old: string[], now: str
 
 /** A form's values after a change (`before` to `after`): the validity filters follow the measures chosen (each measure's own when the
     command filters per measure), and every other filter stays. */
-export function followMeasures(cmd: Command, table: Table, before: SettingValues, after: SettingValues): SettingValues {
+export function followMeasures(cmd: Command, table: Table, before: SettingValues, after: SettingValues, tool: AnalysisId | null = null): SettingValues {
   const filter = cmd.params.find((p) => p.kind === "filters");
   const perMeasure = cmd.params.find((p) => p.kind === "measure_filters");
-  if (JSON.stringify(before.metric) !== JSON.stringify(after.metric)) after = { ...after, ...figureLook(cmd, after) };
+  if (JSON.stringify(before.metric) !== JSON.stringify(after.metric)) after = { ...after, ...figureLook(cmd, after, tool) };
   if (perMeasure) return swapFilters(after, perMeasure.name, measureValidityFilters(chosenMeasures(before), table.columns), measureValidityFilters(chosenMeasures(after), table.columns));
   if (!filter) return after;
   return swapFilters(after, filter.name, validityFilters(chosenMeasures(before), table.columns), validityFilters(chosenMeasures(after), table.columns));
@@ -342,15 +342,26 @@ export const leavesExtraOut = (values: SettingValues): boolean => Object.values(
 /** Whether a stats form runs the trend alone. */
 const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";
 
+/** A command's dialog heading: a Compare groups set to the trend alone is titled as the trend it runs, not as Compare groups. */
+export function commandHeading(cmd: Pick<Command, "id" | "title" | "summary">, values: SettingValues): { title: string; summary: string } {
+  if (cmd.id === "stats" && trendOnly(values)) {
+    return { title: "Trend across conditions", summary: "Whether each measure rises or falls along the conditions' order: Spearman's ρ and the Jonckheere–Terpstra test." };
+  }
+  return { title: cmd.title, summary: cmd.summary };
+}
+
 /** What a run asks, in a few words: Agreement's two methods; one measure, with a trend's order from end to end. Null when it names no single question. */
 function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Record<string, string>): string | null {
   // as the form names a column: its label, else the metric dictionary's words, as the Measures list shows it
   const name = (c: unknown) => (typeof c === "string" ? (labels[c] ?? metricInfo(c).label) : "");
   if (cmd.id === "agreement") return values.method_a && values.method_b ? `${name(values.method_a)} and ${name(values.method_b)}` : null;
   const metrics = Array.isArray(values.metrics) ? values.metrics : [];
-  if (metrics.length !== 1) return null;
   const order = typeof values.order === "string" ? values.order.split(",").map((g) => g.trim()).filter(Boolean) : [];
-  return trendOnly(values) && order.length >= 2 ? `${name(metrics[0])} across ${order[0]} → ${order[order.length - 1]}` : name(metrics[0]);
+  const series = trendOnly(values) && order.length >= 2 ? ` across ${order[0]} → ${order[order.length - 1]}` : null;
+  // a trend in several measures at once (the board's "Test a trend in all 4 measures") is named by its count and series
+  if (metrics.length > 1 && series) return `${metrics.length} measures${series}`;
+  if (metrics.length !== 1) return null;
+  return `${name(metrics[0])}${series ?? ""}`;
 }
 
 /**
