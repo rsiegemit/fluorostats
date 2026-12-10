@@ -4,6 +4,7 @@ import { useWidth } from "./hooks";
 import { ChartFrame } from "./ChartFrame";
 import { circularBins, type RoundBin } from "./chartModel";
 import s from "./charts.module.css";
+import { LEGEND, TICKS } from "./chartMargins";
 
 /** Angles of one group (a condition): its name, colour index and values in degrees. */
 export interface AngleGroup {
@@ -17,6 +18,9 @@ export interface AngleGroup {
 const R = 84;
 const PAD = { x: 46, top: 52, bottom: 24 };
 const BIN = 15;
+/** A rose's key above it, left of its centre (px); its degree and ring labels' distance out from the rim or below the centre. */
+const KEY_X = 40;
+const TICK_OUT = 12;
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 /** A point `r` from the centre at `deg` (0° to the right, counter-clockwise, as angles are measured). */
@@ -67,7 +71,7 @@ function RosePlot({ groups, period, label, things }: { groups: (AngleGroup & { b
   const cols = Math.max(1, Math.floor(w / cellW));
   const h = Math.ceil(groups.length / cols) * cellH;
   const max = Math.max(1, ...groups.flatMap((g) => g.bins.map((b) => b.count)));
-  const rings = scaleLinear().domain([0, max]).ticks(3).filter((t) => t > 0 && Number.isInteger(t));
+  const rings = scaleLinear().domain([0, max]).ticks(TICKS.rings).filter((t) => t > 0 && Number.isInteger(t));
   const radius = (c: number) => R * Math.sqrt(c / max);
   return (
     <div ref={ref} className={s.plot}>
@@ -98,8 +102,8 @@ function Rose({ group: g, cx, cy, period, rings, radius, things }: RoseProps & {
   const top = cy - R - 34;
   return (
     <g>
-      <circle className={s.swatch} cx={cx - 40} cy={top} r={4} style={{ fill: (g.color ?? seriesVar(g.series)) }} />
-      <text className={s.category} x={cx - 32} y={top} dy="0.32em">
+      <circle className={s.swatch} cx={cx - KEY_X} cy={top} r={LEGEND.r} style={{ fill: (g.color ?? seriesVar(g.series)) }} />
+      <text className={s.category} x={cx - KEY_X + LEGEND.textX - LEGEND.swatchX} y={top} dy="0.32em">
         {g.name.length > 14 ? `${g.name.slice(0, 13)}…` : g.name}
         <tspan className={s.n}>
           {" "}
@@ -111,7 +115,7 @@ function Rose({ group: g, cx, cy, period, rings, radius, things }: RoseProps & {
       ))}
       {spokes.map((deg) => {
         const [x1, y1] = at(cx, cy, R, deg);
-        const [lx, ly] = at(cx, cy, R + 12, deg);
+        const [lx, ly] = at(cx, cy, R + TICK_OUT, deg);
         return (
           <g key={deg}>
             <line className={s.grid} x1={cx} y1={cy} x2={x1} y2={y1} />
@@ -123,7 +127,7 @@ function Rose({ group: g, cx, cy, period, rings, radius, things }: RoseProps & {
       })}
       {g.bins.map((b) => b.count > 0 && <path key={b.start} className={s.wedge} d={wedge(cx, cy, radius(b.count), b)} style={{ fill: (g.color ?? seriesVar(g.series)) }} />)}
       {rings.map((t) => (
-        <text key={t} className={s.tick} x={cx + radius(t)} y={cy + 12} textAnchor="middle">
+        <text key={t} className={s.tick} x={cx + radius(t)} y={cy + TICK_OUT} textAnchor="middle">
           {t}
         </text>
       ))}

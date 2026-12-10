@@ -8,6 +8,7 @@ import type { Scalar, Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
 import { groupOrder } from "./summaryModel";
+import { DOMAIN_PAD, TICKS } from "./chartMargins";
 
 const col = (table: Table, name: string | null) => (name === null ? -1 : table.columns.indexOf(name));
 const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
@@ -97,10 +98,10 @@ export function extent(values: readonly number[]): [number, number] {
 export function paddedDomain(values: readonly number[]): [number, number] {
   if (values.length === 0) return [0, 1];
   let [lo, hi] = extent(values);
-  const pad = (hi - lo || Math.abs(hi) || 1) * 0.06;
+  const pad = (hi - lo || Math.abs(hi) || 1) * DOMAIN_PAD.axis;
   lo = lo >= 0 && lo - pad < 0 ? 0 : lo - pad;
   hi += pad;
-  const d = scaleLinear().domain([lo, hi]).nice(5).domain();
+  const d = scaleLinear().domain([lo, hi]).nice(TICKS.value).domain();
   return [d[0]!, d[1]!];
 }
 
