@@ -33,6 +33,7 @@ async function finishOnRecord(page: Page) {
   return page.getByRole("region", { name: "Run" });
 }
 
+// run names never say "blanks": the palette spec searches that word and must find the action, not a run
 test.describe("a folder run whose files look like blanks", () => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
 
@@ -61,7 +62,7 @@ test.describe("a folder run whose files look like blanks", () => {
   });
 
   test("used as blanks, the run leaves them out of the samples and says so, above every view and in Methods", async ({ page }) => {
-    await pressRun(page, `E2E as blanks ${Date.now()}`);
+    await pressRun(page, `E2E left out ${Date.now()}`);
     await side(page).getByRole("button", { name: /^Use (it|them) as (a )?blanks? \(left out of the samples\)$/ }).click();
 
     const run = await finishOnRecord(page);
