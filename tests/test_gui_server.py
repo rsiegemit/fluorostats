@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from fluorostats.cli import cli  # noqa: E402
 from fluorostats.gui import app as gui_app  # noqa: E402
 from fluorostats.gui import create_app  # noqa: E402
+from fluorostats.gui import files as gui_files  # noqa: E402
 from fluorostats.gui.files import classify  # noqa: E402
 from fluorostats.gui.security import TOKEN_HEADER, confine  # noqa: E402
 from fluorostats.gui.settings import GuiSettings  # noqa: E402
@@ -183,6 +184,21 @@ def test_files_lists_and_classifies(env, monkeypatch):
     assert listing["in_run"] is False
     run = c.get("/api/files", params={"path": str(root / "run1")}).json()
     assert run["in_run"] is True
+
+
+def test_files_says_when_the_system_refuses_a_folder(env, monkeypatch):
+    """A folder the system will not let the engine read (macOS privacy settings) answers
+    403 with a reason of its own, not "is not a folder"."""
+
+    def refuse(*_args):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(gui_files, "list_folder", refuse)
+    res = env["client"].get("/api/files", params={"path": str(env["root"])})
+    assert res.status_code == 403
+    detail = res.json()["detail"]
+    assert detail["reason"] == "permission"
+    assert detail["message"].endswith("could not be read: Operation not permitted")
 
 
 def test_in_run_looks_up_to_the_run_but_not_past_the_root(tmp_path):

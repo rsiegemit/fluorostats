@@ -4,7 +4,7 @@ import { ICON } from "@/components/icon";
 import type { Entry, Param } from "@/api/types";
 import { useQuery } from "@tanstack/react-query";
 import { keys, useFiles } from "@/api/hooks";
-import { Button, EmptyState, Field, Notice, Select, Skeleton } from "@/components";
+import { Button, EmptyState, Field, Notice, NoticeActions, Select, Skeleton } from "@/components";
 import { basename, dirname, listed } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { KindIcon } from "@/features/library/FileList";
@@ -104,10 +104,12 @@ function MixedNotice({ mixed, onGroupAbove }: { mixed: ReturnType<typeof useFold
   return (
     <Notice tone="warn" title="Conditions would mix folders">
       “{first.name}” holds stacks from {listed(first.from.map((f) => `“${f || "the folder itself"}”`))}
-      {more}: grouped by the folder each file is in, they would be one condition.{" "}
-      <button type="button" className={s.link} onClick={onGroupAbove}>
-        Group by the folder above instead
-      </button>
+      {more}: grouped by the folder each file is in, they would be one condition.
+      <NoticeActions>
+        <Button size="sm" onClick={onGroupAbove}>
+          Group by the folder above instead
+        </Button>
+      </NoticeActions>
     </Notice>
   );
 }

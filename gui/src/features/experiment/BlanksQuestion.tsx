@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Notice } from "@/components";
+import { Button, Notice, NoticeActions } from "@/components";
 import { basename, dirname } from "@/lib/format";
 import { type BlankAnswer, type BlankQuestion, conditionLine, questionLine } from "./blankQuestion";
 import s from "./RunPanel.module.css";
@@ -32,14 +32,14 @@ export function BlanksQuestion({ question, meaning, onAnswer }: Props) {
   const one = question.files.length === 1;
   const suggested = question.suggestBlanks !== null;
   const blanks = (
-    <button key="blanks" ref={suggested ? first : undefined} type="button" className={s.link} onClick={() => onAnswer("blanks")} aria-describedby={QUESTION}>
+    <Button key="blanks" size="sm" ref={suggested ? first : undefined} onClick={() => onAnswer("blanks")} aria-describedby={QUESTION}>
       {`${one ? "Use it as a blank" : "Use them as blanks"} (${meaning})`}
-    </button>
+    </Button>
   );
   const samples = (
-    <button key="samples" ref={suggested ? undefined : first} type="button" className={s.link} onClick={() => onAnswer("samples")} aria-describedby={QUESTION}>
+    <Button key="samples" size="sm" ref={suggested ? undefined : first} onClick={() => onAnswer("samples")} aria-describedby={QUESTION}>
       {one ? "Keep it as a sample" : "Keep them as samples"}
-    </button>
+    </Button>
   );
   return (
     <Notice>
@@ -55,7 +55,7 @@ export function BlanksQuestion({ question, meaning, onAnswer }: Props) {
           <li key={c.condition}>{conditionLine(c)}</li>
         ))}
       </ul>
-      <span className={s.answers}>{suggested ? [blanks, samples] : [samples, blanks]}</span>
+      <NoticeActions>{suggested ? [blanks, samples] : [samples, blanks]}</NoticeActions>
     </Notice>
   );
 }
