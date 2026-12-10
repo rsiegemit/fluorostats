@@ -8,7 +8,7 @@ export function FillCount({ folder, usesBlanks, className }: { folder: string; u
   const tree = useQuery({ queryKey: keys.fillTree(folder), queryFn: () => listTree(folder) });
   return (
     <span className={className} aria-live="polite">
-      {tree.data ? fillSummary(conditionsFromFolders(tree.data.root, tree.data.subs, "split", tree.data.truncated, usesBlanks)) : tree.isError ? "" : "Counting stacks…"}
+      {tree.data ? fillSummary(conditionsFromFolders(tree.data.root, tree.data.subs, "auto", tree.data.truncated, usesBlanks)) : tree.isError ? "" : "Counting stacks…"}
     </span>
   );
 }
