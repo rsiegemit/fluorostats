@@ -1,6 +1,6 @@
 """Scoring a whole set of segmentations against their ground truths
 (``fluorostats validate --batch``): pairing prediction and truth label images by
-name, and summarising the per-image scores per condition.
+their path inside the chosen folders, else by name, and summarising the per-image scores per condition.
 
 A prediction folder is any folder of label images, or a quant run saved with
 ``--save-labels`` (its ``labels/`` folder is read). Each prediction's condition is
@@ -31,6 +31,9 @@ N_BOOT = 5000
 SEED = 0
 # The folder of a quant run that holds its label images (`cli_measure.LABELS_DIR`).
 RUN_LABELS = "labels"
+# The per-image column, kept in memory only, naming each truth image by its path: two
+# condition folders may hold truths of the same name.
+TRUTH_PATH = "truth_path"
 
 
 def prediction_root(path: Path) -> Path:
@@ -57,38 +60,80 @@ def label_files(root: Path) -> list[Path]:
     return sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in LABEL_SUFFIXES)
 
 
-def _index(files: list[Path], root: Path) -> dict[str, Path]:
-    by_key: dict[str, Path] = {}
+def _rel(path: Path, root: Path) -> str:
+    """``path`` as named inside ``root`` (the chosen folder's own name first): never
+    an absolute path."""
+    return (Path(root.name) / path.relative_to(root)).as_posix()
+
+
+def _folder(path: Path, root: Path) -> str:
+    """The sub-folder of ``root`` holding ``path`` (``"."`` for ``root`` itself)."""
+    return path.parent.relative_to(root).as_posix()
+
+
+def _index(files: list[Path], root: Path) -> dict[tuple[str, str], Path]:
+    """Each file by ``(its sub-folder, its matching name)``; ValueError when two files
+    of one folder share a matching name."""
+    by_key: dict[tuple[str, str], Path] = {}
     for f in files:
-        key = name_key(f)
+        key = (_folder(f, root), name_key(f))
         if key in by_key:
             raise ValueError(
-                f"{by_key[key].relative_to(root)} and {f.relative_to(root)} in {root} have "
-                "the same name; images are matched by name, so each must be unique"
+                f"{_rel(by_key[key], root)} and {_rel(f, root)} have the same name once "
+                "tags such as _mask are dropped; images are matched by name, so each in a "
+                "folder must be unique"
             )
         by_key[key] = f
     return by_key
+
+
+def _truth_for(
+    key: tuple[str, str], preds: dict, truths: dict, truth_root: Path
+) -> Path | None:
+    """The truth of the prediction at ``key``: the one at the same sub-folder and name,
+    else the only truth of that name anywhere when no other prediction has it.
+    ValueError when the name is ambiguous."""
+    if key in truths:
+        return truths[key]
+    name = key[1]
+    same = [t for (_, n), t in truths.items() if n == name]
+    if len(same) == 1 and sum(n == name for _, n in preds) == 1:
+        return same[0]
+    if not same:
+        return None
+    folders = sorted(d for d, n in preds if n == name)
+    raise ValueError(
+        f"{preds[key].name} is in both {' and '.join(folders)}, so it can't be matched by "
+        f"name alone. Put the ground truth in matching sub-folders "
+        f"({', '.join(f'{truth_root.name}/{d}' for d in folders)})."
+    )
 
 
 def match_pairs(
     pred_root: Path, truth_root: Path
 ) -> tuple[list[tuple[str, Path, Path]], list[Path], list[Path]]:
     """``(pairs, predictions without a truth, truths without a prediction)``; each
-    pair is ``(condition, prediction, truth)``. ValueError when two predictions or
-    two truths share a name, or no pair matches."""
+    pair is ``(condition, prediction, truth)``. A prediction matches the truth at the
+    same path inside the truth folder (``crowded/img_1.tif`` with
+    ``truth/crowded/img_1_mask.tif``), else the only truth of its name. ValueError when
+    two images of one folder share a name, a name is ambiguous, or no pair matches;
+    errors name files inside the chosen folders, never by absolute path."""
     preds = _index(label_files(pred_root), pred_root)
     truths = _index(label_files(truth_root), truth_root)
-    pairs = []
+    pairs, used, unmatched_p = [], set(), []
     for key, p in preds.items():
-        if key in truths:
-            sub = p.parent.relative_to(pred_root).as_posix()
-            pairs.append((pred_root.name if sub == "." else sub, p, truths[key]))
+        t = _truth_for(key, preds, truths, truth_root)
+        if t is None:
+            unmatched_p.append(p)
+            continue
+        used.add(t)
+        pairs.append((pred_root.name if key[0] == "." else key[0], p, t))
     if not pairs:
         raise ValueError(
-            f"no label image in {pred_root} has a ground truth of the same name in {truth_root}"
+            f"no label image in {pred_root.name} has a ground truth of the same name in "
+            f"{truth_root.name}"
         )
-    unmatched_p = [p for k, p in preds.items() if k not in truths]
-    unmatched_t = [t for k, t in truths.items() if k not in preds]
+    unmatched_t = [t for t in truths.values() if t not in used]
     return pairs, unmatched_p, unmatched_t
 
 
@@ -128,9 +173,10 @@ def wilcoxon_p(diff: np.ndarray) -> float:
 
 def paired(scores: pd.DataFrame, other: pd.DataFrame) -> pd.DataFrame:
     """Each measure's mean difference, image by image (``scores`` minus ``other``,
-    matched on the truth image), with its percentile-bootstrap interval and the
+    matched on the truth image: its ``truth_path`` when given, else its name), with its percentile-bootstrap interval and the
     Wilcoxon signed-rank p. ValueError when no image was scored by both."""
-    both = scores.merge(other, on="truth", suffixes=("", "_other"))
+    on = TRUTH_PATH if TRUTH_PATH in scores else "truth"
+    both = scores.merge(other, on=on, suffixes=("", "_other"))
     if both.empty:
         raise ValueError("the two segmentations share no scored ground truth image")
     rows = []
@@ -155,6 +201,7 @@ __all__ = [
     "ALL_IMAGES",
     "LABEL_SUFFIXES",
     "MEASURES",
+    "TRUTH_PATH",
     "label_files",
     "match_pairs",
     "name_key",
