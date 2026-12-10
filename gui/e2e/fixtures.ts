@@ -10,6 +10,18 @@ const TOKEN_HEADER = "X-Fluorostats-Token";
 
 export { expect };
 
+/** In Results › Tables, open the table named `words` ("Per stack", or a file name the app has no words for):
+    a segment of the toolbar while the run's tables fit in one, else an option of its pop-up button;
+    a run of one table shows its name alone, with nothing to choose. */
+export async function chooseTable(scope: Page | Locator, words: string): Promise<void> {
+  const segments = scope.getByRole("radiogroup", { name: "Tables" });
+  const popup = scope.getByRole("combobox", { name: "Tables" });
+  const alone = scope.getByText(words, { exact: true });
+  await segments.or(popup).or(alone).first().waitFor();
+  if (await segments.count()) await segments.getByRole("radio", { name: words, exact: true }).click();
+  else if (await popup.count()) await popup.selectOption({ label: words });
+}
+
 /** The fixture folder the server may read, as the server reports paths (symlinks resolved). */
 export const dataRoot = () => realpathSync(path.join(E2E_BASE, "data"));
 
