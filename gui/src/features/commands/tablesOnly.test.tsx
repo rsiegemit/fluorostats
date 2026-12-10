@@ -74,7 +74,7 @@ describe("a table written elsewhere", () => {
         <TableDialog path="/d/x.csv" onClose={() => {}} />
       </QueryClientProvider>,
     );
-    expect(screen.getByText("x.csv could not be read")).toBeTruthy();
+    expect(screen.getByText("x.csv could not be read.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Compare groups…" })).toBeDisabled();
   });
 });
