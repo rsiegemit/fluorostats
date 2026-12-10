@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { toolOfTable } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
-import { cellText, columnLabel, emptyColumns, fileLabel, pickerLabels } from "./columnNames";
+import commandColumns from "@/test/commandColumns.json";
+import { bootstrapPhrase, cellText, columnLabel, emptyColumns, fileLabel, knownColumn, pickerLabels, sourceText } from "./columnNames";
 import type { Column } from "./tableModel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
@@ -65,5 +66,33 @@ describe("a run's tables in words", () => {
     expect(fileLabel("depth_profiles_long.csv")).toBe("Depth profile per stack");
     expect(fileLabel("group_depth_summary.csv")).toBe("Depth profile per condition");
     expect(fileLabel("other.csv")).toBe("other.csv");
+  });
+});
+
+describe("every column the table commands write, in words", () => {
+  // commandColumns.json is pinned against what stats, power, agreement, join and validate write (tests/test_gui_commands.py)
+  const written = Object.entries(commandColumns as Record<string, string[]>).flatMap(([file, cols]) => cols.map((c) => [file, c] as const));
+  const snake = /^[a-z0-9]+(_[a-z0-9]+)+$/;
+
+  it.each(written)("%s: %s has a dictionary name, and no header shows it raw", (_, column) => {
+    expect(knownColumn(column)).toBe(true);
+    const label = columnLabel(column, null);
+    expect(snake.test(label)).toBe(false);
+    expect(pickerLabels([column], null)[column]).toBe(label);
+  });
+
+  it("says the bootstrap's settings, a two-factor source and a confidence level in words", () => {
+    expect(bootstrapPhrase({ method: "percentile bootstrap", agg: "median", ci: 0.95, seed: 0, n_boot: 5000 })).toBe("Percentile bootstrap of the median, 5,000 resamples, 95 %, seed 0");
+    expect(bootstrapPhrase({ method: "percentile bootstrap", ci: 0.95, n_boot: 100 })).toBe("Percentile bootstrap, 100 resamples, 95 %");
+    expect(bootstrapPhrase({ ci: 0.95 })).toBeNull();
+    expect(sourceText("material:day")).toBe("material and day together");
+    expect(sourceText("day")).toBe("day");
+    expect(cellText("material:day", col("source", "text"), null)).toBe("material and day together");
+    expect(cellText(0.95, col("ci"), null)).toBe("95 %");
+    expect(cellText("f1", col("measure", "text"), null)).toBe("F1 (objects found)");
+    expect(columnLabel("ci_low", null)).toBe("95% CI from");
+    expect(columnLabel("df", null)).toBe("Degrees of freedom");
+    expect(columnLabel("n_gt", null)).toBe("True objects");
+    expect(columnLabel("voxel_size_um", null)).toBe("Voxel size (µm)");
   });
 });
