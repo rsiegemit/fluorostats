@@ -82,12 +82,23 @@ export interface Ranked<T extends PaletteItem> {
   match: Match;
 }
 
+/**
+ * A query against an item's hidden words (its detail and keywords): every word of the query must start a word
+ * there ("lambda", "volume fraction"), never letters scattered through a long list, which would match nearly anything.
+ */
+export function wordsMatch(query: string, text: string): Match | null {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return { score: 0, indices: [] };
+  const t = ` ${text.toLowerCase().replace(/[\s/\\_\-.()[\],;:]+/g, " ")}`;
+  return words.every((w) => t.includes(` ${w}`)) ? { score: 60 + words.join("").length * 6, indices: [] } : null;
+}
+
 /** The items matching a query, best first (ties keep their given order). */
 export function rank<T extends PaletteItem>(items: readonly T[], query: string): Ranked<T>[] {
   const out: (Ranked<T> & { order: number })[] = [];
   items.forEach((item, order) => {
     const title = fuzzyMatch(query, item.title);
-    const extra = fuzzyMatch(query, `${item.detail ?? ""} ${item.keywords ?? ""}`);
+    const extra = wordsMatch(query, `${item.detail ?? ""} ${item.keywords ?? ""}`);
     if (title) out.push({ item, match: title, order });
     else if (extra) out.push({ item, match: { score: extra.score * 0.6, indices: [] }, order });
   });

@@ -2,9 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
-import { Notice } from "@/components";
+import { Button, Notice, NoticeActions } from "@/components";
 import { basename, listed } from "@/lib/format";
-import s from "./RunPanel.module.css";
 
 export interface DuplicateGroup {
   paths: string[];
@@ -36,13 +35,15 @@ export function DuplicatesQuestion({ groups, onLeaveOut }: { groups: readonly Du
   const n = copiesOf(groups).length;
   return (
     <Notice tone="warn">
-      <span id="run-duplicates">{duplicateSentence(groups)}</span>{" "}
-      <button type="button" className={s.link} onClick={() => onLeaveOut(copiesOf(groups))} aria-describedby="run-duplicates">
-        {n === 1 ? "Leave the copy out" : "Leave the copies out"}
-      </button>{" "}
-      <button type="button" className={s.link} onClick={() => setKept(key)} aria-describedby="run-duplicates">
-        Keep them
-      </button>
+      <span id="run-duplicates">{duplicateSentence(groups)}</span>
+      <NoticeActions>
+        <Button size="sm" onClick={() => onLeaveOut(copiesOf(groups))} aria-describedby="run-duplicates">
+          {n === 1 ? "Leave the copy out" : "Leave the copies out"}
+        </Button>
+        <Button size="sm" onClick={() => setKept(key)} aria-describedby="run-duplicates">
+          Keep them
+        </Button>
+      </NoticeActions>
     </Notice>
   );
 }

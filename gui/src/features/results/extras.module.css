@@ -130,3 +130,18 @@
   stroke-width: 1.25;
   stroke-dasharray: 4 3;
 }
+
+/* a folded notice's Show/Hide, on its title's line */
+.unfold {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.unfold:hover {
+  color: var(--ink);
+}

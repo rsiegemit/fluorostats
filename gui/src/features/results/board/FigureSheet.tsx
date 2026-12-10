@@ -24,7 +24,7 @@ async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOpt
   else await savePng(svg, title, pngScale);
   // a moment apart: a browser may refuse a second download that follows at once
   await new Promise((resolve) => window.setTimeout(resolve, CAPTION_AFTER_MS));
-  await downloadBlob(new Blob([caption], { type: "text/plain" }), `${chartFileName(title)}-caption.txt`);
+  await downloadBlob(new Blob([caption], { type: "text/plain" }), `${chartFileName(title)} caption.txt`);
 }
 
 /** Make a figure: the exported figure, live, at its real proportions; export it as it looks, with a caption beside it. */

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Notice } from "@/components";
+import { Button, Notice, NoticeActions } from "@/components";
 import { listed } from "@/lib/format";
 import type { OddChannels } from "./useChannelCheck";
 import type { Unblanked } from "./useRunQuestions";
@@ -28,14 +28,14 @@ export function ChannelsQuestion({ odd, onKeepOut, onRun }: { odd: readonly OddC
           <li key={o.stackId}>{o.sentence}</li>
         ))}
       </ul>
-      <span className={s.answers}>
-        <button ref={first} type="button" className={s.link} onClick={onKeepOut}>
+      <NoticeActions>
+        <Button size="sm" ref={first} onClick={onKeepOut}>
           {one ? "Keep it out of the statistics" : "Keep them out of the statistics"}
-        </button>{" "}
-        <button type="button" className={s.link} onClick={onRun}>
+        </Button>
+        <Button size="sm" onClick={onRun}>
           {one ? "Count it anyway" : "Count them anyway"}
-        </button>
-      </span>
+        </Button>
+      </NoticeActions>
     </Notice>
   );
 }
@@ -53,14 +53,14 @@ export function NoBlankQuestion({ conditions, onShow, onRun }: { conditions: rea
       <span id="run-noBlank">
         {`${names} ${one ? "has" : "have"} no blank, while the other conditions have one: ${one ? "its" : "their"} background would not be subtracted, so comparing ${one ? "it" : "them"} with the others mixes two treatments.`}
       </span>{" "}
-      <span className={s.answers}>
-        <button ref={first} type="button" className={s.link} onClick={() => onShow(conditions[0]!.id)}>
+      <NoticeActions>
+        <Button size="sm" ref={first} onClick={() => onShow(conditions[0]!.id)}>
           {one ? `Choose a blank for ${conditions[0]!.name}` : `Show ${conditions[0]!.name}`}
-        </button>{" "}
-        <button type="button" className={s.link} onClick={onRun}>
+        </Button>
+        <Button size="sm" onClick={onRun}>
           Run anyway
-        </button>
-      </span>
+        </Button>
+      </NoticeActions>
     </Notice>
   );
 }
