@@ -4,6 +4,7 @@ import { usesExtras } from "./manifest";
 import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
+import { useFirstSliceAsk } from "./SurfaceQuestion";
 
 /** Stacks that may be extra fields, still unanswered: Run asks once before counting them as samples. */
 const openSuggestions = (ex: Experiment) => (ex.manifestKind && usesExtras(ex.manifestKind) ? ex.counts.suggestions : 0);
@@ -42,13 +43,9 @@ export function useRunQuestions(ex: Experiment) {
   const [step, setStep] = useState<Step | null>(null);
   const [answer, setAnswer] = useState<{ key: string; choice: BlankAnswer } | null>(null);
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
-  // depth from the first slice of stacks that seem to start above the gel: asked once for those stacks
-  const above = ex.aboveGel ?? [];
-  const aboveKey = above.join("\n");
-  const [firstSliceOk, setFirstSliceOk] = useState<string | null>(null);
-  const askSurface = above.length > 0 && firstSliceOk !== aboveKey;
+  const firstSlice = useFirstSliceAsk(ex);
 
-  const due: Record<Step, boolean> = { extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, noBlank: noBlank.length > 0, surface: askSurface };
+  const due: Record<Step, boolean> = { extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null) => {
     setStep(null);
     // a folder run leaves the files chosen as blanks out of its samples (--leave-out)
@@ -85,18 +82,8 @@ export function useRunQuestions(ex: Experiment) {
     setStep(null);
   };
 
-  const surface = {
-    n: above.length,
-    // the setting changes and the question closes: Run then runs with the surface detected
-    onDetect: () => {
-      ex.setSetting("surface", "detect");
-      setStep(null);
-    },
-    onRun: () => {
-      setFirstSliceOk(aboveKey);
-      next("surface");
-    },
-  };
+  // detecting closes the question (Run then runs with the surface detected); running from the first slice is not asked again
+  const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => setStep(null)), onRun: () => firstSlice.accept(() => next("surface")) };
 
   const shown = step && due[step] ? step : null;
   return {
