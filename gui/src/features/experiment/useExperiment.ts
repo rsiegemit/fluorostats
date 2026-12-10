@@ -28,17 +28,18 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { analysis, kind, manifestKind, blanksUsed, settings } = choice;
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
 
-  const firstStack = draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null;
-  const meta = useMeta(manifestKind ? firstStack : null);
   const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder));
+  // the channels the settings list: the first stack's, of the experiment or of the folder a folder analysis reads
+  const firstStack = manifestKind ? (draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null) : folderInputs.first;
+  const meta = useMeta(firstStack);
   const effectiveInput = inputDir ?? draft.folder;
   // 2D coverage reads single-plane images: the first stack's planes say whether the folder holds z-stacks
-  const firstMeta = useMeta(analysis?.id === "quant2d" ? folderInputs.first : null);
+  const firstMeta = analysis?.id === "quant2d" ? meta : null;
 
   const plan = describeRun({
     analysis, manifestKind, blanksUsed, draft, validation: check.validation, mapped: check.mapped, folderInputs, effectiveInput,
     settingProblems: settingProblems(choice.params, settings),
-    firstPlanes: firstMeta.data?.shape[1] ?? null,
+    firstPlanes: firstMeta?.data?.shape[1] ?? null,
   });
   const channels = meta.data?.channels ?? [];
   const channelNotes = useChannelCheck(draft, manifestKind, blanksUsed);

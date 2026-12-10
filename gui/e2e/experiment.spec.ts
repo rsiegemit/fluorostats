@@ -256,3 +256,40 @@ test("stacks move with the keyboard, by dragging and from the bulk bar, and the 
   await sent;
   await expect(condition(page, "Treated").getByText(/^The control, /)).toBeVisible();
 });
+
+test("a folder analysis lists the channels of the folder's stacks and runs the one tuned in Explore", async ({ page }) => {
+  test.setTimeout(JOB_TIMEOUT + 60_000);
+  await login(page);
+  // Tune 3D network on the second channel of a two-channel stack.
+  await openStack(page, ["livedead", "Day1"], "d1_1.tif");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("combobox", { name: "Analysis" }).selectOption("quant3d");
+  const tuned = inspector.getByRole("combobox", { name: "Channel to measure" });
+  await expect(tuned.locator("option")).toHaveCount(3); // Automatic and both channels
+  const names = await tuned.locator("option").allTextContents();
+  await tuned.selectOption("1");
+  await inspector.getByRole("button", { name: "Set up the experiment" }).click();
+  await expect(page).toHaveURL(/\/experiment$/);
+
+  // Before a folder is chosen the carried channel is shown as itself, never as "Automatic".
+  const channel = side(page).getByRole("combobox", { name: "Channel to measure" });
+  await expect(channel).toHaveValue("1");
+  // The folder the run reads: its stacks' channels are listed, by the names Explore gave them.
+  const picker = page.getByRole("group", { name: "Folder to analyse" });
+  await picker.getByRole("button", { name: "livedead", exact: true }).click();
+  await picker.getByRole("button", { name: "Analyse “livedead”" }).click();
+  await expect(channel.locator("option")).toHaveText(names);
+  // the channel the run sends is the one shown, and the one tuned
+  await expect(channel).toHaveValue("1");
+  await expect(channel.locator("option:checked")).toHaveText(names[2]!);
+
+  await side(page).getByRole("textbox", { name: "Run name" }).fill(`E2E channel ${Date.now()}`);
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+  const run = side(page).getByRole("button", { name: /^Run the/ });
+  await expect(run).toBeEnabled({ timeout: 15_000 });
+  await run.click();
+  const body = (await sent).postDataJSON() as { kind: string; params: { channel?: unknown } };
+  expect(body.kind).toBe("quant3d");
+  expect(body.params.channel).toBe(1);
+  await page.getByRole("button", { name: "Stop the run" }).click();
+});

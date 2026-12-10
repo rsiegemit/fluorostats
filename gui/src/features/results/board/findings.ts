@@ -68,6 +68,11 @@ export function findingSentence(metric: Metric, groups: readonly StripGroup[], t
   const v = (g: StripGroup) => valueText(g.mean, metric);
   if (order.length === 1) return `Mean ${v(top)} in ${top.name}, from ${samplesText(top.n)}. Nothing to compare it with.`;
   const bottom = order[order.length - 1]!;
+  // means equal as shown: no condition is higher, whatever the last digits say
+  if (v(top) === v(bottom)) {
+    const same = order.length > 2 ? `The same mean in every condition (${v(top)}).` : `The same mean in ${top.name} and ${bottom.name} (${v(top)}).`;
+    return [same, claritySentence(top, bottom, pairTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
+  }
   const lead = order.length > 2 ? `Highest in ${top.name} (${v(top)}), lowest in ${bottom.name} (${v(bottom)}).` : `Higher mean in ${top.name} (${v(top)}) than in ${bottom.name} (${v(bottom)}).`;
   return [lead, claritySentence(top, bottom, pairTest(tests, top.name, bottom.name)), unmeasuredSentence(metric, groups)].filter(Boolean).join(" ");
 }

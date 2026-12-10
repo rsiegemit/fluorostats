@@ -41,7 +41,10 @@ export interface FitRow {
   group: string;
   stack: string;
   aux: boolean;
+  /** λ of an accepted fit (or of a table that does not say); null for a fit not accepted. */
   lambda: number | null;
+  /** The fit was rejected with no λ at all: past the depths sampled, or below one step. */
+  lambdaOutOfRange: boolean;
   r2: number | null;
   /** The fit was accepted (null: the table does not say). */
   ok: boolean | null;
@@ -57,11 +60,14 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
   };
   const rows = table.rows.map((r) => {
     const ok = asFinite(at(r, "lambda_fit_ok"));
+    const lambda = asFinite(at(r, "lambda_um"));
     return {
       group: text(at(r, "group")),
       stack: text(at(r, "stack")),
       aux: at(r, "role") === "aux",
-      lambda: asFinite(at(r, "lambda_um")),
+      // the CSV keeps an in-range λ whose R² is too low; a fit not accepted shows no λ
+      lambda: ok === 0 ? null : lambda,
+      lambdaOutOfRange: ok === 0 && lambda === null,
       r2: asFinite(at(r, "lambda_r_squared")),
       ok: ok === null ? null : ok > 0,
       surfaceOffset: asFinite(at(r, "surface_offset_um")),
@@ -75,14 +81,14 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
   return [...rows].sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group));
 }
 
-/** A fit's acceptance in words, with the reason the run's columns give when it was not accepted (the threshold from the run's settings). */
-export function fitVerdict(r: FitRow, threshold: number | null): string {
-  if (r.ok === null) return "—";
-  if (r.ok) return "Yes";
-  if (r.r2 === null) return "No: the fit did not converge";
-  if (r.lambda === null) return "No: too flat to fit within the stack (λ longer than its depth, or shorter than a step)";
-  const below = threshold !== null ? `R² ${fmtNumber(r.r2)} below ${fmtNumber(threshold)}` : "R² too low";
-  return `No: ${below} (λ ${fmtNumber(r.lambda)} not used)`;
+/** Whether a stack's fit was accepted, and if not, why (`depth.fit_penetration`'s rules): the fit did not
+    converge, λ fell outside the depths sampled (longer than the stack or shorter than a step), or R² was below `threshold`. */
+export function fitVerdict(row: FitRow, threshold: number | null): string {
+  if (row.ok === null) return "—";
+  if (row.ok) return "Yes";
+  if (row.r2 === null) return "No: the fit did not converge";
+  if (row.lambdaOutOfRange) return "No: λ outside the depths sampled (longer than the stack, or shorter than a step)";
+  return threshold === null ? "No: R² too low" : `No: R² ${fmtNumber(row.r2)} below ${fmtNumber(threshold)}`;
 }
 
 /** Whether any stack has a detected-surface value (offset or censored share) worth a column. */

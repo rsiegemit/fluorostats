@@ -92,12 +92,7 @@ export function StackProfiles({ table, measure, order, control, ...chart }: Stac
   );
   const colours = conditionSeries(groups, control, order);
   const legend = groups.map((name, i) => ({ name, series: colours[i]!, dash: dashFor(i), n: curves.filter((c) => c.series === colours[i]).length }));
-  return (
-    <>
-      <ProfileChart series={curves} legend={legend} {...chart} />
-      {table.truncated && <p className={x.note}>Only the first {table.rows.length} rows of the per-stack profiles are drawn.</p>}
-    </>
-  );
+  return <ProfileChart series={curves} legend={legend} {...chart} />;
 }
 
 /** Each stack's exponential fit (λ, R², accepted or not) and surface detection, flagging stacks whose fit failed. */
