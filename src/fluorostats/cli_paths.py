@@ -208,18 +208,13 @@ def _picture_rank(f: Path) -> int:
     return 2 if suffix in IMAGE_ONLY_SUFFIXES else 1 if suffix == ".npy" else 0
 
 
-def _stem(f: Path) -> str:
-    """A file's name without its format ("a.ome.tif" -> "a")."""
-    return f.name[: -len(f.suffix)].removesuffix(".ome").casefold() if f.suffix else f.name
-
-
 def same_picture(files: Iterable[Path]) -> dict[Path, Path]:
     """The files that repeat another of ``files`` in the same folder under the same
     name in another format (a.png beside a.jpg), each mapped to the copy measured in
     its place (`_picture_rank`: lossless before lossy)."""
     by_name: dict[tuple[Path, str], list[Path]] = {}
     for f in files:
-        by_name.setdefault((f.parent, _stem(f)), []).append(f)
+        by_name.setdefault((f.parent, _stem(f).casefold()), []).append(f)
     copies = {}
     for group in (g for g in by_name.values() if len(g) > 1):
         kept = min(group, key=lambda f: (_picture_rank(f), f.suffix.lower()))
