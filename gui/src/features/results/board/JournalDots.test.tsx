@@ -108,7 +108,8 @@ describe("the journal dot chart with many conditions", () => {
     const groups = [...many.slice(0, 8), group(long, 9, [1, 2]), none];
     const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} />);
     const name = [...container.querySelectorAll("text.name")].find((t) => t.textContent?.includes("A very long"))!;
-    expect(name.lastChild?.textContent).toMatch(/…$/);
+    // cut in its middle: its start and its end both kept
+    expect(name.lastChild?.textContent).toMatch(/^A very long.*….*width$/);
     expect(name.querySelector("title")?.textContent).toContain(long);
     expect([...container.querySelectorAll("text.count")].map((t) => t.textContent)).toContain("no value");
   });

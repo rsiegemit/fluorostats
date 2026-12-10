@@ -13,7 +13,7 @@ import type { Pair } from "./compare";
 import { Dot, Key } from "./chartMarks";
 import { bareValue, boxOf, colorOf, countLines, NO_VALUE, tickText } from "./dotScales";
 import { DotTip, type Tip } from "./DotTip";
-import { CHAR_EM, countCaption } from "./labelLayout";
+import { CHAR_EM, countCaption, ellipsis } from "./labelLayout";
 import { DOT_R } from "./meanLabels";
 import { samplesText, valueText, valueWithUnit } from "./words";
 import type { DotOptions } from "./JournalDots";
@@ -53,7 +53,6 @@ interface Props {
   onOpen?: (path: string) => void;
 }
 
-const ellipsis = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, Math.max(1, chars - 1)).trimEnd()}…` : text);
 
 /** The chart's frame at width `w`: its text sizes, the name, plot and mean columns, and its height. */
 function rowsLayout({ metric, groups, pair = null, bracket = null, options, figure = null }: Props, w: number) {

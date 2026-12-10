@@ -76,6 +76,9 @@ function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "con
 /** The table's measures: its numeric columns, without the run's bookkeeping (pixel size, slice count, yes/no flags). */
 const measures = (table: TableContext | undefined) => (table?.numeric ?? []).filter((c) => !metricInfo(c).bookkeeping);
 
+/** The columns a column setting (the groups, a pair's method) offers: every one but the run's bookkeeping (yes/no flags, pixel size, a QC share). */
+const columnChoices = (table: TableContext | undefined) => (table?.columns ?? []).filter((c) => !metricInfo(c).bookkeeping);
+
 function listOptions(p: Param, table: TableContext | undefined) {
   if (p.kind === "choices") return (p.choices ?? []).map((c) => ({ value: c, label: p.choice_labels?.[c] ?? c }));
   const cols = (p.kind === "metrics" ? measures(table) : table?.columns) ?? [];
@@ -250,7 +253,7 @@ export const isExtra = (p: Param) =>
 export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   const table = context.table;
   if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table)} />;
-  if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={table?.columns ?? []} labels={table?.columnLabels} />;
+  if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={columnChoices(table)} labels={table?.columnLabels} />;
   if (p.kind === "metric") return <Pick param={p} value={value} onChange={onChange} options={measures(table)} labels={table?.columnLabels} />;
   if (p.kind === "group") return <Pick param={p} value={value} onChange={onChange} options={table?.groups ?? []} />;
   if (p.kind === "order") return <OrderField label={p.label} help={p.help} value={value} groups={table?.groups ?? []} onChange={onChange} autoFocus={table?.focusOrder} />;
