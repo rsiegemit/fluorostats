@@ -7,6 +7,7 @@ import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
 import { columnMetric, metricInfo, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
+import { naturalCompare } from "@/features/library/libraryModel";
 
 export type { SummarySpec, ValueFormat };
 
@@ -338,6 +339,27 @@ export function parseContrasts(table: Table): Contrast[] {
     correction: str(at(r, "correction")),
     reason: str(at(r, "reason")),
   }));
+}
+
+/**
+ * Each test read treated against control: the control (else the condition earlier in `order`,
+ * else in natural order) second, so δ > 0 means the first-named condition tends higher. A pair
+ * the run wrote the other way round is swapped with its δ negated; U is the smaller of the
+ * pair's two, the textbook value, which reads the same either way round.
+ */
+export function orientContrasts(tests: readonly Contrast[], order: readonly string[] = [], control: string | null = null): Contrast[] {
+  const rank = (name: string) => (name === control ? -1 : order.includes(name) ? order.indexOf(name) : null);
+  // whether x comes before y (so is the control side of the pair)
+  const before = (x: string, y: string) => {
+    const [rx, ry] = [rank(x), rank(y)];
+    return rx !== null && ry !== null ? rx < ry : naturalCompare(x, y) < 0;
+  };
+  return tests.map((t) => {
+    const nn = t.nA !== null && t.nB !== null ? t.nA * t.nB : null;
+    const u = t.u === undefined || t.u === null || nn === null ? t.u : Math.min(t.u, nn - t.u);
+    if (!before(t.a, t.b)) return { ...t, u };
+    return { ...t, a: t.b, b: t.a, nA: t.nB, nB: t.nA, delta: t.delta === null ? null : -t.delta || 0, u };
+  });
 }
 
 export interface Failure {

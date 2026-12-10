@@ -21,7 +21,7 @@ from .. import viability_batch
 from ..cli import QUANT3D_TESTED, QUANT_OUTPUTS
 from ..cli import cli as _cli
 from ..manifest import DEPTH_FIELDS, DEPTH_GROUP_FIELDS, SURFACE_MODES
-from ..report import METRICS_2D, OPTIONAL_METRICS
+from ..report import METRICS_2D, OBJECT_METRICS, OPTIONAL_METRICS
 from .forms import (
     OPENING_LABELS,
     SEGMENTATION_TEXT,
@@ -668,9 +668,11 @@ def _viability_analysis() -> Analysis:
 
 
 def _optional(command: str) -> dict[str, list[str]]:
-    """The opt-in measures of the quant ``command``'s settings, by setting."""
+    """The opt-in measures of the quant ``command``'s settings, by setting (counting
+    objects: its counts, density and size, which pvalues.csv leaves untested)."""
     names = {p.name for p in _cli.commands[command].params}
-    return {k: list(v) for k, v in OPTIONAL_METRICS.items() if k in names}
+    counts = {"count_objects": OBJECT_METRICS[command.removeprefix("quant")]}
+    return {k: list(v) for k, v in (counts | OPTIONAL_METRICS).items() if k in names}
 
 
 def catalog() -> list[Analysis]:

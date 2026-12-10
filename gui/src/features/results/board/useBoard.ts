@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAnalyses, useTable } from "@/api/hooks";
 import { summarySpec } from "@/lib/analyses";
 import type { AnalysisId, Run, Table } from "@/api/types";
-import { boardMetrics, chartableMetrics, contrastLabel, fileNamed, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
+import { boardMetrics, chartableMetrics, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
 import { familyOf, testsOf, type TestFamily } from "./words";
@@ -81,13 +81,15 @@ export type BoardTables = Pick<Board, "run" | "tool" | "spec" | "table" | "perSa
 
 /** The board's measures and open tools, over its loaded tables (a hook: call once the tables are in). */
 export function useBoardState(args: BoardTables): Board {
-  const { run, tool, spec, table, tests } = args;
+  const { run, tool, spec, table } = args;
   const gi = table.columns.indexOf(spec.groupColumn);
   const order = conditionOrder(
     run.config,
     gi < 0 ? [] : table.rows.map((r) => String(r[gi] ?? "")),
   );
   const control = controlOf(run.config);
+  // every view reads a test treated against control
+  const tests = orientContrasts(args.tests, order, control);
   const all = chartableMetrics(tool, table);
   const optional = useAnalyses().data?.find((a) => a.id === tool)?.optional_metrics;
   const { shown, choose, toggle } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, optional));
@@ -101,6 +103,7 @@ export function useBoardState(args: BoardTables): Board {
   const labelGroups = groupsOf(spec.labelColumn);
   return {
     ...args,
+    tests,
     order,
     control,
     stacks: stackPaths(run.config),

@@ -10,7 +10,7 @@ import { SampleScatter } from "./SampleCharts";
 import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
 import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
-import { fileNamed, parseContrasts, type Contrast, type MetricSpec } from "./summaryModel";
+import { fileNamed, type Contrast, type MetricSpec } from "./summaryModel";
 import { FigureSheet } from "./board/FigureSheet";
 import { ResultPanel, TrendSetup } from "./board/ResultPanel";
 import { runCaveat } from "./board/findings";
@@ -113,7 +113,7 @@ function EveryTest({ board }: { board: Board }) {
       ) : board.tests.length === 0 ? (
         <p className={s.lede}>{noTestsText(nGroups)}</p>
       ) : (
-        <EveryTestBody tests={parseContrasts(contrasts.data)} metrics={board.all} />
+        <EveryTestBody tests={board.tests} metrics={board.all} />
       )}
     </section>
   );
