@@ -16,6 +16,7 @@ import { blankQuestion, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { thumbChannel, useStackReads } from "./thumbs";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
+import { useLiveDeadCheck } from "./useLiveDeadCheck";
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
     analysis chosen for it, whether it can run, and running it. `firstRoot` is where
@@ -48,12 +49,14 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // 2D coverage reads single-plane images: the first stack's planes say whether the folder holds z-stacks
   const firstMeta = analysis?.id === "quant2d" ? meta : null;
 
-  const mapped = useMemo(() => [...check.mapped, ...unreadableProblems(draft, unreadable)], [check.mapped, draft, unreadable]);
+  // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
+  const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
+  const mapped = useMemo(() => [...check.mapped, ...unreadableProblems(draft, unreadable), ...liveDead.problems], [check.mapped, draft, unreadable, liveDead.problems]);
   const out = useLeaveOut(draft, setup.dispatch);
 
   const plan = describeRun({
     analysis, manifestKind, blanksUsed, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, folderInputs, effectiveInput,
-    settingProblems: settingProblems(choice.params, settings),
+    settingProblems: [...settingProblems(choice.params, settings), ...(liveDead.setting ? [liveDead.setting] : [])],
     firstPlanes: firstMeta?.data?.shape[1] ?? null,
   });
   const channels = meta.data?.channels ?? [];
