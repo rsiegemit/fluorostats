@@ -132,8 +132,14 @@ def test_a_tight_layout_is_measured_on_the_text_that_will_be_drawn(monkeypatch):
         ("שלום", "םולש"),
         ("הידרוג'ל 10%", "10% ל'גורדיה"),  # the number and its sign keep their order
         ("ג׳ל 1.5 mm", "1.5 mm ל׳ג"),
-        ("هيدروجيل ١٢٪", "٪١٢ ليجورديه"),  # Arabic-Indic digits keep theirs
+        (
+            "هيدروجيل ١٢٪",
+            "٪١٢ \ufede\ufef4\ufe9f\ufeed\ufead\ufeaa\ufef4\ufeeb",
+        ),  # letters joined; digits keep their order
+        ("بيت", "\ufe96\ufef4\ufe91"),  # beh, yeh, teh: initial, medial, final
+        ("بَيت", "\ufe96\ufef4\u064e\ufe91"),  # a vowel sign between letters keeps them joined
         ("GelMA ג׳ל", "GelMA ל׳ג"),  # a Latin start reads left to right
+        ("שלום (n=2)", "(n=2) םולש"),  # brackets around a Latin part face it
     ],
 )
 def test_right_to_left_names_are_drawn_in_visual_order(logical, drawn):

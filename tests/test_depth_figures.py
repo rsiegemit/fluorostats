@@ -367,3 +367,39 @@ def test_a_plot_without_labels_draws_no_legend(tmp_path, last_axes):
     plot_depth_curves(rows, {"A": None}, {"A": "#3F6AB3"}, "normalized", "y", "t", tmp_path / "c")
     assert last_axes().get_legend() is None
     assert last_axes().figure.get_figwidth() == pytest.approx(4.6)
+
+
+def test_groups_past_the_palette_take_a_marker_and_a_hatch_as_well(tmp_path, last_axes):
+    windows = [parse_window([0, 10]), parse_window("full")]
+    names = [f"G{i}" for i in range(22)]
+    rows = [_auc_row(n, 0, windows, 0.5) for n in names]
+    colors = dict.fromkeys(names, "#3F6AB3")
+    plot_retention_multiwindow(rows, colors, windows, tmp_path / "ret", title="t")
+    bars = last_axes().containers[::2]  # each group's bars, then its error bars
+    hatches = [b.patches[0].get_hatch() for b in bars if hasattr(b, "patches")]
+    assert hatches[:10] == [None] * 10  # the palette's groups draw as always
+    assert hatches[10:20] == ["//"] * 10 and hatches[20:] == [".."] * 2
+    z = np.linspace(0, 10, 8)
+    aggs = {
+        n: {"depth_um": z, "norm_mean": np.exp(-z / 5), "norm_sem": np.zeros(8), "n": 1}
+        for n in names
+    }
+    curves = [
+        {
+            "group": n,
+            "stack": "s",
+            "role": "primary",
+            "result": {"depth_um": z, "normalized": np.exp(-z / 5)},
+        }
+        for n in names
+    ]
+    plot_depth_curves(curves, aggs, colors, "normalized", "y", "t", tmp_path / "curves")
+    means = [
+        line
+        for line in last_axes().get_lines()
+        if line.get_label() and not line.get_label().startswith("_")
+    ]
+    assert [m.get_marker() for m in means[:10]] == ["None"] * 10
+    assert {m.get_marker() for m in means[10:20]} == {"o"} and {
+        m.get_marker() for m in means[20:]
+    } == {"s"}
