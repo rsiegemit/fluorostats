@@ -377,9 +377,7 @@ def inferred_tool(folder: Path) -> str | None:
     """The analysis that wrote a run folder whose record does not name it: the one whose
     per-sample table is there (`Analysis.outputs`), the 3D and 2D quant analyses (both
     per_file.csv) told apart by the measure in its header; None when no table says."""
-    found = [
-        a.id for a in catalog() if (folder / a.outputs.get("per_sample", "\0")).is_file()
-    ]
+    found = [a.id for a in catalog() if (folder / a.outputs.get("per_sample", "\0")).is_file()]
     if len(found) == 1:
         return found[0]
     try:
