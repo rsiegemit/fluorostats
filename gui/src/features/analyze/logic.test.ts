@@ -77,6 +77,12 @@ describe("buildPreviewRequest", () => {
     expect(buildPreviewRequest(DOMAINS, {}, "/s.oib", null)!.body).toEqual({ path: "/s.oib", blank: null, params: {} });
   });
 
+  it("sends a depth run's several blanks, to be averaged as the run did; one blank alone goes as the blank", () => {
+    expect(buildPreviewRequest(DEPTH, {}, "/s.oib", "/b1.oib", ["/b1.oib", "/b2.oib"])!.body).toEqual({ path: "/s.oib", blank: "/b1.oib", blanks: ["/b1.oib", "/b2.oib"] });
+    expect(buildPreviewRequest(DEPTH, {}, "/s.oib", "/b1.oib", ["/b1.oib"])!.body).toEqual({ path: "/s.oib", blank: "/b1.oib" });
+    expect(buildPreviewRequest(DOMAINS, {}, "/s.oib", "/b1.oib", ["/b1.oib", "/b2.oib"])!.body).not.toHaveProperty("blanks");
+  });
+
   it("maps depth settings to DepthIn, the AUC windows as its windows", () => {
     expect(buildPreviewRequest(DEPTH, { channel: 0, surface: "detect", n_surface: 5, reducer: "mean" }, "/s.oib", null)).toEqual({
       kind: "depth",

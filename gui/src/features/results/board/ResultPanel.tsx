@@ -35,8 +35,8 @@ export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
   const analysis = useAnalyses().data?.find((a) => a.id === board.tool);
   return (path: string) => {
     if (analysis) {
-      const { values, blank, name } = runSettingsFor(analysis, board.run, path);
-      applyRun({ name, analysis: analysis.id, stack: path }, { ...defaultValues(analysis.params), ...values }, blank === undefined ? null : { folder: dirname(path), path: blank });
+      const { values, blank, blanks, name } = runSettingsFor(analysis, board.run, path);
+      applyRun({ name, analysis: analysis.id, stack: path, ...(blanks && { blanks }) }, { ...defaultValues(analysis.params), ...values }, blank === undefined ? null : { folder: dirname(path), path: blank });
     }
     openStack(path);
     navigate("/");
