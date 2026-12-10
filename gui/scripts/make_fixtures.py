@@ -54,6 +54,10 @@ all zero, and a folder of stacks holding a blank, a truncated stack and a 2D ima
 
     edge/depth/{Normal,All zero}/{blank,s1,s2}.tif
     edge/quant/A/{a1,a2,blank}.tif, edge/quant/B/{b1,b2,cut,flat}.tif
+
+and a folder whose names look like blanks: a Control condition's samples and a blank::
+
+    named/Control/{Control 1,Control 2}.tif, named/Treated/{t1,t2,blank}.tif
 """
 
 from __future__ import annotations
@@ -328,12 +332,31 @@ def make_edge(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_named_like_blanks(root: Path) -> dict[str, str]:
+    """A Control condition whose samples are named "Control 1", "Control 2", and a
+    blank beside a Treated condition's samples: names that look like blanks, for Run's
+    question (never decided from a name)."""
+    paths: dict[str, str] = {}
+    names = {"Control": ("Control 1", "Control 2"), "Treated": ("t1", "t2")}
+    for i, (condition, labels) in enumerate(names.items()):
+        (root / "named" / condition).mkdir(parents=True)
+        for j, label in enumerate(labels):
+            vol = droplets(seed=110 + 10 * i + j, factor=1.5 + i)
+            paths[f"named/{condition}/{label}"] = write_stack(
+                root / "named" / condition / f"{label}.tif", vol
+            )
+    blank = write_stack(root / "named" / "Treated" / "blank.tif", np.full(SHAPE, 100.0))
+    paths["named/Treated/blank"] = blank
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_timecourse, make_edge, make_many)
+    parts += (make_named_like_blanks,)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 

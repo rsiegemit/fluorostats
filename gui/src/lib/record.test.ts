@@ -269,9 +269,20 @@ describe("methodsParagraph", () => {
     const left = { ...quant3d, blanks_left_out: ["/d/B/blank.tif", 3] };
     expect(readRecord(left)!.blanksLeftOut).toEqual(["/d/B/blank.tif"]);
     expect(readRecord(left)!.settings.some((s) => s.key === "blanks_left_out")).toBe(false);
-    expect(methodsParagraph(left)).toContain("One file named as a blank (no-dye control) was left out of the samples.");
-    expect(methodsParagraph({ ...quant3d, blanks_left_out: ["/a", "/b"] })).toContain("Two files named as a blank (no-dye control) were left out of the samples.");
-    expect(methodsParagraph(quant3d)).not.toContain("named as a blank");
+    expect(methodsParagraph(left)).toContain("One file (blank.tif) was chosen as a blank (no-dye control) and left out of the samples.");
+    expect(methodsParagraph({ ...quant3d, blanks_left_out: ["/a", "/b"] })).toContain("Two files (a and b) were chosen as blanks (no-dye control) and left out of the samples.");
+    const many = ["/a", "/b", "/c", "/d"];
+    expect(methodsParagraph({ ...quant3d, blanks_left_out: many })).toContain("Four files were chosen as blanks (no-dye control) and left out of the samples.");
+    expect(methodsParagraph(quant3d)).not.toContain("blank");
+  });
+
+  it("says when files named like blanks were measured as samples, in a folder run or an experiment", () => {
+    const kept = { ...quant3d, files_read: { files: ["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/B/b1.tif"], output_dir: "/out" } };
+    expect(readRecord(kept)!.blankNamedSamples).toEqual(["/d/Control/Control 1.tif", "/d/Control/Control 2.tif"]);
+    expect(methodsParagraph(kept)).toContain("Two files named like a blank (Control 1.tif and Control 2.tif) were measured as samples, not as blanks.");
+    const one = { ...depth, files_read: { stacks: ["/d/A/control.oib"], backgrounds: ["/d/A/blank.oib"] } };
+    expect(methodsParagraph(one)).toContain("One file named like a blank (control.oib) was measured as a sample, not as a blank.");
+    expect(methodsParagraph(depth)).not.toContain("named like a blank");
   });
 
   it("tests every pair when there are more than two conditions, and none with one", () => {

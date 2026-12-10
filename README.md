@@ -192,11 +192,12 @@ Then inspect:
   stack is never read as fewer slices), and `quant3d` refuses a 2D image (one plane) with
   the reason: measure 2D images with `quant2d`
 
-A file named as a blank (no-dye control: `control`, `blank` or `no fluo` in its name, the
-rule the interface's fill uses) is not a sample: the quant commands leave it out, name it
-on the console and record it under `blanks_left_out` in `run_config.json`. When every
-file of a condition is so named (a "Control" condition of "control 1", "control 2"), they
-are that condition's samples.
+Every file found is measured as a sample, whatever its name: a file is never left out
+because it is called `control` or `blank`, since a Control condition's samples may well be.
+To leave files out, such as blanks (no-dye controls) beside the samples, name each with
+`--leave-out FILE` (repeatable); they are named on the console and recorded under
+`blanks_left_out` in `run_config.json`. The interface asks before a run whose files look
+like blanks, and passes the answer this way.
 
 Watch the console too: fluorostats warns, rather than guessing silently, when a
 file lacks calibration, when the channel is chosen by position because no name

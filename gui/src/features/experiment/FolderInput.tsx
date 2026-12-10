@@ -151,8 +151,8 @@ function SubFolder({ entry, color, reads }: { entry: Entry; color: number | null
   );
 }
 
-/** How many stacks a folder analysis will read: in the folder and one level down; and the first of them. */
-export function useFolderInputs(folder: string | null, analysis?: string): { stacks: number; conditions: number; pending: boolean; first: string | null; names: string[] } {
+/** How many stacks a folder analysis will read: in the folder and one level down; the first of them, and all of them. */
+export function useFolderInputs(folder: string | null, analysis?: string): { stacks: number; conditions: number; pending: boolean; first: string | null; names: string[]; paths: string[] } {
   const top = useFiles(folder);
   const subs = (top.data?.entries ?? []).filter((e) => e.kind === "folder");
   const lists = useQueries({ queries: subs.map((e) => ({ queryKey: keys.files(e.path), queryFn: () => api.files(e.path) })) });
@@ -166,5 +166,6 @@ export function useFolderInputs(folder: string | null, analysis?: string): { sta
     conditions: per.filter((p) => p.length).length + (loose.length ? 1 : 0),
     pending: !!folder && (top.isPending || lists.some((q) => q.isPending)),
     first: inputs.flat()[0]?.path ?? null,
+    paths: inputs.flat().map((e) => e.path),
   };
 }

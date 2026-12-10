@@ -200,8 +200,8 @@ def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
         from ..cli import quant_inputs
 
         try:
-            within = spec.get("params", {}).get("condition_from") or "parent"
-            return len(quant_inputs(kind, Path(spec["input_dir"]), within))
+            gone = spec.get("params", {}).get("leave_out") or []
+            return len(quant_inputs(kind, Path(spec["input_dir"]), gone))
         except OSError:  # the run itself says what is wrong with the folder
             return None
     return None

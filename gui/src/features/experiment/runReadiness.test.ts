@@ -13,7 +13,7 @@ const folderRun = (over: Partial<RunState> = {}): RunState => ({
   draft: emptyDraft(),
   validation: { state: "idle", problems: [] },
   mapped: [],
-  folderInputs: { stacks: 2, conditions: 1, pending: false, first: "/data/A/a1.tif", names: ["A"] },
+  folderInputs: { stacks: 2, conditions: 1, pending: false, first: "/data/A/a1.tif", names: ["A"], paths: ["/data/A/a1.tif", "/data/A/a2.tif"] },
   effectiveInput: "/data",
   settingProblems: [],
   firstPlanes: null,
