@@ -6,8 +6,12 @@ export const isFiniteNumber = (v: unknown): v is number => typeof v === "number"
 /** `v` when it is a finite number, else null. */
 export const asFinite = (v: unknown): number | null => (isFiniteNumber(v) ? v : null);
 
-/** A formatter to `digits` decimals; `pad` keeps trailing zeros ("51.0"), else they are dropped ("51"). */
-const nf = (digits: number, pad = false) => new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: pad ? digits : 0 });
+/** A formatter to `digits` decimals; `pad` keeps trailing zeros ("51.0"), else they are dropped ("51").
+    A negative value that rounds to zero reads as zero, never "-0.000". */
+const nf = (digits: number, pad = false) => {
+  const f = new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: pad ? digits : 0 });
+  return { format: (v: number) => f.format(v).replace(/^-(0(\.0+)?)$/, "$1") };
+};
 
 /** A number with sensible precision for its size; em dash for missing values. */
 export function fmtNumber(v: number | null | undefined, digits?: number): string {

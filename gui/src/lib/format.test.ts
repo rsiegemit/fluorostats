@@ -15,6 +15,8 @@ describe("format", () => {
     // a measurement that lands on a whole number still shows its three figures
     expect([fmtMeasure(39), fmtMeasure(250), fmtMeasure(null)]).toEqual(["39.0", "250", "—"]);
     expect([fmtPercent(0.13, 1, true), fmtFold(1.8, 2, true)]).toEqual(["13.0 %", "1.80×"]);
+    // a small negative value that rounds to zero is zero, not "-0.000"
+    expect([fmtValue(-0.00004), fmtNumber(-0.0001), fmtValue(-0.0004, 2)]).toEqual(["0.000", "0", "0.00"]);
   });
   it("formats sizes, durations and paths", () => {
     expect(fmtBytes(1_234_000_000)).toBe("1.2 GB");
