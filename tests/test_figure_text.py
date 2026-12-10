@@ -84,13 +84,14 @@ def test_only_installed_drawable_fonts_are_fallbacks(monkeypatch):
             return {0x660E: 1}
 
     entries = [matplotlib.font_manager.FontEntry(fname=f, name=n) for f, n in
-               [("bitmap.ttf", "Apple Color Emoji"), ("cjk.ttf", "Hiragino Sans")]]  # fmt: skip
+               [("bitmap.ttf", "Apple Color Emoji"), ("ヒラギノ.ttc", "Hiragino Sans"),
+                ("cjk.ttf", "Hiragino Sans GB")]]  # fmt: skip
     monkeypatch.setattr(figure_text, "FT2Font", Font)
     monkeypatch.setattr(figure_text.font_manager.fontManager, "ttflist", entries)
     figure_text._fallbacks.cache_clear()
     figure_text._charmap.cache_clear()
     try:
-        assert figure_text._fallbacks() == (("Hiragino Sans", frozenset({0x660E})),)
+        assert figure_text._fallbacks() == (("Hiragino Sans GB", frozenset({0x660E})),)
     finally:
         figure_text._fallbacks.cache_clear()
         figure_text._charmap.cache_clear()
@@ -110,4 +111,15 @@ def test_tick_labels_stay_spelled_out_when_drawing_sets_them_again(monkeypatch):
     fmt = ax.xaxis.get_major_formatter()
     assert fmt(0, 0) == "[test tube] a" and fmt.format_ticks([0, 1]) == ["[test tube] a", "b"]
     assert tex.get_text() == "🧪"
+    plt.close(fig)
+
+
+def test_a_tight_layout_is_measured_on_the_text_that_will_be_drawn(monkeypatch):
+    monkeypatch.setattr(figure_text, "_fallbacks", lambda: ())
+    fig = plt.figure()
+    fig.add_subplot().set_title("🧪")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no missing-glyph warning while laying out
+        pubfig.tight_layout(fig)
+    assert fig.axes[0].get_title() == "[test tube]"
     plt.close(fig)
