@@ -5,6 +5,7 @@ cli_project and cli_render)."""
 from __future__ import annotations
 
 import functools
+from collections.abc import Iterable
 from pathlib import Path
 
 import click
@@ -47,6 +48,14 @@ _condition_option = click.option(
     help="How to assign condition labels",
 )
 _channel_option = cli_options.channel_option
+_leave_out_option = click.option(
+    "--leave-out",
+    "leave_out",
+    multiple=True,
+    type=click.Path(exists=True, path_type=Path),
+    help="A file under --input not to measure as a sample, e.g. a blank (no-dye control); "
+    "repeatable. Recorded under blanks_left_out in run_config.json",
+)
 
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
 # metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
@@ -62,10 +71,13 @@ QUANT_OUTPUTS = {
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
 
 
-def quant_inputs(kind: str, root: Path, condition_from: str = "parent") -> list[Path]:
+def quant_inputs(kind: str, root: Path, leave_out: Iterable[str] = ()) -> list[Path]:
     """The samples quant3d or quant2d (``kind``) measures under ``root``
-    (`cli_paths.find_samples`, said nothing about): the GUI counts these too."""
-    return cli_paths.find_samples(root, condition_from, kind == "quant3d", echo=False)[0]
+    (`cli_paths.find_samples`, said nothing about), less the files ``leave_out`` names
+    (``--leave-out``): the GUI counts these too."""
+    gone = {Path(p).resolve() for p in leave_out}
+    found = cli_paths.find_samples(root, kind == "quant3d", echo=False)
+    return [f for f in found if f.resolve() not in gone]
 
 
 @click.group()
@@ -227,6 +239,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 )
 @_quant_output_option
 @_condition_option
+@_leave_out_option
 @cli_options.segmentation_options
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
@@ -261,6 +274,7 @@ def quant3d(
     input_dir,
     output_dir,
     condition_from,
+    leave_out,
     channel,
     threshold,
     threshold_scale,
@@ -303,7 +317,8 @@ def quant3d(
     ch_override = _parse_channel(channel)
 
     # Find volume files
-    files, blanks = cli_paths.find_samples(input_path, condition_from, volumes=True)
+    found = cli_paths.find_samples(input_path, volumes=True)
+    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
@@ -366,6 +381,7 @@ def quant3d(
 )
 @_quant_output_option
 @_condition_option
+@_leave_out_option
 @_channel_option
 @click.option(
     "--threshold",
@@ -421,6 +437,7 @@ def quant2d(
     input_dir,
     output_dir,
     condition_from,
+    leave_out,
     channel,
     threshold,
     threshold_scale,
@@ -455,7 +472,8 @@ def quant2d(
 
     ch_override = _parse_channel(channel)
 
-    files, blanks = cli_paths.find_samples(input_path, condition_from, volumes=False)
+    found = cli_paths.find_samples(input_path, volumes=False)
+    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
@@ -550,8 +568,8 @@ def _plot_order(df: pd.DataFrame, given: str | None) -> list[str] | None:
 
 def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
     """Write ``failures.csv`` (file, condition, error) when files of the ``n`` failed;
-    unless all failed, record the run, the absolute paths it read and the blanks it left
-    out (last: the record replaces the "incomplete" marker); name the earlier outputs
+    unless all failed, record the run, the absolute paths it read and those --leave-out
+    left out, if any (last: the record replaces the "incomplete" marker); name the earlier outputs
     it removed and did not write again; then exit 1 naming the failed files."""
     if failures:
         pd.DataFrame(failures, columns=["file", "condition", "error"]).to_csv(
@@ -563,7 +581,7 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
             "output_dir": str(output_path.resolve()),
         }
         left_out = [str(f.resolve()) for f in config["blanks"]]
-        nested = {"files_read": read, "blanks_left_out": left_out}
+        nested = {"files_read": read, **({"blanks_left_out": left_out} if left_out else {})}
         report.write_run_config(output_path, config, nested, tool=tool)
     for line in report.stale_notices(previous):
         click.echo(line)

@@ -6,7 +6,7 @@
 
 import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber } from "./format";
-import { depthSentences, domainsSentences, fallbackSentence, quantSentences, viabilitySentences, type SentenceFn, type Tested } from "./methods";
+import { blankNamedSentence, depthSentences, domainsSentences, fallbackSentence, quantSentences, viabilitySentences, type SentenceFn, type Tested } from "./methods";
 import { isObj, readRecord } from "./record";
 
 type Settings = Record<string, unknown>;
@@ -195,6 +195,7 @@ export function methodsParagraph(config: Record<string, unknown> | null | undefi
   if (!r || !isObj(config)) return "";
   const m = isObj(config.resolved) ? config.resolved : config;
   const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : [fallbackSentence(r)];
+  sentences.push(blankNamedSentence(r));
   if (r.commit) sentences.push(`Library source revision ${r.commit}.`);
   return sentences.filter(Boolean).join(" ");
 }

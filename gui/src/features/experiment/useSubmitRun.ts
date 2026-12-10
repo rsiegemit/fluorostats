@@ -66,7 +66,11 @@ export function plotLook(names: readonly string[], conditionFrom: unknown, paper
 export const folderOptions = (params: readonly Param[], settings: SettingValues): SettingValues =>
   Object.fromEntries(Object.entries(settings).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(params.find((p) => p.name === k)?.default)));
 
-/** Submit the run and show it running; a refused run reports the server's problems as text. */
+/** A folder run's settings with the files the user chose as blanks, left out of its samples (`--leave-out`). */
+export const withLeftOut = (options: SettingValues, leaveOut: readonly string[]): SettingValues => (leaveOut.length ? { ...options, leave_out: [...leaveOut] } : options);
+
+/** Submit the run and show it running; a refused run reports the server's problems as text.
+    `leaveOut`: the files of a folder run to leave out of its samples, as blanks. */
 export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels, conditions = [] }: RunRequest) {
   const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
@@ -74,7 +78,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string[]>([]);
 
-  const run = async () => {
+  const run = async (leaveOut: readonly string[] = []) => {
     if (!kind || blocked) return;
     setSubmitting(true);
     setSubmitError([]);
@@ -82,7 +86,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     try {
       const job = manifestKind
         ? await api.submitJob({ kind, label: title, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft) })
-        : await api.submitJob({ kind, label: title, input_dir: input, params: { ...folderOptions(analysis?.params ?? [], settings), ...plotLook(conditions, settings.condition_from ?? "parent") }, output_dir });
+        : await api.submitJob({ kind, label: title, input_dir: input, params: withLeftOut({ ...folderOptions(analysis?.params ?? [], settings), ...plotLook(conditions, settings.condition_from ?? "parent") }, leaveOut), output_dir });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title, draft, settings, channels }));
       viewWillChange();
