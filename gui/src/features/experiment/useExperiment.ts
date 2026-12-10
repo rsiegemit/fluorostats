@@ -16,7 +16,8 @@ import { useMemoryNote } from "./useMemoryNote";
 import { blankQuestion, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { thumbChannel, useStackReads } from "./thumbs";
-import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
+import { folderUnreadableProblems, onlyRead, readableDraft, unreadableProblems } from "./unreadable";
+import { useFolderLeaveOut } from "./folderLeaveOut";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
@@ -37,11 +38,13 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
   // stacks the server cannot read, known from their thumbnails: never counted, and the run waits until they are left out
-  const stackPaths = manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : [];
+  // (a folder analysis's too: its files are each asked for, as the condition sheet's stacks are)
+  const stackPaths = manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : folderInputs.paths;
   const { unreadable, readable } = useStackReads(stackPaths, thumbChannel(settings));
+  const leaveOutOfFolder = useFolderLeaveOut((st) => st.leaveOut);
   // the channels the settings list: the first stack's, of the experiment or of the folder a folder analysis reads,
   // asked for once the server has read it for its thumbnail, so never of a file it cannot read
-  const firstStack = manifestKind ? (stackPaths.find((p) => readable.has(p)) ?? null) : folderInputs.first;
+  const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary" && readable.has(st.path)).map((st) => st.path));
@@ -52,8 +55,13 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
-  const mapped = useMemo(() => [...check.mapped, ...unreadableProblems(draft, unreadable), ...liveDead.problems], [check.mapped, draft, unreadable, liveDead.problems]);
+  const mapped = useMemo(
+    () => (manifestKind ? [...check.mapped, ...unreadableProblems(draft, unreadable), ...liveDead.problems] : folderUnreadableProblems(unreadable)),
+    [manifestKind, check.mapped, draft, unreadable, liveDead.problems],
+  );
   const out = useLeaveOut(draft, setup.dispatch);
+  /** Leave files that cannot be read out of the run: the sheet's stacks by id, a folder analysis's files by path (each with an Undo). */
+  const leaveOutUnreadable = (ids: string[]) => (manifestKind ? out.leaveOut(ids) : effectiveInput && leaveOutOfFolder(effectiveInput, ids));
 
   const plan = describeRun({
     analysis, manifestKind, blanksUsed, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, folderInputs, effectiveInput,
@@ -72,11 +80,14 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const memoryNote = useMemoryNote(analysis, meta.data?.path ?? null, settings);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
   const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
-  const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });
+  const submit = useSubmitRun({
+    kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels,
+    conditions: folderInputs.names, leftOut: manifestKind ? [] : folderInputs.leftOut,
+  });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    mapped, unreadable, out,
+    mapped, unreadable, out, leaveOutUnreadable,
     analyses, fill, nesting, apply, meta, channelNotes, oddChannels, memoryNote, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,

@@ -33,6 +33,8 @@ interface RunRequest {
   channels: readonly ChannelInfo[];
   /** A folder run's conditions, by folder in natural order, for its plots' order and colours. */
   conditions?: readonly string[];
+  /** A folder run's files left out by the user (a file that cannot be read): passed as --leave-out and recorded as left out, not as blanks. */
+  leftOut?: readonly string[];
 }
 
 // The settings of a manifest analysis that are options of its command, not manifest keys.
@@ -71,7 +73,7 @@ export const withLeftOut = (options: SettingValues, leaveOut: readonly string[])
 
 /** Submit the run and show it running; a refused run reports the server's problems as text.
     `leaveOut`: the files of a folder run to leave out of its samples, as blanks. */
-export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels, conditions = [] }: RunRequest) {
+export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels, conditions = [], leftOut = [] }: RunRequest) {
   const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -86,7 +88,11 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     try {
       const job = manifestKind
         ? await api.submitJob({ kind, label: title, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft) })
-        : await api.submitJob({ kind, label: title, input_dir: input, params: withLeftOut({ ...folderOptions(analysis?.params ?? [], settings), ...plotLook(conditions, settings.condition_from ?? "parent") }, leaveOut), output_dir });
+        : await api.submitJob({
+            kind, label: title, input_dir: input, output_dir,
+            params: withLeftOut({ ...folderOptions(analysis?.params ?? [], settings), ...plotLook(conditions, settings.condition_from ?? "parent") }, [...leftOut, ...leaveOut]),
+            ...(leftOut.length ? { left_out: [...leftOut] } : {}),
+          });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title, draft, settings, channels }));
       viewWillChange();

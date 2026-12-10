@@ -174,7 +174,7 @@ function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: s
       <span id="run-blocked">{ex.blocked}</span>{" "}
       {unreadable.length > 0 && (
         <>
-          <button type="button" className={s.link} onClick={() => ex.out.leaveOut(unreadable)}>
+          <button type="button" className={s.link} onClick={() => ex.leaveOutUnreadable(unreadable)}>
             {unreadable.length === 1 ? "Leave it out" : "Leave them out"}
           </button>{" "}
         </>
