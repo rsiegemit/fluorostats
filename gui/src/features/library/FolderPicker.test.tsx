@@ -45,4 +45,19 @@ describe("FolderPicker", () => {
     await screen.findByRole("listbox", { name: "Folders and tables in data" });
     expect(screen.getByRole("button", { name: "Up one folder" })).toBeDisabled();
   });
+
+  it("opens a results folder from inside it, when it is an allowed folder itself", async () => {
+    api.roots.mockResolvedValue({ roots: ["/stats 1"], workdir: "/work" });
+    api.files.mockImplementation((p: string) =>
+      Promise.resolve(p === "/stats 1" ? { path: p, parent: null, entries: [entry(p, "run_config.json", "other"), entry(p, "pairwise.csv", "other")] } : { path: p, parent: null, entries: [] }),
+    );
+    const onPick = vi.fn();
+    wrap(<FolderPicker title="Open a results folder" mode={{ kind: "run", onPick }} onCancel={() => {}} />);
+    const roots = await screen.findByRole("listbox", { name: "Folders FluoroStats may read" });
+    fireEvent.click(within(roots).getByRole("option", { name: /stats 1/ }));
+    expect(await screen.findByText("This is a results folder")).toBeTruthy();
+    expect(screen.queryByText("Click a results folder to open it.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open “stats 1”" }));
+    expect(onPick).toHaveBeenCalledWith("/stats 1");
+  });
 });

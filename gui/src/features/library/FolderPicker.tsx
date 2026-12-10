@@ -103,7 +103,9 @@ function useBrowse(start: string | null | undefined, kind: Mode["kind"]) {
   const crumbs = folder && root ? breadcrumbs(folder, root) : [];
   const pending = atRoots ? roots.isPending : files.isPending;
 
-  return { folder, atRoots, pending, ticked, setTicked, files, tookFocus, go, canUp, up, entries, volumes, crumbs };
+  // the folder browsed is itself a results folder (a root that is one, or one opened): it can be opened from inside
+  const isRun = !atRoots && !!files.data?.entries.some((e) => e.name === "run_config.json");
+  return { folder, atRoots, pending, ticked, setTicked, files, tookFocus, go, canUp, up, entries, volumes, crumbs, isRun };
 }
 
 type Browse = ReturnType<typeof useBrowse>;
@@ -206,6 +208,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
         ))}
       </div>
     );
+  if (entries.length === 0 && mode.kind === "run" && browse.isRun) return <EmptyState title="This is a results folder">It holds the run_config.json a run wrote: open it below.</EmptyState>;
   if (entries.length === 0) return <EmptyState title={EMPTY[mode.kind].title}>{EMPTY[mode.kind].body(formats)}</EmptyState>;
   return (
     <FileList
@@ -224,14 +227,14 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
 }
 
 /** The picker's buttons: what choosing means depends on the mode. */
-function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
+function PickerFoot({ browse: { folder, ticked, setTicked, volumes, isRun }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
   // the platform's order: hints and extras, then Cancel, then the action at the far right
   return (
     <div className={s.foot}>
       {mode.kind === "stack" && <span className={s.hint}>Click a stack to choose it.</span>}
       {mode.kind === "file" && <span className={s.hint}>Click an image or stack to choose it.</span>}
       {mode.kind === "table" && <span className={s.hint}>Click a table to choose it.</span>}
-      {mode.kind === "run" && <span className={s.hint}>Click a results folder to open it.</span>}
+      {mode.kind === "run" && !isRun && <span className={s.hint}>Click a results folder to open it.</span>}
       {mode.kind === "folder" && folder && mode.summary && <span className={s.hint}>{mode.summary(folder)}</span>}
       {mode.kind === "stacks" && volumes.length > 1 && (
         <Button variant="quiet" onClick={() => setTicked(ticked.length === volumes.length ? [] : volumes)}>
@@ -249,6 +252,11 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCa
       {mode.kind === "stacks" && (
         <Button variant="primary" disabled={!ticked.length} onClick={() => mode.onPick(ticked)}>
           {ticked.length ? `Add ${ticked.length} ${ticked.length === 1 ? "stack" : "stacks"}` : "Choose stacks"}
+        </Button>
+      )}
+      {mode.kind === "run" && isRun && folder && (
+        <Button variant="primary" onClick={() => mode.onPick(folder)}>
+          Open “{basename(folder)}”
         </Button>
       )}
     </div>
