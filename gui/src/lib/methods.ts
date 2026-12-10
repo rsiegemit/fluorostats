@@ -113,12 +113,15 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const measures = testedMetrics(analysis, tested);
   const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
   const on = measures ? ` on ${measures}` : "";
+  // stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to EXACT_MAX_N values
+  const exact = " Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to 50 samples per comparison.";
   const delta = "effect sizes are given as Cliff's δ.";
-  if (!tested) return `${base} ${who} compared with two-sided Mann–Whitney U tests${on} (Benjamini–Hochberg false-discovery-rate correction ${across}); ${delta}`;
+  if (!tested) return `${base} ${who} compared with two-sided Mann–Whitney U tests${on} (Benjamini–Hochberg false-discovery-rate correction ${across}); ${delta}${exact}`;
   const fix = correctionWords(tested.families, analysis);
   const test = testWords(tested.test);
-  if (!fix) return `${base} ${who} compared with a ${test} test${on} (a single test, not corrected); ${delta}`;
-  return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}`;
+  const note = /mann.?whitney/i.test(test) ? exact : "";
+  if (!fix) return `${base} ${who} compared with a ${test} test${on} (a single test, not corrected); ${delta}${note}`;
+  return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}${note}`;
 }
 
 const versionPhrase = (r: RecordView) =>

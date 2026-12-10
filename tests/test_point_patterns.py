@@ -70,3 +70,14 @@ def test_quant2d_point_pattern_adds_the_columns_of_the_counted_objects(tmp_path)
     plain = CliRunner().invoke(cli, [*base, "--output", str(tmp_path / "p")])
     assert plain.exit_code == 0
     assert "morisita_index" not in pd.read_csv(tmp_path / "p" / "per_file.csv").columns
+
+
+def test_too_few_centres_for_a_pattern_give_nan():
+    # M3: three centres gave Ripley's L - r = -r and Morisita 0: noise, not a pattern
+    few = np.array([[10.0 * i, 10.0 * i] for i in range(point_patterns.MIN_POINTS - 1)])
+    s = point_patterns.pattern_statistics(few, (100, 100))
+    assert all(np.isnan(v) for v in s.values())
+    enough = np.vstack([few, [[95.0, 5.0]]])
+    assert all(
+        np.isfinite(v) for v in point_patterns.pattern_statistics(enough, (100, 100)).values()
+    )

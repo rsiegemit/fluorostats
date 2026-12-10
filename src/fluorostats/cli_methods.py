@@ -20,10 +20,11 @@ import pandas as pd
 from skimage.measure import label as connected_objects
 
 from . import cli_options, pubfig, report, table_agreement, table_join, table_stats
-from . import validate_batch
+from . import validate, validate_batch
 from . import io as iq_io
 from .cli_figures import figure_paths, finish_run, use_style, write_figure
 from .cli_stats import output_option, table_argument, where_option
+from .validate_batch import TRUTH_PATH
 
 AGREEMENT_TABLES = ("agreement.csv", "agreement_points.csv")
 # The tables the opt-in --also and --ratio write besides AGREEMENT_TABLES.
@@ -69,7 +70,8 @@ def _claim(output_dir: Path, tool: str, owned: list[Path], inputs: list[Path], o
     help="Another method's column, compared with --b the same way (repeatable): adds its "
     "rows to agreement.csv and writes agreement_ranking.csv, every method ranked by mean "
     "absolute error against --b, with a one-sample t-test of zero bias at a Bonferroni "
-    "level (unbiased: not significantly biased)",
+    "level and the bias's 95% CI (unbiased: no significant bias, which is not evidence "
+    "of no bias)",
 )
 @click.option(
     "--ratio",
@@ -117,9 +119,11 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, also, ratio, where,
         ranked.to_csv(output_dir / AGREEMENT_EXTRA_TABLES[0], index=False)
         click.echo(f"{len(methods)} methods ranked against {method_b} by mean absolute error:")
         for r in ranked.to_dict("records"):
-            verdict = "unbiased" if r["unbiased"] else "biased"
+            verdict = "no significant bias" if r["unbiased"] else "significant bias"
             click.echo(
-                f"  {r['method']}: MAE {r['mae']:.4g}, bias {r['mean_bias']:.4g} ({verdict})"
+                f"  {r['method']}: MAE {r['mae']:.4g}, bias {r['mean_bias']:.4g} "
+                f"(95% CI {r['bias_ci_low']:.4g} to {r['bias_ci_high']:.4g}; {verdict}, "
+                f"p={r['bias_p']:.3g}, Bonferroni level {r['bonferroni_alpha']:.3g})"
             )
     if ratio:
         ratios = table_agreement.ratio_table(df, method_a, method_b, by)
@@ -250,8 +254,18 @@ def load_labels(path: Path) -> np.ndarray:
     "score's paired mean difference (PRED minus it) with its 95% bootstrap interval and "
     "the Wilcoxon signed-rank p",
 )
+@click.option(
+    "--pair-by",
+    type=click.Choice(validate_batch.PAIR_BY),
+    default="name",
+    show_default=True,
+    help="With --batch: how images are paired. name: the same name (a tag such as _mask "
+    "dropped); stem: the part of the names an image and its truth share (image-final_7 "
+    "with image-labels_7), else their order in the folder, with only TRUTH's label images "
+    "as truths, so TRUTH may be the data folder itself",
+)
 @cli_options.overwrite_option
-def validate_cmd(pred, truth, output_dir, iou, batch, against, overwrite):
+def validate_cmd(pred, truth, output_dir, iou, batch, against, pair_by, overwrite):
     """Segmentation accuracy against a ground truth: PRED and TRUTH are label images
     or stacks of the same shape (0 = background, each object its own number; a
     binary mask has its connected objects numbered), or with --batch two folders of
@@ -265,7 +279,7 @@ def validate_cmd(pred, truth, output_dir, iou, batch, against, overwrite):
     segmentation's rows) and validation_paired.csv (the paired differences).
     """
     if batch:
-        _validate_batch(pred, truth, output_dir, iou, against, overwrite)
+        _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by)
         return
     if against is not None:
         raise click.UsageError("--against compares two folders of segmentations: add --batch")
@@ -299,38 +313,48 @@ def _pair(pred: Path, truth: Path) -> tuple[np.ndarray, np.ndarray]:
     return p, t
 
 
-def _score_folder(pred: Path, truth: Path, iou: float):
+def _score_folder(pred: Path, truth: Path, iou: float, pair_by: str = "name"):
     """Every matched image of the prediction folder ``pred`` scored against ``truth``:
     ``(per-image table, AP per threshold table, predictions unmatched, truths unmatched)``."""
     if not (pred.is_dir() and truth.is_dir()):
         raise ValueError("--batch scores folders: PRED and TRUTH must both be folders")
-    pairs, lone_p, lone_t = validate_batch.match_pairs(validate_batch.prediction_root(pred), truth)
+    pairs, lone_p, lone_t = validate_batch.match_pairs(
+        validate_batch.prediction_root(pred), truth, pair_by
+    )
     rows, curves = [], []
     for condition, p_path, t_path in pairs:
-        scores, per_threshold = validate_batch.score(*_pair(p_path, t_path), iou)
+        p_labels, t_labels = _pair(p_path, t_path)
+        if validate.looks_like_intensity(t_labels):
+            raise ValueError(
+                f"{t_path.name}, paired with {p_path.name}, is an intensity image, not "
+                "labels; when the truths are named apart from their images "
+                "(image-labels_7 for image-final_7), pair them with --pair-by stem"
+            )
+        scores, per_threshold = validate_batch.score(p_labels, t_labels, iou)
         names = {"condition": condition, "pred": p_path.name, "truth": t_path.name}
-        rows.append({**names, "iou_threshold": iou, **scores})
+        rows.append({**names, "iou_threshold": iou, **scores, TRUTH_PATH: t_path.as_posix()})
         curves += [{**names, "iou_threshold": k, "ap": v} for k, v in per_threshold.items()]
     return pd.DataFrame(rows), pd.DataFrame(curves), lone_p, lone_t
 
 
-def _validate_batch(pred, truth, output_dir, iou, against, overwrite):
+def _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by="name"):
     """`validate_cmd` --batch: score two folders image by image (`validate_batch`)."""
     owned = [output_dir / n for n in (*VALIDATE_TABLES, *BATCH_TABLES, "run_config.json")]
     try:
-        table, curves, lone_p, lone_t = _score_folder(pred, truth, iou)
-        other = None if against is None else _score_folder(against, truth, iou)[0]
+        table, curves, lone_p, lone_t = _score_folder(pred, truth, iou, pair_by)
+        other = None if against is None else _score_folder(against, truth, iou, pair_by)[0]
         compared = None if other is None else validate_batch.paired(table, other)
         previous = _claim(output_dir, "validate", owned, [pred, truth], overwrite)
     except ValueError as e:
         raise click.ClickException(str(e)) from e
     report.mark_output_dir(output_dir, "validate")
+    table = table.drop(columns=TRUTH_PATH)
     table.to_csv(output_dir / VALIDATE_TABLES[0], index=False)
     curves.to_csv(output_dir / VALIDATE_TABLES[1], index=False)
     summary = validate_batch.summary(table)
     summary.to_csv(output_dir / BATCH_TABLES[0], index=False)
     if other is not None and compared is not None:
-        other.to_csv(output_dir / BATCH_TABLES[1], index=False)
+        other.drop(columns=TRUTH_PATH).to_csv(output_dir / BATCH_TABLES[1], index=False)
         compared.to_csv(output_dir / BATCH_TABLES[2], index=False)
     for row in table.to_dict("records"):
         report.print_stack_line(row["pred"], f"vs {row['truth']}: {_numbers(row)}")
@@ -352,4 +376,5 @@ def _validate_batch(pred, truth, output_dir, iou, against, overwrite):
         "files_read": {**files_read, "output_dir": str(output_dir.resolve())},
     }
     params = {"pred": pred, "truth": truth, "iou": iou, "batch": True, "against": against}
+    params |= {"pair_by": pair_by} if pair_by != "name" else {}  # the default's record as before
     finish_run(output_dir, "validate", params, nested, previous)

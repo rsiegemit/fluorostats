@@ -349,27 +349,36 @@ export function rankingRows(t: Table): DotRow[] {
     const [mae, sd, bias] = [num(t, r, "mae"), num(t, r, "residual_sd"), num(t, r, "mean_bias")];
     const unbiased = isTrue(str(t, r, "unbiased"));
     const p = qText(num(t, r, "bias_p"), "p");
+    const [lo, hi] = [num(t, r, "bias_ci_low"), num(t, r, "bias_ci_high")];
+    const ci = lo !== null && hi !== null ? `, 95% CI ${signed(lo)} to ${signed(hi)}` : "";
+    const level = num(t, r, "bonferroni_alpha");
+    const against = level !== null ? ` against the Bonferroni level ${fmtValue(level)}` : "";
     return {
       key: `rank-${str(t, r, "method")}`,
-      label: str(t, r, "method"),
+      label: methodLabel(str(t, r, "method")),
       value: mae,
       low: mae !== null && sd !== null ? mae - sd : null,
       high: mae !== null && sd !== null ? mae + sd : null,
       mark: unbiased ? "filled" : "hollow",
-      note: `MAE ${fmtValue(mae)}, ${unbiased ? `unbiased (${p})` : `biased (bias ${signed(bias)}, ${p})`}`,
+      note: `MAE ${fmtValue(mae)}, bias ${signed(bias)}${ci}: ${unbiased ? "no significant bias" : "significant bias"} (${p}${against})`,
     };
   });
 }
 
-/** The ranking's answer: the method closest to the reference, then which are unbiased and which are not. */
+/** A method's column in words ("Viability, cell count consensus"), never its raw name. */
+const methodLabel = (column: string) => metricInfo(column).label;
+
+/** The ranking's answer: the method closest to the reference, then which show a significant bias and which do not. */
 export function rankingVerdict(t: Table): string {
   const r = t.rows[0];
   if (!r) return "";
-  const ref = str(t, r, "reference").replaceAll("_", " ");
-  const names = (want: boolean) => t.rows.filter((x) => isTrue(str(t, x, "unbiased")) === want).map((x) => str(t, x, "method"));
+  const reference = str(t, r, "reference");
+  const names = (want: boolean) => t.rows.filter((x) => isTrue(str(t, x, "unbiased")) === want).map((x) => methodLabel(str(t, x, "method")));
   const [good, bad] = [names(true), names(false)];
-  const split = `Unbiased (mean error not significantly different from 0, one-sample t, Bonferroni): ${good.join(", ") || "none"}; biased: ${bad.join(", ") || "none"}.`;
-  return `Closest to ${ref}: ${str(t, r, "method")} (mean absolute error ${fmtValue(num(t, r, "mae"))}). ${split}`;
+  const split = `No significant bias (mean error not significantly different from 0, one-sample t, Bonferroni; not proof of no bias): ${good.join(", ") || "none"}. Significant bias: ${bad.join(", ") || "none"}.`;
+  // a reference built from the methods ranked (a consensus of counts) favours them: the ranking is partly circular
+  const circular = /consensus/i.test(reference) ? ` The reference, ${inProse(methodLabel(reference))}, combines methods ranked here, so this ranking is partly circular.` : "";
+  return `Closest to ${inProse(methodLabel(reference))}: ${methodLabel(str(t, r, "method"))} (mean absolute error ${fmtValue(num(t, r, "mae"))}). ${split}${circular}`;
 }
 
 /** agreement_ratio.csv's answer for every sample together: the ratio of the two methods, its interval and limits. */

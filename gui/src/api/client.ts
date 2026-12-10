@@ -20,6 +20,7 @@ import type {
   Run,
   StackMeta,
   Swatch,
+  Sweep,
   Table,
   VolumeData,
   Axis,
@@ -167,6 +168,9 @@ export const api = {
   job: (id: string) => get<Job>(`/jobs/${id}`),
   submitJob: (body: JobIn) => post<Job>("/jobs", body),
   cancelJob: (id: string) => post<Job>(`/jobs/${id}/cancel`, {}),
+  /** Repeat a run at other values of one number setting: one linked run per value. */
+  startSweep: (id: string, setting: string, values: number[]) => post<Job[]>(`/jobs/${id}/sweep`, { setting, values }),
+  sweep: (path: string, order: string[] | null) => post<Sweep>("/sweep", { path, order }),
   jobLog: (id: string, offset = 0) => get<{ text: string; offset: number }>(`/jobs/${id}/log`, { offset }),
   /** Server-sent events for a job: `log` (text) and `job` (state) until it ends. */
   jobEvents: (id: string) => new EventSource(`/api/jobs/${id}/events`, { withCredentials: true }),

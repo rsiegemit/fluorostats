@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { useFiles, useRoots } from "@/api/hooks";
 import { datasetOf } from "@/lib/dataset";
@@ -7,9 +7,9 @@ import { folderStacks } from "@/features/library/stackModel";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { openPalette } from "@/features/jobs/usePaletteShortcuts";
-import { Announcer, BrandMark, Tooltip } from "@/components";
+import { ActionMenu, Announcer, BrandMark, Tooltip } from "@/components";
 import { ariaKeys, SHORTCUTS } from "@/lib/shortcuts";
-import { Search } from "lucide-react";
+import { Menu as MenuIcon, Search } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
 import { basename, dirname } from "@/lib/format";
 import { datasetName, fmtDate } from "@/lib/runName";
@@ -18,6 +18,7 @@ import { installFocusRescue, landOnView, takeOwnMove } from "@/lib/focusRescue";
 import { SavedNotice } from "@/lib/host/SavedNotice";
 import { MissingNotice } from "@/lib/host/MissingNotice";
 import { useHostShell } from "@/lib/host/useHostShell";
+import { pressShortcut } from "@/lib/host/appMenu";
 import { SettingsHost } from "./SettingsSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { useApp } from "./store";
@@ -85,6 +86,27 @@ function Document() {
   );
 }
 
+/** At 300 % and 400 % zoom (≤ 480 CSS px) the top bar's workspaces, Search and "?" fold into one
+    menu, so none is cut off (WCAG 1.4.10); wider, this menu is not shown. */
+function NarrowMenu() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const here = (w: (typeof WORKSPACES)[number]) => (w.end ? pathname === w.to : pathname.startsWith(w.to));
+  return (
+    <span className={s.narrow}>
+      <ActionMenu
+        label="Workspaces and tools"
+        icon={<MenuIcon {...ICON_LG} />}
+        items={[
+          ...WORKSPACES.map((w) => ({ key: w.to, label: w.label, checked: here(w), onSelect: () => navigate(w.to) })),
+          { key: "search", label: "Search…", shortcut: "palette", group: true, onSelect: openPalette },
+          { key: "shortcuts", label: "Keyboard shortcuts", shortcut: "shortcuts", onSelect: () => pressShortcut("shortcuts") },
+        ]}
+      />
+    </span>
+  );
+}
+
 /** A route change that leaves focus on the page (Run, a run finishing, Stop) lands it on the new
     view's heading; the first route of the window is left alone, so Tab starts at the top. */
 function useLandOnRouteChange() {
@@ -123,12 +145,13 @@ export function AppShell() {
         </nav>
         <div className={s.right}>
           <JobsIndicator />
-          <Tooltip content={SHORTCUTS.palette.label} shortcut="palette">
+          <Tooltip content={SHORTCUTS.palette.label} shortcut="palette" className={s.wide}>
             <button type="button" className={s.search} aria-label="Search" aria-keyshortcuts={ariaKeys("palette")} onClick={openPalette}>
               <Search {...ICON_LG} aria-hidden="true" />
             </button>
           </Tooltip>
-          <ShortcutsButton />
+          <ShortcutsButton className={s.wide} />
+          <NarrowMenu />
         </div>
       </header>
       <main className={s.main}>

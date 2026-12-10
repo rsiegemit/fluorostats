@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crowded, meanPlace, nameLayout, shortCount } from "./labelLayout";
+import { crowded, meanPlace, nameLayout, shortCount, unclashed } from "./labelLayout";
 import { startWidth, widerFigure } from "./figure";
 
 const NINE = ["GelMA 1D", "GelMA 7D", "GelMA 14D", "Hybrid 1D", "Hybrid 7D", "Hybrid 14D", "Z-stacks µ 14D", "immuno 14D (100%)", "14 Days middle regions – new acquisition, 10 % w/v GelMA at 37 °C on µ-slide"];
@@ -28,6 +28,17 @@ describe("condition names under their columns", () => {
     expect(shortCount("2 samples", 30, 11)).toBe("n = 2");
     expect(shortCount("4 of 5 samples", 30, 11)).toBe("n = 4/5");
     expect(shortCount("+1 extra", 20, 11)).toBe("+1 extra");
+  });
+  it("drop the \"n =\" past the first column when even that would run into the next", () => {
+    expect(shortCount("2 samples", 30, 11, true)).toBe("2");
+    expect(shortCount("4 of 5 samples", 30, 11, true)).toBe("4/5");
+    expect(shortCount("2 samples", 40, 11, true)).toBe("n = 2");
+    expect(shortCount("1 no value", 20, 11, true)).toBe("1 no value");
+  });
+  it("draw each value label that touches none drawn before it", () => {
+    const at = (x0: number, y0: number) => ({ x0, x1: x0 + 30, y0, y1: y0 + 12 });
+    // the second runs into the first; the third is clear of the first (the second is not drawn); the fourth sits lower
+    expect(unclashed([at(0, 0), at(20, 5), at(34, 0), null, at(50, 40)])).toEqual([true, false, true, false, true]);
   });
   it("write a mean beside its bar when there is room, else above it", () => {
     expect(meanPlace("13.5", 120, 11, 20)).toBe("beside");

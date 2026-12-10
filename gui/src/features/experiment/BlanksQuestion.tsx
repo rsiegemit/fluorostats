@@ -4,6 +4,9 @@ import { basename, dirname } from "@/lib/format";
 import { type BlankAnswer, type BlankQuestion, conditionLine, questionLine } from "./blankQuestion";
 import s from "./RunPanel.module.css";
 
+/** The question's words, which describe each answer: a screen reader reads them with the focused button. */
+const QUESTION = "run-blanks run-blanks-hint";
+
 /** What using the files as blanks does: a folder run leaves them out; an experiment subtracts them, or leaves them out when its analysis takes no blank. */
 export function blanksMeaning(experiment: boolean, blanksUsed: boolean): string {
   if (!experiment) return "left out of the samples";
@@ -29,19 +32,19 @@ export function BlanksQuestion({ question, meaning, onAnswer }: Props) {
   const one = question.files.length === 1;
   const suggested = question.suggestBlanks !== null;
   const blanks = (
-    <button key="blanks" ref={suggested ? first : undefined} type="button" className={s.link} onClick={() => onAnswer("blanks")}>
+    <button key="blanks" ref={suggested ? first : undefined} type="button" className={s.link} onClick={() => onAnswer("blanks")} aria-describedby={QUESTION}>
       {`${one ? "Use it as a blank" : "Use them as blanks"} (${meaning})`}
     </button>
   );
   const samples = (
-    <button key="samples" ref={suggested ? undefined : first} type="button" className={s.link} onClick={() => onAnswer("samples")}>
+    <button key="samples" ref={suggested ? undefined : first} type="button" className={s.link} onClick={() => onAnswer("samples")} aria-describedby={QUESTION}>
       {one ? "Keep it as a sample" : "Keep them as samples"}
     </button>
   );
   return (
     <Notice>
       <span id="run-blanks">{questionLine(question.files)}</span>{" "}
-      <span>{suggested ? `Suggested: use ${one ? "it as a blank" : "them as blanks"}, as ${question.suggestBlanks}.` : "Blanks or samples? Nothing is assumed from a name."}</span>
+      <span id="run-blanks-hint">{suggested ? `Suggested: use ${one ? "it as a blank" : "them as blanks"}, as ${question.suggestBlanks}.` : "Blanks or samples? Nothing is assumed from a name."}</span>
       <ul className={s.askList} aria-label="Files that look like blanks">
         {question.files.map((p) => (
           <li key={p}>{`${basename(dirname(p))}/${basename(p)}`}</li>

@@ -15,9 +15,9 @@ import s from "./FolderInput.module.css";
 
 /**
  * What a folder analysis reads, as its command finds it (`cli.quant_inputs`): 3D network
- * only z-stacks, 2D coverage images too; never a preview beside a raw stack.
+ * only z-stacks, 2D coverage images too; never a preview beside a raw stack, nor a label image or mask.
  */
-export const readsEntry = (analysis: string | undefined) => (e: Entry) => !e.derived && (e.kind === "volume" || (analysis !== "quant3d" && e.kind === "image"));
+export const readsEntry = (analysis: string | undefined) => (e: Entry) => !e.derived && !e.labels && (e.kind === "volume" || (analysis !== "quant3d" && e.kind === "image"));
 
 interface FolderInputProps {
   /** The folder analysis (quant3d or quant2d): what it reads. */

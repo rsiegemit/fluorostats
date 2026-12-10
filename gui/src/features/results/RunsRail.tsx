@@ -3,7 +3,7 @@ import { FolderOpen, FolderSearch, X } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import type { Job } from "@/api/types";
 import { Badge, IconButton, PanelHeader, Skeleton, ProgressLine } from "@/components";
-import { fmtWhen, isActive, progress, progressText, runStart, statusLabel, statusTone } from "@/features/jobs/jobModel";
+import { fmtWhen, isActive, progress, progressText, runStart, jobStatusLabel, jobStatusTone } from "@/features/jobs/jobModel";
 import { groupRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { basename, dirname } from "@/lib/format";
 import { OpenRunFolder } from "./OpenRunFolder";
@@ -108,7 +108,7 @@ function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: b
     <button type="button" className={clsx(s.run, on && s.on)} aria-current={on ? "true" : undefined} title={job.label} onClick={() => onSelect({ job: job.id })}>
       <span className={s.row}>
         <span className={s.name}>{title}</span>
-        {job.status !== "succeeded" && <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>}
+        {job.status !== "succeeded" && <Badge tone={jobStatusTone(job)}>{jobStatusLabel(job)}</Badge>}
         {/* on the title line, so two runs of one name are told apart even when the detail is cut */}
         {!active && <span className={s.when}>{fmtWhen(runStart(job))}</span>}
       </span>

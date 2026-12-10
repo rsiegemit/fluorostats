@@ -265,3 +265,25 @@ describe("conditions with no value", () => {
     expect(text).not.toMatch(/;/);
   });
 });
+
+describe("a right-censored measure (λ longer than the stack)", () => {
+  const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "" };
+  const c1 = group("Cond 1", 0, [20, 22, 24]);
+  const c5: StripGroup = { ...group("Cond 5", 4, [88]), nPrimary: 3, missing: 2, censoredAbove: 2, censorBound: 92 };
+  const c7: StripGroup = { ...group("Cond 7", 6, []), nPrimary: 3, missing: 3, censoredAbove: 3, censorBound: 92 };
+  const groups = [c1, c5, c7];
+
+  it("never names a highest condition, and says the censored values lie beyond the stack, not missing", () => {
+    const s = findingSentence(lambda, groups, []);
+    expect(s).not.toMatch(/^Highest in/);
+    expect(s).toContain("which condition is highest is not known");
+    expect(s).toMatch(/3 of 3 Cond 7 samples \(> 92\.0\sµm\)/);
+    expect(s).toContain("right-censored, not missing");
+    expect(s).not.toContain("left out"); // Cond 7 is censored, not unmeasured
+    expect(gist(groups, [test("Cond 1", "Cond 5", 0.01, -1)])).toBe("Beyond the depths sampled in Cond 5 and Cond 7");
+  });
+
+  it("says so even when no condition has a measured value", () => {
+    expect(findingSentence(lambda, [c7], [])).toContain("No sample has a value for this measure. The value lies beyond the depths sampled in 3 of 3 Cond 7 samples");
+  });
+});

@@ -58,7 +58,7 @@
    as its column whether one card or many. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-w), 100%), 1fr));
   column-gap: var(--space-6);
   margin: 0;
   padding: 0 0 1px;
@@ -137,7 +137,7 @@
 /* Stacks opened recently: a row of square pictures */
 .stacks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: 0;
