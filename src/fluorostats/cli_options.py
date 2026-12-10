@@ -157,6 +157,19 @@ densities_option = click.option(
 )
 
 
+def where_option(verb: str, effect: str = ""):
+    """``--where COLUMN=VALUE`` (repeatable), the one row filter of the table commands
+    (`table_stats.load_table` reads it): ``verb`` says what the command does with the
+    rows it keeps ("Use", "Draw"), ``effect`` adds to the "repeatable" note."""
+    return click.option(
+        "--where",
+        multiple=True,
+        metavar="COLUMN=VALUE",
+        help=f"{verb} only rows whose COLUMN equals VALUE (repeatable{effect}), e.g. "
+        "role=primary to leave out reference stacks; COLUMN!=VALUE keeps the rows that differ",
+    )
+
+
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
 

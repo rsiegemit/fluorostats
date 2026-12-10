@@ -381,13 +381,7 @@ def _col(name: str, text: str):
 )
 @_option("xlabel", "X-axis title (default: strip, the group column; box, none)")
 @_option("ylabel", "Y-axis title (default: the metric's label)")
-@click.option(
-    "--where",
-    multiple=True,
-    metavar="COLUMN=VALUE",
-    help="Draw only rows whose COLUMN equals VALUE (repeatable), e.g. role=primary to "
-    "leave out reference stacks; COLUMN!=VALUE keeps the rows that differ",
-)
+@cli_options.where_option("Draw")
 @_col("modality", "the staining modality, one panel row each")
 @_col("rows", "the heatmap rows")
 @_col("columns", "the heatmap columns (absent from the table: one column)")

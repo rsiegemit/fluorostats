@@ -43,13 +43,7 @@ _metric_option = click.option(
     help="Numeric column to analyse (repeatable); default: every numeric column except "
     f"{', '.join(table_stats.ID_COLUMNS)} and the group/stratum/factor columns",
 )
-where_option = click.option(
-    "--where",
-    multiple=True,
-    metavar="COLUMN=VALUE",
-    help="Use only rows whose COLUMN equals VALUE (repeatable; changes results), e.g. "
-    "role=primary to leave out reference stacks; COLUMN!=VALUE keeps the rows that differ",
-)
+where_option = cli_options.where_option("Use", "; changes results")
 _seed_option = click.option(
     "--seed", type=int, default=0, show_default=True, help="Seed of every bootstrap draw"
 )
