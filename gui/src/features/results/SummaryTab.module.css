@@ -24,6 +24,12 @@
   background: var(--paper);
   color: var(--ink-2);
 }
+/* The ordered-series prompt: its sentence, then the button that sets up the trend. */
+.series {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
 .empty {
   padding: var(--space-4);
   background: var(--paper);
