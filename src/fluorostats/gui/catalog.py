@@ -404,7 +404,11 @@ _DEPTH = depth_batch.DEFAULTS
 # The GUI's AUC windows (``auc_windows_um``; a "windows" setting): three rather than
 # the driver's one, so near-surface and whole-depth uptake both show. A GUI choice,
 # not the driver's default; the live preview's default too.
-GUI_AUC_WINDOWS: list[list[float] | str] = [[0, 100], [0, 200], "full"]
+GUI_AUC_WINDOWS: list[list[float] | str] = [[0, 100], [0, 200], depth.FULL_WINDOW]
+# The windows as the form takes them typed: "0-100, 0-200, full".
+_TYPED_WINDOWS = ", ".join(
+    w if isinstance(w, str) else f"{w[0]:g}-{w[1]:g}" for w in GUI_AUC_WINDOWS
+)
 
 
 def _depth_run_params() -> list[Param]:
@@ -481,8 +485,8 @@ def _depth_analysis() -> Analysis:
             Param(
                 name="auc_windows_um",
                 label="Depth ranges for the area under the curve",
-                help="Ranges below the surface in µm, separated by commas, e.g. 0-100, 0-200, full; "
-                "full is each stack's whole depth.",
+                help=f"Ranges below the surface in µm, separated by commas, e.g. {_TYPED_WINDOWS}; "
+                f"{depth.FULL_WINDOW} is each stack's whole depth.",
                 kind="windows",
                 default=GUI_AUC_WINDOWS,
                 unit="µm",

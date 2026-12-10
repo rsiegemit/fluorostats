@@ -17,7 +17,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .depth import parse_window, window_label
+from .depth import FULL_WINDOW, parse_window, window_label
 from .stats import REDUCERS
 
 
@@ -390,7 +390,7 @@ def window_problems(windows) -> list[str]:
         return [f"auc_windows_um must be {form}; a single window is [{windows!r}], not {windows!r}"]
     problems = []
     for w in windows:
-        if isinstance(w, str) and w.lower() == "full":
+        if isinstance(w, str) and w.lower() == FULL_WINDOW:
             continue
         if not (isinstance(w, list) and len(w) == 2 and all(is_number(v) for v in w)):
             problems.append(

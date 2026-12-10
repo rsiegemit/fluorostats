@@ -4,6 +4,7 @@
 
 import type { AnalysisId, DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { ANALYSES } from "@/lib/analyses";
+import { FULL_WINDOW } from "@/lib/windows";
 import { asFinite, fmtNumber, fmtPercent } from "@/lib/format";
 import { humanise, metricInfo, metricValue, type MetricInfo } from "@/lib/metrics";
 
@@ -159,7 +160,7 @@ export interface AucRow extends StatRow {
 export function aucRows(out: Pick<DepthOut, "auc" | "windows">): AucRow[] {
   const help = metricInfo("auc_normalized", "depth").help;
   return [...out.windows]
-    .sort((a, b) => (a.label === "full" ? 1 : b.label === "full" ? -1 : 0))
+    .sort((a, b) => (a.label === FULL_WINDOW ? 1 : b.label === FULL_WINDOW ? -1 : 0))
     .flatMap(({ label, title }) => {
       const w = out.auc[label];
       if (!w) return [];
@@ -171,7 +172,7 @@ export function aucRows(out: Pick<DepthOut, "auc" | "windows">): AucRow[] {
           unit: "µm",
           hint: help,
           caveat:
-            label !== "full" && w.covered_um < w.width_um - 1e-9
+            label !== FULL_WINDOW && w.covered_um < w.width_um - 1e-9
               ? `The stack covers only ${fmtNumber(w.covered_um)} of these ${fmtNumber(w.width_um)} µm, so this area is not comparable with deeper stacks.`
               : undefined,
         },

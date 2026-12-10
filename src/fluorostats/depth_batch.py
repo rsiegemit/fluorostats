@@ -515,7 +515,7 @@ def _write_figures(rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path)
     """Depth-vs curves (absolute + normalised), per-window AUC plots, retention summary."""
     windows = cfg["windows"]
     # The narrowest fixed window is shaded on the depth-vs curves.
-    fixed = [w for w in windows if w != ("full",)]
+    fixed = [w for w in windows if w != depth.FULL]
     shade_window = min(fixed, key=lambda w: w[1]) if fixed else None
     model = {"n_surface": cfg["n_surface"], "fit_offset": cfg["fit_offset"]}
     depth_figures.plot_depth_curves(
