@@ -14,7 +14,7 @@ const group = (name: string, series: number, values: number[]): StripGroup =>
 const GROUPS = [group("Control", 6, [2, 178, 5]), group("Treated", 0, [88, 92, 95])];
 
 function board(): Board {
-  return { open: null, figure: null, control: "Control", stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
+  return { open: null, figure: null, control: "Control", stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
 }
 
 const metric = (over: Partial<MetricSpec>): MetricSpec => ({ column: "m", label: "Measure", unit: "", format: "number", help: "", ...over }) as MetricSpec;

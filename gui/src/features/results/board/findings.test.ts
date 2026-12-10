@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingSentence, gist, runCaveat } from "./findings";
+import { captionLine, findingSentence, gist, inSentence, runCaveat } from "./findings";
 import { findingPair } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
@@ -263,5 +263,20 @@ describe("conditions with no value", () => {
     const text = findingSentence(lambda, [group("4 h", 0, [90, 95, 100]), group("12 h", 1, [200, 210, 220]), flat("24 h"), flat("72 h")], []);
     expect(text).toContain("24 h and 72 h have no accepted fit, so they are left out.");
     expect(text).not.toMatch(/;/);
+  });
+});
+
+describe("a panel's sentences with a very long condition name", () => {
+  it("say the name cut short, the whole name kept for the tooltip, so the finding stays two lines", () => {
+    const long = "A very long condition name that keeps going well past any reasonable chart label width – 10 % GelMA, 37 °C, day 14";
+    const groups = [group(long, 0, [6, 6.5, 6.6]), group("µ-slide 5 µm", 1, [2.6, 2.7, 2.65])];
+    const tests = [{ column: "volume_fraction", a: long, b: "µ-slide 5 µm", p: 0.1, q: 0.56, delta: 1, test: "" } as unknown as Contrast];
+    const said = inSentence(groups, tests);
+    const sentence = findingSentence(share, said.groups, said.tests);
+    expect(sentence).not.toContain(long);
+    expect(sentence).toContain("A very long condition name that…");
+    expect(captionLine(said.tests, said.groups)).not.toContain(long);
+    expect(said.full).toBe(long);
+    expect(inSentence([groups[1]!], []).full).toBeNull();
   });
 });
