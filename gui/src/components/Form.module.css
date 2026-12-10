@@ -22,7 +22,7 @@
 .inline:has(.segmented) {
   grid-template-columns: minmax(0, 1fr) auto;
 }
-.segment {
+.inline .segment {
   white-space: nowrap;
 }
 .labelBox {
