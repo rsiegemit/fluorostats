@@ -298,7 +298,8 @@ describe("methodsParagraph", () => {
       resolved: { live_channel: 0, dead_channel: 1, seg: { method: "otsu", min_size: 32 }, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] },
       _environment: env,
     };
-    expect(methodsParagraph(viability)).toMatch(/live channel 0, dead channel 1.*otsu thresholding, removing objects below 32 pixels.*\(counting method: all\)/);
+    // channels as the interface numbers them (from 1), or by name when the run recorded them
+    expect(methodsParagraph(viability)).toMatch(/live channel 1, dead channel 2.*otsu thresholding, removing objects below 32 pixels.*\(counting method: all\)/);
     const catalog = [
       {
         id: "viability",
@@ -312,6 +313,10 @@ describe("methodsParagraph", () => {
     const tuned = { ...viability, resolved: { ...viability.resolved, seg: { method: "otsu", threshold_scale: 0.8, opening: "disk" }, count_method: "cc" } };
     expect(methodsParagraph(tuned, catalog)).toContain("otsu thresholding scaled by 0.8, cleaned by morphological opening (per slice), giving");
     expect(methodsParagraph(tuned, catalog)).toContain("(counting method: separate objects)");
+    const named = { ...viability, resolved: { ...viability.resolved, channel_names: ["Alexa Fluor 488", "PI"] } };
+    expect(methodsParagraph(named)).toContain("(live channel Alexa Fluor 488, dead channel PI)");
+    const automatic = { ...viability, resolved: { ...viability.resolved, live_channel: null, dead_channel: null } };
+    expect(methodsParagraph(automatic)).toContain("(live and dead channels identified by their dye names)");
     const q = methodsParagraph(quant3d);
     expect(q).toContain("on 2 z-stacks, grouped into conditions by their parent folder");
     expect(q).toContain("Gaussian σ = 1 px in-plane");
