@@ -8,6 +8,7 @@ import { PairPicker } from "./PairPicker";
 import { useOpenInExplore, WidePanel, type PanelContext } from "./ResultPanel";
 import { above, correctionPhrase, runTest, qText } from "./words";
 import { COPY_SENTENCE, PANEL_CHART_H, TOOLS } from "./tools";
+import { Button } from "@/components";
 import s from "./Board.module.css";
 
 /** The facts in three columns: a number, and what it means under it. */
@@ -57,13 +58,12 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
       <p className={s.verdict}>{said}</p>
       <Facts facts={facts} />
       {note && (
-        <p className={s.note}>
-          {note}{" "}
-          <button type="button" className={s.link} onClick={() => board.setOpen({ column: metric.column, tool: "plan" })}>
+        <div className={s.note}>
+          <p>{`${note} ${TOOLS.plan.name} estimates how many would settle it.`}</p>
+          <Button size="sm" className={s.noteAction} onClick={() => board.setOpen({ column: metric.column, tool: "plan" })}>
             {TOOLS.plan.name}
-          </button>{" "}
-          estimates how many would settle it.
-        </p>
+          </Button>
+        </div>
       )}
       <OtherPairs ctx={ctx} pair={pair} onPick={setPair} />
     </WidePanel>

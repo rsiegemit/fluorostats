@@ -27,6 +27,7 @@ describe("the browser host", () => {
     await host.setMenu({ app: [], file: [], recent: [], view: [], help: [] });
     await host.reveal("/x");
     host.setBusy(true);
+    host.runFinished("j1", "Gels finished", "Open FluoroStats to see its results.");
     const handler = vi.fn();
     host.onDrop(handler)();
     host.onOpened(handler)();

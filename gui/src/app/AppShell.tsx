@@ -20,6 +20,7 @@ import { MissingNotice } from "@/lib/host/MissingNotice";
 import { useHostShell } from "@/lib/host/useHostShell";
 import { pressShortcut } from "@/lib/host/appMenu";
 import { SettingsHost } from "./SettingsSheet";
+import { HelpHost } from "./HelpSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
@@ -133,8 +134,9 @@ export function AppShell() {
   useHostShell(useDocumentName(stack, folder));
   return (
     <div className={s.shell}>
-      {/* the desktop app's window is dragged by its top bar (macOS: its buttons sit in it too) */}
-      <header className={s.topbar} data-tauri-drag-region>
+      {/* the desktop app's window is dragged, and zoomed by a double-click, from anywhere in its top bar but
+          its controls ("deep": the document's name and the empty bar around it too; macOS: its buttons sit in it) */}
+      <header className={s.topbar} data-tauri-drag-region="deep">
         <Document />
         <nav className={s.modes} aria-label="Workspaces">
           {WORKSPACES.map((w) => (
@@ -162,6 +164,7 @@ export function AppShell() {
       <SavedNotice />
       <MissingNotice />
       <SettingsHost />
+      <HelpHost />
     </div>
   );
 }
