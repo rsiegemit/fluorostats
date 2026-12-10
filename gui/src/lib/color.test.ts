@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CONTROL_SERIES, conditionSeries, cssVar, figureSeriesHex, hexToRgb, seriesHex, seriesVar } from "./color";
+import { CONDITION_COLOURS, CONTROL_SERIES, conditionSeries, cssVar, figureHexOf, figureSeriesHex, hexToRgb, seriesHex, seriesName, seriesShape, seriesVar } from "./color";
+
+const SLOTS = ["1", "2", "3", "4", "5", "6", "ctrl", "7", "8", "9", "10", "11", "12"];
 
 const tokens = readFileSync(join(process.cwd(), "src/styles/tokens.css"), "utf8");
 const token = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-f]{6})`).exec(tokens)?.[1];
@@ -16,11 +18,14 @@ describe("hexToRgb", () => {
 
 describe("colors", () => {
   it("reads the token hex values and names the CSS variable", () => {
-    expect(seriesHex()).toEqual(["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl"].map(token));
-    expect(seriesHex(null)).toEqual(Array(7).fill(""));
+    expect(seriesHex()).toEqual(SLOTS.map((slot) => token(`--c-${slot}`)));
+    expect(seriesHex(null)).toEqual(Array(13).fill(""));
     // a manifest gives matplotlib the paper palette, never the colours lifted for the dark screen
-    expect(figureSeriesHex()).toEqual(["--fig-c-1", "--fig-c-2", "--fig-c-3", "--fig-c-4", "--fig-c-5", "--fig-c-6", "--fig-c-ctrl"].map(token));
-    expect(seriesVar(7)).toBe("var(--c-1)");
+    expect(figureSeriesHex()).toEqual(SLOTS.map((slot) => token(`--fig-c-${slot}`)));
+    expect(seriesVar(7)).toBe("var(--c-7)");
+    expect(seriesVar(12)).toBe("var(--c-12)");
+    expect(seriesVar(13)).toBe("var(--c-1)"); // past the twelve colours: the first again, as a square
+    expect(figureHexOf(figureSeriesHex(), 13)).toBe(token("--fig-c-1"));
     expect(seriesVar(CONTROL_SERIES)).toBe("var(--c-ctrl)");
   });
   it("gives the control the neutral grey and the others the colours in turn", () => {
@@ -28,6 +33,24 @@ describe("colors", () => {
     expect(conditionSeries(["GelMA", "A", "B"], "GelMA")).toEqual([CONTROL_SERIES, 0, 1]);
     expect(conditionSeries(["A", "GelMA", "B"], "GelMA")).toEqual([0, CONTROL_SERIES, 1]);
     expect(conditionSeries(["A", "B"], "missing")).toEqual([0, 1]);
+  });
+  it("gives the grey only to the control: a seventh condition takes a colour of its own, and none repeats before the thirteenth", () => {
+    // Regression (H1): condition 7 was drawn in the control's grey, 8 and 9 in the sky blue and green again.
+    const names = Array.from({ length: 14 }, (_, i) => `C${i + 1}`);
+    const series = conditionSeries(names);
+    expect(series).not.toContain(CONTROL_SERIES);
+    const colours = series.map(seriesVar);
+    expect(new Set(colours.slice(0, CONDITION_COLOURS)).size).toBe(12);
+    expect(series.map(seriesShape)).toEqual([...Array(12).fill("circle"), "square", "square"]);
+    // a thirteenth condition shares the first one's colour, never its shape
+    expect(colours[12]).toBe(colours[0]);
+    expect(seriesName(series[12]!)).toBe("Sky blue, square");
+    expect(seriesName(series[6]!)).toBe("Dark green");
+    expect(seriesShape(CONTROL_SERIES)).toBe("circle");
+    // with a control, the twelve others still have twelve colours
+    const withControl = conditionSeries(names.slice(0, 13), "C1");
+    expect(withControl[0]).toBe(CONTROL_SERIES);
+    expect(new Set(withControl.slice(1).map(seriesVar)).size).toBe(12);
   });
   it("reads the live variable", () => {
     const was = cssVar("--c-2");
@@ -72,7 +95,6 @@ const simulated = (hex: string, m: number[][]) => {
 };
 
 describe("the figure palette", () => {
-  const SLOTS = ["1", "2", "3", "4", "5", "6", "ctrl"];
   const screen = SLOTS.map((slot) => token(`--c-${slot}`)!);
   const paper = SLOTS.map((slot) => token(`--fig-c-${slot}`)!);
 
@@ -91,6 +113,25 @@ describe("the figure palette", () => {
           expect(Math.hypot(...p.map((v, k) => v - q[k]!)), `${a} and ${b} under ${name}`).toBeGreaterThanOrEqual(12);
         }),
       );
+    }
+  });
+
+  it("keeps the colours added for conditions 7 to 12 apart from every slot, as seen and under each simulated deficiency, and readable", () => {
+    const seen = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const extended = SLOTS.map((slot, i) => [slot, i] as const).filter(([slot]) => Number(slot) > 6);
+    for (const palette of [screen, paper])
+      for (const [slot, i] of extended)
+        palette.forEach((other, j) => {
+          if (j === i) return;
+          for (const [name, m] of Object.entries({ seen, ...CVD })) {
+            const [p, q] = [simulated(palette[i]!, m), simulated(other, m)];
+            expect(Math.hypot(...p.map((v, k) => v - q[k]!)), `slot ${slot} (${palette[i]}) and ${other} under ${name}`).toBeGreaterThanOrEqual(10);
+          }
+        });
+    const ratio = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+    for (const [slot, i] of extended) {
+      expect(ratio(screen[i]!, token("--paper")!), `screen slot ${slot} on --paper`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(paper[i]!, "#ffffff"), `figure slot ${slot} on white`).toBeGreaterThanOrEqual(3);
     }
   });
 

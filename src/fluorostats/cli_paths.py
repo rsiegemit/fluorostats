@@ -14,7 +14,13 @@ from pathlib import Path
 import click
 
 from . import report
-from .io import DirectoryFormat
+from .io import (
+    DIRECTORY_FORMATS,
+    IMAGE_ONLY_SUFFIXES,
+    IMAGE_SUFFIXES,
+    VOLUME_SUFFIXES,
+    DirectoryFormat,
+)
 
 
 def _stem(path: Path) -> str:
@@ -68,6 +74,24 @@ def leave_out(
     return [f for f in files if f not in left], left
 
 
+def find_samples(root: Path, volumes: bool, echo: bool = True) -> list[Path]:
+    """The files a quant command measures under ``root`` (`find_inputs`: volumes, folder
+    volumes included, or 2D images; never a preview or an earlier output), whatever their
+    names; with ``echo`` it names the derived images it left out on the console."""
+    found, derived = (
+        find_inputs(root, VOLUME_SUFFIXES, DIRECTORY_FORMATS)
+        if volumes
+        else find_inputs(root, IMAGE_SUFFIXES)
+    )
+    if derived and echo:
+        names = ", ".join(f.relative_to(root).as_posix() for f in derived)
+        click.echo(
+            f"Left out {len(derived)} image(s) derived from raw data (previews beside a raw "
+            f"stack, or an earlier run's outputs): {names}"
+        )
+    return found
+
+
 def find_files(
     root: Path, suffixes: set[str], directory_formats: Iterable[DirectoryFormat] = ()
 ) -> list[Path]:
@@ -89,6 +113,39 @@ def find_files(
         and not any(f.is_relative_to(d) for d in skipped)
     ]
     return sorted(folders + files)
+
+
+def holds_raw_stack(folder: Path) -> bool:
+    """Whether ``folder`` holds a raw stack (a file of a volume format), so that the
+    PNG, JPEG or BMP images beside it are previews derived from it."""
+    return any(p.is_file() and p.suffix.lower() in VOLUME_SUFFIXES for p in folder.iterdir())
+
+
+def find_inputs(
+    root: Path, suffixes: set[str], directory_formats: Iterable[DirectoryFormat] = ()
+) -> tuple[list[Path], list[Path]]:
+    """`find_files` without the images derived from raw data: ``(inputs, left out)``.
+
+    Left out are the files inside an earlier output folder under ``root`` (one that
+    holds a ``run_config.json``: its overlays and plots) and the PNG, JPEG or BMP
+    images in a folder that also holds a raw stack (a microscope's preview or an
+    exported render of it), so a preview is never measured beside its own stack.
+    """
+    found = find_files(root, suffixes, directory_formats)
+    raw_beside: dict[Path, bool] = {}
+
+    def derived(f: Path) -> bool:
+        below_root = f.relative_to(root).parents[:-1]  # the folders between, not root
+        if any((root / d / report.RUN_RECORD).is_file() for d in below_root):
+            return True
+        if f.suffix.lower() not in IMAGE_ONLY_SUFFIXES:
+            return False
+        if f.parent not in raw_beside:
+            raw_beside[f.parent] = holds_raw_stack(f.parent)
+        return raw_beside[f.parent]
+
+    left_out = [f for f in found if derived(f)]
+    return [f for f in found if f not in set(left_out)], left_out
 
 
 def overlay_path(fpath: Path, input_root: Path, overlay_dir: Path) -> Path:

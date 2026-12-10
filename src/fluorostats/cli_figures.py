@@ -11,7 +11,6 @@ restates no default. Every command prints one ``Wrote <path>`` line per file.
 from __future__ import annotations
 
 import inspect
-import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import cast
@@ -23,7 +22,7 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from . import cli_options, cli_paths, plots, preprocess, pubfig, report
+from . import cli_options, cli_paths, plots, preprocess, pubfig, report, table_stats
 from . import io as iq_io
 
 # The formats every figure command writes, each at the theme's savefig.dpi.
@@ -112,18 +111,9 @@ def _need(df: pd.DataFrame, cols: Iterable[str], numeric: Iterable[str] = ()) ->
         raise click.UsageError(f"column(s) {', '.join(text)} must hold numbers")
 
 
-_HEX = re.compile(r"#[0-9a-fA-F]{6}")
-
-
 def _colors(given: str | None) -> dict[str, str]:
     """``--colors`` ("GelMA=#5e5a54, Hybrid=#3584c9") as group -> colour; empty when unset."""
-    out = {}
-    for item in filter(None, (s.strip() for s in (given or "").split(","))):
-        name, _, color = item.rpartition("=")
-        if not name.strip() or not _HEX.fullmatch(color.strip()):
-            raise click.UsageError(f"--colors: {item!r} is not GROUP=#RRGGBB")
-        out[name.strip()] = color.strip()
-    return out
+    return cli_options.parse_colors(given)
 
 
 def _groups(df: pd.DataFrame, o: dict) -> tuple[pd.DataFrame, list[str], dict]:
@@ -202,13 +192,23 @@ def _lollipop(df, o, title, figsize):
     return [("lollipop", fig)]
 
 
+def _scaled(df: pd.DataFrame, o: dict) -> pd.DataFrame:
+    """``df`` with the metrics as percentages when ``--percent`` asks (fractions, ×100)."""
+    return df.assign(**{m: df[m] * 100 for m in o["metric"]}) if o["percent"] else df
+
+
 def _strip(df, o, title, figsize):
     df, order, palette = _groups(df, o)
+    df = _scaled(df, o)
     out = []
     for metric in o["metric"]:
         ax = plt.subplots(figsize=figsize)[1] if figsize else None
-        ax = plots.condition_strip(df, o["group"], metric, ax=ax, palette=palette, order=order)
-        ax.set_xlabel(o["group"])
+        ax = plots.condition_strip(
+            df, o["group"], metric, ax=ax, palette=palette, order=order, center=o["center"]
+        )
+        ax.set_xlabel(o["xlabel"] or o["group"])
+        if o["ylabel"]:
+            ax.set_ylabel(o["ylabel"])
         if title:
             ax.set_title(title)
         fig = figure_of(ax)
@@ -219,25 +219,28 @@ def _strip(df, o, title, figsize):
 
 def _box(df, o, title, figsize):
     df, order, palette = _groups(df, o)
-    return [
-        (
-            f"box_{report.safe_name(metric)}",
-            plots.boxplot_by_condition(
-                df,
-                metric,
-                group_col=o["group"],
-                order=order,
-                palette=palette,
-                title=title,
-                figsize=figsize,
-            ),
+    df = _scaled(df, o)
+    out = []
+    for metric in o["metric"]:
+        fig = plots.boxplot_by_condition(
+            df,
+            metric,
+            ylabel=o["ylabel"],
+            group_col=o["group"],
+            order=order,
+            palette=palette,
+            title=title,
+            figsize=figsize,
         )
-        for metric in o["metric"]
-    ]
+        if o["xlabel"]:
+            fig.axes[0].set_xlabel(o["xlabel"])
+        out.append((f"box_{report.safe_name(metric)}", fig))
+    return out
 
 
 def _modality(df, o, title, figsize):
     df, order, palette = _groups(df, o)
+    df = _scaled(df, o)
     _need(df, [o["modality"]])
     fig = plots.modality_panel(
         df,
@@ -264,7 +267,9 @@ _GROUPED: dict = {
     "metric": None,
     "order": None,
     "colors": None,
+    "percent": None,
 }
+_AXES = {"xlabel": None, "ylabel": None}
 
 # Figure kinds by name: the drawing function and the options it takes, each with the
 # library (function, parameter) whose default it falls back on (None: no default).
@@ -280,8 +285,8 @@ KINDS: dict[str, tuple[Callable, dict]] = {
     ),
     "forest": (_forest, {**_CI, "reference": (_FOREST, "reference"), "linear": None}),
     "lollipop": (_lollipop, _CI),
-    "strip": (_strip, _GROUPED),
-    "box": (_box, _GROUPED),
+    "strip": (_strip, {**_GROUPED, **_AXES, "center": (plots.condition_strip, "center")}),
+    "box": (_box, {**_GROUPED, **_AXES}),
     "modality": (_modality, {**_GROUPED, "modality": (_MODALITY, "modality_col")}),
 }
 
@@ -303,11 +308,18 @@ def _resolve(kind: str, given: dict) -> dict:
     }
 
 
-def _read_table(table: Path) -> pd.DataFrame:
+def _read_table(table: Path, where: tuple[str, ...] = ()) -> pd.DataFrame:
+    """The table, only its rows matching every ``--where`` (`table_stats.load_table`)."""
     try:
-        return pd.read_csv(table)
+        df = pd.read_csv(table)
     except ValueError as e:  # pandas' parser and decoding errors are ValueErrors
         raise click.ClickException(f"cannot read {table} as a CSV table: {e}") from e
+    if not where:
+        return df
+    try:
+        return table_stats.load_table(table, where)
+    except ValueError as e:
+        raise click.UsageError(str(e)) from e
 
 
 def _taking(name: str) -> str:
@@ -352,6 +364,26 @@ def _col(name: str, text: str):
     "Group colours, comma-separated GROUP=#RRGGBB (default: the house colours)",
     metavar="GROUP=COLOR",
 )
+@_option(
+    "percent",
+    "Draw the metric(s) ×100, as percentages (for fractions in 0-1)",
+    is_flag=True,
+    default=False,
+)
+@_option(
+    "center",
+    "The bar across each group: its median or its mean",
+    type=click.Choice(["median", "mean"]),
+)
+@_option("xlabel", "X-axis title (default: strip, the group column; box, none)")
+@_option("ylabel", "Y-axis title (default: the metric's label)")
+@click.option(
+    "--where",
+    multiple=True,
+    metavar="COLUMN=VALUE",
+    help="Draw only rows whose COLUMN equals VALUE (repeatable), e.g. role=primary to "
+    "leave out reference stacks; COLUMN!=VALUE keeps the rows that differ",
+)
 @_col("modality", "the staining modality, one panel row each")
 @_col("rows", "the heatmap rows")
 @_col("columns", "the heatmap columns (absent from the table: one column)")
@@ -367,7 +399,9 @@ def _col(name: str, text: str):
 @click.option("--height", type=click.FloatRange(min=0, min_open=True), help="Height in inches")
 @cli_options.style_options
 @cli_options.overwrite_option
-def figure(kind, table, output_dir, title, width, height, style, font_scale, overwrite, **given):
+def figure(
+    kind, table, output_dir, where, title, width, height, style, font_scale, overwrite, **given
+):
     """Draw a publication figure from a results table (CSV).
 
     KIND: heatmap (effect sizes, metric x stratum, e.g. contrasts.csv), forest
@@ -382,7 +416,7 @@ def figure(kind, table, output_dir, title, width, height, style, font_scale, ove
         raise click.UsageError("give --width and --height together")
     figsize = (width, height) if width else None
     opts = _resolve(kind, given)
-    df = _read_table(table_path)
+    df = _read_table(table_path, where)
     _need(df, [given[c] for c in _COLUMN_OPTIONS if given[c] is not None], given["metric"])
     use_style(style, font_scale)
     figures = KINDS[kind][0](df, opts, title, figsize)
@@ -393,4 +427,4 @@ def figure(kind, table, output_dir, title, width, height, style, font_scale, ove
         write_figure(fig, out, stem)
     params = {"kind": kind, "table": table_path.resolve(), "output_dir": out.resolve()}
     params.update(title=title, width=width, height=height, style=style, font_scale=font_scale)
-    finish_run(out, "figure", params, {"options": opts}, previous)
+    finish_run(out, "figure", params, {"options": opts, "where": list(where)}, previous)

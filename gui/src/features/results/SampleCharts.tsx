@@ -1,3 +1,4 @@
+import { labelWithUnit } from "@/lib/metrics";
 import { useState } from "react";
 import type { Table } from "@/api/types";
 import { Field, Select } from "@/components";
@@ -23,7 +24,7 @@ export function SampleChart({ metric, groups }: { metric: MetricSpec; groups: St
   );
 }
 
-const label = (m: MetricSpec) => (m.unit && m.format === "number" ? `${m.label} (${m.unit})` : m.label);
+const label = (m: MetricSpec) => ((m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label));
 
 /** Any two per-sample measures against each other, a point per sample, coloured and shaped by condition; extra fields left out. */
 export function SampleScatter({ table, spec, metrics, order, control }: { table: Table; spec: SummarySpec; metrics: MetricSpec[]; order: string[]; control: string | null }) {

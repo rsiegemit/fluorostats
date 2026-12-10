@@ -33,6 +33,11 @@ objects pointing every way against long ones sharing a direction::
 
     cells2d/{Round,Long}/{round,long}{1,2,3}.tif
 
+and nine conditions of 2D images, one with a long name with %, µ and a dash, to lay out
+many conditions on a chart, each image with a PNG preview beside it that no run reads::
+
+    many/{Gel 1 d, …, Long condition name – …}/{a,b}.tif (+ a.png)
+
 and a flat time course, its conditions only in the file names (numbered replicates,
 two spellings) and one blank beside them::
 
@@ -239,6 +244,40 @@ def make_cells2d(root: Path) -> dict[str, str]:
     return paths
 
 
+# Nine conditions, in natural order: more than the six first colours, names that collide on a chart.
+MANY = (
+    "Gel 1 d",
+    "Gel 7 d",
+    "Gel 14 d",
+    "Blend 1 d",
+    "Blend 7 d",
+    "Blend 14 d",
+    "Stack µ 14 d",
+    "Stain 14 d (100%)",
+    "Long condition name – second acquisition, 10 % w-v gel at 37 °C on a µ-dish",
+)
+
+
+def make_many(root: Path) -> dict[str, str]:
+    """Nine conditions of two 2D images each, covering more area condition by condition,
+    and a PNG preview beside each first image (a render no analysis may read)."""
+    import imageio.v3 as iio
+
+    paths: dict[str, str] = {}
+    rng = np.random.default_rng(9)
+    for i, condition in enumerate(MANY):
+        folder = root / "many" / condition
+        folder.mkdir(parents=True)
+        for j, stem in enumerate(("a", "b")):
+            img = rng.normal(20.0, 2.0, (64, 64))
+            side = 12 + 3 * i + 2 * j
+            img[8 : 8 + side, 8 : 8 + side] = 400.0
+            tifffile.imwrite(folder / f"{stem}.tif", img.astype(np.float32))
+        iio.imwrite(folder / "a.png", (img / 400 * 255).clip(0, 255).astype(np.uint8))
+        paths[f"many/{i}"] = str(folder)
+    return paths
+
+
 TIMECOURSE = (
     "4h_1",
     "4h_2",
@@ -316,7 +355,8 @@ def make_fixtures(dest: Path) -> dict[str, str]:
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
-    parts += (make_cells2d, make_join, make_timecourse, make_edge, make_named_like_blanks)
+    parts += (make_cells2d, make_join, make_timecourse, make_edge, make_many)
+    parts += (make_named_like_blanks,)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 

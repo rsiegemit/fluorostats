@@ -164,6 +164,9 @@ def test_files_lists_and_classifies(env, monkeypatch):
     assert listing["parent"] is None
     assert kinds["A"] == "folder" and kinds["run1"] == "run"
     assert kinds["blank.tif"] == "volume" and kinds["image.png"] == "image"
+    # a PNG beside a raw stack is its preview: no analysis reads it (M4)
+    derived = {e["name"] for e in listing["entries"] if e["derived"]}
+    assert derived == {"image.png"}
     assert kinds["experiment.json"] == "manifest" and kinds["other.json"] == "other"
     assert kinds["broken.json"] == "other" and kinds["notes.txt"] == "other"
     assert ".hidden" not in kinds and "s.oif.files" not in kinds and "dangling" not in kinds

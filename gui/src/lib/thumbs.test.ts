@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { THUMBS_KEY, readThumbs, requestThumb, saveThumb, useThumbPending, useThumbs, withThumb } from "./thumbs";
+import { THUMBS_KEY, UNREADABLE_KEY, readThumbs, readUnreadable, requestThumb, saveThumb, useThumbFailed, useThumbPending, useThumbs, withThumb } from "./thumbs";
 
 const store = (raw: string | null) => ({ getItem: () => raw });
 
@@ -55,6 +55,17 @@ describe("requestThumb", () => {
     expect(result.current).toEqual([false, false]);
     act(() => requestThumb("/q/a.oib", "mip-a"));
     expect(made).toHaveLength(3);
+    // Regression (M7): an unreadable stack is marked so, and kept for the next page, so it is not fetched again
+    expect(renderHook(() => useThumbFailed("/q/a.oib")).result.current).toBe(true);
+    expect(readUnreadable(localStorage)).toEqual(expect.arrayContaining(["/q/a.oib", "/q/b.oib", "/q/c.oib"]));
+  });
+
+  it("reads the stored unreadable stacks and ignores anything malformed", () => {
+    expect(readUnreadable(store(JSON.stringify(["/x.oif", 3])))).toEqual(["/x.oif"]);
+    expect(readUnreadable(store("{}"))).toEqual([]);
+    expect(readUnreadable(store("{not json"))).toEqual([]);
+    expect(readUnreadable(undefined)).toEqual([]);
+    expect(UNREADABLE_KEY).toMatch(/unreadable/);
   });
 });
 

@@ -1,7 +1,8 @@
 // An exported figure's size and caption. The preview is drawn at a fixed scale of the
 // real size, so the PNG scale that reaches 600 dpi follows from it.
 
-import { figureSeriesHex } from "@/lib/color";
+import { figureHexOf, figureSeriesHex } from "@/lib/color";
+import { crowded } from "./labelLayout";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
@@ -22,6 +23,26 @@ export interface FigureOptions {
   counts: boolean;
   pair: Pair | null;
   format: "png" | "svg";
+}
+
+/** The width a figure of `n` conditions starts at: one column holds five, 1.5 columns eight, more take two. */
+export const startWidth = (n: number): FigureOptions["width"] => (n <= 5 ? "one" : n <= 8 ? "wide" : "two");
+
+/**
+ * A wider figure to suggest when the names of `groups` would be angled or cut at this
+ * size (`labelLayout`), with its label; null when they fit, or at the widest already.
+ */
+export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "width" | "pt">): { width: FigureOptions["width"]; label: string } | null {
+  const order = Object.keys(FIGURE_WIDTHS) as FigureOptions["width"][];
+  const fits = (width: FigureOptions["width"]) => {
+    const size = figureSize({ ...o, width });
+    const left = 5.2 * size.fontPx + 4;
+    return !crowded(names, (size.w - left - 12) / Math.max(1, names.length), size.fontPx * 1.08);
+  };
+  if (fits(o.width)) return null;
+  const wider = order.slice(order.indexOf(o.width) + 1);
+  const to = wider.find(fits) ?? wider.at(-1);
+  return to ? { width: to, label: FIGURE_WIDTHS[to].label } : null;
 }
 
 /** Preview pixels per millimetre, at most; wide figures are drawn smaller to fit the sheet. */
@@ -65,6 +86,6 @@ export function figureCommandColors(groups: readonly Pick<StripGroup, "name" | "
   const listable = groups.filter((g) => !g.name.includes(","));
   return {
     order: listable.map((g) => g.name).join(", "),
-    colors: listable.map((g) => `${g.name}=${g.color ?? paper[g.series % paper.length]}`).join(", "),
+    colors: listable.map((g) => `${g.name}=${g.color ?? figureHexOf(paper, g.series)}`).join(", "),
   };
 }

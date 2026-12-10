@@ -794,7 +794,18 @@ plots and lollipops from a results table (All CLI Options).
 | `--densities` | off | Zoom-safe densities over the imaged volume: adds `fov_volume_mm3`, `length_density_um_per_mm3`, `junction_density_per_mm3` and `branch_density_per_mm3` (`metrics_3d.normalise_skeleton_metrics`; NaN with `--no-skeleton`) to `per_file.csv` and `per_condition.csv`, after every other column |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
+| `--plot-order` | sorted | Conditions in the comparison plots, comma-separated, left to right; conditions not named follow, sorted. Plots only |
+| `--plot-colors` | theme | Condition colours in the comparison plots, comma-separated `CONDITION=#RRGGBB`. Plots only |
+| `--plot-percent` | off | Draw `volume_fraction`, `area_fraction` and `largest_component_fraction` as percentages (0–100, axis "(%)") in the comparison plots; the tables keep fractions |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
+
+The input folder is searched recursively. PNG, JPEG and BMP images in a folder that also
+holds a raw stack (a microscope's previews or exported renders of it), and every file
+inside an earlier output folder (one with a `run_config.json`), are left out and named
+on the console; they are never measured as samples.
+
+The three `--plot-*` options change only the PNGs under `plots/`, never a table or a
+test; the GUI passes them so a run's own plots use the board's order, colours and %.
 
 The options from `--object-spacing` on add columns after the others of `per_file.csv` and
 `per_condition.csv` and change no other value, except `--exclude-border-objects`.
@@ -826,9 +837,10 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
+| `--plot-order`, `--plot-colors`, `--plot-percent` | | As quant3d: the comparison plots only |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
 
-As in quant3d, the options from `--object-shape` on only add columns, except
+As in quant3d, previews beside a raw stack and earlier outputs are left out, and the options from `--object-shape` on only add columns, except
 `--exclude-border-objects`.
 
 </details>
@@ -975,7 +987,13 @@ option and its default.
 
 `--order "GelMA,Hybrid"` draws only those groups, in that order; each group keeps
 the same colour in every figure (`pubfig.group_colors`). `--title`, `--width` and
-`--height` (inches) apply to every kind. A column the table lacks, or an option the
+`--height` (inches) apply to every kind. `--where COLUMN=VALUE` (repeatable;
+`COLUMN!=VALUE` keeps the rows that differ) draws only the matching rows, as in
+`stats`, e.g. `--where role=primary` to leave out extra fields. For `strip`, `box` and
+`modality`, `--percent` draws the metric ×100 (for fractions); `strip` takes `--center
+mean` for a mean bar in place of the median, and `strip` and `box` take `--xlabel` and
+`--ylabel` axis titles. The GUI's figure sheet sends these, so its PDF draws what its
+board shows. A column the table lacks, or an option the
 kind does not use, is refused with the table's column names.
 
 **`fluorostats project STACK --output DIR`** draws maximum-intensity projections of

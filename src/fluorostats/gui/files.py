@@ -23,7 +23,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from .. import io as fio
-from ..cli_paths import is_companion_folder
+from ..cli_paths import holds_raw_stack, is_companion_folder
 from ..io_vendors import install_hint
 from .security import confine
 
@@ -54,6 +54,9 @@ class Entry(BaseModel):
     modified: float
     format: str | None = None
     reader_missing: str | None = None
+    # an image beside a raw stack in its folder: a preview, which no analysis reads
+    # (`cli_paths.find_inputs`)
+    derived: bool = False
 
 
 class Listing(BaseModel):
@@ -204,6 +207,7 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
     listed by name, without reading it."""
     entries = []
     remote = network_mounts()
+    previews = holds_raw_stack(folder)
     for p in folder.iterdir():
         if p.name.startswith("."):
             continue
@@ -226,6 +230,7 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
                 modified=st.st_mtime,
                 format=fmt,
                 reader_missing=missing,
+                derived=previews and p.suffix.lower() in fio.IMAGE_ONLY_SUFFIXES,
             )
         )
     entries.sort(key=lambda e: (e.kind not in ("folder", "run"), e.name.lower()))

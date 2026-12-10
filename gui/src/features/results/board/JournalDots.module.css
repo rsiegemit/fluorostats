@@ -37,6 +37,13 @@
 .meanValue {
   fill: var(--ink);
 }
+/* a mean's value above its bar, where the column is too narrow beside it: a halo of the ground keeps it off the dots */
+.meanAbove {
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
 .name {
   fill: var(--ink);
   font-size: var(--text-sm);
@@ -82,6 +89,7 @@
 }
 /* The conditions not compared: their marks fade, their words stay readable (text at --ink-2, ≥ 4.5:1). */
 .faded circle,
+.faded path,
 .faded line,
 .faded rect {
   opacity: 0.28;
@@ -173,6 +181,12 @@
   --c-4: var(--fig-c-4);
   --c-5: var(--fig-c-5);
   --c-6: var(--fig-c-6);
+  --c-7: var(--fig-c-7);
+  --c-8: var(--fig-c-8);
+  --c-9: var(--fig-c-9);
+  --c-10: var(--fig-c-10);
+  --c-11: var(--fig-c-11);
+  --c-12: var(--fig-c-12);
   background: var(--fig-paper);
   /* the exported figure's typeface (tokens.css) */
   font-family: var(--fig-font);

@@ -7,6 +7,8 @@ import { jitter, type MetricSpec, type StripGroup, type StripPoint } from "../su
 import type { Pair } from "./compare";
 import { bareValue, boxOf, colorOf, countLines, dotScales, tickText, type Margins } from "./dotScales";
 import { DotTip, type Tip } from "./DotTip";
+import { ANGLE, CHAR_EM, meanPlace, nameLayout, shortCount, type NameLayout } from "./labelLayout";
+import { SeriesMark, seriesGlyph } from "../SeriesMark";
 import { samplesText, sampleName, valueText, valueWithUnit } from "./words";
 import s from "./JournalDots.module.css";
 
@@ -51,6 +53,31 @@ interface Props {
   onOpen?: (path: string) => void;
 }
 
+/**
+ * The chart's frame for its width `w`: the text sizes, how the names fit their columns
+ * (on a line, on two, or angled: labelLayout), and the margins that hold the names, the
+ * counts and the key below the plot, which keeps its height.
+ */
+function chartLayout({ metric, groups, control, pair = null, options = SCREEN, figure = null, height: plot }: Props, w: number) {
+  const em = figure ? figure.fontPx : 11; // label spacing follows the text size
+  const namePx = figure ? figure.fontPx * 1.08 : 12;
+  const lines = options.counts ? Math.max(1, ...groups.map((g) => countLines(g, g.name === control, metric.missingWhy).length)) : 0;
+  const keyed = groups.some((g) => g.nAux > 0);
+  const side = { left: figure ? 5.2 * em + 4 : 44, right: 12 };
+  const band = (w - side.left - side.right) / Math.max(1, groups.length);
+  const names = nameLayout(
+    groups.map((g) => g.name),
+    band,
+    namePx,
+  );
+  const nameDepth = names.mode === "wrap" ? names.depth * LINE * em : names.depth * namePx;
+  const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth + (figure ? 0 : FOOT_PAD);
+  // an angled first name leans left past its column: the plot moves right to keep it in the figure
+  const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
+  const m: Margins = { top: pair ? 3 * em : 14, ...side, left: side.left + Math.max(0, lean - side.left - band * 0.45), bottom };
+  return { em, keyed, names, namePx, nameDepth, height: plot + Math.max(0, bottom - BASE_BOTTOM * em), m };
+}
+
 /** The journal dot chart: one column per condition, every sample a dot, the mean a bar with its value, direct labels under the axis. */
 export function JournalDots(props: Props) {
   const { metric, groups, pair = null, bracket = null, options = SCREEN, figure = null } = props;
@@ -59,13 +86,7 @@ export function JournalDots(props: Props) {
   const [tip, setTip] = useState<Tip | null>(null);
   const [focus, setFocus] = useState(0);
   const w = props.width ?? Math.max(measured, 260);
-  const em = figure ? figure.fontPx : 11; // label spacing follows the text size
-  const lines = options.counts ? Math.max(1, ...groups.map((g) => countLines(g, g.name === props.control, metric.missingWhy).length)) : 0;
-  const keyed = groups.some((g) => g.nAux > 0);
-  const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + (figure ? 0 : FOOT_PAD);
-  // the plot keeps its height; the counts and the key take the room they need below it
-  const height = props.height + Math.max(0, bottom - BASE_BOTTOM * em);
-  const m: Margins = { top: pair ? 3 * em : 14, right: 12, bottom, left: figure ? 5.2 * em + 4 : 44 };
+  const { em, keyed, names, namePx, nameDepth, height, m } = chartLayout(props, w);
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
   const sc = dotScales(groups, metric.format, w, height, m);
@@ -97,6 +118,7 @@ export function JournalDots(props: Props) {
             pointer={!figure}
             onTip={setTip}
             roving={{ start: starts[i]!, focus, move }}
+            name={{ layout: names, lines: names.lines[i]!, px: namePx, depth: nameDepth }}
           />
         ))}
         {keyed && <Key x={m.left} y={height - 0.6 * em} />}
@@ -142,7 +164,17 @@ function Axis({ sc, w, m, format, figure, height }: AxisProps) {
   );
 }
 
+interface ColumnName {
+  layout: NameLayout;
+  /** This column's name as drawn. */
+  lines: string[];
+  px: number;
+  /** The room every column's name takes below its first line, in px. */
+  depth: number;
+}
+
 interface ColumnProps {
+  name: ColumnName;
   g: StripGroup;
   sc: ReturnType<typeof dotScales>;
   m: Margins;
@@ -157,7 +189,7 @@ interface ColumnProps {
 }
 
 /** One condition: its dots (or box and dots), the mean bar and value, its name and count. */
-function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onTip, roving }: ColumnProps & { roving: Roving }) {
+function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onTip, roving, name }: ColumnProps & { roving: Roving }) {
   const band = sc.x.bandwidth();
   const cx = (sc.x(g.name) ?? 0) + band * 0.45;
   const color = colorOf(g);
@@ -172,26 +204,19 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
         {options.kind === "box" && <Box g={g} cx={cx} y={sc.y} color={color} />}
         {options.dots &&
           g.points.map((p, i) => (
-            <Dot key={`${p.label}-${i}`} p={p} x={cx + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} group={g.name} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
+            <Dot key={`${p.label}-${i}`} p={p} x={cx + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} series={g.series} group={g.name} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
           ))}
-        {options.kind === "dots" && g.mean !== null && <MeanBar mean={g.mean} cx={cx} y={sc.y} format={metric.format} written={options.values} />}
+        {options.kind === "dots" && g.mean !== null && <MeanBar mean={g.mean} cx={cx} y={sc.y} format={metric.format} written={options.values} band={band} px={em} />}
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
         {/* the name in ink, on screen with its colour as a dot before it (coloured text is harder to read);
             an exported figure has none: there the column's place already says the condition */}
-        <text className={s.name} x={cx} y={h - m.bottom + 1.8 * em} textAnchor="middle">
-          {pointer && (
-            <tspan className={s.nameDot} style={{ fill: color }}>
-              ●
-            </tspan>
-          )}
-          <tspan dx={pointer ? "0.35em" : undefined}>{g.name}</tspan>
-        </text>
+        <Name g={g} cx={cx} y={h - m.bottom + 1.8 * em} em={em} name={name} color={pointer ? color : null} />
         {options.counts && (
-          <text className={s.count} x={cx} y={h - m.bottom + (3.2 - LINE) * em} textAnchor="middle">
+          <text className={s.count} x={cx} y={h - m.bottom + (3.2 - LINE) * em + name.depth} textAnchor="middle">
             {countLines(g, control, metric.missingWhy).map((line) => (
               <tspan key={line} x={cx} dy={`${LINE}em`}>
-                {line}
+                {shortCount(line, band, em)}
               </tspan>
             ))}
           </text>
@@ -201,15 +226,60 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
   );
 }
 
-function MeanBar({ mean, cx, y, format, written }: { mean: number; cx: number; y: ScaleLinear<number, number>; format: MetricSpec["format"]; written: boolean }) {
+/**
+ * A condition's name under its column, in ink: on screen its colour (and, past the twelve
+ * colours, its shape) as a mark before it (coloured text is harder to read); an exported
+ * figure has none, as the column's place already says the condition. Two lines, or
+ * angled, when the column is narrow; cut short, the whole name is its tooltip.
+ */
+function Name({ g, cx, y, em, name, color }: { g: StripGroup; cx: number; y: number; em: number; name: ColumnName; color: string | null }) {
+  const mark = color && (
+    <tspan className={s.nameDot} style={{ fill: color }}>
+      {seriesGlyph(g.series)}
+    </tspan>
+  );
+  const title = name.layout.cut ? <title>{g.name}</title> : null;
+  if (name.layout.mode === "angled") {
+    const top = y - 0.6 * em;
+    return (
+      <text className={s.name} x={cx + 0.3 * em} y={top} dy="0.71em" textAnchor="end" transform={`rotate(${-ANGLE} ${cx + 0.3 * em} ${top})`}>
+        {title}
+        {name.lines[0]}
+        {mark && <tspan dx="0.3em">{mark}</tspan>}
+      </text>
+    );
+  }
+  return (
+    <text className={s.name} x={cx} y={y} textAnchor="middle">
+      {title}
+      {name.lines.map((line, i) => (
+        <tspan key={line} x={cx} dy={i === 0 ? undefined : `${LINE * (em / name.px)}em`}>
+          {i === 0 && mark}
+          {i === 0 && mark ? <tspan dx="0.35em">{line}</tspan> : line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
+/** The mean as a bar across the column, its value beside it when the column has room, else above it. */
+function MeanBar({ mean, cx, y, format, written, band, px }: { mean: number; cx: number; y: ScaleLinear<number, number>; format: MetricSpec["format"]; written: boolean; band: number; px: number }) {
+  const half = Math.min(20, band * 0.3);
+  const text = bareValue(mean, format);
+  const beside = meanPlace(text, band, px, half) === "beside";
   return (
     <g>
-      <line className={s.mean} x1={cx - 20} x2={cx + 20} y1={y(mean)} y2={y(mean)} />
-      {written && (
-        <text className={s.meanValue} x={cx + 26} y={y(mean)} dy="0.32em">
-          {bareValue(mean, format)}
-        </text>
-      )}
+      <line className={s.mean} x1={cx - half} x2={cx + half} y1={y(mean)} y2={y(mean)} />
+      {written &&
+        (beside ? (
+          <text className={s.meanValue} x={cx + half + 6} y={y(mean)} dy="0.32em">
+            {text}
+          </text>
+        ) : (
+          <text className={clsx(s.meanValue, s.meanAbove)} x={cx} y={y(mean) - 0.5 * px} textAnchor="middle">
+            {text}
+          </text>
+        ))}
     </g>
   );
 }
@@ -232,6 +302,8 @@ interface DotProps {
   x: number;
   y: number;
   color: string;
+  /** The condition's series: its shape past the twelve colours. */
+  series: number;
   group: string;
   metric: MetricSpec;
   pointer: boolean;
@@ -251,11 +323,11 @@ function moveTo(key: string, i: number): number | null {
 }
 
 /** A sample: filled, or open for an extra field; on screen a target that opens its tooltip, one tab stop per chart. */
-function Dot({ p, x, y, color, group, metric, pointer, onTip, index, roving }: DotProps) {
+function Dot({ p, x, y, color, series, group, metric, pointer, onTip, index, roving }: DotProps) {
   const tip = (pinned: boolean) => onTip({ x, y, group, point: p, pinned });
   return (
     <g>
-      <circle className={p.aux ? s.dotAux : s.dot} cx={x} cy={y} r={R} style={p.aux ? { stroke: color } : { fill: color }} />
+      <SeriesMark series={series} className={p.aux ? s.dotAux : s.dot} cx={x} cy={y} r={R} style={p.aux ? { stroke: color } : { fill: color }} />
       {pointer && (
         <circle
           className={s.hit}
