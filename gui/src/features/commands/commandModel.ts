@@ -46,6 +46,21 @@ export function trendOrder(groups: readonly string[], control: string | null): s
     .map(({ g }) => g);
 }
 
+/** The fewest conditions an ordered series has (two are a comparison, not a trend). */
+const SERIES_MIN = 3;
+
+/**
+ * The conditions in order when they form a dose or time series (`trendOrder`): three or more,
+ * at most one (a base gel, or the control) without a number, the rest numbered apart. Null otherwise.
+ */
+export function orderedSeries(groups: readonly string[], control: string | null): string[] | null {
+  const numbers = groups.map(numberIn);
+  const unnumbered = numbers.filter((n) => n === null).length;
+  const numbered = numbers.filter((n): n is number => n !== null);
+  if (groups.length < SERIES_MIN || unnumbered > 1 || numbered.length < SERIES_MIN - 1 || new Set(numbered).size < numbered.length) return null;
+  return trendOrder(groups, control);
+}
+
 /** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */
 export const orderStart = (cmd: Command, groups: readonly string[], control: string | null = null): SettingValues =>
   Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, trendOrder(groups, control).join(", ")]));

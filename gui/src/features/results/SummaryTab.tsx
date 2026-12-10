@@ -1,5 +1,6 @@
 import { useTable } from "@/api/hooks";
-import { Skeleton } from "@/components";
+import { Button, Skeleton } from "@/components";
+import { orderedSeries } from "@/features/commands/commandModel";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
 import { FitSection, ProfilesSection } from "./DepthSections";
@@ -23,6 +24,7 @@ export function SummaryTab({ board }: { board: Board }) {
   return (
     <div className={s.page}>
       {caveat && board.shown.length > 0 && <p className={s.caveat}>{caveat}</p>}
+      <SeriesPrompt board={board} />
       {board.shown.length === 0 ? (
         <p className={s.empty}>No measure is on the board; add one from the list on the left.</p>
       ) : (
@@ -49,6 +51,24 @@ export function SummaryTab({ board }: { board: Board }) {
       <EveryTest board={board} />
       {figure && <FigureSheet board={board} metric={figure} onClose={() => board.setFigure(null)} />}
     </div>
+  );
+}
+
+/**
+ * Conditions that form a dose or time series (4 h, 12 h, 24 h, 72 h): the pairwise tests miss
+ * what such a run asks, so its trend is offered at the top, on the first measure the run tested.
+ */
+function SeriesPrompt({ board }: { board: Board }) {
+  const series = orderedSeries(board.groupsOf(board.spec.labelColumn).map((g) => g.name), board.control);
+  const first = board.shown.find((m) => board.testsOf(m.column).length > 0) ?? board.shown[0];
+  if (!series || !first || board.trend) return null;
+  return (
+    <p className={`${s.caveat} ${s.series}`}>
+      These conditions form an ordered series ({series.join(" → ")}): a trend test asks whether a measure rises or falls along it, which pairwise tests do not.
+      <Button size="sm" onClick={() => board.setTrend(first.column)}>
+        Test a trend
+      </Button>
+    </p>
   );
 }
 

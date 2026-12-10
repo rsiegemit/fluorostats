@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { defaultOutput, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { defaultOutput, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -176,5 +176,16 @@ describe("join columns", () => {
     expect(joinKeys(["group", "sample"])).toEqual(["sample"]);
     expect(joinKeys(["day", "file"])).toEqual(["file"]);
     expect(joinKeys(["day"])).toEqual([]);
+  });
+});
+
+describe("an ordered series of conditions", () => {
+  it("is a dose or time series: three or more conditions numbered apart, a base or control without a number first", () => {
+    expect(orderedSeries(["24 h", "4 h", "72 h", "12 h"], null)).toEqual(["4 h", "12 h", "24 h", "72 h"]);
+    expect(orderedSeries(["ALMA 1%", "GelMA", "ALMA 0.5%", "ALMA 1.5%"], null)).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"]);
+    expect(orderedSeries(["Day 1", "Day 5"], null)).toBeNull(); // two: their comparison is the trend
+    expect(orderedSeries(["Control", "Treated", "Other"], "Control")).toBeNull(); // no numbers
+    expect(orderedSeries(["A 1", "B 1", "C 2"], null)).toBeNull(); // two share a number
+    expect(orderedSeries(["Gel", "Base", "x 3"], null)).toBeNull(); // only one numbered
   });
 });
