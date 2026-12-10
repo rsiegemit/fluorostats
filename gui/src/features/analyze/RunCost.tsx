@@ -7,8 +7,8 @@ import { fmtBytes } from "@/lib/format";
 import { memoryText } from "./budgetText";
 import s from "./AnalyzePanel.module.css";
 
-/** What the whole experiment would cost with these settings, on one line beside the button ("14 stacks ·
-    616 MB each"), and in full in its tooltip ("14 stacks in this dataset, about 3 minutes here; this stack
+/** What the whole experiment would cost with these settings, on one line beside the button ("615.5 MB per
+    stack", or "14 stacks · about 3 minutes"), and in full in its tooltip ("14 stacks in this dataset, about 3 minutes here; this stack
     needs about 615.5 MB of memory"). The time shows once a run of this analysis has finished on this
     computer; the memory for analyses that can pool pixels (`estimate`, of the open stack). */
 export function RunCost({ kind, estimate }: { kind: string; estimate?: PreviewEstimate | null }) {
@@ -19,7 +19,8 @@ export function RunCost({ kind, estimate }: { kind: string; estimate?: PreviewEs
   const memory = estimate ? `this stack needs ${memoryText(estimate)}` : null;
   if (!dataset && !memory) return null;
   const full = [dataset, memory].filter(Boolean).join("; ");
-  const short = [count, estimate ? `${fmtBytes(estimate.peak_bytes)} each${estimate.fits || estimate.limit_bytes === null ? "" : ", more than this computer allows"}` : time].filter(Boolean).join(" · ");
+  // the memory alone when known (the line is narrow beside the button), else the count and the time
+  const short = estimate ? `${fmtBytes(estimate.peak_bytes)} per stack${estimate.fits || estimate.limit_bytes === null ? "" : ", too much here"}` : [count, time].filter(Boolean).join(" · ");
   return (
     <Tooltip content={`${full.charAt(0).toUpperCase()}${full.slice(1)}.`} className={s.costTip}>
       <p className={s.cost} tabIndex={0}>

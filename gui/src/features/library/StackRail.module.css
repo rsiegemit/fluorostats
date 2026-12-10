@@ -89,6 +89,7 @@
   place-content: center;
   justify-items: center;
   gap: var(--space-half);
+  overflow: visible; /* the word is the tile's width: it may touch the dashed edge, never be cut */
   border: 1px dashed var(--line);
   background: none;
   box-shadow: none;
@@ -97,6 +98,8 @@
 .unreadableWord {
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
+  letter-spacing: var(--tracking-title);
+  white-space: nowrap;
 }
 /* A picture on its way: the tile breathes, quietly */
 .loading {
