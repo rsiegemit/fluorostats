@@ -5,7 +5,7 @@
 // `methodsParagraph` there joins them.
 
 import type { Analysis } from "@/api/types";
-import { asFinite } from "./format";
+import { asFinite, basename } from "./format";
 import { inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView, type ShortBlank } from "./record";
 import { windowLabelOf, windowTitle } from "./windows";
@@ -177,11 +177,21 @@ function shortBlankSentence(short: readonly ShortBlank[]): string {
   return `${which}, the blank did not reach the stack's full depth (blank to ${reach} µm, stacks to ${deepest} µm); below the blank's last slice, that slice's level was subtracted.`;
 }
 
-/** Files a folder run left out of its samples as blanks, or "". */
+/** Up to three files by name, in parentheses (" (a.tif and b.tif)"); more are only counted. */
+const fileNames = (paths: readonly string[]) => (paths.length <= 3 ? ` (${list(paths.map(basename))})` : "");
+
+/** Files a folder run left out of its samples, chosen as blanks before the run, or "". */
 function blanksLeftOutSentence(paths: readonly string[]): string {
   if (paths.length === 0) return "";
   const n = paths.length;
-  return `${countWord(n)} ${n === 1 ? "file" : "files"} named as a blank (no-dye control) ${n === 1 ? "was" : "were"} left out of the samples.`;
+  return `${countWord(n)} ${n === 1 ? "file" : "files"}${fileNames(paths)} ${n === 1 ? "was" : "were"} chosen as ${n === 1 ? "a blank" : "blanks"} (no-dye control) and left out of the samples.`;
+}
+
+/** Files measured as samples although their names look like blanks (no-dye controls), or "". */
+export function blankNamedSentence(r: RecordView): string {
+  const n = r.blankNamedSamples.length;
+  if (n === 0) return "";
+  return `${countWord(n)} ${n === 1 ? "file" : "files"} named like a blank${fileNames(r.blankNamedSamples)} ${n === 1 ? "was" : "were"} measured as ${n === 1 ? "a sample" : "samples"}, not as ${n === 1 ? "a blank" : "blanks"}.`;
 }
 
 const depthSentences: SentenceFn = (r, m, analysis, tested) => {
