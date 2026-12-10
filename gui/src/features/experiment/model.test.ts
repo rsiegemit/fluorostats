@@ -135,6 +135,9 @@ describe("summaries", () => {
     const uses = { blanks: false, extras: false };
     expect(sheetSentence(d, uses)).toBe("6 stacks from Lab Gel Dextran, in two conditions.");
     expect(sheetSentence(d, uses, 2)).toBe("6 stacks (2 missing) from Lab Gel Dextran, in two conditions.");
+    // files that cannot be read are not counted: the draft passed is the readable one
+    expect(sheetSentence(d, uses, 0, 3)).toBe("6 stacks, and 3 files that cannot be read, from Lab Gel Dextran, in two conditions.");
+    expect(sheetSentence(d, uses, 0, 1)).toBe("6 stacks, and a file that cannot be read, from Lab Gel Dextran, in two conditions.");
     const gone = d.conditions[0]!.stacks.slice(0, 2).map((s) => s.id);
     const problems = [
       { text: "", conditionId: a!.id, conditionIds: [a!.id], stackIds: gone, blank: false, missing: ["/x/1.oib", "/x/2.oib"] },

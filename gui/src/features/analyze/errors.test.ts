@@ -28,4 +28,11 @@ describe("preview errors", () => {
     const t = previewErrorText(new ApiError(422, "AUC window [100, 50] must be [z0, z1] with 0 <= z0 < z1 (µm)"), PARAMS);
     expect(t.message).toBe("The depth range 100–50 µm must start at 0 or deeper and end deeper than it starts.");
   });
+
+  it("says Live/Dead's channel refusals in words, naming the channels", () => {
+    const same = previewErrorText(new ApiError(422, "live and dead are both channel 0 of ['Alexa Fluor 488', 'PI']; set live_channel and dead_channel explicitly"));
+    expect(same.message).toBe("Live and dead are the same channel (Alexa Fluor 488): choose PI for dead.");
+    const one = previewErrorText(new ApiError(422, "channel 1 requested but the file has 1 channels ['DAPI']"));
+    expect(one.message).toBe("This stack has one channel (DAPI), so it has no live and dead channels to count.");
+  });
 });

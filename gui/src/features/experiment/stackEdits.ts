@@ -1,6 +1,7 @@
 // Edits that act on several stacks at once, or move them: the bulk bar, drag
 // reorder and its keyboard path, and choosing the control. Pure and immutable.
 
+import { materialWords, nameOf, namesMaterialOf } from "@/lib/blankMatch";
 import { CONDITION_COLOURS, CONTROL_SERIES, seriesOf } from "@/lib/color";
 import type { Condition, Draft, DraftStack, Role } from "./model";
 
@@ -38,12 +39,38 @@ function moveStacks(d: Draft, ids: string[], to: string, index: number): Draft {
     .map(({ stack }) => stack);
   // The slot counts only the target's stacks that stay, so a tile dropped beside itself does not move.
   const before = target.stacks.slice(0, Math.max(0, index)).filter((s) => !moving.has(s.id)).length;
-  return {
+  const touched = new Set(d.conditions.filter((c) => c.id === to || c.stacks.some((s) => moving.has(s.id))).map((c) => c.id));
+  const moved = {
     ...d,
     conditions: d.conditions.map((c) => {
       const kept = c.stacks.filter((s) => !moving.has(s.id));
       if (c.id === to) return { ...c, stacks: [...kept.slice(0, before), ...picked, ...kept.slice(before)] };
       return kept.length === c.stacks.length ? c : { ...c, stacks: kept };
+    }),
+  };
+  return blanksFollow(moved, touched);
+}
+
+/** Whether the blank at `blank` names the material of one of `c`'s stacks. */
+const namedFor = (blank: string, c: Condition) => c.stacks.some((s) => namesMaterialOf(blank, nameOf(s.path)));
+
+/**
+ * Blanks follow the stacks whose material they name ("Hybrid no fluo" with the "Hybrid Dextran" stacks moved to a
+ * condition of their own): of the blanks the conditions in `touched` hold, each of those conditions takes the ones
+ * named for its stacks in place of those named for other stacks. A blank whose name names no stack ("blank.tif"),
+ * and a condition with no blank named for its stacks, are left as they are.
+ */
+function blanksFollow(d: Draft, touched: ReadonlySet<string>): Draft {
+  const here = d.conditions.filter((c) => touched.has(c.id));
+  const named = [...new Set(here.flatMap((c) => c.blanks))].filter((b) => materialWords(nameOf(b)).length && here.some((c) => namedFor(b, c)));
+  if (!named.length) return d;
+  return {
+    ...d,
+    conditions: d.conditions.map((c) => {
+      const mine = touched.has(c.id) ? named.filter((b) => namedFor(b, c)) : [];
+      if (!mine.length) return c;
+      const blanks = [...c.blanks.filter((b) => !named.includes(b)), ...mine];
+      return blanks.join("\n") === c.blanks.join("\n") ? c : { ...c, blanks };
     }),
   };
 }

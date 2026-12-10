@@ -13,7 +13,7 @@ const folderRun = (over: Partial<RunState> = {}): RunState => ({
   draft: emptyDraft(),
   validation: { state: "idle", problems: [] },
   mapped: [],
-  folderInputs: { stacks: 2, conditions: 1, pending: false, first: "/data/A/a1.tif", names: ["A"], paths: ["/data/A/a1.tif", "/data/A/a2.tif"] },
+  folderInputs: { stacks: 2, conditions: 1, pending: false, first: "/data/A/a1.tif", names: ["A"], paths: ["/data/A/a1.tif", "/data/A/a2.tif"], mixed: [] },
   effectiveInput: "/data",
   settingProblems: [],
   firstPlanes: null,
@@ -35,7 +35,7 @@ describe("describeRun", () => {
   });
 
   it("waits until the folder's files are listed: what it would ask about (files named like blanks) is known only then", () => {
-    const counting = folderRun({ folderInputs: { stacks: 0, conditions: 0, pending: true, first: null, names: [], paths: [] } });
+    const counting = folderRun({ folderInputs: { stacks: 0, conditions: 0, pending: true, first: null, names: [], paths: [], mixed: [] } });
     expect(describeRun(counting).blocked).toBe("Counting stacks…");
   });
 
@@ -44,5 +44,14 @@ describe("describeRun", () => {
     expect(describeRun(folderRun({ settingProblems: [problem] })).blocked).toBe(problem);
     const manifest = folderRun({ analysis: analysis("depth", "Dye penetration with depth"), manifestKind: "depth", settingProblems: [problem] });
     expect(describeRun(manifest).blocked).toBe("Add a condition with stacks first.");
+  });
+
+  it("never starts a run that would stop at a file it cannot read, though the experiment checks out", () => {
+    const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [{ id: "s", path: "/d/A/a.tif", label: null, role: "primary" as const, suggestion: null }] }] };
+    const bad = { text: "a.tif cannot be read: x.", conditionId: "c", conditionIds: ["c"], stackIds: ["s2", "s3"], blank: false, unreadable: true };
+    const base = { analysis: analysis("depth", "Dye penetration with depth"), manifestKind: "depth" as const, draft, validation: { state: "ok" as const, problems: [] as [] } };
+    expect(describeRun(folderRun({ ...base, mapped: [bad] })).blocked).toBe("2 files cannot be read. Leave them out to run the rest.");
+    expect(describeRun(folderRun({ ...base, mapped: [{ ...bad, stackIds: ["s2"] }] })).blocked).toBe("A file cannot be read. Leave it out to run the rest.");
+    expect(describeRun(folderRun({ ...base, mapped: [] })).blocked).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { colorOf } from "./dotScales";
 import { useCopy } from "@/lib/useCopy";
-import { findingSentence } from "./findings";
+import { findingSentence, longNames } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
@@ -44,7 +44,9 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
 
   const left = (
     <>
-      <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
+      <p className={s.finding} title={longNames(groups)}>
+        {findingSentence(metric, groups, tests)}
+      </p>
       <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} pair={pair} bracket={bracket} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       <p className={`${s.caption} ${s.whole}`}>Each dot is one sample (one stack), each bar a mean. The bracket marks the pair being compared.</p>
     </>
