@@ -463,7 +463,8 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         ),
         "windows": windows,
     }
-    paths = [p for p in (_path(request, b) for b in body.blanks or [body.blank]) if p is not None]
+    given: list[str | None] = [*body.blanks] or [body.blank]
+    paths = [p for p in (_path(request, b) for b in given) if p is not None]
     t0 = time.perf_counter()
     notes = list(st.warnings)
     blank = None
