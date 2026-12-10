@@ -18,7 +18,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from fluorostats import cli_figures, cli_methods, cli_project, cli_stats, table_stats  # noqa: E402
 from fluorostats import depth_batch, domains_batch, viability_batch  # noqa: E402
-from fluorostats.cli import QUANT_OUTPUTS, cli  # noqa: E402
+from fluorostats.cli import cli  # noqa: E402
+from fluorostats.cli_quant import QUANT_OUTPUTS  # noqa: E402
 from click.testing import CliRunner  # noqa: E402
 
 _cli = cli

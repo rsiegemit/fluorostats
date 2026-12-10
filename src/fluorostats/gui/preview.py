@@ -34,7 +34,7 @@ from .. import viability as viab
 from .. import viability_batch
 from ..depth import parse_window, window_label, window_title
 from ..io import READ_ERRORS
-from ..manifest import DEPTH_BOUNDS, depth_reducer_problems, window_problems
+from ..manifest import DEPTH_BOUNDS, Bound, depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
 from .catalog import GUI_AUC_WINDOWS, click_bounds, click_defaults
 from .security import confine
@@ -171,6 +171,11 @@ class PreviewOut(BaseModel):
     per_slice: list[int] = []  # `found_per_slice` of a 3D preview, top slice first
 
 
+def bounded(default: Any, bound: Bound) -> Any:
+    """A request model's field: its default, and the values it accepts (`manifest.Bound`)."""
+    return Field(default, **bound.field())
+
+
 _Q3 = click_defaults("quant3d")  # the preview's defaults and bounds are the command's
 _Q3B = click_bounds("quant3d")
 
@@ -179,14 +184,14 @@ class Quant3DIn(BaseModel):
     path: str
     channel: int | str | None = _Q3["channel"]
     threshold: str = _Q3["threshold"]
-    threshold_scale: float = Field(_Q3["threshold_scale"], **_Q3B["threshold_scale"].field())
-    min_size: int = Field(_Q3["min_size"], **_Q3B["min_size"].field())
-    sigma: float = Field(_Q3["sigma"], **_Q3B["sigma"].field())
-    bg_radius: int = Field(_Q3["bg_radius"], **_Q3B["bg_radius"].field())
+    threshold_scale: float = bounded(_Q3["threshold_scale"], _Q3B["threshold_scale"])
+    min_size: int = bounded(_Q3["min_size"], _Q3B["min_size"])
+    sigma: float = bounded(_Q3["sigma"], _Q3B["sigma"])
+    bg_radius: int = bounded(_Q3["bg_radius"], _Q3B["bg_radius"])
     opening: str = _Q3["opening"]
     measure_skeleton: bool = False  # a preview skips the slow skeleton unless asked
     prune: bool = _Q3["prune"]
-    min_branch_length: float = Field(_Q3["min_branch_length"], **_Q3B["min_branch_length"].field())
+    min_branch_length: float = bounded(_Q3["min_branch_length"], _Q3B["min_branch_length"])
 
 
 @router.post("/quant3d", response_model=PreviewOut)
@@ -230,14 +235,14 @@ class Quant2DIn(BaseModel):
     path: str
     channel: int | str | None = _Q2["channel"]
     threshold: str = _Q2["threshold"]
-    threshold_scale: float = Field(_Q2["threshold_scale"], **_Q2B["threshold_scale"].field())
-    min_size: int = Field(_Q2["min_size"], **_Q2B["min_size"].field())
-    sigma: float = Field(_Q2["sigma"], **_Q2B["sigma"].field())
-    bg_radius: int = Field(_Q2["bg_radius"], **_Q2B["bg_radius"].field())
+    threshold_scale: float = bounded(_Q2["threshold_scale"], _Q2B["threshold_scale"])
+    min_size: int = bounded(_Q2["min_size"], _Q2B["min_size"])
+    sigma: float = bounded(_Q2["sigma"], _Q2B["sigma"])
+    bg_radius: int = bounded(_Q2["bg_radius"], _Q2B["bg_radius"])
     auto_crop: bool = _Q2["auto_crop"]
     count_objects: bool = _Q2["count_objects"]
-    split_min_distance_um: float = Field(
-        _Q2["split_min_distance_um"], **_Q2B["split_min_distance_um"].field()
+    split_min_distance_um: float = bounded(
+        _Q2["split_min_distance_um"], _Q2B["split_min_distance_um"]
     )
 
 
@@ -291,12 +296,10 @@ _DOM_BOUNDS = domains_batch.BOUNDS
 class DomainsIn(BaseModel):
     path: str
     blank: str | None = None
-    channel: int = Field(_DOM["channel"], **_DOM_BOUNDS["channel"].field())
+    channel: int = bounded(_DOM["channel"], _DOM_BOUNDS["channel"])
     surface: Literal["detect", "first_slice"] = _DOM["surface"]
-    downsample_xy: int = Field(_DOM["downsample_xy"], **_DOM_BOUNDS["downsample_xy"].field())
-    large_diameter_um: float = Field(
-        _DOM["large_diameter_um"], **_DOM_BOUNDS["large_diameter_um"].field()
-    )
+    downsample_xy: int = bounded(_DOM["downsample_xy"], _DOM_BOUNDS["downsample_xy"])
+    large_diameter_um: float = bounded(_DOM["large_diameter_um"], _DOM_BOUNDS["large_diameter_um"])
     params: dict[str, Any] = {}
 
 
@@ -348,15 +351,13 @@ _DEPTH = depth_batch.DEFAULTS
 class DepthIn(BaseModel):
     path: str
     blank: str | None = None
-    channel: int = Field(_DEPTH["channel"], **DEPTH_BOUNDS["channel"].field())
+    channel: int = bounded(_DEPTH["channel"], DEPTH_BOUNDS["channel"])
     surface: Literal["detect", "first_slice"] = _DEPTH["surface"]
-    n_surface: int = Field(_DEPTH["n_surface"], **DEPTH_BOUNDS["n_surface"].field())
+    n_surface: int = bounded(_DEPTH["n_surface"], DEPTH_BOUNDS["n_surface"])
     reducer: Literal["mean", "median"] = _DEPTH["reducer"]
     windows: list[list[float] | str] = GUI_AUC_WINDOWS  # the Experiment default
     fit_offset: bool = _DEPTH["fit_offset"]
-    fit_r2_threshold: float = Field(
-        _DEPTH["fit_r2_threshold"], **DEPTH_BOUNDS["fit_r2_threshold"].field()
-    )
+    fit_r2_threshold: float = bounded(_DEPTH["fit_r2_threshold"], DEPTH_BOUNDS["fit_r2_threshold"])
 
 
 class Window(BaseModel):
@@ -429,13 +430,13 @@ _VIAB_BOUNDS = viability_batch.BOUNDS
 
 class ViabilityIn(BaseModel):
     path: str
-    live_channel: int | None = Field(None, **_VIAB_BOUNDS["live_channel"].field())
-    dead_channel: int | None = Field(None, **_VIAB_BOUNDS["dead_channel"].field())
+    live_channel: int | None = bounded(None, _VIAB_BOUNDS["live_channel"])
+    dead_channel: int | None = bounded(None, _VIAB_BOUNDS["dead_channel"])
     method: str = viab.DEFAULT_SEG_METHOD
     count_method: str = viability_batch.DEFAULT_COUNT_METHOD
-    min_size: int = Field(viab.AREA_MIN_SIZE, **_VIAB_BOUNDS["min_size"].field())
-    threshold_scale: float = Field(
-        _BIN["threshold_scale"].default, **_VIAB_BOUNDS["threshold_scale"].field()
+    min_size: int = bounded(viab.AREA_MIN_SIZE, _VIAB_BOUNDS["min_size"])
+    threshold_scale: float = bounded(
+        _BIN["threshold_scale"].default, _VIAB_BOUNDS["threshold_scale"]
     )
     opening: str = _BIN["opening"].default
     attenuation_correction: str | None = None
