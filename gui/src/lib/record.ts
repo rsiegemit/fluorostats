@@ -48,6 +48,8 @@ export interface RecordView {
   unblanked: string[];
   /** Files a folder run found but left out of its samples, chosen as blanks before the run (`--leave-out`; their paths). */
   blanksLeftOut: string[];
+  /** Files a run found but could not measure (its failures.csv, by name): never counted as measured. Not in run_config.json: the caller gives them. */
+  skipped?: readonly string[];
   /** Files measured as samples whose names look like blanks (no-dye controls): kept as samples (their paths). */
   blankNamedSamples: string[];
   /** Stacks of a depth run deeper than their blank reaches: past it, the blank's last level was subtracted. */

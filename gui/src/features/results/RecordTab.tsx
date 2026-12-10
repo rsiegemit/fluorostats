@@ -15,7 +15,7 @@ import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { testedOf, type Tested } from "@/lib/methods";
 import { readRecord, type RecordView } from "@/lib/record";
-import { fileNamed, parseContrasts } from "./summaryModel";
+import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
 import { SWEEP_TITLE, SweepDialog } from "./sweep/SweepDialog";
@@ -29,11 +29,19 @@ function useRecordedTest(run: Run): Tested | null {
   return testedOf(parseContrasts(useTable(file?.path ?? null).data ?? { columns: [], rows: [], truncated: false }));
 }
 
+/** The files the run found and could not measure (its failures.csv), by name. */
+function useSkipped(run: Run): string[] {
+  const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
+  const file = spec?.failures ? fileNamed(run.files, spec.failures) : null;
+  const table = useTable(file?.path ?? null).data;
+  return table ? parseFailures(table).map((f) => f.file) : [];
+}
+
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
 export function RecordTab({ run }: { run: Run }) {
   const { data: catalog } = useAnalyses();
   const record = readRecord(run.config, catalog);
-  const methods = methodsParagraph(run.config, catalog, useRecordedTest(run));
+  const methods = methodsParagraph(run.config, catalog, useRecordedTest(run), useSkipped(run));
   const job = useJobs().data?.find((j) => j.output_dir === run.path);
   const notes = job ? stackNotes(job) : [];
   const { copy, copied, failed } = useCopy();
