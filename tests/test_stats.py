@@ -6,6 +6,7 @@ import warnings
 from unittest.mock import patch
 
 import numpy as np
+import scipy.stats as sps
 import pandas as pd
 import pytest
 
@@ -563,4 +564,15 @@ def test_welch_t_follows_the_minimum_n_rule(x, y):
     res = stats.welch_t(x, y)
     assert np.isnan(res["t"]) and np.isnan(res["p"])
     assert (res["n_x"], res["n_y"], res["reason"]) == (len(x), len(y), f"n<{stats.MIN_N}")
+    assert np.isnan(res["mean_difference"]) and np.isnan(res["df"])
     assert stats.welch_t([1.0, 2.0], [3.0, 5.0])["reason"] == ""
+
+
+def test_welch_t_gives_the_mean_difference_with_scipys_interval_and_df():
+    x, y = [4.1, 5.3, 6.0, 5.5, 4.8], [2.0, 3.1, 2.4, 6.5]
+    res = stats.welch_t(x, y)
+    ref = sps.ttest_ind(x, y, equal_var=False)
+    ci = ref.confidence_interval(0.95)
+    assert res["mean_difference"] == pytest.approx(np.mean(x) - np.mean(y))
+    assert (res["ci_low"], res["ci_high"]) == pytest.approx((ci.low, ci.high))
+    assert res["df"] == pytest.approx(ref.df)

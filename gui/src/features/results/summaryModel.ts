@@ -341,6 +341,15 @@ export function parseContrasts(table: Table): Contrast[] {
   }));
 }
 
+/** Whether `x` is the control side of a pair with `y`: the control, else earlier in `order`, else in natural order. */
+export function controlSide(order: readonly string[], control: string | null): (x: string, y: string) => boolean {
+  const rank = (name: string) => (name === control ? -1 : order.includes(name) ? order.indexOf(name) : null);
+  return (x, y) => {
+    const [rx, ry] = [rank(x), rank(y)];
+    return rx !== null && ry !== null ? rx < ry : naturalCompare(x, y) < 0;
+  };
+}
+
 /**
  * Each test read treated against control: the control (else the condition earlier in `order`,
  * else in natural order) second, so δ > 0 means the first-named condition tends higher. A pair
@@ -348,12 +357,7 @@ export function parseContrasts(table: Table): Contrast[] {
  * pair's two, the textbook value, which reads the same either way round.
  */
 export function orientContrasts(tests: readonly Contrast[], order: readonly string[] = [], control: string | null = null): Contrast[] {
-  const rank = (name: string) => (name === control ? -1 : order.includes(name) ? order.indexOf(name) : null);
-  // whether x comes before y (so is the control side of the pair)
-  const before = (x: string, y: string) => {
-    const [rx, ry] = [rank(x), rank(y)];
-    return rx !== null && ry !== null ? rx < ry : naturalCompare(x, y) < 0;
-  };
+  const before = controlSide(order, control);
   return tests.map((t) => {
     const nn = t.nA !== null && t.nB !== null ? t.nA * t.nB : null;
     const u = t.u === undefined || t.u === null || nn === null ? t.u : Math.min(t.u, nn - t.u);

@@ -3,7 +3,7 @@ import { metricInfo, labelWithUnit } from "@/lib/metrics";
 import { ChartFrame, type ChartData } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
 import type { SamplesNeeded } from "./commandModel";
-import { SIGNIFICANT, foldRows, meanForests, neededRows, rowsVerdict, statisticRows } from "./statsRows";
+import { SIGNIFICANT, foldRows, meanForests, neededRows, rowsVerdict, statisticRows, welchEffects, welchForests, welchVerdict } from "./statsRows";
 import st from "./SummaryTab.module.css";
 import { formatCell, typeColumns } from "./tableModel";
 import s from "./charts.module.css";
@@ -112,5 +112,36 @@ export function NeededChart({ rows: needed, target }: { rows: SamplesNeeded[]; t
     }>
       <DotChart rows={rows} axis={{ title: "Samples per group", format: "number", domain: [0, Math.max(1, ...rows.map((r) => r.value ?? 0)) + 1] }} ariaLabel={`${title}. ${describe(rows)}`} />
     </ChartFrame>
+  );
+}
+
+/** welch.csv: per measure, each pair's difference of the means (treated − control) with its 95% interval, t and df; Cliff's δ is the rank tests'. */
+export function WelchChart({ table, order, control }: { table: Table; order: readonly string[]; control: string | null }) {
+  const effects = welchEffects(table, order, control);
+  return (
+    <>
+      <p className={st.verdict}>{welchVerdict(effects)}</p>
+      {welchForests(effects).map(({ metric, rows }) => {
+        const info = metricInfo(metric);
+        const title = `${info.label}: difference of the means`;
+        return (
+          <ChartFrame
+            key={metric}
+            title={title}
+            help="Mean of the first condition minus the second (the control second), with its 95% confidence interval from Welch's t-test: right of 0 the first is higher."
+            data={tableData({ ...table, rows: table.rows.filter((r) => r[table.columns.indexOf("metric")] === metric) })}
+            legend={
+              <ul className={s.keys} aria-label="Key">
+                <KeyItem mark="filled">{`q < ${SIGNIFICANT}`}</KeyItem>
+                <KeyItem mark="hollow">{`q ≥ ${SIGNIFICANT}`}</KeyItem>
+                <KeyItem mark="interval">95% confidence interval</KeyItem>
+              </ul>
+            }
+          >
+            <DotChart rows={rows} axis={{ title: `Difference of the means${info.format === "number" && info.unit ? ` (${info.unit})` : ""}`, format: info.format, reference: 0 }} ariaLabel={`${title}. ${describe(rows)}`} />
+          </ChartFrame>
+        );
+      })}
+    </>
   );
 }

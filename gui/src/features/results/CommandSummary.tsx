@@ -10,7 +10,7 @@ import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
 import { TrendSection, useSourceConditions, type Conditions } from "./TrendSection";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
-import { FoldChart, MeanForests, NeededChart, StatisticChart } from "./StatsCharts";
+import { FoldChart, MeanForests, NeededChart, StatisticChart, WelchChart } from "./StatsCharts";
 import { testsVerdict } from "./statsRows";
 import { figureGroups, formatName, neededText, powerSeries, powerVerdict, samplesNeeded, smallestTried, stratifiedContrasts, type SamplesNeeded } from "./commandModel";
 import { pilotCaveat } from "./board/plan";
@@ -21,12 +21,12 @@ import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
 
-type StatsView = "contrasts" | "stratified" | "stouffer" | "srh" | "fold" | "mean" | "trend";
+type StatsView = "contrasts" | "welch" | "stratified" | "stouffer" | "srh" | "fold" | "mean" | "trend";
 // How each stats analysis's tables are shown (a chart, then the table), in the order the
 // command catalog lists them; which files they are, and their titles, are the catalog's.
 const STATS_VIEWS: Record<string, StatsView[]> = {
   pairs: ["contrasts"],
-  welch: ["contrasts"],
+  welch: ["welch"],
   stratified: ["stratified", "stouffer"],
   srh: ["srh"],
   bootstrap: ["fold", "mean"],
@@ -56,6 +56,14 @@ function StatsView({ table: t, view, tool, conditions }: { table: Table; view: E
         <p className={st.verdict}>{testsVerdict(tests, metrics)}</p>
         <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
         <ContrastsTable tests={tests} metrics={metrics} />
+      </>
+    );
+  }
+  if (view === "welch") {
+    return (
+      <>
+        <WelchChart table={t} order={conditions.order} control={conditions.control} />
+        <PlainTable table={t} />
       </>
     );
   }
