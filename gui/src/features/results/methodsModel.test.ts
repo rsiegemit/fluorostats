@@ -156,7 +156,7 @@ describe("trend", () => {
     ]);
     const [auc, flat] = trends(t);
     expect(auc).toMatchObject({ metric: "auc", order: "4h < 12h", n: 20, rho: 0.91, rhoP: 0.0001, rhoQ: 0.0002, j: 120, z: 3.2, jtP: 0.0012, jtQ: 0.0024 });
-    expect(trendText(auc!)).toBe("Spearman ρ 0.910, p < 0.001; Jonckheere-Terpstra J 120 (z 3.20), p 0.0012; n = 20");
+    expect(trendText(auc!)).toBe("Spearman ρ 0.910, p 1×10⁻⁴; Jonckheere-Terpstra J 120 (z 3.20), p 0.0012; n = 20");
     expect(trendText(flat!)).toBe("Not tested: every value is the same");
     expect(trendText({ ...flat!, reason: "" })).toBe("Not tested");
   });
@@ -195,7 +195,7 @@ describe("several methods against one reference, and ratios", () => {
   it("ranks the methods by their error, each with its spread, and says which are unbiased", () => {
     expect(rankingRows(RANK).map((r) => [r.label, r.value, r.low, r.high, r.mark, r.note])).toEqual([
       ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.017, unbiased (p = 0.27)"],
-      ["fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.076, biased (bias −0.076, p < 0.001)"],
+      ["fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.076, biased (bias −0.076, p = 1×10⁻⁹)"],
     ]);
     expect(rankingVerdict(RANK)).toBe("Closest to manual GT: REAVER (mean absolute error 0.017). Unbiased (mean error not significantly different from 0, one-sample t, Bonferroni): REAVER; biased: fluorostats.");
     expect(rankingVerdict(table(RANK.columns, []))).toBe("");
