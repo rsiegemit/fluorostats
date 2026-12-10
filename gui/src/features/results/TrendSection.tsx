@@ -6,7 +6,7 @@ import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { conditionOrder, controlOf } from "./board/runFacts";
-import { metricAxis, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
+import { metricAxis, trendHeadline, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import st from "./SummaryTab.module.css";
 import s from "./charts.module.css";
 
@@ -52,8 +52,10 @@ export function TrendSection({ title, tests, means, tool = null, conditions }: {
       <WithTable file={tests}>
         {(t) => {
           const found = trends(t);
+          const headline = trendHeadline(found, (m) => metricInfo(m, tool).label);
           return (
             <>
+              {headline && <p className={st.verdict}>{headline}</p>}
               {found.map((tr) => (
                 <p key={tr.metric} className={st.verdict}>
                   {trendVerdict(tr, metricInfo(tr.metric, tool).label)}

@@ -6,6 +6,16 @@ export const isFiniteNumber = (v: unknown): v is number => typeof v === "number"
 /** `v` when it is a finite number, else null. */
 export const asFinite = (v: unknown): number | null => (isFiniteNumber(v) ? v : null);
 
+const SUPERSCRIPT: Record<string, string> = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+
+/** The one scientific style for a tiny or huge number, app-wide: "7.6×10⁻¹¹" (`digits` after the point, or
+    `trim` to drop trailing zeros), the real minus. */
+export function sciText(v: number, digits: number, trim = false): string {
+  const [m, e] = v.toExponential(digits).split("e") as [string, string];
+  const mantissa = trim ? String(Number(m)) : m;
+  return `${mantissa.replace("-", "−")}×10${[...e.replace("+", "")].map((c) => SUPERSCRIPT[c]).join("")}`;
+}
+
 /** A formatter to `digits` decimals; `pad` keeps trailing zeros ("51.0"), else they are dropped ("51").
     A negative value that rounds to zero reads as zero, never "-0.000". */
 const nf = (digits: number, pad = false) => {

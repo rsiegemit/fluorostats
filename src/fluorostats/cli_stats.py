@@ -72,6 +72,21 @@ def _load(table: Path, output_dir: Path, owned: list[Path], group: str | None, w
     return df, group_col, groups
 
 
+def _emptied(table: Path, group_col: str, groups: list[str], order: str | None) -> list[str]:
+    """The groups of ``order`` the table has but --where left without a row, said to be
+    left out of the order."""
+    named = [g.strip() for g in (order or "").split(",") if g.strip()]
+    present = set(pd.read_csv(table)[group_col].dropna().astype(str))
+    emptied = [g for g in named if g not in groups and g in present]
+    if emptied:
+        verb = "has" if len(emptied) == 1 else "have"
+        click.echo(
+            f"{' and '.join(emptied)} {verb} no rows after --where and "
+            f"{'is' if len(emptied) == 1 else 'are'} left out of --order"
+        )
+    return emptied
+
+
 def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict, previous):
     """Write run_config.json last, name the stale outputs removed, and say where."""
     files_read = {"table": str(table.resolve()), "output_dir": str(output_dir.resolve())}
@@ -89,6 +104,16 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
 @_group_option
 @_metric_option
 @where_option
+@click.option(
+    "--measure-where",
+    "measure_where",
+    multiple=True,
+    metavar="METRIC:COLUMN=VALUE",
+    help="Use only rows whose COLUMN equals VALUE for METRIC alone (repeatable; changes "
+    "results): every other measure keeps all its rows, e.g. lambda_um:lambda_fit_ok=1 "
+    "tests only the accepted fits' penetration depth. Pass it (or --where) for lambda_um: "
+    "without it, rejected fits' values are tested too",
+)
 @click.option(
     "--analysis",
     "analyses",
@@ -131,6 +156,7 @@ def stats_cmd(
     group,
     metrics,
     where,
+    measure_where,
     analyses,
     strata,
     factor,
@@ -150,8 +176,10 @@ def stats_cmd(
     owned = [output_dir / n for n in STATS_OUTPUTS]
     try:
         df, group_col, groups = _load(table, output_dir, owned, group, where)
+        df = table_stats.measure_where(df, measure_where)
         table_stats.check_options(df, analyses, strata, factor)
-        ordered = table_stats.resolve_order(order, analyses, groups)
+        emptied = _emptied(table, group_col, groups, order) if where else []
+        ordered = table_stats.resolve_order(order, analyses, groups, emptied)
         used = [group_col, *strata, *([factor] if factor else [])]
         design = table_stats.Design(
             df,
@@ -179,6 +207,8 @@ def stats_cmd(
     nested.update(strata=list(strata), where=list(where), rows_used=len(df))
     if ordered:  # only a trend run records an order, so other records are unchanged
         nested.update(order=ordered)
+    if measure_where:
+        nested.update(measure_where=list(measure_where))
     _record(output_dir, "stats", table, params, nested, previous)
 
 

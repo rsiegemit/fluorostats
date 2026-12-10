@@ -17,8 +17,10 @@ export interface MetricInfo {
   digits?: number;
   /** What the metric means, in a sentence a biologist would use. */
   help: string;
-  /** One column per AUC window (`<column>_<window label>`). */
+  /** One column per AUC window (`<column>_<window label>`), or per depth (`retention_240um`). */
   perWindow?: boolean;
+  /** Between the label and its window or depth in a column's name: ", " (default), or " at ". */
+  windowJoin?: string;
   /** A record of the run (calibration, a yes/no flag), not a measurement: not offered as a chart. */
   bookkeeping?: boolean;
   /** An angle that wraps round: 180 for an axis (10° and 190° are the same line), 360 for a direction. Charted round, not on a line. */
@@ -180,7 +182,8 @@ const METRICS: Record<string, MetricInfo> = {
   mean_domain: { label: "Inside structures", format: "number", help: "Mean blank-subtracted intensity inside structures at this depth." },
   mean_matrix: { label: "Surrounding gel", format: "number", help: "Mean blank-subtracted intensity of the gel outside structures at this depth." },
   mean_depleted: { label: "Darker than around it", format: "number", help: "Mean blank-subtracted intensity of gel darker than its surroundings at this depth." },
-  density_per_mm3: { label: "Structures per mm³", format: "number", help: "Structures counted per cubic millimetre of usable gel." },
+  // the domains analysis's own word: another table's density_per_mm3 is not of structures
+  "domains:density_per_mm3": { label: "Structures per mm³", format: "number", help: "Structures counted per cubic millimetre of usable gel." },
   "domains:volume_fraction": { label: "Share of gel volume", format: "percent", help: "Volume inside structures, as a share of the analysed gel volume." },
   median_eq_diameter_um: {
     label: "Typical diameter",
@@ -212,6 +215,13 @@ const METRICS: Record<string, MetricInfo> = {
     unit: "µm",
     format: "number",
     help: "Area under the surface-normalised curve over this depth window: depth-weighted dye amount, in µm of surface-equivalent signal.",
+    perWindow: true,
+  },
+  retention: {
+    label: "Signal left",
+    windowJoin: " at ",
+    format: "percent",
+    help: "The surface-normalised signal at this depth below the surface: the share of the surface signal left there. Missing past the stack's depth.",
     perWindow: true,
   },
   lambda_um: {
@@ -277,6 +287,11 @@ const METRICS: Record<string, MetricInfo> = {
   live_frac_mip: share("Live coverage, 3D then projected", "Share of the field covered by live cells when the stack is segmented in 3D and then projected."),
   live_frac_3d: share("Live volume fraction (3D)", "Share of the stack's volume segmented as live."),
   live_frac_midplane: share("Live fraction, middle slice", "Share of the stack's middle slice segmented as live (in 3D): the 2D shortcut of imaging one plane."),
+  viability_3d: share("Viability (3D, voxelwise)", "Live voxels as a share of live plus dead voxels, in the whole volume."),
+  viability_mip: share("Viability, projection", "Live as a share of live plus dead pixels in the projection of the 3D masks: the 2D shortcut of a maximum projection."),
+  viability_midplane: share("Viability, middle slice", "Live as a share of live plus dead pixels in the stack's middle slice: the 2D shortcut of imaging one plane."),
+  viability_brightest: share("Viability, brightest slice", "Live as a share of live plus dead pixels in the stack's brightest slice: the 2D shortcut of imaging the plane in focus."),
+  viability_mean_slices: share("Viability, mean of slices", "The mean of every slice's own viability (slices with a live or dead pixel)."),
   live_frac_brightest: share("Live fraction, brightest slice", "Share of the stack's brightest slice segmented as live (in 3D): the 2D shortcut of imaging the plane in focus."),
   overestimate_mip: {
     label: "Projection overstatement",
@@ -349,26 +364,59 @@ const METRICS: Record<string, MetricInfo> = {
   replicate: record("Replicate", "The file's number within its condition."),
 };
 
-/** "mean_cluster_area_px" → "Mean cluster area (px)": the words of a column the dictionary does not know. */
+/** Units a column name ends a word with, as written. */
+const UNITS: Record<string, string> = { um: "µm", um2: "µm²", um3: "µm³", mm2: "mm²", mm3: "mm³", px: "px", pct: "%" };
+/** Words a column name abbreviates or should not lower-case: dyes, acronyms, short forms. */
+const WORDS: Record<string, string> = {
+  nn: "NN",
+  gfp: "GFP",
+  rfp: "RFP",
+  yfp: "YFP",
+  cfp: "CFP",
+  dapi: "DAPI",
+  fitc: "FITC",
+  pi: "PI",
+  dna: "DNA",
+  cv: "CV",
+  auc: "AUC",
+  mip: "MIP",
+  roi: "ROI",
+  id: "ID",
+  "2d": "2D",
+  "3d": "3D",
+  dist: "distance",
+  vol: "volume",
+};
+
+/**
+ * The words of a column the dictionary does not know: "mean_cluster_area_px" → "Mean cluster
+ * area (px)", "nucleus_vol_um3_median" → "Nucleus volume median (µm³)", "nn_dist" → "NN
+ * distance", "density_per_mm3" → "Density per mm³" (a unit after "per" stays in place).
+ */
 export function humanise(key: string): string {
-  const units: Record<string, string> = { um: "µm", um2: "µm²", um3: "µm³", mm3: "mm³", px: "px", pct: "%" };
-  const parts = key.split("_");
-  const last = parts[parts.length - 1] ?? "";
-  const unit = units[last];
-  const words = (unit ? parts.slice(0, -1) : parts).join(" ");
+  const parts = key.split("_").filter(Boolean);
+  const at = parts.findIndex((w, i) => UNITS[w.toLowerCase()] !== undefined && parts[i - 1]?.toLowerCase() !== "per");
+  const unit = at < 0 ? undefined : UNITS[parts[at]!.toLowerCase()];
+  const words = parts
+    .filter((_, i) => i !== at)
+    .map((w) => WORDS[w.toLowerCase()] ?? UNITS[w.toLowerCase()] ?? w)
+    .join(" ");
   const text = words.charAt(0).toUpperCase() + words.slice(1);
-  return unit ? `${text} (${unit})` : text;
+  return unit ? (text ? `${text} (${unit})` : unit) : text;
 }
 
 /** The per-window metric a column such as "auc_absolute_0_100um" belongs to, if any. */
 const windowBase = (column: string) => Object.keys(METRICS).find((k) => METRICS[k]!.perWindow && column.startsWith(`${k}_`));
+
+/** A per-window or per-depth measure's label with its window: "Normalised AUC, 0–100 µm", "Signal left at 240 µm". */
+export const windowedLabel = (info: Pick<MetricInfo, "label" | "windowJoin">, window: string): string => `${info.label}${info.windowJoin ?? ", "}${windowTitle(window)}`;
 
 /** A column in words: the analysis's own meaning first, then the shared one, then a per-window metric with its window ("Normalised AUC, full depth"), else humanised. */
 export function metricInfo(column: string, analysis?: AnalysisId | null): MetricInfo {
   const known = (analysis && METRICS[`${analysis}:${column}`]) || METRICS[column];
   if (known) return known;
   const base = windowBase(column);
-  if (base) return { ...METRICS[base]!, label: `${METRICS[base]!.label}, ${windowTitle(column.slice(base.length + 1))}` };
+  if (base) return { ...METRICS[base]!, label: windowedLabel(METRICS[base]!, column.slice(base.length + 1)) };
   const shell = shellNumber(column);
   return shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" };
 }
@@ -387,6 +435,13 @@ export function columnMetric(column: string, analysis?: AnalysisId | null): { in
  */
 export const validityFilters = (metrics: readonly string[], columns: readonly string[]): string[] =>
   [...new Set(metrics.flatMap((m) => columnMetric(m).info.validWhen ?? []))].filter((c) => columns.includes(c)).map((c) => `${c}=1`);
+
+/** `validityFilters` for each measure alone ("lambda_um:lambda_fit_ok=1"): the other measures keep every row. */
+export const measureValidityFilters = (metrics: readonly string[], columns: readonly string[]): string[] =>
+  [...new Set(metrics)].flatMap((m) => {
+    const valid = columnMetric(m).info.validWhen;
+    return valid && columns.includes(valid) ? [`${m}:${valid}=1`] : [];
+  });
 
 /** A label with its unit in brackets, once: "Network length (µm)", but "Normalised AUC, 0–200 µm" as it is. */
 export const labelWithUnit = (label: string, unit: string | null | undefined): string => (unit && !label.includes(unit) ? `${label} (${unit})` : label);

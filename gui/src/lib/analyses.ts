@@ -130,7 +130,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     summary: {
       groupColumn: "group",
       labelColumn: "stack",
-      metrics: ["auc_normalized", "auc_absolute", "lambda_um"],
+      metrics: ["auc_normalized", "auc_absolute", "lambda_um", "retention"],
     },
     readout: ["lambda_um", "auc_normalized"],
     extras: true,
@@ -141,7 +141,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     summary: {
       groupColumn: "group",
       labelColumn: "stack",
-      metrics: ["viability_area", "live_cov_frac", "live_density_permm2"],
+      metrics: ["viability_area", "live_cov_frac", "dead_cov_frac", "live_density_permm2"],
     },
     readout: ["viability_area", "live_cov_frac", "live_density_permm2"],
     overlay: () => "Live and dead cells (maximum projection)",
