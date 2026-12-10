@@ -15,6 +15,7 @@
 
 .skeleton {
   display: block;
+  max-width: 100%;
   border-radius: var(--radius-sm);
   background: linear-gradient(90deg, var(--paper) 0%, var(--raise) 50%, var(--paper) 100%);
   background-size: 200% 100%;

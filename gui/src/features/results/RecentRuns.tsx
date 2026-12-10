@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import type { Job } from "@/api/types";
-import { fmtWhen, resultsHref, runStart, sortJobs, statusLabel } from "@/features/jobs/jobModel";
+import { fmtWhen, resultsHref, runStart, sortJobs, jobStatusLabel } from "@/features/jobs/jobModel";
 import { topRuns, useRunLabel } from "@/features/jobs/runLabel";
 import s from "./RecentRuns.module.css";
 
@@ -19,7 +19,7 @@ export function RecentRuns({ jobs }: { jobs: readonly Job[] }) {
       <ul className={s.runs} aria-label="Runs">
         {runs.map((job) => {
           const { title, detail } = label(job);
-          const state = job.status === "succeeded" ? null : statusLabel(job.status);
+          const state = job.status === "succeeded" ? null : jobStatusLabel(job);
           return (
             <li key={job.id}>
               <button type="button" className={s.run} onClick={() => navigate(resultsHref(job.id))}>

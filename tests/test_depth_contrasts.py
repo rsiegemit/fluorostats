@@ -222,3 +222,22 @@ def test_metric_contrasts_of_three_groups_test_every_pair_with_bh_across_the_gri
 def test_across_pairs_names_the_family():
     assert depth_contrasts.across_pairs("metrics", 2) == "metrics"
     assert depth_contrasts.across_pairs("metrics", 3) == "metric x group-pair tests"
+
+
+def test_lambda_summary_says_which_side_a_rejected_lambda_fell(capsys):
+    # M1: λ beyond the stack is right-censored, not missing; shorter than a step is
+    # not resolved. The log says which, and warns that a λ ranking is then unreliable.
+    from dataclasses import replace
+
+    rows = [
+        _row("a", 0, 1.0, float("nan"), fit_ok=False),
+        _row("b", 0, 1.0, float("nan"), fit_ok=False),
+    ]
+    rows += [_row("c", 0, 1.0, float("nan"), role="aux", fit_ok=False)]
+    for r, side, bound in zip(rows, ("above", "below", "above"), (92.0, 2.0, 90.0)):
+        r["result"]["fit"] = replace(r["result"]["fit"], censored=side, bound_um=bound)
+    depth_contrasts.print_lambda_summary(rows, False, [])
+    text = capsys.readouterr().out
+    assert "[λ > 92 µm, the stack's depth: right-censored]" in text
+    assert "[λ < 2 µm, the z-step: not resolved]" in text
+    assert "WARNING λ is longer than the stack in some stacks of a:" in text  # not aux c

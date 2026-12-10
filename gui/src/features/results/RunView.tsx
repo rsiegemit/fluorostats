@@ -4,7 +4,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { useSearchParams } from "react-router-dom";
 import { ApiError } from "@/api/client";
-import { useRun } from "@/api/hooks";
+import { useJobs, useRun } from "@/api/hooks";
 import type { AnalysisId, CommandId, Job, Run } from "@/api/types";
 import { Button, EmptyState, IconButton, Notice, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
@@ -26,12 +26,13 @@ import { FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
-import { parentRunOf } from "./board/runFacts";
+import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
+import { SweepView } from "./sweep/SweepView";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
 import s from "./RunView.module.css";
 
-type Tab = "summary" | "tables" | "figures" | "record";
-const TABS: Tab[] = ["summary", "tables", "figures", "record"];
+type Tab = "summary" | "tables" | "figures" | "record" | "sweep";
+const TABS: Tab[] = ["summary", "tables", "figures", "record", "sweep"];
 
 interface LayoutProps {
   /** The other runs, folded at the top of the index. */
@@ -206,7 +207,11 @@ interface LayoutArgs extends FinishedProps {
 
 function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMenu }: LayoutArgs) {
   const own = useState(false);
-  const [tab, setTab] = useResultTab();
+  const [asked, setTab] = useResultTab();
+  // a run repeated at other values of a setting, or one of its repeats: its Sweep tab
+  const jobs = useJobs().data ?? [];
+  const swept = jobs.some((j) => (j.output_dir === path && !!j.sweep) || j.sweep?.parent === path);
+  const tab = asked === "sweep" && !swept ? "summary" : asked;
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
   const footer = (
@@ -232,6 +237,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
           { value: "tables", label: <TabLabel text="Tables" count={tables.length} /> },
           { value: "figures", label: <TabLabel text="Figures" count={figures.length} /> },
           { value: "record", label: "Record" },
+          ...(swept ? [{ value: "sweep" as const, label: "Sweep" }] : []),
         ]}
       />
       <div className={s.tabBody} {...tabPanelProps("Result views", tab)}>
@@ -243,6 +249,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
             {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} />}
             {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
             {tab === "record" && <RecordTab run={run} />}
+            {tab === "sweep" && <SweepView path={path} order={conditionOrder(run.config)} control={controlOf(run.config)} jobs={jobs} />}
           </>
         )}
       </div>

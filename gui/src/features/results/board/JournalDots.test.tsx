@@ -49,3 +49,19 @@ describe("the journal dot chart by keyboard and screen reader", () => {
     expect([...container.querySelectorAll("tspan")].map((t) => t.textContent)).toEqual(expect.arrayContaining(["3 samples", "+1 extra"]));
   });
 });
+
+describe("the journal dot chart with many conditions", () => {
+  // fifteen conditions of two samples, their means close together: as on a crowded board
+  const many = Array.from({ length: 15 }, (_, i) => group(`Group ${i + 1}`, i, [3000 + i * 7, 3100 + i * 7]));
+
+  it("writes each mean's value or keeps it in its bar's tooltip, and says the counts once, in words", () => {
+    const { container } = render(<JournalDots metric={metric} groups={many} control={null} height={300} width={400} />);
+    const values = [...container.querySelectorAll("text")].filter((t) => /(^|\s)meanValue(\s|$)/.test(t.getAttribute("class") ?? ""));
+    const tipped = [...container.querySelectorAll("line title")].filter((t) => t.textContent?.startsWith("Mean "));
+    expect(values.length).toBeGreaterThan(0);
+    expect(values.length + tipped.length).toBe(many.length);
+    const words = container.textContent ?? "";
+    expect(words).toContain("2 samples in each condition");
+    expect(words).not.toMatch(/n = /);
+  });
+});

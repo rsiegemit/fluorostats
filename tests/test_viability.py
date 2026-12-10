@@ -405,3 +405,25 @@ def test_live_only_calls_return_the_same_keys_with_nan_dead_values():
     assert prof.keys() == viability_depth_profile(live, dead).keys()
     assert prof["dead_by_z"].shape == prof["viability_by_z"].shape == (8,)
     assert np.isnan(prof["dead_by_z"]).all() and np.isnan(prof["viability_by_z"]).all()
+
+
+@pytest.mark.parametrize(
+    "names, live, dead, missing",
+    [
+        (["Alexa Fluor 488", "PI"], None, None, None),
+        (["DAPI", "Alexa Fluor 647"], None, None, "live or dead"),
+        (["Calcein-AM", "Alexa Fluor 647"], None, None, "dead"),
+        (["DAPI", "PI"], None, None, "live"),
+        (["DAPI", "Alexa Fluor 647"], 0, 1, None),  # given indices are the user's word
+        ([], None, None, "live or dead"),
+    ],
+)
+def test_channel_note_says_which_stain_no_name_shows(names, live, dead, missing):
+    # H2: a DAPI / far-red stack among Live/Dead stacks gets its channels by position;
+    # the note says so, and names the channels, so the run can flag it.
+    note = viability.channel_note(names, live, dead)
+    if missing is None:
+        assert note == ""
+    else:
+        assert note.startswith(f"no channel name shows a {missing} dye")
+        assert (", ".join(names) or "none") in note

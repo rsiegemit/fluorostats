@@ -148,6 +148,7 @@ function StripGroupMarks({
       })}
       <SeriesMark series={g.series} className={s.swatch} cx={cx - textHalf(name) - 5} cy={H - M.bottom + 17} r={4} style={{ fill: color }} />
       <text className={s.category} x={cx + 5} y={H - M.bottom + 17} dy="0.32em" textAnchor="middle">
+        {name !== g.name && <title>{g.name}</title>}
         {name}
       </text>
       <text className={s.n} x={cx} y={H - M.bottom + 33} dy="0.32em" textAnchor="middle">

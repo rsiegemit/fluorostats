@@ -226,10 +226,13 @@
   --slide-in: 40px; /* how far a sheet travels as it slides in */
   --sticky-foot-h: calc(var(--control-lg) + 2 * var(--space-3) + 1px); /* a dock's sticky action footer: scroll-padding under it */
   --narrow-stage-min: 280px; /* the least height the stage keeps when the docks stack under it */
+  --phone-stage-min: 440px; /* the same at 300 % and 400 % zoom, where the stage's tools wrap over the image */
   /* Breakpoints. A media query cannot read a variable, so these are written in the
      queries themselves; styles/literals.test.ts allows no other widths:
        1279px  laptop: the Results board and Experiment rows go to one column
-       999px   narrow, also a 1280 px window at 200 % zoom: docks stack under the stage and scroll */
+       999px   narrow, also a 1280 px window at 200 % zoom: docks stack under the stage and scroll
+       480px   phone-wide, a 1280 px window at 300 % and 400 % zoom (427 and 320 CSS px): the top bar's
+               workspaces and tools fold into its menu, toolbars and strips scroll or wrap */
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
   --focus-outline: 2px solid transparent; /* invisible normally; forced colours paint it, where shadows vanish */
 

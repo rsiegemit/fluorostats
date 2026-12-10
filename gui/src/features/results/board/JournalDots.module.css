@@ -226,3 +226,11 @@
 .count {
   pointer-events: none;
 }
+
+/* Phone-wide (300 % and 400 % zoom): a chart wider than the window scrolls sideways on its own,
+   as an image may (WCAG 1.4.10), and the board around it does not */
+@media (max-width: 480px) {
+  .wrap {
+    overflow-x: auto;
+  }
+}
