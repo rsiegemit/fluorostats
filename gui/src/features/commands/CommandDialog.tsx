@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needs
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { censoredNote, defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { censoredNote, commandHeading, defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
@@ -115,6 +115,9 @@ function useJoinColumns(cmd: Command, table: Table | null, values: SettingValues
 /** A setting that is a second input (a file, table or folder), chosen in the library's browser. */
 const isPath = (p: Param) => p.kind === "file" || p.kind === "table" || p.kind === "folder";
 
+/** The dialog's title and subtitle: what the command does, on what. */
+const headingOf = ({ title, summary }: { title: string; summary: string }, on: string) => ({ title, subtitle: `${summary} On ${on}.` });
+
 /** The form's values as sent, without the groups its filters leave with no value, and what the dialog says about them. */
 function leftOutGroups(cmd: Command, table: Table | null, values: SettingValues, groups: number) {
   const empty = table && (cmd.id === "stats" || cmd.id === "power") ? emptyGroups(table, { ...values, group: groupColumnOf(cmd, values, table.columns) }) : [];
@@ -156,7 +159,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
     });
   const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} />;
   return (
-    <Dialog wide title={cmd.title} subtitle={`${cmd.summary} On ${inputName ?? tableName(input)}.`} onClose={onClose} footer={footer}>
+    <Dialog wide {...headingOf(commandHeading(cmd, values), inputName ?? tableName(input))} onClose={onClose} footer={footer}>
       {variant && <VariantPicker variants={cmd.variants} value={variant.id} onChange={chooseVariant} />}
       {shownParams(params, values)
         .filter((p) => isPath(p) && !p.fixed)

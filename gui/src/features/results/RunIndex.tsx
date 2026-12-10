@@ -2,19 +2,20 @@ import { StopRun } from "@/features/jobs/StopRun";
 import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download, TriangleAlert } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ICON_SM } from "@/components/icon";
 import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { host } from "@/lib/host";
 import { SaveLink } from "@/lib/host/SaveLink";
-import { keys, useAnalyses, useTable } from "@/api/hooks";
+import { keys, useAnalyses, useJobs, useTable } from "@/api/hooks";
 import { isAnalysisId, summarySpec } from "@/lib/analyses";
 import { channelTableWarning } from "@/lib/channels";
 import { fileNamed } from "./summaryModel";
 import { firstSliceWarnings } from "./depthModel";
 import type { Job, Run } from "@/api/types";
 import { Button, Tooltip, usePopoverDismissal } from "@/components";
-import { durationText, fmtWhen, isActive, jobStatusLabel, runStart, upsertJob } from "@/features/jobs/jobModel";
+import { durationText, fmtWhen, isActive, jobStatusLabel, resultsHref, runStart, upsertJob } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
 import { useKindLabel } from "@/lib/kindLabel";
 import { isAnalysisKind, runGist } from "@/lib/runName";
@@ -77,6 +78,18 @@ function useStackProfiles(run: Run | null, tool: string | null) {
   return useTable(file?.path ?? null).data ?? null;
 }
 
+/** A side run (a trend, a plan) leads back to the run whose table it ran on. */
+function ParentLink({ job }: { job: Job | null }) {
+  const kindLabel = useKindLabel();
+  const parent = useJobs().data?.find((j) => !!job?.parent && j.id === job.parent) ?? null;
+  if (!parent) return null;
+  return (
+    <p className={s.status}>
+      From <Link to={resultsHref(parent.id)}>{runLabel(parent, kindLabel(parent.kind)).title}</Link>
+    </p>
+  );
+}
+
 /** The run block: its title and one line of facts (what ran, on what, when, how long); Stop while it runs. */
 export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
   const now = useNow();
@@ -114,6 +127,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
       <h1 ref={heading} className={s.title}>
         {title}
       </h1>
+      <ParentLink job={job} />
       <p className={s.status}>
         {facts.map((f) => (
           <span key={f} className={s.fact}>

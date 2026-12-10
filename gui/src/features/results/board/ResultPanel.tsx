@@ -35,8 +35,8 @@ export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
   const analysis = useAnalyses().data?.find((a) => a.id === board.tool);
   return (path: string) => {
     if (analysis) {
-      const { values, blank, name } = runSettingsFor(analysis, board.run, path);
-      applyRun({ name, analysis: analysis.id, stack: path }, { ...defaultValues(analysis.params), ...values }, blank === undefined ? null : { folder: dirname(path), path: blank });
+      const { values, blank, blanks, name } = runSettingsFor(analysis, board.run, path);
+      applyRun({ name, analysis: analysis.id, stack: path, ...(blanks && { blanks }) }, { ...defaultValues(analysis.params), ...values }, blank === undefined ? null : { folder: dirname(path), path: blank });
     }
     openStack(path);
     navigate("/");
@@ -55,8 +55,14 @@ export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricS
       ) : (
         title
       )}
-      {/* the unit once per head: a window's name that ends in "µm" ("Normalised AUC, 0–100 µm") already shows it (r7) */}
-      {metric.unit && metric.format === "number" && !metric.label.includes(`(${metric.unit})`) && !metric.label.endsWith(` ${metric.unit}`) && <span className={s.unit}>{metric.unit}</span>}
+      {/* the unit once per head: a window's name that ends in "µm" ("Normalised AUC, 0–100 µm") already shows it (r7);
+          read as "Penetration constant λ, in µm", the unit never run into the name */}
+      {metric.unit && metric.format === "number" && !metric.label.includes(`(${metric.unit})`) && !metric.label.endsWith(` ${metric.unit}`) && (
+        <>
+          <span className="visually-hidden">{", in "}</span>
+          <span className={s.unit}>{metric.unit}</span>
+        </>
+      )}
       {metric.format === "percent" && <span className={s.unit}>%</span>}
       {metric.format === "fold" && <span className={s.unit}>×</span>}
     </h2>

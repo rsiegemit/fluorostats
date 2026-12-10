@@ -56,11 +56,12 @@ export function TrendSection({ title, tests, means, tool = null, conditions }: {
           return (
             <>
               {headline && <p className={st.verdict}>{headline}</p>}
-              {found.map((tr) => (
-                <p key={tr.metric} className={st.verdict}>
-                  {trendVerdict(tr, metricInfo(tr.metric, tool).label)}
-                </p>
-              ))}
+              {/* one answer at verdict size; each measure's own line beneath it, at body size */}
+              <ul className={st.verdicts} aria-label="Each measure">
+                {found.map((tr) => (
+                  <li key={tr.metric}>{trendVerdict(tr, metricInfo(tr.metric, tool).label)}</li>
+                ))}
+              </ul>
               <p className={st.lede}>
                 Whether each measure rises or falls with the groups' order: Spearman's ρ between each value and its group's place in the order, and the Jonckheere–Terpstra test of an
                 ordered trend. Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).

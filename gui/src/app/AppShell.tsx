@@ -9,7 +9,8 @@ import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { openPalette } from "@/features/jobs/usePaletteShortcuts";
 import { ActionMenu, Announcer, BrandMark, Tooltip } from "@/components";
 import { ariaKeys, SHORTCUTS } from "@/lib/shortcuts";
-import { Menu as MenuIcon, Search } from "lucide-react";
+import { Menu as MenuIcon, Search, Settings } from "lucide-react";
+import { host } from "@/lib/host";
 import { ICON_LG } from "@/components/icon";
 import { basename, dirname } from "@/lib/format";
 import { datasetName, fmtDate } from "@/lib/runName";
@@ -19,7 +20,7 @@ import { SavedNotice } from "@/lib/host/SavedNotice";
 import { MissingNotice } from "@/lib/host/MissingNotice";
 import { useHostShell } from "@/lib/host/useHostShell";
 import { pressShortcut } from "@/lib/host/appMenu";
-import { SettingsHost } from "./SettingsSheet";
+import { openSettings, SettingsHost } from "./SettingsSheet";
 import { HelpHost } from "./HelpSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { useApp } from "./store";
@@ -102,6 +103,7 @@ function NarrowMenu() {
           ...WORKSPACES.map((w) => ({ key: w.to, label: w.label, checked: here(w), onSelect: () => navigate(w.to) })),
           { key: "search", label: "Search…", shortcut: "palette", group: true, onSelect: openPalette },
           { key: "shortcuts", label: "Keyboard shortcuts", shortcut: "shortcuts", onSelect: () => pressShortcut("shortcuts") },
+          { key: "settings", label: "Settings…", shortcut: "settings", onSelect: openSettings },
         ]}
       />
     </span>
@@ -153,6 +155,14 @@ export function AppShell() {
             </button>
           </Tooltip>
           <ShortcutsButton className={s.wide} />
+          {/* the desktop app keeps Settings… in its app menu; a browser tab has no menu bar, so it sits here */}
+          {!host.desktop && (
+            <Tooltip content={SHORTCUTS.settings.label} shortcut="settings" className={s.wide}>
+              <button type="button" className={s.search} aria-label="Settings" aria-keyshortcuts={ariaKeys("settings")} onClick={openSettings}>
+                <Settings {...ICON_LG} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          )}
           <NarrowMenu />
         </div>
       </header>

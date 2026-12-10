@@ -160,6 +160,9 @@
 
 .loading {
   display: grid;
+  /* one column no wider than the pane: a placeholder's own width (the title's 320 px) never
+     widens it past a narrow window, so the pane never scrolls sideways while the run loads */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   padding: var(--space-6);
 }
