@@ -69,9 +69,23 @@ export function planCorrections(family: TestFamily, nMeasures: number): PlanCorr
   return [...(family.n > 1 ? [run] : []), single, ...(nMeasures > 1 ? [measures] : [])];
 }
 
-/** The verdict: how many samples per condition give the chosen chance of a clear result. */
+/** A pilot of at most this many samples per condition is small: power planned from it tends to come out too high. */
+export const SMALL_PILOT_N = 5;
+
+/** The honest line under a plan from a small pilot (`SMALL_PILOT_N`), given each condition's pilot samples; null for a larger pilot. */
+export function pilotCaveat(pilots: readonly number[]): string | null {
+  if (pilots.length === 0 || Math.min(...pilots) > SMALL_PILOT_N) return null;
+  const [lo, hi] = [Math.min(...pilots), Math.max(...pilots)];
+  return `Planned from a small pilot (n = ${lo === hi ? lo : `${lo}–${hi}`} per condition): treat this as a rough guide, since a pilot this small tends to overstate power.`;
+}
+
+/** Whether `n` is the smallest size the curve tried: the target may then be reached with fewer still. */
+const atSmallest = (points: readonly CurvePoint[], n: number) => points.length > 0 && n <= Math.min(...points.map((p) => p.n));
+
+/** The verdict: how many samples per condition give the chosen chance of a clear result ("or fewer" when the smallest size tried already does). */
 export function planVerdict(points: readonly CurvePoint[], target: number): string {
   const n = neededN(points, target);
+  if (n !== null && atSmallest(points, n)) return `${count(n)} or fewer samples per condition would give ${chance(target)} of a clear result (already at the smallest size tried), if the difference is as large as the one measured.`;
   if (n !== null) return `${count(n)} samples per condition would give ${chance(target)} of a clear result, if the difference is as large as the one measured.`;
   const last = points[points.length - 1];
   if (!last) return "The simulation gave no estimate.";
@@ -87,7 +101,7 @@ export function planFailure(reason: string, metric: Pick<MetricSpec, "column" | 
 /** The facts: n for the chosen chance, n for 95 %, and the chance with the samples there are now. */
 export function planFacts(points: readonly CurvePoint[], target: number, nA: number, nB: number, alpha = PLAN_ALPHA): Fact[] {
   const at = (n: number | null, chance: number): Fact => ({
-    value: n === null ? `over ${points[points.length - 1]?.n ?? "—"}` : String(n),
+    value: n === null ? `over ${points[points.length - 1]?.n ?? "—"}` : atSmallest(points, n) ? `${n} or fewer` : String(n),
     label: `samples per condition for ${pct(chance)}`,
   });
   const facts = [at(neededN(points, target), target)];

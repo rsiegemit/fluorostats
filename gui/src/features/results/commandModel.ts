@@ -4,6 +4,7 @@
 
 import type { RunFile, Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
+import { metricInfo } from "@/lib/metrics";
 import { parseContrasts, type Contrast } from "./summaryModel";
 
 const col = (t: Table, name: string) => t.columns.indexOf(name);
@@ -44,25 +45,54 @@ export interface SamplesNeeded {
   metric: string;
   pair: string;
   pilot: string;
+  /** Each group's pilot samples, second group first as in `pilot`. */
+  pilots: number[];
   /** The smallest planned n per group reaching the target, or null when none does. */
   needed: number | null;
   target: number | null;
   maxN: number | null;
+  /** The smallest planned n tried (null when unknown): reaching the target there may need fewer still. */
+  minN: number | null;
   powerAtMax: number | null;
 }
 
-/** power_summary.csv: per comparison and metric, the samples per group the target power needs. */
-export function samplesNeeded(t: Table): SamplesNeeded[] {
+/** The smallest of the planned sizes a power run tried (its `ns`, "4,6,8"), or null. */
+export function smallestTried(ns: unknown): number | null {
+  const sizes = typeof ns === "string" ? ns.split(",").map(Number).filter((n) => Number.isFinite(n) && n > 0) : [];
+  return sizes.length ? Math.min(...sizes) : null;
+}
+
+/** power_summary.csv: per comparison and metric, the samples per group the target power needs; `minTried` the smallest size simulated. */
+export function samplesNeeded(t: Table, minTried: number | null = null): SamplesNeeded[] {
   const at = (r: Scalar[], name: string) => (col(t, name) < 0 ? null : r[col(t, name)]);
   return t.rows.map((r) => ({
     metric: text(at(r, "metric")),
     pair: `${text(at(r, "group_b"))} vs ${text(at(r, "group_a"))}`,
     pilot: `${text(at(r, "n_pilot_b"))} vs ${text(at(r, "n_pilot_a"))}`,
+    pilots: [asFinite(at(r, "n_pilot_b") ?? undefined), asFinite(at(r, "n_pilot_a") ?? undefined)].filter((n): n is number => n !== null),
     needed: asFinite(at(r, "n_required") ?? undefined),
     target: asFinite(at(r, "target_power") ?? undefined),
     maxN: asFinite(at(r, "max_n") ?? undefined),
+    minN: minTried,
     powerAtMax: asFinite(at(r, "power_at_max_n") ?? undefined),
   }));
+}
+
+const reachedAtSmallest = (r: SamplesNeeded) => r.needed !== null && r.minN !== null && r.needed <= r.minN;
+
+/** The samples a comparison needs, in words: "6 per group", "4 or fewer per group" when the smallest size tried already reaches the target. */
+export const neededText = (r: SamplesNeeded): string => (r.needed === null ? `more than ${r.maxN ?? "—"}` : `${r.needed}${reachedAtSmallest(r) ? " or fewer" : ""} per group`);
+
+const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)} %`);
+
+/** A plan's answer first, in words: the samples per group every comparison reaches the target with, or what none reaches it. */
+export function powerVerdict(rows: readonly SamplesNeeded[], target: number | null): string {
+  if (rows.length === 0) return "";
+  const short = rows.find((r) => r.needed === null);
+  if (short) return `No size tried, up to ${short.maxN ?? "—"} per group, reaches ${pct(target)} power for ${metricInfo(short.metric).label} (${pct(short.powerAtMax)} there).`;
+  const worst = rows.reduce((a, b) => ((b.needed ?? 0) > (a.needed ?? 0) ? b : a));
+  const fewer = reachedAtSmallest(worst);
+  return `${worst.needed}${fewer ? " or fewer" : ""} samples per group detect every difference in the pilot with ${pct(target)} power${fewer ? " (already at the smallest size tried)" : ""}.`;
 }
 
 export interface FigureGroup {

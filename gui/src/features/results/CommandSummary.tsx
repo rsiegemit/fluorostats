@@ -11,7 +11,8 @@ import { TrendSection, useSourceConditions } from "./TrendSection";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
 import { FoldChart, MeanForests, NeededChart, StatisticChart } from "./StatsCharts";
-import { figureGroups, formatName, powerSeries, samplesNeeded, stratifiedContrasts } from "./commandModel";
+import { figureGroups, formatName, neededText, powerSeries, powerVerdict, samplesNeeded, smallestTried, stratifiedContrasts, type SamplesNeeded } from "./commandModel";
+import { pilotCaveat } from "./board/plan";
 import { PowerChart, seriesName } from "./PowerChart";
 import { columnSpec, fileNamed, parseContrasts } from "./summaryModel";
 import { tableTool } from "@/lib/analyses";
@@ -95,8 +96,7 @@ function StatsSummary({ run }: { run: Run }) {
   );
 }
 
-function SamplesNeededTable({ table }: { table: Table }) {
-  const rows = samplesNeeded(table);
+function SamplesNeededTable({ rows }: { rows: SamplesNeeded[] }) {
   return (
     <div className={ct.scroll}>
       <table className={ct.table}>
@@ -118,7 +118,7 @@ function SamplesNeededTable({ table }: { table: Table }) {
               <th scope="row">{seriesName({ metric: r.metric, pair: r.pair, points: [] }, false)}</th>
               <td>{r.pair}</td>
               <td className={ct.r}>{r.pilot}</td>
-              <td className={ct.r}>{r.needed !== null ? r.needed : `more than ${r.maxN ?? "—"} (power ${r.powerAtMax === null ? "—" : Math.round(r.powerAtMax * 100)} % there)`}</td>
+              <td className={ct.r}>{r.needed !== null ? neededText(r).replace(/ per group$/, "") : `more than ${r.maxN ?? "—"} (power ${r.powerAtMax === null ? "—" : Math.round(r.powerAtMax * 100)} % there)`}</td>
             </tr>
           ))}
         </tbody>
@@ -142,12 +142,18 @@ function PowerSummary({ run }: { run: Run }) {
         </p>
         {summary && (
           <WithTable file={summary}>
-            {(t) => (
-              <>
-                <NeededChart rows={samplesNeeded(t)} target={target} />
-                <SamplesNeededTable table={t} />
-              </>
-            )}
+            {(t) => {
+              const rows = samplesNeeded(t, smallestTried(run.config?.ns));
+              const caveat = pilotCaveat(rows.flatMap((r) => r.pilots));
+              return (
+                <>
+                  <p className={st.verdict}>{powerVerdict(rows, target)}</p>
+                  {caveat && <p className={st.lede}>{caveat}</p>}
+                  <NeededChart rows={rows} target={target} />
+                  <SamplesNeededTable rows={rows} />
+                </>
+              );
+            }}
           </WithTable>
         )}
       </section>

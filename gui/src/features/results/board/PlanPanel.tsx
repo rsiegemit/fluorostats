@@ -6,7 +6,7 @@ import { defaultPair, type Pair } from "./compare";
 import { Facts } from "./ComparePanel";
 import { PairPicker } from "./PairPicker";
 import { PlanCurve } from "./PlanCurve";
-import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, planCorrections, planFacts, planFailure, planVerdict, type PlanCorrection } from "./plan";
+import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, pilotCaveat, planCorrections, planFacts, planFailure, planVerdict, type PlanCorrection } from "./plan";
 import { WidePanel, type PanelContext } from "./ResultPanel";
 import { testedColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
 import { samplesText } from "./words";
@@ -68,6 +68,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
       {a && b && (
         <p className={s.note}>
           The estimate resamples {samplesText(a.n)} of {a.name} and {b.n} of {b.name}, so it is only as good as they are typical: a real difference smaller than the one measured needs more.
+          {pilotCaveat([a.n, b.n]) && ` ${pilotCaveat([a.n, b.n])}`}
         </p>
       )}
     </WidePanel>
