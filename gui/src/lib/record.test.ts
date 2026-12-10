@@ -213,6 +213,9 @@ describe("settings as the analysis form labels them", () => {
     expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Tracer channel", value: "FITC-dextran" });
     const bare = { ...domains, resolved: { ...domains.resolved, channel_names: undefined } };
     expect(byKey(readRecord(bare, catalog)).get("channel")?.value).toBe("Channel 2"); // index 1, counted from 1 as the form counts
+    // the quant commands record the --channel option as typed: "0" is the first channel, not a "0"
+    const typed = { ...bare, resolved: { ...bare.resolved, channel: "0" } };
+    expect(byKey(readRecord(typed, catalog)).get("channel")?.value).toBe("Channel 1");
   });
 
   it("reads inverted switches the way the form shows them", () => {
@@ -249,6 +252,26 @@ describe("methodsParagraph", () => {
     expect(text).toContain("One additional field was analysed");
     expect(text).toContain("Mann–Whitney U");
     expect(text).toContain("Library source revision 42ebbe5.");
+  });
+
+  it("says what a run did with blanks: files left out of the samples, stacks deeper than their blank", () => {
+    expect(readRecord(depth)!.shortBlanks).toEqual([]);
+    expect(methodsParagraph(depth)).not.toContain("did not reach");
+    const short = [{ group: "GelMA", stack: "GelMA 1", blank_depth_um: 475.2, stack_depth_um: 499.2 }, { group: "x" }];
+    const held = { ...depth, blank_shorter_than_stacks: short };
+    expect(readRecord(held)!.shortBlanks).toEqual([{ group: "GelMA", stack: "GelMA 1", blankDepth: 475.2, stackDepth: 499.2 }]);
+    expect(readRecord(held)!.settings.some((s) => s.key === "blank_shorter_than_stacks")).toBe(false);
+    expect(methodsParagraph(held)).toContain(
+      "For one stack (GelMA 1), the blank did not reach the stack's full depth (blank to 475.2 µm, stacks to 499.2 µm); below the blank's last slice, that slice's level was subtracted.",
+    );
+    const two = [short[0]!, { group: "ALMA", stack: "ALMA 2", blank_depth_um: 480, stack_depth_um: 504 }];
+    expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: two })).toContain("For 2 stacks, the blank did not reach the stack's full depth (blank to 475.2 µm, stacks to 504 µm)");
+    const left = { ...quant3d, blanks_left_out: ["/d/B/blank.tif", 3] };
+    expect(readRecord(left)!.blanksLeftOut).toEqual(["/d/B/blank.tif"]);
+    expect(readRecord(left)!.settings.some((s) => s.key === "blanks_left_out")).toBe(false);
+    expect(methodsParagraph(left)).toContain("One file named as a blank (no-dye control) was left out of the samples.");
+    expect(methodsParagraph({ ...quant3d, blanks_left_out: ["/a", "/b"] })).toContain("Two files named as a blank (no-dye control) were left out of the samples.");
+    expect(methodsParagraph(quant3d)).not.toContain("named as a blank");
   });
 
   it("tests every pair when there are more than two conditions, and none with one", () => {
@@ -298,7 +321,8 @@ describe("methodsParagraph", () => {
       resolved: { live_channel: 0, dead_channel: 1, seg: { method: "otsu", min_size: 32 }, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] },
       _environment: env,
     };
-    expect(methodsParagraph(viability)).toMatch(/live channel 0, dead channel 1.*otsu thresholding, removing objects below 32 pixels.*\(counting method: all\)/);
+    // channels as the interface numbers them (from 1), or by name when the run recorded them
+    expect(methodsParagraph(viability)).toMatch(/live channel 1, dead channel 2.*otsu thresholding, removing objects below 32 pixels.*\(counting method: all\)/);
     const catalog = [
       {
         id: "viability",
@@ -312,6 +336,10 @@ describe("methodsParagraph", () => {
     const tuned = { ...viability, resolved: { ...viability.resolved, seg: { method: "otsu", threshold_scale: 0.8, opening: "disk" }, count_method: "cc" } };
     expect(methodsParagraph(tuned, catalog)).toContain("otsu thresholding scaled by 0.8, cleaned by morphological opening (per slice), giving");
     expect(methodsParagraph(tuned, catalog)).toContain("(counting method: separate objects)");
+    const named = { ...viability, resolved: { ...viability.resolved, channel_names: ["Alexa Fluor 488", "PI"] } };
+    expect(methodsParagraph(named)).toContain("(live channel Alexa Fluor 488, dead channel PI)");
+    const automatic = { ...viability, resolved: { ...viability.resolved, live_channel: null, dead_channel: null } };
+    expect(methodsParagraph(automatic)).toContain("(live and dead channels identified by their dye names)");
     const q = methodsParagraph(quant3d);
     expect(q).toContain("on 2 z-stacks, grouped into conditions by their parent folder");
     expect(q).toContain("Gaussian σ = 1 px in-plane");
@@ -333,6 +361,19 @@ describe("methodsParagraph", () => {
     expect(methodsParagraph(depth, catalog)).toContain("Mann–Whitney U tests on normalised AUC of each window and penetration constant λ (Benjamini–Hochberg");
     // Without the catalog the tests are still stated, without the list.
     expect(methodsParagraph(depth)).toContain("Mann–Whitney U tests (Benjamini–Hochberg");
+  });
+
+  it("names only the measures the run's comparisons record a test of", () => {
+    const catalog = [{ id: "depth", title: "Dye penetration with depth", params: [], tested_metrics: ["auc_normalized", "lambda_um"] }] as unknown as Analysis[];
+    const mw = "Mann-Whitney U, two-sided";
+    // λ could not be tested (no accepted fit in one condition): contrasts.csv has AUC rows only
+    const auc = Array.from({ length: 4 }, () => ({ metric: "auc_normalized", test: mw, correction: "Benjamini-Hochberg FDR across 4 windows", p: 0.33 }));
+    const text = methodsParagraph(depth, catalog, testedOf(auc));
+    expect(text).toContain("Mann–Whitney U tests on normalised AUC of each window (Benjamini–Hochberg false-discovery-rate correction across the 4 tests)");
+    expect(text).not.toContain("penetration constant λ (");
+    // a λ row without a p value was not a test either
+    const untested = methodsParagraph(depth, catalog, testedOf([...auc, { metric: "lambda_um", test: mw, correction: "", p: null }]));
+    expect(untested).toContain("on normalised AUC of each window (");
   });
 
   it("says when no blank was subtracted", () => {

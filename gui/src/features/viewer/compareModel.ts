@@ -22,6 +22,17 @@ export function compareGrid(n: number, room?: { width: number; height: number } 
   return { columns, rows: Math.ceil(n / columns) };
 }
 
+/**
+ * How wide the grid of panes is drawn in `room`: each pane as wide as its image at the
+ * pane's height (under its `labelH` name row), with the 1 px hairlines between them, so
+ * no black bars stand beside the images; never wider than the room. Null before it is measured.
+ */
+export function compareWidth(room: { width: number; height: number } | null | undefined, grid: { columns: number; rows: number }, aspect: number, labelH: number): number | null {
+  if (!room) return null;
+  const image = Math.max(0, room.height / grid.rows - labelH) * aspect;
+  return Math.min(room.width, grid.columns * image + (grid.columns - 1));
+}
+
 /** The compared stacks in the rail's order (folder, then name, naturally), whichever was opened first. */
 export const railOrder = (paths: readonly string[]): string[] =>
   [...paths].sort((a, b) => naturalCompare(dirname(a), dirname(b)) || naturalCompare(fileStem(basename(a)), fileStem(basename(b))));

@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from . import stats
-from .pubfig import PALETTE, save_figure
+from .pubfig import PALETTE, save_figure, tight_layout
 
 
 # ---------------------------------------------------------------------------
@@ -145,7 +145,7 @@ def boxplot_by_condition(
     ax.set_ylabel(ylabel or _label_for(metric))
     ax.set_title(title or f"{_label_for(metric)} by Condition")
 
-    fig.tight_layout()
+    tight_layout(fig)
     if out_path is not None:
         save_figure(fig, {out_path: 150})
     return fig
@@ -190,7 +190,7 @@ def bar_mean_sem(
     ax.set_ylabel(ylabel or _label_for(metric))
     ax.set_title(f"{_label_for(metric)} by Condition")
 
-    fig.tight_layout()
+    tight_layout(fig)
     save_figure(fig, {out_path: 200})
 
 
@@ -253,7 +253,7 @@ def summary_panel(
         axes[idx].set_visible(False)
 
     fig.suptitle(title)
-    fig.tight_layout()
+    tight_layout(fig)
     save_figure(fig, {out_path: 200}, bbox_inches="tight")
 
 
@@ -431,7 +431,7 @@ def effect_size_heatmap(
     cbar.set_label(value_col)
     if title:
         ax.set_title(title)
-    fig.tight_layout()
+    tight_layout(fig)
     if out_path is not None:
         save_figure(fig, {out_path: 200}, bbox_inches="tight")
     return fig
@@ -469,7 +469,7 @@ def forest_plot(
     ax.set_xlabel(xlabel or f"{center_col} (95% CI)")
     if title:
         ax.set_title(title)
-    fig.tight_layout()
+    tight_layout(fig)
     if out_path is not None:
         save_figure(fig, {out_path: 200}, bbox_inches="tight")
     return fig
@@ -604,7 +604,7 @@ def modality_panel(
                 ax.set_xticklabels([])
     if title:
         fig.suptitle(title)
-    fig.tight_layout()
+    tight_layout(fig)
     if out_path is not None:
         save_figure(fig, {out_path: 200}, bbox_inches="tight")
     return fig
@@ -624,6 +624,6 @@ def power_curve_plot(curve: pd.DataFrame, out_path: Path, target: float) -> plt.
     ax.set_xlabel("n per group")
     ax.set_ylabel("power")
     ax.legend()
-    fig.tight_layout()
+    tight_layout(fig)
     save_figure(fig, {out_path: 200}, bbox_inches="tight")
     return fig

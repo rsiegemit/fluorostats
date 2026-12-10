@@ -55,6 +55,9 @@ class DepthProfile:
         The scalar near-surface value used for normalisation, if any.
     n_pixels:
         Number of pixels averaged per slice (for SEM bookkeeping).
+    shape_yx:
+        The ``(Y, X)`` size of the slices, when the profile was measured from a
+        stack (`intensity_depth_profile`), so a blank can be checked against its samples.
     """
 
     depth_um: np.ndarray
@@ -63,6 +66,7 @@ class DepthProfile:
     n_pixels: int
     normalized: np.ndarray | None = None
     surface_reference: float | None = None
+    shape_yx: tuple[int, int] | None = None
 
 
 def _select_plane_stack(volume: np.ndarray, channel: int) -> np.ndarray:
@@ -127,6 +131,7 @@ def intensity_depth_profile(
         mean=per_slice,
         sem=sem,
         n_pixels=n_px,
+        shape_yx=(int(stack.shape[1]), int(stack.shape[2])),
     )
 
 

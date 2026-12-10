@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { defaultOutput, figureLook, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -166,6 +166,35 @@ describe("figure columns", () => {
     expect(missingColumns(params, { label: "metric", value: null }, { ...lollipop, defaults: {} }, pairwise)).toEqual(["Choose Value."]);
     expect(missingColumns(params, {}, null, pairwise)).toEqual([]);
   });
+
+  it("holds a figure until it has a measure to plot, and names a measure the table lacks", () => {
+    const strip = { id: "strip", label: "Strip", help: "", takes: ["group", "metric"], defaults: { group: "condition" }, required: ["group", "metric"] };
+    const params = [param("group", "column"), { ...param("metric", "metrics", []), label: "Measures to plot" }];
+    const columns = ["group", "area"];
+    expect(missingColumns(params, { group: "group", metric: [] }, strip, columns)).toEqual(["Choose Measures to plot."]);
+    expect(missingColumns(params, { group: "group", metric: ["area", "gone"] }, strip, columns)).toEqual(["Choose Measures to plot: this table has no column “gone”."]);
+    expect(missingColumns(params, { group: "group", metric: ["area"] }, strip, columns)).toEqual([]);
+  });
+});
+
+describe("a figure's colours from its run", () => {
+  const paper = ["#111111", "#222222", "#333333", "#444444", "#555555", "#666666", "#777777"];
+  const run = { order: ["Lab Gel", "Gel A", "Gel B"], control: "Lab Gel", recolour: null };
+
+  it("lists the table's groups in the run's order, each in its condition colour, the control in grey", () => {
+    expect(runColorsStart(figure, ["Gel B", "Lab Gel", "Gel A"], run, paper)).toEqual({
+      order: "Lab Gel, Gel A, Gel B",
+      colors: "Lab Gel=#777777, Gel A=#111111, Gel B=#222222",
+    });
+    // a control the user recoloured keeps that colour
+    expect(runColorsStart(figure, ["Gel A", "Lab Gel"], { ...run, recolour: "#cc79a7" }, paper).colors).toBe("Lab Gel=#cc79a7, Gel A=#111111");
+  });
+
+  it("leaves the command's own colours outside a run, for groups that are not the run's conditions, and for other commands", () => {
+    expect(runColorsStart(figure, ["Gel A"], undefined, paper)).toEqual({});
+    expect(runColorsStart(figure, ["s1", "s2"], run, paper)).toEqual({});
+    expect(runColorsStart({ ...figure, id: "stats" }, ["Gel A"], run, paper)).toEqual({});
+  });
 });
 
 describe("join columns", () => {
@@ -190,5 +219,44 @@ describe("join columns", () => {
     // choosing another measure moves the look and the validity filter with it
     const before = { metric: ["lambda_um"], where: ["role=primary", "lambda_fit_ok=1"] };
     expect(followMeasures(fig, depth, before, { ...before, metric: ["volume_fraction"] })).toMatchObject({ where: ["role=primary"], percent: true, ylabel: "Volume fraction (%)" });
+  });
+});
+
+describe("groups a side run's filters leave empty", () => {
+  // a saturated time course: 24 h and 72 h have no accepted λ fit, 4 h one rejected fit
+  const lambda: Table = {
+    columns: ["condition", "role", "lambda_um", "lambda_fit_ok"],
+    rows: [
+      ["4 h", "primary", 90, 1],
+      ["4 h", "primary", 138, 0],
+      ["12 h", "primary", 200, 1],
+      ["24 h", "primary", 900, 0],
+      ["24 h", "primary", null, 0],
+      ["72 h", "primary", null, 0],
+      ["72 h", "aux", 300, 1],
+      ["Lab Gel", "primary", 50, 1],
+    ],
+    truncated: false,
+  };
+  const values = { group: "condition", metrics: ["lambda_um"], where: ["role=primary", "lambda_fit_ok=1"], analyses: ["trend"], order: "4 h, 12 h, 24 h, 72 h" };
+
+  it("are the groups with no value left after the filters, never averaged from rejected rows", () => {
+    expect(emptyGroups(lambda, values)).toEqual(["24 h", "72 h"]);
+    expect(emptyGroups(lambda, { ...values, where: ["role!=aux"] })).toEqual(["72 h"]);
+    expect(emptyGroups(lambda, { ...values, group: "missing" })).toEqual([]);
+  });
+
+  it("are dropped from the order sent", () => {
+    expect(withoutGroups(values, ["24 h", "72 h"])).toEqual({ ...values, order: "4 h, 12 h" });
+    expect(withoutGroups({ metrics: ["x"] }, ["24 h"])).toEqual({ metrics: ["x"] });
+  });
+
+  it("are said plainly, with the measure's reason, and a trend of fewer than three is not offered", () => {
+    expect(emptyGroupsNote(["24 h", "72 h"], values, 2)).toEqual({
+      note: "24 h and 72 h have no accepted fit of penetration constant λ and are left out of the trend.",
+      problem: "A trend needs three or more groups with values; only 2 are left. Compare them on the board instead.",
+    });
+    expect(emptyGroupsNote(["72 h"], { ...values, analyses: ["kruskal"] }, 4)).toEqual({ note: "72 h has no accepted fit of penetration constant λ and is left out of the tests.", problem: null });
+    expect(emptyGroupsNote([], values, 4)).toEqual({ note: null, problem: null });
   });
 });

@@ -48,6 +48,9 @@ def test_meta_planes_projections_volume_histogram(env):
     )
     hist = c.get("/api/stack/histogram", params={"path": b2}).json()
     assert len(hist["counts"]) == 256 and sum(hist["counts"]) == np.prod(SHAPE)
+    # counted slice by slice, the same counts as the whole channel at once
+    whole = np.bincount(c.app.state.stacks.get(Path(b2)).channel8(0).ravel(), minlength=256)
+    assert hist["counts"] == whole.tolist()
 
 
 def test_a_thumbnail_is_the_slice_with_most_contrast_as_explore_shows_it(env):
@@ -104,6 +107,25 @@ def test_stack_cache_is_lru_and_flat_channels_get_a_range(env, tmp_path):
     assert hi > lo and (a.channel8(0) == 0).all()
     cache.get(Path(env["paths"]["a1"]))
     assert len(cache._items) == 1 and cache.get(a.path) is not a  # evicted, reloaded
+
+
+@pytest.mark.parametrize("dtype", [np.uint16, np.float32, np.float64])
+def test_the_8_bit_copy_is_made_slice_by_slice_with_the_whole_stack_formula(dtype):
+    from fluorostats.gui.stacks import Stack
+
+    rng = np.random.default_rng(3)
+    data = (rng.random((2, 5, 9, 11)) * 4000).astype(dtype)
+    st = Stack(Path("x"), data, {}, [(100.0, 3500.0), (0.0, 1.0)])
+    lo, hi = st.display[0]
+    whole = np.clip((data[0].astype(np.float32) - lo) * (255.0 / (hi - lo)), 0, 255).astype(
+        np.uint8
+    )
+    # a slice asked for before the channel is mapped is the same slice, and maps nothing else
+    np.testing.assert_array_equal(st.slice8(0, 2), whole[2])
+    assert not st._bytes
+    np.testing.assert_array_equal(st.channel8(0), whole)
+    assert st.slice8(0, 2) is not None and np.shares_memory(st.slice8(0, 2), st.channel8(0))
+    assert st.channel8(1).max() == 255 and st.channel8(0) is st.channel8(0)
 
 
 def test_stack_cache_is_bounded_by_bytes_with_the_8_bit_copies(env, tmp_path):
@@ -173,3 +195,23 @@ def test_concurrent_requests_load_a_stack_once(env, monkeypatch):
     with pytest.raises(ValueError):
         cache.get(bad)
     assert calls.count(bad) == 2
+
+
+def test_only_warnings_for_the_user_are_shown_and_a_library_deprecation_is_logged(caplog):
+    import logging
+    import warnings
+
+    from fluorostats.gui.stacks import user_notes
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        warnings.warn("no voxel size: 1 um assumed", UserWarning)
+        warnings.warn("Setting the shape on a NumPy array has been deprecated", DeprecationWarning)
+        warnings.warn("a later default", FutureWarning)
+        warnings.warn("soon gone", PendingDeprecationWarning)
+        warnings.warn("no voxel size: 1 um assumed", UserWarning)
+        warnings.warn("skeleton_metrics failed", RuntimeWarning)
+    with caplog.at_level(logging.WARNING, logger="fluorostats.gui.stacks"):
+        assert user_notes(caught) == ["no voxel size: 1 um assumed", "skeleton_metrics failed"]
+    logged = caplog.text
+    assert "Setting the shape" in logged and "a later default" in logged and "soon gone" in logged

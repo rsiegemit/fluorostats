@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { stripGroups } from "../summaryModel";
-import { conditionOrder, controlColor, controlOf, stackNotes, stackPaths, stackWarnings } from "./runFacts";
+import { conditionOrder, controlColor, controlOf, parentRunOf, stackNotes, stackPaths, stackWarnings } from "./runFacts";
 
 describe("what a run says about the stacks it counted and left out", () => {
   it("names the possible extra fields counted as samples, and the stacks left out", () => {
@@ -49,5 +51,27 @@ describe("the run's conditions", () => {
     const table = { columns: ["group", "stack", "x"], rows: [["GelMA", "g1", 1], ["ALMA 1%", "a1", 2]], truncated: false };
     const groups = stripGroups(table, { groupColumn: "group", labelColumn: "stack" }, "x", ["GelMA", "ALMA 1%"], "GelMA");
     expect(groups.map((g) => g.series)).toEqual([CONTROL_SERIES, 0]);
+  });
+});
+
+describe("every command started from a run's table", () => {
+  it("carries the run's folder, control, condition order and recoloured control", () => {
+    expect(parentRunOf({ path: "/runs/r1", config: record({ control: true, color: "#e3743c" }) })).toEqual({
+      path: "/runs/r1",
+      control: "GelMA",
+      order: ["ALMA 1%", "GelMA"],
+      recolour: "#e3743c",
+    });
+    expect(parentRunOf({ path: "/runs/r2", config: null })).toEqual({ path: "/runs/r2", control: null, order: [], recolour: null });
+  });
+
+  it("takes the run from parentRunOf at every launch, so every figure keeps the run's colours", () => {
+    const src = join(process.cwd(), "src");
+    const sources = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx") && !f.includes(".test."));
+    const launches = sources.flatMap((f) => [...readFileSync(join(src, f), "utf8").matchAll(/<CommandDialog\b[^>]*?\brun=\{(.*?)\}\s/gs)].map((m) => `${f}: ${m[1]!.trim()}`));
+    expect(launches.length).toBeGreaterThanOrEqual(4);
+    expect(launches.filter((l) => !/: (parentRunOf\(.*\)|props\.run)$/.test(l))).toEqual([]);
+    // the Tables tab (and its Analyse menu) gets its run from the run itself
+    expect(readFileSync(join(src, "features/results/RunView.tsx"), "utf8")).toMatch(/<TablesTab [^>]*run=\{parentRunOf\(run\)\}/);
   });
 });

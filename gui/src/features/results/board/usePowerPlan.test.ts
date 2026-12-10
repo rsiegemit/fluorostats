@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec } from "../summaryModel";
 import { summarySpec } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
-import { planCorrections } from "./plan";
+import { planCorrections, planNames } from "./plan";
 import { canonicalPair, powerJob } from "./usePowerPlan";
 
 const contrast = (metric: string, a: string, b: string): Contrast => ({ metric, window: "", a, b, nA: 3, nB: 3, p: 0.1, q: 0.2, delta: 1, test: "", correction: "Benjamini-Hochberg FDR across all tested rows", reason: "" });
@@ -41,5 +41,12 @@ describe("the power job Plan runs", () => {
   it("sends the correction's level and switch, and every setting it states, from named constants", () => {
     expect(powerJob(board, lambda, { a: "GelMA", b: "ALMA 1%" }, run!).params).toMatchObject({ alpha: 0.025, fdr: false, metrics: ["lambda_um"], n_boot: 1000, target: 0.8 });
     expect(powerJob(board, lambda, { a: "GelMA", b: "ALMA 1%" }, measures!).params).toMatchObject({ alpha: 0.05, fdr: true, metrics: ["lambda_um", "auc_normalized_0_100um"] });
+  });
+});
+
+describe("the conditions Plan offers", () => {
+  it("are those with a sample that has a value: a pilot with no accepted fit cannot be resampled", () => {
+    const g = (name: string, n: number) => ({ name, n }) as never;
+    expect(planNames([g("4 h", 4), g("12 h", 6), g("24 h", 0), g("72 h", 0)])).toEqual(["4 h", "12 h"]);
   });
 });

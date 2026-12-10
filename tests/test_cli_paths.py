@@ -1,9 +1,12 @@
 """Tests for fluorostats.cli_paths: condition labels from paths (the quant commands
 using cli_paths end to end are tested in test_cli.py and test_cli_outputs.py)."""
 
+import re
+from pathlib import Path
+
 import pytest
 
-from fluorostats.cli_paths import find_files, find_inputs, get_condition
+from fluorostats.cli_paths import BLANK_NAME, find_files, find_inputs, get_condition, split_blanks
 
 
 def test_get_condition_grandparent(tmp_path):
@@ -64,3 +67,34 @@ def test_find_inputs_leaves_out_previews_beside_raw_stacks_and_earlier_outputs(t
     (pngs / "run_config.json").write_text("{}")
     assert find_inputs(pngs, {".png"}) == ([pngs / "p.png"], [])
     assert find_inputs(tmp_path, {".oib"}) == ([mixed / "s1.oib"], [])
+
+
+def _touch(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+    return path
+
+
+def test_files_named_as_blanks_are_not_samples(tmp_path):
+    files = [_touch(tmp_path / "A" / n) for n in ("blank.tif", "s1.tif", "No-fluo 2.tif")]
+    files += [_touch(tmp_path / "B" / "s1.tif")]
+    samples, blanks = split_blanks(sorted(files), "parent")
+    assert blanks == [tmp_path / "A" / "No-fluo 2.tif", tmp_path / "A" / "blank.tif"]
+    assert samples == [tmp_path / "A" / "s1.tif", tmp_path / "B" / "s1.tif"]
+
+
+def test_a_condition_of_only_blank_named_files_keeps_them_as_samples(tmp_path):
+    # e.g. a "Control" condition whose files are all named "control N": they are its
+    # samples, not the blanks of samples that are not there
+    files = [_touch(tmp_path / "Control" / f"control {i}.tif") for i in (1, 2)]
+    files += [_touch(tmp_path / "Treated" / "treated 1.tif")]
+    assert split_blanks(files, "parent") == (files, [])
+    assert split_blanks(files, "filename") == (files, [])
+
+
+def test_the_blank_name_rule_is_the_interfaces_rule():
+    # one rule for what a blank is called (SIN-2): the GUI's fill uses the same one
+    ts = Path(__file__).parents[1] / "gui" / "src" / "features" / "library" / "libraryModel.ts"
+    rule = re.search(r"isBlankName = .*?/(.+)/i\.test", ts.read_text(encoding="utf-8"))
+    assert rule is not None and rule.group(1) == BLANK_NAME.pattern
+    assert BLANK_NAME.flags & re.IGNORECASE

@@ -4,19 +4,42 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 const GAP = 6;
 const EDGE = 8;
 
-/** Where a popover sits: just below `anchor`, right edges aligned, kept on screen when the window resizes. */
-export function usePopoverPosition(anchor: RefObject<HTMLElement>) {
+interface Size {
+  width: number;
+  height: number;
+}
+
+/**
+ * Where a panel of `size` sits by an anchor: below it, right edges aligned; above it when
+ * it would run past the window's bottom and fits above; else shifted up into the window.
+ * Never past the left or right edge.
+ */
+export function placePopover(r: { top: number; bottom: number; right: number }, size: Size, view: Size) {
+  const below = r.bottom + GAP;
+  const above = r.top - GAP - size.height;
+  const top = below + size.height <= view.height - EDGE ? below : above >= EDGE ? above : Math.max(EDGE, Math.min(below, view.height - EDGE - size.height));
+  return { top, right: Math.max(EDGE, Math.min(view.width - r.right, view.width - EDGE - size.width)) };
+}
+
+/** Where a popover sits (see `placePopover`), kept in the window when it resizes or the panel's content grows. */
+export function usePopoverPosition(anchor: RefObject<HTMLElement>, panel?: RefObject<HTMLElement>) {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
 
   useLayoutEffect(() => {
     const place = () => {
       const r = anchor.current?.getBoundingClientRect();
-      if (r) setPos({ top: r.bottom + GAP, right: Math.max(EDGE, window.innerWidth - r.right) });
+      const p = panel?.current?.getBoundingClientRect();
+      if (r) setPos(placePopover(r, { width: p?.width ?? 0, height: p?.height ?? 0 }, { width: window.innerWidth, height: window.innerHeight }));
     };
     place();
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [anchor]);
+    const grows = panel?.current && typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+    if (grows && panel?.current) grows.observe(panel.current);
+    return () => {
+      window.removeEventListener("resize", place);
+      grows?.disconnect();
+    };
+  }, [anchor, panel]);
 
   return pos;
 }

@@ -89,6 +89,8 @@ fn main() {
             #[cfg(unix)]
             engine::forward_termination();
             build_window(app.handle())?;
+            #[cfg(target_os = "macos")]
+            close::route_quit(app.handle());
             engine::start(app.handle());
             #[cfg(all(feature = "snapshot", target_os = "macos"))]
             snapshot::watch(app.handle());

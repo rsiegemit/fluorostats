@@ -8,10 +8,22 @@
 // clear, with its q.
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
+import { columnMetric } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
 import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
 
-type Metric = Pick<MetricSpec, "format" | "unit">;
+type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
+
+/** The conditions with samples but no value for the measure (no accepted fit, no domains). */
+const unmeasured = (groups: readonly StripGroup[]) => groups.filter((g) => g.n === 0 && g.nPrimary > 0).map((g) => g.name);
+
+/** "24 h and 72 h have no accepted fit, so they are left out." ("" when every condition has a value). */
+function unmeasuredSentence(metric: Metric, groups: readonly StripGroup[]): string {
+  const none = unmeasured(groups);
+  if (!none.length) return "";
+  const why = metric.column ? (columnMetric(metric.column).info.missingWhy ?? "no value") : "no value";
+  return `${listText(none)} ${none.length === 1 ? "has" : "have"} ${why}, so ${none.length === 1 ? "it is" : "they are"} left out.`;
+}
 
 /** The conditions with a mean, highest first. */
 const ranked = (groups: readonly StripGroup[]) => groups.filter((g) => g.mean !== null && g.n > 0).sort((a, b) => b.mean! - a.mean!);
@@ -62,10 +74,15 @@ export function findingSentence(metric: Metric, groups: readonly StripGroup[], t
   const v = (g: StripGroup) => valueText(g.mean, metric);
   if (order.length === 1) return `Mean ${v(top)} in ${top.name}, from ${samplesText(top.n)}. Nothing to compare it with.`;
   const bottom = order[order.length - 1]!;
+  // means equal as shown: no condition is higher, whatever the last digits say
+  if (v(top) === v(bottom)) {
+    const same = order.length > 2 ? `The same mean in every condition (${v(top)}).` : `The same mean in ${top.name} and ${bottom.name} (${v(top)}).`;
+    return [same, claritySentence(top, bottom, pairTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
+  }
   // a name that ends in brackets takes its value after a colon, never a second pair of brackets (L4)
   const at = (g: StripGroup) => (/\)\s*$/.test(g.name) ? `${g.name}: ${v(g)}` : `${g.name} (${v(g)})`);
   const lead = order.length > 2 ? `Highest in ${at(top)}, lowest in ${at(bottom)}.` : `Higher mean in ${at(top)} than in ${at(bottom)}.`;
-  return [lead, claritySentence(top, bottom, pairTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
+  return [lead, claritySentence(top, bottom, pairTest(tests, top.name, bottom.name)), unmeasuredSentence(metric, groups)].filter(Boolean).join(" ");
 }
 
 /** "A, B and C". */
@@ -146,6 +163,8 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[]):
   if (ran.length === 0) return "Not tested";
   if (!isClear(ran[0]!.q)) return "No clear difference";
   const top = ranked(groups)[0];
+  const none = unmeasured(groups);
+  if (top && none.length) return `Highest measured in ${top.name}, none in ${none.join(", ")}`;
   return top ? `Highest in ${top.name}` : "A clear difference";
 }
 

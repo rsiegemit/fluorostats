@@ -7,7 +7,7 @@ import { Facts } from "./ComparePanel";
 import { PairPicker } from "./PairPicker";
 import { findingPair } from "./findings";
 import { PlanCurve } from "./PlanCurve";
-import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, planCorrections, planFacts, planFailure, planVerdict, type PlanCorrection } from "./plan";
+import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, planCorrections, planFacts, planFailure, planNames, planVerdict, type PlanCorrection } from "./plan";
 import { WidePanel, type PanelContext } from "./ResultPanel";
 import { testedColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
 import { samplesText } from "./words";
@@ -28,7 +28,7 @@ function useCorrection(ctx: PanelContext): [PlanCorrection[], PlanCorrection, (i
 /** Plan sample size, opened in place: the power curve on the left, the answer and its settings on the right. */
 export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   const { board, metric, groups } = ctx;
-  const names = groups.map((g) => g.name);
+  const names = planNames(groups);
   // the pair the panel's finding names (highest against lowest), as the reader has just read it (A5)
   const [pair, setPair] = useState<Pair | null>(() => findingPair(groups) ?? defaultPair(board.testsOf(metric.column), names, board.control));
   const [target, setTarget] = useState(PLAN_TARGET);

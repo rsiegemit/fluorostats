@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { conditionSummary, countDraft, type Draft, emptyDraft, readiness, reducer, stackLabel } from "./model";
+import { missingStacks, sheetSentence } from "./ExperimentSheet";
 
 const withTwo = (): Draft => {
   const d = reducer(emptyDraft(), { type: "addCondition", name: "GelMA" });
@@ -125,6 +126,24 @@ describe("summaries", () => {
     const onlyExtra = reducer(d, { type: "setRole", id: b!.id, stackId: d.conditions[1]!.stacks[0]!.id, role: "aux" });
     expect(conditionSummary(onlyExtra.conditions[1]!, false, depth)).toBe("Only an extra field");
   });
+
+  it("say how many of the stacks are missing, so the count is not read as runnable", () => {
+    let d: Draft = { ...withTwo(), folder: "/data/Lab Gel Dextran" };
+    const [a, b] = d.conditions;
+    d = reducer(d, { type: "addStacks", id: a!.id, paths: ["/x/1.oib", "/x/2.oib", "/x/3.oib"] });
+    d = reducer(d, { type: "addStacks", id: b!.id, paths: ["/y/1.oib", "/y/2.oib", "/y/3.oib"] });
+    const uses = { blanks: false, extras: false };
+    expect(sheetSentence(d, uses)).toBe("6 stacks from Lab Gel Dextran, in two conditions.");
+    expect(sheetSentence(d, uses, 2)).toBe("6 stacks (2 missing) from Lab Gel Dextran, in two conditions.");
+    const gone = d.conditions[0]!.stacks.slice(0, 2).map((s) => s.id);
+    const problems = [
+      { text: "", conditionId: a!.id, conditionIds: [a!.id], stackIds: gone, blank: false, missing: ["/x/1.oib", "/x/2.oib"] },
+      { text: "", conditionId: a!.id, conditionIds: [a!.id], stackIds: [], blank: true, missing: ["/x/blank.oib"] },
+      { text: "", conditionId: b!.id, conditionIds: [b!.id], stackIds: [d.conditions[1]!.stacks[0]!.id], blank: false },
+    ];
+    // a missing blank is not a stack; a problem that is not about a missing file is not counted
+    expect(missingStacks(problems)).toBe(2);
+  });
 });
 
 describe("the control", () => {
@@ -150,5 +169,31 @@ describe("the control", () => {
     expect(d.control).toBeNull();
     for (let i = 0; i < 8; i += 1) d = reducer(d, { type: "addCondition" });
     expect(d.conditions.some((c) => c.color === CONTROL_SERIES)).toBe(false);
+  });
+});
+
+describe("blanks across conditions", () => {
+  const twoWithBlank = () => {
+    let d = withTwo();
+    for (const c of d.conditions) d = reducer(d, { type: "addBlank", id: c.id, path: "/d/blank.tif" });
+    return d;
+  };
+
+  it("a new condition takes the blank every condition shares", () => {
+    const d = reducer(twoWithBlank(), { type: "addCondition" });
+    expect(d.conditions[2]!.blanks).toEqual(["/d/blank.tif"]);
+    // with different blanks there is nothing shared to take
+    const base = withTwo();
+    const mixed = reducer(base, { type: "addBlank", id: base.conditions[0]!.id, path: "/d/a.tif" });
+    expect(reducer(mixed, { type: "addCondition" }).conditions[2]!.blanks).toEqual([]);
+  });
+
+  it("one condition's blanks can be given to every condition", () => {
+    let d = withTwo();
+    d = reducer(d, { type: "addBlank", id: d.conditions[0]!.id, path: "/d/blank 1.tif" });
+    d = reducer(d, { type: "addStacks", id: d.conditions[1]!.id, paths: ["/d/blank 1.tif", "/d/s.tif"] });
+    const all = reducer(d, { type: "blanksToAll", id: d.conditions[0]!.id });
+    expect(all.conditions.map((c) => c.blanks)).toEqual([["/d/blank 1.tif"], ["/d/blank 1.tif"]]);
+    expect(all.conditions[1]!.stacks.map((st) => st.path)).toEqual(["/d/s.tif"]);
   });
 });

@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { asFinite } from "./format";
 import { inProse, metricInfo } from "./metrics";
-import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView } from "./record";
+import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView, type ShortBlank } from "./record";
 import { windowLabelOf, windowTitle } from "./windows";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
@@ -31,11 +31,13 @@ function conditionsSentence(conditions: Condition[]): string {
   return text;
 }
 
-/** The metrics a run compares between conditions, in the metric dictionary's words. */
-function testedMetrics(analysis: Analysis | undefined): string {
+/** The metrics a run compares between conditions, in the metric dictionary's words: with the run's
+    comparisons (`tested`), only those it records a test of (λ with no accepted fit is not tested). */
+function testedMetrics(analysis: Analysis | undefined, tested?: Tested | null): string {
   if (!analysis) return "";
+  const recorded = tested ? new Set(tested.families.flatMap((f) => f.metrics)) : null;
   return list(
-    analysis.tested_metrics.map((column) => {
+    analysis.tested_metrics.filter((column) => !recorded || recorded.has(column)).map((column) => {
       const info = metricInfo(column, analysis.id);
       return `${inProse(info.label)}${info.perWindow ? " of each window" : ""}`;
     }),
@@ -108,7 +110,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   if (conditions.length === 0) return "";
   const base = "Values are reported per stack and as the mean ± SEM of each condition.";
   if (conditions.length < 2) return base;
-  const measures = testedMetrics(analysis);
+  const measures = testedMetrics(analysis, tested);
   const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
   const on = measures ? ` on ${measures}` : "";
   const delta = "effect sizes are given as Cliff's δ.";
@@ -170,6 +172,22 @@ function settingsWords(params: unknown, analysis: Analysis | undefined): string 
 const blankExcept = (r: RecordView) =>
   r.unblanked.length ? `, except in ${list(r.unblanked)}, which had no blank stack and ${r.unblanked.length === 1 ? "was" : "were"} not background-subtracted` : "";
 
+/** Stacks deeper than their blank: past its last slice, that slice's level was subtracted (held), or "". */
+function shortBlankSentence(short: readonly ShortBlank[]): string {
+  if (short.length === 0) return "";
+  const reach = Math.min(...short.map((b) => b.blankDepth));
+  const deepest = Math.max(...short.map((b) => b.stackDepth));
+  const which = short.length === 1 ? `For one stack (${short[0]!.stack})` : `For ${short.length} stacks`;
+  return `${which}, the blank did not reach the stack's full depth (blank to ${reach} µm, stacks to ${deepest} µm); below the blank's last slice, that slice's level was subtracted.`;
+}
+
+/** Files a folder run left out of its samples as blanks, or "". */
+function blanksLeftOutSentence(paths: readonly string[]): string {
+  if (paths.length === 0) return "";
+  const n = paths.length;
+  return `${countWord(n)} ${n === 1 ? "file" : "files"} named as a blank (no-dye control) ${n === 1 ? "was" : "were"} left out of the samples.`;
+}
+
 const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const { ch, name } = channelOf(r, m);
   const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
@@ -184,6 +202,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `For each z-stack${channelPhrase(ch, name || str(m.signal_label))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
+    shortBlankSentence(r.shortBlanks),
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across windows", tested),
   ];
@@ -208,6 +227,9 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
   ];
 };
 
+/** A channel as the interface names it: its recorded name, else its number counted from 1. */
+const channelWord = (r: RecordView, i: number) => r.channelNames[i] || String(i + 1);
+
 const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const seg = isObj(m.seg) ? m.seg : {};
   const live = asFinite(m.live_channel);
@@ -225,7 +247,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   ].join("");
   const attenuation = str(m.attenuation_correction);
   return [
-    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis${live !== null && dead !== null ? ` (live channel ${live}, dead channel ${dead})` : ""}.`,
+    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${live !== null && dead !== null ? `live channel ${channelWord(r, live)}, dead channel ${channelWord(r, dead)}` : "live and dead channels identified by their dye names"}).`,
     attenuation
       ? `Before any measurement, every z slice of both channels was scaled so that its mean intensity matched a reference slice (${inProse(choiceWord(analysis, "attenuation_correction", attenuation))}), to correct for signal lost with depth.`
       : "",
@@ -274,6 +296,7 @@ function quantSentences(is3d: boolean): SentenceFn {
     const by = m.condition_from === "parent" ? "their parent folder" : (str(m.condition_from) ?? "folder");
     return [
       `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${is3d ? "z-stacks" : "images"}` : ""}${channelPhrase(asFinite(m.channel), null)}, grouped into conditions by ${by}.`,
+      blanksLeftOutSentence(r.blanksLeftOut),
       segmentationSentence(m, analysis, is3d),
       is3d
         ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity were measured per stack.`

@@ -69,11 +69,6 @@ function DataTable({ file, tool, perSample, run }: { file: RunFile; tool: Analys
           <TableChart table={table.data} tool={tool} conditions={run} />
         </div>
       )}
-      {table.data?.truncated && (
-        <div className={s.notice}>
-          <Notice tone="info">Showing the first {table.data.rows.length.toLocaleString("en-US")} rows. Download the CSV for all of them.</Notice>
-        </div>
-      )}
       {table.isPending ? (
         <div className={s.skeleton}>
           {Array.from({ length: 8 }, (_, i) => (
@@ -250,7 +245,7 @@ function ColumnPicker({ columns, hidden, onChange }: ColumnsProps) {
 /** The column picker's open panel: placed under its anchor, dismissed by Escape or a click outside. */
 function ColumnPanel({ anchor, onClose, columns, hidden, onChange }: ColumnsProps & { anchor: RefObject<HTMLSpanElement>; onClose: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
-  const pos = usePopoverPosition(anchor);
+  const pos = usePopoverPosition(anchor, panel);
   usePopoverDismissal(panel, anchor, onClose);
 
   const toggle = (i: number) => {

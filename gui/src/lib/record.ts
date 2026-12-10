@@ -45,6 +45,18 @@ export interface RecordView {
   blanked: boolean;
   /** When others had a blank, the conditions that had none, so were not background-subtracted. */
   unblanked: string[];
+  /** Files a folder run found but left out of its samples, being named as blanks (their paths). */
+  blanksLeftOut: string[];
+  /** Stacks of a depth run deeper than their blank reaches: past it, the blank's last level was subtracted. */
+  shortBlanks: ShortBlank[];
+}
+
+/** A stack deeper than its blank (depth µm from the surface). */
+export interface ShortBlank {
+  group: string;
+  stack: string;
+  blankDepth: number;
+  stackDepth: number;
 }
 
 const LABELS: Record<string, string> = {
@@ -120,6 +132,8 @@ const NOT_SETTINGS = new Set([
   "overwrite",
   "channel_names",
   "windows", // the depth driver's normalised copy of auc_windows_um
+  "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
+  "blank_shorter_than_stacks",
 ]);
 
 export function settingLabel(key: string): string {
@@ -161,6 +175,8 @@ export function settingValue(key: string, v: Json): string {
 export type ParamsByName = ReadonlyMap<string, Param>;
 
 const channelText = (v: Json, names: readonly string[]): string => {
+  // the quant commands record --channel as typed: "1" is a channel's place, not a name
+  if (typeof v === "string" && /^\d+$/.test(v)) return channelText(Number(v), names);
   if (typeof v !== "number") return v === null ? "Chosen automatically" : settingValue("channel", v);
   const name = names[v];
   // as the settings form names it: the dye, else its place counted from 1
@@ -207,6 +223,17 @@ function conditionsOf(resolved: Obj | null): Condition[] {
 }
 
 const INPUT_LABELS: Record<string, string> = { stacks: "Stacks", backgrounds: "Blanks", files: "Files" };
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : []);
+
+function shortBlanksOf(v: unknown): ShortBlank[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter(isObj).flatMap((r) =>
+    typeof r.blank_depth_um === "number" && typeof r.stack_depth_um === "number"
+      ? [{ group: str(r.group) ?? "", stack: str(r.stack) ?? "", blankDepth: r.blank_depth_um, stackDepth: r.stack_depth_um }]
+      : [],
+  );
+}
 
 /** The record of a run, ready to show. */
 export function readRecord(
@@ -266,5 +293,7 @@ export function readRecord(
     channelNames,
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
     unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
+    blanksLeftOut: strings(config.blanks_left_out),
+    shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   };
 }

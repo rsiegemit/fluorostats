@@ -75,13 +75,15 @@ export const NO_VALUE = "no value";
  * The count under a condition's name, one short fact per line so that neighbouring
  * conditions never collide: "control"; the samples counted ("3 samples", or "4 of 5
  * samples" when some have no value); the extra fields drawn but not counted ("+1
- * extra"); the samples without a value and why ("1 no value", "2 no accepted fit").
+ * extra"); the extra fields left out of a depth window they stop short of ("3 extra stop
+ * short"); the samples without a value and why ("1 no value", "2 no accepted fit").
  * The chart's key says what an extra field and a missing value are.
  */
 export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun = "samples"): string[] {
   const lacking = Math.max(0, g.nPrimary - g.n); // samples counted that have no value
   const counted = lacking ? `${g.n} of ${plural(g.nPrimary, noun)}` : plural(g.n, noun);
-  return [control ? "control" : "", counted, g.nAux ? `+${g.nAux} extra` : "", lacking ? `${lacking} ${why}` : ""].filter(Boolean);
+  const short = g.short ? `${g.short} extra stop short` : "";
+  return [control ? "control" : "", counted, g.nAux ? `+${g.nAux} extra` : "", short, lacking ? `${lacking} ${why}` : ""].filter(Boolean);
 }
 
 /** A condition's colour: the one the user chose, else its place among the condition colours. */

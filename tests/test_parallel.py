@@ -77,6 +77,27 @@ def test_input_bytes_counts_files_companion_planes_and_folders(tmp_path):
     assert parallel.input_bytes(tmp_path / "missing.tif") == 0
 
 
+def test_input_bytes_counts_a_compressed_tiff_at_its_size_in_memory(tmp_path):
+    """auto's memory cap is per byte the stack takes once read: a compressed TIFF (or a
+    folder of them, as a Keyence export) counts at its decoded size, never less than on disk."""
+    import numpy as np
+    import tifffile
+
+    flat = np.zeros((4, 64, 64), np.uint16)  # 32 KiB decoded, a few hundred bytes deflated
+    tifffile.imwrite(tmp_path / "packed.tif", flat, compression="zlib")
+    tifffile.imwrite(tmp_path / "plain.tif", flat)
+    assert (tmp_path / "packed.tif").stat().st_size < flat.nbytes
+    assert parallel.input_bytes(tmp_path / "packed.tif") == flat.nbytes
+    plain = (tmp_path / "plain.tif").stat().st_size
+    assert parallel.input_bytes(tmp_path / "plain.tif") == plain  # header included
+    folder = tmp_path / "export"
+    folder.mkdir()
+    for z in range(3):
+        tifffile.imwrite(folder / f"Image _Z{z + 1:03d}_CHF.tif", flat[:2], compression="zlib")
+    (folder / "Image .gci").write_bytes(b"x" * 5)
+    assert parallel.input_bytes(folder) == 3 * flat[:2].nbytes + 5
+
+
 def test_physical_memory_is_reported_or_none(monkeypatch):
     assert parallel.physical_memory_bytes() > 0  # Linux and macOS report it
 

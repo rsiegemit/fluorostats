@@ -30,4 +30,12 @@ describe("channel colours", () => {
     expect(defaultChannels(5).map((c) => c.color)).toEqual(["green", "cyan", "yellow", "blue", "red"]);
     expect(defaultChannels(1)[0]!.color).toBe("gray");
   });
+  it("take a channel's colour from its dye when the file names it, its place otherwise", () => {
+    expect(defaultChannels(2, ["DAPI", "GFP"]).map((c) => c.color)).toEqual(["blue", "green"]);
+    expect(defaultChannels(3, ["Alexa Fluor 488", "Propidium iodide", "Hoechst 33342"]).map((c) => c.color)).toEqual(["green", "red", "blue"]);
+    // unnamed channels keep their place's colour; two dyes of one colour do not share it
+    expect(defaultChannels(2, ["Ch1", "Ch2"]).map((c) => c.color)).toEqual(["green", "cyan"]);
+    expect(defaultChannels(2, ["FITC", "GFP"]).map((c) => c.color)).toEqual(["green", "cyan"]);
+    expect(defaultChannels(1, ["DAPI"])[0]!.color).toBe("gray");
+  });
 });

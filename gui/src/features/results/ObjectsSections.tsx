@@ -7,7 +7,6 @@ import { controlColor } from "./board/runFacts";
 import { ProfileChart, type XAxis } from "./ProfileChart";
 import { fileNamed, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
-import x from "./extras.module.css";
 
 /** Every counted object's measures (diameter; shape and direction when the run measured them), per condition. */
 export function ObjectsSection({ run, tool, spec, order, control }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[]; control: string | null }) {
@@ -26,7 +25,6 @@ export function ObjectsSection({ run, tool, spec, order, control }: { run: Run; 
       ) : (
         <ObjectsView table={table.data} tool={tool} group="condition" order={order} control={control} controlColor={controlColor(run.config)} threshold={null} words={{ things: "objects", thing: "Object" }} />
       )}
-      {table.data?.truncated && <p className={x.note}>Only the first {table.data.rows.length} objects are counted.</p>}
     </section>
   );
 }

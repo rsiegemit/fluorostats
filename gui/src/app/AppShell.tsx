@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import clsx from "clsx";
-import { useFiles } from "@/api/hooks";
+import { useFiles, useRoots } from "@/api/hooks";
+import { datasetOf } from "@/lib/dataset";
+import { folderStacks } from "@/features/library/stackModel";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { openPalette } from "@/features/jobs/usePaletteShortcuts";
@@ -35,13 +37,10 @@ export function projectOf(stackPath: string): string {
   return names.join(" / ");
 }
 
-/** The document's name: the experiment folder (the open stack's grandparent), else the folder the library
-    shows; without a date the folder name ends in (the date shows once, beside it). */
-export function documentName(stackPath: string | null, folderPath: string | null): string {
-  if (stackPath) {
-    const experiment = dirname(dirname(stackPath));
-    return projectOf(stackPath).includes(" / ") ? datasetName(experiment) : basename(dirname(stackPath));
-  }
+/** The document's name: the open stack's dataset (`datasetOf`: its experiment folder, never a library
+    root), else the folder the library shows; without a date the folder name ends in (the date shows once, beside it). */
+export function documentName(stackPath: string | null, folderPath: string | null, roots: readonly string[] = [], siblings: readonly string[] | null = null): string {
+  if (stackPath) return datasetName(datasetOf(stackPath, roots, siblings));
   return folderPath && folderPath !== "/" ? datasetName(folderPath) : "";
 }
 
@@ -55,12 +54,19 @@ function useStackDate(stackPath: string | null): string | null {
   return entry ? fileDate(entry.modified) : null;
 }
 
+/** The document's name, from the library roots and the stacks beside the open one. */
+function useDocumentName(stack: string | null, folder: string | null): string {
+  const roots = useRoots().data?.roots ?? [];
+  const beside = useFiles(stack ? dirname(stack) : null).data;
+  return documentName(stack, folder, roots, beside ? folderStacks(beside.entries).map((e) => e.path) : null);
+}
+
 /** The left of the top bar: the mark, the document's name and its date. */
 function Document() {
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
   const date = useStackDate(stack);
-  const name = documentName(stack, folder);
+  const name = useDocumentName(stack, folder);
   return (
     <div className={s.doc}>
       <BrandMark size={ICON_LG.size} className={s.mark} />
@@ -102,7 +108,7 @@ export function AppShell() {
   useEffect(() => installChromeMenuGuard(), []);
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
-  useHostShell(documentName(stack, folder));
+  useHostShell(useDocumentName(stack, folder));
   return (
     <div className={s.shell}>
       {/* the desktop app's window is dragged by its top bar (macOS: its buttons sit in it too) */}

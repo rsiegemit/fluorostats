@@ -2,6 +2,7 @@
 // is the control, and where each sample's stack lives.
 
 import type { Run } from "@/api/types";
+import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { CONTROL_SERIES, figureSeriesHex, seriesHex } from "@/lib/color";
 import { naturalCompare } from "@/features/library/libraryModel";
@@ -62,6 +63,14 @@ export function controlColor(config: Config): string | null {
   const color = groupsOf(config).find((g) => g.name === control)?.color;
   return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) && !controlGreys().includes(color.toLowerCase()) ? color : null;
 }
+
+/** The run a command started from one of its tables belongs to: its folder, control, condition order and a recoloured control, so a figure keeps the run's colours. */
+export const parentRunOf = (run: Pick<Run, "path" | "config">): ParentRun => ({
+  path: run.path,
+  control: controlOf(run.config),
+  order: conditionOrder(run.config),
+  recolour: controlColor(run.config),
+});
 
 /** A stack file as its folder and name: "/d/ALMA 1.5%/dextran 2_2.oib" → "ALMA 1.5%/dextran 2_2". */
 const shortStack = (path: string) =>

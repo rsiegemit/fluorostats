@@ -11,6 +11,7 @@ import { useExperimentManifest } from "./useExperimentManifest";
 import { tuneHolds, useExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
+import { useChannelCheck } from "./useChannelCheck";
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
     analysis chosen for it, whether it can run, and running it. `firstRoot` is where
@@ -28,27 +29,29 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { analysis, kind, manifestKind, blanksUsed, settings } = choice;
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
 
-  const firstStack = draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null;
-  const meta = useMeta(manifestKind ? firstStack : null);
+  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id);
+  // the channels the settings list: the first stack's, of the experiment or of the folder a folder analysis reads
+  const firstStack = manifestKind ? (draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null) : folderInputs.first;
+  const meta = useMeta(firstStack);
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => st.path));
   const aboveGel = useStartsAboveGel(samples, settings, kind === "depth");
-  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id);
   const effectiveInput = inputDir ?? draft.folder;
   // 2D coverage reads single-plane images: the first stack's planes say whether the folder holds z-stacks
-  const firstMeta = useMeta(analysis?.id === "quant2d" ? folderInputs.first : null);
+  const firstMeta = analysis?.id === "quant2d" ? meta : null;
 
   const plan = describeRun({
     analysis, manifestKind, blanksUsed, draft, validation: check.validation, mapped: check.mapped, folderInputs, effectiveInput,
     settingProblems: settingProblems(choice.params, settings),
-    firstPlanes: firstMeta.data?.shape[1] ?? null,
+    firstPlanes: firstMeta?.data?.shape[1] ?? null,
   });
   const channels = meta.data?.channels ?? [];
+  const channelNotes = useChannelCheck(draft, manifestKind, blanksUsed);
   const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    analyses, fill, apply, meta, aboveGel, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, apply, meta, channelNotes, aboveGel, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,

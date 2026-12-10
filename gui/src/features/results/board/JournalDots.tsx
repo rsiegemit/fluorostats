@@ -25,6 +25,8 @@ const R = 4.6;
 const LINE = 1.4;
 const KEY = 1.6;
 const BASE_BOTTOM = 4;
+/** On screen, room under the last count line, so "1 no value" does not sit on the panel's edge (px, the 8-pt grid's step). */
+const FOOT_PAD = 8;
 
 /** Where a chart's single tab stop is among its samples, and how the arrows move it. */
 interface Roving {
@@ -69,7 +71,7 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
     namePx,
   );
   const nameDepth = names.mode === "wrap" ? names.depth * LINE * em : names.depth * namePx;
-  const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth;
+  const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth + (figure ? 0 : FOOT_PAD);
   // an angled first name leans left past its column: the plot moves right to keep it in the figure
   const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
   const m: Margins = { top: pair ? 3 * em : 14, ...side, left: side.left + Math.max(0, lean - side.left - band * 0.45), bottom };
