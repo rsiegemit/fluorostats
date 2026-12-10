@@ -150,7 +150,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
       {shownParams(params, values)
         .filter((p) => isPath(p) && !p.fixed)
         .map((p) => (
-          <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} />
+          <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} exclude={input} />
         ))}
       {leavesExtraOut(values) && <p className={s.note}>Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.</p>}
       {leftOut.note && <p className={s.note}>{leftOut.note}</p>}
