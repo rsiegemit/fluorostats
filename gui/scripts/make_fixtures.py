@@ -42,7 +42,7 @@ and inputs the analyses refuse or flag: a depth experiment whose "All zero" blan
 all zero, and a folder of stacks holding a blank, a truncated stack and a 2D image::
 
     edge/depth/{Normal,All zero}/{blank,s1,s2}.tif
-    edge/quant/A/{a1,a2,blank,cut}.tif, edge/quant/B/{b1,b2,flat}.tif
+    edge/quant/A/{a1,a2,blank}.tif, edge/quant/B/{b1,b2,cut,flat}.tif
 """
 
 from __future__ import annotations
@@ -244,8 +244,9 @@ def make_edge(root: Path) -> dict[str, str]:
         for j in (1, 2):
             write_stack(quant / condition / f"{condition.lower()}{j}.tif", droplets(seed=90 + 10 * i + j))
     write_stack(quant / "A" / "blank.tif", np.full(SHAPE, 100.0))
+    # the damaged files are in B: a recent run's pictures come from its first condition
     whole = (quant / "A" / "a1.tif").read_bytes()
-    (quant / "A" / "cut.tif").write_bytes(whole[: len(whole) // 3])  # the first third of a stack
+    (quant / "B" / "cut.tif").write_bytes(whole[: len(whole) // 3])  # the first third of a stack
     flat = droplets(seed=99)[0].astype(np.float32)
     tifffile.imwrite(quant / "B" / "flat.tif", flat, imagej=True, resolution=(1 / XY_UM, 1 / XY_UM))
     paths["edge/quant"] = str(quant)

@@ -8,6 +8,10 @@ import { dataRoot, expect, login, runJob, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 
+// The point of these tests: the server refuses the all-zero blank's run and the truncated
+// stack (HTTP 422), which Chromium and WebKit log as failed loads.
+test.use({ expectedConsoleErrors: [/status of 422/] });
+
 test("a depth experiment with an all-zero blank is refused before it starts, naming the condition", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "edge", "depth"))}`);
   const side = page.getByRole("complementary", { name: "Analysis and run" });
@@ -43,7 +47,7 @@ test.describe("a folder run with a blank, a truncated stack and a 2D image", () 
     await expect(notice).toContainText("Incomplete: 2 files could not be measured");
     const files = notice.getByRole("list", { name: "Files not measured" }).getByRole("listitem");
     await expect(files).toHaveCount(2);
-    await expect(files.filter({ hasText: "A/cut.tif" })).toContainText(/^A\/cut\.tifthe file is truncated or damaged/);
+    await expect(files.filter({ hasText: "B/cut.tif" })).toContainText(/^B\/cut\.tifthe file is truncated or damaged/);
     await expect(files.filter({ hasText: "B/flat.tif" })).toContainText("a single 2D plane, not a z-stack");
   });
 
