@@ -37,5 +37,32 @@ def test_a_depth_run_with_an_all_zero_blank_is_refused_naming_the_condition(tmp_
     assert client.get("/api/jobs").json() == []  # nothing was queued
 
 
+def test_the_pre_check_says_what_the_run_would_refuse_and_passes_a_blank_of_another_size(
+    tmp_path,
+):
+    root = tmp_path / "data"
+    root.mkdir()
+    zero = write_stack(root / "zero blank.tif", np.zeros(SHAPE))
+    small = write_stack(root / "small blank.tif", np.full((SHAPE[0], 8, 8), 100.0))
+    stack = write_stack(root / "s1.tif", droplets(1))
+    settings = GuiSettings.create([root], tmp_path / "work")
+    client = TestClient(create_app(settings), base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+
+    def check(background, path=stack):
+        groups = [{"name": "A", "background": background, "stacks": [{"label": "a", "path": path}]}]
+        body = {"kind": "depth", "manifest": {"groups": groups}}
+        return client.post("/api/manifests/validate", json=body).json()
+
+    zeroed = check(zero)
+    assert not zeroed["ok"]
+    assert zeroed["problems"][0].startswith("group 'A': blank zero blank.tif: no slice")
+    assert check(small) == {"ok": True, "problems": []}  # used, and disclosed by the run
+    outside = tmp_path / "elsewhere.tif"
+    outside.write_bytes(b"")
+    (refused,) = check(small, str(outside))["problems"]
+    assert refused.startswith("group 'A': ") and "elsewhere.tif" in refused
+
+
 def test_only_depth_runs_check_their_blanks_up_front():
     assert blank_problems("domains", {"groups": [{"name": "A", "background": "/nope.tif"}]}) == []
