@@ -87,7 +87,9 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
     params = spec.get("params", {})
     if kind in MANIFEST_KINDS:  # the manifest, and the job options (--workers)
         manifest = job_dir / "manifest.json"
-        manifest.write_text(json.dumps(spec["manifest"], indent=2), encoding="utf-8")
+        # the folder it writes, so the run's record names it (resolved.output_dir)
+        kept = {**spec["manifest"], "output_dir": str(output_dir)}
+        manifest.write_text(json.dumps(kept, indent=2), encoding="utf-8")
         return [kind, str(manifest), "--output", str(output_dir), *option_args(kind, params)]
     if kind in COMMAND_KINDS:  # [figure KIND] INPUT [SECOND INPUT]: a table, stack or labels
         args = [kind, *([spec["variant"]] if spec.get("variant") else []), str(spec["input"])]
@@ -190,8 +192,17 @@ def job_source(kind: Kind, spec: dict[str, Any]) -> str | None:
 
 
 def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
+    """The stacks a run analyses: a manifest's, or the files a folder analysis reads
+    (`cli.quant_inputs`); None for a command or a folder that cannot be read."""
     if kind in MANIFEST_KINDS:
         return sum(len(g.get("stacks", [])) for g in spec["manifest"].get("groups", []))
+    if kind in ("quant3d", "quant2d"):
+        from ..cli import quant_inputs
+
+        try:
+            return len(quant_inputs(kind, Path(spec["input_dir"]))[0])
+        except OSError:  # the run itself says what is wrong with the folder
+            return None
     return None
 
 
@@ -418,6 +429,9 @@ class JobManager:
             line = raw.decode("utf-8", errors="replace")
             if line.startswith("Error:"):
                 last_error = line[len("Error:") :].strip()
+            elif last_error is not None and line.startswith("  ") and line.strip():
+                # the error's own lines (each file a quant run could not measure, and why)
+                last_error += "\n" + line.strip()
             if STACK_LINE.match(line):  # report.print_stack_line, once per analysed stack
                 with self._lock:
                     job = self._jobs[job_id]
