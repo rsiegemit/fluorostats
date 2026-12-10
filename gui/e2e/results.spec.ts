@@ -376,6 +376,19 @@ test.describe("a finished domains run", () => {
     await header.getByRole("button").click();
     await expect(header).toHaveAttribute("aria-sort", "descending");
     await expect(await firstStack()).toHaveText("t2");
+
+    // a column widens by dragging its heading's right edge, as in Numbers, and double-click gives its own width back
+    const before = (await header.boundingBox())!;
+    const edge = header.getByRole("separator", { name: "Width of Stack" });
+    const grip = (await edge.boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2 + 80, grip.y + grip.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(async () => (await header.boundingBox())!.width).toBeGreaterThan(before.width + 60);
+    await expect(header).toHaveAttribute("aria-sort", "descending"); // the drag did not sort
+    await edge.dblclick();
+    await expect.poll(async () => Math.round((await header.boundingBox())!.width)).toBe(Math.round(before.width));
   });
 
   test("Figures lists every figure beside a large view, and the lightbox opens and closes with Esc", async ({ page }) => {
