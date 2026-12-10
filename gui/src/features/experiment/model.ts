@@ -99,7 +99,9 @@ type DraftAction =
   | { type: "addBlank"; id: string; path: string }
   /** Give every condition this condition's blanks. */
   | { type: "blanksToAll"; id: string }
-  | { type: "removeBlank"; id: string; path: string };
+  | { type: "removeBlank"; id: string; path: string }
+  /** These stacks become their own condition's blanks (the answer to Run's question about files that look like blanks). */
+  | { type: "stacksToBlanks"; paths: string[] };
 
 export type Action = DraftAction | StackAction;
 
@@ -189,6 +191,8 @@ function conditionEdit(d: Draft, a: DraftAction): Draft {
     }
     case "removeBlank":
       return mapCondition(d, a.id, (c) => ({ ...c, blanks: c.blanks.filter((b) => b !== a.path) }));
+    case "stacksToBlanks":
+      return { ...d, conditions: d.conditions.map((c) => c.stacks.filter((s) => a.paths.includes(s.path)).reduce((acc, s) => addBlank(acc, s.path), c)) };
     case "acceptSuggestions":
       return acceptSuggestions(d);
     default:

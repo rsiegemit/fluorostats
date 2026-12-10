@@ -7,10 +7,11 @@ import { basename } from "@/lib/format";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { extrasLine } from "./ConditionHeader";
-import { usesExtras } from "./manifest";
 import { afterMarking } from "./model";
 import { runEstimate, runTime } from "./runEstimate";
 import type { Experiment } from "./useExperiment";
+import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
+import { useRunQuestions } from "./useRunQuestions";
 import s from "./RunPanel.module.css";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
@@ -158,22 +159,13 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
   );
 }
 
-/** Stacks that may be extra fields, still unanswered: Run asks once before counting them as samples. */
-const openSuggestions = (ex: Experiment) => (ex.manifestKind && usesExtras(ex.manifestKind) ? ex.counts.suggestions : 0);
-
 /** One sentence on what will run (or why it cannot yet), and Run. */
 function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
   const first = ex.checklist.find((item) => item.condition)?.condition;
   const disabled = !!ex.blocked || ex.checking;
-  // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same question
+  // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
-  const unanswered = openSuggestions(ex);
-  const [asking, setAsking] = useState(false);
-  const run = () => {
-    if (unanswered && !asking) return setAsking(true);
-    setAsking(false);
-    void ex.run();
-  };
+  const q = useRunQuestions(ex);
   return (
     <footer className={s.foot}>
       <div className={s.scope} aria-live="polite">
@@ -193,7 +185,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
               </button>
             )}
           </Notice>
-        ) : asking && unanswered > 0 ? (
+        ) : q.shown ? (
           // never "Ready to run." above the question that holds the run back
           <span>One question before the run:</span>
         ) : (
@@ -204,7 +196,10 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         {(ex.channelNotes ?? []).map((line) => (
           <Notice key={line}>{line}</Notice>
         ))}
-        {asking && unanswered > 0 && !ex.blocked && <ExtrasQuestion n={unanswered} {...afterMarking(ex.draft)} onMark={() => ex.dispatch({ type: "acceptSuggestions" })} onRun={run} />}
+        {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
+        {q.shown === "blanks" && q.blanks && !ex.blocked && (
+          <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
+        )}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}
@@ -217,8 +212,8 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         data-command="run"
         disabled={disabled}
         loading={ex.submitting}
-        onClick={run}
-        aria-describedby={ex.blocked ? "run-blocked" : asking && unanswered ? "run-extras" : undefined}
+        onClick={q.press}
+        aria-describedby={ex.blocked ? "run-blocked" : q.shown ? `run-${q.shown}` : undefined}
       >
         {ex.runLabel}
       </Button>

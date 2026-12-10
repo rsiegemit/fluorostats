@@ -196,4 +196,14 @@ describe("blanks across conditions", () => {
     expect(all.conditions.map((c) => c.blanks)).toEqual([["/d/blank 1.tif"], ["/d/blank 1.tif"]]);
     expect(all.conditions[1]!.stacks.map((st) => st.path)).toEqual(["/d/s.tif"]);
   });
+
+  it("stacks answered as blanks become their own condition's blanks", () => {
+    let d = withTwo();
+    d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/A/control.oib", "/d/A/s1.oib"] });
+    d = reducer(d, { type: "addStacks", id: d.conditions[1]!.id, paths: ["/d/B/s1.oib"] });
+    const next = reducer(d, { type: "stacksToBlanks", paths: ["/d/A/control.oib"] });
+    expect(next.conditions.map((c) => c.blanks)).toEqual([["/d/A/control.oib"], []]);
+    expect(next.conditions.map((c) => c.stacks.map((st) => st.path))).toEqual([["/d/A/s1.oib"], ["/d/B/s1.oib"]]);
+    expect(next.conditions[1]).toBe(d.conditions[1]);
+  });
 });
