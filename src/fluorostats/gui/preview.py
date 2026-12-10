@@ -422,6 +422,9 @@ _DEPTH = depth_batch.DEFAULTS
 class DepthIn(BaseModel):
     path: str
     blank: str | None = None
+    # a run's replicate blanks (one condition's), averaged slice by slice as the run does;
+    # given, they replace ``blank``, so a stack opened from a run previews as it was measured
+    blanks: list[str] = []
     channel: int = Field(_DEPTH["channel"], ge=0)
     surface: Literal["detect", "first_slice"] = _DEPTH["surface"]
     n_surface: int = Field(_DEPTH["n_surface"], ge=1)
@@ -460,16 +463,19 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         ),
         "windows": windows,
     }
-    blank_path = _path(request, body.blank)
+    paths = [p for p in (_path(request, b) for b in body.blanks or [body.blank]) if p is not None]
     t0 = time.perf_counter()
     notes = list(st.warnings)
     blank = None
-    if blank_path is not None:
+    if paths:
+        bg: str | list[str] = [str(p) for p in paths] if len(paths) > 1 else str(paths[0])
+        # the replicates after the first, with their times, keep one mean apart from another
+        others = tuple((str(p), p.stat().st_mtime_ns) for p in paths[1:])
         blank, blank_notes = _blank(
             request,
-            blank_path,
-            ("depth", body.channel, body.reducer),
-            lambda n: _run(depth_batch.load_blank, str(blank_path), cfg, notes=n),
+            paths[0],
+            ("depth", body.channel, body.reducer, *others),
+            lambda n: _run(depth_batch.load_blank, bg, cfg, notes=n),
         )
         notes += blank_notes
     r = _run(depth_batch.analyse_volume, st.data, st.meta, blank, cfg, st.path.name, notes=notes)
@@ -618,7 +624,7 @@ PREVIEW_MODELS: dict[str, type[BaseModel]] = {
     "viability": ViabilityIn,
 }
 # The request's own fields, which are not settings: the stack, its blank and the region of it.
-_NOT_SETTINGS = ("path", "blank", "region")
+_NOT_SETTINGS = ("path", "blank", "blanks", "region")
 
 
 def preview_fields(kind: str) -> list[str]:

@@ -11,6 +11,8 @@ export interface FromRun {
   name: string;
   analysis: AnalysisId;
   stack: string;
+  /** The stack's condition's blanks when it had several: the run subtracted their mean, and so does the preview. */
+  blanks?: string[];
 }
 
 interface AnalyzeState {
