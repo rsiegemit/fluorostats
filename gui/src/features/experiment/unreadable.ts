@@ -40,7 +40,7 @@ export function useUnreadable(paths: readonly string[]): ReadonlyMap<string, str
 /** "3 files can't be read: a — the file is empty (0 bytes); …. The run measures the rest and lists these as not measured." */
 export function unreadableSentence(reasons: ReadonlyMap<string, string>): string | null {
   if (!reasons.size) return null;
-  const listed = [...reasons].map(([p, why]) => `${fileStem(basename(p))} — ${why}`).join("; ");
+  const listed = [...reasons].map(([p, why]) => `${fileStem(basename(p))} — ${why.replace(/\.$/, "")}`).join("; ");
   const head = reasons.size === 1 ? "1 file can't be read" : `${reasons.size} files can't be read`;
   return `${head}: ${listed}. The run measures the rest and lists ${reasons.size === 1 ? "it" : "these"} as not measured.`;
 }
