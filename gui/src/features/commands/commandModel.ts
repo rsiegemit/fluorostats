@@ -18,9 +18,18 @@ const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "
 
 export const isCommandId = (t: unknown): t is CommandId => typeof t === "string" && COMMAND_IDS.includes(t);
 
-/** The first of `candidates` that `columns` has. */
-export const firstPresent = (candidates: readonly unknown[], columns: readonly string[]): string | null =>
-  (candidates.find((c) => typeof c === "string" && columns.includes(c)) as string | undefined) ?? null;
+/** The first of `candidates` that `columns` has; failing that, the first written in another case ("Condition" for
+    "condition"), as the table writes it. */
+export function firstPresent(candidates: readonly unknown[], columns: readonly string[]): string | null {
+  const names = candidates.filter((c): c is string => typeof c === "string");
+  const exact = names.find((c) => columns.includes(c));
+  if (exact !== undefined) return exact;
+  for (const c of names) {
+    const same = columns.find((col) => col.toLowerCase() === c.toLowerCase());
+    if (same !== undefined) return same;
+  }
+  return null;
+}
 
 /** The settings a command (or one of its figure kinds) shows. */
 export const formParams = (cmd: Command, variant: Variant | null): Param[] =>
