@@ -2,12 +2,12 @@ import { useAnalyses, useCommandOutputs } from "@/api/hooks";
 import type { AnalysisId, Run, Table } from "@/api/types";
 import { tableTool } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
-import { EmptyState } from "@/components";
+import { EmptyState, Notice } from "@/components";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { ScatterChart, type ReferenceLine } from "./ScatterChart";
-import { agreementRows, agreementVerdict, apByCondition, apRows, batchVerdict, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, isBatch, methodName, objectCounts, pairedRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedVerdict, scoreRows, signed, summaryScoreRows, validationVerdict, type Agreement } from "./methodsModel";
+import { agreementRows, agreementVerdict, apByCondition, apRows, batchVerdict, pairingNote, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, isBatch, methodName, objectCounts, pairedRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedVerdict, scoreRows, signed, summaryScoreRows, validationVerdict, type Agreement } from "./methodsModel";
 import { fileNamed } from "./summaryModel";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
@@ -133,7 +133,7 @@ function Ranking({ table, tool }: { table: Table; tool: AnalysisId | null }) {
     <section className={st.section} aria-label="Methods ranked against the reference">
       <h2 className={st.h2}>{title}</h2>
       <p className={st.verdict}>{rankingVerdict(table, tool)}</p>
-      <ChartFrame title="Mean absolute error" help="Each method's mean absolute error against the reference, best first; the line spans ± the SD of its errors. Filled: unbiased (mean error not significantly different from 0, one-sample t-test at a Bonferroni level)." data={tableData(table)}>
+      <ChartFrame title="Mean absolute error" help="Each method's mean absolute error against the reference, best first; the line spans ± the SD of its errors. Filled: no bias detected, neither by the one-sample t-test at a Bonferroni level nor by the 95% CI of the mean error (not proof of none). Hollow: a bias by either." data={tableData(table)}>
         <DotChart rows={rows} axis={{ title: "Mean absolute error", format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
       <PlainTable table={rankingTable(table, tool)} tool={tool} />
@@ -237,6 +237,7 @@ export function ValidateSummary({ run }: { run: Run }) {
             {(t) => (
               <>
                 <p className={st.verdict}>{batchVerdict(t, iou)}</p>
+                <WithTable file={scores}>{(all) => (pairingNote(all, run.config?.unmatched) ? <Notice>{pairingNote(all, run.config?.unmatched)}</Notice> : null)}</WithTable>
                 <MeanScores summary={t} />
               </>
             )}

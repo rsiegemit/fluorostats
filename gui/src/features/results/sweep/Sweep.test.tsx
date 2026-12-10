@@ -25,8 +25,9 @@ const SWEEP: Sweep = {
   measures: ["volume_fraction"],
   runs: values.map((value) => ({ value, path: value === 1.5 ? "/runs/a" : `/runs/a enrich ${value}`, job: value === 1.5 ? null : `j${value}`, status: "succeeded", parent: value === 1.5 })),
   means: values.flatMap((value) => order.map((condition, i) => ({ value, measure: "volume_fraction", condition, mean: (i + 1) / (10 * value), sem: 0.01, n: 3 }))),
-  contrasts: [],
-  trends: values.map((value) => ({ value, measure: "volume_fraction", rho: 0.86, p: 0.0003, n: 12 })),
+  // the run's own test of the highest mean against the lowest is clear at every value
+  contrasts: values.map((value) => ({ value, measure: "volume_fraction", group_a: "High 1.5%", group_b: "Gel", cliffs_delta: 1, p: 0.002, q: 0.004 })),
+  trends: values.map((value) => ({ value, measure: "volume_fraction", rho: 0.86, p: 0.0003, q: 0.0006, n: 12 })),
 };
 
 const wrap = (ui: React.ReactNode) =>
@@ -83,7 +84,8 @@ describe("the Sweep view", () => {
     expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend ρ > 0\) holds at all 3 values/)).toBeInTheDocument();
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(4);
-    expect(within(table).getAllByText("+0.86, p < 0.001")).toHaveLength(3);
+    expect(within(table).getAllByText("+0.86, q < 0.001")).toHaveLength(3);
+    expect(screen.getByText(/Settings tried after seeing the data are not independent tests/)).toBeInTheDocument();
   });
 
   it("says why it cannot be read", async () => {

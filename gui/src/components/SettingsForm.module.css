@@ -48,10 +48,64 @@
   border: 0;
 }
 .legend {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
   margin-bottom: var(--space-half);
   padding: 0;
   color: var(--ink-2);
   font-size: var(--text-md);
+}
+/* beside a list's name: how many of it are chosen */
+.aside {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.filterField {
+  width: 100%;
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: var(--text-md);
+}
+.filterField::placeholder {
+  color: var(--ink-2);
+}
+/* a list of choices: one hairline row each, the name left and its switch right (a settings list, not a form's checkboxes) */
+.switchList {
+  display: grid;
+  max-height: calc(var(--row) * 8);
+  overflow-y: auto;
+  border-block: 1px solid var(--line-soft);
+}
+.switchRow {
+  display: flex;
+  align-items: center;
+  min-height: var(--row);
+  border-top: 1px solid var(--line-soft);
+}
+.switchRow:first-child {
+  border-top: 0;
+}
+.switchRow > label {
+  display: flex;
+  flex: 1;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--text-md);
+}
+.switchRow > label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .check {
   display: flex;

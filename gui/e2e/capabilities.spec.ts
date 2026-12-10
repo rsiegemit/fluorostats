@@ -35,8 +35,8 @@ test("Compare groups on a table picked in the library runs the statistics and sh
   const dialog = await openTableCommand(page, "Compare groups…", "Compare groups");
   // The group column is preset to the table's "group"; tick one measure and add Welch's test.
   await expect(dialog.getByRole("combobox", { name: "Groups come from" })).toHaveValue("group");
-  await dialog.getByRole("checkbox", { name: "Area fraction" }).check();
-  await dialog.getByRole("checkbox", { name: "Welch t-test (parametric)" }).check();
+  await dialog.getByRole("switch", { name: "Area fraction" }).check();
+  await dialog.getByRole("switch", { name: "Welch t-test (parametric)" }).check();
   const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
   await runAndWait(page, dialog);
   const body = (await submitted).postDataJSON() as { kind: string; params: Record<string, unknown> };
@@ -58,8 +58,8 @@ test("Compare groups on a table picked in the library runs the statistics and sh
 test("Make a figure draws a box plot from the table and offers it as PNG, SVG and PDF", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   const dialog = await openTableCommand(page, "Make a figure…", "Make a figure");
-  await dialog.getByRole("radio", { name: "Box plot" }).click();
-  await dialog.getByRole("checkbox", { name: "Area fraction" }).check();
+  await dialog.getByRole("radio", { name: "Box", exact: true }).click();
+  await dialog.getByRole("switch", { name: "Area fraction" }).check();
   await runAndWait(page, dialog);
   const figure = summary(page).getByRole("figure").filter({ hasText: "box_area_fraction" });
   await expect(figure.getByRole("img", { name: "box_area_fraction" })).toBeVisible();
@@ -73,7 +73,7 @@ test("Export panels from the viewer writes the grey projection of the open stack
   await page.getByRole("toolbar", { name: "View" }).getByRole("button", { name: "More view actions" }).click();
   await page.getByRole("menu", { name: "More view actions" }).getByRole("menuitem", { name: "Export panels…" }).click();
   const dialog = page.getByRole("dialog", { name: "Export panels" });
-  await dialog.getByRole("checkbox", { name: "Grey projection (MIP)" }).check();
+  await dialog.getByRole("switch", { name: "Grey projection (MIP)" }).check();
   await expect(dialog.getByRole("textbox", { name: "Output folder" })).toHaveValue("");
   await runAndWait(page, dialog);
   await expect(summary(page).getByRole("img", { name: "mip" })).toBeVisible();

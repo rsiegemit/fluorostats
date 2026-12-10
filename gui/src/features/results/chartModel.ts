@@ -133,25 +133,28 @@ export function meanNote(mean: string, spread: string | null, kind: Spread, coun
 }
 
 /** A long group table (group, n, metric, mean, sem): the manifest drivers' *_group_summary.csv. */
-function longSummaries(table: Table, order: readonly string[]): GroupSummary[] {
+function longSummaries(table: Table, order: readonly string[], control: string | null): GroupSummary[] {
   const [gi, ni, mi, ai, si] = ["group", "n", "metric", "mean", "sem"].map((c) => col(table, c)) as number[];
   const groups = groupOrder(table.rows.map((r) => text(r[gi!])), order);
   const metrics = groupOrder(table.rows.map((r) => text(r[mi!])));
+  // each condition in its colour on the board (the control's grey kept for it), not by its place here
+  const colours = conditionSeries(groups, control, order);
   return metrics.map((metric) => ({
     metric,
     spread: "SEM",
-    points: groups.flatMap((group, series) => {
+    points: groups.flatMap((group, i) => {
       const r = table.rows.find((row) => text(row[gi!]) === group && text(row[mi!]) === metric);
-      return r ? [{ group, series, n: asFinite(r[ni!]), mean: asFinite(r[ai!]), spread: asFinite(r[si!]), median: null }] : [];
+      return r ? [{ group, series: colours[i]!, n: asFinite(r[ni!]), mean: asFinite(r[ai!]), spread: asFinite(r[si!]), median: null }] : [];
     }),
   }));
 }
 
 /** A wide condition table (condition, <metric>_count, _mean, _std, _median): the quant commands' per_condition.csv. */
-function wideSummaries(table: Table, order: readonly string[]): GroupSummary[] {
+function wideSummaries(table: Table, order: readonly string[], control: string | null): GroupSummary[] {
   const gi = col(table, "condition");
   const groups = groupOrder(table.rows.map((r) => text(r[gi])), order);
   const metrics = table.columns.filter((c) => c.endsWith("_mean")).map((c) => c.slice(0, -"_mean".length));
+  const colours = conditionSeries(groups, control, order);
   return metrics.map((metric) => {
     const at = (r: Scalar[], stat: string) => {
       const i = col(table, `${metric}_${stat}`);
@@ -160,9 +163,9 @@ function wideSummaries(table: Table, order: readonly string[]): GroupSummary[] {
     return {
       metric,
       spread: "SD",
-      points: groups.flatMap((group, series) => {
+      points: groups.flatMap((group, i) => {
         const r = table.rows.find((row) => text(row[gi]) === group);
-        return r ? [{ group, series, n: at(r, "count"), mean: at(r, "mean"), spread: at(r, "std"), median: at(r, "median") }] : [];
+        return r ? [{ group, series: colours[i]!, n: at(r, "count"), mean: at(r, "mean"), spread: at(r, "std"), median: at(r, "median") }] : [];
       }),
     };
   });
@@ -186,12 +189,12 @@ export function smallSampleSpread(summary: GroupSummary): GroupSummary {
   return { ...summary, spread: "SD", points: summary.points.map((p) => ({ ...p, spread: p.spread === null ? null : p.spread * Math.sqrt(p.n!) })) };
 }
 
-export function groupSummaries(table: Table, order: readonly string[] = []): GroupSummary[] {
+export function groupSummaries(table: Table, order: readonly string[] = [], control: string | null = null): GroupSummary[] {
   const has = (c: string) => table.columns.includes(c);
   const all = ["group", "metric", "mean", "sem"].every(has)
-    ? longSummaries(table, order)
+    ? longSummaries(table, order, control)
     : has("condition") && table.columns.some((c) => c.endsWith("_mean"))
-      ? wideSummaries(table, order)
+      ? wideSummaries(table, order, control)
       : [];
   return all.filter((s) => s.points.some((p) => p.mean !== null));
 }

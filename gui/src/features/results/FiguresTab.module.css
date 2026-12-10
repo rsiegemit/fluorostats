@@ -1,21 +1,33 @@
-.page {
+/* The Figures tab as a viewer: a source list of every figure on the left (a small print and
+   its name per row, grouped under quiet heads), and the chosen figure large on paper beside it,
+   docked on the board's hairline. Not a contact sheet of cards. */
+.browser {
   display: grid;
-  gap: var(--space-6);
-  padding: var(--space-4);
+  grid-template-columns: var(--index-w) minmax(0, 1fr);
+  gap: 1px;
+  /* the window under the top bar and the tab strip (and its hairline): the print fits it whole */
+  height: calc(100vh - var(--topbar-h) - var(--tab-h) - 1px);
+  min-height: 0;
+  background: var(--sunk);
 }
-.group {
+.list {
   display: grid;
+  align-content: start;
   gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-3) var(--space-2);
+  overflow: auto;
+  background: var(--paper);
 }
-.groupHead {
-  display: grid;
-  gap: var(--space-half);
-}
-.h2 {
+.listHead {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  font-size: var(--text-lg);
+  padding: 0 var(--space-2) var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-sm);
 }
 .count {
   color: var(--ink-2);
@@ -23,91 +35,117 @@
   font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
 }
-.lede {
-  max-width: 72ch;
-  color: var(--ink-2);
-}
-/* A contact sheet: as many prints across as fit at a readable size; the wide QC strips
-   (four panels each) get half as much again as a page figure's width. Every print in a group sits on a mat
-   of one shape, so rows line up whatever each PNG's size. */
-.grid {
-  --mat-aspect: 4 / 3;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--contact-w)), 1fr));
-  align-items: start;
-  gap: var(--space-5) var(--space-4);
+.rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.grid[data-shape="strip"] {
-  --mat-aspect: 7 / 2;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(1.5 * var(--contact-w))), 1fr));
-}
-.card {
+.row {
   display: grid;
+  grid-template-columns: var(--control-lg) minmax(0, 1fr);
   gap: var(--space-2);
-  min-width: 0;
-}
-/* The mat: a mid-tone ground the print sits on with an even margin, as on a photo app's
-   contact sheet, so white paper does not glare from the dark surface. The print is the
-   file as written, with a thin paper edge, held a little under full white; hovered, and
-   in the lightbox, it shows at full brightness. Nothing is recoloured. */
-.thumb {
-  display: grid;
-  /* one definite cell, so the print's max-width and max-height hold it whole inside the mat */
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  place-items: center;
+  align-items: center;
   width: 100%;
-  aspect-ratio: var(--mat-aspect);
-  padding: var(--space-3);
-  overflow: hidden;
+  min-height: var(--control-lg);
+  padding: var(--space-half) var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
-  background: var(--mat);
-  color: var(--ink-2);
-  text-decoration: none;
-  cursor: zoom-in;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: default;
 }
-.thumb:focus-visible {
+.row:hover {
+  background: var(--raise);
+}
+.row[aria-current] {
+  background: var(--accent-subtle);
+  color: var(--ink);
+}
+.row:focus-visible {
   box-shadow: var(--focus-ring);
   outline: var(--focus-outline);
 }
-.thumb img {
-  display: block;
+.rowThumb {
+  display: grid;
+  place-items: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  overflow: hidden;
+  color: var(--ink-2);
+}
+.rowThumb img {
   max-width: 100%;
   max-height: 100%;
   border-radius: var(--radius-hair);
   background: var(--fig-paper);
-  box-shadow:
-    0 0 0 1px var(--print-edge),
-    var(--e1);
+  box-shadow: 0 0 0 1px var(--print-edge);
   object-fit: contain;
-  filter: var(--print-dim);
-  transition: filter var(--dur-fast) var(--ease-out);
 }
-.thumb:hover img,
-.thumb:focus-visible img {
-  filter: none;
+.rowName {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.viewer {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--paper);
+}
+.viewerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control);
+}
+.viewerTitle {
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lede {
+  max-width: 72ch;
+  color: var(--ink-2);
+}
+/* the print as written, whole, on its own paper, as large as the pane allows */
+.stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+}
+.print {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  background: var(--fig-paper);
+  box-shadow: 0 0 0 1px var(--print-edge);
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.none {
+  padding: var(--space-4);
+  color: var(--ink-2);
 }
 .broken {
   display: grid;
   justify-items: center;
   gap: var(--space-1);
+  max-width: 48ch;
+  color: var(--ink-2);
   font-size: var(--text-sm);
-}
-.meta {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.title {
-  min-width: 0;
-  color: var(--ink);
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
+  text-align: center;
 }
 .links {
   display: inline-flex;

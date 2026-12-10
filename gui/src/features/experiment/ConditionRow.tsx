@@ -8,7 +8,7 @@ import { dirname } from "@/lib/format";
 import { viewWillChange } from "@/lib/focusRescue";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionHeader, unreadableNoteId } from "./ConditionHeader";
-import type { Action, Condition, Draft } from "./model";
+import { type Action, type Condition, type Draft, stackName } from "./model";
 import type { MappedProblem } from "./problems";
 import type { StackSelection } from "./selection";
 import { keyboardMove } from "./stackEdits";
@@ -16,7 +16,11 @@ import { StackTile } from "./StackTile";
 import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
-import { shownConditionNames } from "./naming";
+import { shownConditionNames, withoutCondition } from "./naming";
+import { distinctNames } from "@/lib/distinctNames";
+
+/** About as many characters of a caption as a tile shows. */
+const TILE_CHARS = 14;
 
 export interface ConditionRowProps {
   draft: Draft;
@@ -117,6 +121,8 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
+  // each caption without the condition's name (the row's header says it), then cut apart from its neighbours'
+  const captions = distinctNames(c.stacks.map((st) => withoutCondition(stackName(st), c.name)), TILE_CHARS);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
   const openInExplore = useOpenInExplore();
   const move = (stackId: string, key: string) => {
@@ -134,7 +140,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
         <div key={st.id} data-stack={st.id} className={s.tileSlot}>
           <StackTile
             stack={st}
-            condition={c.name}
+            shortName={captions[i]!}
             selected={selection.ids.includes(st.id)}
             lifted={!!drag.dragging?.includes(st.id)}
             slotBefore={slot === i}

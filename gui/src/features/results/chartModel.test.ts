@@ -1,4 +1,5 @@
 import type { Table } from "@/api/types";
+import { conditionSeries } from "@/lib/color";
 import { circularBins, extent, groupSummaries, meanNote, paddedDomain, scatterGroups, smallSampleSpread } from "./chartModel";
 
 describe("a condition mean's note", () => {
@@ -146,5 +147,12 @@ describe("condition summaries as the run wrote them", () => {
 
   it("finds no summaries in another layout", () => {
     expect(groupSummaries({ columns: ["a", "b"], rows: [[1, 2]], truncated: false })).toEqual([]);
+  });
+
+  it("draws each condition in its board colour, the control's grey kept for the control, past seven conditions too", () => {
+    const names = Array.from({ length: 9 }, (_, i) => `Group ${i + 1}`);
+    const table: Table = { columns: ["condition", "n_mean"], rows: names.map((n, i) => [n, i]), truncated: false };
+    expect(groupSummaries(table, names)[0]!.points.map((p) => p.series)).toEqual(conditionSeries(names, null, names));
+    expect(groupSummaries(table, names, "Group 3")[0]!.points.map((p) => p.series)).toEqual(conditionSeries(names, "Group 3", names));
   });
 });
