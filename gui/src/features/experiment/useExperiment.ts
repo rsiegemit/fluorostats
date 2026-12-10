@@ -10,6 +10,7 @@ import { useExperimentManifest } from "./useExperimentManifest";
 import { tuneHolds, useExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
+import { useChannelCheck } from "./useChannelCheck";
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
     analysis chosen for it, whether it can run, and running it. `firstRoot` is where
@@ -40,11 +41,12 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     firstPlanes: firstMeta.data?.shape[1] ?? null,
   });
   const channels = meta.data?.channels ?? [];
+  const channelNotes = useChannelCheck(draft, manifestKind, blanksUsed);
   const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    analyses, fill, apply, meta, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, apply, meta, channelNotes, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,

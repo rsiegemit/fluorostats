@@ -250,7 +250,7 @@ function ColumnPicker({ columns, hidden, onChange }: ColumnsProps) {
 /** The column picker's open panel: placed under its anchor, dismissed by Escape or a click outside. */
 function ColumnPanel({ anchor, onClose, columns, hidden, onChange }: ColumnsProps & { anchor: RefObject<HTMLSpanElement>; onClose: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
-  const pos = usePopoverPosition(anchor);
+  const pos = usePopoverPosition(anchor, panel);
   usePopoverDismissal(panel, anchor, onClose);
 
   const toggle = (i: number) => {

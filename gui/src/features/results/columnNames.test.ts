@@ -10,7 +10,10 @@ describe("a run's tables in words", () => {
   it("names columns as the board does, with their units", () => {
     expect(columnLabel("group_a", "domains")).toBe("First condition");
     expect(columnLabel("cliffs_delta", "domains")).toBe("Cliff's δ");
-    expect(columnLabel("volume_fraction", "domains")).toBe("Share of gel volume");
+    // a share is shown in % everywhere, tables as on the board
+    expect(columnLabel("volume_fraction", "domains")).toBe("Share of gel volume (%)");
+    expect(cellText(0.0604, col("live_cov_frac"), "viability")).toBe("6.04");
+    expect(cellText(null, col("live_cov_frac"), "viability")).toBe("—");
     expect(columnLabel("eq_diameter_um", "domains")).toMatch(/\(µm\)$/);
     // a trend table's columns, and the command's correction in words with its measures counted right
     expect(["order", "n_groups", "statistic", "position"].map((c) => columnLabel(c, null))).toEqual(["Order", "Groups", "Statistic", "Place in the order"]);

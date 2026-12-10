@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { fitRows, hasSurfaceDetail, stackCurves } from "./depthModel";
+import { fitRows, fitVerdict, hasSurfaceDetail, stackCurves } from "./depthModel";
 import { DASHES } from "./summaryModel";
 
 describe("stackCurves", () => {
@@ -35,6 +35,18 @@ describe("stackCurves", () => {
 
   it("gives nothing when the measure is not in the table", () => {
     expect(stackCurves({ ...long, columns: long.columns.slice(0, 4) }, "normalized")).toEqual([]);
+  });
+});
+
+describe("why a fit was not accepted", () => {
+  const row = (lambda: number | null, r2: number | null, ok: boolean | null) => ({ group: "g", stack: "s", aux: false, lambda, r2, ok, surfaceOffset: null, censored: null });
+  it("is read from the run's columns: a λ past the stack's depth, or an R² below the threshold", () => {
+    expect(fitVerdict(row(82, 0.97, true), 0.85)).toBe("Yes");
+    expect(fitVerdict(row(null, 1, false), 0.85)).toBe("No: too flat to fit within the stack (λ longer than its depth, or shorter than a step)");
+    expect(fitVerdict(row(138, 0.815, false), 0.85)).toBe("No: R² 0.815 below 0.85 (λ 138 not used)");
+    expect(fitVerdict(row(138, 0.815, false), null)).toBe("No: R² too low (λ 138 not used)");
+    expect(fitVerdict(row(null, null, false), 0.85)).toBe("No: the fit did not converge");
+    expect(fitVerdict(row(null, null, null), 0.85)).toBe("—");
   });
 });
 

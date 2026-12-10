@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, setti
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { defaultOutput, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName } from "./commandModel";
+import { defaultOutput, emptyGroups, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
@@ -59,11 +59,19 @@ export function CommandDialog(props: CommandDialogProps) {
 function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, given?: SettingValues, parent?: ParentRun) {
   const columns = table?.columns ?? [];
   const control = parent?.control ?? null;
-  const groupsOf = (v: SettingValues) => (table ? tableContext(table, groupColumnOf(cmd, v, columns)).groups : []);
+  // the groups the filters leave with a value: a group with none (no accepted fit) is never in the order
+  const groupsOf = (v: SettingValues) => {
+    if (!table) return [];
+    const group = groupColumnOf(cmd, v, columns);
+    const empty = emptyGroups(table, { ...v, group });
+    return tableContext(table, group).groups.filter((g) => !empty.includes(g));
+  };
   // a figure of another group column starts again from its groups: the run's colours, else the command's own
   const colorsOf = (v: SettingValues) => (cmd.id === "figure" ? { order: "", colors: "", ...runColorsStart(cmd, groupsOf(v), parent) } : {});
   // the control first in a trend; a figure in the run's colours; extra fields and rejected values left out of the tests, as the run's own tests do
-  const starts = { ...orderStart(cmd, groupsOf(given ?? {}), control), ...runColorsStart(cmd, groupsOf(given ?? {}), parent), ...(table ? rowFilterStart(cmd, table, given) : {}) };
+  const filters = table ? rowFilterStart(cmd, table, given) : {};
+  const startGroups = groupsOf({ ...given, ...filters });
+  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters };
   const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>
@@ -91,6 +99,14 @@ function useJoinColumns(cmd: Command, table: Table | null, values: SettingValues
   return cmd.id === "join" ? shared : undefined;
 }
 
+/** The form's values as sent, without the groups its filters leave with no value, and what the dialog says about them. */
+function leftOutGroups(cmd: Command, table: Table | null, values: SettingValues, groups: number) {
+  const empty = table && (cmd.id === "stats" || cmd.id === "power") ? emptyGroups(table, { ...values, group: groupColumnOf(cmd, values, table.columns) }) : [];
+  const sent = withoutGroups(values, empty);
+  const left = typeof sent.order === "string" ? sent.order.split(",").filter((g) => g.trim()).length : groups - empty.length;
+  return { sent, leftOut: emptyGroupsNote(empty, values, left) };
+}
+
 function CommandForm({ cmd, table, input, onClose, given, channels, run: parent, variant: startVariant }: CommandDialogProps & { cmd: Command; table: Table | null }) {
   const columns = table?.columns ?? [];
   const [variantId, setVariantId] = useState<string | null>(cmd.variants.find((v) => v.id === startVariant)?.id ?? cmd.variants[0]?.id ?? null);
@@ -104,7 +120,8 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
   const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
   const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette };
-  const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values)];
+  const { sent, leftOut } = leftOutGroups(cmd, table, values, context.table?.groups.length ?? 0);
+  const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values), ...(leftOut.problem ? [leftOut.problem] : [])];
   const chooseVariant = (id: string) => {
     setVariantId(id);
     reset(cmd.variants.find((v) => v.id === id) ?? null);
@@ -113,10 +130,10 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const run = () =>
     void submit({
       kind: cmd.id,
-      label: jobLabel(cmd, input, variant, valuesToSend(params, values), columnLabels),
+      label: jobLabel(cmd, input, variant, valuesToSend(params, sent), columnLabels),
       input_file: input,
       variant: variantId,
-      params: valuesToSend(params, values),
+      params: valuesToSend(params, sent),
       output_dir: output.trim() || null,
     });
   const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} />;
@@ -129,6 +146,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
           <FileSetting key={p.name} param={p} value={values[p.name]} onChange={(v) => change(p.name, v)} start={dirname(input)} />
         ))}
       {leavesExtraOut(values) && <p className={s.note}>Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.</p>}
+      {leftOut.note && <p className={s.note}>{leftOut.note}</p>}
       {rejectedOut(values).map((line) => (
         <p key={line} className={s.note}>
           {line}

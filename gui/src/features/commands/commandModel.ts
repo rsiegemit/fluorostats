@@ -114,6 +114,63 @@ export function rejectedOut(values: SettingValues): string[] {
   });
 }
 
+/** A filter "column=value" or "column!=value" as its parts. */
+const FILTER = /^([^!=]+)(!?=)(.*)$/;
+
+/** Whether a table cell equals a filter's value as the command compares them (1 is "1", true is "True"). */
+const sameValue = (cell: unknown, value: string) =>
+  String(cell) === value || (typeof cell === "number" && value.trim() !== "" && cell === Number(value)) || (typeof cell === "boolean" && (cell ? ["1", "True", "true"] : ["0", "False", "false"]).includes(value));
+
+/** Whether a row passes every filter of `where` (filters on a column the table lacks pass). */
+function passes(table: Table, row: readonly unknown[], where: readonly string[]): boolean {
+  return where.every((f) => {
+    const m = FILTER.exec(f);
+    const i = m ? table.columns.indexOf(m[1]!.trim()) : -1;
+    if (!m || i < 0) return true;
+    return sameValue(row[i], m[3]!.trim()) === (m[2] === "=");
+  });
+}
+
+const isValue = (v: unknown) => v !== null && v !== undefined && v !== "" && !(typeof v === "number" && !Number.isFinite(v));
+
+/**
+ * The groups of the form's group column that its row filters and measures leave with no
+ * value (a time point where no λ fit was accepted): a trend or test cannot use them, and
+ * their rejected values are never averaged instead. In the table's order.
+ */
+export function emptyGroups(table: Table, values: SettingValues): string[] {
+  const gi = typeof values.group === "string" ? table.columns.indexOf(values.group) : -1;
+  if (gi < 0) return [];
+  const where = Object.values(values).flatMap(filterList).filter((f) => FILTER.test(f));
+  const measures = chosenMeasures(values).map((m) => table.columns.indexOf(m)).filter((i) => i >= 0);
+  const kept = table.rows.filter((r) => passes(table, r, where) && (!measures.length || measures.some((i) => isValue(r[i]))));
+  const left = new Set(kept.map((r) => String(r[gi])));
+  return distinct(table, gi).filter((g) => !left.has(g));
+}
+
+/** A form's values with `groups` taken out of its order. */
+export function withoutGroups(values: SettingValues, groups: readonly string[]): SettingValues {
+  if (typeof values.order !== "string" || !groups.length) return values;
+  return { ...values, order: values.order.split(",").map((g) => g.trim()).filter((g) => g && !groups.includes(g)).join(", ") };
+}
+
+const andList = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * What the dialog says about the groups left out (`emptyGroups`): which, and why, in one
+ * sentence; and, for a trend left with fewer than three groups (`left`), why it cannot run.
+ */
+export function emptyGroupsNote(empty: readonly string[], values: SettingValues, left: number): { note: string | null; problem: string | null } {
+  const trend = trendOnly(values);
+  const problem = trend && left < 3 ? `A trend needs three or more groups with values; only ${left} ${left === 1 ? "is" : "are"} left. Compare them on the board instead.` : null;
+  if (!empty.length) return { note: null, problem };
+  const measure = chosenMeasures(values)[0];
+  const info = measure ? columnMetric(measure).info : null;
+  const why = info ? `${info.missingWhy ?? "no value"} of ${inProse(info.label)}` : "no rows";
+  const one = empty.length === 1;
+  return { note: `${andList(empty)} ${one ? "has" : "have"} ${why} and ${one ? "is" : "are"} left out of the ${trend ? "trend" : "tests"}.`, problem };
+}
+
 /** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups, then `starts` (e.g. `rowFilterStart`) and what the caller gives. */
 export function initialValues(cmd: Command, variant: Variant | null, columns: readonly string[], given: SettingValues = {}, groups: readonly string[] = [], starts: SettingValues = {}): SettingValues {
   const params = formParams(cmd, variant);

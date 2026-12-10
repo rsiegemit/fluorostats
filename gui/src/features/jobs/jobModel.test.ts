@@ -196,6 +196,15 @@ describe("failure advice", () => {
     expect(failureAdvice({ status: "cancelled", error: null })).toMatch(/You stopped/);
     expect(failureAdvice({ status: "interrupted", error: null })).toMatch(/closed while this ran/);
   });
+
+  it("never sends a side run (a trend, a plan, a figure) back to Experiment", () => {
+    for (const status of ["failed", "cancelled", "interrupted"] as const) {
+      const advice = failureAdvice({ status, error: "--order 24 h: no such group", kind: "stats" });
+      expect(advice).not.toMatch(/Experiment/);
+    }
+    expect(failureAdvice({ status: "failed", error: "boom", kind: "stats" })).toMatch(/where you set it up/);
+    expect(failureAdvice({ status: "failed", error: "boom", kind: "depth" })).toMatch(/Experiment/);
+  });
 });
 
 describe("remainingText", () => {
