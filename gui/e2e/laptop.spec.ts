@@ -91,7 +91,11 @@ for (const viewport of [
       expect(stats.status).toBe("succeeded");
       await login(page, `/results?path=${encodeURIComponent(stats.output_dir)}`);
       const dialog = await analyseTable(page, "pairwise.csv", "Make a figure…", "Make a figure");
+      // the heatmap is previewed live while it is set up, as the command will draw it
+      await dialog.getByRole("radio", { name: /Heatmap/ }).click();
+      await expect(dialog.getByRole("img", { name: /^Heatmap of / })).toBeVisible();
       await dialog.getByRole("radio", { name: /Lollipop/ }).click();
+      await expect(dialog.getByRole("img", { name: /^Heatmap of / })).toHaveCount(0);
       const labels = dialog.getByRole("combobox", { name: "Labels" });
       await expect(labels).toHaveValue("metric");
       const run = dialog.getByRole("button", { name: "Run" });

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, Columns3, Download } from "lucide-react";
 import { ICON, ICON_SM_STRONG } from "@/components/icon";
@@ -176,19 +176,36 @@ interface GridProps {
   onShowMore: () => void;
 }
 
-/** The sortable table of the first `shown` rows, with a button for more. */
+/** The narrowest a column is dragged to (px): its heading's first letters and the sort arrow still show. */
+const MIN_COL_W = 48;
+/** One arrow-key press on a column's edge (px), the 8-pt grid's step. */
+const COL_STEP = 8;
+
+/** The width a column was given by dragging its edge, applied to its heading and every cell; none: its own width. */
+const widthStyle = (w: number | undefined): CSSProperties | undefined => (w === undefined ? undefined : { width: w, minWidth: w, maxWidth: w });
+
+/** The sortable table of the first `shown` rows, with a button for more. Each column's right edge drags to resize it, as in Numbers. */
 function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore }: GridProps) {
+  // by column name, so a width outlives hiding or sorting; a new file starts at natural widths
+  const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  const resize = (name: string, w: number | null) =>
+    setWidths((m) => {
+      const next = new Map(m);
+      if (w === null) next.delete(name);
+      else next.set(name, Math.max(MIN_COL_W, Math.round(w)));
+      return next;
+    });
   return (
     <div className={s.scroll} tabIndex={0} aria-label={`${file.name} table`}>
       <table className={s.table}>
-        <TableHead visible={visible} tool={tool} sort={sort} onSort={onSort} />
+        <TableHead visible={visible} tool={tool} sort={sort} onSort={onSort} widths={widths} onResize={resize} />
         <tbody>
           {rows.slice(0, shown).map((row, i) => (
             <tr key={i}>
               {visible.map((c) => {
                 const text = cellText(row[c.index], c, tool);
                 return (
-                  <td key={c.index} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? text : undefined)}>
+                  <td key={c.index} style={widthStyle(widths.get(c.name))} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? text : undefined)}>
                     {text}
                   </td>
                 );
@@ -209,7 +226,17 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore 
   );
 }
 
-function TableHead({ visible, tool, sort, onSort }: { visible: Column[]; tool: AnalysisId | null; sort: Sort | null; onSort: (sort: Sort | null) => void }) {
+interface HeadProps {
+  visible: Column[];
+  tool: AnalysisId | null;
+  sort: Sort | null;
+  onSort: (sort: Sort | null) => void;
+  widths: ReadonlyMap<string, number>;
+  /** A column's new width in px; null: back to its own width. */
+  onResize: (name: string, width: number | null) => void;
+}
+
+function TableHead({ visible, tool, sort, onSort, widths, onResize }: HeadProps) {
   return (
     <thead>
       <tr>
@@ -219,23 +246,76 @@ function TableHead({ visible, tool, sort, onSort }: { visible: Column[]; tool: A
             <th
               key={c.index}
               scope="col"
-              className={clsx(c.type === "number" && s.num)}
+              // named by its words alone: its resize edge's name ("Width of …") is not part of the heading's
+              aria-label={columnLabel(c.name, tool)}
+              style={widthStyle(widths.get(c.name))}
+              className={clsx(s.headCell, c.type === "number" && s.num)}
               aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
             >
-              <button type="button" className={s.sortButton} title={c.name} onClick={() => onSort(nextSort(sort, c.index))}>
-                <span className={s.headText}>{columnLabel(c.name, tool)}</span>
-                {on &&
-                  (sort!.dir === "asc" ? (
-                    <ArrowUp {...ICON_SM_STRONG} aria-hidden="true" />
-                  ) : (
-                    <ArrowDown {...ICON_SM_STRONG} aria-hidden="true" />
-                  ))}
-              </button>
+              <ResizeEdge label={columnLabel(c.name, tool)} width={widths.get(c.name)} onResize={(w) => onResize(c.name, w)} />
+              <SortButton c={c} tool={tool} on={on} sort={sort} onSort={onSort} />
             </th>
           );
         })}
       </tr>
     </thead>
+  );
+}
+
+/**
+ * A column's right edge: drag it to make the column wider or narrower, double-click it for the
+ * column's own width again; from the keyboard, ← and → step it by 8 px and Home gives the
+ * column's own width back (a separator a screen reader names with the column).
+ */
+function ResizeEdge({ label, width, onResize }: { label: string; width: number | undefined; onResize: (w: number | null) => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const current = () => width ?? ref.current?.parentElement?.getBoundingClientRect().width ?? MIN_COL_W;
+  const onPointerDown = (e: ReactPointerEvent<HTMLSpanElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const [x0, w0] = [e.clientX, current()];
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const move = (m: PointerEvent) => onResize(w0 + m.clientX - x0);
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLSpanElement>) => {
+    const step = e.key === "ArrowRight" ? COL_STEP : e.key === "ArrowLeft" ? -COL_STEP : 0;
+    if (step) onResize(current() + step);
+    else if (e.key === "Home") onResize(null);
+    else return;
+    e.preventDefault();
+  };
+  return (
+    <span
+      ref={ref}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Width of ${label}`}
+      aria-valuenow={width === undefined ? undefined : Math.round(width)}
+      aria-valuemin={MIN_COL_W}
+      tabIndex={0}
+      className={s.resize}
+      title="Drag to resize; double-click for the column's own width"
+      onPointerDown={onPointerDown}
+      onDoubleClick={() => onResize(null)}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
+
+/** A heading's words, sorting its column (ascending, descending, off) when pressed. */
+function SortButton({ c, tool, on, sort, onSort }: { c: Column; tool: AnalysisId | null; on: boolean; sort: Sort | null; onSort: (sort: Sort | null) => void }) {
+  return (
+    <button type="button" className={s.sortButton} title={c.name} onClick={() => onSort(nextSort(sort, c.index))}>
+      <span className={s.headText}>{columnLabel(c.name, tool)}</span>
+      {on && (sort!.dir === "asc" ? <ArrowUp {...ICON_SM_STRONG} aria-hidden="true" /> : <ArrowDown {...ICON_SM_STRONG} aria-hidden="true" />)}
+    </button>
   );
 }
 

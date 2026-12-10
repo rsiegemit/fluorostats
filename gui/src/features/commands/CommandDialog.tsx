@@ -12,6 +12,7 @@ import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
+import { FigurePreview, PREVIEWED } from "./FigurePreview";
 import s from "./Commands.module.css";
 
 /** The run a table belongs to: its folder, its control condition and its conditions in order (each keeps its colour). */
@@ -173,6 +174,8 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
           <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} exclude={input} />
         ))}
       <FormNotes values={values} notes={[leftOut.note, censored]} />
+      {/* a forest plot or heatmap drawn live from the table, as the command will draw it, while it is set up */}
+      {cmd.id === "figure" && variant && table && PREVIEWED.has(variant.id) && <FigurePreview kind={variant.id} table={table} values={values} />}
       <SettingsForm params={params.filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
       <OutputField value={output} onChange={setOutput} />
       {error && (
