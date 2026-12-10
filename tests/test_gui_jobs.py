@@ -162,6 +162,15 @@ def test_option_args_maps_gui_switches_to_cli_flags():
     assert count_stacks("stats", {"input": "t.csv"}) is None
 
 
+def test_scoring_a_folder_counts_its_label_images(tmp_path):
+    # a long scoring run shows its progress: each image is a line as it is scored
+    for name in ("a.tif", "b.png", "notes.txt"):
+        (tmp_path / name).write_bytes(b"")
+    spec = {"input": str(tmp_path), "params": {"batch": True}}
+    assert count_stacks("validate", spec) == 2
+    assert count_stacks("validate", {"input": str(tmp_path / "a.tif"), "params": {}}) is None
+
+
 def test_a_folder_run_counts_the_files_its_command_reads(tmp_path):
     # Regression (M3): folder runs showed "0 of 0 stacks" for the whole run.
     (tmp_path / "A").mkdir()

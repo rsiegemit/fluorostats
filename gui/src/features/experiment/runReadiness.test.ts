@@ -14,7 +14,7 @@ const folderRun = (over: Partial<RunState> = {}): RunState => ({
   draft: emptyDraft(),
   validation: { state: "idle", problems: [] },
   mapped: [],
-  folderInputs: { stacks: 2, conditions: 1, pending: false, first: "/data/A/a1.tif", names: ["A"], paths: ["/data/A/a1.tif", "/data/A/a2.tif"], leftOut: [], mixed: [] },
+  folderInputs: { labelFiles: [], stacks: 2, conditions: 1, pending: false, first: "/data/A/a1.tif", names: ["A"], paths: ["/data/A/a1.tif", "/data/A/a2.tif"], leftOut: [], mixed: [] },
   effectiveInput: "/data",
   settingProblems: [],
   firstPlanes: null,
@@ -36,7 +36,7 @@ describe("describeRun", () => {
   });
 
   it("waits until the folder's files are listed: what it would ask about (files named like blanks) is known only then", () => {
-    const counting = folderRun({ folderInputs: { stacks: 0, conditions: 0, pending: true, first: null, names: [], paths: [], leftOut: [], mixed: [] } });
+    const counting = folderRun({ folderInputs: { labelFiles: [], stacks: 0, conditions: 0, pending: true, first: null, names: [], paths: [], leftOut: [], mixed: [] } });
     expect(describeRun(counting).blocked).toBe("Counting stacks…");
   });
 

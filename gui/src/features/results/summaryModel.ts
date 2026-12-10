@@ -8,6 +8,7 @@ import { asFinite } from "@/lib/format";
 import { columnMetric, metricInfo, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 import { naturalCompare } from "@/features/library/libraryModel";
+import { SIGNIFICANT } from "./board/words";
 
 export type { SummarySpec, ValueFormat };
 
@@ -117,6 +118,8 @@ export interface StripGroup {
   censoredAbove?: number;
   /** The smallest bound those samples lie beyond (the shallowest such stack's depth), or null. */
   censorBound?: number | null;
+  /** Primary samples with no value because no volume of them could be analysed (usable volume 0). */
+  noVolume?: number;
 }
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
@@ -162,6 +165,8 @@ export function stripGroups(
   const isShort = (r: Scalar[]) => ci >= 0 && isAux(r) && asFinite(r[ci]) === 0;
   const censor = columnMetric(metric).info.censored;
   const [ai, bi] = censor ? [col(table, censor.above), col(table, censor.bound)] : [-1, -1];
+  // a sample with no usable volume has no value for any per-volume measure: said as that, not "no value"
+  const ui = col(table, "usable_volume_mm3");
   const names = groupOrder(
     table.rows.map((r) => String(r[gi] ?? "")),
     order,
@@ -180,6 +185,7 @@ export function stripGroups(
     }
     const primary = points.filter((p) => !p.aux);
     const censored = ai < 0 ? [] : rows.filter((r) => !isAux(r) && valueOf(r) === null && r[ai] === "above");
+    const noVolume = ui < 0 ? 0 : rows.filter((r) => !isAux(r) && valueOf(r) === null && asFinite(r[ui]) === 0).length;
     const bounds = censored.map((r) => asFinite(r[bi])).filter((b): b is number => b !== null);
     return {
       name,
@@ -192,6 +198,7 @@ export function stripGroups(
       missing,
       short: all.length - rows.length,
       ...(censored.length ? { censoredAbove: censored.length, censorBound: bounds.length ? Math.min(...bounds) : null } : {}),
+      ...(noVolume ? { noVolume } : {}),
     };
   });
 }
@@ -405,11 +412,14 @@ export function deltaSize(delta: number): DeltaSize {
   return m < small ? "negligible" : m < medium ? "small" : m < large ? "medium" : "large";
 }
 
-/** Cliff's δ in words (Romano et al. thresholds), naming the condition that tends higher. */
-export function deltaWords(delta: number | null, a: string, b: string): string {
+/** Cliff's δ in words (Romano et al. thresholds), naming the condition that tends higher; with its test's `q` below 0.05,
+    a clear difference, as the board says it (never "tends" then). */
+export function deltaWords(delta: number | null, a: string, b: string, q: number | null = null): string {
   if (delta === null) return "not computed";
   const size = deltaSize(delta);
-  return size === "negligible" ? "no clear tendency" : `${delta > 0 ? a : b} tends higher (${size})`;
+  const higher = delta > 0 ? a : b;
+  if (q !== null && q < SIGNIFICANT && delta !== 0) return `${higher} higher (${size}), a clear difference`;
+  return size === "negligible" ? "no clear tendency" : `${higher} tends higher (${size})`;
 }
 
 const choose = (n: number, k: number) => {

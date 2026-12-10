@@ -96,7 +96,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths,
+    settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths, labelFiles: sheetKind ? [] : folderInputs.labelFiles,
     analyses, fill, nesting, apply, meta, settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,

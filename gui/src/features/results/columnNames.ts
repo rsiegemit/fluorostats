@@ -119,7 +119,8 @@ const COLUMN_WORDS: Record<string, string> = {
   residual_sd: "SD of the errors",
   bias_p: "p of no bias (one-sample t)",
   bonferroni_alpha: "Level (Bonferroni)",
-  unbiased: "No significant bias",
+  unbiased: "Not significant after Bonferroni",
+  bias_finding: "Bias",
   n_left_out: "Samples left out",
   ratio: "Ratio",
   ratio_ci_low: "Ratio, 95% CI from",
@@ -131,6 +132,8 @@ const COLUMN_WORDS: Record<string, string> = {
   truth: "Ground truth",
   measure: "Score",
   iou_threshold: "Overlap needed (IoU)",
+  paired_by: "Paired by",
+  ci_note: "Why no interval",
   dice: "Dice (foreground overlap)",
   f1: "F1 (objects found)",
   precision: "Precision",
@@ -196,7 +199,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   const n = typeof v === "number" && Number.isFinite(v) ? v : null;
   if (n !== null && ["p", "q", "p_value", "q_value"].includes(column.name)) return statText(n);
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
-  if (column.name === "metric" && typeof v === "string" && v) return metricInfo(v, tool).label;
+  if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
   if (column.name === "source" && typeof v === "string") return sourceText(v);
