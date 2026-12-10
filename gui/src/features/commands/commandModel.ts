@@ -345,15 +345,26 @@ export const leavesExtraOut = (values: SettingValues): boolean => Object.values(
 /** Whether a stats form runs the trend alone. */
 const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";
 
+/** A command's dialog heading: a Compare groups set to the trend alone is titled as the trend it runs, not as Compare groups. */
+export function commandHeading(cmd: Pick<Command, "id" | "title" | "summary">, values: SettingValues): { title: string; summary: string } {
+  if (cmd.id === "stats" && trendOnly(values)) {
+    return { title: "Trend across conditions", summary: "Whether each measure rises or falls along the conditions' order: Spearman's ρ and the Jonckheere–Terpstra test." };
+  }
+  return { title: cmd.title, summary: cmd.summary };
+}
+
 /** What a run asks, in a few words: Agreement's two methods; one measure, with a trend's order from end to end. Null when it names no single question. */
 function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Record<string, string>): string | null {
   // as the form names a column: its label, else the metric dictionary's words, as the Measures list shows it
   const name = (c: unknown) => (typeof c === "string" ? (labels[c] ?? metricInfo(c).label) : "");
   if (cmd.id === "agreement") return values.method_a && values.method_b ? `${name(values.method_a)} and ${name(values.method_b)}` : null;
   const metrics = Array.isArray(values.metrics) ? values.metrics : [];
-  if (metrics.length !== 1) return null;
   const order = typeof values.order === "string" ? values.order.split(",").map((g) => g.trim()).filter(Boolean) : [];
-  return trendOnly(values) && order.length >= 2 ? `${name(metrics[0])} across ${order[0]} → ${order[order.length - 1]}` : name(metrics[0]);
+  const series = trendOnly(values) && order.length >= 2 ? ` across ${order[0]} → ${order[order.length - 1]}` : null;
+  // a trend in several measures at once (the board's "Test a trend in all 4 measures") is named by its count and series
+  if (metrics.length > 1 && series) return `${metrics.length} measures${series}`;
+  if (metrics.length !== 1) return null;
+  return `${name(metrics[0])}${series ?? ""}`;
 }
 
 /**

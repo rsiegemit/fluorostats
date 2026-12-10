@@ -15,6 +15,7 @@ import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
+import { groupedNotes } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { BlankNoteList } from "./BlankNoteList";
 import s from "./RunPanel.module.css";
@@ -198,7 +199,8 @@ function FooterNotes({ ex, q }: { ex: Experiment; q: ReturnType<typeof useRunQue
     <>
       {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
       {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
-      {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !q.channels.odd.some((o) => o.sentence === line)).map((line) => (
+      {/* the question about stacks on other channels says their sentences itself */}
+      {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !groupedNotes(q.channels.odd).includes(line)).map((line) => (
         <Notice key={line}>{line}</Notice>
       ))}
     </>

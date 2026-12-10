@@ -124,6 +124,7 @@ describe("settings in words", () => {
     expect(settingValue("min_diameter_um", 20)).toBe("20 µm");
     expect(settingValue("smooth_sigma_um", [5, 7.5, 7.5])).toBe("5, 7.5, 7.5 µm");
     expect(settingValue("downsample_xy", 2)).toBe("2×");
+    expect(settingValue("retention_depths_um", [])).toBe("None");
     expect(settingValue("figures", true)).toBe("Drawn for every stack");
     expect(settingValue("fit_offset", false)).toBe("Without an offset");
     expect(settingValue("brand_new_switch", true)).toBe("Yes");

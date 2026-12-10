@@ -1,4 +1,4 @@
-import { fuzzyMatch, groupRanked, highlight, rank, readRecent, step, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
+import { fuzzyMatch, groupRanked, highlight, rank, readRecent, step, withRecent, writeRecent, type PaletteItem, wordsMatch } from "./paletteModel";
 
 describe("fuzzyMatch", () => {
   it("matches subsequences in order and rejects the rest", () => {
@@ -53,6 +53,14 @@ describe("rank and group", () => {
     expect(rank(items, "gelma")[0]!.match.indices).toEqual([]); // nothing to highlight in the title
     expect(rank(items, "dex").map((r) => r.item.id)).toEqual(["3", "4"]);
     expect(rank(items, "finished").map((r) => r.item.id)).toEqual(["4"]);
+  });
+
+  it("finds hidden words by the starts of their words, never by letters scattered through them", () => {
+    const depth: PaletteItem = { id: "d", group: "Analyses", title: "Dye penetration with depth", keywords: "Penetration constant λ lambda um volume_fraction" };
+    expect(rank([depth], "lambda").map((r) => r.item.id)).toEqual(["d"]);
+    expect(rank([depth], "volume fraction").map((r) => r.item.id)).toEqual(["d"]);
+    expect(rank([depth], "settings")).toEqual([]); // s…e…t… scattered through the words is not a match
+    expect(wordsMatch("", "anything")).toEqual({ score: 0, indices: [] });
   });
 
   it("groups ranked items, capping each group", () => {

@@ -410,9 +410,11 @@ def test_catalog_says_where_each_setting_goes_in_a_manifest_and_a_preview():
         viability_batch.SEG_FIELDS
     )
     assert not any(by_id["depth"].values()) and not any(by_id["quant3d"].values())
-    # the preview's settings are its request model's fields, without the stack and its blank
+    # the preview's settings are its request model's fields, without the stack and its blank(s)
     served = {a.id: a.preview_fields for a in get_analyses()}
-    assert served["depth"] == [f for f in DepthIn.model_fields if f not in ("path", "blank")]
+    assert served["depth"] == [
+        f for f in DepthIn.model_fields if f not in ("path", "blank", "blanks")
+    ]
     assert "params" in served["domains"] and "measure_skeleton" in served["quant3d"]
     assert preview_fields("nope") == []
 

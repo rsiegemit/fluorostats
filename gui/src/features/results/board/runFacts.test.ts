@@ -7,7 +7,7 @@ import { catalogEntry } from "@/test/catalog";
 import { conditionOrder, controlColor, controlOf, parentRunOf, runSettingsFor, stackNotes, stackPaths, stackWarnings } from "./runFacts";
 
 describe("the settings a run measured a stack with, for Open in Explore", () => {
-  it("reads a manifest run's resolved settings and the stack's condition's first blank", () => {
+  it("reads a manifest run's resolved settings and the stack's condition's blanks, the first and all of them", () => {
     const run = {
       path: "/runs/r1/output",
       config: {
@@ -23,14 +23,14 @@ describe("the settings a run measured a stack with, for Open in Explore", () => 
       },
     };
     const a = runSettingsFor(catalogEntry("depth"), run, "/d/A/s1.tif");
-    expect(a).toEqual({ values: { surface: "detect", channel: 1 }, blank: "/d/A/blank1.tif", name: "Gel study — depth" });
+    expect(a).toEqual({ values: { surface: "detect", channel: 1 }, blank: "/d/A/blank1.tif", blanks: ["/d/A/blank1.tif", "/d/A/blank2.tif"], name: "Gel study — depth" });
     // a condition with no blank is measured with none
     expect(runSettingsFor(catalogEntry("depth"), run, "/d/B/s1.tif").blank).toBeNull();
   });
 
   it("turns a folder run's inverted switches back, takes no blank, and is named by its folder without a title", () => {
     const run = { path: "/runs/r2/output", config: { tool: "quant3d", channel: 0, no_skeleton: true, threshold_scale: 1.2 } };
-    expect(runSettingsFor(catalogEntry("quant3d"), run, "/d/A/s1.tif")).toEqual({ values: { channel: 0, no_skeleton: false, threshold_scale: 1.2 }, blank: undefined, name: "output" });
+    expect(runSettingsFor(catalogEntry("quant3d"), run, "/d/A/s1.tif")).toEqual({ values: { channel: 0, no_skeleton: false, threshold_scale: 1.2 }, blank: undefined, blanks: undefined, name: "output" });
   });
 });
 

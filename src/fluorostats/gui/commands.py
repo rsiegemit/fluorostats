@@ -243,7 +243,7 @@ AGREEMENT_TEXT = {
         "Further methods' columns, each compared with the second method the same way: every "
         "method is then ranked by its mean absolute error, and its mean error tested against "
         "0 (one-sample t-test at a Bonferroni level) beside its 95% CI, which is not corrected.",
-        kind="columns",
+        kind="metrics",
     ),
     "ratio": Text(
         "Also compare as ratios",

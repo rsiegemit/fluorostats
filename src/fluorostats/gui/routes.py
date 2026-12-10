@@ -305,26 +305,38 @@ def get_log(request: Request, job_id: str, offset: int = 0) -> dict[str, Any]:
     return {"text": text, "offset": end}
 
 
+#: Seconds a job's event stream may stay silent before it sends a comment line: a job
+#: waiting in the queue says nothing for minutes, and WebKit drops a request that has
+#: sent no bytes for 60 s ("The request timed out").
+EVENTS_HEARTBEAT_S = 15.0
+
+
 @router.get("/jobs/{job_id}/events")
 async def job_events(request: Request, job_id: str, interval: float = Query(0.25, ge=0.1, le=5)):
     """Server-sent events: ``log`` (new console text) and ``job`` (state), until the
-    job ends."""
+    job ends; a comment line every `EVENTS_HEARTBEAT_S` when nothing else was sent."""
     _job(request, job_id)
     jobs = request.app.state.jobs
 
     async def stream():
-        offset, last = 0, None
+        offset, last, sent = 0, None, time.monotonic()
         while True:
             # state before log: a job is final only after its last line is written,
             # so the log read after a final state is complete
             job = jobs.get(job_id)
             text, offset = jobs.log(job_id, offset)
+            state = job.model_dump_json()
+            said = bool(text) or state != last
             if text:
                 yield f"event: log\ndata: {json.dumps(text)}\n\n"
-            state = job.model_dump_json()
             if state != last:
                 yield f"event: job\ndata: {state}\n\n"
                 last = state
+            if not said and time.monotonic() - sent >= EVENTS_HEARTBEAT_S:
+                yield ": still here\n\n"
+                said = True
+            if said:
+                sent = time.monotonic()
             if job.status in FINAL:
                 return
             await asyncio.sleep(interval)
