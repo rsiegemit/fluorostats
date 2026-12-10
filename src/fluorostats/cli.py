@@ -590,14 +590,16 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LO
     order = _plot_order(df, look["plot_order"])
     palette = cli_options.parse_colors(look["plot_colors"], "--plot-colors") or None
     shown, labels = plots.as_percent(df, metrics) if look["plot_percent"] else (df, {})
-    drawn = {"order": order, "palette": palette}
-
     for metric in metrics:
         label = labels.get(metric)
         if has_replicates:
-            plots.bar_mean_sem(shown, metric, plot_dir / f"{metric}_bar.png", label, **drawn)
+            plots.bar_mean_sem(
+                shown, metric, plot_dir / f"{metric}_bar.png", label, order=order, palette=palette
+            )
         box = plot_dir / f"{metric}_box.png"
-        plots.boxplot_by_condition(shown, metric, box, label, angled=order is not None, **drawn)
+        plots.boxplot_by_condition(
+            shown, metric, box, label, angled=order is not None, order=order, palette=palette
+        )
 
     # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv
     pvals = stats.compute_pvalues(df, metrics) if has_replicates else None
@@ -609,7 +611,8 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LO
         show_pvalues=has_replicates,
         pvalues=pvals,
         labels=labels,
-        **drawn,
+        order=order,
+        palette=palette,
     )
 
     if pvals is not None:
