@@ -349,7 +349,7 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert spread["object_homogeneity"] == ["object_centroid_gini", "object_centroid_cv"]
     names = {p.name for p in by_id["quant2d"].params}
     assert set(spread) <= names and by_id["depth"].optional_metrics == {}
-    surface ={p.name: p for p in by_id["depth"].params}["surface"]
+    surface = {p.name: p for p in by_id["depth"].params}["surface"]
     assert surface.default == "first_slice" and surface.choices == ["first_slice", "detect"]
 
 

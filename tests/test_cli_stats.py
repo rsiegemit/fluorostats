@@ -112,7 +112,9 @@ def test_stats_measure_where_filters_one_measure_only(table, tmp_path):
     assert "measure_where" not in json.loads((tmp_path / "p" / "run_config.json").read_text())
     assert plain.exit_code == 0
     # != keeps the rows that differ
-    res = _run(*args[:2], "--output", tmp_path / "d", "--metric", "m1", "--measure-where", "m1:ok!=0")
+    res = _run(
+        *args[:2], "--output", tmp_path / "d", "--metric", "m1", "--measure-where", "m1:ok!=0"
+    )
     assert res.exit_code == 0, res.output
 
 
