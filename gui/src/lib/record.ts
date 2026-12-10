@@ -273,6 +273,20 @@ function sizedBlanksOf(v: unknown): SizedBlank[] {
   });
 }
 
+/** A path's last two parts ("GelMA 1D/a.oib"): a file the run recorded at its link's target still matches the path it was chosen by. */
+const tail = (p: string) => p.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
+
+/**
+ * The record without the files the user left out of a folder run (the job's `left_out`: a file that
+ * could not be read) among its --leave-out files, which the record keeps as blanks: those are said
+ * as left out, never as blanks.
+ */
+export function withoutLeftOut(config: Record<string, unknown> | null | undefined, leftOut: readonly string[] = []): Record<string, unknown> | null | undefined {
+  if (!isObj(config) || !leftOut.length || !Array.isArray(config.blanks_left_out)) return config;
+  const gone = new Set(leftOut.map(tail));
+  return { ...config, blanks_left_out: config.blanks_left_out.filter((p) => typeof p !== "string" || !gone.has(tail(p))) };
+}
+
 /** The record of a run, ready to show. */
 export function readRecord(
   config: Record<string, unknown> | null | undefined,

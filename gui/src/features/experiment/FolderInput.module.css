@@ -73,6 +73,20 @@
 .file svg {
   color: var(--ink-2);
 }
+/* a file the server cannot read: named, why on hover, and its one way on */
+.fileBad {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+.fileBad svg {
+  color: var(--warn);
+}
+.why {
+  color: var(--warn);
+}
 
 /* the one-click answer in a notice: a link in its sentence */
 .link {

@@ -39,6 +39,7 @@ const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
     dispatch: () => {},
     mapped: [],
     out: { leaveOut: () => {} },
+    leaveOutUnreadable: () => {},
   }) as unknown as Experiment;
 
 describe("RunPanel", () => {
@@ -83,7 +84,7 @@ describe("RunPanel: files that cannot be read", () => {
     const leaveOut = vi.fn();
     const bad = { text: "", conditionId: "c1", conditionIds: ["c1"], stackIds: ["b", "c"], blank: false, unreadable: true };
     const blocked = "2 files cannot be read. Leave them out to run the rest.";
-    const ex = { ...experiment(vi.fn(() => Promise.resolve())), blocked, mapped: [bad], out: { leaveOut } } as unknown as Experiment;
+    const ex = { ...experiment(vi.fn(() => Promise.resolve())), blocked, mapped: [bad], leaveOutUnreadable: leaveOut } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
     expect(screen.getByText(blocked)).toBeInTheDocument();

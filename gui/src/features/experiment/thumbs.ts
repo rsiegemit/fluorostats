@@ -115,6 +115,13 @@ export function useStackReads(paths: readonly string[], channel: number): { unre
   }, [key, all, read]);
 }
 
+/** Why each of `paths` the server could not read, as far as asked (by `useStackReads`): asks for nothing itself. */
+export function useUnreadable(paths: readonly string[]): ReadonlyMap<string, string> {
+  const all = useSyncExternalStore(subscribe, () => unreadable);
+  const key = paths.join("\n");
+  return useMemo(() => new Map((key ? key.split("\n") : []).flatMap((p) => (all.has(p) ? [[p, all.get(p)!] as const] : []))), [key, all]);
+}
+
 /** A stack's thumbnail for `channel`, once drawn; undefined while waiting, null when it cannot be. */
 export function useThumb(path: string | null, channel: number): string | null | undefined {
   const [src, setSrc] = useState<string | null | undefined>(undefined);

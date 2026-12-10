@@ -59,6 +59,8 @@ function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, ma
     // until the files are listed, what Run would ask about them (files named like blanks) is unknown
     else if (folderInputs.pending) blocked = "Counting stacks…";
     else if (!folderInputs.stacks) blocked = "The folder has no stacks or images to analyse.";
+    // a file the server cannot read is left out before the run, never found failing in it
+    else if (mapped.some((p) => p.unreadable)) blocked = mapped.length === 1 ? mapped[0]!.text : unreadableSentence(unreadableIds(mapped).length);
   }
   return { blocked: blocked ?? settingProblems[0] ?? null, summary };
 }

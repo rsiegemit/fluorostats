@@ -14,7 +14,7 @@ import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { testedOf, type Tested } from "@/lib/methods";
-import { readRecord, type RecordView } from "@/lib/record";
+import { readRecord, withoutLeftOut, type RecordView } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
@@ -40,9 +40,11 @@ function useSkipped(run: Run): string[] {
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
 export function RecordTab({ run }: { run: Run }) {
   const { data: catalog } = useAnalyses();
-  const record = readRecord(run.config, catalog);
-  const methods = methodsParagraph(run.config, catalog, useRecordedTest(run), useSkipped(run));
   const job = useJobs().data?.find((j) => j.output_dir === run.path);
+  // files the user left out (one that could not be read) are said as left out (`stackNotes`), never as blanks
+  const config = withoutLeftOut(run.config, job?.left_out);
+  const record = readRecord(config, catalog);
+  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run));
   const notes = job ? stackNotes(job) : [];
   const { copy, copied, failed } = useCopy();
 
