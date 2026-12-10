@@ -302,6 +302,8 @@ export interface Contrast {
   p: number | null;
   q: number | null;
   delta: number | null;
+  /** The Mann-Whitney U, when the table gives it. */
+  u?: number | null;
   test: string;
   correction: string;
   /** Why the test was not computed (e.g. "n<2"). */
@@ -331,6 +333,7 @@ export function parseContrasts(table: Table): Contrast[] {
     p: asFinite(at(r, "p", "p_value") ?? undefined),
     q: asFinite(at(r, "q", "q_value") ?? undefined),
     delta: asFinite(at(r, "cliffs_delta") ?? undefined),
+    u: asFinite(at(r, "U") ?? undefined),
     test: str(at(r, "test")),
     correction: str(at(r, "correction")),
     reason: str(at(r, "reason")),

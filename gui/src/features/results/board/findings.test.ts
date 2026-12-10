@@ -117,7 +117,11 @@ describe("finding sentences", () => {
   it("captions the pair the finding names, highest against lowest, even when another pair ties on q", () => {
     // the sentence says "Highest in ALMA 1.5%, lowest in GelMA": the caption is that pair, its δ as the run's tables give it
     const ties = [test("ALMA 0.5%", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1.5%", 0.094, -1)];
-    expect(captionLine(ties, [gel, low, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094.");
+    expect(captionLine(ties, [gel, low, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094; ALMA 1.5% averages 17.2× GelMA.");
+    // with the run's U, and no fold change across a sign
+    const withU = [{ ...test("GelMA", "ALMA 1.5%", 0.0012, -1), u: 0 }];
+    expect(captionLine(withU, [gel, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), U = 0, q = 0.0012; ALMA 1.5% averages 17.2× GelMA.");
+    expect(captionLine(withU, [{ ...gel, mean: -1 }, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), U = 0, q = 0.0012.");
     // the finding's pair was not tested: the strongest pair, named as such
     expect(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high])).toBe("Strongest pair: Cliff's δ of ALMA 0.5% against ALMA 1.5% −0.50 (ALMA 1.5% higher), q = 0.2.");
   });

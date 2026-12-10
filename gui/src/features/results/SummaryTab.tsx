@@ -31,7 +31,8 @@ export function SummaryTab({ board }: { board: Board }) {
       ) : (
         <div className={s.board}>
           {board.shown.map((m, i) => (
-            <ResultPanel key={m.column} board={board} metric={m} index={i} />
+            // an odd last panel takes the whole row: no empty cell beside it
+            <ResultPanel key={m.column} board={board} metric={m} index={i} alone={i === board.shown.length - 1 && i % 2 === 0} />
           ))}
         </div>
       )}
