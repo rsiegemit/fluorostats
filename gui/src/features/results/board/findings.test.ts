@@ -320,7 +320,11 @@ describe("conditions named by a number", () => {
     expect(findingSentence(metric, [one, two], [test("2", "1", 0.01, 1)])).toContain("Higher mean in condition 2 (309) than in condition 1 (18.0)");
   });
 
-  it("keep a name with letters as written", () => {
+  it("keep a name with letters as written, in any script, and read digits of any script as a number", () => {
     expect(verdict(metric, gel, overlap, [test("ALMA 1%", "GelMA", 0.01, 0.6)])).toBe("ALMA 1% is higher than GelMA (200 against 18.0).");
+    const ja = group("対照", 6, [10, 18, 26]);
+    const ar = group("٢", 2, [250, 309, 368]);
+    expect(verdict(metric, ja, ar, [test("٢", "対照", 0.01, 1)])).toBe("Every condition ٢ sample is above every 対照 sample.");
+    expect(verdict(metric, ja, group("ｄ", 2, [250, 309, 368]), [])).toMatch(/^ｄ has the higher mean/);
   });
 });

@@ -44,7 +44,9 @@ export function imagingNotes(imaging: ReadonlyMap<string, Imaging>): string[] {
     notes.push(`The stacks were imaged at ${bySize.size} pixel sizes: ${listed(sizes.map(([s, n]) => sizeGroup(s, n)))}. Fractions compare across them; lengths, counts and areas per field depend on the field imaged.`);
   }
   const bySet = new Map<string, string[]>();
-  for (const [path, im] of imaging) if (im.channels.length) bySet.set(im.channels.join(" / "), [...(bySet.get(im.channels.join(" / ")) ?? []), basename(path)]);
+  // by their names; a stack whose file names no channel by how many it has, so a missing name is never taken for a match
+  const setOf = (im: Imaging) => (im.channels.some(Boolean) ? im.channels.join(" / ") : `${im.shape[0]} unnamed ${im.shape[0] === 1 ? "channel" : "channels"}`);
+  for (const [path, im] of imaging) bySet.set(setOf(im), [...(bySet.get(setOf(im)) ?? []), basename(path)]);
   if (bySet.size > 1) {
     const sets = [...bySet].sort((a, b) => b[1].length - a[1].length);
     notes.push(`The stacks carry different channels: ${listed(sets.map(([set, n]) => `${set} in ${n.length === 1 ? n[0] : `${n.length} stacks`}`))}. Check that the measured channel is the same dye in every one.`);
