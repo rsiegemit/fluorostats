@@ -52,6 +52,9 @@ class Variant(BaseModel):
     # the column settings it cannot draw without: the form refuses to run when one names
     # no column of the table
     required: list[str] = []
+    # columns a table must have for the kind to be offered at all (a stain column for
+    # Measures by stain): another table's columns would only stand in for them
+    offered_with: list[str] = []
 
 
 class Output(BaseModel):
@@ -370,6 +373,10 @@ FIGURE_KINDS = {
     "modality": ("Measures by stain", "Measures in columns, one row per stain or channel."),
 }
 
+# The figure kinds offered only for a table with these columns: a stain per row is what
+# Measures by stain draws, and a run's table without one (a depth run's) has none to offer.
+FIGURE_OFFERED_WITH = {"modality": ["modality"]}
+
 # The column settings each figure kind reads from every row (`cli_figures`' `_need` and
 # `_groups`); the others it draws without (a lollipop's interval, a heatmap's stars).
 FIGURE_REQUIRED = {
@@ -474,6 +481,7 @@ def _figure_variants() -> list[Variant]:
                 takes=[*takes, *common],
                 defaults=defaults,
                 required=FIGURE_REQUIRED[kind],
+                offered_with=FIGURE_OFFERED_WITH.get(kind, []),
             )
         )
     return out

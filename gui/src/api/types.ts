@@ -229,6 +229,8 @@ export interface Variant {
   defaults: Record<string, unknown>;
   /** The column settings it cannot draw without. */
   required?: string[];
+  /** Columns a table must have for the kind to be offered at all (a stain column for Measures by stain). */
+  offered_with?: string[];
 }
 
 /** A table or stack command the GUI runs as a job (src/fluorostats/gui/commands.py). */

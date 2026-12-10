@@ -33,16 +33,13 @@ function columnStart(cmd: Command, variant: Variant | null, name: string, column
 }
 
 /**
- * The kinds of figure `columns` can draw: a kind is left out when a column it cannot draw without names a
- * column of its own ("modality" for Measures by stain) that the table lacks, with no fallback the table has.
- * Every kind with no table (`columns` empty), and the chosen one (`keep`), always stays.
+ * The kinds of figure offered for a table of `columns`: a kind is left out when the table lacks a column the
+ * server says it is offered with (`offered_with`: a stain column for Measures by stain, which a depth run's
+ * tables have none of). Every kind with no table (`columns` empty), and the chosen one (`keep`), always stays.
  */
 export function drawableVariants(cmd: Command, columns: readonly string[], keep: string | null = null): Variant[] {
   if (!columns.length) return cmd.variants;
-  return cmd.variants.filter((v) => {
-    const named = (v.required ?? []).filter((name) => v.defaults[name] !== undefined || cmd.column_defaults[name]?.length);
-    return v.id === keep || named.every((name) => columnStart(cmd, v, name, columns) !== null);
-  });
+  return cmd.variants.filter((v) => v.id === keep || (v.offered_with ?? []).every((c) => columns.includes(c)));
 }
 
 /**
