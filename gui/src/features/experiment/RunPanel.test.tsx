@@ -37,6 +37,8 @@ const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
     runLabel: "Run",
     run,
     dispatch: () => {},
+    mapped: [],
+    out: { leaveOut: () => {} },
   }) as unknown as Experiment;
 
 describe("RunPanel", () => {
@@ -73,6 +75,49 @@ describe("RunPanel", () => {
     const ex = { ...experiment(vi.fn(() => Promise.resolve())), channelNotes: ["Day 5 (1) has DAPI and Alexa Fluor 647, not Alexa Fluor 488 and PI like the other stacks: its live and dead channels would be wrong."] } as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
     expect(screen.getByText(/Day 5 \(1\) has DAPI and Alexa Fluor 647/)).toBeInTheDocument();
+  });
+
+  it("asks before measuring depth from the first slice of stacks that seem to start above the gel", async () => {
+    const run = vi.fn(() => Promise.resolve());
+    const setSetting = vi.fn();
+    const depth = { ...experiment(run), manifestKind: "depth", kind: "depth", counts: { conditions: 2, suggestions: 0 }, aboveGel: ["/d/A/s1.tif", "/d/A/s2.tif"], setSetting } as unknown as Experiment;
+    render(<RunPanel ex={depth} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(run).not.toHaveBeenCalled();
+    expect(screen.getByText(/2 stacks seem to start above the gel/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Detect the surface automatically" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Detect the surface automatically" }));
+    expect(setSetting).toHaveBeenCalledWith("surface", "detect");
+    expect(run).not.toHaveBeenCalled();
+    // run as set, once asked: the same stacks are not asked about again
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Run from the first slice" }));
+    expect(run).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("says several short blanks once, each blank behind a disclosure", () => {
+    const items = ["The blank b1.oib of 4h has 100 slices, fewer than its 2 primaries (101 slices).", "The blank b1.oib of 12 h has 100 slices, fewer than its 2 primaries (101 slices)."];
+    const ex = { ...experiment(vi.fn(() => Promise.resolve())), blankNotes: [{ text: "1 blank ends above 4 stacks of their condition, by up to 4.8 µm (1 slice).", items, tone: "info" }] } as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getAllByText(/blank ends above/)).toHaveLength(1);
+    expect(screen.getByText("Each blank (2)")).toBeInTheDocument();
+    expect(screen.getByText(items[1]!)).toBeInTheDocument();
+  });
+});
+
+describe("RunPanel: files that cannot be read", () => {
+  it("holds the run, and leaves them out in one click", async () => {
+    const leaveOut = vi.fn();
+    const bad = { text: "", conditionId: "c1", conditionIds: ["c1"], stackIds: ["b", "c"], blank: false, unreadable: true };
+    const blocked = "2 files cannot be read. Leave them out to run the rest.";
+    const ex = { ...experiment(vi.fn(() => Promise.resolve())), blocked, mapped: [bad], out: { leaveOut } } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+    expect(screen.getByText(blocked)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Leave them out" }));
+    expect(leaveOut).toHaveBeenCalledWith(["b", "c"]);
   });
 });
 

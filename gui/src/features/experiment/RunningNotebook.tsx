@@ -1,5 +1,6 @@
+import { StopRun } from "@/features/jobs/StopRun";
 import { useEffect, useRef } from "react";
-import { announce, Button, ProgressLine, Stat } from "@/components";
+import { announce, ProgressLine, Stat } from "@/components";
 import { fmtRemaining } from "@/lib/eta";
 import { landOnView } from "@/lib/focusRescue";
 import { isActive } from "@/features/jobs/jobModel";
@@ -81,9 +82,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
             <span>{plan?.figures ? "Stopping writes no tables; figures drawn so far stay." : "Stopping writes no tables."}</span>
             {cancelError && <span role="alert">{cancelError}</span>}
           </div>
-          <Button loading={!!cancelling[job.id]} onClick={() => void cancel(job).then(() => landOnView(true))}>
-            Stop the run
-          </Button>
+          <StopRun loading={!!cancelling[job.id]} onStop={() => void cancel(job).then(() => landOnView(true))} />
         </footer>
       )}
     </div>

@@ -240,3 +240,64 @@ def test_map_slices_matches_the_plain_loop_with_and_without_threads():
         parallel.set_thread_budget(None)
     assert all(np.array_equal(a, b) for a, b in zip(threaded, expected))
     assert all(np.array_equal(a, b) for a, b in zip(single, expected))
+
+
+def test_while_a_pool_runs_sigterm_exits_through_python_and_is_then_restored():
+    import signal
+    import threading
+
+    before = signal.getsignal(signal.SIGTERM)
+    with parallel._stop_cleanly():
+        handler = signal.getsignal(signal.SIGTERM)
+        assert callable(handler)
+        with pytest.raises(SystemExit) as stopped:
+            handler(signal.SIGTERM, None)
+        assert stopped.value.code == 128 + signal.SIGTERM
+    assert signal.getsignal(signal.SIGTERM) == before
+    # off the main thread no handler can be set: the pool runs as it did
+    seen = []
+
+    def in_thread():
+        with parallel._stop_cleanly():
+            seen.append(signal.getsignal(signal.SIGTERM))
+
+    t = threading.Thread(target=in_thread)
+    t.start()
+    t.join()
+    assert seen == [before]
+
+
+_STOPPED_RUN = """
+from fluorostats import parallel
+from test_parallel import _square_after
+print("started", flush=True)
+parallel.map_stacks(_square_after, [(i, 30.0) for i in range(4)], 2, lambda i: None)
+"""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="process groups and SIGTERM are POSIX")
+def test_a_stopped_run_closes_its_pool_and_leaks_no_semaphores():
+    """Stop (SIGTERM to the run's process group, as the GUI's Stop sends) ends the run
+    cleanly: the pool's semaphores are released, so Python's resource tracker has no
+    "leaked semaphore objects" warning for the log."""
+    import signal
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    tests = Path(__file__).parent
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(tests.parent / "src"), str(tests)])}
+    proc = subprocess.Popen(
+        [sys.executable, "-c", _STOPPED_RUN],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        env=env,
+        start_new_session=True,
+    )
+    assert proc.stdout is not None and proc.stdout.readline().strip() == b"started"
+    time.sleep(3.0)  # the workers are spawned and busy
+    os.killpg(proc.pid, signal.SIGTERM)
+    out, _ = proc.communicate(timeout=60)
+    assert proc.returncode != 0
+    assert b"leaked semaphore" not in out, out.decode(errors="replace")

@@ -96,6 +96,7 @@ def test_quant3d_job_and_failures(env):
     failed = env["client"].app.state.jobs.wait(bad["id"], timeout=120)
     assert failed.status == "failed" and "No volume files" in failed.error
     assert job.record and not failed.record  # only a run that recorded itself wrote results
+    assert not job.labels  # it saved no label images
     log = c.get(f"/api/jobs/{failed.id}/log").json()["text"]
     assert "-c quant3d" not in log  # the CLI names itself, not the interpreter flag
     assert c.post("/api/jobs", json={"kind": "quant3d"}).status_code == 400
@@ -109,6 +110,18 @@ def test_quant3d_job_and_failures(env):
     )
     assert invalid.status_code == 422
     assert c.get("/api/jobs/nope").status_code == 404
+
+
+def test_a_run_that_saved_its_objects_says_so(env):
+    """A finished 2D or 3D run that saved label images can be compared with."""
+    c, root = env["client"], env["root"]
+    params = {"no_overlays": True, "no_plots": True, "no_skeleton": True, "save_labels": True}
+    r = c.post(
+        "/api/jobs", json={"kind": "quant3d", "input_dir": str(root / "B"), "params": params}
+    )
+    job = c.app.state.jobs.wait(r.json()["id"], timeout=300)
+    assert job.status == "succeeded" and job.labels
+    assert c.get("/api/jobs").json()[0]["labels"] is True
 
 
 def test_a_run_that_skipped_files_failed_but_kept_its_record(env):
@@ -716,3 +729,24 @@ def test_event_stream_waits_between_polls_until_the_job_ends(tmp_path, sleeper):
     text = client.get(f"/api/jobs/{job.id}/events", params={"interval": 0.1}).text
     assert text.count("event: job") >= 2  # running, then cancelled
     assert '"running"' in text and '"cancelled"' in text
+
+
+def test_job_events_say_they_are_alive_while_a_job_is_silent(tmp_path, sleeper, monkeypatch):
+    """A job that writes nothing for a while (queued, or a long step) still sends a comment
+    line now and then, so a browser never drops the stream as timed out."""
+    import threading
+
+    from fluorostats.gui import routes
+
+    monkeypatch.setattr(routes, "EVENTS_HEARTBEAT_S", 0.15)
+    root = tmp_path / "data"
+    root.mkdir()
+    settings = GuiSettings.create([root], tmp_path / "work")
+    app = create_app(settings)
+    app.state.jobs = JobManager(settings.workdir, python=sleeper)
+    client = TestClient(app, base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    job = app.state.jobs.submit("quant3d", {"input_dir": str(root)}, None, "slow")
+    threading.Timer(0.8, app.state.jobs.cancel, args=(job.id,)).start()
+    text = client.get(f"/api/jobs/{job.id}/events", params={"interval": 0.1}).text
+    assert ": still here\n\n" in text and '"cancelled"' in text

@@ -36,3 +36,27 @@ describe("leaving stacks out", () => {
     expect(result.current.undo).toBeNull();
   });
 });
+
+describe("removing a condition", () => {
+  // jsdom is not a Mac: the command key is Ctrl
+  const undoKey = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true }));
+
+  it("removes it at once with an Undo, as leaving a stack out does, and the undo key brings it back", () => {
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useLeaveOut(draft, dispatch));
+    act(() => result.current.removeCondition("c"));
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "removeCondition", id: "c" });
+    expect(result.current.undo).toBe("A removed, with its 2 stacks");
+    act(undoKey);
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "load", draft });
+    expect(result.current.undo).toBeNull();
+  });
+
+  it("ignores an unknown condition, and the undo key does nothing with nothing to undo", () => {
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useLeaveOut(draft, dispatch));
+    act(() => result.current.removeCondition("nope"));
+    act(undoKey);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+});

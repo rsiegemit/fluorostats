@@ -48,8 +48,8 @@ export const SHORTCUTS = {
   shallower: { label: "One slice back", keys: ["↑"], alt: [","] },
   tenPlanes: { label: "Ten slices at a time", keys: ["Shift", "↑"], alt: ["Shift", "↓"] },
   firstLast: { label: "First or last slice", keys: ["Home"], alt: ["End"] },
-  zoomIn: { label: "Zoom in", keys: ["+"] },
-  zoomOut: { label: "Zoom out", keys: ["−"] },
+  zoomIn: { label: "Zoom the image in", keys: ["+"] },
+  zoomOut: { label: "Zoom the image out", keys: ["−"] },
   fit: { label: "Fit to window", keys: ["F"] },
   pan: { label: "Pan: hold and drag", keys: ["Space"] },
   compareAdd: { label: "Add a stack from the rail", keys: ["mod", "Click"] },
@@ -61,6 +61,7 @@ export const SHORTCUTS = {
   refreshPreview: { label: "Update the preview", keys: ["Enter"] },
   exportRun: { label: "Export the run's tables", keys: ["mod", "E"] },
   saveExperiment: { label: "Save the experiment", keys: ["mod", "S"] },
+  undoRemove: { label: "Undo leaving out stacks or removing a condition", keys: ["mod", "Z"] },
   settings: { label: "Settings", keys: ["mod", ","] },
 } satisfies Record<string, Shortcut>;
 
@@ -75,7 +76,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   { title: "Moving through stacks", items: ["prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
   { title: "Comparing stacks", items: ["compareAdd", "compareEnd"] },
   { title: "3D view", items: ["view3dReset", "view3dTop", "view3dSide", "view3dOblique"] },
-  { title: "Analysis and results", items: ["refreshPreview", "saveExperiment", "exportRun"] },
+  { title: "Analysis and results", items: ["refreshPreview", "saveExperiment", "undoRemove", "exportRun"] },
 ];
 
 /** Whether a key pressed with focus on `target` was typed into a text field, where no shortcut applies. */

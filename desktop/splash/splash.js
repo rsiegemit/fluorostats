@@ -22,3 +22,18 @@ document.getElementById("restart").addEventListener("click", () => {
 
 window.addEventListener("hashchange", show);
 show();
+
+// The page gets the keyboard only once the shell hands it over (engine.rs on_page_load), and WebKit
+// then sets its own first focus: Restart engine takes it again, so Return or Space restarts.
+const stopped = () => location.hash === `#${SPLASH.stopped}`;
+window.addEventListener("focus", () => {
+  if (stopped()) document.getElementById("restart").focus();
+});
+// with nothing focused at all (WebKit's first focus, or a click on the page), Return or Space still
+// restarts: it is the page's one action
+document.addEventListener("keydown", (e) => {
+  if (stopped() && (e.key === "Enter" || e.key === " ") && document.activeElement === document.body) {
+    e.preventDefault();
+    document.getElementById("restart").click();
+  }
+});

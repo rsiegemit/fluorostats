@@ -6,7 +6,7 @@ import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { conditionOrder, controlOf } from "./board/runFacts";
-import { metricAxis, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
+import { metricAxis, trendHeadline, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import st from "./SummaryTab.module.css";
 import s from "./charts.module.css";
 
@@ -52,13 +52,16 @@ export function TrendSection({ title, tests, means, tool = null, conditions }: {
       <WithTable file={tests}>
         {(t) => {
           const found = trends(t);
+          const headline = trendHeadline(found, (m) => metricInfo(m, tool).label);
           return (
             <>
-              {found.map((tr) => (
-                <p key={tr.metric} className={st.verdict}>
-                  {trendVerdict(tr, metricInfo(tr.metric, tool).label)}
-                </p>
-              ))}
+              {headline && <p className={st.verdict}>{headline}</p>}
+              {/* one answer at verdict size; each measure's own line beneath it, at body size */}
+              <ul className={st.verdicts} aria-label="Each measure">
+                {found.map((tr) => (
+                  <li key={tr.metric}>{trendVerdict(tr, metricInfo(tr.metric, tool).label)}</li>
+                ))}
+              </ul>
               <p className={st.lede}>
                 Whether each measure rises or falls with the groups' order: Spearman's ρ between each value and its group's place in the order, and the Jonckheere–Terpstra test of an
                 ordered trend. Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).

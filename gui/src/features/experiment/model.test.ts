@@ -82,6 +82,17 @@ describe("reducer", () => {
     expect(stackLabel(c, c.stacks[1]!)).toBe("Best");
   });
 
+  it("never repeats the condition when the file is named after it", () => {
+    let d = withTwo();
+    const id = d.conditions[0]!.id;
+    d = reducer(d, { type: "renameCondition", id, name: "GelMA 1 day" });
+    d = reducer(d, { type: "addStacks", id, paths: ["/x/GelMA 1 day (1).oib", "/x/gelma 1 day_2.oib", "/x/4h_2.tif"] });
+    const c = d.conditions[0]!;
+    expect(c.stacks.map((s) => stackLabel(c, s))).toEqual(["GelMA 1 day (1)", "gelma 1 day_2", "GelMA 1 day 4h_2"]);
+    const h = { ...c, name: "4h" };
+    expect(stackLabel(h, c.stacks[2]!)).toBe("4h_2");
+  });
+
   it("accepts every suggestion as extra; a role change or dismissal clears one", () => {
     let d = withTwo();
     const id = d.conditions[0]!.id;
@@ -135,6 +146,9 @@ describe("summaries", () => {
     const uses = { blanks: false, extras: false };
     expect(sheetSentence(d, uses)).toBe("6 stacks from Lab Gel Dextran, in two conditions.");
     expect(sheetSentence(d, uses, 2)).toBe("6 stacks (2 missing) from Lab Gel Dextran, in two conditions.");
+    // files that cannot be read are not counted: the draft passed is the readable one
+    expect(sheetSentence(d, uses, 0, 3)).toBe("6 stacks, and 3 files that cannot be read, from Lab Gel Dextran, in two conditions.");
+    expect(sheetSentence(d, uses, 0, 1)).toBe("6 stacks, and a file that cannot be read, from Lab Gel Dextran, in two conditions.");
     const gone = d.conditions[0]!.stacks.slice(0, 2).map((s) => s.id);
     const problems = [
       { text: "", conditionId: a!.id, conditionIds: [a!.id], stackIds: gone, blank: false, missing: ["/x/1.oib", "/x/2.oib"] },

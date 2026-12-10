@@ -3,13 +3,16 @@ import clsx from "clsx";
 import { useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
-import { IconButton } from "@/components";
+import { IconButton, defaultValues } from "@/components";
 import { useApp } from "@/app/store";
+import { useAnalyses } from "@/api/hooks";
+import { useAnalyze } from "@/features/analyze/analyzeStore";
+import { dirname } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
-import { captionLine, findingSentence } from "./findings";
+import { captionLine, findingSentence, longNames } from "./findings";
 import { JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
@@ -17,18 +20,24 @@ import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { PANEL_CHART_H, TOOLS } from "./tools";
-import { parentRunOf } from "./runFacts";
+import { parentRunOf, runSettingsFor } from "./runFacts";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
 const angleGroups = (groups: StripGroup[]): AngleGroup[] =>
   groups.map((g) => ({ name: g.name, series: g.series, color: g.color, values: g.points.filter((p) => !p.aux).map((p) => p.value) }));
 
-/** Open a sample's stack in Explore. */
-export function useOpenInExplore() {
+/** Open a sample's stack in Explore under the run's own analysis and settings, so its numbers are the dot's (r7 H2). */
+export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
   const navigate = useNavigate();
   const openStack = useApp((st) => st.openStack);
+  const applyRun = useAnalyze((st) => st.applyRun);
+  const analysis = useAnalyses().data?.find((a) => a.id === board.tool);
   return (path: string) => {
+    if (analysis) {
+      const { values, blank, blanks, name } = runSettingsFor(analysis, board.run, path);
+      applyRun({ name, analysis: analysis.id, stack: path, ...(blanks && { blanks }) }, { ...defaultValues(analysis.params), ...values }, blank === undefined ? null : { folder: dirname(path), path: blank });
+    }
     openStack(path);
     navigate("/");
   };
@@ -46,8 +55,14 @@ export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricS
       ) : (
         title
       )}
-      {/* every window of a measure has its unit chip, the window's own "µm" in the name notwithstanding (L2) */}
-      {metric.unit && metric.format === "number" && !metric.label.includes(`(${metric.unit})`) && <span className={s.unit}>{metric.unit}</span>}
+      {/* the unit once per head: a window's name that ends in "µm" ("Normalised AUC, 0–100 µm") already shows it (r7);
+          read as "Penetration constant λ, in µm", the unit never run into the name */}
+      {metric.unit && metric.format === "number" && !metric.label.includes(`(${metric.unit})`) && !metric.label.endsWith(` ${metric.unit}`) && (
+        <>
+          <span className="visually-hidden">{", in "}</span>
+          <span className={s.unit}>{metric.unit}</span>
+        </>
+      )}
       {metric.format === "percent" && <span className={s.unit}>%</span>}
       {metric.format === "fold" && <span className={s.unit}>×</span>}
     </h2>
@@ -124,13 +139,13 @@ const atStyle = (index: number) => ({ "--at": index }) as CSSProperties;
 const TREND_MIN = 3;
 
 /** A trend of one measure across the conditions: Compare groups with its trend test, set up on this run's per-sample table. */
-function TrendSetup({ board, metric }: { board: Board; metric: MetricSpec }) {
+export function TrendSetup({ board, metrics }: { board: Board; metrics: readonly string[] }) {
   return (
     <CommandDialog
       command="stats"
       input={board.perSamplePath}
       run={parentRunOf(board.run)}
-      given={{ group: board.spec.groupColumn, metrics: [metric.column], analyses: ["trend"] }}
+      given={{ group: board.spec.groupColumn, metrics: [...metrics], analyses: ["trend"] }}
       onClose={() => board.setTrend(null)}
     />
   );
@@ -155,12 +170,12 @@ function AgreementSetup({ board, metric, onClose }: { board: Board; metric: Metr
 }
 
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
-export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric: MetricSpec; index?: number }) {
+export function ResultPanel({ board, metric, index = 0, alone = false }: { board: Board; metric: MetricSpec; index?: number; alone?: boolean }) {
   const headId = useId();
   const [samples, setSamples] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
   const [testing, setTesting] = useState(false);
-  const onOpen = useOpenInExplore();
+  const onOpen = useOpenInExplore(board);
   const open = board.open?.column === metric.column ? board.open.tool : null;
   const groups = board.groupsOf(metric.column);
   const tests = board.testsOf(metric.column);
@@ -183,7 +198,7 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
         onAgree={board.all.length >= 2 ? () => setAgreeing(true) : undefined}
         onSamples={() => setSamples(!samples)}
       />
-      {board.trend === metric.column && <TrendSetup board={board} metric={metric} />}
+      {board.trend === metric.column && <TrendSetup board={board} metrics={[metric.column]} />}
       {agreeing && <AgreementSetup board={board} metric={metric} onClose={() => setAgreeing(false)} />}
       {testing && <TestSetup board={board} metric={metric} onClose={() => setTesting(false)} />}
     </>
@@ -195,16 +210,18 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
   const caption = captionLine(tests, groups, board.testedNames);
   return (
     // with its samples shown it takes the whole row, rather than leaving a hole beside it
-    <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index)} aria-labelledby={headId}>
+    <section id={panelId(metric.column)} className={clsx(s.panel, (samples || alone) && s.spanning)} style={atStyle(index)} aria-labelledby={headId}>
       <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
-      <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
+      <p className={s.finding} title={longNames(groups)}>
+        {findingSentence(metric, groups, tests)}
+      </p>
       {metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       )}
-      <p className={`${s.caption} ${s.whole}`}>
+      <p className={`${s.caption} ${s.whole}`} title={longNames(groups)}>
         {caption}
       </p>
       {shownSamples}

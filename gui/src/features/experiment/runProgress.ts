@@ -19,6 +19,19 @@ export function announced(log: string): { tag: string; label: string }[] {
   });
 }
 
+/** A warning Python's multiprocessing writes as its worker processes are torn down (a stopped run's leaked semaphores, say). */
+const TEARDOWN_WARNING = /[\\/]multiprocessing[\\/][\w.]+\.py:\d+: \w*Warning: /;
+
+/** A filter dropping each teardown warning and the source line Python prints under it. */
+function notTeardown(): (line: string) => boolean {
+  let after = false;
+  return (line) => {
+    const drop = TEARDOWN_WARNING.test(line) || (after && /^\s+\S/.test(line));
+    after = TEARDOWN_WARNING.test(line);
+    return !drop;
+  };
+}
+
 /**
  * The log for reading: each stack line ("  [Gel B/primary] Gel B d1") as "Measured Gel B d1
  * (Gel B)", an extra field said so; every other line as written. The raw log is copied whole.
@@ -26,6 +39,7 @@ export function announced(log: string): { tag: string; label: string }[] {
 export function readableLog(log: string): string {
   return log
     .split("\n")
+    .filter(notTeardown())
     .map((line) => {
       const m = STACK_LINE.exec(line.replace(/\r$/, ""));
       if (!m) return line;

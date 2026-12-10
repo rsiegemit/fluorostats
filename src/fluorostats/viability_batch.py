@@ -53,7 +53,9 @@ Manifest schema (all fields except groups/stacks optional)::
                                   # (viability.attenuation_correct) before ANY readout
                                   # is measured (CHANGES RESULTS); null = off
       "shortcuts_2d": false,      # true: also write live_frac_midplane and
-                                  # live_frac_brightest (viability.shortcut_fractions)
+                                  # live_frac_brightest (viability.shortcut_fractions),
+                                  # and viability_3d/_mip/_midplane/_brightest/
+                                  # _mean_slices (viability.shortcut_viability)
       "figures": false,           # true: figures/<group>_<label>_livedead.png per stack
                                   # (projections.live_dead_mip) and <measure>_box.png
                                   # per FIGURE_METRICS measure (plots.boxplot_by_condition)
@@ -345,6 +347,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     regime = viab.choose_count_method(live_mip, **seg)  # transparent regime
     bias = viab.viability_2d_vs_3d(live, **seg)  # MIP vs full 3D
     shortcuts = viab.shortcut_fractions(live, **seg) if cfg.get("shortcuts_2d") else None
+    viabilities = viab.shortcut_viability(live, dead, **seg) if shortcuts else {}
     if cfg.get("figure"):
         _livedead_figure(live, dead, cfg["figure"])
 
@@ -369,6 +372,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
             {
                 "live_frac_midplane": shortcuts["live_fraction_midplane"],
                 "live_frac_brightest": shortcuts["live_fraction_brightest"],
+                **viabilities,
             }
             if shortcuts
             else {}
@@ -387,6 +391,17 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
         prof = viab.viability_depth_profile(live, dead, **seg)
         row[DEPTH_PROFILE] = {"depth_um": np.arange(nz) * vz, **prof}
     return row
+
+
+def _figure_stem(group: str, stack: dict) -> str:
+    """A stack's live/dead figure file name without extension: ``<group>_<label>_livedead``."""
+    return f"{safe_name(group)}_{safe_name(stack['label'])}_livedead"
+
+
+def _figure_title(group: str, label: str) -> str:
+    """A stack's live/dead figure title: ``<group>: <label>``, or the label alone when it
+    already starts with the group's name ("GelMA 1 day (1)" in "GelMA 1 day")."""
+    return label if label.lower().startswith(group.lower()) else f"{group}: {label}"
 
 
 def _livedead_figure(live: np.ndarray, dead: np.ndarray, figure: tuple[str, str]) -> None:
@@ -461,10 +476,7 @@ def run(
     jobs = [(grp["name"], st) for grp in m["groups"] for st in grp["stacks"]]
     n_workers = parallel.resolve_workers(workers, [st["path"] for _, st in jobs])
     figures = [
-        (
-            f"{g}: {st['label']}",
-            str(out / FIGURES_DIR / f"{safe_name(g)}_{safe_name(st['label'])}_livedead.png"),
-        )
+        (_figure_title(g, st["label"]), str(out / FIGURES_DIR / f"{_figure_stem(g, st)}.png"))
         if m.get("figures")
         else None
         for g, st in jobs
@@ -520,6 +532,8 @@ def run(
     nested: dict = {"resolved": m, "mip_columns": MIP_COLUMNS, "files_read": _files_read(m, out)}
     if drawn:  # only a run asked for figures records them, so other records are unchanged
         nested["figures"] = [str(p.relative_to(out)) for p in drawn]
+        # figures/<stem>.png per stack: the stack label each stem was made from
+        nested["figure_labels"] = {_figure_stem(g, st): st["label"] for g, st in jobs}
     if flags:  # only a run with such stacks records them
         nested["channel_flags"] = flags
     report.write_run_config(

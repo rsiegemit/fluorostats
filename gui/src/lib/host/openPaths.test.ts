@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Entry, FileFormat, Listing } from "@/api/types";
-import { chooseTarget, firstStackOf, refusal, stackExtensions, targetOf } from "./openPaths";
+import { ApiError } from "@/api/client";
+import { chooseTarget, deniedHelp, firstStackOf, refusal, rootsFor, stackExtensions, targetOf } from "./openPaths";
 import { chooserFor } from "./NativePicker";
 
 const entry = (path: string, kind: Entry["kind"]): Entry => ({ name: path.split("/").pop()!, path, kind, size: null, modified: 0, format: null, reader_missing: null });
@@ -17,7 +18,7 @@ describe("targetOf", () => {
     expect((await targetOf("/home/me/data/p.png", roots, list)).kind).toBe("stack");
     expect((await targetOf("/home/me/data/Gels", roots, list)).kind).toBe("folder");
     expect((await targetOf("/home/me/data/run", roots, list)).kind).toBe("run");
-    expect((await targetOf("/home/me/data/n.pdf", roots, list)).kind).toBe("unreadable");
+    expect((await targetOf("/home/me/data/n.pdf", roots, list)).kind).toBe("unsupported");
     expect((await targetOf("/home/me/data/gone", roots, list)).kind).toBe("unreadable");
     expect(list).toHaveBeenCalledWith("/home/me/data");
   });
@@ -27,6 +28,42 @@ describe("targetOf", () => {
     expect((await targetOf("/Volumes/usb/a.oib", roots, refused)).kind).toBe("outside");
     expect(refused).not.toHaveBeenCalled();
     expect((await targetOf("/home/me/locked/a.oib", roots, async () => Promise.reject(new Error("403")))).kind).toBe("unreadable");
+  });
+
+  it("tells a folder the system refused (macOS privacy settings) from one that cannot be read", async () => {
+    const denied = async () => Promise.reject(new ApiError(403, "could not be read", [], "permission"));
+    expect(await targetOf("/home/me/Downloads/Gels", roots, denied)).toEqual({ kind: "denied", path: "/home/me/Downloads/Gels" });
+    const other = async () => Promise.reject(new ApiError(403, "only the desktop app opens folders outside its roots"));
+    expect((await targetOf("/home/me/Downloads/Gels", roots, other)).kind).toBe("unreadable");
+  });
+});
+
+describe("deniedHelp", () => {
+  it("names the Mac's Files and Folders item to turn on, and opens its pane", () => {
+    const downloads = deniedHelp("/Users/me/Downloads/Gel dextran", "mac", true);
+    expect(downloads.title).toBe("Allow FluoroStats to read Downloads");
+    expect(downloads.message).toBe(
+      "macOS hasn't let FluoroStats read your Downloads folder. In System Settings › Privacy & Security › Files and Folders, turn on Downloads Folder under FluoroStats, then open ‘Gel dextran’ again.",
+    );
+    expect(downloads.settings).toBe("x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders");
+    expect(deniedHelp("/Users/me/Desktop", "mac", true).message).toContain("turn on Desktop Folder under FluoroStats");
+    expect(deniedHelp("/Volumes/Lab/Gels", "mac", true).message).toContain("turn on Removable Volumes (Network Volumes for a shared drive) under FluoroStats");
+  });
+
+  it("sends any other folder to Full Disk Access", () => {
+    const other = deniedHelp("/Users/me/Library/Gels", "mac", true);
+    expect(other.message).toBe("macOS hasn't let FluoroStats read ‘Gels’. In System Settings › Privacy & Security › Full Disk Access, turn on FluoroStats, then open ‘Gels’ again.");
+    expect(other.settings).toBe("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
+  });
+
+  it("has no pane to open in a browser or off a Mac", () => {
+    expect(deniedHelp("/Users/me/Downloads/Gels", "mac", false)).toMatchObject({ settings: null });
+    expect(deniedHelp("/Users/me/Downloads/Gels", "mac", false).message).toContain("allow the app you started FluoroStats from");
+    expect(deniedHelp("C:/Users/me/Gels", "windows", true)).toEqual({
+      title: "Allow FluoroStats to read Gels",
+      message: "The system did not let FluoroStats read ‘Gels’. Check that your account may open it, then open it again.",
+      settings: null,
+    });
   });
 });
 
@@ -48,7 +85,9 @@ describe("refusal", () => {
   it("says why a path cannot be opened, in the app's words", () => {
     expect(refusal({ kind: "outside", path: "/Volumes/usb/saved" }, ["/Users/me"])).toBe("‘saved’ is outside me; FluoroStats can open files and folders only inside it.");
     expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/Users/me", "/data"])).toBe("‘a.oib’ is outside me, data; FluoroStats can open files and folders only inside those.");
-    expect(refusal({ kind: "unreadable", path: "/Users/me/n.pdf" }, ["/Users/me"])).toBe("n.pdf is not a stack or a folder FluoroStats can open.");
+    expect(refusal({ kind: "unsupported", path: "/Users/me/n.pdf" }, ["/Users/me"])).toBe("n.pdf is not a stack or a folder FluoroStats can open.");
+    expect(refusal({ kind: "unreadable", path: "/Users/me/gone" }, ["/Users/me"])).toBe("‘gone’ could not be read. Check that it is still there, then open it again.");
+    expect(refusal({ kind: "denied", path: "/Users/me/Downloads/Gels" }, ["/Users/me"])).toContain("Gels");
     expect(refusal({ kind: "stack", path: "/Users/me/a.oib" }, ["/Users/me"])).toBeNull();
   });
 });
@@ -91,5 +130,18 @@ describe("the system's choosers", () => {
     expect(chooserFor("stacks", formats)).toEqual({ folder: false, filter: { name: "Stacks", extensions: ["tif", "tiff", "oib"] }, multiple: true });
     expect(chooserFor("stack", formats)).toMatchObject({ multiple: false });
     expect(chooserFor("file", formats)).toMatchObject({ multiple: false });
+  });
+});
+
+describe("folders chosen in the app", () => {
+  it("become readable before they are opened: the desktop app asks the engine, a browser keeps its roots", async () => {
+    const grant = vi.fn(async () => ({ roots: ["/Users/me", "/Volumes/Lab"], workdir: "/w", start: "/Users/me" }));
+    expect(await rootsFor(["/Volumes/Lab/a.oib"], true, ["/Users/me"], grant)).toEqual(["/Users/me", "/Volumes/Lab"]);
+    expect(grant).toHaveBeenCalledWith(["/Volumes/Lab/a.oib"]);
+    grant.mockClear();
+    expect(await rootsFor(["/Volumes/Lab/a.oib"], false, ["/Users/me"], grant)).toEqual(["/Users/me"]);
+    expect(grant).not.toHaveBeenCalled();
+    // a chosen path the engine refuses (a whole disk) stays outside, and is said so as before
+    expect(await rootsFor(["/"], true, ["/Users/me"], async () => Promise.reject(new Error("400")))).toEqual(["/Users/me"]);
   });
 });

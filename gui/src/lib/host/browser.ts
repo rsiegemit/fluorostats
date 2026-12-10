@@ -68,11 +68,13 @@ export function browserHost(): Host {
       document.title = title;
     },
     setBusy: () => {},
+    runFinished: () => {},
     setMenu: async () => {},
     onDrop: () => () => {},
     onOpened: () => () => {},
     notify: async (message) => {
       window.alert(message);
     },
+    confirm: async () => null,
   };
 }

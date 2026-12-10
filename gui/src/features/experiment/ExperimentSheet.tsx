@@ -11,6 +11,8 @@ import { usesExtras } from "./manifest";
 import { DatasetSwitch } from "./DatasetSwitch";
 import type { MappedProblem } from "./problems";
 import { SaveForm } from "./SaveForm";
+import { unreadableIds } from "./runReadiness";
+import { readableDraft } from "./unreadable";
 import { SheetBody } from "./SheetBody";
 import type { Experiment } from "./useExperiment";
 import { useSaveExperiment } from "./useSaveExperiment";
@@ -41,14 +43,17 @@ export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experime
 
 
 /** Where the conditions came from, in one sentence: "16 stacks from Dextran 19.11, in four conditions." */
-export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }, missing = 0): string {
+export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }, missing = 0, unreadable = 0): string {
   const counted = stacksSentence(
     draft.conditions.flatMap((c) => c.stacks),
     uses,
   );
   // the files gone are said at once, so the count is not read as what the run will read
   const stacks = missing ? `${counted} (${missing} missing)` : counted;
-  const from = draft.folder ? ` from ${datasetName(draft.folder)}` : "";
+  // files that cannot be read are never counted as stacks (`draft` is without them): said beside the count
+  const bad = unreadable ? `, and ${unreadable === 1 ? "a file" : `${unreadable} files`} that cannot be read` : "";
+  const source = draft.folder ? ` from ${datasetName(draft.folder)}` : "";
+  const from = bad && source ? `${bad},${source}` : `${bad}${source}`;
   const control = draft.conditions.find((c) => c.id === draft.control);
   const lead = `${stacks.charAt(0).toUpperCase()}${stacks.slice(1)}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
   return control ? `${lead} ${control.name || "The first"} is the control.` : lead;
@@ -60,7 +65,7 @@ export const missingStacks = (problems: readonly MappedProblem[]): number => new
 const subtitleOf = (ex: Experiment) =>
   ex.manifestKind
     ? ex.showSheet
-      ? sheetSentence(ex.draft, { blanks: ex.blanksUsed, extras: usesExtras(ex.manifestKind) }, missingStacks(ex.mapped))
+      ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.manifestKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length)
       : null
     : ex.effectiveInput
       ? `The analysis reads ${basename(ex.effectiveInput)}, one sub-folder per condition.`

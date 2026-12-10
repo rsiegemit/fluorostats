@@ -196,6 +196,9 @@ def test_welch_equals_welch_t_and_is_labelled_parametric():
         w = stats.welch_t(a, b)
         assert (r["statistic"], r["p"]) == (w["t"], w["p"])
         assert r["cliffs_delta"] == stats.cliffs_delta(a, b)
+        assert (r["mean_difference"], r["ci_low"], r["ci_high"], r["df"]) == (
+            w["mean_difference"], w["ci_low"], w["ci_high"], w["df"]
+        )  # fmt: skip
     np.testing.assert_array_equal(out["q"], stats.bh_fdr(out["p"]))
     assert set(out["test"]) == {"Welch t-test, two-sided (parametric, requested)"}
 

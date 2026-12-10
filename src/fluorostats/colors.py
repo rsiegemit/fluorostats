@@ -36,8 +36,9 @@ PALETTE = {
     "panel": "#FFFFFF",
 }
 
-# Colours kept for these exact condition names in the library's own figures, which
-# existing figures rely on. Reached only by an exact name match, by `group_colors` and
+# A known dataset-specific default, kept so the command line's default figure colours do
+# not change: these exact condition names keep the colours the library's existing figures
+# were drawn in. Reached only by an exact name match, by `group_colors` and
 # `material_color`, and only for a group given no colour: the interface gives every
 # condition its colour (a manifest's group ``color``, the quant commands'
 # ``--plot-colors``, the figure command's ``--colors``), so a run started there never

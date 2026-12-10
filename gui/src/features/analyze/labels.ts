@@ -5,6 +5,7 @@
 import type { AnalysisId, DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { ANALYSES } from "@/lib/analyses";
 import { FULL_WINDOW } from "@/lib/windows";
+import { channelUsed } from "@/lib/channelName";
 import { asFinite, fmtNumber, fmtPercent } from "@/lib/format";
 import { humanise, metricInfo, metricValue, type MetricInfo } from "@/lib/metrics";
 
@@ -145,7 +146,7 @@ export function quant3dView(summary: Record<string, Scalar>): Quant3DView {
     rows: present.filter((q) => !q.skeleton).map(toRow),
     skeleton: skeletonMeasured ? present.filter((q) => q.skeleton).map(toRow) : [],
     other,
-    channel: typeof summary.channel_used === "string" ? summary.channel_used : null,
+    channel: channelUsed(summary.channel_used),
   };
 }
 

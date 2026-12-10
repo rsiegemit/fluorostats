@@ -1,10 +1,15 @@
 import { chartFileName, composeSvg, svgMarkup } from "./chartExport";
 
 describe("saving a chart", () => {
-  it("names the file after the chart, in plain letters", () => {
-    expect(chartFileName("Object diameter (µm)")).toBe("object-diameter-um");
-    expect(chartFileName("How far apart the conditions are (Cliff's δ)")).toBe("how-far-apart-the-conditions-are-cliffs");
-    expect(chartFileName("")).toBe("chart");
+  it("names the file after the chart, as its title reads", () => {
+    expect(chartFileName("Object diameter (µm)")).toBe("Object diameter (µm)");
+    expect(chartFileName("Structures per mm³")).toBe("Structures per mm³");
+    expect(chartFileName("How far apart the conditions are (Cliff's δ)")).toBe("How far apart the conditions are (Cliff's δ)");
+    // only what no system allows in a name goes
+    expect(chartFileName("Live / dead: ratio?")).toBe("Live dead ratio");
+    expect(chartFileName("..hidden.")).toBe("hidden");
+    expect(chartFileName("")).toBe("Chart");
+    expect(chartFileName("x".repeat(200))).toHaveLength(120);
   });
 
   it("writes the page's styles into the SVG, drops hover targets and adds a background", () => {

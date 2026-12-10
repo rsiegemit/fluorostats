@@ -146,7 +146,13 @@ export function Stat({ label, value, unit, hint, emphasis }: { label: ReactNode;
       <span className={s.statLabel}>{label}</span>
       <span className={s.statValue}>
         {value}
-        {unit && <span className={s.statUnit}>{unit}</span>}
+        {/* a real space, so the value reads and copies as "94.7 µm", as the board writes it */}
+        {unit && (
+          <>
+            {" "}
+            <span className={s.statUnit}>{unit}</span>
+          </>
+        )}
       </span>
     </div>
   );

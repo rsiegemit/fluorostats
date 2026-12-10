@@ -20,6 +20,7 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -220,9 +221,23 @@ def request_stack(request: Request, path: str) -> Stack:
         raise HTTPException(422, f"cannot read {p.name}: {e}") from e
 
 
+UNREADABLE_HEADER = "X-Unreadable"
+
+
+def unreadable_reason(e: HTTPException) -> str:
+    """Why `request_stack` could not read a stack, without the file's name it repeats
+    ("cannot read a.tif: a.tif: the file is empty" → "the file is empty")."""
+    detail = str(e.detail)
+    name = detail.removeprefix("cannot read ").split(": ", 1)[0]
+    return detail.removeprefix(f"cannot read {name}: ").removeprefix(f"{name}: ")
+
+
 def _channel(stack: Stack, c: int) -> int:
     if not 0 <= c < stack.data.shape[0]:
-        raise HTTPException(400, f"channel {c} is outside 0..{stack.data.shape[0] - 1}")
+        # counted from 1, as the interface counts channels
+        raise HTTPException(
+            400, f"there is no channel {c + 1}: this stack has {stack.data.shape[0]}"
+        )
     return c
 
 
@@ -248,7 +263,9 @@ def get_meta(request: Request, path: str) -> StackMeta:
             for c in range(st.data.shape[0])
         ],
         warnings=st.warnings,
-        live_dead_note=channel_note(names),
+        # a one-channel stack has no live and dead pair to take by position: the run says
+        # it has one channel, so no note on the wrong stain
+        live_dead_note=channel_note(names) if st.data.shape[0] >= 2 else "",
     )
 
 
@@ -284,13 +301,14 @@ def get_thumb(
     most contrast, at the display range Explore draws planes with, strided so neither
     side exceeds ``max_dim``. A maximum projection of a deep stack is near white
     wherever any slice is bright, so it makes a poor picture. A stack that cannot be
-    read has no picture: 204, so a list showing it logs no error (its meta says why)."""
+    read has no picture: 204, so a list showing it logs no error, with why in its
+    ``X-Unreadable`` header (percent-encoded: "the file is empty (0 bytes)")."""
     try:
         st = request_stack(request, path)
     except HTTPException as e:
         if e.status_code != 422:
             raise
-        return Response(status_code=204)
+        return Response(status_code=204, headers={UNREADABLE_HEADER: quote(unreadable_reason(e))})
     vol = st.channel8(_channel(st, channel))
     z = int(np.argmax([float(plane.std()) for plane in vol]))  # one slice at a time
     plane = vol[z]

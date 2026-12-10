@@ -84,15 +84,17 @@ export function regimeRows(table: Table, order: readonly string[] = []): RegimeR
 
 /** The live-fraction readouts of a stack, 3D first: the true 3D value, then each 2D shortcut a run wrote. */
 export const SHORTCUTS = ["live_frac_3d", "live_frac_mip", "live_frac_midplane", "live_frac_brightest"] as const;
+/** Viability (live / (live + dead)) by the same readouts, 3D first, and the mean of the slices: the paper's 2D-reduction comparison. */
+export const VIABILITY_SHORTCUTS = ["viability_3d", "viability_mip", "viability_midplane", "viability_brightest", "viability_mean_slices"] as const;
 
 /**
- * Each condition's mean live fraction by every readout the run wrote (`SHORTCUTS`), ± one SEM,
+ * Each condition's mean by every readout the run wrote (`readouts`, the 3D one first), ± one SEM,
  * conditions in their order: the paper's 2D-shortcut comparison. Empty without both 3D and a shortcut.
  */
-export function shortcutRows(table: Table, order: readonly string[] = [], control: string | null = null): DotRow[] {
-  const present = SHORTCUTS.filter((c) => col(table, c) >= 0);
+export function shortcutRows(table: Table, order: readonly string[] = [], control: string | null = null, readouts: readonly string[] = SHORTCUTS): DotRow[] {
+  const present = readouts.filter((c) => col(table, c) >= 0);
   const gi = col(table, "group");
-  if (gi < 0 || !present.includes("live_frac_3d") || present.length < 2) return [];
+  if (gi < 0 || !present.includes(readouts[0]!) || present.length < 2) return [];
   const groups = groupOrder(table.rows.map((r) => text(r[gi])), order);
   const colours = conditionSeries(groups, control, order);
   return groups.flatMap((g, k) =>
@@ -115,16 +117,53 @@ export function shortcutRows(table: Table, order: readonly string[] = [], contro
   );
 }
 
-/** How far the flattened (MIP) readout overstates the 3D live fraction, on average over the stacks that have both. */
-export function shortcutVerdict(table: Table): string {
-  const [m, d] = [col(table, "live_frac_mip"), col(table, "live_frac_3d")];
+/** A difference of two shares in percentage points: "+5.0 points", "0.0 points". */
+const pointsText = (d: number) => {
+  const t = Math.abs(d * 100).toFixed(1);
+  return `${t === "0.0" ? "" : d > 0 ? "+" : "−"}${t} points`;
+};
+
+/**
+ * Each 2D reduction's bias against the 3D readout (`readouts[0]`): its mean difference in points over the
+ * stacks that have both, e.g. "Against 3D viability (55.0 %, 2 stacks): projection +5.0 points, …".
+ */
+export function shortcutBias(table: Table, readouts: readonly string[]): string {
+  const ref = col(table, readouts[0]!);
+  if (ref < 0) return "";
+  const both = (c: number) => table.rows.flatMap((r) => {
+    const [a, b] = [asFinite(r[c]), asFinite(r[ref])];
+    return a !== null && b !== null ? [[a, b] as const] : [];
+  });
+  const refValues = table.rows.flatMap((r) => asFinite(r[ref]) ?? []);
+  if (refValues.length === 0) return "";
+  const stacks = (n: number) => `${n} stack${n === 1 ? "" : "s"}`;
+  const parts = readouts.slice(1).flatMap((c) => {
+    const pairs = both(col(table, c));
+    if (col(table, c) < 0 || pairs.length === 0) return [];
+    const d = pairs.reduce((s, [a, b]) => s + a - b, 0) / pairs.length;
+    const name = metricInfo(c).label.replace(/^[^,]+, /, "");
+    return [`${name} ${pointsText(d)}${pairs.length === refValues.length ? "" : ` (${stacks(pairs.length)})`}`];
+  });
+  const mean = refValues.reduce((a, b) => a + b, 0) / refValues.length;
+  return `Against 3D ${metricInfo(readouts[0]!).label.split(" (")[0]!.toLowerCase()} (${fmtPercent(mean, 1, true)}, ${stacks(refValues.length)}): ${parts.join(", ")}.`;
+}
+
+/**
+ * How far the flattened (MIP) readout overstates the 3D live fraction, on average over the stacks
+ * that have both, and, with more than one condition, in each (in `order`): "2.11× in Day 1, 2.90× in Day 5".
+ */
+export function shortcutVerdict(table: Table, order: readonly string[] = []): string {
+  const [m, d, g] = [col(table, "live_frac_mip"), col(table, "live_frac_3d"), col(table, "group")];
   if (m < 0 || d < 0) return "";
   const ratios = table.rows.flatMap((r) => {
     const [a, b] = [asFinite(r[m]), asFinite(r[d])];
-    return a !== null && b !== null && b > 0 ? [a / b] : [];
+    return a !== null && b !== null && b > 0 ? [{ group: g < 0 ? "" : String(r[g] ?? ""), ratio: a / b }] : [];
   });
   if (ratios.length === 0) return "";
-  const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length;
+  const meanOf = (xs: readonly { ratio: number }[]) => xs.reduce((a, x) => a + x.ratio, 0) / xs.length;
+  const mean = meanOf(ratios);
   const how = mean >= 1 ? "overstates" : "understates";
-  return `Flattening ${how} live coverage: the projection reads ${fmtFold(mean)} the 3D live fraction on average (${ratios.length} stack${ratios.length === 1 ? "" : "s"}).`;
+  const groups = groupOrder(ratios.map((x) => x.group), order).filter(Boolean);
+  const each = groups.length > 1 ? `: ${groups.map((n) => `${fmtFold(meanOf(ratios.filter((x) => x.group === n)))} in ${n}`).join(", ")}` : "";
+  return `Flattening ${how} live coverage: the projection reads ${fmtFold(mean)} the 3D live fraction on average (${ratios.length} stack${ratios.length === 1 ? "" : "s"})${each}.`;
 }

@@ -1,0 +1,120 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
+import { RunPanel } from "./RunPanel";
+import type { Experiment } from "./useExperiment";
+import { unblanked } from "./useRunQuestions";
+import { groupedNotes, oddChannels } from "./useChannelCheck";
+
+const stack = (id: string) => ({ id, path: `/d/${id}.tif`, label: null, role: "primary", suggestion: null });
+const cond = (id: string, blanks: string[], ids: string[]) => ({ id, name: id, color: 0, blanks, stacks: ids.map(stack) });
+const ODD = { stackId: "d5", label: "Day 5 (1)", sentence: "Day 5 (1): no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain.", condition: "Day 5", note: "no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain" };
+
+// only what the panel reads
+const experiment = (over: Partial<Record<string, unknown>>) =>
+  ({
+    draft: { conditions: [cond("Day 1", [], ["a", "b"]), cond("Day 5", [], ["d5", "c"])], folder: null, control: null },
+    analysis: { id: "viability", title: "Live/Dead", summary: "" },
+    analyses: [],
+    params: [],
+    title: "Run",
+    setTitleEdit: () => {},
+    outputBase: null,
+    setOutputBase: () => {},
+    outputPreview: null,
+    startFolder: "/",
+    checklist: [],
+    blocked: null,
+    checking: false,
+    manifestKind: "viability",
+    blanksUsed: false,
+    counts: { conditions: 2, suggestions: 0 },
+    summary: "",
+    kind: "viability",
+    runCount: 4,
+    warning: null,
+    submitError: [],
+    submitting: false,
+    runLabel: "Run",
+    run: vi.fn(() => Promise.resolve()),
+    dispatch: vi.fn(),
+    mapped: [],
+    oddChannels: [],
+    channelNotes: [],
+    out: { leaveOut: vi.fn() },
+    ...over,
+  }) as unknown as Experiment;
+
+describe("Run's question about stacks on other channels", () => {
+  it("offers keeping them out of the statistics first, and counts them only when asked", async () => {
+    const ex = experiment({ oddChannels: [ODD], channelNotes: [ODD.sentence] });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(ex.run).not.toHaveBeenCalled();
+    expect(screen.getByText("Day 5 (1) would be measured on the wrong channels.")).toBeInTheDocument();
+    // said once, in the question
+    expect(screen.getAllByText(ODD.sentence)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Keep it out of the statistics" })).toHaveFocus();
+    // Run again does not skip the question
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(ex.run).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Keep it out of the statistics" }));
+    expect(ex.dispatch).toHaveBeenCalledWith({ type: "setRoles", stackIds: ["d5"], role: "aux" });
+    expect(ex.run).not.toHaveBeenCalled();
+  });
+
+  it("runs counting them on Count it anyway", async () => {
+    const ex = experiment({ oddChannels: [ODD] });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Count it anyway" }));
+    expect(ex.run).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Run's question about a condition without a blank", () => {
+  const draft = { conditions: [cond("4 h", ["/d/blank.tif"], ["a"]), cond("12 h", [], ["b"])], folder: null, control: null };
+
+  it("finds the conditions left unsubtracted beside subtracted ones", () => {
+    expect(unblanked(draft as never, true)).toEqual([{ id: "12 h", name: "12 h" }]);
+    expect(unblanked(draft as never, false)).toEqual([]);
+    expect(unblanked({ ...draft, conditions: [cond("a", [], ["a"]), cond("b", [], ["b"])] } as never, true)).toEqual([]);
+  });
+
+  it("shows the condition first, and runs anyway on request", async () => {
+    const onJump = vi.fn();
+    const ex = experiment({ draft, blanksUsed: true, manifestKind: "depth", kind: "depth" });
+    render(<RunPanel ex={ex} onJump={onJump} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByText(/12 h has no blank, while the other conditions have one/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose a blank for 12 h" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Choose a blank for 12 h" }));
+    expect(onJump).toHaveBeenCalledWith("12 h");
+    expect(ex.run).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Run anyway" }));
+    expect(ex.run).toHaveBeenCalledOnce();
+  });
+});
+
+describe("stacks whose channel names show no live or dead dye", () => {
+  it("are the counted stacks the server notes, unless both channels are set", () => {
+    const draft = { conditions: [{ ...cond("Day 5", [], ["d5", "c"]), stacks: [stack("d5"), stack("c"), { ...stack("x"), role: "aux" }] }], folder: null, control: null };
+    const note = "no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain";
+    const meta = new Map([
+      ["/d/d5.tif", { live_dead_note: note }],
+      ["/d/c.tif", { live_dead_note: "" }],
+      ["/d/x.tif", { live_dead_note: note }],
+    ]);
+    expect(oddChannels(draft as never, meta)).toEqual([{ stackId: "d5", label: "d5", sentence: `d5: ${note}.`, condition: "Day 5", note }]);
+    expect(oddChannels(draft as never, meta, true)).toEqual([]);
+  });
+
+  it("say one line per distinct note, the stacks named by condition, three at most and the rest counted", () => {
+    const note = "no channel name shows a dead dye (channels: Alexa Fluor 488); taken by position, so it may be the wrong stain";
+    const odd = (condition: string, label: string, n = note) => ({ stackId: `${condition}/${label}`, label, sentence: `${label}: ${n}.`, condition, note: n });
+    const many = [odd("GelMA", "dextran 1"), odd("ALMA 1%", "dextran 1"), odd("ALMA 1%", "dextran 2"), odd("ALMA 2%", "dextran 1"), odd("Day 5", "Day 5 (1)", "other")];
+    expect(groupedNotes(many)).toEqual([`4 stacks (GelMA dextran 1, ALMA 1% dextran 1, ALMA 1% dextran 2 and 1 more): ${note}.`, "Day 5 (1): other."]);
+    expect(groupedNotes(many.slice(0, 2))).toEqual([`2 stacks (GelMA dextran 1, ALMA 1% dextran 1): ${note}.`]);
+  });
+});

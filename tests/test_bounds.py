@@ -68,6 +68,7 @@ def test_every_driver_bound_is_shown_by_the_catalog(analysis):
 def test_the_preview_accepts_what_the_run_accepts():
     """A pooling the run accepts (9 and up) is not refused by the live preview."""
     assert preview.DomainsIn(path="s.tif", downsample_xy=9).downsample_xy == 9
+    assert preview.Quant3DIn(path="s.tif", downsample_xy=9).downsample_xy == 9
     assert domains_batch.BOUNDS["downsample_xy"].accepts(9)
 
 

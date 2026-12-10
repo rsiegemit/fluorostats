@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, runTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
+import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, runTest, qText, samplesText, sigText, statText, strongestFirst, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -62,6 +62,9 @@ export function eachText(a: StripGroup, b: StripGroup): string {
  */
 export function whyUntested(groups: readonly StripGroup[], test: Contrast | null): string | null {
   const few = groups.find((g) => g.n < 2 && (!test || g.name === test.a || g.name === test.b));
+  // samples with no value (a fit that failed, nothing found) are not too few samples: said as they are
+  if (few && few.nPrimary > few.n)
+    return few.n ? `only ${few.n} of the ${few.nPrimary} samples of ${few.name} has a value for this measure` : `no sample of ${few.name} has a value for this measure`;
   if (few) return `too few samples in ${few.name}`;
   if (test?.reason) return test.reason.startsWith("n<") ? "too few samples" : test.reason;
   return test ? "the test could not be run" : null;
@@ -81,8 +84,29 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
   return every ? "Their samples don't overlap." : "Their samples overlap.";
 }
 
+/** Names longer than this are shortened in the sentences (`shortName`): a headline never runs on for lines. */
+export const LONG_NAME = 40;
+/** The characters of a long name kept before and after the ellipsis. */
+const NAME_HEAD = 26;
+const NAME_TAIL = 14;
+
+/** A long condition name with its middle left out ("A very long condition name…37 °C, day 14"); a short one as it is. */
+export const shortName = (name: string) => (name.length <= LONG_NAME ? name : `${name.slice(0, NAME_HEAD).trimEnd()}…${name.slice(-NAME_TAIL).trimStart()}`);
+
+/** The conditions' names in full, one a line, for the tooltip of a sentence that shortens them; undefined when none is long. */
+export function longNames(groups: readonly Pick<StripGroup, "name">[]): string | undefined {
+  const long = groups.map((g) => g.name).filter((n) => n.length > LONG_NAME);
+  return long.length ? long.join("\n") : undefined;
+}
+
+/** The groups and tests with their conditions' names as the sentences say them (`shortName`). */
+export const shortGroups = (groups: readonly StripGroup[]) => groups.map((g) => ({ ...g, name: shortName(g.name) }));
+export const shortTests = (tests: readonly Contrast[]) => tests.map((t) => ({ ...t, a: shortName(t.a), b: shortName(t.b) }));
+
 /** The panel's finding: where the means lie, then whether the difference is clear. */
-export function findingSentence(metric: Metric, groups: readonly StripGroup[], tests: readonly Contrast[]): string {
+export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[], fullTests: readonly Contrast[]): string {
+  const groups = shortGroups(fullGroups);
+  const tests = shortTests(fullTests);
   const order = ranked(groups);
   const censored = censoredSentence(metric, groups);
   if (order.length === 0) return ["No sample has a value for this measure.", censored].filter(Boolean).join(" ");
@@ -112,8 +136,13 @@ const listText = (items: readonly string[]) => (items.length < 2 ? items.join(""
 /** One test in words: "Cliff's δ of A against B +1.00 (A higher), q = 0.094". */
 const testText = (t: Contrast) => {
   const hi = higherOf(t);
-  return `${deltaOf(t)} ${deltaText(t.delta)} (${hi ? `${hi} higher` : "no tendency"}), ${qText(t.q)}`;
+  const u = t.u === undefined || t.u === null ? "" : `U = ${sigText(t.u)}, `;
+  return `${deltaOf(t)} ${deltaText(t.delta)} (${hi ? `${hi} higher` : "no tendency"}), ${u}${qText(t.q)}`;
 };
+
+/** "; B averages 5.45× A": the fold change of the higher mean over the lower, when both are above 0. */
+const foldText = (top: StripGroup, bottom: StripGroup) =>
+  top.mean !== null && bottom.mean !== null && top.mean > 0 && bottom.mean > 0 ? `; ${top.name} averages ${sigText(top.mean / bottom.mean)}× ${bottom.name}` : "";
 
 /** Why a measure outside the run's tested ones has no test: it is not one of the main measures the run compares conditions on. */
 const notInFamily = (tested: readonly string[]) =>
@@ -125,10 +154,12 @@ const notInFamily = (tested: readonly string[]) =>
  * from the run's tables, or that the run tests only `tested` (its measures' names).
  * "" when there is nothing to say that the results list does not.
  */
-export function captionLine(tests: readonly Contrast[], groups: readonly StripGroup[] = [], tested: readonly string[] = []): string {
+export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = []): string {
+  const tests = shortTests(fullTests);
+  const groups = shortGroups(fullGroups);
   const order = ranked(groups);
   const headline = order.length > 1 ? runTest(tests, order[0]!.name, order[order.length - 1]!.name) : null;
-  if (headline && headline.q !== null) return `${testText(headline)}.`;
+  if (headline && headline.q !== null) return `${testText(headline)}${foldText(order[0]!, order[order.length - 1]!)}.`;
   const best = strongestFirst(tests)[0];
   if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}.`;
   const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? notInFamily(tested) : null);

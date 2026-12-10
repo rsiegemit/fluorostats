@@ -3,13 +3,13 @@
 // what they start at, what a table offers its column settings, and where the
 // outputs go. Pure functions; the catalog (`GET /api/commands`) owns every fact.
 
-import { type Command, type CommandId, type Param, ROLE, type Table, type Variant } from "@/api/types";
+import { type AnalysisId, type Command, type CommandId, type Param, ROLE, type Table, type Variant } from "@/api/types";
 import { defaultValues, type SettingValues, type TableContext } from "@/components";
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
 import { joinItems, splitItems } from "@/lib/listItems";
-import { axisTitle, columnMetric, inProse, metricInfo, validityFilters } from "@/lib/metrics";
+import { axisTitle, columnMetric, inProse, measureValidityFilters, metricInfo, validityFilters } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
 import { figureCommandColors } from "@/features/results/board/figure";
@@ -125,10 +125,10 @@ const chosenMeasures = (values: SettingValues): string[] =>
  * the measure's name and unit as the value axis and "Condition" under the groups. Nothing
  * for another command, or a figure with no measure chosen.
  */
-export function figureLook(cmd: Command, values: SettingValues): SettingValues {
+export function figureLook(cmd: Command, values: SettingValues, tool: AnalysisId | null = null): SettingValues {
   const measures = Array.isArray(values.metric) ? values.metric.filter((m): m is string => typeof m === "string") : [];
   if (cmd.id !== "figure" || measures.length === 0) return {};
-  const infos = measures.map((m) => metricInfo(m));
+  const infos = measures.map((m) => metricInfo(m, tool));
   return { center: "mean", percent: infos.every((i) => i.format === "percent"), xlabel: "Condition", ylabel: infos.length === 1 ? axisTitle(infos[0]!) : "" };
 }
 
@@ -144,19 +144,29 @@ export function rowFilterStart(cmd: Command, table: Table, values: SettingValues
   if (!filter) return {};
   const i = table.columns.indexOf(ROLE_COLUMN.column);
   const role = i >= 0 && table.rows.some((r) => r[i] === ROLE_COLUMN.extra) ? [`${ROLE_COLUMN.column}=${ROLE_COLUMN.counted}`] : [];
-  const where = [...role, ...validityFilters(chosenMeasures(values), table.columns)];
-  return where.length ? { [filter.name]: where } : {};
+  const perMeasure = cmd.params.find((p) => p.kind === "measure_filters");
+  const measures = chosenMeasures(values);
+  const own = perMeasure ? measureValidityFilters(measures, table.columns) : [];
+  const where = [...role, ...(perMeasure ? [] : validityFilters(measures, table.columns))];
+  return { ...(where.length && { [filter.name]: where }), ...(perMeasure && own.length && { [perMeasure.name]: own }) };
 }
 
-/** A form's values after a change (`before` to `after`): the validity filters follow the measures chosen, and every other filter stays. */
-export function followMeasures(cmd: Command, table: Table, before: SettingValues, after: SettingValues): SettingValues {
+/** `filter`'s list in `after`, its `old` automatic entries swapped for `now`, the user's own kept. */
+function swapFilters(after: SettingValues, name: string, old: string[], now: string[]): SettingValues {
+  if (old.join() === now.join()) return after;
+  const kept = filterList(after[name]).filter((f) => !old.includes(f));
+  return { ...after, [name]: [...kept, ...now.filter((f) => !kept.includes(f))] };
+}
+
+/** A form's values after a change (`before` to `after`): the validity filters follow the measures chosen (each measure's own when the
+    command filters per measure), and every other filter stays. */
+export function followMeasures(cmd: Command, table: Table, before: SettingValues, after: SettingValues, tool: AnalysisId | null = null): SettingValues {
   const filter = cmd.params.find((p) => p.kind === "filters");
-  if (JSON.stringify(before.metric) !== JSON.stringify(after.metric)) after = { ...after, ...figureLook(cmd, after) };
-  const old = validityFilters(chosenMeasures(before), table.columns);
-  const now = validityFilters(chosenMeasures(after), table.columns);
-  if (!filter || old.join() === now.join()) return after;
-  const kept = filterList(after[filter.name]).filter((f) => !old.includes(f));
-  return { ...after, [filter.name]: [...kept, ...now.filter((f) => !kept.includes(f))] };
+  const perMeasure = cmd.params.find((p) => p.kind === "measure_filters");
+  if (JSON.stringify(before.metric) !== JSON.stringify(after.metric)) after = { ...after, ...figureLook(cmd, after, tool) };
+  if (perMeasure) return swapFilters(after, perMeasure.name, measureValidityFilters(chosenMeasures(before), table.columns), measureValidityFilters(chosenMeasures(after), table.columns));
+  if (!filter) return after;
+  return swapFilters(after, filter.name, validityFilters(chosenMeasures(before), table.columns), validityFilters(chosenMeasures(after), table.columns));
 }
 
 /** What a form's validity filters leave out, a sentence per measure, for the dialog to say so. */
@@ -164,7 +174,10 @@ export function rejectedOut(values: SettingValues): string[] {
   const where = Object.values(values).flatMap(filterList);
   return chosenMeasures(values).flatMap((m) => {
     const { info } = columnMetric(m);
-    return info.validWhen && where.includes(`${info.validWhen}=1`) ? [`Rows where ${inProse(info.label)} has ${info.missingWhy ?? "no value"} are left out, as in the run’s own tests.`] : [];
+    if (!info.validWhen) return [];
+    const why = `Rows where ${inProse(info.label)} has ${info.missingWhy ?? "no value"} are left out`;
+    if (where.includes(`${m}:${info.validWhen}=1`)) return [`${why} of its tests, as in the run’s own; the other measures keep them.`];
+    return where.includes(`${info.validWhen}=1`) ? [`${why}, as in the run’s own tests.`] : [];
   });
 }
 
@@ -236,7 +249,7 @@ export function censoredNote(table: Table, values: SettingValues): string | null
   const hit = chosenMeasures(values).flatMap((m) => {
     const c = columnMetric(m).info.censored;
     const ci = c ? table.columns.indexOf(c.above) : -1;
-    return ci < 0 ? [] : [{ m, rows: table.rows.filter((r) => r[ci] === "above" && (ri < 0 || r[ri] !== "aux")) }];
+    return ci < 0 ? [] : [{ m, rows: table.rows.filter((r) => r[ci] === "above" && (ri < 0 || r[ri] !== ROLE.aux)) }];
   });
   const rows = hit.flatMap((h) => h.rows);
   if (!rows.length) return null;
@@ -342,23 +355,39 @@ export const leavesExtraOut = (values: SettingValues): boolean => Object.values(
 /** Whether a stats form runs the trend alone. */
 const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";
 
+/** A command's dialog heading: a Compare groups set to the trend alone is titled as the trend it runs, not as Compare groups. */
+export function commandHeading(cmd: Pick<Command, "id" | "title" | "summary">, values: SettingValues): { title: string; summary: string } {
+  if (cmd.id === "stats" && trendOnly(values)) {
+    return { title: "Trend across conditions", summary: "Whether each measure rises or falls along the conditions' order: Spearman's ρ and the Jonckheere–Terpstra test." };
+  }
+  return { title: cmd.title, summary: cmd.summary };
+}
+
 /** What a run asks, in a few words: Agreement's two methods; one measure, with a trend's order from end to end. Null when it names no single question. */
 function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Record<string, string>): string | null {
   // as the form names a column: its label, else the metric dictionary's words, as the Measures list shows it
   const name = (c: unknown) => (typeof c === "string" ? (labels[c] ?? metricInfo(c).label) : "");
   if (cmd.id === "agreement") return values.method_a && values.method_b ? `${name(values.method_a)} and ${name(values.method_b)}` : null;
   const metrics = Array.isArray(values.metrics) ? values.metrics : [];
-  if (metrics.length !== 1) return null;
   const order = typeof values.order === "string" ? splitItems(values.order) : [];
-  return trendOnly(values) && order.length >= 2 ? `${name(metrics[0])} across ${order[0]} → ${order[order.length - 1]}` : name(metrics[0]);
+  const series = trendOnly(values) && order.length >= 2 ? ` across ${order[0]} → ${order[order.length - 1]}` : null;
+  // a trend in several measures at once (the board's "Test a trend in all 4 measures") is named by its count and series
+  if (metrics.length > 1 && series) return `${metrics.length} measures${series}`;
+  if (metrics.length !== 1) return null;
+  return `${name(metrics[0])}${series ?? ""}`;
 }
 
 /**
  * A run's name in Jobs and Results: what it did, and what it asked ("Trend: Structures per mm³
  * across GelMA → ALMA 1.5%", "Agreement of two methods: A and B"), else to what table (a run's
- * by its name in words: "Per stack"). `labels` names the columns as the form does.
+ * by its name in words: "Per stack"; a run of this app by `inputName`, its own name). `labels` names the columns as the form does.
  */
-export function jobLabel(cmd: Pick<Command, "id" | "title">, input: string, variant: Pick<Variant, "label"> | null = null, values: SettingValues = {}, labels: Record<string, string> = {}): string {
+export function jobLabel(cmd: Pick<Command, "id" | "title">, input: string, variant: Pick<Variant, "label"> | null = null, values: SettingValues = {}, labels: Record<string, string> = {}, inputName?: string): string {
+  const what = inputName ?? fileLabel(basename(input));
+  if (cmd.id === "validate") return `${SCORED}: ${what}`;
   const head = cmd.id === "stats" && trendOnly(values) ? "Trend" : variant ? `${cmd.title} (${variant.label})` : cmd.title;
-  return `${head}: ${question(cmd, values, labels) ?? fileLabel(basename(input))}`;
+  return `${head}: ${question(cmd, values, labels) ?? what}`;
 }
+
+/** A scoring run's name, before what it scored. */
+const SCORED = "Segmentation scored against ground truth";

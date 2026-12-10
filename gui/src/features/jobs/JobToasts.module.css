@@ -65,18 +65,7 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
-.link {
+.open {
   justify-self: start;
-  margin-top: var(--space-half);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: none;
-  color: var(--accent);
-  font-weight: var(--weight-medium);
-}
-.link:hover {
-  color: var(--accent-hover);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  margin-top: var(--space-1);
 }

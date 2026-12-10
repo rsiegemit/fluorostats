@@ -199,6 +199,7 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
         in_sample, surf = smap.gel_mask(sub.shape[0]), smap.z_index
     else:
         in_sample, surf = np.ones(sub.shape, bool), None
+    del plane  # the full-resolution copy is not needed past here: free it before segmenting
     params = dict(cfg["params"])
     if "smooth_sigma_um" in params:
         params["smooth_sigma_um"] = tuple(params["smooth_sigma_um"])

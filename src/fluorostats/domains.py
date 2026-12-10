@@ -39,6 +39,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import ndimage as ndi
 
+from .distance import chunk_slices, distance_transform, take_nearest
 from .objects import watershed_split
 from .parallel import map_slices
 
@@ -72,13 +73,17 @@ class DomainSegmentation:
 
 
 def downsample_xy(volume: np.ndarray, factor: int) -> np.ndarray:
-    """Mean-pool Y and X by an integer factor (cropping the remainder)."""
+    """Mean-pool Y and X by an integer factor (cropping the remainder), in float32, one
+    z-slice at a time (no float copy of the whole volume)."""
     if factor == 1:
         return volume
     nz, ny, nx = volume.shape
     ny, nx = ny // factor * factor, nx // factor * factor
-    v = volume[:, :ny, :nx].astype(np.float32)
-    return v.reshape(nz, ny // factor, factor, nx // factor, factor).mean(axis=(2, 4))
+    out = np.empty((nz, ny // factor, nx // factor), np.float32)
+    for z in range(nz):
+        v = volume[z, :ny, :nx].astype(np.float32)
+        out[z] = v.reshape(ny // factor, factor, nx // factor, factor).mean(axis=(1, 3))
+    return out
 
 
 def slice_noise_sigma(
@@ -176,7 +181,7 @@ def segment_domains(
     vz, vy, vx = (float(v) for v in voxel_size_um)
     vs = (vz, vy, vx)
     _check_grid("in_sample", in_sample, volume.shape)
-    raw = volume.astype(np.float32)
+    raw = np.asarray(volume, dtype=np.float32)  # not modified: no copy of a float32 stack
     if not np.isfinite(raw).all():
         raise ValueError("volume contains NaN or inf")
     sig_vox = tuple(s / v for s, v in zip(smooth_sigma_um, vs))
@@ -240,7 +245,7 @@ def _half_level_boundary(
         return detected
     nz = detected.shape[0]
     ids = np.arange(1, n + 1)
-    core = detected & (ndi.distance_transform_edt(detected, sampling=vs) > core_um)
+    core = detected & (distance_transform(detected, vs) > core_um)
 
     def med(v):
         return np.median(v) if v.size >= min_voxels else np.nan
@@ -254,6 +259,7 @@ def _half_level_boundary(
     key = np.where(core, comps * nz + zz, 0)
     per = ndi.labeled_comprehension(ratio, key, np.arange(nz, (n + 1) * nz), med, float, np.nan)
     per = per.reshape(n, nz)
+    del key, core  # whole-volume arrays not needed past here
     # NaN-median over +-reach_um in z: unbiased under a depth trend, and at a
     # domain's blurred caps the slices without core are NaN, so it leans on the core
     half = int(np.ceil(reach_um / vs[0]))
@@ -264,9 +270,16 @@ def _half_level_boundary(
         per = np.nanmedian(windows, axis=-1)
     per = np.where(np.isfinite(per), per, whole[:, None])
     level = np.vstack([np.full((1, nz), np.inf), 1.0 + 0.5 * (per - 1.0)])
-    dist, idx = ndi.distance_transform_edt(~detected, sampling=vs, return_indices=True)
-    owner = comps[tuple(idx)]
-    grown = allowed & (dist <= reach_um) & (ratio > level[owner, zz])
+    dist, idx = distance_transform(~detected, vs, return_indices=True)
+    owner = take_nearest(comps, idx)
+    del idx
+    grown = np.empty(detected.shape, bool)
+    step = chunk_slices(detected.shape)
+    for z0 in range(0, nz, step):  # a few slices at a time: no whole-volume level copy
+        z = slice(z0, z0 + step)
+        reached = ratio[z] > level[owner[z], zz[z]]
+        grown[z] = allowed[z] & (dist[z] <= reach_um) & reached
+    del dist, owner
     grown = np.stack(map_slices(ndi.binary_fill_holes, [(g,) for g in grown]))
     return ndi.binary_fill_holes(grown) & allowed
 
@@ -298,12 +311,15 @@ def domain_table(
         _check_grid("surface_z_index", surface_z_index, lab.shape[1:])
     n = int(lab.max())
     idx = np.arange(1, n + 1)
-    dist, (iz, iy, ix) = ndi.distance_transform_edt(lab == 0, sampling=vs, return_indices=True)
+    dist, nearest = distance_transform(lab == 0, vs, return_indices=True)
     shell = seg.matrix & (dist > shell_gap_um) & (dist <= shell_gap_um + shell_um)
-    owner = np.where(shell, lab[iz, iy, ix], 0)
-    vals = intensity.astype(np.float64)
-    inside = ndi.mean(vals, lab, idx) if n else np.zeros(0)
-    shell_mean = ndi.mean(vals, owner, idx) if n else np.zeros(0)
+    del dist
+    owner = take_nearest(lab, nearest)
+    del nearest
+    owner[~shell] = 0
+    # ndi.mean sums in float64 (bincount weights) whatever the input: no float64 copy here
+    inside = ndi.mean(intensity, lab, idx) if n else np.zeros(0)
+    shell_mean = ndi.mean(intensity, owner, idx) if n else np.zeros(0)
     props = regionprops(lab, spacing=vs)
     vol = np.array([p.area for p in props], float)
     cz, cy, cx = (np.array([p.centroid[i] for p in props], float) for i in range(3))

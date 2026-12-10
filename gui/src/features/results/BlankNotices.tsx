@@ -1,7 +1,9 @@
+import { useId, useState, type ReactNode } from "react";
 import type { Run } from "@/api/types";
 import { Notice } from "@/components";
-import { basename, dirname } from "@/lib/format";
-import { readRecord, type SizedBlank } from "@/lib/record";
+import { basename, dirname, fmtNumber } from "@/lib/format";
+import { readRecord, type ShortBlank, type SizedBlank } from "@/lib/record";
+import { sampleName } from "./board/words";
 import x from "./extras.module.css";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
@@ -22,21 +24,61 @@ function FileList({ label, paths, why }: { label: string; paths: string[]; why: 
   );
 }
 
+/** A notice folded to its one-line title; its reasons and list open beneath on request, so it never pushes the results
+    off a laptop screen. */
+function Folded({ tone, title, children }: { tone: "info" | "warn"; title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const body = useId();
+  return (
+    <Notice tone={tone} title={title}>
+      <button type="button" className={x.unfold} aria-expanded={open} aria-controls={body} onClick={() => setOpen(!open)}>
+        {open ? "Hide" : "Show"}
+      </button>
+      {open && <div id={body}>{children}</div>}
+    </Notice>
+  );
+}
+
 /** Stacks of a depth run whose blank was imaged at another (Y, X) size: its per-slice level was subtracted all the same. */
 function SizedBlanks({ sized }: { sized: readonly SizedBlank[] }) {
   const px = ([y, x]: readonly [number, number]) => `${y} × ${x}`;
   return (
-    <Notice tone="info" title={`The blank was imaged at another size than ${plural(sized.length, "stack", "stacks")}`}>
+    <Folded tone="info" title={`The blank was imaged at another size than ${plural(sized.length, "stack", "stacks")}`}>
       <p>Only the blank&rsquo;s level in each slice is subtracted, so its size does not enter the result.</p>
       <ul className={x.failures} aria-label="Stacks imaged at another size than their blank">
         {sized.map((b) => (
           <li key={`${b.group}/${b.stack}`}>
-            <span className={x.file}>{`${b.group}/${b.stack}`}</span>
+            <span className={x.file}>{stackOf(b)}</span>
             <span>{`${px(b.stackYX)} pixels; blank ${px(b.blankYX)}`}</span>
           </li>
         ))}
       </ul>
-    </Notice>
+    </Folded>
+  );
+}
+
+/** A shortfall too small to warn about: at most this share of the stack's depth. */
+const TINY_SHARE = 0.02;
+// within float error of the share: 240 − 235.2 µm is 2 %, not a hair more
+const tiny = (b: ShortBlank) => b.stackDepth > 0 && (b.stackDepth - b.blankDepth) / b.stackDepth <= TINY_SHARE * (1 + Number.EPSILON * 16);
+
+/** A stack by its own name, its condition in front only when the name does not already say it ("4h_2", "Short blank/sample 1"). */
+function stackOf(b: Pick<ShortBlank, "group" | "stack">): string {
+  const says = (name: string) => name.toLowerCase().includes(b.group.toLowerCase());
+  const own = sampleName(b.stack, b.group);
+  if (says(own)) return own; // "4h 4h_2" → "4h_2"
+  return says(b.stack) ? b.stack : `${b.group}/${b.stack}`;
+}
+
+/** Every blank short by a sliver: one quiet line, not a warning. */
+function ShortNote({ short }: { short: ShortBlank[] }) {
+  const gap = Math.max(...short.map((b) => b.stackDepth - b.blankDepth));
+  const share = Math.max(...short.map((b) => (b.stackDepth - b.blankDepth) / b.stackDepth));
+  const pct = Number((share * 100).toPrecision(2));
+  return (
+    <p className={x.note} role="note">
+      {`The blank ends up to ${Number(gap.toPrecision(3))} µm (${pct}\u202f%) above the bottom of ${plural(short.length, "stack", "stacks")} (${short.map(stackOf).join(", ")}); below its last slice, that slice's level is subtracted.`}
+    </p>
   );
 }
 
@@ -44,38 +86,44 @@ function SizedBlanks({ sized }: { sized: readonly SizedBlank[] }) {
  * What a run did with blanks, above every view (run_config.json): files a folder run left
  * out of its samples, chosen as blanks before the run; files named like blanks that were
  * measured as samples; stacks of a depth run deeper than their blank, below whose last
- * slice that slice's level was subtracted; and stacks imaged at another size than their blank.
+ * slice that slice's level was subtracted; and stacks imaged at another size than their blank. Each is one line until
+ * opened.
  */
 export function BlankNotices({ run, className }: { run: Run; className?: string }) {
   const record = readRecord(run.config);
   const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short, sizedBlanks: sized } = record ?? { blanksLeftOut: [], blankNamedSamples: [], shortBlanks: [], sizedBlanks: [] };
   if (left.length + kept.length + short.length + sized.length === 0) return null;
+  const shortList = (
+    <ul className={x.failures} aria-label="Stacks deeper than their blank">
+      {short.map((b) => (
+        <li key={`${b.group}/${b.stack}`}>
+          <span className={x.file}>{stackOf(b)}</span>
+          <span>{`blank to ${fmtNumber(b.blankDepth, 1)} µm of ${fmtNumber(b.stackDepth, 1)} µm`}</span>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div className={className}>
       {left.length > 0 && (
-        <Notice tone="info" title={`${plural(left.length, "file", "files")} left out as ${left.length === 1 ? "a blank" : "blanks"}`}>
+        <Folded tone="info" title={`${plural(left.length, "file", "files")} left out as ${left.length === 1 ? "a blank" : "blanks"}`}>
           <p>Chosen as {left.length === 1 ? "a blank" : "blanks"} (no-dye control) before the run, so not measured as samples. If one is a sample, run the analysis again and keep it.</p>
           <FileList label="Files left out as blanks" paths={left} why="chosen as a blank" />
-        </Notice>
+        </Folded>
       )}
       {kept.length > 0 && (
-        <Notice tone="info" title={`${plural(kept.length, "file", "files")} named like ${kept.length === 1 ? "a blank" : "blanks"}, measured as ${kept.length === 1 ? "a sample" : "samples"}`}>
+        <Folded tone="info" title={`${plural(kept.length, "file", "files")} named like ${kept.length === 1 ? "a blank" : "blanks"}, measured as ${kept.length === 1 ? "a sample" : "samples"}`}>
           <p>Their names look like blanks (no-dye controls), and they were measured as samples. If one is a blank, run the analysis again and use it as one.</p>
           <FileList label="Files named like blanks, measured as samples" paths={kept} why="measured as a sample" />
-        </Notice>
+        </Folded>
       )}
-      {short.length > 0 && (
-        <Notice tone="warn" title={`The blank is shorter than ${plural(short.length, "stack", "stacks")}`}>
+      {short.length > 0 && short.every(tiny) && <ShortNote short={short} />}
+      {short.length > 0 && !short.every(tiny) && (
+        <Folded tone="warn" title={`The blank is shorter than ${plural(short.length, "stack", "stacks")}`}>
           <p>Below the blank&rsquo;s last slice, that slice&rsquo;s level is subtracted. Image the blank as deep as its samples to measure the background there.</p>
-          <ul className={x.failures} aria-label="Stacks deeper than their blank">
-            {short.map((b) => (
-              <li key={`${b.group}/${b.stack}`}>
-                <span className={x.file}>{`${b.group}/${b.stack}`}</span>
-                <span>{`blank to ${b.blankDepth} µm of ${b.stackDepth} µm`}</span>
-              </li>
-            ))}
-          </ul>
-        </Notice>
+          {/* folded already: the list shows whole once Show opens the notice */}
+          {shortList}
+        </Folded>
       )}
       {sized.length > 0 && <SizedBlanks sized={sized} />}
     </div>

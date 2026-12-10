@@ -5,8 +5,9 @@ import { type AnalysisId, ROLE, type RunFile, type Scalar, type Table } from "@/
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
-import { columnMetric, metricInfo, type MetricInfo, type ValueFormat } from "@/lib/metrics";
+import { columnMetric, metricInfo, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
+import { naturalCompare } from "@/features/library/libraryModel";
 
 export type { SummarySpec, ValueFormat };
 
@@ -24,14 +25,28 @@ export function metricsFor(tool: AnalysisId, columns: readonly string[]): Metric
   return ANALYSES[tool].summary.metrics.flatMap((column) => {
     const info = metricInfo(column, tool);
     if (!info.perWindow) return columns.includes(column) ? [spec(column, info)] : [];
-    return columns.filter((c) => c.startsWith(`${column}_`)).map((c) => spec(c, info, `${info.label}, ${windowTitle(c.slice(column.length + 1))}`));
+    return columns.filter((c) => c.startsWith(`${column}_`)).map((c) => spec(c, info, windowedLabel(info, c.slice(column.length + 1))));
   });
+}
+
+/** Whether a run's setting was turned on (a choice of "off" is off). */
+const turnedOn = (v: unknown) => v !== undefined && v !== null && v !== false && v !== "off" && v !== "";
+
+/**
+ * The board's usual measures: the measures of every opt-in setting the run turned on (`optional`, the
+ * catalog's columns by setting; e.g. the Gini and the point-pattern statistics) first, those the run wrote,
+ * then the analysis's own (`metricsFor`).
+ */
+export function boardMetrics(tool: AnalysisId, columns: readonly string[], config: Record<string, unknown> | null | undefined, optional: Record<string, string[]> | undefined): MetricSpec[] {
+  const optIn = Object.entries(optional ?? {}).flatMap(([setting, cols]) => (turnedOn(config?.[setting]) ? cols.filter((c) => columns.includes(c)) : []));
+  const own = metricsFor(tool, columns);
+  return [...optIn.filter((c) => !own.some((m) => m.column === c)).map((c) => columnSpec(tool, c)), ...own];
 }
 
 /** One per-sample column in the dictionary's words (a per-window column names its window). */
 export function columnSpec(tool: AnalysisId | null, column: string): MetricSpec {
   const { info, window } = columnMetric(column, tool);
-  return spec(column, info, window ? `${info.label}, ${windowTitle(window)}` : info.label);
+  return spec(column, info, window ? windowedLabel(info, window) : info.label);
 }
 
 /**
@@ -297,6 +312,8 @@ export interface Contrast {
   p: number | null;
   q: number | null;
   delta: number | null;
+  /** The Mann-Whitney U, when the table gives it. */
+  u?: number | null;
   test: string;
   correction: string;
   /** Why the test was not computed (e.g. "n<2"). */
@@ -326,10 +343,36 @@ export function parseContrasts(table: Table): Contrast[] {
     p: asFinite(at(r, "p", "p_value") ?? undefined),
     q: asFinite(at(r, "q", "q_value") ?? undefined),
     delta: asFinite(at(r, "cliffs_delta") ?? undefined),
+    u: asFinite(at(r, "U") ?? undefined),
     test: str(at(r, "test")),
     correction: str(at(r, "correction")),
     reason: str(at(r, "reason")),
   }));
+}
+
+/** Whether `x` is the control side of a pair with `y`: the control, else earlier in `order`, else in natural order. */
+export function controlSide(order: readonly string[], control: string | null): (x: string, y: string) => boolean {
+  const rank = (name: string) => (name === control ? -1 : order.includes(name) ? order.indexOf(name) : null);
+  return (x, y) => {
+    const [rx, ry] = [rank(x), rank(y)];
+    return rx !== null && ry !== null ? rx < ry : naturalCompare(x, y) < 0;
+  };
+}
+
+/**
+ * Each test read treated against control: the control (else the condition earlier in `order`,
+ * else in natural order) second, so δ > 0 means the first-named condition tends higher. A pair
+ * the run wrote the other way round is swapped with its δ negated; U is the smaller of the
+ * pair's two, the textbook value, which reads the same either way round.
+ */
+export function orientContrasts(tests: readonly Contrast[], order: readonly string[] = [], control: string | null = null): Contrast[] {
+  const before = controlSide(order, control);
+  return tests.map((t) => {
+    const nn = t.nA !== null && t.nB !== null ? t.nA * t.nB : null;
+    const u = t.u === undefined || t.u === null || nn === null ? t.u : Math.min(t.u, nn - t.u);
+    if (!before(t.a, t.b)) return { ...t, u };
+    return { ...t, a: t.b, b: t.a, nA: t.nB, nB: t.nA, delta: t.delta === null ? null : -t.delta || 0, u };
+  });
 }
 
 export interface Failure {

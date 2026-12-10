@@ -2,6 +2,9 @@
 // above some of its condition's stacks, or that was imaged at another (Y, X) size. Each is
 // what the depth run itself warns about; neither holds the run back.
 
+import { ROLE } from "@/api/types";
+import { fmtNumber } from "@/lib/format";
+
 /** What the metadata says of one stack or blank. */
 export interface Imaged {
   name: string;
@@ -19,6 +22,16 @@ export interface ConditionStacks {
   blanks: readonly Imaged[];
 }
 
+/**
+ * One kind of blank note: a sentence, and, when it stands for several blanks, the line of each
+ * (shown on request). `info` when it is minor (a blank at most one slice short).
+ */
+export interface BlankNote {
+  text: string;
+  items: string[];
+  tone: "warn" | "info";
+}
+
 /** The depth (µm) of the last slice, as the run measures it. */
 const reach = (s: Imaged) => (s.slices - 1) * s.zStep;
 
@@ -33,36 +46,67 @@ function usual(xs: readonly string[]): string {
 
 /** "its 2 primaries (100 slices) and its 3 extra fields (30 slices)": the stacks by role, each with what `what` says of them. */
 function byRole(stacks: ConditionStacks["stacks"], what: (s: Imaged) => string): string {
-  const parts = (["primary", "aux"] as const).flatMap((role) => {
+  const parts = ([ROLE.primary, ROLE.aux] as const).flatMap((role) => {
     const of = stacks.filter((s) => s.role === role);
     if (!of.length) return [];
-    const noun = role === "primary" ? (of.length === 1 ? "primary" : "primaries") : of.length === 1 ? "extra field" : "extra fields";
+    const noun = role === ROLE.primary ? (of.length === 1 ? "primary" : "primaries") : of.length === 1 ? "extra field" : "extra fields";
     return [`its ${of.length === 1 ? "" : `${of.length} `}${noun} (${usual(of.map(what))})`];
   });
   return parts.join(" and ");
 }
 
-/** A sentence per blank whose last slice is above some of its condition's stacks' (the run holds its last level below it). */
-function shortNotes(c: ConditionStacks): string[] {
-  return c.blanks.flatMap((b) => {
-    const deeper = c.stacks.filter((s) => reach(s) > reach(b));
-    if (!deeper.length) return [];
-    const of = byRole(deeper, (s) => `${s.slices} slices`);
-    return [`The blank ${b.name} of ${c.name} has ${b.slices} slices, fewer than ${of}. Below its last slice, that slice's level will be subtracted; a blank imaged as deep as its stacks measures the background there.`];
-  });
+/** A blank and the stacks of its condition it says something of. */
+interface Hit {
+  blank: Imaged;
+  condition: string;
+  stacks: ConditionStacks["stacks"];
 }
 
-/** A sentence per blank imaged at another (Y, X) size than some of its condition's stacks (only its per-slice level is used). */
-function sizeNotes(c: ConditionStacks): string[] {
-  return c.blanks.flatMap((b) => {
-    const other = c.stacks.filter((s) => s.yx[0] !== b.yx[0] || s.yx[1] !== b.yx[1]);
-    if (!other.length) return [];
-    const of = byRole(other, (s) => `${size(s.yx)} pixels`);
-    return [`The blank ${b.name} of ${c.name} is ${size(b.yx)} pixels, unlike ${of}. Only its level in each slice is subtracted, so the run uses it and says so.`];
-  });
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** The distinct blanks and stacks the hits name (a blank shared by conditions counts once). */
+const blanksOf = (hits: readonly Hit[]) => new Set(hits.map((h) => h.blank.name)).size;
+const stacksOf = (hits: readonly Hit[]) => new Set(hits.flatMap((h) => h.stacks.map((s) => `${h.condition}\n${s.name}`))).size;
+
+/** Blanks whose last slice is above some of their condition's stacks' (the run holds the last level below it): one note. */
+function shortNote(conditions: readonly ConditionStacks[]): BlankNote[] {
+  const hits: Hit[] = conditions.flatMap((c) => c.blanks.flatMap((blank) => {
+    const stacks = c.stacks.filter((s) => reach(s) > reach(blank));
+    return stacks.length ? [{ blank, condition: c.name, stacks }] : [];
+  }));
+  if (!hits.length) return [];
+  const gap = Math.max(...hits.flatMap((h) => h.stacks.map((s) => reach(s) - reach(h.blank))));
+  const steps = Math.max(...hits.flatMap((h) => h.stacks.map((s) => Math.round((reach(s) - reach(h.blank)) / h.blank.zStep))));
+  // a blank one slice short barely matters: said, not warned
+  const tone = steps <= 1 ? "info" : "warn";
+  const line = (h: Hit) => `The blank ${h.blank.name} of ${h.condition} has ${h.blank.slices} slices, fewer than ${byRole(h.stacks, (s) => `${s.slices} slices`)}.`;
+  const below = "Below its last slice, that slice's level will be subtracted; a blank imaged as deep as its stacks measures the background there.";
+  if (hits.length === 1) return [{ text: `${line(hits[0]!)} ${below}`, items: [], tone }];
+  const short = `by up to ${fmtNumber(gap, 1)} µm (${plural(steps, "slice", "slices")})`;
+  return [{
+    text: `${plural(blanksOf(hits), "blank ends", "blanks end")} above ${plural(stacksOf(hits), "stack", "stacks")} of their condition, ${short}. Below a blank's last slice, that slice's level will be subtracted; blanks imaged as deep as their stacks measure the background there.`,
+    items: hits.map(line),
+    tone,
+  }];
 }
 
-/** What the depth run will say of each condition's blanks, a sentence each, before it runs. */
-export function blankNotes(conditions: readonly ConditionStacks[]): string[] {
-  return conditions.flatMap((c) => (c.stacks.length ? [...shortNotes(c), ...sizeNotes(c)] : []));
+/** Blanks imaged at another (Y, X) size than some of their condition's stacks (only their per-slice level is used): one note. */
+function sizeNote(conditions: readonly ConditionStacks[]): BlankNote[] {
+  const hits: Hit[] = conditions.flatMap((c) => c.blanks.flatMap((blank) => {
+    const stacks = c.stacks.filter((s) => s.yx[0] !== blank.yx[0] || s.yx[1] !== blank.yx[1]);
+    return stacks.length ? [{ blank, condition: c.name, stacks }] : [];
+  }));
+  if (!hits.length) return [];
+  const line = (h: Hit) => `The blank ${h.blank.name} of ${h.condition} is ${size(h.blank.yx)} pixels, unlike ${byRole(h.stacks, (s) => `${size(s.yx)} pixels`)}.`;
+  if (hits.length === 1) return [{ text: `${line(hits[0]!)} Only its level in each slice is subtracted, so the run uses it and says so.`, items: [], tone: "warn" }];
+  return [{
+    text: `${plural(blanksOf(hits), "blank was", "blanks were")} imaged at another size than ${plural(stacksOf(hits), "stack", "stacks")} of their condition. Only a blank's level in each slice is subtracted, so the run uses them and says so.`,
+    items: hits.map(line),
+    tone: "warn",
+  }];
+}
+
+/** What the depth run will say of the blanks, one note per kind (several blanks grouped), before it runs. */
+export function blankNotes(conditions: readonly ConditionStacks[]): BlankNote[] {
+  const read = conditions.filter((c) => c.stacks.length);
+  return [...shortNote(read), ...sizeNote(read)];
 }

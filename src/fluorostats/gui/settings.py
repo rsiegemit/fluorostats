@@ -27,6 +27,8 @@ class GuiSettings:
         server that several browsers share, such as the end-to-end tests', keeps more).
     desktop : served to the desktop app's window (`desktop`), whose pages get a strict
         content security policy.
+    granted : folders the user chose in the desktop app (its Open dialog, a drop) outside
+        the roots, an external drive say (`files.grant_roots`); readable like the roots.
     """
 
     roots: tuple[Path, ...]
@@ -36,6 +38,7 @@ class GuiSettings:
     static_dir: Path = STATIC_DIR
     previews: int = 4
     desktop: bool = False
+    granted: list[Path] = field(default_factory=list, compare=False, hash=False)
 
     @classmethod
     def create(
@@ -54,9 +57,14 @@ class GuiSettings:
         return cls(roots=resolved, workdir=wd, **kw)
 
     @property
+    def browsable(self) -> tuple[Path, ...]:
+        """Folders the user may browse: the roots, then the folders they chose in the app."""
+        return (*self.roots, *self.granted)
+
+    @property
     def readable(self) -> tuple[Path, ...]:
-        """Folders the GUI may read files from: the roots and its own workdir."""
-        return (*self.roots, self.workdir)
+        """Folders the GUI may read files from: the roots, the folders chosen, its own workdir."""
+        return (*self.browsable, self.workdir)
 
 
 __all__ = ["DEFAULT_WORKDIR", "LOOPBACK", "STATIC_DIR", "GuiSettings"]
