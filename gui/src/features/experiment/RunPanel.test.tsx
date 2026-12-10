@@ -219,7 +219,7 @@ describe("RunPanel: files named like label images or masks", () => {
     { name: "X 2 mask.tif", path: "/d/A/X 2 mask.tif", label_of: null },
   ];
   const folderRun = (run: () => Promise<void>) =>
-    ({ ...experiment(run, emptyDraft()), manifestKind: null, analysis: { id: "quant3d", title: "3D", summary: "" }, counts: { conditions: 0, suggestions: 0 }, labelFiles: files }) as unknown as Experiment;
+    ({ ...experiment(run, emptyDraft()), manifestKind: null, sheetKind: null, analysis: { id: "quant3d", title: "3D", summary: "" }, counts: { conditions: 0, suggestions: 0 }, labelFiles: files }) as unknown as Experiment;
 
   it("asks at every run of a folder whether to leave them out, offering that first, and tells the run", async () => {
     const run = vi.fn(() => Promise.resolve());
