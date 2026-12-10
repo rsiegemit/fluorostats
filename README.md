@@ -171,8 +171,9 @@ fluorostats validate ./run/ ./truth/ --batch --against ./other_tool_labels/ --ou
   objects numbered. With `--batch` (opt-in), PRED and TRUTH are folders: every label image
   of PRED (a folder, or a `quant2d`/`quant3d` run saved with `--save-labels`, whose
   `labels/` are read) is scored against the TRUTH image of the same name (without its
-  extension and a trailing `_labels`, `_label`, `_mask`, `_masks`, `_gt` or `_truth`).
-  Both tables then have a row per image and a `condition` column (the sub-folder of
+  extension and a trailing `_labels`, `_label`, `_mask`, `_masks`, `_gt` or `_truth`) in
+  the same sub-folder of TRUTH (`crowded/img_1.tif` with `truth/crowded/img_1_mask.tif`),
+  else the only TRUTH image of that name, so condition folders may reuse names. Both tables then have a row per image and a `condition` column (the sub-folder of
   PRED, or its own name), and `validation_summary.csv` gives each score's mean with its
   95% percentile-bootstrap interval (5,000 resamples, seed 0) over every image (`all`)
   and per condition. Unmatched images are left out and named. `--against FOLDER` scores
