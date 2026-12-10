@@ -1,3 +1,4 @@
+import { useState } from "react";
 import clsx from "clsx";
 import { Trash2 } from "lucide-react";
 import { ICON } from "@/components/icon";
@@ -20,6 +21,8 @@ export interface HeaderProps {
   usesExtras: boolean;
   /** The analysis draws each condition in its colour (the manifest group's `color`), so it can be chosen. */
   colorable: boolean;
+  /** The name as the header shows it while not edited: cut so it stays apart from the other conditions'. */
+  shownName: string;
   blankOver: boolean;
   blankDrop: object;
   onChooseBlank: () => void;
@@ -37,13 +40,17 @@ export function ConditionHeader(p: HeaderProps) {
   const { condition: c, dispatch } = p;
   const unreadable = p.problems.filter((x) => x.unreadable).flatMap((x) => x.stackIds);
   const readable = c.stacks.filter((st) => !unreadable.includes(st.id));
+  const [editing, setEditing] = useState(false);
   return (
     <div className={s.header}>
       <div className={s.nameLine}>
         <ColorDot condition={c} dispatch={dispatch} colorable={p.colorable} />
         <input
           className={clsx(s.name, !c.name.trim() && s.invalid)}
-          value={c.name}
+          value={editing ? c.name : p.shownName}
+          title={p.shownName === c.name ? undefined : c.name}
+          onFocus={() => setEditing(true)}
+          onBlur={() => setEditing(false)}
           placeholder="Name this condition"
           aria-label={c.name.trim() ? `Name of ${c.name}` : "Condition name"}
           aria-invalid={!c.name.trim() || undefined}

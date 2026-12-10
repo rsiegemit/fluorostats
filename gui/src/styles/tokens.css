@@ -218,6 +218,7 @@
   --tab-h: 32px; /* a tab strip: its items at the call-to-action height */
   --tile: 96px; /* a stack's thumbnail tile */
   --tile-short: 72px; /* a dense tile: Experiment's stacks, a Home folder's preview */
+  --tile-compact: 56px; /* Experiment's stacks in a short window (below 900 px tall), the caption on the tile */
   --home-max-w: 1200px; /* Home's content at its widest: three columns of folders */
   --popover-w: 320px; /* the widest a popover, a tooltip or the library sheet gets */
   --hit-min: 24px; /* the smallest pointer target (WCAG 2.5.8) */
@@ -234,6 +235,7 @@
   /* Breakpoints. A media query cannot read a variable, so these are written in the
      queries themselves; styles/literals.test.ts allows no other widths:
        1440px  wide: Home's folders go to three columns
+       899px   short (a height): Experiment's rows go compact, seven conditions to a 1280 x 800 window
        1279px  laptop: the Results board and Experiment rows go to one column
        999px   narrow, also a 1280 px window at 200 % zoom: docks stack under the stage and scroll
        480px   phone-wide, a 1280 px window at 300 % and 400 % zoom (427 and 320 CSS px): the top bar's
