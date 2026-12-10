@@ -173,7 +173,7 @@ export const isAnalysisId = (t: unknown): t is AnalysisId => typeof t === "strin
 /**
  * The analysis whose per-sample table a side run (Compare groups, Agreement…) read, from
  * the table its record names; null for any other table. Its measures then keep that
- * analysis's names ("Share of gel volume", not "Volume fraction").
+ * analysis's names ("Share of material volume", not "Volume fraction").
  */
 export function tableTool(config: Record<string, unknown> | null | undefined, catalog: readonly Analysis[] | undefined): AnalysisId | null {
   const read = config?.files_read;

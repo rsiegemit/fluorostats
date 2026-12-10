@@ -561,31 +561,53 @@ def _cell(v: str) -> Any:
 
 @router.get("/run/table", response_model=Table)
 def get_table(request: Request, path: str, max_rows: int = Query(5000, ge=0)) -> Table:
-    """A run table's first ``max_rows`` rows (0: every row, which charts draw), and how many
-    it holds."""
+    """A table's first ``max_rows`` rows (0: every row, which charts draw), and how many it
+    holds: a run's .csv, or a sample sheet beside the stacks (.csv, .tsv, or .xlsx's first
+    sheet when openpyxl is installed)."""
     p = confine(path, request.app.state.settings.readable)
-    if p.suffix.lower() != ".csv":
-        raise HTTPException(400, "only .csv tables can be read")
+    if p.suffix.lower() not in TABLE_SUFFIXES:
+        raise HTTPException(400, "only .csv, .tsv and .xlsx tables can be read")
     if not p.is_file():
         raise HTTPException(404, f"{p} is not a file")
     try:
         return _read_table(p, max_rows)
-    except (OSError, ValueError, csv.Error) as e:  # UnicodeDecodeError is a ValueError
+    except (OSError, ValueError, csv.Error, ImportError) as e:  # UnicodeDecodeError is a ValueError
         raise HTTPException(422, f"cannot read {p.name}: {e}") from e
 
 
+# The table files the GUI reads: runs write .csv; a sample sheet may be any of these.
+TABLE_SUFFIXES = (".csv", ".tsv", ".xlsx")
+
+
+def _xlsx_rows(p: Path) -> list[list[str]]:
+    """The first sheet of an .xlsx as text cells (empty cells ""); ImportError without openpyxl."""
+    try:
+        import openpyxl
+    except ImportError as e:
+        raise ImportError("reading .xlsx needs openpyxl; save the sheet as .csv") from e
+    book = openpyxl.load_workbook(p, read_only=True, data_only=True)
+    try:
+        return [
+            ["" if v is None else str(v) for v in r]
+            for r in book.worksheets[0].iter_rows(values_only=True)
+        ]
+    finally:
+        book.close()
+
+
 def _read_table(p: Path, max_rows: int) -> Table:
-    with open(p, newline="", encoding="utf-8") as f:
-        reader = csv.reader(f)
-        columns = next(reader, [])
-        text = [bool(_LABEL_COLUMNS.fullmatch(c.strip())) for c in columns]
-        rows: list[list[Any]] = []
-        total = 0
-        for r in reader:
-            if not max_rows or total < max_rows:
-                rows.append([v if i < len(text) and text[i] else _cell(v) for i, v in enumerate(r)])
-            total += 1
-    return Table(columns=columns, rows=rows, truncated=len(rows) < total, total=total)
+    if p.suffix.lower() == ".xlsx":
+        lines: list[list[str]] = _xlsx_rows(p)
+    else:
+        with open(p, newline="", encoding="utf-8") as f:
+            lines = list(csv.reader(f, delimiter="\t" if p.suffix.lower() == ".tsv" else ","))
+    columns, body = (lines[0], lines[1:]) if lines else ([], [])
+    text = [bool(_LABEL_COLUMNS.fullmatch(c.strip())) for c in columns]
+    rows = [
+        [v if i < len(text) and text[i] else _cell(v) for i, v in enumerate(r)]
+        for r in (body if not max_rows else body[:max_rows])
+    ]
+    return Table(columns=columns, rows=rows, truncated=len(rows) < len(body), total=len(body))
 
 
 @router.get("/raw")

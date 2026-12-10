@@ -132,6 +132,41 @@
 .table td {
   background: var(--bg);
 }
+/* A heading holds its column's resize edge at its right, as Numbers' header does: a hit area a
+   little wider than its hairline, which shows on hover, while dragging and on keyboard focus */
+.headCell {
+  position: relative;
+}
+.resize {
+  position: absolute;
+  top: 0;
+  right: 0; /* inside its heading: each sticky heading paints over the one before it */
+  bottom: 0;
+  z-index: var(--z-raised);
+  width: var(--space-2);
+  cursor: col-resize;
+  touch-action: none;
+}
+.resize::after {
+  content: "";
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  right: 0;
+  width: 1px;
+  background: transparent;
+}
+.headCell:hover .resize::after,
+.resize:active::after {
+  background: var(--line);
+}
+.resize:focus-visible {
+  outline: none;
+}
+.resize:focus-visible::after {
+  width: 2px;
+  background: var(--accent);
+}
 .table thead th {
   position: sticky;
   top: 0;

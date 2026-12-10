@@ -16,6 +16,8 @@ const COLOR_NAMES: Record<ChannelColor, string> = {
   yellow: "Yellow",
   red: "Red",
   blue: "Blue",
+  orange: "Orange",
+  violet: "Violet",
   gray: "Grey",
 };
 

@@ -2,7 +2,7 @@ import type { Table } from "@/api/types";
 import { firstSliceWarnings, fitRows, fitVerdict, fitVerdictHelp, hasSurfaceDetail, stackCurves } from "./depthModel";
 import { DASHES } from "./summaryModel";
 
-describe("a depth run measured from the first slice of stacks that start above the gel", () => {
+describe("a depth run measured from the first slice of stacks that start above the sample", () => {
   // raw profiles: "late" peaks at its 6th slice, twice its first; "flat" falls from its first; an extra field peaks late too
   const rise = [100, 110, 130, 160, 190, 220, 200, 180, 160, 140];
   const fall = [220, 200, 180, 160, 140, 120, 100, 90, 80, 70];
@@ -16,7 +16,7 @@ describe("a depth run measured from the first slice of stacks that start above t
   it("names the primaries whose brightest slice lies well below the first", () => {
     const [w, ...more] = firstSliceWarnings("first_slice", profiles);
     expect(more).toEqual([]);
-    expect(w!.summary).toBe("1 stack seems to start above the gel, measured from the first slice");
+    expect(w!.summary).toBe("1 stack seems to start above the sample, measured from the first slice");
     expect(w!.detail).toMatch(/^late \(A\): its brightest slice lies well below the first/);
   });
 

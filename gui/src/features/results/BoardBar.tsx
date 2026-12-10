@@ -51,7 +51,7 @@ export function BoardBar({ board }: { board: Board }) {
         )}
         {trend && series && (
           <span className={s.barItem} title={series.join(" → ")}>
-            <span>Ordered series: {seriesText(series)}</span>
+            <span>May form an ordered series: {seriesText(series)}</span>
             <Button size="sm" onClick={() => board.setTrend(EVERY_MEASURE)}>
               {metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
             </Button>

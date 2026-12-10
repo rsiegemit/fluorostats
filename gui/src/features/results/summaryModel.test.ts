@@ -68,7 +68,7 @@ describe("summary specs", () => {
 
   it("labels a column by what it means in that analysis", () => {
     const cols = ["volume_fraction"];
-    expect(metricsFor("domains", cols)[0]!.label).toBe("Share of gel volume");
+    expect(metricsFor("domains", cols)[0]!.label).toBe("Share of material volume");
     expect(metricsFor("quant3d", cols)[0]!.label).toBe("Volume fraction");
   });
 
