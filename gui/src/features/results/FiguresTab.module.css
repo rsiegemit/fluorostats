@@ -55,6 +55,8 @@
    in the lightbox, it shows at full brightness. Nothing is recoloured. */
 .thumb {
   display: grid;
+  /* one definite cell, so the print's max-width and max-height hold it whole inside the mat */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: 100%;
   aspect-ratio: var(--mat-aspect);
