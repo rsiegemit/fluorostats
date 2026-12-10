@@ -10,6 +10,7 @@ applies contrast, gamma and colour maps to those bytes without asking again.
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
 import re
@@ -312,22 +313,64 @@ def get_mip(
     return png(mip)
 
 
+#: The header naming an all-channel thumbnail's channels, in order (percent-encoded JSON).
+CHANNELS_HEADER = "X-Channels"
+
+
+def _binned(plane: np.ndarray, step: int) -> np.ndarray:
+    """``plane`` shrunk by ``step`` on each side, each pixel the mean of its block (a
+    strided picture of sparse cells reads as speckle); edge rows short of a block are
+    dropped, so the picture is never stretched."""
+    if step == 1:
+        return plane
+    h, w = (plane.shape[0] // step) * step, (plane.shape[1] // step) * step
+    if h == 0 or w == 0:
+        return plane[::step, ::step]
+    blocks = plane[:h, :w].reshape(h // step, step, w // step, step)
+    return blocks.mean(axis=(1, 3)).round().astype(np.uint8)
+
+
+def _all_channels_thumb(st: Stack, max_dim: int) -> Response:
+    """Every channel's plane at the one z with the most contrast over all of them, each
+    block-averaged to at most ``max_dim`` a side, side by side in one grey PNG (channel
+    0 leftmost); the ``X-Channels`` header names them as the GUI does, so it paints each
+    in the colour the stage would (any number of channels, named or not)."""
+    n = st.data.shape[0]
+    vols = [st.channel8(c) for c in range(n)]
+    depth = vols[0].shape[0]
+    z = int(np.argmax([sum(float(v[i].std()) for v in vols) for i in range(depth)]))
+    step = max(1, -(-max(vols[0].shape[1:]) // max_dim))
+    tiles = [_binned(v[z], step) for v in vols]
+    names = list(st.meta.get("channel_names") or [])
+    labels = [channel_label(names, c) for c in range(n)]
+    response = png(np.concatenate(tiles, axis=1))
+    response.headers[CHANNELS_HEADER] = quote(json.dumps(labels))
+    return response
+
+
 @router.get("/thumb")
 def get_thumb(
-    request: Request, path: str, channel: int = 0, max_dim: int = Query(192, ge=8, le=1024)
+    request: Request,
+    path: str,
+    channel: int = 0,
+    max_dim: int = Query(192, ge=8, le=1024),
+    all_channels: bool = False,
 ):
     """A stack's small picture (lists, rails, experiment tiles): its z-plane with the
     most contrast, at the display range Explore draws planes with, strided so neither
     side exceeds ``max_dim``. A maximum projection of a deep stack is near white
     wherever any slice is bright, so it makes a poor picture. A stack that cannot be
     read has no picture: 204, so a list showing it logs no error, with why in its
-    ``X-Unreadable`` header (percent-encoded: "the file is empty (0 bytes)")."""
+    ``X-Unreadable`` header (percent-encoded: "the file is empty (0 bytes)").
+    With ``all_channels``, every channel side by side (``_all_channels_thumb``)."""
     try:
         st = request_stack(request, path)
     except HTTPException as e:
         if e.status_code != 422:
             raise
         return Response(status_code=204, headers={UNREADABLE_HEADER: quote(unreadable_reason(e))})
+    if all_channels:
+        return _all_channels_thumb(st, max_dim)
     vol = st.channel8(_channel(st, channel))
     z = int(np.argmax([float(plane.std()) for plane in vol]))  # one slice at a time
     plane = vol[z]

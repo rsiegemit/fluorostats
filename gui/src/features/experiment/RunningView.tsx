@@ -61,7 +61,6 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
             states={states}
             started={job.started}
             now={run.now}
-            channel={plan?.channel ?? 0}
             perStack={run.progress.done ? (run.now - (job.started ?? run.now)) / run.progress.done : null}
           />
         )}
@@ -156,12 +155,11 @@ interface StackTableProps {
   /** When the run started and the time now (seconds), to time the stacks seen finishing. */
   started: number | null;
   now: number;
-  channel: number;
   perStack: number | null;
 }
 
 /** Fixed columns, so nothing moves as times appear. */
-function StackTable({ stacks, states, started, now, channel, perStack }: StackTableProps) {
+function StackTable({ stacks, states, started, now, perStack }: StackTableProps) {
   const doneAt = useDoneAt(stacks, states, started, now);
   return (
     <table className={s.table} aria-label="Stacks">
@@ -186,7 +184,7 @@ function StackTable({ stacks, states, started, now, channel, perStack }: StackTa
           <tr key={`${st.group}/${st.label}`} className={clsx(states[i] === "measuring" && s.active)}>
             <td>
               <span className={s.stack}>
-                <Thumb path={st.path} channel={channel} size="row" />
+                <Thumb path={st.path} size="row" />
                 <span className={s.name}>{st.name}</span>
               </span>
             </td>

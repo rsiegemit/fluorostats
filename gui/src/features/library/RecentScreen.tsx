@@ -23,7 +23,7 @@ const STACKS_SHOWN = 6;
 /** Ask for the pictures of `paths` not drawn yet (one stack read each, at most once). */
 function useThumbsOf(paths: readonly string[]) {
   const wanted = paths.join("\n");
-  useEffect(() => wanted.split("\n").filter(Boolean).forEach((p) => requestThumb(p, api.thumbUrl(p, 0, 2 * THUMB_SIZE))), [wanted]);
+  useEffect(() => wanted.split("\n").filter(Boolean).forEach((p) => requestThumb(p, api.pictureUrl(p, 2 * THUMB_SIZE))), [wanted]);
 }
 
 /** A stack opened recently: its picture, name and folder; one that could not be read says so. */
