@@ -41,7 +41,101 @@ const COLUMN_WORDS: Record<string, string> = {
   n_groups: "Groups",
   statistic: "Statistic",
   position: "Place in the order",
+  // the samples' own columns that are not measures
+  condition: "Condition",
+  replicate: "Replicate",
+  path: "File path",
+  shape: "Image size",
+  channel_used: "Channel measured",
+  auto_crop_box: "Part kept after cropping",
+  imaged_vol_mm3: "Imaged volume (mm³)",
+  voxel_size_um: "Voxel size (µm)",
+  voxel_size_source: "Where the voxel size came from",
+  live_channel_name: "Live channel",
+  dead_channel_name: "Dead channel",
+  count_method: "Counting method",
+  count_method_live: "Counting method, live",
+  count_method_dead: "Counting method, dead",
+  count_reason_live: "Why that counting method, live",
+  count_reason_dead: "Why that counting method, dead",
+  count_seg_method: "Threshold for counting",
+  regime_method: "Counting suited to the images",
+  surface_mode: "Gel surface found by",
+  // statistics (stats, power)
+  strata: "Strata",
+  n_strata: "Strata",
+  source: "Source of variation",
+  H: "H (Scheirer–Ray–Hare)",
+  df: "Degrees of freedom",
+  z: "z",
+  median_a: "Median (first)",
+  median_b: "Median (second)",
+  fold_change_median: "Fold change of the medians",
+  ci_low: "95% CI from",
+  ci_high: "95% CI to",
+  ci: "Interval",
+  method: "Method",
+  agg: "Summary of each group",
+  n_boot: "Resamples",
+  seed: "Random seed",
+  power: "Power",
+  alpha: "Significance level",
+  target_power: "Target power",
+  n_required: "Samples needed per group",
+  power_at_n_required: "Power there",
+  max_n: "Largest size tried",
+  power_at_max_n: "Power at the largest size tried",
+  n_pilot_a: "Pilot samples (first)",
+  n_pilot_b: "Pilot samples (second)",
+  // agreement of two methods
+  subset: "Samples",
+  method_a: "First method",
+  method_b: "Second method",
+  a: "First method",
+  b: "Second method",
+  difference: "Difference (first − second)",
+  bias: "Bias",
+  bias_ci_low: "Bias, 95% CI from",
+  bias_ci_high: "Bias, 95% CI to",
+  sd_diff: "SD of the differences",
+  loa_lower: "Lower limit of agreement",
+  loa_lower_ci_low: "Lower limit, 95% CI from",
+  loa_lower_ci_high: "Lower limit, 95% CI to",
+  loa_upper: "Upper limit of agreement",
+  loa_upper_ci_low: "Upper limit, 95% CI from",
+  loa_upper_ci_high: "Upper limit, 95% CI to",
+  ccc: "Lin's CCC",
+  ccc_ci_low: "Lin's CCC, 95% CI from",
+  ccc_ci_high: "Lin's CCC, 95% CI to",
+  icc: "ICC(A,1)",
+  icc_ci_low: "ICC, 95% CI from",
+  icc_ci_high: "ICC, 95% CI to",
+  pearson: "Pearson r",
+  spearman: "Spearman ρ",
+  // segmentation scores
+  pred: "Segmentation",
+  truth: "Ground truth",
+  measure: "Score",
+  iou_threshold: "Overlap needed (IoU)",
+  dice: "Dice (foreground overlap)",
+  f1: "F1 (objects found)",
+  precision: "Precision",
+  recall: "Recall",
+  mean_iou: "Mean overlap of matches (IoU)",
+  tp: "Found",
+  fp: "Extra",
+  fn: "Missed",
+  n_pred: "Objects found",
+  n_gt: "True objects",
+  mAP: "Mean average precision",
+  ap: "Average precision",
+  n_images: "Images",
+  mean_other: "Mean, other segmentation",
+  mean_difference: "Mean difference",
 };
+
+/** Whether the dictionary names a column (here, or as a measure): what every header and picker must use. */
+export const knownColumn = (name: string, tool: AnalysisId | null = null) => Object.hasOwn(COLUMN_WORDS, name) || metricInfo(name, tool).help !== "";
 
 /** A column's name in words, with its unit: "Typical diameter (µm)", "Condition". */
 export function columnLabel(name: string, tool: AnalysisId | null): string {
@@ -52,14 +146,30 @@ export function columnLabel(name: string, tool: AnalysisId | null): string {
 
 /** The pickers' names for a table's columns: each column the dictionary knows, in words ("group" → "Condition"); any other keeps its own name. */
 export function pickerLabels(columns: readonly string[], tool: AnalysisId | null): Record<string, string> {
-  const known = (c: string) => Object.hasOwn(COLUMN_WORDS, c) || metricInfo(c, tool).help !== "";
-  return Object.fromEntries(columns.filter(known).map((c) => [c, columnLabel(c, tool)]));
+  return Object.fromEntries(columns.filter((c) => knownColumn(c, tool)).map((c) => [c, columnLabel(c, tool)]));
 }
 
 const MINUS = "−";
 
 /** A stack's role in a run's tables, in words: a sample the tests count, or an extra field drawn beside them. */
 export const ROLE_WORDS: Record<string, string> = { primary: "Sample", aux: "Extra field" };
+
+/** A Scheirer–Ray–Hare source in words: "material:day" → "material and day together". */
+export const sourceText = (source: string) => (source.includes(":") ? `${source.split(":").join(" and ")} together` : source);
+
+/**
+ * The bootstrap's settings that every row repeats, as one phrase: "Percentile bootstrap of the
+ * median, 5,000 resamples, 95 %"; null when the table does not have them.
+ */
+export function bootstrapPhrase(facts: Record<string, Scalar | undefined>): string | null {
+  if (facts.method === undefined || facts.n_boot === undefined) return null;
+  const method = String(facts.method);
+  const of = facts.agg !== undefined && facts.agg !== null ? ` of the ${String(facts.agg)}` : "";
+  const resamples = typeof facts.n_boot === "number" ? `, ${facts.n_boot.toLocaleString("en-GB")} resamples` : "";
+  const level = typeof facts.ci === "number" ? `, ${Math.round(facts.ci * 100)} %` : "";
+  const seed = facts.seed !== undefined && facts.seed !== null ? `, seed ${String(facts.seed)}` : "";
+  return `${method.charAt(0).toUpperCase()}${method.slice(1)}${of}${resamples}${level}${seed}`;
+}
 
 /** A correction as the commands write it, in words: the en dash in Benjamini–Hochberg, "1 measure" not "1 metrics". */
 export const correctionText = (v: string) =>
@@ -73,6 +183,9 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "metric" && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
+  if (column.name === "source" && typeof v === "string") return sourceText(v);
+  if (column.name === "measure" && typeof v === "string" && v) return COLUMN_WORDS[v] ?? v;
+  if (n !== null && column.name === "ci") return `${Math.round(n * 100)} %`;
   const text = formatCell(v, column);
   return column.type === "number" ? text.replace(/^-/, MINUS) : text;
 }

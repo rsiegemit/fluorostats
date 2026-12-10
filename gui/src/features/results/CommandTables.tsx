@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Table } from "@/api/types";
-import { cellText, columnLabel } from "./columnNames";
+import { bootstrapPhrase, cellText, columnLabel } from "./columnNames";
+
+/** The bootstrap settings a table repeats on every row, said once as a phrase (`bootstrapPhrase`). */
+const BOOTSTRAP = ["method", "agg", "ci", "seed", "n_boot"];
 import { Notice, Skeleton } from "@/components";
 import { formatCell, typeColumns } from "./tableModel";
 import ct from "./ContrastsTable.module.css";
@@ -31,7 +34,10 @@ export function PlainTable({ table, tool = null }: { table: Table; tool?: Analys
   const same = (c: string) => new Set(table.rows.map((r) => r[table.columns.indexOf(c)])).size === 1;
   const repeated = ["test", "correction", "method", "agg", "ci", "seed", "n_boot"].filter((c) => table.columns.includes(c) && same(c));
   const cols = typeColumns(table).filter((c) => !repeated.includes(c.name));
-  const facts = repeated.map((c) => `${columnLabel(c, tool)}: ${cellText(table.rows[0]?.[table.columns.indexOf(c)], { name: c, index: 0, type: "text", integer: false }, tool) || "—"}`);
+  const first = (c: string) => table.rows[0]?.[table.columns.indexOf(c)];
+  const boot = bootstrapPhrase(Object.fromEntries(repeated.filter((c) => BOOTSTRAP.includes(c)).map((c) => [c, first(c)])));
+  const each = boot ? repeated.filter((c) => !BOOTSTRAP.includes(c)) : repeated;
+  const facts = [...each.map((c) => `${columnLabel(c, tool)}: ${cellText(first(c), { name: c, index: 0, type: "text", integer: false }, tool) || "—"}`), ...(boot ? [boot] : [])];
   return (
     <div className={ct.wrap}>
       <div className={ct.scroll}>

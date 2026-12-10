@@ -3,6 +3,7 @@ settings read from the click commands, and jobs that run them."""
 
 from __future__ import annotations
 
+import json
 import os
 
 import click
@@ -537,3 +538,54 @@ def test_validate_refuses_an_intensity_image_and_scores_a_whole_folder(env, tmp_
     outside.mkdir()
     r = c.post("/api/jobs", json={"kind": "validate", "input_file": str(root / "pred"), "params": {**params, "against": str(outside)}})  # fmt: skip
     assert r.status_code == 403  # --against is confined to the roots like the inputs
+
+
+# The input table's own columns, which the command tables carry through (not theirs to name).
+_INPUT_COLUMNS = {"area", "count", "day", "manual"}
+
+
+def _command_columns(tmp_path) -> dict[str, list[str]]:
+    """Every table the table commands write, by file name, with its columns (the input's left out)."""
+    rng = np.random.default_rng(0)
+    table = tmp_path / "t.csv"
+    df = pd.DataFrame(
+        {
+            "group": np.repeat(["A", "B", "C"], 6),
+            "day": np.tile([1, 2], 9),
+            "area": rng.normal(10, 2, 18),
+            "count": rng.normal(5, 1, 18),
+        }
+    )
+    df.to_csv(table, index=False)
+    other = tmp_path / "o.csv"
+    df[["group", "day"]].assign(manual=1.0).drop_duplicates().to_csv(other, index=False)
+    labels = np.zeros((20, 20), np.uint16)
+    labels[2:8, 2:8] = 1
+    for d in ("p", "truth"):
+        (tmp_path / d).mkdir()
+        tifffile.imwrite(tmp_path / d / "a.tif", labels)
+    stats = ["stats", table, "--stratum", "day", "--factor", "day", "--order", "A,B,C"]
+    stats += ["--n-boot", "100", *[f"--analysis={a}" for a in table_stats.ANALYSES]]
+    runs = [
+        stats,
+        ["power", table, "--reference", "A", "--n-boot", "50", "--ns", "3,4"],
+        ["agreement", table, "--a", "area", "--b", "count", "--by", "group"],
+        ["join", table, other, "--on", "group", "--on", "day"],
+        ["validate", tmp_path / "p", tmp_path / "truth", "--batch", "--against", tmp_path / "p"],
+    ]
+    out: dict[str, list[str]] = {}
+    for i, args in enumerate(runs):
+        folder = tmp_path / f"out{i}"
+        res = CliRunner().invoke(_cli, [*map(str, args), "--output", str(folder)])
+        assert res.exit_code == 0, res.output
+        for f in sorted(folder.glob("*.csv")):
+            out[f.name] = [c for c in pd.read_csv(f).columns if c not in _INPUT_COLUMNS]
+    return dict(sorted(out.items()))
+
+
+def test_the_interfaces_command_columns_fixture_is_what_the_commands_write(tmp_path):
+    """gui/src/test/commandColumns.json: every column the table commands write, which the
+    interface's dictionary must name (columnNames.test.ts)."""
+    fixture = os.path.join(os.path.dirname(__file__), os.pardir, "gui", "src", "test")
+    with open(os.path.join(fixture, "commandColumns.json"), encoding="utf-8") as f:
+        assert json.load(f) == _command_columns(tmp_path)
