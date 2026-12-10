@@ -14,7 +14,7 @@ import pandas as pd
 
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_stats
 from . import io as iq_io
-from . import parallel, plots, pubfig, report, segment, skeleton, stats
+from . import natural_order, parallel, plots, pubfig, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
@@ -606,10 +606,11 @@ def _plot_look(config: dict, groups: list[dict] | None = None) -> dict:
 
 def _plot_order(df: pd.DataFrame, given: str | list[str] | None) -> list[str] | None:
     """The conditions in --plot-order's order (or the groups' list), any it does not name
-    after them, sorted; None (sorted) when it is unset."""
+    after them in reading order (`natural_order.natural_sorted`); None (the plots' own
+    reading order) when it is unset."""
     if not given:
         return None
-    present = sorted(df["condition"].unique())
+    present = natural_order.natural_sorted(df["condition"].unique())
     names = given.split(",") if isinstance(given, str) else given
     named = [c for c in dict.fromkeys(g.strip() for g in names) if c in present]
     return named + [c for c in present if c not in named]

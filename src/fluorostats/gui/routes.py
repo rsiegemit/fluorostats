@@ -541,6 +541,16 @@ class Table(BaseModel):
     total: int  # data rows in the file, of which ``rows`` are the first
 
 
+# Columns that name things (a condition, a stack, a file) are text exactly as written,
+# even when every value reads as a number: "1e-3", "007" and "1.50" are names, not 0.001,
+# 7 and 1.5. Measures (every other column) are numbers.
+_LABEL_COLUMNS = re.compile(
+    r"(condition|group|stack|file|filename|sample|label|name|path|role|note|channel_used"
+    r"|(condition|group|stack|sample)_[ab]|.*_(name|label|file|path|note))",
+    re.IGNORECASE,
+)
+
+
 def _cell(v: str) -> Any:
     try:
         f = float(v)
@@ -568,11 +578,12 @@ def _read_table(p: Path, max_rows: int) -> Table:
     with open(p, newline="", encoding="utf-8") as f:
         reader = csv.reader(f)
         columns = next(reader, [])
+        text = [bool(_LABEL_COLUMNS.fullmatch(c.strip())) for c in columns]
         rows: list[list[Any]] = []
         total = 0
         for r in reader:
             if not max_rows or total < max_rows:
-                rows.append([_cell(v) for v in r])
+                rows.append([v if i < len(text) and text[i] else _cell(v) for i, v in enumerate(r)])
             total += 1
     return Table(columns=columns, rows=rows, truncated=len(rows) < total, total=total)
 
