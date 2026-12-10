@@ -21,6 +21,10 @@ import numpy as np
 
 from .stats import coefficient_of_variation, reducer as _reducer
 
+# Tiles per side of the square grid the object and signal homogeneity analyses and the
+# point-pattern quadrats cut a field into (8 x 8, as the methods paper used it).
+DEFAULT_TILES = 8
+
 
 def tile_bounds(
     shape: tuple[int, int],

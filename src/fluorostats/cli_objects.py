@@ -9,17 +9,16 @@ per-object columns for objects.csv from the counted objects, with the library's
 
 from __future__ import annotations
 
-import inspect
 
 import click
 import numpy as np
 
-from . import objects, point_patterns, report, texture
+from . import objects, point_patterns, report, spatial, texture
 
 RADIAL_CENTRES = ("off", "image", "objects")
-# --object-homogeneity's tiles per side: `objects.centroid_homogeneity`'s default, as
-# the methods paper's homogeneity analysis used it.
-HOMOGENEITY_TILES: int = inspect.signature(objects.centroid_homogeneity).parameters["tiles"].default
+# --object-homogeneity's tiles per side: `spatial.DEFAULT_TILES`, as the methods paper's
+# homogeneity analysis used it.
+HOMOGENEITY_TILES: int = spatial.DEFAULT_TILES
 # The parameter names of these options, as the measure functions take them.
 OPTION_NAMES = (
     "object_shape",
