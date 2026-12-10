@@ -6,7 +6,7 @@ import type { AnalysisId, Scalar } from "@/api/types";
 import { RUN_RECORD } from "@/lib/analyses";
 import { metricInfo, labelWithUnit } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
-import { deltaText, statText } from "./board/words";
+import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
 
 /** Columns of the run's tables that are not measures. */
@@ -205,6 +205,8 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   const n = typeof v === "number" && Number.isFinite(v) ? v : null;
   if (n !== null && ["p", "q", "p_value", "q_value"].includes(column.name)) return statText(n);
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
+  // Mann–Whitney U counts pairs: a whole number or a half, never "2.00" beside "0"
+  if (n !== null && (column.name === "U" || column.name === "u")) return uText(n);
   if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
   if (column.name === "test" && typeof v === "string") return testText(v);
