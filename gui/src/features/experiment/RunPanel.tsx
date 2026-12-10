@@ -142,20 +142,22 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
   // when marking would leave a condition thin, running as it is comes first
   const firstAnswer = useRef<HTMLButtonElement>(null);
   useEffect(() => firstAnswer.current?.focus(), []);
+  // each answer carries the question, so a screen reader reads it with the focused button
+  const question = left.length > 0 ? "run-extras run-extras-left" : "run-extras";
   const mark = (
-    <button key="mark" ref={thin ? undefined : firstAnswer} type="button" className={s.link} onClick={onMark}>
+    <button key="mark" ref={thin ? undefined : firstAnswer} type="button" className={s.link} onClick={onMark} aria-describedby={question}>
       {n === 1 ? "Mark it as an extra field" : "Mark them as extra fields"}
     </button>
   );
   const runAnyway = (
-    <button key="run" ref={thin ? firstAnswer : undefined} type="button" className={s.link} onClick={onRun}>
+    <button key="run" ref={thin ? firstAnswer : undefined} type="button" className={s.link} onClick={onRun} aria-describedby={question}>
       Run anyway
     </button>
   );
   return (
     <Notice>
       <span id="run-extras">{`${extrasLine(n)} would be counted as samples.`}</span>{" "}
-      {left.length > 0 && <span>{`Marking ${n === 1 ? "it" : "them"} would leave ${left.join(", ")}.`} </span>}
+      {left.length > 0 && <span id="run-extras-left">{`Marking ${n === 1 ? "it" : "them"} would leave ${left.join(", ")}.`} </span>}
       {thin ? [runAnyway, " ", mark] : [mark, " ", runAnyway]}
     </Notice>
   );
