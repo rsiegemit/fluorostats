@@ -29,6 +29,8 @@ interface StackTileProps {
   missing?: boolean;
   /** Why the server cannot read the file: the tile says so instead of showing a picture. */
   unreadable?: string;
+  /** The id of the note that says why the file cannot be read (its condition's), which describes the tile. */
+  describedBy?: string;
   drag: TileDrag;
   onSelect: (mods: Modifiers) => void;
   /** Alt + an arrow: move the stack (left / right within its condition, up / down to the next one). */
@@ -46,7 +48,7 @@ interface StackTileProps {
 /** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
     with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
     tile is pointed at, focused or selected (the bulk bar marks a selection too). */
-export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
+export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const extra = usesExtras && stack.role === "aux";
@@ -69,6 +71,7 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
         aria-pressed={selected}
         aria-label={`${name}${extra ? ", extra field" : ""}${mark ? `, ${mark}` : ""}`}
         aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
+        aria-describedby={mark === "unreadable" ? describedBy : undefined}
         title={title}
         className={clsx(s.pick, selected && s.selected, lifted && s.lifted)}
         onClick={(ev) => onSelect(modifiers(ev))}

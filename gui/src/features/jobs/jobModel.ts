@@ -25,6 +25,17 @@ const STATUS: Record<JobStatus, { label: string; tone: Tone }> = {
 export const statusLabel = (status: JobStatus) => STATUS[status].label;
 export const statusTone = (status: JobStatus): Tone => STATUS[status].tone;
 
+/** The error of a folder run that could not measure some files but wrote its tables for the rest (cli.py). */
+export const PARTIAL_ERROR = /^(\d+) of (\d+) file\(s\) could not be measured/;
+
+/** Whether a failed run still recorded results for the files it measured: incomplete, not failed. */
+export const isIncomplete = (job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>) =>
+  job.status === "failed" && !!job.record && !!job.error && PARTIAL_ERROR.test(job.error);
+
+/** A job's status in a word, the same on every screen: "Incomplete" for a run with results for only some files. */
+export const jobStatusLabel = (job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>) => (isIncomplete(job) ? "Incomplete" : statusLabel(job.status));
+export const jobStatusTone = (job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>): Tone => (isIncomplete(job) ? "warn" : statusTone(job.status));
+
 /** Done stacks clamped to the total (the server's count may overshoot). */
 export function progress(job: Pick<Job, "done" | "total">): { done: number; total: number | null; fraction: number | null } {
   const total = job.total && job.total > 0 ? job.total : null;

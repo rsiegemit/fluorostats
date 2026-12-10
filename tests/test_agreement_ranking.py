@@ -80,12 +80,17 @@ def test_several_methods_are_ranked_by_mae_with_the_bonferroni_bias_test(methods
         assert row.bias_p == pytest.approx(sps.ttest_1samp(res_, 0).pvalue)
         assert row.bonferroni_alpha == pytest.approx(alpha)
         assert row.unbiased == (row.bias_p > alpha)
+        half = sps.t.ppf(0.975, len(res_) - 1) * res_.std(ddof=1) / np.sqrt(len(res_))
+        assert (row.bias_ci_low, row.bias_ci_high) == pytest.approx(
+            (res_.mean() - half, res_.mean() + half)
+        )
         assert row.spearman == pytest.approx(sps.spearmanr(both[row.method], both["manual"])[0])
     assert list(rank.unbiased) == [True, False, False]
     # agreement.csv has every method's rows; the first method's as before
     summary = pd.read_csv(out / "agreement.csv")
     assert list(summary.method_a) == ["under", "good", "scaled"]
     assert "ranked against manual" in res.output
+    assert "no significant bias" in res.output and "unbiased" not in res.output  # M2
     config = json.loads((out / "run_config.json").read_text())
     assert config["also"] == ["good", "scaled"]
 

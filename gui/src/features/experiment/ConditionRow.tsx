@@ -7,7 +7,7 @@ import { useApp } from "@/app/store";
 import { dirname } from "@/lib/format";
 import { viewWillChange } from "@/lib/focusRescue";
 import { FolderPicker } from "@/features/library/FolderPicker";
-import { ConditionHeader } from "./ConditionHeader";
+import { ConditionHeader, unreadableNoteId } from "./ConditionHeader";
 import type { Action, Condition, Draft } from "./model";
 import type { MappedProblem } from "./problems";
 import type { StackSelection } from "./selection";
@@ -137,6 +137,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
             usesExtras={usesExtras}
             missing={missing.has(st.id)}
             unreadable={unreadable.get(st.path)}
+            describedBy={unreadableNoteId(c.id)}
             drag={drag}
             onSelect={(mods) => selection.click(st.id, mods)}
             onMove={(key) => move(st.id, key)}

@@ -28,6 +28,9 @@ export interface HeaderProps {
   onRemove: () => void;
 }
 
+/** The id of a condition's note on the files it cannot read (each such tile is described by it). */
+export const unreadableNoteId = (conditionId: string) => `unreadable-${conditionId}`;
+
 /** The condition's colour dot, its name and how many stacks it has, its blank, and what is wrong with it. */
 export function ConditionHeader(p: HeaderProps) {
   const { condition: c, dispatch } = p;
@@ -79,7 +82,9 @@ function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlan
       )}
       {problems.map((p) => (
         <Notice key={p.text}>
-          <span title={p.missing?.join("\n")}>{p.text}</span>
+          <span id={p.unreadable ? unreadableNoteId(c.id) : undefined} title={p.missing?.join("\n")}>
+            {p.text}
+          </span>
           {p.unreadable && <UnreadableActions condition={c} stackIds={p.stackIds} onLeaveOut={onLeaveOut} />}
         </Notice>
       ))}

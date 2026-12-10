@@ -1,5 +1,6 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   max-width: 1120px;
   padding: var(--space-4);
@@ -10,6 +11,7 @@
 }
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -34,7 +36,7 @@
 }
 .columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap: var(--space-8);
   align-items: start;
 }
@@ -49,7 +51,7 @@
 }
 .fact {
   display: grid;
-  grid-template-columns: minmax(140px, 40%) 1fr;
+  grid-template-columns: minmax(min(140px, 40%), 40%) minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line-soft);
@@ -63,7 +65,7 @@
 .fact dd {
   min-width: 0;
   margin: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 .muted {
@@ -95,7 +97,7 @@
 }
 /* breaks at the slashes (<wbr>), and inside a name only when one alone is too wide */
 .path {
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .folder {
   color: var(--ink-2);
@@ -135,7 +137,7 @@
 }
 .env {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
   gap: var(--space-1) var(--space-6);
   margin: 0;
 }

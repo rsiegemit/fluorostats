@@ -42,7 +42,9 @@
   "bonferroni_alpha",
   "unbiased",
   "ccc",
-  "spearman"
+  "spearman",
+  "bias_ci_low",
+  "bias_ci_high"
  ],
  "agreement_ratio.csv": [
   "subset",

@@ -62,13 +62,36 @@ async function macAppMenu(own: MenuEntry[]) {
   return Submenu.new({ text: "FluoroStats", items: [about, ...mine, ...rest] });
 }
 
+/** The shell's zoom steps (zoom.rs `stepped`). */
+type ZoomStep = "in" | "out" | "reset";
+const zoom = (step: ZoomStep) => void invoke(IPC.zoom, { step });
+
+/** View's last own items: the window's zoom, as a browser's View menu has it (WCAG 1.4.4: text the user can enlarge). */
+const ZOOM_ITEMS: MenuEntry[] = [
+  { id: "zoomReset", label: "Actual Size", accelerator: "CmdOrCtrl+0", run: () => zoom("reset") },
+  { id: "zoomIn", label: "Zoom In", accelerator: "CmdOrCtrl+=", run: () => zoom("in") },
+  { id: "zoomOut", label: "Zoom Out", accelerator: "CmdOrCtrl+-", run: () => zoom("out") },
+];
+
+let zoomKeys = false;
+/** ⌘+ (⇧⌘=), the one zoom key the menu does not catch: an item carries one accelerator, and the shell's accelerators name keys, not the "+" they type. ⌘=, ⌘− and ⌘0 are left to the menu, so no press zooms twice. Once per page. */
+function listenZoomKeys(mac: boolean): void {
+  if (zoomKeys) return;
+  zoomKeys = true;
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "+" || e.altKey || (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    zoom("in");
+  });
+}
+
 /** The menu bar: the platform's App, Edit and Window menus around the app's File, View and Help. */
 export async function buildMenu(menu: AppMenu, platform: Platform): Promise<Menu> {
   const mac = platform === "mac";
   const app = mac ? [await macAppMenu(menu.app)] : [];
   const file = await fileMenu(menu, mac);
   const edit = await submenu("Edit", [], ["Undo", "Redo", "Separator", "Cut", "Copy", "Paste", "SelectAll"]);
-  const view = await submenu("View", [...menu.view, "separator"], ["Fullscreen"]);
+  const view = await submenu("View", [...menu.view, "separator", ...ZOOM_ITEMS, "separator"], ["Fullscreen"]);
   const windowMenu = await submenu("Window", [], mac ? ["Minimize", "Zoom", "Separator", "BringAllToFront"] : ["Minimize", "Maximize"]);
   const help = await submenu("Help", menu.help);
   return Menu.new({ items: [...app, file, edit, view, windowMenu, help] });
@@ -82,7 +105,7 @@ export function dispositionName(header: string | null): string {
 }
 
 /** The shell's commands, as desktop/shell.env names them (CMD_*; tests/test_gui_desktop.py holds them to one set). */
-const IPC = { save: "save_file", busy: "set_busy", restart: "restart_engine", takeOpened: "take_opened" } as const;
+const IPC = { save: "save_file", busy: "set_busy", restart: "restart_engine", takeOpened: "take_opened", zoom: "zoom_window" } as const;
 /** The shell's word that paths wait to be opened (opened.rs OPEN_PATHS_EVENT). */
 const OPEN_PATHS_EVENT = "open-paths";
 /** The header save_file reads the file's name from (save.rs NAME_HEADER). */
@@ -117,6 +140,7 @@ export function tauriHost(): Host {
     revealLabel: REVEAL[platform],
     ready: async () => {
       storage = new PrefsStorage(await loadPrefs(), sendPrefs);
+      listenZoomKeys(platform === "mac");
       window.addEventListener("pagehide", () => void storage?.flush());
     },
     storage: () => storage,

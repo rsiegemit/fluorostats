@@ -61,6 +61,8 @@ export interface StackMeta {
   voxel_size_source: string;
   channels: ChannelInfo[];
   warnings: string[];
+  /** Why a Live/Dead run would take this stack's live or dead channel by position (no dye name shows it); empty when both are named. */
+  live_dead_note?: string;
 }
 
 export interface Histogram {

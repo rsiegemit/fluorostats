@@ -8,7 +8,7 @@
 }
 .runs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-w), 100%), 1fr));
   column-gap: var(--space-6);
   margin: 0;
   padding: 0;
