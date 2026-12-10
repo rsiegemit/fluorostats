@@ -18,7 +18,7 @@ from skimage.segmentation import clear_border, watershed
 from ._numpy_compat import quiet_shape_setting
 from .metrics_3d import density_per_mm3
 from .segment import remove_small_labels
-from .spatial import tile_point_density
+from .spatial import DEFAULT_TILES, tile_point_density
 from .stats import coefficient_of_variation, gini
 
 
@@ -412,7 +412,7 @@ def object_density_per_mm3(
 def centroid_homogeneity(
     centroids: np.ndarray,
     shape_zyx: tuple[int, int, int],
-    tiles: int = 8,
+    tiles: int = DEFAULT_TILES,
 ) -> dict:
     """Spatial uniformity of object centroids over an XY tile grid.
 
