@@ -3,13 +3,16 @@ import clsx from "clsx";
 import type { ScaleLinear } from "d3-scale";
 
 import { useWidth } from "../hooks";
-import { jitter, type MetricSpec, type StripGroup, type StripPoint } from "../summaryModel";
+import { jitter, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { bareValue, boxOf, colorOf, countLines, dotScales, tickText, type Margins } from "./dotScales";
 import { DotTip, type Tip } from "./DotTip";
-import { ANGLE, CHAR_EM, type LabelBox, meanPlace, nameLayout, shortCount, unclashed, width as textWidth, type NameLayout } from "./labelLayout";
-import { SeriesMark, seriesGlyph } from "../SeriesMark";
-import { samplesText, sampleName, valueText, valueWithUnit } from "./words";
+import { ANGLE, CHAR_EM, countCaption, MOST_COLUMNS, MOST_PITCH, nameLayout, type NameLayout } from "./labelLayout";
+import { DOT_R, placeMeans, type MeanLabel } from "./meanLabels";
+import { seriesGlyph } from "../SeriesMark";
+import { Dot, Key, type Roving } from "./chartMarks";
+import { JournalRows } from "./JournalRows";
+import { samplesText, valueText, valueWithUnit } from "./words";
 import s from "./JournalDots.module.css";
 
 export interface DotOptions {
@@ -20,20 +23,15 @@ export interface DotOptions {
 }
 
 const SCREEN: DotOptions = { kind: "dots", dots: true, values: true, counts: true };
-const R = 4.6;
+const R = DOT_R;
 /** In ems: one line of the count under a condition, the key line, and the room below the plot before either (two lines). */
 const LINE = 1.4;
 const KEY = 1.6;
 const BASE_BOTTOM = 4;
+/** In ems: how far an angled name hangs below the row of colour marks under the columns. */
+const MARK_ROW = 1.1;
 /** On screen, room under the last count line, so "1 no value" does not sit on the panel's edge (px, the 8-pt grid's step). */
 const FOOT_PAD = 8;
-
-/** Where a chart's single tab stop is among its samples, and how the arrows move it. */
-interface Roving {
-  start: number;
-  focus: number;
-  move: (to: number) => void;
-}
 
 interface Props {
   metric: MetricSpec;
@@ -46,8 +44,8 @@ interface Props {
   pair?: Pair | null;
   bracket?: string | null;
   options?: DotOptions;
-  /** An exported figure: light paper, an axis line, a y-axis title, no pointer. */
-  figure?: { axisTitle: string; fontPx: number } | null;
+  /** An exported figure: light paper, an axis line, a y-axis title, no pointer; gridlines only when asked. */
+  figure?: { axisTitle: string; fontPx: number; grid?: boolean } | null;
   /** The stack file of a sample, when it can be opened in Explore. */
   stackOf?: (label: string) => string | undefined;
   onOpen?: (path: string) => void;
@@ -61,41 +59,100 @@ interface Props {
 function chartLayout({ metric, groups, control, pair = null, options = SCREEN, figure = null, height: plot }: Props, w: number) {
   const em = figure ? figure.fontPx : 11; // label spacing follows the text size
   const namePx = figure ? figure.fontPx * 1.08 : 12;
-  const lines = options.counts ? Math.max(1, ...groups.map((g) => countLines(g, g.name === control, metric.missingWhy).length)) : 0;
-  const keyed = groups.some((g) => g.nAux > 0);
+  const counts = options.counts ? groups.map((g) => countLines(g, g.name === control, metric.missingWhy)) : [];
+  // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
+  const keyed = !!figure && groups.some((g) => g.nAux > 0);
   const side = { left: figure ? 5.2 * em + 4 : 44, right: 12 };
   const band = (w - side.left - side.right) / Math.max(1, groups.length);
   const names = nameLayout(
     groups.map((g) => g.name),
     band,
     namePx,
+    counts,
+    em,
   );
-  const nameDepth = names.mode === "wrap" ? names.depth * LINE * em : names.depth * namePx;
+  // angled names leave no room for a count under each: one line under them says every count
+  const caption = options.counts && names.mode === "angled" ? countCaption(groups, metric.missingWhy) : null;
+  const lines = caption ? 1 : options.counts ? Math.max(1, ...counts.map((c) => c.length)) : 0;
+  // on screen an angled name hangs below its colour mark (Name), a row's height lower
+  // (a flat name has no depth: its count sits right under it)
+  const nameDepth = names.mode === "wrap" ? names.depth * LINE * em : names.mode === "angled" ? names.depth * namePx + (figure ? 0 : MARK_ROW * em) : 0;
   const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth + (figure ? 0 : FOOT_PAD);
   // an angled first name leans left past its column: the plot moves right to keep it in the figure
   const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
   const m: Margins = { top: pair ? 3 * em : 14, ...side, left: side.left + Math.max(0, lean - side.left - band * 0.45), bottom };
-  return { em, keyed, names, namePx, nameDepth, height: plot + Math.max(0, bottom - BASE_BOTTOM * em), m };
+  return { em, keyed, names, namePx, nameDepth, caption, height: plot + Math.max(0, bottom - BASE_BOTTOM * em), m };
 }
 
-/** The journal dot chart: one column per condition, every sample a dot, the mean a bar with its value, direct labels under the axis. */
+/** The width of an on-screen chart in a place `room` px wide: no wider than its columns at their widest pitch (MOST_PITCH) need. */
+function pitched(props: Props, room: number): number {
+  const { m } = chartLayout(props, room);
+  return Math.min(room, Math.ceil(m.left + m.right + Math.max(1, props.groups.length) * MOST_PITCH));
+}
+
+/** The mean bar's half width in a column `band` px wide. */
+const barHalf = (band: number) => Math.min(20, band * 0.3);
+
+/**
+ * Where each column's dots go (spread sideways where they would touch) and where its
+ * mean's value is written, clear of every dot, bar and other value (meanLabels).
+ */
+function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, sc: ReturnType<typeof dotScales>, m: Margins, w: number, h: number, em: number) {
+  const band = sc.x.bandwidth();
+  const cols = groups.map((g) => {
+    const cx = (sc.x(g.name) ?? 0) + band * 0.45;
+    const offsets = jitter(
+      g.points.map((p) => sc.y(p.value)),
+      R,
+      Math.max(0, Math.min(14, band * 0.18)),
+    );
+    return { cx, offsets };
+  });
+  const written = options.kind === "dots" && options.values;
+  const labels = written
+    ? placeMeans(
+        groups.map((g, i) => ({
+          cx: cols[i]!.cx,
+          half: barHalf(band),
+          y: g.mean === null ? null : sc.y(g.mean),
+          text: g.mean === null ? null : bareValue(g.mean, metric.format),
+          dots: options.dots ? g.points.map((p, j) => ({ x: cols[i]!.cx + (cols[i]!.offsets[j] ?? 0), y: sc.y(p.value) })) : [],
+        })),
+        em,
+        { left: m.left, right: w, top: pair ? m.top : 2, bottom: h - m.bottom },
+      )
+    : groups.map(() => null);
+  return cols.map((c, i) => ({ ...c, label: labels[i] ?? null }));
+}
+
+/** The journal dot chart: one column per condition (rows, past MOST_COLUMNS), every sample a dot, the mean a bar with its value, direct labels. */
 export function JournalDots(props: Props) {
+  // its place's width, measured here (the columns' own measure is gone while rows are drawn)
+  const [ref, measured] = useWidth<HTMLDivElement>();
+  const rows = props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width ?? Math.max(measured, 260)) === "angled";
+  // names that would have to lean (long, or many for the width) read level in rows instead: never angled
+  return <div ref={ref}>{rows ? <JournalRows {...props} options={props.options ?? SCREEN} /> : <JournalColumns {...props} />}</div>;
+}
+
+/** How the condition names would sit under columns in a place `room` px wide (flat, wrapped or angled). */
+const nameLayoutAt = (props: Props, room: number) => chartLayout(props, props.width ?? pitched(props, room)).names.mode;
+
+/** The journal dot chart in columns: every sample a dot, the mean a bar with its value, direct labels under the axis. */
+function JournalColumns(props: Props) {
   const { metric, groups, pair = null, bracket = null, options = SCREEN, figure = null } = props;
   const [ref, measured] = useWidth<HTMLDivElement>();
   const svg = useRef<SVGSVGElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [focus, setFocus] = useState(0);
-  const w = props.width ?? Math.max(measured, 260);
-  const { em, keyed, names, namePx, nameDepth, height, m } = chartLayout(props, w);
+  const w = props.width ?? pitched(props, Math.max(measured, 260));
+  const { em, keyed, names, namePx, nameDepth, caption, height, m } = chartLayout(props, w);
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
   const sc = dotScales(groups, metric.format, w, height, m);
+  const places = columnPlaces(props, sc, m, w, height, em);
   const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, ${samplesText(g.n)}`).join("; ");
   const faded = (name: string) => !!pair && name !== pair.a && name !== pair.b;
   const starts = groups.map((_, i) => groups.slice(0, i).reduce((a, g) => a + g.points.length, 0));
-  // many conditions: a mean's value that would run into another's is left out (it is in the dots' names and the table)
-  const means = groups.map((g) => (g.mean === null ? null : meanLabel(g.mean, columnX(sc, g.name), sc.y, metric.format, sc.x.bandwidth(), em, dotYs(g, sc.y, options))));
-  const written = unclashed(means.map((l) => l?.box ?? null));
   // one tab stop per chart: the arrows, Home and End move between its samples
   const move = (to: number) => {
     const next = Math.max(0, Math.min(all.length - 1, to));
@@ -122,11 +179,15 @@ export function JournalDots(props: Props) {
             pointer={!figure}
             onTip={setTip}
             roving={{ start: starts[i]!, focus, move }}
-            first={i === 0}
-            valueShown={options.values && written[i]!}
             name={{ layout: names, lines: names.lines[i]!, px: namePx, depth: nameDepth }}
+            place={places[i]!}
           />
         ))}
+        {caption && (
+          <text className={s.count} x={m.left} y={height - m.bottom + 3.2 * em + nameDepth}>
+            {caption}
+          </text>
+        )}
         {keyed && <Key x={m.left} y={height - 0.6 * em} />}
         {pair && bracket !== null && <Bracket pair={pair} sc={sc} label={bracket} />}
       </svg>
@@ -144,23 +205,25 @@ interface AxisProps {
   height: number;
 }
 
-/** Gridlines and ticks; on a figure also the y-axis line and its title. */
+/** Gridlines and ticks; on a figure also the y-axis line and its title, and gridlines only when asked. */
 function Axis({ sc, w, m, format, figure, height }: AxisProps) {
   const [y0, y1] = [height - m.bottom, m.top];
   return (
     <g>
       {sc.ticks.map((t) => (
         <g key={t}>
-          <line className={s.grid} x1={m.left} x2={w - m.right} y1={sc.y(t)} y2={sc.y(t)} />
+          {(!figure || figure.grid) && <line className={s.grid} x1={m.left} x2={w - m.right} y1={sc.y(t)} y2={sc.y(t)} />}
           {figure && <line className={s.axis} x1={m.left - 4} x2={m.left} y1={sc.y(t)} y2={sc.y(t)} />}
           <text className={s.tick} x={m.left - 10} y={sc.y(t)} dy="0.32em" textAnchor="end">
             {tickText(t, format, sc.decimals)}
           </text>
         </g>
       ))}
+      {/* both axis lines, as a graph draws them: in a figure's ink, on screen hairlines */}
+      <line className={figure ? s.axis : s.axisLine} x1={m.left} x2={m.left} y1={y0} y2={y1} />
+      <line className={figure ? s.axis : s.axisLine} x1={m.left} x2={w - m.right} y1={y0} y2={y0} />
       {figure && (
         <>
-          <line className={s.axis} x1={m.left} x2={m.left} y1={y0} y2={y1} />
           <text className={s.axisTitle} transform={`translate(14 ${(y0 + y1) / 2}) rotate(-90)`} textAnchor="middle">
             {figure.axisTitle}
           </text>
@@ -179,6 +242,13 @@ interface ColumnName {
   depth: number;
 }
 
+/** Where a column's dots sit sideways, and where its mean's value is written (null: not written). */
+interface ColumnPlace {
+  cx: number;
+  offsets: number[];
+  label: MeanLabel | null;
+}
+
 interface ColumnProps {
   name: ColumnName;
   g: StripGroup;
@@ -195,34 +265,31 @@ interface ColumnProps {
 }
 
 /** One condition: its dots (or box and dots), the mean bar and value, its name and count. */
-function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onTip, roving, name, first, valueShown }: ColumnProps & { roving: Roving; first: boolean; valueShown: boolean }) {
+function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onTip, roving, name, place }: ColumnProps & { roving: Roving; place: ColumnPlace }) {
   const band = sc.x.bandwidth();
-  const cx = columnX(sc, g.name);
+  const { cx, offsets } = place;
   const color = colorOf(g);
-  const offsets = jitter(
-    g.points.map((p) => sc.y(p.value)),
-    R,
-    Math.max(0, Math.min(14, band * 0.18)),
-  );
+  const counts = countLines(g, control, metric.missingWhy);
+  const summary = `${g.mean === null ? "No mean" : `Mean ${valueWithUnit(g.mean, metric)}`}, ${counts.join(", ")}`;
   return (
     <g>
       <g className={clsx(faded && s.faded)}>
         {options.kind === "box" && <Box g={g} cx={cx} y={sc.y} color={color} />}
         {options.dots &&
           g.points.map((p, i) => (
-            <Dot key={`${p.label}-${i}`} p={p} x={cx + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} series={g.series} group={g.name} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
+            <Dot key={`${p.label}-${i}`} p={p} x={cx + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} series={g.series} group={g.name} summary={summary} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
           ))}
-        {options.kind === "dots" && g.mean !== null && <MeanBar label={meanLabel(g.mean, cx, sc.y, metric.format, band, em, dotYs(g, sc.y, options))} written={valueShown} />}
+        {options.kind === "dots" && g.mean !== null && <MeanBar mean={g.mean} cx={cx} y={sc.y} format={metric.format} half={barHalf(band)} label={place.label} />}
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
         {/* the name in ink, on screen with its colour as a dot before it (coloured text is harder to read);
             an exported figure has none: there the column's place already says the condition */}
-        <Name g={g} cx={cx} y={h - m.bottom + 1.8 * em} em={em} name={name} color={pointer ? color : null} />
-        {options.counts && (
+        <Name g={g} cx={cx} y={h - m.bottom + 1.8 * em} em={em} name={name} color={pointer ? color : null} tip={name.layout.mode === "angled" ? summary : null} />
+        {options.counts && name.layout.mode !== "angled" && (
           <text className={s.count} x={cx} y={h - m.bottom + (3.2 - LINE) * em + name.depth} textAnchor="middle">
-            {countLines(g, control, metric.missingWhy).map((line) => (
+            {counts.map((line) => (
               <tspan key={line} x={cx} dy={`${LINE}em`}>
-                {shortCount(line, band, em, !first)}
+                {line}
               </tspan>
             ))}
           </text>
@@ -238,21 +305,29 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
  * figure has none, as the column's place already says the condition. Two lines, or
  * angled, when the column is narrow; cut short, the whole name is its tooltip.
  */
-function Name({ g, cx, y, em, name, color }: { g: StripGroup; cx: number; y: number; em: number; name: ColumnName; color: string | null }) {
+function Name({ g, cx, y, em, name, color, tip }: { g: StripGroup; cx: number; y: number; em: number; name: ColumnName; color: string | null; tip: string | null }) {
   const mark = color && (
     <tspan className={s.nameDot} style={{ fill: color }}>
       {seriesGlyph(g.series)}
     </tspan>
   );
-  const title = name.layout.cut ? <title>{g.name}</title> : null;
+  // the whole name when it is cut, and its count when the names are angled (the count is not under it)
+  const title = name.layout.cut || tip ? <title>{tip ? `${g.name}: ${tip}` : g.name}</title> : null;
   if (name.layout.mode === "angled") {
-    const top = y - 0.6 * em;
+    // the mark stands upright under its column, a row of them like a key; the name hangs from it
+    const top = y - 0.6 * em + (mark ? MARK_ROW * em : 0);
     return (
-      <text className={s.name} x={cx + 0.3 * em} y={top} dy="0.71em" textAnchor="end" transform={`rotate(${-ANGLE} ${cx + 0.3 * em} ${top})`}>
-        {title}
-        {name.lines[0]}
-        {mark && <tspan dx="0.3em">{mark}</tspan>}
-      </text>
+      <g>
+        {mark && (
+          <text className={s.nameMark} x={cx} y={y - 0.6 * em} dy="0.71em" textAnchor="middle" aria-hidden="true">
+            {mark}
+          </text>
+        )}
+        <text className={s.name} x={cx + 0.3 * em} y={top} dy="0.71em" textAnchor="end" transform={`rotate(${-ANGLE} ${cx + 0.3 * em} ${top})`}>
+          {title}
+          {name.lines[0]}
+        </text>
+      </g>
     );
   }
   return (
@@ -268,47 +343,19 @@ function Name({ g, cx, y, em, name, color }: { g: StripGroup; cx: number; y: num
   );
 }
 
-/** A column's centre line: where its dots, mean bar and name sit. */
-const columnX = (sc: ReturnType<typeof dotScales>, name: string) => (sc.x(name) ?? 0) + sc.x.bandwidth() * 0.45;
-
-/** The foot of a value written above its bar: just above the bar, lifted clear of each of the column's dots (`dots`, their y) it would sit on. */
-function clearOfDots(foot: number, height: number, dots: readonly number[]): number {
-  let at = foot;
-  for (const d of [...dots].sort((a, b) => b - a)) if (d - R < at && d + R > at - height) at = d - R - 1;
-  return at;
-}
-
-/** A mean's bar and value: the value beside the bar when the column has room, else above it (and above the dots there), and the box the value takes. */
-function meanLabel(mean: number, cx: number, y: ScaleLinear<number, number>, format: MetricSpec["format"], band: number, px: number, dots: readonly number[] = []) {
-  const half = Math.min(20, band * 0.3);
+/** The mean as a bar across the column, its value where meanLabels found room (else the bar's tooltip says it). */
+function MeanBar({ mean, cx, y, format, half, label }: { mean: number; cx: number; y: ScaleLinear<number, number>; format: MetricSpec["format"]; half: number; label: MeanLabel | null }) {
   const text = bareValue(mean, format);
-  const beside = meanPlace(text, band, px, half) === "beside";
-  const [at, wide] = [y(mean), textWidth(text, px)];
-  const x = beside ? cx + half + 6 : cx;
-  const foot = beside ? at : clearOfDots(at - 0.4 * px, 1.1 * px, dots);
-  const ty = beside ? at : foot - 0.1 * px;
-  const box: LabelBox = beside ? { x0: x, x1: x + wide, y0: at - 0.6 * px, y1: at + 0.6 * px } : { x0: x - wide / 2, x1: x + wide / 2, y0: foot - 1.1 * px, y1: foot };
-  return { text, beside, cx, half, at, x, ty, box };
-}
-
-/** The y of a column's dots, which a value written above its bar keeps clear of (none when the dots are not drawn). */
-const dotYs = (g: StripGroup, y: ScaleLinear<number, number>, options: DotOptions) => (options.dots ? g.points.map((p) => y(p.value)) : []);
-
-/** The mean as a bar across the column, its value (when `written`) beside it or above it. */
-function MeanBar({ label: l, written }: { label: ReturnType<typeof meanLabel>; written: boolean }) {
   return (
     <g>
-      <line className={s.mean} x1={l.cx - l.half} x2={l.cx + l.half} y1={l.at} y2={l.at} />
-      {written &&
-        (l.beside ? (
-          <text className={s.meanValue} x={l.x} y={l.ty} dy="0.32em">
-            {l.text}
-          </text>
-        ) : (
-          <text className={clsx(s.meanValue, s.meanAbove)} x={l.x} y={l.ty} textAnchor="middle">
-            {l.text}
-          </text>
-        ))}
+      <line className={s.mean} x1={cx - half} x2={cx + half} y1={y(mean)} y2={y(mean)}>
+        {!label && <title>{`Mean ${text}`}</title>}
+      </line>
+      {label && (
+        <text className={clsx(s.meanValue, label.at !== "right" && label.at !== "left" && s.meanAbove)} x={label.x} y={label.y} dy="0.32em" textAnchor={label.anchor}>
+          {text}
+        </text>
+      )}
     </g>
   );
 }
@@ -322,79 +369,6 @@ function Box({ g, cx, y, color }: { g: StripGroup; cx: number; y: ScaleLinear<nu
       <line x1={cx} x2={cx} y1={y(b.q3)} y2={y(b.high)} />
       <rect x={cx - 16} width={32} y={y(b.q3)} height={Math.max(1, y(b.q1) - y(b.q3))} />
       <line className={s.median} x1={cx - 16} x2={cx + 16} y1={y(b.median)} y2={y(b.median)} />
-    </g>
-  );
-}
-
-interface DotProps {
-  p: StripPoint;
-  x: number;
-  y: number;
-  color: string;
-  /** The condition's series: its shape past the twelve colours. */
-  series: number;
-  group: string;
-  metric: MetricSpec;
-  pointer: boolean;
-  onTip: (t: Tip | null) => void;
-  /** Its place among the chart's samples, for the chart's one tab stop. */
-  index: number;
-  roving: Roving;
-}
-
-/** Where a key moves the chart's tab stop from sample `i` (null: not a moving key). */
-function moveTo(key: string, i: number): number | null {
-  if (key === "ArrowRight" || key === "ArrowDown") return i + 1;
-  if (key === "ArrowLeft" || key === "ArrowUp") return i - 1;
-  if (key === "Home") return 0;
-  if (key === "End") return Number.MAX_SAFE_INTEGER;
-  return null;
-}
-
-/** A sample: filled, or open for an extra field; on screen a target that opens its tooltip, one tab stop per chart. */
-function Dot({ p, x, y, color, series, group, metric, pointer, onTip, index, roving }: DotProps) {
-  const tip = (pinned: boolean) => onTip({ x, y, group, point: p, pinned });
-  return (
-    <g>
-      <SeriesMark series={series} className={p.aux ? s.dotAux : s.dot} cx={x} cy={y} r={R} style={p.aux ? { stroke: color } : { fill: color }} />
-      {pointer && (
-        <circle
-          className={s.hit}
-          cx={x}
-          cy={y}
-          r={9}
-          role="button"
-          tabIndex={index === roving.focus ? 0 : -1}
-          data-dot={index}
-          aria-label={`${sampleName(p.label, group)}, ${group}${p.aux ? ", extra field, not counted" : ""}: ${valueWithUnit(p.value, metric)}`}
-          onMouseEnter={() => tip(false)}
-          onFocus={() => tip(false)}
-          onClick={() => tip(true)}
-          onKeyDown={(e) => {
-            const to = moveTo(e.key, index);
-            if (to !== null) {
-              e.preventDefault();
-              roving.move(to);
-            } else if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              tip(true);
-            }
-          }}
-          data-export="skip"
-        />
-      )}
-    </g>
-  );
-}
-
-/** The key under the chart when it draws extra fields: what a hollow dot is. */
-function Key({ x, y }: { x: number; y: number }) {
-  return (
-    <g>
-      <circle className={s.keyDot} cx={x + R} cy={y - R + 1} r={R - 0.5} />
-      <text className={s.key} x={x + 2 * R + 6} y={y}>
-        extra field: drawn, not in the means or tests
-      </text>
     </g>
   );
 }

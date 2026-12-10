@@ -35,7 +35,7 @@ export function SheetBody({ ex, refill, onRefill }: SheetBodyProps) {
             mode={{
               kind: "folder",
               action: "Fill from",
-              summary: (f) => <FillCount folder={f} />,
+              summary: (f) => <FillCount folder={f} usesBlanks={ex.blanksUsed} />,
               onPick: (p) => {
                 onRefill(false);
                 void fill(p);
@@ -104,6 +104,7 @@ function SheetContent({ ex }: { ex: Experiment }) {
         tunedOn={ex.tunedOn ?? openStack}
         onContinue={(kept) => ex.restore(kept as Kept)}
         onFill={(p) => void ex.fill(p)}
+        usesBlanks={ex.blanksUsed}
         onEmpty={() => {
           ex.dispatch({ type: "addCondition" });
           ex.setStarted(true);

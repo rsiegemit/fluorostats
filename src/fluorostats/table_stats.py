@@ -74,6 +74,8 @@ STOUFFER_TEST = (
 SRH_TEST = "Scheirer-Ray-Hare two-way ANOVA on ranks (H vs chi-squared)"
 SPEARMAN_TREND_TEST = "Spearman rank correlation with the group order, two-sided"
 JT_TEST = "Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"
+# A small design's JT p is exact (`stats_trend.jonckheere_terpstra`), as the Mann-Whitney's.
+JT_EXACT_TEST = "Jonckheere-Terpstra, two-sided (exact permutation, ties included)"
 
 TWO_GROUP_COLUMNS = (
     "metric group_a group_b n_a n_b statistic p q cliffs_delta test correction reason".split()
@@ -360,7 +362,12 @@ def _trend_tests(metric: str, order: str, samples: list[np.ndarray]) -> list[dic
         }
         for test, r, stat, z in (
             (SPEARMAN_TREND_TEST, rho, rho["rho"], np.nan),
-            (JT_TEST, jt, jt["J"], jt["z"]),
+            (
+                JT_EXACT_TEST if jt.get("p_method") == stats_trend.JT_EXACT else JT_TEST,
+                jt,
+                jt["J"],
+                jt["z"],
+            ),
         )
     ]
 
@@ -383,7 +390,8 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
             means.append(
                 {"metric": m, "group": g, "position": i, "n": v.size, "mean": mean, "sem": sem}
             )
-    by_test = [[r for r in rows if r["test"] == t] for t in (SPEARMAN_TREND_TEST, JT_TEST)]
+    spearman = [r for r in rows if r["test"] == SPEARMAN_TREND_TEST]
+    by_test = [spearman, [r for r in rows if r["test"] != SPEARMAN_TREND_TEST]]
     tested = [r for family in by_test for r in _with_bh(family, "metrics")]
     cols = "metric order n n_groups statistic z p q test correction reason".split()
     return {"trend.csv": pd.DataFrame(tested)[cols], "trend_means.csv": pd.DataFrame(means)}

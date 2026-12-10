@@ -12,7 +12,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from . import stats
+from . import figure_fit, stats
 from .depth import window_label, window_title
 from .pubfig import PALETTE, group_colors, lighten, material_color, save_figure, tight_layout
 
@@ -51,10 +51,13 @@ def plot_depth_curves(
     """
     fig, ax = plt.subplots(figsize=(4.6, 3.6))
     if auc_window is not None:
-        ax.axvspan(
-            auc_window[0], auc_window[1], color=PALETTE["highlight"], alpha=0.08, lw=0, zorder=0
-        )
-        ax.axvline(auc_window[1], color=PALETTE["muted"], lw=0.8, ls=":", zorder=0)
+        # the axis spans the data's depth: a window reaching past the deepest stack is
+        # shaded to that depth, with no end line, instead of stretching the axis
+        deepest = max((float(np.max(r["result"]["depth_um"])) for r in rows), default=np.inf)
+        end = min(auc_window[1], deepest)
+        ax.axvspan(auc_window[0], end, color=PALETTE["highlight"], alpha=0.08, lw=0, zorder=0)
+        if auc_window[1] <= deepest:
+            ax.axvline(auc_window[1], color=PALETTE["muted"], lw=0.8, ls=":", zorder=0)
     for g, agg in aggregates.items():
         c = colors[g]
         # individual stacks
@@ -95,7 +98,7 @@ def plot_depth_curves(
     ax.set_title(title)
     _legend_outside(fig, ax)
     ax.margins(x=0)
-    _save(fig, out_base)
+    _save(fig, out_base, legend_on=ax)
 
 
 def _group_floor(rows: list[dict], group: str) -> float:
@@ -172,7 +175,7 @@ def plot_auc(
     ax.set_ylabel(f"AUC {window_title(window)} ({unit})")
     ax.set_title(f"Signal retained over {window_title(window)}")
     ax.margins(x=0.25)
-    _save(fig, out_base)
+    _save(fig, out_base, names_on=ax)
 
 
 def plot_retention_multiwindow(
@@ -225,7 +228,7 @@ def plot_retention_multiwindow(
     ax.set_title(title)
     ax.set_ylim(0, 1.05)
     _legend_outside(fig, ax)
-    _save(fig, out_base)
+    _save(fig, out_base, legend_on=ax)
 
 
 #: Legend entries per column beside the plot; more conditions wrap into a second column.
@@ -251,9 +254,15 @@ def _retained(auc: dict) -> float:
     return auc["normalized"] / auc["covered_um"] if auc["covered_um"] > 0 else float("nan")
 
 
-def _save(fig, out_base: Path) -> None:
+def _save(fig, out_base: Path, names_on=None, legend_on=None) -> None:
     # Append, not with_suffix: a fractional window label ("0.5_100um") has a dot.
     tight_layout(fig)
+    # names that run into each other are wrapped or angled, a legend that would cover the
+    # plot goes beside it; only then is the figure laid out again (one that fits is untouched)
+    names = names_on is not None and figure_fit.fit_names(fig, names_on)
+    legend = legend_on is not None and figure_fit.fit_legend(fig, legend_on)
+    if names or legend:
+        tight_layout(fig)
     save_figure(
         fig,
         {

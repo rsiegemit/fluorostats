@@ -192,6 +192,21 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
       explanation: `Depth over which the signal falls to 37 % (1/e). Exponential fit R² = ${fmtNumber(fit.r_squared, 3)}.`,
     };
   }
+  // out of the depths sampled: censored, as the run's board says, never a poor fit
+  if (fit.censored === "above") {
+    const bound = fit.bound_um != null ? `${fmtNumber(fit.bound_um)} µm` : "the stack's depth";
+    return {
+      value: null,
+      explanation: `λ lies beyond the depths sampled (> ${bound}, right-censored): the signal barely falls over the stack, so λ is longer than that, not missing. Compare the AUC, which is not censored.`,
+    };
+  }
+  if (fit.censored === "below") {
+    const bound = fit.bound_um != null ? `${fmtNumber(fit.bound_um)} µm` : "a z-step";
+    return {
+      value: null,
+      explanation: `λ is shorter than a z-step (< ${bound}), so the slices cannot resolve it. Use the AUC values instead.`,
+    };
+  }
   if (fit.r_squared !== null) {
     return {
       value: null,
@@ -200,7 +215,7 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
   }
   return {
     value: null,
-    explanation: "The signal does not fall with depth, so no exponential can be fitted. This is usual when the dye has filled the whole gel; use the AUC values instead.",
+    explanation: "The signal does not fall with depth, so no exponential can be fitted. This is usual when the dye has filled the whole sample; use the AUC values instead.",
   };
 }
 
@@ -215,11 +230,11 @@ export function surfaceRows(surface: DepthOut["surface"]): StatRow[] | null {
       label: "Median surface depth in the stack",
       value: fmtNumber(surface.surface_offset_um),
       unit: "µm",
-      hint: "How far below the first slice the gel surface lies, median over the field.",
+      hint: "How far below the first slice the sample surface lies, median over the field.",
     },
     {
       key: "surface_censored_fraction",
-      label: "Field already inside the gel",
+      label: "Field already inside the sample",
       value: percent(surface.surface_censored_fraction),
       unit: "%",
       hint: "Share of the field where the stack starts at or below the surface, so the true surface was not imaged there.",

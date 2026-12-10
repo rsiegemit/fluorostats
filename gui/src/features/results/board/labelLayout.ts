@@ -1,12 +1,26 @@
-// How a dot chart's condition names, counts and mean values fit their columns: on one
-// line when they can, else wrapped to two, else angled; a name that still does not fit
-// ends in an ellipsis (its full text is its tooltip). Pure arithmetic on an estimate of
-// the text's width, so the board and the exported figure lay out the same way.
+// How a dot chart's condition names and counts fit their columns: on one line when they
+// can, else wrapped to two, else angled; a name that still does not fit ends in an
+// ellipsis (its full text is its tooltip). Angled names leave no room for a count under
+// each: the counts are then said once, in a line under the names (countCaption). Pure
+// arithmetic on an estimate of the text's width, so the board and the exported figure
+// lay out the same way. Where each mean's value goes is meanLabels.
+
+/** Above this many conditions a dot chart turns on its side (JournalRows): names on rows read whole, never angled. */
+export const MOST_COLUMNS = 8;
+
+/**
+ * On screen, the widest a condition's column grows (px), as a graphing app keeps a column's
+ * pitch: two conditions in a wide panel stand side by side, not a window apart. The chart
+ * then sits at the panel's left, its own width.
+ */
+export const MOST_PITCH = 160;
 
 /** A character's mean width, in ems of its text, for the UI and figure faces (digits and lower case). */
 export const CHAR_EM = 0.58;
 /** The longest name an angled label shows before its ellipsis. */
 const ANGLED_CHARS = 26;
+/** The share of a cut name kept from its end. */
+const TAIL_SHARE = 0.4;
 /** How far an angled name leans, in degrees. */
 export const ANGLE = 40;
 
@@ -22,13 +36,18 @@ export interface NameLayout {
   depth: number;
 }
 
-/** `text`'s estimated width in px, at `px` px. */
-export const width = (text: string, px: number) => text.length * CHAR_EM * px;
+const width = (text: string, px: number) => text.length * CHAR_EM * px;
 
-/** `text` cut to `chars` characters, the last an ellipsis. */
-const ellipsis = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, Math.max(1, chars - 1)).trimEnd()}…` : text);
+/** `text` cut to `chars` characters with an ellipsis in its middle, keeping its start and its end: two long names that differ only at their ends ("…, day 7", "…, day 14") still read apart. */
+export function ellipsis(text: string, chars: number): string {
+  if (text.length <= chars) return text;
+  const keep = Math.max(1, chars - 1);
+  // most of the room for the start, which a reader scans first; the rest for the end that tells names apart
+  const tail = Math.floor(keep * TAIL_SHARE);
+  return `${text.slice(0, keep - tail).trimEnd()}…${tail ? text.slice(-tail).trimStart() : ""}`;
+}
 
-/** `name` on at most two lines of `chars` characters, broken between words; the rest ends in an ellipsis. */
+/** `name` on at most two lines of `chars` characters, broken between words; the rest cut in its middle (`ellipsis`). */
 function wrap(name: string, chars: number): string[] {
   const words = name.split(/\s+/).filter(Boolean);
   let first = "";
@@ -41,13 +60,16 @@ function wrap(name: string, chars: number): string[] {
 /**
  * How the names of conditions whose columns are `band` px wide are drawn, in text of `px`
  * px: flat when each fits on a line; wrapped to two lines when each fits that way and a
- * column holds five characters or more; else angled, the longest cut short.
+ * column holds five characters or more; else angled, the longest cut short. Each column's
+ * `counts` lines (text of `countPx` px) must fit its column too, else the names are angled
+ * and the counts said once beneath them.
  */
-export function nameLayout(names: readonly string[], band: number, px: number): NameLayout {
+export function nameLayout(names: readonly string[], band: number, px: number, counts: readonly (readonly string[])[] = [], countPx = px): NameLayout {
   const room = Math.max(0, band - 0.8 * px);
-  if (names.every((n) => width(n, px) <= room)) return { mode: "flat", lines: names.map((n) => [n]), cut: false, depth: 0 };
+  const countsFit = counts.every((lines) => lines.every((l) => width(l, countPx) <= band));
+  if (countsFit && names.every((n) => width(n, px) <= room)) return { mode: "flat", lines: names.map((n) => [n]), cut: false, depth: 0 };
   const chars = Math.floor(room / (CHAR_EM * px));
-  if (chars >= 5) {
+  if (countsFit && chars >= 5) {
     const lines = names.map((n) => wrap(n, chars));
     const cut = lines.some((l, i) => l.join(" ") !== names[i]);
     // a cut word in a wrapped name reads worse than an angled whole name
@@ -58,40 +80,27 @@ export function nameLayout(names: readonly string[], band: number, px: number): 
   return { mode: "angled", lines, cut: lines.some((l, i) => l[0] !== names[i]), depth: longest * CHAR_EM * Math.sin((ANGLE * Math.PI) / 180) };
 }
 
+export interface CountOf {
+  n: number;
+  nPrimary: number;
+  nAux: number;
+  short?: number;
+}
+
 /**
- * A count line short enough for a narrow column: "4 of 5 samples" → "n = 4/5", "3 samples" →
- * "n = 3"; with `bare` (every column but the first, whose "n =" names the row), just "4/5" or
- * "3" when even that would run into the next column's.
+ * Every condition's count in one line, in the words a column's count uses, for a chart
+ * whose names are angled: "2 samples in each condition", or "1 to 3 samples per condition,
+ * 2 no value, +1 extra" (each name's tooltip has its own count).
  */
-export function shortCount(line: string, band: number, px: number, bare = false): string {
-  if (width(line, px) <= band) return line;
-  const m = /^(\d+) of (\d+) \w+$/.exec(line) ?? /^(\d+) \w+$/.exec(line);
-  if (!m) return line;
-  const n = m[2] ? `${m[1]}/${m[2]}` : m[1]!;
-  return bare && width(`n = ${n}`, px) > band ? n : `n = ${n}`;
-}
-
-/** A label's box, in px. */
-export interface LabelBox {
-  x0: number;
-  x1: number;
-  y0: number;
-  y1: number;
-}
-
-/** Which labels to draw, left to right: each that would touch none already drawn (a dropped value is still in its dots' names and the table). */
-export function unclashed(boxes: readonly (LabelBox | null)[], gap = 2): boolean[] {
-  const kept: LabelBox[] = [];
-  return boxes.map((b) => {
-    if (!b || kept.some((k) => b.x0 < k.x1 + gap && k.x0 < b.x1 + gap && b.y0 < k.y1 && k.y0 < b.y1)) return false;
-    kept.push(b);
-    return true;
-  });
-}
-
-/** Where a mean's value goes: beside its bar when the column has room on the right, else above the bar. */
-export function meanPlace(text: string, band: number, px: number, barHalf: number): "beside" | "above" {
-  return width(text, px) + barHalf + 6 <= band * 0.55 ? "beside" : "above";
+export function countCaption(groups: readonly CountOf[], why = "no value"): string {
+  const ns = groups.map((g) => g.n);
+  const [lo, hi] = [Math.min(...ns), Math.max(...ns)];
+  const lacking = groups.reduce((a, g) => a + Math.max(0, g.nPrimary - g.n), 0);
+  const extra = groups.reduce((a, g) => a + g.nAux, 0);
+  const short = groups.reduce((a, g) => a + (g.short ?? 0), 0);
+  const samples = (n: number) => (n === 1 ? "sample" : "samples");
+  const head = lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo} to ${hi} samples per condition`;
+  return [head, lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(", ");
 }
 
 /** Whether a figure of these names at this column width has to angle or cut them: the figure sheet suggests a wider figure. */

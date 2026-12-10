@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { listValues, parseValues, progressText, readings, settingValue, sweepable, valueText, verdict } from "./sweepModel";
+import { listValues, parseValues, progressText, readings, settingValue, sweepable, SWEEP_CAVEAT, valueText, verdict } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
-/** A sweep of three values; `means` per value lists each condition's mean in `order`. */
-function sweep(means: Record<number, number[]>, rho: Record<number, [number, number]>, statuses: string[] = ["succeeded", "succeeded", "succeeded"]): Sweep {
+/** A sweep of three values; `means` per value lists each condition's mean in `order`; every pair's test at a value has q `q[value]`
+    (0.01 unless given), each trend's q is its p, and `censored` counts the values beyond the depths sampled per value and condition. */
+function sweep(
+  means: Record<number, number[]>,
+  rho: Record<number, [number, number]>,
+  statuses: string[] = ["succeeded", "succeeded", "succeeded"],
+  q: Record<number, number> = {},
+  censored: Record<number, number[]> = {},
+): Sweep {
   const values = Object.keys(means).map(Number).sort((a, b) => a - b);
+  const pairs = order.flatMap((a, i) => order.slice(i + 1).map((b) => [a, b] as const));
   return {
     tool: "domains",
     setting: "enrich",
@@ -17,9 +25,9 @@ function sweep(means: Record<number, number[]>, rho: Record<number, [number, num
     conditions: order,
     measures: ["volume_fraction"],
     runs: values.map((value, i) => ({ value, path: `/runs/${value}`, job: null, status: statuses[i]!, parent: value === 1.5 })),
-    means: values.flatMap((value) => means[value]!.map((mean, i) => ({ value, measure: "volume_fraction", condition: order[i]!, mean, sem: null, n: 3 }))),
-    contrasts: [],
-    trends: values.map((value) => ({ value, measure: "volume_fraction", rho: rho[value]![0], p: rho[value]![1], n: 12 })),
+    means: values.flatMap((value) => means[value]!.map((mean, i) => ({ value, measure: "volume_fraction", condition: order[i]!, mean, sem: null, n: 3, censored: censored[value]?.[i] ?? 0 }))),
+    contrasts: values.flatMap((value) => pairs.map(([a, b]) => ({ value, measure: "volume_fraction", group_a: a, group_b: b, cliffs_delta: 1, p: 0.01, q: q[value] ?? 0.01 }))),
+    trends: values.map((value) => ({ value, measure: "volume_fraction", rho: rho[value]![0], p: rho[value]![1], q: rho[value]![1], n: 12 })),
   };
 }
 
@@ -65,7 +73,7 @@ describe("whether a conclusion holds across the sweep", () => {
   it("names the value it breaks at, and how", () => {
     const highest = sweep({ 1.3: [1, 2, 5, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [0.31, 0.21] });
     expect(verdict(readings(highest, "volume_fraction"), 1.5, true).sentence).toBe(
-      "The conclusion (High 1.5% highest; trend ρ > 0) holds at 1.5 but not at 1.3 and 2: Mid 1% is highest at 1.3; the trend is not clear at 2 (ρ +0.31, p 0.21).",
+      "The conclusion (High 1.5% highest; trend ρ > 0) holds at 1.5 but not at 1.3 and 2: Mid 1% is highest at 1.3; the trend is not clear at 2 (ρ +0.31, q 0.21).",
     );
     const reversed = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [5, 2, 1, 6] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [-0.6, 0.02] });
     expect(verdict(readings(reversed, "volume_fraction"), 1.5, true).sentence).toMatch(/the trend reverses at 2 \(ρ −0.60\)$|reverses at 2 \(ρ −0\.60\)\.$/);
@@ -80,6 +88,38 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(verdict(readings(tie, "volume_fraction"), 9, true).claim).toBeNull();
     const lost = sweep({ 1.3: [1, 1, 1, 1], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 4] }, { 1.3: [0, 1], 1.5: [0.5, 0.2], 2: [0.5, 0.2] });
     expect(verdict(readings(lost, "volume_fraction"), 1.5, false).sentence).toMatch(/no one condition is highest at 1\.3/);
+  });
+  it("calls a highest mean a conclusion only when the run's own test is clear, as its board does", () => {
+    const means = { 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [1, 2, 5, 3] };
+    const flat: Record<number, [number, number]> = { 1.3: [0.3, 0.2], 1.5: [0.3, 0.2], 2: [0.3, 0.2] };
+    const unclear = sweep(means, flat, undefined, { 1.3: 0.2, 1.5: 0.2, 2: 0.2 });
+    expect(verdict(readings(unclear, "volume_fraction"), 1.5, true)).toEqual({
+      claim: null,
+      holds: false,
+      sentence: "No difference is clear at this run's own value (q 0.20), so there is no conclusion to test. The highest mean is High 1.5% at 1.3 and 1.5; Mid 1% at 2.",
+    });
+    const same = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 6] }, flat, undefined, { 1.3: 0.2, 1.5: 0.2, 2: 0.2 });
+    expect(verdict(readings(same, "volume_fraction"), 1.5, false).sentence).toMatch(/The highest mean stays High 1\.5% at all 3 values\.$/);
+    // clear at the run's own value, not at another: the conclusion breaks there
+    const fades = sweep(means, flat, undefined, { 1.3: 0.2 });
+    expect(verdict(readings({ ...fades, means: fades.means.map((m) => (m.value === 2 ? { ...m, mean: [1, 2, 3, 4][order.indexOf(m.condition)]! } : m)) }, "volume_fraction"), 1.5, false).sentence).toBe(
+      "The conclusion (High 1.5% highest) holds at 1.5 and 2 but not at 1.3: the difference is not clear at 1.3 (q 0.20).",
+    );
+  });
+  it("never names a highest condition where values lie beyond the depths sampled", () => {
+    const means = { 0.5: [1, 2, 3, 4], 0.7: [1, 2, 3, 5], 0.95: [1, 2, 9, 3] };
+    const rho: Record<number, [number, number]> = { 0.5: [0.3, 0.2], 0.7: [0.3, 0.2], 0.95: [0.3, 0.2] };
+    const s = sweep(means, rho, undefined, {}, { 0.95: [0, 0, 0, 2] });
+    expect(readings(s, "volume_fraction")[2]).toMatchObject({ highest: null, unknown: "censored", censored: 2 });
+    expect(verdict(readings(s, "volume_fraction"), 0.7, false).sentence).toBe(
+      "The conclusion (High 1.5% highest) holds at 0.5 and 0.7 but not at 0.95: which condition is highest is not known at 0.95 (2 values lie beyond the depths sampled).",
+    );
+    expect(verdict(readings(s, "volume_fraction"), 0.95, false)).toEqual({
+      claim: null,
+      holds: false,
+      sentence: "There is no conclusion to test at this run's own value: which condition is highest is not known at 0.95 (2 values lie beyond the depths sampled). Compare the AUC, which is not censored.",
+    });
+    expect(SWEEP_CAVEAT).toMatch(/not independent tests/);
   });
   it("says which runs are still to come or did not finish", () => {
     const means = { 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] };

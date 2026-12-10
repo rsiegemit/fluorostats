@@ -12,7 +12,7 @@ describe("a run's tables in words", () => {
     expect(columnLabel("group_a", "domains")).toBe("First condition");
     expect(columnLabel("cliffs_delta", "domains")).toBe("Cliff's δ");
     // a share is shown in % everywhere, tables as on the board
-    expect(columnLabel("volume_fraction", "domains")).toBe("Share of gel volume (%)");
+    expect(columnLabel("volume_fraction", "domains")).toBe("Share of material volume (%)");
     expect(cellText(0.0604, col("live_cov_frac"), "viability")).toBe("6.04");
     expect(cellText(null, col("live_cov_frac"), "viability")).toBe("—");
     expect(columnLabel("eq_diameter_um", "domains")).toMatch(/\(µm\)$/);
@@ -37,7 +37,7 @@ describe("a run's tables in words", () => {
     expect(cellText(0.0002, col("q"), null)).toBe("2×10⁻⁴");
     expect(cellText(-0.3333, col("cliffs_delta"), null)).toBe("−0.33");
     expect(cellText(1, col("cliffs_delta"), null)).toBe("+1.00");
-    expect(cellText("volume_fraction", col("metric", "text"), "domains")).toBe("Share of gel volume");
+    expect(cellText("volume_fraction", col("metric", "text"), "domains")).toBe("Share of material volume");
     expect(cellText(-12.5, col("depth_um"), null)).toBe("−12.5");
     expect(cellText(null, col("p"), null)).toBe("—");
     expect(cellText("GelMA", col("group", "text"), null)).toBe("GelMA");
@@ -46,7 +46,7 @@ describe("a run's tables in words", () => {
   it("names the pickers' columns in the analysis's words, keeping a column it does not know as it is", () => {
     const columns = ["group", "stack", "role", "volume_fraction", "median_enrichment", "my_counts"];
     const labels = pickerLabels(columns, toolOfTable("/runs/R/domains_per_stack.csv", TEST_CATALOG));
-    expect(labels).toMatchObject({ group: "Condition", role: "Sample or extra field", volume_fraction: "Share of gel volume" });
+    expect(labels).toMatchObject({ group: "Condition", role: "Sample or extra field", volume_fraction: "Share of material volume" });
     expect(labels.median_enrichment).not.toBe("median_enrichment");
     expect(labels).not.toHaveProperty("my_counts");
     // per_file.csv is written by both quant commands: no single analysis's names

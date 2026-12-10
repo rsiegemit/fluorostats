@@ -70,10 +70,21 @@ def test_batch_scores_every_matched_image_with_intervals(tmp_path):
         assert row.dice == pytest.approx(validate.dice(_discs((40, 40), centres[:-1], 5), t))
     summary = pd.read_csv(out / "validation_summary.csv")
     f1 = summary[(summary.condition == "all") & (summary.measure == "f1")].iloc[0]
-    ref = stats.bootstrap_mean_ci(table.f1.to_numpy(), n_boot=5000, ci=0.95, seed=0)
-    assert (f1["mean"], f1.ci_low, f1.ci_high) == pytest.approx(
+    # 4 images: below the bootstrap's minimum, no interval, and why
+    assert f1["mean"] == pytest.approx(table.f1.mean())
+    assert np.isnan(f1.ci_low) and np.isnan(f1.ci_high)
+    assert f1.ci_note == "no interval: fewer than 5 images"
+    assert "f1: " in res.output and "(no interval: fewer than 5 images) over 4 images" in res.output
+    # from 5 images on, the percentile bootstrap interval
+    six = pd.DataFrame(
+        {"condition": ["c"] * 6, **{m: np.linspace(0.5, 1, 6) for m in validate_batch.MEASURES}}
+    )
+    got = validate_batch.summary(six).set_index("measure").loc["f1"]
+    ref = stats.bootstrap_mean_ci(six.f1.to_numpy(), n_boot=5000, ci=0.95, seed=0)
+    assert (got["mean"], got.ci_low, got.ci_high) == pytest.approx(
         (ref["mean"], ref["ci_low"], ref["ci_high"])
     )
+    assert pd.isna(got.ci_note) or got.ci_note == ""
     assert f1.n_images == 4 and list(summary.measure.unique()) == list(validate_batch.MEASURES)
     ap = pd.read_csv(out / "validation_ap.csv")
     assert len(ap) == 4 * 9
@@ -107,7 +118,8 @@ def test_batch_scores_a_quant_run_per_condition_and_compares_two_segmentations(t
     assert paired.loc["f1", "n_images"] == 4
     assert paired.loc["f1", "test"] == "Wilcoxon signed-rank"
     assert paired.loc["f1", "p_value"] == pytest.approx(0.125)  # 4 differences, all positive
-    assert paired.loc["recall", "ci_low"] > 0
+    assert np.isnan(paired.loc["recall", "ci_low"])  # 4 images: no interval, and why
+    assert paired.loc["recall", "ci_note"] == "no interval: fewer than 5 images"
 
 
 def test_name_key_and_identical_segmentations():
@@ -233,14 +245,14 @@ def test_a_flat_runs_images_take_their_condition_from_the_run_not_the_labels_fol
     pairs, _, _ = validate_batch.match_pairs(
         validate_batch.prediction_root(run), tmp_path / "truth"
     )
-    assert [c for c, _, _ in pairs] == ["Gel A", "Gel A"]
+    assert [c for c, *_ in pairs] == ["Gel A", "Gel A"]
     # paired by the names' shared part too
     _labels(tmp_path / "data" / "image-labels_1.tif")
     (run / "labels" / "img_2.tif").unlink()
     (run / "labels" / "img_1.tif").rename(run / "labels" / "image-final_1.tif")
     (run / "per_file.csv").write_text("file,condition\nimage-final_1.tif,Gel B\n")
     pairs, _, _ = validate_batch.match_pairs(run / "labels", tmp_path / "data", by="stem")
-    assert [c for c, _, _ in pairs] == ["Gel B"]
+    assert [c for c, *_ in pairs] == ["Gel B"]
 
 
 def test_a_condition_named_labels_keeps_its_name(tmp_path):
@@ -249,12 +261,12 @@ def test_a_condition_named_labels_keeps_its_name(tmp_path):
     _labels(run / "labels" / "labels" / "img_1.tif")
     _labels(tmp_path / "truth" / "labels" / "img_1_mask.tif")
     pairs, _, _ = validate_batch.match_pairs(run / "labels", tmp_path / "truth")
-    assert [c for c, _, _ in pairs] == ["labels"]
+    assert [c for c, *_ in pairs] == ["labels"]
     # a plain folder of segmentations called "labels", not a run's: its own name
     plain = tmp_path / "mine" / "labels"
     _labels(plain / "img_1.tif")
     pairs, _, _ = validate_batch.match_pairs(plain, tmp_path / "truth")
-    assert [c for c, _, _ in pairs] == ["labels"]
+    assert [c for c, *_ in pairs] == ["labels"]
 
 
 def test_a_runs_table_that_cannot_say_leaves_the_folder_name(tmp_path):
@@ -266,4 +278,4 @@ def test_a_runs_table_that_cannot_say_leaves_the_folder_name(tmp_path):
     assert validate_batch.run_conditions(run / "labels") == {}
     (run / "per_file.csv").write_text("no,columns\n")
     pairs, _, _ = validate_batch.match_pairs(run / "labels", tmp_path / "truth")
-    assert [c for c, _, _ in pairs] == ["labels"]
+    assert [c for c, *_ in pairs] == ["labels"]

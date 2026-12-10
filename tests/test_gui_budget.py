@@ -14,6 +14,13 @@ def test_quant3d_keeps_its_denoised_copy_in_memory_only_while_small(monkeypatch)
     assert small - budget.peak_bytes("quant3d", (1, 4, 64, 64), 2, 1) == 8 * 4 * 64 * 64
 
 
+def test_a_small_stack_is_said_to_need_what_it_adds_not_the_programs_memory():
+    """A 330 KB stack (10 x 128 x 128 uint16): about 3 MB beyond the program, not ~318 MB."""
+    e = budget.estimate("domains", (1, 10, 128, 128), 2, 2)
+    assert e.analysis_bytes == e.peak_bytes - budget.FIXED_BYTES
+    assert 10 * 128 * 128 * 2 < e.analysis_bytes < 4 * 2**20
+
+
 def test_pooling_shrinks_the_analysis_but_adds_its_pooled_copy():
     full = budget.peak_bytes("quant3d", KEYENCE, 2, 1)
     pooled = budget.peak_bytes("quant3d", KEYENCE, 2, 2)

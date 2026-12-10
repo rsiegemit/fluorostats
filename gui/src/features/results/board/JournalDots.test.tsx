@@ -28,6 +28,18 @@ describe("the journal dot chart's condition names", () => {
   });
 });
 
+describe("an exported figure", () => {
+  const grid = (c: HTMLElement) => c.querySelectorAll("line[class*='grid']").length;
+  it("draws no gridlines unless asked, as a journal prints", () => {
+    const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} figure={{ axisTitle: "Structures per mm³", fontPx: 9 }} />);
+    expect(grid(container)).toBe(0);
+  });
+  it("draws gridlines when asked", () => {
+    const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} figure={{ axisTitle: "Structures per mm³", fontPx: 9, grid: true }} />);
+    expect(grid(container)).toBeGreaterThan(1);
+  });
+});
+
 describe("the journal dot chart by keyboard and screen reader", () => {
   it("is a group with one tab stop, its samples named without repeating the condition, the arrows moving between them", () => {
     const { container, getByRole } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} />);
@@ -42,40 +54,97 @@ describe("the journal dot chart by keyboard and screen reader", () => {
     expect(dots[5]!.getAttribute("tabindex")).toBe("0");
   });
 
-  it("keys a hollow dot when it draws an extra field, and counts on short lines", () => {
+  it("keys a hollow dot in a figure, not under each chart on screen (the board says it once), and counts on short lines", () => {
     const extra: StripGroup = { ...groups[0]!, points: [...groups[0]!.points, { label: "GelMA 1b", value: 30, aux: true }], nAux: 1 };
-    const { container } = render(<JournalDots metric={metric} groups={[extra, groups[1]!]} control={null} height={300} width={400} />);
-    expect(container.textContent).toContain("extra field: drawn, not in the means or tests");
+    const { container, unmount } = render(<JournalDots metric={metric} groups={[extra, groups[1]!]} control={null} height={300} width={400} />);
+    expect(container.textContent).not.toMatch(/extra field/);
     expect([...container.querySelectorAll("tspan")].map((t) => t.textContent)).toEqual(expect.arrayContaining(["3 samples", "+1 extra"]));
+    unmount();
+    const figure = render(<JournalDots metric={metric} groups={[extra, groups[1]!]} control={null} height={300} width={400} figure={{ axisTitle: "Density", fontPx: 9 }} />);
+    expect(figure.container.textContent).toMatch(/extra field/);
+  });
+
+  it("draws both axis lines on screen as hairlines, and keeps a column's pitch in a wide place", () => {
+    const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} />);
+    // jsdom lays nothing out: the place is the chart's floor width, so the chart takes it whole
+    expect(container.querySelectorAll("line[class*='axisLine']")).toHaveLength(2);
   });
 });
 
 describe("the journal dot chart with many conditions", () => {
   // fifteen conditions of two samples, their means close together: as on a crowded board
   const many = Array.from({ length: 15 }, (_, i) => group(`Group ${i + 1}`, i, [3000 + i * 7, 3100 + i * 7]));
+  const rowsOf = (c: HTMLElement) => [...c.querySelectorAll("[data-row]")];
 
-  it("writes no mean value over another, and leaves the \"n =\" to the first column's count", () => {
+  it("turns on its side past eight: one row a condition, its name whole and level", () => {
     const { container } = render(<JournalDots metric={metric} groups={many} control={null} height={300} width={400} />);
-    const values = [...container.querySelectorAll("text")].filter((t) => /^\d[\d,.]*$/.test(t.textContent ?? "") && t.getAttribute("text-anchor") === "middle" && !t.querySelector("tspan"));
-    expect(values.length).toBeGreaterThan(0);
-    expect(values.length).toBeLessThan(many.length);
-    const counts = [...container.querySelectorAll("tspan")].map((t) => t.textContent).filter((t) => /^(n = )?2$/.test(t ?? ""));
-    expect(counts).toEqual(["n = 2", ...Array<string>(14).fill("2")]);
+    expect(rowsOf(container)).toHaveLength(15);
+    const names = [...container.querySelectorAll("text.name")];
+    expect(names.map((t) => t.lastChild?.textContent)).toEqual(many.map((g) => g.name));
+    expect(names.every((t) => !t.getAttribute("transform"))).toBe(true);
+    // eight short names stand level under their columns; eight that would have to lean take rows
+    const short = many.slice(0, 8).map((g, i) => ({ ...g, name: String.fromCharCode(65 + i) }));
+    const eight = render(<JournalDots metric={metric} groups={short} control={null} height={300} width={800} />);
+    expect(rowsOf(eight.container)).toHaveLength(0);
+    const leaning = render(<JournalDots metric={metric} groups={many.slice(0, 8)} control={null} height={300} width={400} />);
+    expect(rowsOf(leaning.container)).toHaveLength(8);
+    expect([...leaning.container.querySelectorAll("text.name")].every((t) => !t.getAttribute("transform"))).toBe(true);
+  });
+
+  it("writes every mean in one column at the right, and says the counts once, in words", () => {
+    const { container } = render(<JournalDots metric={metric} groups={many} control={null} height={300} width={400} />);
+    const values = [...container.querySelectorAll("text.meanValue")];
+    expect(values).toHaveLength(many.length);
+    expect(new Set(values.map((t) => t.getAttribute("x"))).size).toBe(1);
+    expect(new Set(values.map((t) => t.getAttribute("y"))).size).toBe(many.length); // one a row, never on another
+    const words = container.textContent ?? "";
+    expect(words).toContain("2 samples in each condition");
+    expect(words).not.toMatch(/n = /);
+  });
+
+  it("cuts a long name to its column, whole in its tooltip, and says why a row has no mean", () => {
+    const long = "A very long condition name that keeps going well past any reasonable chart label width";
+    const none: StripGroup = { ...group("Empty", 3, []), mean: null, n: 0, nPrimary: 2, missing: 2 };
+    const groups = [...many.slice(0, 8), group(long, 9, [1, 2]), none];
+    const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} />);
+    const name = [...container.querySelectorAll("text.name")].find((t) => t.textContent?.includes("A very long"))!;
+    // cut in its middle: its start and its end both kept
+    expect(name.lastChild?.textContent).toMatch(/^A very long.*….*width$/);
+    expect(name.querySelector("title")?.textContent).toContain(long);
+    expect([...container.querySelectorAll("text.count")].map((t) => t.textContent)).toContain("no value");
+  });
+
+  it("draws a box per row, a figure's axis title, and the compared pair's bracket", () => {
+    const { container } = render(
+      <JournalDots metric={metric} groups={many} control={null} height={300} width={600} options={{ kind: "box", dots: true, values: false, counts: false }} pair={{ a: "Group 1", b: "Group 3" }} bracket="q = 0.03" figure={{ axisTitle: "Structures per mm³", fontPx: 9 }} />,
+    );
+    expect(container.querySelectorAll(".box rect")).toHaveLength(15);
+    expect(container.textContent).toContain("Structures per mm³");
+    expect(container.textContent).toContain("q = 0.03");
+    expect(container.querySelectorAll("text.meanValue")).toHaveLength(0);
+    expect(container.textContent).not.toContain("in each condition");
   });
 });
 
 describe("the journal dot chart's mean values", () => {
-  it("sit clear of the dots when written above a narrow column's bar", () => {
-    // twelve conditions, each two dots either side of its mean (20.5, 25.5, …)
-    const many = Array.from({ length: 12 }, (_, i) => group(`Group ${String(i + 1).padStart(2, "0")}`, i, [20 + 5 * i, 21 + 5 * i]));
-    const { container } = render(<JournalDots metric={metric} groups={many} control={null} height={300} width={400} />);
-    const dots = [...container.querySelectorAll<SVGElement>("[data-dot]")].map((d) => Number(d.getAttribute("cy")));
-    const values = [...container.querySelectorAll<SVGTextElement>("text[text-anchor=middle]")].filter((t) => /^\d+\.5$/.test(t.textContent ?? ""));
-    expect(values.length).toBeGreaterThan(0);
+  it("are each written clear of their column's dots, or kept in their bar's tooltip, in narrow columns", () => {
+    // eight conditions (the most drawn in columns), each two dots either side of its mean (20.5, 25.5, …)
+    const many = Array.from({ length: 8 }, (_, i) => group(`Group ${String(i + 1).padStart(2, "0")}`, i, [20 + 5 * i, 21 + 5 * i]));
+    const { container } = render(<JournalDots metric={metric} groups={many} control={null} height={300} width={300} />);
+    const dots = [...container.querySelectorAll<SVGElement>("[data-dot]")].map((d) => ({ x: Number(d.getAttribute("cx")), y: Number(d.getAttribute("cy")) }));
+    const values = [...container.querySelectorAll<SVGTextElement>("text.meanValue")];
+    const tipped = [...container.querySelectorAll("line title")].filter((t) => t.textContent?.startsWith("Mean "));
+    expect(values.length + tipped.length).toBe(many.length);
+    // a value's box (11 px text, a digit about 0.62 em wide) never meets a dot (radius 4.6)
+    const em = 11;
     for (const v of values) {
-      const i = (Number(v.textContent) - 20.5) / 5;
-      // the value's baseline is above both of its column's dots
-      expect(Number(v.getAttribute("y"))).toBeLessThan(Math.min(dots[2 * i]!, dots[2 * i + 1]!) - 4.6);
+      const [x, y, w] = [Number(v.getAttribute("x")), Number(v.getAttribute("y")), (v.textContent ?? "").length * 0.62 * em];
+      const anchor = v.getAttribute("text-anchor") ?? "start";
+      const [x0, x1] = anchor === "middle" ? [x - w / 2, x + w / 2] : anchor === "end" ? [x - w, x] : [x, x + w];
+      for (const d of dots) {
+        const apart = d.x + 4.6 <= x0 || d.x - 4.6 >= x1 || d.y + 4.6 <= y - 0.5 * em || d.y - 4.6 >= y + 0.5 * em;
+        expect(apart, `${v.textContent} on a dot`).toBe(true);
+      }
     }
   });
 });

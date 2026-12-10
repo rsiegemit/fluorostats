@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { basename } from "@/lib/format";
+import { channelOutliers } from "@/lib/channels";
 import type { ManifestKind } from "./manifest";
 import { type Draft, stackName } from "./model";
 import { blankNotes, type BlankNote, type Imaged } from "./stackChecks";
@@ -42,19 +43,51 @@ export function groupedNotes(odd: readonly OddChannels[]): string[] {
   });
 }
 
+/** A channel name that says nothing of its stain: none, "Ch1", "C2", "Ch1-T1", "Channel 0" (the server's name for an unnamed one). */
+const GENERIC_NAME = /^\s*(?:(?:ch(?:annel)?|c)[\s_-]*\d+(?:[\s_-]*t\d+)?)?\s*$/i;
+
+/** Whether a stack's channel names say what they hold (any one not generic). */
+export const informativeNames = (names: readonly string[]) => names.some((n) => !GENERIC_NAME.test(n));
+
+type ChannelMeta = Pick<StackMeta, "live_dead_note"> & { channels?: readonly { name: string }[] };
+
 /**
- * The stacks still counted whose channel names show no live or dead dye (a DAPI and far-red stack among
- * Live/Dead stacks), from the server's `live_dead_note` (`viability.channel_note`): their channels would be
- * taken by position. None when the settings name both channels, which the run then uses as given.
+ * The stacks still counted that may be measured on the wrong channels: the server's `live_dead_note`
+ * (`viability.channel_note`: no live or dead dye in its channel names) on a stack whose names say what it
+ * holds and differ from the names most stacks have (`channelOutliers`: a DAPI and far-red stack among
+ * Live/Dead stacks). Stacks whose names say nothing ("Ch1", "Ch2"), or that are named like most, are never
+ * flagged: every stack is then read the same way (`positionNote`). None when the settings name both channels.
  */
-export function oddChannels(draft: Draft, meta: ReadonlyMap<string, Pick<StackMeta, "live_dead_note">>, explicit = false): OddChannels[] {
+export function oddChannels(draft: Draft, meta: ReadonlyMap<string, ChannelMeta>, explicit = false): OddChannels[] {
   if (explicit) return [];
-  return draft.conditions.flatMap((c) =>
-    c.stacks.flatMap((st) => {
-      const note = st.role === "primary" ? meta.get(st.path)?.live_dead_note : undefined;
-      return note ? [{ stackId: st.id, label: stackName(st), sentence: `${stackName(st)}: ${note}.`, condition: c.name, note }] : [];
-    }),
-  );
+  const counted = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => ({ st, condition: c.name })));
+  const named = counted.flatMap(({ st }) => {
+    const names = meta.get(st.path)?.channels?.map((ch) => ch.name) ?? [];
+    return informativeNames(names) ? [{ label: st.id, names }] : [];
+  });
+  const outliers = new Set(channelOutliers(named).map((o) => o.label));
+  return counted.flatMap(({ st, condition }) => {
+    const note = meta.get(st.path)?.live_dead_note;
+    return note && outliers.has(st.id) ? [{ stackId: st.id, label: stackName(st), sentence: `${stackName(st)}: ${note}.`, condition, note }] : [];
+  });
+}
+
+/**
+ * When the counted stacks' channel names show no live or dead dye yet none is flagged (they are all named
+ * alike, or say nothing: "Ch1", "Ch2"), one sentence: the run takes live and dead by position, and the
+ * settings choose them otherwise. Null when the names show both dyes, or the settings name both channels.
+ */
+export function positionNote(draft: Draft, meta: ReadonlyMap<string, ChannelMeta>, odd: readonly OddChannels[], explicit = false, oneStain: string | null = null): string | null {
+  if (explicit) return null;
+  const flagged = new Set(odd.map((o) => o.stackId));
+  const unflagged = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary" && !flagged.has(st.id) && meta.get(st.path)?.live_dead_note));
+  if (!unflagged.length) return null;
+  const channels = unflagged.map((st) => meta.get(st.path)?.channels?.length ?? 2);
+  // one channel per stack: no channel choice can help, the data is not Live/Dead (each stack's own problem says so too)
+  if (channels.every((n) => n < 2)) return `Every stack has one channel, so there are no live and dead channels to count${oneStain ? `: ${oneStain} measures a single stain` : ""}.`;
+  const names = meta.get(unflagged[0]!.path)?.channels?.map((ch) => ch.name).filter(Boolean) ?? [];
+  const shown = names.length ? ` (${names.join(", ")})` : "";
+  return `The channel names${shown} do not show a live and a dead dye, so the run takes those channels by position: set the live and dead channels if that may be wrong.`;
 }
 
 /** A stack or blank as its metadata images it, or null before it is read. */
@@ -86,13 +119,15 @@ function useMetas(paths: readonly string[]): Metas {
 /**
  * What each stack's metadata says before the run, a sentence each (`notes`): a stack whose channel
  * names show no live or dead dye (a DAPI stack among Live/Dead stacks, unless `explicitChannels`;
- * those stacks are also `odd`, for Run to ask about).
+ * those stacks are also `odd`, for Run to ask about), grouped per note (`groupedNotes`), and one sentence when the
+ * names say nothing or every stack has one channel (`positionNote`; `oneStain`: the analysis offered then).
  */
-export function useChannelCheck(draft: Draft, kind: ManifestKind | null, explicitChannels = false): { notes: string[]; odd: OddChannels[] } {
+export function useChannelCheck(draft: Draft, kind: ManifestKind | null, explicitChannels = false, oneStain: string | null = null): { notes: string[]; odd: OddChannels[] } {
   const channels = !!kind && TWO_CHANNEL.includes(kind);
   const meta = useMetas(channels ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : []);
   const odd = channels ? oddChannels(draft, meta, explicitChannels) : [];
-  return { notes: groupedNotes(odd), odd };
+  const position = channels ? positionNote(draft, meta, odd, explicitChannels, oneStain) : null;
+  return { notes: [...groupedNotes(odd), ...(position ? [position] : [])], odd };
 }
 
 /** For a depth run with blanks: blanks that end above their condition's stacks or were imaged at another size, a note per kind. */

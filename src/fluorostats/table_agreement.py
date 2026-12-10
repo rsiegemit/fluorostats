@@ -112,6 +112,17 @@ def ranking(df: pd.DataFrame, methods: list[str], reference: str) -> pd.DataFram
     return pd.DataFrame(rows, columns=RANKING_COLUMNS).sort_values("mae", kind="stable")
 
 
+def bias_verdict(row: dict) -> str:
+    """A ranking row's bias in words, by both of its readings: the t-test at the
+    Bonferroni level (``unbiased`` False: significant) and the uncorrected 95% CI,
+    which can exclude 0 when the corrected test does not."""
+    if not row["unbiased"]:
+        return "significant bias"
+    if row["bias_ci_low"] > 0 or row["bias_ci_high"] < 0:
+        return "bias by the 95% CI only, not significant after Bonferroni"
+    return "no bias detected"
+
+
 RATIO_COLUMNS = (
     "subset method_a method_b n n_left_out ratio ratio_ci_low ratio_ci_high "
     "loa_ratio_lower loa_ratio_upper ci"

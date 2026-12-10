@@ -139,14 +139,14 @@ const METRICS: Record<string, MetricInfo> = {
   n_domains: count("Structures found", "Structures counted in the analysed volume."),
   n_domains_large: count("Large structures", "Counted by equivalent-sphere diameter."),
   n_domains_untruncated: count("Structures fully inside", "Structures that do not touch the edge of the stack; the size and shape medians use only these."),
-  density_large_per_mm3: { label: "Large structures per mm³", format: "number", help: "Large structures counted per cubic millimetre of usable gel." },
+  density_large_per_mm3: { label: "Large structures per mm³", format: "number", help: "Large structures counted per cubic millimetre of usable material." },
   usable_volume_mm3: {
-    label: "Analysed gel volume",
+    label: "Analysed material volume",
     unit: "mm³",
     format: "number",
-    help: "Volume of gel with enough tracer signal to analyse; counts and densities are per this volume.",
+    help: "Volume of material with enough signal to analyse; counts and densities are per this volume.",
   },
-  depleted_fraction: share("Share of gel darker than around it", "Volume darker than the surrounding gel (tracer kept out), as a share of the analysed gel volume."),
+  depleted_fraction: share("Share of material darker than around it", "Volume darker than the surrounding material (the signal kept out), as a share of the analysed material volume."),
   volume_weighted_eq_diameter_um: {
     label: "Volume-weighted diameter",
     unit: "µm",
@@ -154,37 +154,37 @@ const METRICS: Record<string, MetricInfo> = {
     help: "Equivalent-sphere diameter averaged with each structure weighted by its volume, so large structures count more.",
   },
   median_elongation: { label: "Elongation", format: "number", digits: 2, help: "Median ratio of each structure's longest to shortest axis: 1 is round, higher is stretched." },
-  median_depth_um: { label: "Typical depth", unit: "µm", format: "number", help: "Median depth of the structures' centres below the gel surface." },
+  median_depth_um: { label: "Typical depth", unit: "µm", format: "number", help: "Median depth of the structures' centres below the sample surface." },
   volume_weighted_enrichment: {
     label: "Brightness inside vs outside, volume-weighted",
     format: "fold",
-    help: "Each structure's mean intensity divided by the gel just around it, averaged with large structures counting more.",
+    help: "Each structure's mean intensity divided by the material just around it, averaged with large structures counting more.",
   },
   mean_intensity_domain: { label: "Intensity inside structures", format: "number", help: "Mean intensity (less the blank, when there is one) of every voxel inside a structure." },
-  mean_intensity_matrix: { label: "Intensity of surrounding gel", format: "number", help: "Mean intensity (less the blank, when there is one) of the gel outside the structures." },
+  mean_intensity_matrix: { label: "Intensity of surrounding material", format: "number", help: "Mean intensity (less the blank, when there is one) of the material outside the structures." },
   clark_evans_R: {
     label: "Spacing pattern (Clark–Evans R)",
     format: "number",
     digits: 2,
     help: "Below 1 the structures cluster together, about 1 is random, above 1 they are evenly spaced.",
   },
-  // one row per structure (domains_per_domain.csv), and inside vs surrounding gel with depth (domains_depth_partition.csv)
+  // one row per structure (domains_per_domain.csv), and inside vs surrounding material with depth (domains_depth_partition.csv)
   eq_diameter_um: { label: "Diameter", unit: "µm", format: "number", help: "Equivalent-sphere diameter: the diameter of a sphere with the structure's volume." },
   volume_um3: num("Volume", "Volume of the structure.", "µm³"),
   sphericity: ratio("Roundness", "Sphericity: 1 is a perfect sphere, lower is flattened or irregular."),
   z_um: num("Height in the stack", "Position of the centre along the stack (z), from the first slice.", "µm"),
   y_um: num("Position down the image", "Position of the centre down the image (y).", "µm"),
   x_um: num("Position across the image", "Position of the centre across the image (x).", "µm"),
-  "domains:depth_um": num("Depth", "Depth of the centre below the gel surface.", "µm"),
+  "domains:depth_um": num("Depth", "Depth of the centre below the sample surface.", "µm"),
   mean_inside: num("Intensity inside", "Mean intensity (less the blank, when there is one) inside the structure."),
-  mean_shell: num("Intensity just around it", "Mean intensity (less the blank, when there is one) of the gel in a thin shell round the structure."),
-  enrichment: { label: "Brightness inside vs around", format: "fold", help: "The structure's mean intensity divided by that of the gel just around it." },
+  mean_shell: num("Intensity just around it", "Mean intensity (less the blank, when there is one) of the material in a thin shell round the structure."),
+  enrichment: { label: "Brightness inside vs around", format: "fold", help: "The structure's mean intensity divided by that of the material just around it." },
   mean_domain: { label: "Inside structures", format: "number", help: "Mean intensity (less the blank, when there is one) inside structures at this depth." },
-  mean_matrix: { label: "Surrounding gel", format: "number", help: "Mean intensity (less the blank, when there is one) of the gel outside structures at this depth." },
-  mean_depleted: { label: "Darker than around it", format: "number", help: "Mean intensity (less the blank, when there is one) of gel darker than its surroundings at this depth." },
+  mean_matrix: { label: "Surrounding material", format: "number", help: "Mean intensity (less the blank, when there is one) of the material outside structures at this depth." },
+  mean_depleted: { label: "Darker than around it", format: "number", help: "Mean intensity (less the blank, when there is one) of material darker than its surroundings at this depth." },
   // the domains analysis's own word: another table's density_per_mm3 is not of structures
-  "domains:density_per_mm3": { label: "Structures per mm³", format: "number", help: "Structures counted per cubic millimetre of usable gel." },
-  "domains:volume_fraction": { label: "Share of gel volume", format: "percent", help: "Volume inside structures, as a share of the analysed gel volume." },
+  "domains:density_per_mm3": { label: "Structures per mm³", format: "number", help: "Structures counted per cubic millimetre of usable material." },
+  "domains:volume_fraction": { label: "Share of material volume", format: "percent", help: "Volume inside structures, as a share of the analysed material volume." },
   median_eq_diameter_um: {
     label: "Typical diameter",
     unit: "µm",
@@ -195,14 +195,14 @@ const METRICS: Record<string, MetricInfo> = {
   median_enrichment: {
     label: "Brightness inside vs outside",
     format: "fold",
-    help: "Median of each structure's mean intensity divided by the gel just around it.",
+    help: "Median of each structure's mean intensity divided by the material just around it.",
   },
   domain_matrix_ratio: {
     label: "Brightness inside vs outside, all structures pooled",
     format: "fold",
-    help: "Mean intensity of all structures together divided by the mean of all surrounding gel (blank subtracted), not structure by structure.",
+    help: "Mean intensity of all structures together divided by the mean of all surrounding material (blank subtracted), not structure by structure.",
   },
-  usable_depth_um: { label: "Usable depth", unit: "µm", format: "number", help: "Deepest slice with enough tracer signal to analyse." },
+  usable_depth_um: { label: "Usable depth", unit: "µm", format: "number", help: "Deepest slice with enough signal to analyse." },
   nn_distance_um: {
     label: "Nearest-neighbour spacing",
     unit: "µm",
@@ -259,8 +259,8 @@ const METRICS: Record<string, MetricInfo> = {
     format: "number",
     help: "Background-subtracted intensity at the surface: the value the normalised curve is divided by.",
   },
-  surface_offset_um: { label: "Surface offset", unit: "µm", format: "number", help: "How far below the first slice the detected gel surface lies, on average." },
-  surface_censored_fraction: share("Surface not found", "Share of the field where no gel surface was detected; those pixels are left out of the profile."),
+  surface_offset_um: { label: "Surface offset", unit: "µm", format: "number", help: "How far below the first slice the detected sample surface lies, on average." },
+  surface_censored_fraction: share("Surface not found", "Share of the field where no sample surface was detected; those pixels are left out of the profile."),
   voxel_z_um: record("Slice spacing", "Distance between z slices.", "µm"),
   n_slices: record("Slices", "Number of z slices in the stack."),
   // a note in words (empty when the channels were named), never a measure, even when no stack needed one
@@ -430,6 +430,12 @@ export function metricInfo(column: string, analysis?: AnalysisId | null): Metric
   return shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" };
 }
 
+/** Whether the dictionary names `column` as a measure (or a measure's window), not a record of how it was made. */
+export const isKnownMeasure = (column: string): boolean => {
+  const info = METRICS[column] ?? (windowBase(column) ? METRICS[windowBase(column)!] : undefined);
+  return !!info && !info.bookkeeping;
+};
+
 /** A per-sample column's metric; a per-window column ("auc_absolute_0_100um") is read as its metric and window label. */
 export function columnMetric(column: string, analysis?: AnalysisId | null): { info: MetricInfo; window: string | null } {
   if ((analysis && METRICS[`${analysis}:${column}`]) || METRICS[column]) return { info: metricInfo(column, analysis), window: null };
@@ -453,12 +459,16 @@ export const measureValidityFilters = (metrics: readonly string[], columns: read
   });
 
 /** A label with its unit in brackets, once: "Network length (µm)", but "Normalised AUC, 0–200 µm" as it is. */
-export const labelWithUnit = (label: string, unit: string | null | undefined): string => (unit && !label.includes(unit) ? `${label} (${unit})` : label);
+/** A label and its unit in brackets, "Network length (µm)"; a label that already ends in brackets takes the unit
+    inside them, "Viability (by area, %)", never a second pair ("Viability (by area) (%)"). */
+export function labelWithUnit(label: string, unit: string | null | undefined): string {
+  if (!unit || label.includes(unit)) return label;
+  return label.endsWith(")") ? `${label.slice(0, -1)}, ${unit})` : `${label} (${unit})`;
+}
 
 /** A value axis's title: the measure and its unit, "Volume fraction (%)", "Network length (µm)"; never the unit twice ("Normalised AUC, 0–200 µm"). */
 export function axisTitle(info: Pick<MetricInfo, "label" | "format" | "unit">): string {
-  const unit = info.format === "percent" ? "%" : info.format === "fold" ? "×" : info.unit;
-  return unit && !info.label.includes(unit) ? `${info.label} (${unit})` : info.label;
+  return labelWithUnit(info.label, info.format === "percent" ? "%" : info.format === "fold" ? "×" : info.unit);
 }
 
 /** A value in its metric's format: the number, and the unit to show beside it ("%" for a share). */

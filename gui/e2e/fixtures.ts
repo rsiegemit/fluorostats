@@ -8,13 +8,31 @@ import { BASE_URL, E2E_BASE, TOKEN } from "./env";
 
 const TOKEN_HEADER = "X-Fluorostats-Token";
 
+/** Where the interface remembers the analysis chosen last (lib/defaultAnalysis.ts). */
+export const LAST_ANALYSIS_KEY = "fluorostats.lastAnalysis";
+
 export { expect };
+
+/** In Results › Tables, open the table named `words` ("Per stack", or a file name the app has no words for):
+    a segment of the toolbar while the run's tables fit in one, else an option of its pop-up button;
+    a run of one table shows its name alone, with nothing to choose. */
+export async function chooseTable(scope: Page | Locator, words: string): Promise<void> {
+  const segments = scope.getByRole("radiogroup", { name: "Tables" });
+  const popup = scope.getByRole("combobox", { name: "Tables" });
+  const alone = scope.getByText(words, { exact: true });
+  await segments.or(popup).or(alone).first().waitFor();
+  if (await segments.count()) await segments.getByRole("radio", { name: words, exact: true }).click();
+  else if (await popup.count()) await popup.selectOption({ label: words });
+}
 
 /** The fixture folder the server may read, as the server reports paths (symlinks resolved). */
 export const dataRoot = () => realpathSync(path.join(E2E_BASE, "data"));
 
 /** Open the launch URL so the server sets the token cookie, then land on `to`. */
 export async function login(page: Page, to = "/"): Promise<void> {
+  // the fixtures are tracer stacks: these specs start as a user who last chose "Find rounded structures"
+  // (a fresh profile opens on the general analysis instead: generalize.spec)
+  await page.addInitScript((key) => localStorage.getItem(key) ?? localStorage.setItem(key, "domains"), LAST_ANALYSIS_KEY);
   await page.goto(`/?token=${TOKEN}`);
   await expect(page).toHaveURL(/\/$/);
   if (to === "/") return;
@@ -62,6 +80,13 @@ export const test = base.extend<{ expectedConsoleErrors: RegExp[]; consoleErrors
 
 /** Explore's image: the viewer's keys act while it (or the viewer's toolbar) has focus, so press them here. */
 export const image = (page: Page) => page.getByRole("region", { name: "Viewer" }).getByRole("group", { name: /Arrow keys step a slice/ });
+
+/** Choose `item` (e.g. "Make a figure…") from a result panel's "⋯" menu, as a click on it would. */
+export async function panelAction(panel: Locator, item: string): Promise<void> {
+  await panel.getByRole("button", { name: /^More for / }).click();
+  const menu = panel.page().getByRole("menu");
+  await menu.getByRole("menuitem", { name: item }).or(menu.getByRole("menuitemcheckbox", { name: item })).click();
+}
 
 /** The Explore library's file list (its name is "Files in <folder>"). */
 export const libraryList = (page: Page, folder: string) => page.getByRole("listbox", { name: `Files in ${folder}` });

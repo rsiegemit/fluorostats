@@ -43,10 +43,15 @@ describe("suggestExtras", () => {
     expect(s.has("dextran 1")).toBe(false);
   });
 
-  it("keeps the image named best, good or final and suggests its sibling", () => {
-    const s = suggestExtras(["gel 1", "gel 1 final", "gel 2", "gel 2 best", "gel 3", "gel 4 good", "gel 4", "gel 5 dim", "gel 5"]);
-    expect([...s.keys()].sort()).toEqual(["gel 1", "gel 2", "gel 4", "gel 5 dim"]);
+  it("keeps the image named best, final, redo or retake and suggests its sibling", () => {
+    const s = suggestExtras(["gel 1", "gel 1 final", "gel 2", "gel 2 best", "gel 3", "gel 4 redo", "gel 4", "gel 5 dim", "gel 5", "gel 6", "gel 6 retake"]);
+    expect([...s.keys()].sort()).toEqual(["gel 1", "gel 2", "gel 4", "gel 5 dim", "gel 6"]);
     expect(s.get("gel 2")).toBe("an earlier image of gel 2 best?");
+  });
+
+  it("never takes a word that may name a condition (good) for the one kept", () => {
+    const s = suggestExtras(["WT_1", "WT_2", "WT_3", "WT_3 good"]);
+    expect([...s]).toEqual([["WT_3 good", "another field of WT_3?"]]);
   });
 
   it("never suggests numbered replicates with no base sample (a time point's 4h_1…4h_7)", () => {
@@ -70,16 +75,16 @@ describe("conditionsFromFolders", () => {
     expect(notes).toEqual([]);
   });
 
-  it("detects the blank and keeps it out of the samples", () => {
+  it("never takes a file named control for a blank: it stays a sample, and Run asks about it", () => {
     for (const c of draft.conditions) {
-      expect(c.blanks).toEqual([`${ROOT}/${c.name}/control.oib`]);
-      expect(c.stacks.some((s) => s.path.endsWith("control.oib"))).toBe(false);
+      expect(c.blanks).toEqual([]);
+      expect(names(c.stacks)[0]).toBe("control.oib");
     }
   });
 
   it("sorts samples naturally and only suggests extras (all stay primary)", () => {
     const a15 = draft.conditions[3]!;
-    expect(names(a15.stacks)).toEqual(["dextran 1.oib", "dextran 1_2.oib", "dextran 2.oib", "dextran 2_2.oib", "dextran 3.oib"]);
+    expect(names(a15.stacks)).toEqual(["control.oib", "dextran 1.oib", "dextran 1_2.oib", "dextran 2.oib", "dextran 2_2.oib", "dextran 3.oib"]);
     expect(a15.stacks.every((s) => s.role === "primary")).toBe(true);
     expect(names(a15.stacks.filter((s) => s.suggestion))).toEqual(["dextran 1_2.oib", "dextran 2_2.oib"]);
     expect(names(draft.conditions[2]!.stacks.filter((s) => s.suggestion))).toEqual(["dextran 3.oib"]);
@@ -92,20 +97,20 @@ describe("conditionsFromFolders", () => {
       parent: null,
       entries: [e("/d", "A", "folder"), e("/d", "B", "folder"), e("/d", "Empty", "folder"), e("/d", "blank.tif"), e("/d", "stray.tif"), e("/d", "run1", "run")],
     };
-    const out = conditionsFromFolders(r, [listing("/d/A", ["a1.tif"]), listing("/d/B", ["b1.tif", "control.tif"]), { path: "/d/Empty", parent: "/d", entries: [] }]);
+    const out = conditionsFromFolders(r, [listing("/d/A", ["a1.tif"]), listing("/d/B", ["b1.tif", "b no fluo.tif"]), { path: "/d/Empty", parent: "/d", entries: [] }]);
     expect(out.draft.conditions.map((c) => [c.name, c.blanks])).toEqual([
       ["A", ["/d/blank.tif"]],
-      ["B", ["/d/B/control.tif"]],
+      ["B", ["/d/B/b no fluo.tif"]],
     ]);
     expect(out.notes).toEqual(["Empty has no stacks, so it was left out.", "stray.tif beside the condition folders was left out."]);
   });
 
   it("makes a single condition from a folder of stacks", () => {
-    const out = conditionsFromFolders(listing("/d/GelMA", ["dextran 2.tif", "control.tif", "dextran 1.tif"]), []);
+    const out = conditionsFromFolders(listing("/d/Gel B", ["sample 2.tif", "unstained.tif", "sample 1.tif"]), []);
     expect(out.draft.conditions).toHaveLength(1);
-    expect(out.draft.conditions[0]!.name).toBe("GelMA");
-    expect(out.draft.conditions[0]!.stacks.map((s) => s.path)).toEqual(["/d/GelMA/dextran 1.tif", "/d/GelMA/dextran 2.tif"]);
-    expect(out.draft.conditions[0]!.blanks).toEqual(["/d/GelMA/control.tif"]);
+    expect(out.draft.conditions[0]!.name).toBe("Gel B");
+    expect(out.draft.conditions[0]!.stacks.map((s) => s.path)).toEqual(["/d/Gel B/sample 1.tif", "/d/Gel B/sample 2.tif"]);
+    expect(out.draft.conditions[0]!.blanks).toEqual(["/d/Gel B/unstained.tif"]);
   });
 
   it("splits a flat folder into conditions by name prefix, each with the shared blanks", () => {
@@ -127,7 +132,7 @@ describe("conditionsFromFolders", () => {
     ]);
   });
 
-  it("never takes a numbered Control N among numbered siblings for a blank: it stays a sample, and Run asks", () => {
+  it("never takes a Control stack for a blank, numbered or not: it stays a sample, and Run asks", () => {
     const r: Listing = { path: "/d", parent: null, entries: ["Control", "Treated"].map((f) => e("/d", f, "folder")) };
     const out = conditionsFromFolders(r, [listing("/d/Control", ["Control 2.tif", "Control 1.tif"]), listing("/d/Treated", ["t1.tif", "t2.tif", "control (1).tif"])]);
     expect(out.draft.conditions.map((c) => [c.name, names(c.stacks), c.blanks])).toEqual([
@@ -140,8 +145,8 @@ describe("conditionsFromFolders", () => {
       ["Control", ["Control 1.tif", "Control 2.tif"], ["blank.tif"]],
       ["Treated", ["Treated 1.tif", "Treated 2.tif"], ["blank.tif"]],
     ]);
-    // unnumbered, or alone, or a numbered blank by another word: still the blank
-    expect(conditionsFromFolders(listing("/d/A", ["control 1.tif"]), []).draft.conditions[0]!.blanks).toEqual(["/d/A/control 1.tif"]);
+    // alone, a control is a sample too; a name that says it holds no dye is the blank
+    expect(conditionsFromFolders(listing("/d/A", ["control 1.tif"]), []).draft.conditions[0]!.blanks).toEqual([]);
     expect(conditionsFromFolders(listing("/d/A", ["no fluo control 1.tif", "s1.tif"]), []).draft.conditions[0]!.blanks).toEqual(["/d/A/no fluo control 1.tif"]);
   });
 
@@ -169,10 +174,31 @@ describe("conditionsFromFolders", () => {
     const flat: Listing = {
       path: "/d/Series c75",
       parent: "/d",
-      entries: [...n.map((i) => e("/d/Series c75", `image-final_000${i}.tif`)), ...n.map((i) => ({ ...e("/d/Series c75", `image-labels_000${i}.tif`), labels: true }))],
+      entries: [
+        ...n.map((i) => e("/d/Series c75", `image-final_000${i}.tif`)),
+        ...n.map((i) => ({ ...e("/d/Series c75", `image-labels_000${i}.tif`), labels: true, label_of: `/d/Series c75/image-final_000${i}.tif` })),
+        { ...e("/d/Series c75", "image-labels_0009.tif"), labels: true, label_of: "/d/elsewhere/image-final_0009.tif" },
+      ],
     };
     const out = conditionsFromFolders(flat, []);
-    expect(out.draft.conditions.map((c) => [c.name, names(c.stacks)])).toEqual([["Series c75", ["image-final_0000.tif", "image-final_0001.tif", "image-final_0002.tif"]]]);
+    const finals = ["image-final_0000.tif", "image-final_0001.tif", "image-final_0002.tif"];
+    const labels = ["image-labels_0000.tif", "image-labels_0001.tif", "image-labels_0002.tif"];
+    // one condition: the label images join it after their images, marked, so Run asks about them
+    expect(out.draft.conditions.map((c) => [c.name, names(c.stacks)])).toEqual([["Series c75", [...finals, ...labels]]]);
+    expect(out.draft.conditions[0]!.stacks.map((st) => !!st.labels)).toEqual([false, false, false, true, true, true]);
+    expect(out.notes).toContain("3 stacks are named like a label image or mask (ground truth for scoring, not a sample); Run asks whether to leave them out.");
+    expect(out.notes).toContain("image-labels_0009: label image of a file that is not a stack here, so left out.");
+  });
+
+  it("keeps a lone mask as a marked sample, and never takes a numbered control for a blank once the masks are counted", () => {
+    const c: Listing = { path: "/d/Control", parent: "/d", entries: [{ ...e("/d/Control", "Control 1 mask.tif"), labels: true }, { ...e("/d/Control", "Control 2 mask.tif"), labels: true }, e("/d/Control", "Control 3.tif")] };
+    const t: Listing = { path: "/d/Treated", parent: "/d", entries: ["Treated 1.tif", "Treated 2.tif"].map((f) => e("/d/Treated", f)) };
+    const r: Listing = { path: "/d", parent: null, entries: ["Control", "Treated"].map((f) => e("/d", f, "folder")) };
+    const out = conditionsFromFolders(r, [c, t]);
+    const control = out.draft.conditions[0]!;
+    expect(control.blanks).toEqual([]);
+    expect(names(control.stacks)).toEqual(["Control 1 mask.tif", "Control 2 mask.tif", "Control 3.tif"]);
+    expect(control.stacks.map((st) => !!st.labels)).toEqual([true, true, false]);
   });
 
   it("sorts a folder series by its varying number (c00 … c75)", () => {
@@ -206,7 +232,7 @@ describe("the control from folder names", () => {
 
 describe("fillSummary", () => {
   it("counts what a fill makes, as it will make it, before it is confirmed", () => {
-    expect(fillSummary(conditionsFromFolders(root, subs))).toBe("4 conditions, 15 stacks");
+    expect(fillSummary(conditionsFromFolders(root, subs))).toBe("4 conditions, 19 stacks");
     const one = listing("/data/one", ["a.oib", "b.oib"]);
     expect(fillSummary(conditionsFromFolders(one, []))).toBe("1 condition, 2 stacks");
     expect(fillSummary(conditionsFromFolders(listing("/data/none", ["notes"], "other"), []))).toBe("No stacks here or in its sub-folders");

@@ -25,7 +25,7 @@ vi.mock("@/api/hooks", () => ({
 }));
 
 const file = (name: string): RunFile => ({ name, path: `/run/${name}`, kind: "table", size: 100 });
-const open = (name: RegExp) => userEvent.click(screen.getByRole("button", { name }));
+const open = (name: RegExp) => userEvent.click(screen.getByRole("radio", { name }));
 const analyse = () => userEvent.click(screen.getByRole("button", { name: "Analyse" }));
 
 /** The table Compare groups runs on, read off the dialog it opens (then closed); null when the menu does not offer it. */
@@ -43,6 +43,26 @@ async function compareTarget(): Promise<string | null> {
   return target;
 }
 
+describe("a table's column widths", () => {
+  it("change from each heading's edge, by keyboard as by dragging, on the heading and every cell, and go back on Home", async () => {
+    render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
+    const edges = screen.getAllByRole("separator", { name: /^Width of / });
+    expect(edges).toHaveLength(3);
+    const edge = edges[1]!;
+    edge.focus();
+    // jsdom lays nothing out (width 0): the first press sets the narrowest width, each next one steps 8 px
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(edge).toHaveAttribute("aria-valuenow", "56");
+    const column = [edge.closest("th")!, ...screen.getAllByRole("cell").filter((c) => (c as HTMLTableCellElement).cellIndex === 1)];
+    for (const cell of column) expect(cell.style.width).toBe("56px");
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+    expect(edge).toHaveAttribute("aria-valuenow", "48"); // never narrower than its heading's first letters
+    await userEvent.keyboard("{Home}");
+    expect(edge).not.toHaveAttribute("aria-valuenow");
+    expect(edge.closest("th")!.style.width).toBe("");
+  });
+});
+
 describe("TablesTab", () => {
   it("puts every action in one Analyse menu: the table's commands, then its chart", async () => {
     render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
@@ -57,8 +77,45 @@ describe("TablesTab", () => {
 
   it("names a table without its format", () => {
     render(<TablesTab files={[file("domains_per_stack.csv"), file("contrasts.csv")]} tool="domains" />);
-    expect(screen.getByRole("navigation", { name: "Tables" })).toHaveTextContent(/^Per stack.*Comparisons/);
-    expect(screen.getByRole("navigation", { name: "Tables" })).not.toHaveTextContent("CSV");
+    expect(screen.getByRole("radiogroup", { name: "Tables" })).toHaveTextContent(/^Per stack.*Comparisons/);
+    expect(screen.getByRole("radiogroup", { name: "Tables" })).not.toHaveTextContent("CSV");
+  });
+
+  it("chooses the table in the toolbar: segments while they fit, a pop-up past four, the name alone for one", async () => {
+    const { unmount } = render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.getByText("Per stack")).toHaveAttribute("title", "domains_per_stack.csv");
+    unmount();
+    render(<TablesTab files={["domains_per_stack.csv", "domains_per_domain.csv", "domains_group_summary.csv", "contrasts.csv", "pairwise.csv"].map(file)} tool="domains" />);
+    const pick = screen.getByRole("combobox", { name: "Tables" });
+    expect([...pick.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Per stack", "Per structure", "Per condition", "Comparisons", "pairwise.csv"]);
+    await userEvent.selectOptions(pick, "/run/contrasts.csv");
+    expect(screen.getByLabelText("contrasts.csv table")).toBeInTheDocument();
+  });
+
+  it("says a test and correction every row shares once above the table, in words, and leaves their columns out", () => {
+    const tests: Table = {
+      columns: ["metric", "group_a", "q", "test", "correction"],
+      rows: [
+        ["volume_fraction", "A", 0.1, "Mann-Whitney U, two-sided", "Benjamini-Hochberg FDR across 18 metric x group-pair tests"],
+        ["volume_fraction", "B", 0.2, "Mann-Whitney U, two-sided", "Benjamini-Hochberg FDR across 18 metric x group-pair tests"],
+      ],
+      truncated: false,
+    };
+    TABLES["/run/tests.csv"] = tests;
+    render(<TablesTab files={[file("tests.csv")]} tool="domains" />);
+    expect(screen.getByText("Mann–Whitney U, two-sided · Benjamini–Hochberg FDR across 18 tests (measure × condition pair)")).toBeInTheDocument();
+    expect(screen.getByText("2 rows · 5 columns")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /Test/ })).toBeNull();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(3);
+  });
+
+  it("keeps a test column that differs between rows, its name with the en dash", () => {
+    TABLES["/run/mixed.csv"] = { columns: ["metric", "test"], rows: [["a", "Mann-Whitney U, two-sided"], ["b", "Kruskal-Wallis H"]], truncated: false };
+    render(<TablesTab files={[file("mixed.csv")]} tool={null} />);
+    expect(screen.getByRole("cell", { name: "Mann–Whitney U, two-sided" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Kruskal–Wallis H" })).toBeInTheDocument();
+    expect(screen.getByText("2 rows · 2 columns")).toBeInTheDocument();
   });
 
   it("runs Compare groups, Plan sample size and Make a figure on the per-sample table while a table of test results is open", async () => {

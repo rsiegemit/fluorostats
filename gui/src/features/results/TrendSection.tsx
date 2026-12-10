@@ -1,12 +1,13 @@
 import type { AnalysisId, Run, RunFile, Table } from "@/api/types";
-import { useJobs, useRun } from "@/api/hooks";
+import { useJobs, useRun, useTable } from "@/api/hooks";
+import { Notice } from "@/components";
 import { dirname } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { conditionOrder, controlOf } from "./board/runFacts";
-import { metricAxis, trendHeadline, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
+import { censoredNote, censoredSamples, metricAxis, trendHeadline, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import st from "./SummaryTab.module.css";
 import s from "./charts.module.css";
 
@@ -24,6 +25,14 @@ export function useSourceConditions(config: Run["config"]): Conditions {
   const isRun = !!folder && !!jobs?.some((j) => j.output_dir === folder);
   const source = useRun(isRun ? folder : null).data?.config ?? null;
   return { order: conditionOrder(source), control: controlOf(source) };
+}
+
+/** A stats run's note on λ values beyond the depths sampled in its source table (right-censored, so left out of its tests); none when there are none. */
+export function CensoringNote({ config }: { config: Run["config"] }) {
+  const path = typeof config?.table === "string" ? config.table : null;
+  const table = useTable(path).data;
+  const n = table ? censoredSamples(table, config?.metrics) : 0;
+  return n > 0 ? <Notice title="Some λ values lie beyond the stack">{censoredNote(n)}</Notice> : null;
 }
 
 /** One measure's group means in their order, each ± its SEM, with the trend tests above the plot. */
@@ -44,34 +53,37 @@ function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; 
   );
 }
 
+/** The trends' answer, what the tests are, each measure's chart and the table; a measure whose tests left groups out (no value) says which. */
+function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Table | null; tool: AnalysisId | null; conditions: Conditions }) {
+  const gi = means ? means.columns.indexOf("group") : -1;
+  const groups = means && gi >= 0 ? [...new Set(means.rows.map((r) => String(r[gi] ?? "")))] : [];
+  const found = trends(tests, groups);
+  const headline = trendHeadline(found, (m) => metricInfo(m, tool).label);
+  return (
+    <>
+      {headline && <p className={st.verdict}>{headline}</p>}
+      {/* one answer at verdict size; each measure's own line beneath it, at body size */}
+      <ul className={st.verdicts} aria-label="Each measure">
+        {found.map((tr) => (
+          <li key={tr.metric}>{trendVerdict(tr, metricInfo(tr.metric, tool).label)}</li>
+        ))}
+      </ul>
+      <p className={st.lede}>
+        Whether each measure rises or falls with the groups' order: Spearman's ρ between each value and its group's place in the order, and the Jonckheere–Terpstra test of an ordered trend.
+        Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).
+      </p>
+      {means && found.map((tr) => <TrendChart key={tr.metric} means={means} metric={tr.metric} trend={tr} tool={tool} conditions={conditions} />)}
+      <PlainTable table={tests} tool={tool} />
+    </>
+  );
+}
+
 /** trend.csv and trend_means.csv: per measure, the means against the order and the two trend tests. */
 export function TrendSection({ title, tests, means, tool = null, conditions }: { title: string; tests: RunFile; means: RunFile | null; tool?: AnalysisId | null; conditions: Conditions }) {
   return (
     <section className={st.section} aria-label={title}>
       <h2 className={st.h2}>{title}</h2>
-      <WithTable file={tests}>
-        {(t) => {
-          const found = trends(t);
-          const headline = trendHeadline(found, (m) => metricInfo(m, tool).label);
-          return (
-            <>
-              {headline && <p className={st.verdict}>{headline}</p>}
-              {/* one answer at verdict size; each measure's own line beneath it, at body size */}
-              <ul className={st.verdicts} aria-label="Each measure">
-                {found.map((tr) => (
-                  <li key={tr.metric}>{trendVerdict(tr, metricInfo(tr.metric, tool).label)}</li>
-                ))}
-              </ul>
-              <p className={st.lede}>
-                Whether each measure rises or falls with the groups' order: Spearman's ρ between each value and its group's place in the order, and the Jonckheere–Terpstra test of an
-                ordered trend. Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).
-              </p>
-              {means && <WithTable file={means}>{(m) => found.map((tr) => <TrendChart key={tr.metric} means={m} metric={tr.metric} trend={tr} tool={tool} conditions={conditions} />)}</WithTable>}
-              <PlainTable table={t} tool={tool} />
-            </>
-          );
-        }}
-      </WithTable>
+      <WithTable file={tests}>{(t) => (means ? <WithTable file={means}>{(m) => <TrendBody tests={t} means={m} tool={tool} conditions={conditions} />}</WithTable> : <TrendBody tests={t} means={null} tool={tool} conditions={conditions} />)}</WithTable>
     </section>
   );
 }

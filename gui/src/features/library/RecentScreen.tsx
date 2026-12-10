@@ -11,7 +11,7 @@ import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
 import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbs } from "@/lib/thumbs";
 import { datasetName } from "@/lib/runName";
-import { isBlankName } from "./libraryModel";
+import { looksLikeBlank } from "./libraryModel";
 import { contentsText, folderStacks } from "./stackModel";
 import { recentCards, type RecentCard } from "./recentModel";
 import { RecentRuns } from "@/features/results/RecentRuns";
@@ -61,7 +61,7 @@ function FolderCard({ card, onBrowse }: { card: RecentCard; onBrowse: (path: str
   // a dataset holds condition folders, not stacks: its pictures come from its first condition
   const sub = data && !own.length ? (data.entries.find((e) => e.kind === "folder")?.path ?? null) : null;
   const inSub = useFiles(sub).data;
-  const stacks = own.length ? own : inSub ? folderStacks(inSub.entries).filter((e) => !isBlankName(e.path)) : [];
+  const stacks = own.length ? own : inSub ? folderStacks(inSub.entries).filter((e) => !looksLikeBlank(e.path)) : [];
   // a dataset folder holds condition folders: its pictures are those of any stack inside it
   const inside = Object.keys(thumbs).filter((p) => p.startsWith(`${card.path}/`));
   const first = stacks.slice(0, 4).map((e) => e.path);

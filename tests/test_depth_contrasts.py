@@ -166,6 +166,20 @@ def test_a_group_of_one_is_reported_untested_with_the_reason():
     assert tests[0]["correction"] == "Benjamini-Hochberg FDR across 0 windows"
 
 
+def test_a_group_with_no_accepted_lambda_keeps_its_pairs_as_untested_rows():
+    # every λ beyond the stack in "c": its pairs are listed with the reason, never dropped
+    rows = [_row(g, i, 1.0 + i, 5.0 + i) for g in ("a", "b") for i in range(3)]
+    rows += [_row("c", i, 2.0, float("nan"), fit_ok=False) for i in range(2)]
+    lam = [c for c in depth_contrasts.contrasts(rows, WINDOWS) if c["metric"] == "lambda_um"]
+    assert [(c["group_a"], c["group_b"], c["reason"]) for c in lam] == [
+        ("a", "b", ""),
+        ("a", "c", "n<2"),
+        ("b", "c", "n<2"),
+    ]
+    assert lam[0]["correction"] == "Benjamini-Hochberg FDR across 1 group pairs"
+    assert lam[0]["q"] == lam[0]["p"]
+
+
 def test_contrasts_count_the_stacks_that_cover_a_window_only_partly(capsys):
     # Regression (M2): a stack shorter than the window entered the test with its
     # clamped AUC, and contrasts.csv did not say so.

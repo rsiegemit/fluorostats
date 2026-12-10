@@ -20,7 +20,7 @@ import pandas as pd
 from skimage.measure import label as connected_objects
 
 from . import cli_options, pubfig, report, table_agreement, table_join, table_stats
-from . import validate, validate_batch
+from . import ground_truth, validate, validate_batch
 from . import io as iq_io
 from .cli_figures import figure_paths, finish_run, use_style, write_figure
 from .cli_stats import output_option, table_argument, where_option
@@ -71,8 +71,8 @@ def _claim(output_dir: Path, tool: str, owned: list[Path], inputs: list[Path], o
     help="Another method's column, compared with --b the same way (repeatable): adds its "
     "rows to agreement.csv and writes agreement_ranking.csv, every method ranked by mean "
     "absolute error against --b, with a one-sample t-test of zero bias at a Bonferroni "
-    "level and the bias's 95% CI (unbiased: no significant bias, which is not evidence "
-    "of no bias)",
+    "level and the bias's 95% CI, which is not corrected (column unbiased: not significant "
+    "after Bonferroni, which is not evidence of no bias)",
 )
 @click.option(
     "--ratio",
@@ -120,7 +120,7 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, also, ratio, where,
         ranked.to_csv(output_dir / AGREEMENT_EXTRA_TABLES[0], index=False)
         click.echo(f"{len(methods)} methods ranked against {method_b} by mean absolute error:")
         for r in ranked.to_dict("records"):
-            verdict = "no significant bias" if r["unbiased"] else "significant bias"
+            verdict = table_agreement.bias_verdict(r)
             click.echo(
                 f"  {r['method']}: MAE {r['mae']:.4g}, bias {r['mean_bias']:.4g} "
                 f"(95% CI {r['bias_ci_low']:.4g} to {r['bias_ci_high']:.4g}; {verdict}, "
@@ -314,27 +314,38 @@ def _pair(pred: Path, truth: Path) -> tuple[np.ndarray, np.ndarray]:
     return p, t
 
 
-def _score_folder(pred: Path, truth: Path, iou: float, pair_by: str = "name"):
+def _score_folder(pred: Path, truth: Path, iou: float, pair_by: str = "name", echo: bool = True):
     """Every matched image of the prediction folder ``pred`` scored against ``truth``:
-    ``(per-image table, AP per threshold table, predictions unmatched, truths unmatched)``."""
+    ``(per-image table, AP per threshold table, predictions unmatched, truths unmatched)``.
+    With ``echo`` each image's scores are printed as it is scored (the GUI's progress)."""
     if not (pred.is_dir() and truth.is_dir()):
         raise ValueError("--batch scores folders: PRED and TRUTH must both be folders")
     pairs, lone_p, lone_t = validate_batch.match_pairs(
         validate_batch.prediction_root(pred), truth, pair_by
     )
     rows, curves = [], []
-    for condition, p_path, t_path in pairs:
+    for condition, p_path, t_path, how in pairs:
         p_labels, t_labels = _pair(p_path, t_path)
         if validate.looks_like_intensity(t_labels):
             raise ValueError(
                 f"{t_path.name}, paired with {p_path.name}, is an intensity image, not "
                 "labels; when the truths are named apart from their images "
-                "(image-labels_7 for image-final_7), pair them with --pair-by stem"
+                "(sample 7 labels for sample 7 raw), pair them with --pair-by stem"
             )
         scores, per_threshold = validate_batch.score(p_labels, t_labels, iou)
         names = {"condition": condition, "pred": p_path.name, "truth": t_path.name}
-        rows.append({**names, "iou_threshold": iou, **scores, TRUTH_PATH: t_path.as_posix()})
+        rows.append(
+            {
+                **names,
+                "iou_threshold": iou,
+                **scores,
+                "paired_by": how,
+                TRUTH_PATH: t_path.as_posix(),
+            }
+        )
         curves += [{**names, "iou_threshold": k, "ap": v} for k, v in per_threshold.items()]
+        if echo:
+            report.print_stack_line(p_path.name, f"vs {t_path.name}: {_numbers(rows[-1])}")
     return pd.DataFrame(rows), pd.DataFrame(curves), lone_p, lone_t
 
 
@@ -343,7 +354,7 @@ def _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by="n
     owned = [output_dir / n for n in (*VALIDATE_TABLES, *BATCH_TABLES, "run_config.json")]
     try:
         table, curves, lone_p, lone_t = _score_folder(pred, truth, iou, pair_by)
-        other = None if against is None else _score_folder(against, truth, iou, pair_by)[0]
+        other = None if against is None else _score_folder(against, truth, iou, pair_by, False)[0]
         compared = None if other is None else validate_batch.paired(table, other)
         previous = _claim(output_dir, "validate", owned, [pred, truth], overwrite)
     except ValueError as e:
@@ -357,11 +368,14 @@ def _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by="n
     if other is not None and compared is not None:
         other.drop(columns=TRUTH_PATH).to_csv(output_dir / BATCH_TABLES[1], index=False)
         compared.to_csv(output_dir / BATCH_TABLES[2], index=False)
-    for row in table.to_dict("records"):
-        report.print_stack_line(row["pred"], f"vs {row['truth']}: {_numbers(row)}")
     for r in summary[summary["condition"] == validate_batch.ALL_IMAGES].to_dict("records"):
+        ci = r["ci_note"] or f"{r['ci_low']:.4g}-{r['ci_high']:.4g}"
+        click.echo(f"{r['measure']}: {r['mean']:.4g} ({ci}) over {r['n_images']} images")
+    guessed = table[table["paired_by"] == ground_truth.BY_POSITION]
+    if len(guessed):
+        listed = ", ".join(f"{p} with {t}" for p, t in zip(guessed["pred"], guessed["truth"]))
         click.echo(
-            f"{r['measure']}: {r['mean']:.4g} ({r['ci_low']:.4g}-{r['ci_high']:.4g}) over {r['n_images']} images"
+            f"Paired {len(guessed)} by order in the folder, as their names say nothing: {listed}"
         )
     for lone, what in (
         (lone_p, "segmentation(s) without a ground truth"),

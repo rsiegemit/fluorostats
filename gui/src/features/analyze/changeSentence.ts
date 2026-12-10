@@ -1,6 +1,6 @@
 // The one sentence that says what the last settings change did to the readout:
 // "With smallest structure at 20 µm instead of 10 µm, 12 fewer structures found
-// and share of gel volume fell from 41.2 % to 38.4 %." Pure functions.
+// and share of material volume fell from 41.2 % to 38.4 %." Pure functions.
 
 import type { Param } from "@/api/types";
 import { basename, fmtNumber, isFiniteNumber } from "@/lib/format";
@@ -63,7 +63,7 @@ function settingClause(prev: PreviewRequest, next: PreviewRequest, params: Param
 
 const asNumber = (v: string) => Number(v.replace(/[,\s]/g, "").replace(MINUS, "-"));
 
-/** How one readout number moved: "12 fewer structures found", "share of gel volume fell from 41.2 % to 38.4 %". */
+/** How one readout number moved: "12 fewer structures found", "share of material volume fell from 41.2 % to 38.4 %". */
 function rowClause(before: StatRow, after: StatRow): string {
   const label = lower(after.label);
   const a = asNumber(before.value);

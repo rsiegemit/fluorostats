@@ -464,7 +464,11 @@ def test_every_setting_accepts_what_the_command_line_accepts():
                 assert (p.lowest, p.highest) == _click_limits(options[p.name]), (kind, p.name)
                 checked += 1
     assert checked > 40
-    split = next(p for p in catalog()[3].params if p.name == "split_min_distance_um")
+    split = next(
+        p
+        for p in next(a for a in catalog() if a.id == "quant3d").params
+        if p.name == "split_min_distance_um"
+    )
     assert (split.max, split.highest) == (30.0, None)  # the slider stops; the value need not
 
 
