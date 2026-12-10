@@ -1,0 +1,73 @@
+"""The viability driver's opt-in figures and 2D-shortcut readouts: off by default (the
+tables are unchanged), and when asked, a live/dead projection per stack and a box plot
+per compared measure, and each stack's live fraction from a single slice beside its MIP
+and 3D values."""
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from fluorostats import viability, viability_batch
+from test_viability_batch import _manifest
+
+
+def _with(tmp_path, **extra):
+    mp = _manifest(tmp_path)
+    m = json.loads(mp.read_text())
+    m.update(extra, seg={"method": "otsu", "min_size": 5, "opening": "disk"})
+    mp.write_text(json.dumps(m))
+    return mp
+
+
+def test_defaults_write_no_figures_and_no_new_columns(tmp_path):
+    out = viability_batch.run(_with(tmp_path))
+    assert not (out / "figures").exists()
+    columns = pd.read_csv(out / "viability_per_stack.csv").columns
+    assert "live_frac_midplane" not in columns and "live_frac_brightest" not in columns
+
+
+def test_figures_draw_each_stack_and_each_compared_measure(tmp_path):
+    out = viability_batch.run(_with(tmp_path, figures=True))
+    names = sorted(p.name for p in (out / "figures").iterdir())
+    stacks = [
+        f"{g}_{g}_{s}_livedead.png"
+        for g, seeds in (("dense", (4, 5, 6)), ("sparse", (1, 2, 3)))
+        for s in seeds
+    ]
+    boxes = [f"{m}_box.png" for m in viability_batch.FIGURE_METRICS]
+    assert names == sorted(stacks + boxes)
+    config = json.loads((out / "run_config.json").read_text())
+    assert len(config["figures"]) == len(names)
+    # a rerun without figures removes them: an earlier run's figures never sit beside new tables
+    viability_batch.run(_with(tmp_path))
+    assert not any((out / "figures").glob("*.png"))
+
+
+def test_2d_shortcuts_are_the_slices_of_the_3d_live_mask(tmp_path):
+    out = viability_batch.run(_with(tmp_path, shortcuts_2d=True))
+    rows = pd.read_csv(out / "viability_per_stack.csv")
+    stack = np.load(tmp_path / "dense_4.npy")
+    seg = {"method": "otsu", "min_size": 5, "opening": "disk"}
+    ref = viability.shortcut_fractions(stack[0], **seg)
+    row = rows[rows["stack"] == "dense #4"].iloc[0]
+    assert row["live_frac_midplane"] == pytest.approx(ref["live_fraction_midplane"])
+    assert row["live_frac_brightest"] == pytest.approx(ref["live_fraction_brightest"])
+    # the blobs sit in the middle slice: it is both the mid-plane and the brightest slice
+    assert ref["live_fraction_midplane"] == ref["live_fraction_brightest"] > 0
+
+
+def test_shortcut_fractions_by_hand():
+    live = np.zeros((3, 10, 10), np.float32)
+    live[0, :5, :5] = 100  # the brightest slice: 25 of 100 pixels
+    live[1, :2, :2] = 50  # the mid-plane: 4 of 100
+    mask = live > 0
+    got = viability.shortcut_fractions(live, live_mask=mask)
+    assert got == {"live_fraction_midplane": 0.04, "live_fraction_brightest": 0.25}
+
+
+@pytest.mark.parametrize("key", ["figures", "shortcuts_2d"])
+def test_the_options_must_be_true_or_false(tmp_path, key):
+    with pytest.raises(ValueError, match=f"{key} must be true or false"):
+        viability_batch.run(_with(tmp_path, **{key: "yes"}))

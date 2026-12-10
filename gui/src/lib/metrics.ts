@@ -263,6 +263,8 @@ const METRICS: Record<string, MetricInfo> = {
   viability_maxima: share("Viability (bright peaks)", "Viability by count, cells counted as local brightness peaks."),
   live_frac_mip: share("Live coverage, 3D then projected", "Share of the field covered by live cells when the stack is segmented in 3D and then projected."),
   live_frac_3d: share("Live volume fraction (3D)", "Share of the stack's volume segmented as live."),
+  live_frac_midplane: share("Live fraction, middle slice", "Share of the stack's middle slice segmented as live (in 3D): the 2D shortcut of imaging one plane."),
+  live_frac_brightest: share("Live fraction, brightest slice", "Share of the stack's brightest slice segmented as live (in 3D): the 2D shortcut of imaging the plane in focus."),
   overestimate_mip: {
     label: "Projection overstatement",
     format: "fold",

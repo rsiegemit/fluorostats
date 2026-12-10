@@ -2,10 +2,11 @@
 // by side (count vs area, flat projection vs 3D) and the counting regime per stack.
 
 import type { Scalar, Table } from "@/api/types";
-import { asFinite } from "@/lib/format";
+import { asFinite, fmtFold, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "./summaryModel";
+import type { DotRow } from "./DotChart";
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
 const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
@@ -79,4 +80,51 @@ export function regimeRows(table: Table, order: readonly string[] = []): RegimeR
     order,
   );
   return [...rows].sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group));
+}
+
+/** The live-fraction readouts of a stack, 3D first: the true 3D value, then each 2D shortcut a run wrote. */
+export const SHORTCUTS = ["live_frac_3d", "live_frac_mip", "live_frac_midplane", "live_frac_brightest"] as const;
+
+/**
+ * Each condition's mean live fraction by every readout the run wrote (`SHORTCUTS`), ± one SEM,
+ * conditions in their order: the paper's 2D-shortcut comparison. Empty without both 3D and a shortcut.
+ */
+export function shortcutRows(table: Table, order: readonly string[] = [], control: string | null = null): DotRow[] {
+  const present = SHORTCUTS.filter((c) => col(table, c) >= 0);
+  const gi = col(table, "group");
+  if (gi < 0 || !present.includes("live_frac_3d") || present.length < 2) return [];
+  const groups = groupOrder(table.rows.map((r) => text(r[gi])), order);
+  const colours = conditionSeries(groups, control, order);
+  return groups.flatMap((g, k) =>
+    present.map((c) => {
+      const values = table.rows.filter((r) => text(r[gi]) === g).flatMap((r) => asFinite(r[col(table, c)]) ?? []);
+      const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+      const sem = values.length > 1 && mean !== null ? Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / (values.length - 1) / values.length) : null;
+      const label = metricInfo(c).label;
+      return {
+        key: `${g}-${c}`,
+        label,
+        sub: g,
+        series: colours[k],
+        value: mean,
+        low: mean !== null && sem !== null ? mean - sem : null,
+        high: mean !== null && sem !== null ? mean + sem : null,
+        note: mean === null ? "not measured" : `${fmtPercent(mean)}, n = ${values.length}`,
+      };
+    }),
+  );
+}
+
+/** How far the flattened (MIP) readout overstates the 3D live fraction, on average over the stacks that have both. */
+export function shortcutVerdict(table: Table): string {
+  const [m, d] = [col(table, "live_frac_mip"), col(table, "live_frac_3d")];
+  if (m < 0 || d < 0) return "";
+  const ratios = table.rows.flatMap((r) => {
+    const [a, b] = [asFinite(r[m]), asFinite(r[d])];
+    return a !== null && b !== null && b > 0 ? [a / b] : [];
+  });
+  if (ratios.length === 0) return "";
+  const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length;
+  const how = mean >= 1 ? "overstates" : "understates";
+  return `Flattening ${how} live coverage: the projection reads ${fmtFold(mean)} the 3D live fraction on average (${ratios.length} stack${ratios.length === 1 ? "" : "s"}).`;
 }

@@ -509,7 +509,8 @@ ATTENUATION_LABELS = {
 
 
 def _viability_depth_params() -> list[Param]:
-    """The viability manifest's depth settings; absent from a manifest, both are off."""
+    """The viability manifest's optional settings: by depth, dimming correction, the
+    2D shortcuts and figures; absent from a manifest, each is off."""
     return [
         Param(
             name="depth_profile",
@@ -531,7 +532,28 @@ def _viability_depth_params() -> list[Param]:
             choice_labels=ATTENUATION_LABELS,
             advanced=True,
         ),
+        Param(
+            name="shortcuts_2d",
+            label="Compare 2D shortcuts with 3D",
+            help="Also reads each stack's live fraction from its middle slice and its "
+            "brightest slice, to set beside the flattened (MIP) and the true 3D values.",
+            kind="boolean",
+            default=False,
+        ),
+        Param(
+            name="figures",
+            label="Save figures",
+            help="A live/dead projection of every stack and a box plot of each compared "
+            "measure, as PNG files.",
+            kind="boolean",
+            # on in the app, so that a run has figures to look at (the manifest's default is off)
+            default=GUI_VIABILITY_FIGURES,
+        ),
     ]
+
+
+# A Live/Dead run from the app draws its figures; the command line draws them on request.
+GUI_VIABILITY_FIGURES = True
 
 
 def _viability_analysis() -> Analysis:

@@ -8,7 +8,9 @@ import { PROFILE_VIEWS, StackProfiles, type ProfileView } from "./DepthSections"
 import { PairedChart } from "./PairedChart";
 import { ProfileChart, type XAxis } from "./ProfileChart";
 import { columnSpec, fileNamed, profileSeries, type SummarySpec } from "./summaryModel";
-import { meanDifference, methodWords, pairedRows, regimeRows, type RegimeRow } from "./viabilityModel";
+import { meanDifference, methodWords, pairedRows, regimeRows, shortcutRows, shortcutVerdict, type RegimeRow } from "./viabilityModel";
+import { ChartFrame } from "./ChartFrame";
+import { DotChart } from "./DotChart";
 import s from "./SummaryTab.module.css";
 import t from "./ContrastsTable.module.css";
 import x from "./extras.module.css";
@@ -50,8 +52,24 @@ export function ViabilitySection({ table, tool, order, control }: { table: Table
         <Pair table={table} tool={tool} columns={["viability_area", "viability_count_consensus"]} title="Viability: by area and by count" order={order} control={control} />
         <Pair table={table} tool={tool} columns={["live_frac_3d", "live_frac_mip"]} title="Live signal: in 3D and flattened" order={order} control={control} />
       </div>
+      <Shortcuts table={table} order={order} control={control} />
       {regimes.length > 0 && <RegimeTable rows={regimes} />}
     </section>
+  );
+}
+
+/** The paper's 2D-shortcut comparison: each condition's live fraction in 3D and by every 2D shortcut the run read. */
+function Shortcuts({ table, order, control }: { table: Table; order: string[]; control: string | null }) {
+  const rows = shortcutRows(table, order, control);
+  if (rows.length === 0) return null;
+  const title = "2D shortcuts against 3D";
+  return (
+    <div className={x.pair}>
+      <p className={s.verdict}>{shortcutVerdict(table)}</p>
+      <ChartFrame title={title} help="Each condition's mean live fraction, the line through it ± one standard error: in the whole volume (3D), and as a flat image reads it (the projection, and with “Compare 2D shortcuts with 3D” the middle and the brightest slice)." data={{ columns: ["Readout", "Condition", "Mean"], rows: rows.map((r) => [r.label, r.sub ?? "", r.note ?? ""]) }}>
+        <DotChart rows={rows} axis={{ title: "Live fraction", format: "percent", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
+      </ChartFrame>
+    </div>
   );
 }
 
