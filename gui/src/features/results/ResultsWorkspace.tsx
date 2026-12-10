@@ -10,6 +10,7 @@ import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
 import { RunsRail } from "./RunsRail";
 import { SCORABLE } from "./ScoreRun";
+import { OpenTable } from "@/features/commands/OpenTable";
 import { RunView } from "./RunView";
 import { RunsToggle } from "./RunIndex";
 import s from "./ResultsWorkspace.module.css";
@@ -65,8 +66,10 @@ export function ResultsWorkspace() {
     />
   );
 
+  const closeTable = () => setParams((p) => Object.fromEntries([...p].filter(([k]) => k !== "table")), { replace: true });
   return (
     <section className={s.workspace} aria-label="Run">
+      {params.get("table") === "1" && <OpenTable onClose={closeTable} />}
       <RunPane jobId={jobId} job={job} path={path} loading={isPending} rail={rail} browsing={browsing} onOpenFolder={() => setBrowsing(true)} />
     </section>
   );
