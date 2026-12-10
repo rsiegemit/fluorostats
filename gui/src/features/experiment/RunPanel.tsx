@@ -15,6 +15,8 @@ import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { ChannelsQuestion, NoBlankQuestion } from "./RunQuestions";
+import { SurfaceQuestion } from "./SurfaceQuestion";
+import { BlankNoteList } from "./BlankNoteList";
 import s from "./RunPanel.module.css";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
@@ -207,6 +209,10 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const q = useRunQuestions(ex);
+  const showCondition = (id: string) => {
+    q.noBlank.onClose();
+    onJump(id);
+  };
   return (
     <footer className={s.foot}>
       <div className={s.scope} aria-live="polite">
@@ -227,21 +233,14 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
         <FooterNotes ex={ex} q={q} />
+        <BlankNoteList notes={ex.blankNotes ?? []} />
         {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
         {q.shown === "blanks" && q.blanks && !ex.blocked && (
           <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
         )}
         {q.shown === "channels" && !ex.blocked && <ChannelsQuestion {...q.channels} />}
-        {q.shown === "noBlank" && !ex.blocked && (
-          <NoBlankQuestion
-            conditions={q.noBlank.conditions}
-            onRun={q.noBlank.onRun}
-            onShow={(id) => {
-              q.noBlank.onClose();
-              onJump(id);
-            }}
-          />
-        )}
+        {q.shown === "noBlank" && !ex.blocked && <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />}
+        {q.shown === "surface" && !ex.blocked && <SurfaceQuestion {...q.surface} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}

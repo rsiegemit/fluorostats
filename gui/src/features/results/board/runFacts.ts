@@ -1,9 +1,12 @@
 // Facts a run records about its conditions (run_config.json): their order, which one
 // is the control, and where each sample's stack lives.
 
-import type { Run } from "@/api/types";
+import type { Analysis, Run } from "@/api/types";
 import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
+import { loadSettings } from "@/lib/settingsRequest";
+import { isAnalysisId } from "@/lib/analyses";
+import { basename } from "@/lib/format";
 import { CONTROL_SERIES, figureSeriesHex, seriesHex } from "@/lib/color";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries } from "@/features/commands/commandModel";
@@ -73,6 +76,7 @@ export const parentRunOf = (run: Pick<Run, "path" | "config">): ParentRun => ({
   control: controlOf(run.config),
   order: conditionOrder(run.config),
   recolour: controlColor(run.config),
+  tool: isAnalysisId(run.config?.tool) ? run.config.tool : null,
 });
 
 /** A stack file as its folder and name: "/d/ALMA 1.5%/dextran 2_2.oib" → "ALMA 1.5%/dextran 2_2". */
@@ -138,6 +142,28 @@ export function channelFlagWarnings(config: Config): { summary: string; detail: 
     ...(counted.length ? [{ summary: `${counted.length} ${one(counted.length)} with no live or dead stain named counted in the statistics`, detail: counted.map(line).join("; ") }] : []),
     ...(kept.length ? [{ summary: `${kept.length} ${one(kept.length)} with no live or dead stain named left out of the statistics`, detail: kept.map(line).join("; ") }] : []),
   ];
+}
+
+/** A condition's first blank (its background is a path or a list of them); null when it has none. */
+const firstBlank = (background: unknown): string | null => (Array.isArray(background) ? background : [background]).find((b): b is string => typeof b === "string" && b !== "") ?? null;
+
+/**
+ * How the run measured one of its stacks, as Explore's settings, for "Open in Explore": the
+ * form values the run recorded (a manifest run's `resolved`, a folder run's own switches with
+ * an inverted one turned back), the stack's blank (its condition's first; undefined for an
+ * analysis that takes none) and the run's name.
+ */
+export function runSettingsFor(analysis: Analysis, run: Pick<Run, "path" | "config">, stack: string) {
+  const config = run.config;
+  const resolved = isObj(config?.resolved) ? config.resolved : {};
+  const flat = (p: Analysis["params"][number]) => {
+    const v = config?.[p.name];
+    return v === undefined ? [] : [[p.name, p.invert && typeof v === "boolean" ? !v : v] as const];
+  };
+  const values: Record<string, unknown> = analysis.input === "manifest" ? loadSettings(analysis, resolved) : Object.fromEntries(analysis.params.flatMap(flat));
+  const group = groupsOf(config).find((g) => Array.isArray(g.stacks) && g.stacks.some((st) => isObj(st) && st.path === stack));
+  const name = typeof resolved.title === "string" && resolved.title ? resolved.title : basename(run.path);
+  return { values, blank: analysis.uses_blank ? firstBlank(group?.background) : undefined, name };
 }
 
 /** Each sample's stack file by its label, for "Open in Explore". */

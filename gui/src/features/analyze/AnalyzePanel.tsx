@@ -59,6 +59,16 @@ export function AnalyzePanel() {
   return <Analyze stackPath={stackPath} analyses={analyses.data} />;
 }
 
+/** Whose numbers these are: the first pane's when comparing, and the run's settings when opened from a result. */
+function TopNotes({ comparing, stackPath, fromRunName }: { comparing: boolean; stackPath: string; fromRunName: string | null }) {
+  return (
+    <>
+      {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
+      {fromRunName !== null && <p className={s.comparing}>Settings from run {fromRunName}</p>}
+    </>
+  );
+}
+
 function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
   const navigate = useNavigate();
   const setPendingRun = useApp((st) => st.setPendingRun);
@@ -66,7 +76,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const meta = useMeta(stackPath);
   const health = useHealth();
 
-  const { analysis: chosen, setAnalysis, values: allValues, setValues, blanks, setBlank } = useAnalyze();
+  const { analysis: chosen, setAnalysis, values: allValues, setValues, blanks, setBlank, fromRun } = useAnalyze();
   const analysis = analyses.find((a) => a.id === chosen) ?? analyses[0]!;
   const id = analysis.id;
   const values = useMemo(() => allValues[id] ?? defaultValues(analysis.params), [allValues, id, analysis.params]);
@@ -97,8 +107,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
     <div className={s.panel}>
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} />
-        {/* side by side, the numbers here are still the open stack's alone: say which */}
-        {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
+        <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun.name : null} />
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         <RegionNote budget={budget} analysis={analysis} />
       </div>

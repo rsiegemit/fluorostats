@@ -83,13 +83,20 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   const run = useRun(finished ? path : null);
   const tool = (run.data?.tool ?? job?.kind ?? null) as string | null;
 
-  // The top bar names the experiment: the folder every stack of this run came from.
+  // The top bar names the experiment: the folder every stack of this run came from, or, for a
+  // side run (a trend, a figure) of a run's table, every stack of that run.
   const setFolderPath = useApp((st) => st.setFolderPath);
+  const parentJob = useJobs().data?.find((j) => j.id === job?.parent && j.record);
+  const parentRun = useRun(parentJob?.output_dir ?? null);
   useEffect(() => {
-    const read = (run.data?.config as { files_read?: { stacks?: unknown } } | null)?.files_read?.stacks;
-    const stacks = Array.isArray(read) ? read.filter((p): p is string => typeof p === "string") : [];
+    const stacksOf = (r: Run | undefined) => {
+      const read = (r?.config as { files_read?: { stacks?: unknown } } | null | undefined)?.files_read?.stacks;
+      return Array.isArray(read) ? read.filter((p): p is string => typeof p === "string") : [];
+    };
+    const own = stacksOf(run.data);
+    const stacks = own.length ? own : stacksOf(parentRun.data);
     if (stacks.length) setFolderPath(commonFolder(stacks));
-  }, [run.data, setFolderPath]);
+  }, [run.data, parentRun.data, setFolderPath]);
 
   const header = <RunHeader job={job} path={path} run={run.data ?? null} tool={tool} />;
   const layout = (children: ReactNode) => (
