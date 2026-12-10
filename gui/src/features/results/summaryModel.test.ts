@@ -130,6 +130,13 @@ describe("stripGroups", () => {
     expect(smallestN([gelma!, alma!])).toBe(1);
   });
 
+  it("counts the samples with no usable volume apart from other missing values", () => {
+    const t: Table = { columns: ["group", "stack", "role", "usable_volume_mm3", "density_per_mm3"], rows: [["Z", "z1", "primary", 0, null], ["Z", "z2", "primary", 0.002, null], ["Z", "z3", "primary", 0.002, 4]], total_rows: 3, truncated: false } as unknown as Table;
+    const [z] = stripGroups(t, spec, "density_per_mm3");
+    expect(z).toMatchObject({ n: 1, missing: 2, noVolume: 1 });
+    expect(stripGroups(perStack, spec, "density_per_mm3")[0]!.noVolume).toBeUndefined();
+  });
+
   it("counts a λ only where the run accepted its fit, as group_depth_summary.csv does", () => {
     // a depth run's auc_per_stack.csv: lambda_um stays filled for rejected fits (lambda_fit_ok = 0)
     const auc: Table = {

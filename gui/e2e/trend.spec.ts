@@ -33,9 +33,9 @@ test("the board's trend tests every measure it tested, each with its own filter,
   const offer = summary.getByRole("button", { name: /^Test a trend( in all \d+ measures)?$/ });
   await expect(offer).toBeVisible({ timeout: JOB_TIMEOUT });
   await offer.click();
-  const dialog = page.getByRole("dialog", { name: "Trend across conditions" });
+  const dialog = page.getByRole("dialog", { name: "Test a trend" });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("checkbox", { name: /^Penetration constant λ/ }).check();
+  await dialog.getByRole("switch", { name: /^Penetration constant λ/ }).check();
   const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
   await dialog.getByRole("button", { name: "Run" }).click();
   const body = (await submitted).postDataJSON() as { params: Record<string, unknown> };
@@ -46,5 +46,5 @@ test("the board's trend tests every measure it tested, each with its own filter,
   expect(body.params.measure_where).toEqual(["lambda_um:lambda_fit_ok=1"]);
   await expect(page).toHaveURL(/\/results\?job=[^&]+/);
   const trend = summary.getByRole("region", { name: "Trend across the ordered groups" });
-  await expect(trend.getByText(/^(Clear (rising|falling) trend in .+ \(ρ −?\d\.\d{3}, q [=<] |No clear trend in any of the \d+ measures; the strongest is )/)).toBeVisible({ timeout: JOB_TIMEOUT });
+  await expect(trend.getByText(/^(Clear (rising|falling) trend in .+ \((Jonckheere–Terpstra q [=<] [^;]+; )?ρ −?\d\.\d{3}, q [=<] |No clear trend in any of the \d+ measures; the strongest is )/)).toBeVisible({ timeout: JOB_TIMEOUT });
 });

@@ -24,6 +24,16 @@ export function sigText(v: number): string {
   return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 10000 }).format(v));
 }
 
+/**
+ * Mann–Whitney U as the statistic is: a count of pairs, a whole number, or a half when samples
+ * tie ("2", "2.5", "1,250"), never "2.00"; a value that is neither (a table written elsewhere) in
+ * `sigText`'s style.
+ */
+export function uText(u: number): string {
+  if (!Number.isInteger(2 * u)) return sigText(u);
+  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 1, useGrouping: Math.abs(u) >= 10000 }).format(u));
+}
+
 /** `sigText`, or "—" for a missing value. */
 export const numText = (v: number | null | undefined): string => (isFiniteNumber(v) ? sigText(v) : "—");
 

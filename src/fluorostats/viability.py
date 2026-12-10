@@ -125,7 +125,7 @@ _IMAGED_AS = re.compile(r"(?<!\d)(?:488|561|594|640)(?!\d)|\bgreen\b|\bred\b", r
 # Channels never taken as live or dead by position: nuclear stains (DAPI, Hoechst, DRAQ5,
 # NucBlue) mark every cell, and transmitted light (brightfield, DIC, phase) is no stain.
 NOT_LIVE_DEAD = re.compile(
-    r"dapi|hoechst|draq\s*5|nucblue|bright\s*-?field|\bbf\b|\bdic\b|\bphase\b|\btl\b|"
+    r"dapi|hoechst|draq\s*5|nucblue|bright[\s_-]?field|\bbf\b|\bdic\b|\bphase\b|\btl\b|"
     r"transmitted|\btrans\b",
     re.IGNORECASE,
 )

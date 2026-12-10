@@ -20,6 +20,8 @@ async function pressRun(page: Page, label: string) {
   await login(page, `/experiment?folder=${encodeURIComponent(named())}`);
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await page.getByRole("menuitemradio", { name: "3D network and coverage" }).click();
+  // an analysis without blanks fills again: Treated's blank.tif is one of its stacks, for Run to ask about
+  await expect(page.getByRole("region", { name: /^Condition Treated/ }).getByRole("button", { name: /^blank(, extra field)?$/ })).toBeVisible();
   await side(page).getByRole("textbox", { name: "Run name" }).fill(label);
   const run = side(page).getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });

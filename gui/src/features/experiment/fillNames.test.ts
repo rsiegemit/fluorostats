@@ -15,7 +15,7 @@ describe("a flat folder split by name", () => {
   it.each([
     [["Sample_A_rep1.tif", "Sample_A_rep2.tif", "Sample_B_rep1.tif", "Sample_B_rep2.tif"], ["Sample_A", "Sample_B"]],
     [["ctrl-01.tif", "ctrl-02.tif", "drug-01.tif", "drug-02.tif"], ["ctrl", "drug"]],
-    [["WT_1.tif", "WT_2.tif", "KO_1.tif", "KO_2.tif"], ["KO", "WT"]],
+    [["WT_1.tif", "WT_2.tif", "KO_1.tif", "KO_2.tif"], ["WT", "KO"]], // WT: the control, first
     [["0nM_1.tif", "0nM_2.tif", "10nM_1.tif", "10nM_2.tif"], ["0nM", "10nM"]],
     [["t=0_1.tif", "t=0_2.tif", "t=24_1.tif", "t=24_2.tif"], ["t=0", "t=24"]],
     [["4 h (1).tif", "4 h (2).tif", "1 day (1).tif", "1 day (2).tif"], ["1 day", "4 h"]],
@@ -33,7 +33,7 @@ describe("a flat folder split by name", () => {
 
   it("finds the condition at any place of the names, never a date or replicate", () => {
     const files = ["2024-03-01_KO_rep1_ch-Hoechst.tif", "2024-03-01_WT_rep1_ch-Hoechst.tif", "2024-03-02_KO_rep2_ch-Hoechst.tif", "2024-03-02_WT_rep2_ch-Hoechst.tif"];
-    expect(split(files).map(([n]) => n)).toEqual(["KO", "WT"]);
+    expect(split(files).map(([n]) => n)).toEqual(["WT", "KO"]);
   });
 
   it("keeps a sample re-imaged under a word after its number (1_3 deep2) in its own condition", () => {

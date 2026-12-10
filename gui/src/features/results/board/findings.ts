@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, runTest, qText, capitalFirst, said, samplesText, sigText, statText, strongestFirst, valueText } from "./words";
+import { SIGNIFICANT, above, deltaText, isClear, runTest, capitalFirst, said, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -36,7 +36,9 @@ function censoredSentence(metric: Metric, groups: readonly StripGroup[]): string
 function unmeasuredSentence(metric: Metric, groups: readonly StripGroup[]): string {
   const none = unmeasured(groups);
   if (!none.length) return "";
-  const why = metric.column ? (columnMetric(metric.column).info.missingWhy ?? "no value") : "no value";
+  // every sample without a usable volume: that is the reason, never a bare "no value"
+  const empty = groups.filter((g) => none.includes(g.name)).every((g) => (g.noVolume ?? 0) >= g.nPrimary);
+  const why = empty ? "no usable volume" : metric.column ? (columnMetric(metric.column).info.missingWhy ?? "no value") : "no value";
   return `${capitalFirst(listText(none.map(said)))} ${none.length === 1 ? "has" : "have"} ${why}, so ${none.length === 1 ? "it is" : "they are"} left out.`;
 }
 
@@ -65,7 +67,8 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   // samples with no value (a fit that failed, nothing found) are not too few samples: said as they are
   if (few && few.nPrimary > few.n)
     return few.n ? `only ${few.n} of the ${few.nPrimary} samples of ${said(few.name)} has a value for this measure` : `no sample of ${said(few.name)} has a value for this measure`;
-  if (few) return `too few samples in ${said(few.name)}`;
+  // one sample is a sample, not too few of them: the test needs two in each condition
+  if (few) return `${said(few.name)} has ${few.n === 1 ? "one sample" : "no sample"}, and a test needs at least two in each condition`;
   if (test?.reason === TIED) return allZero(groups) ? "every sample measured 0" : "every sample has the same value";
   if (test?.reason) return test.reason.startsWith("n<") ? "too few samples" : test.reason;
   return test ? "the test could not be run" : null;
@@ -87,7 +90,8 @@ export const notTestedText = (why: string | null) => (why ? `Not tested: ${why}.
 function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): string {
   const every = above(hi, lo);
   if (!t || t.q === null) return ""; // the caption says why it was not tested
-  if (isClear(t.q)) return every ? `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample, a clear difference (${qText(t.q)}).` : `The difference is clear (${qText(t.q)}).`;
+  // its q is the caption's, one line under the chart: said once
+  if (isClear(t.q)) return every ? `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample, a clear difference.` : "The difference is clear.";
   return every ? "Their samples don't overlap." : "Their samples overlap.";
 }
 
@@ -107,8 +111,8 @@ export function longNames(groups: readonly Pick<StripGroup, "name">[]): string |
 }
 
 /** The groups and tests with their conditions' names as the sentences say them (`shortName`). */
-export const shortGroups = (groups: readonly StripGroup[]) => groups.map((g) => ({ ...g, name: shortName(g.name) }));
-export const shortTests = (tests: readonly Contrast[]) => tests.map((t) => ({ ...t, a: shortName(t.a), b: shortName(t.b) }));
+export const shortGroups = (groups: readonly StripGroup[]) => groups.map((g) => ({ ...g, name: isolate(shortName(g.name)) }));
+export const shortTests = (tests: readonly Contrast[]) => tests.map((t) => ({ ...t, a: isolate(shortName(t.a)), b: isolate(shortName(t.b)) }));
 
 /** The panel's finding: where the means lie, then whether the difference is clear. */
 export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[], fullTests: readonly Contrast[]): string {
@@ -119,7 +123,12 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
   if (order.length === 0) return ["No sample has a value for this measure.", censored].filter(Boolean).join(" ");
   const top = order[0]!;
   const v = (g: StripGroup) => valueText(g.mean, metric);
-  if (order.length === 1) return [`Mean ${v(top)} in ${said(top.name)}, from ${samplesText(top.n)}. Nothing to compare it with.`, censored].filter(Boolean).join(" ");
+  if (order.length === 1) {
+    // the others' values lie beyond the depths sampled: censored, so there is something to compare with, only not as a mean
+    const beyond = censoredGroups(groups).filter((g) => g.n === 0);
+    const rest = beyond.length ? `${capitalFirst(listText(beyond.map((g) => said(g.name))))} ${beyond.length === 1 ? "has" : "have"} no measured value to compare it with.` : "Nothing to compare it with.";
+    return [`Mean ${v(top)} in ${said(top.name)}, from ${samplesText(top.n)}. ${rest}`, censored].filter(Boolean).join(" ");
+  }
   const bottom = order[order.length - 1]!;
   // means equal as shown: no condition is higher, whatever the last digits say
   if (v(top) === v(bottom)) {
@@ -140,16 +149,29 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
 /** "A, B and C". */
 const listText = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 
-/** One test in words: "Cliff's δ of A against B +1.00 (A higher), q = 0.094". */
-const testText = (t: Contrast) => {
-  const hi = higherOf(t);
-  const u = t.u === undefined || t.u === null ? "" : `U = ${sigText(t.u)}, `;
-  return `${deltaOf(t)} ${deltaText(t.delta)} (${hi ? `${hi} higher` : "no tendency"}), ${u}${qText(t.q)}`;
-};
+/** Between the statistics of a caption, listed on one line as a results sheet lists them. */
+const SEP = " · ";
 
-/** "; B averages 5.45× A": the fold change of the higher mean over the lower, when both are above 0. */
+/** A letter of Hebrew, Arabic, Syriac or Thaana, the scripts written right to left (their digits alone do not turn a name round). */
+const RTL = /(?=[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}])\p{L}/u;
+
+/**
+ * A right-to-left name set apart from the sentence around it (Unicode first-strong isolate),
+ * so its value in brackets, "vs" and the numbers after it keep their places; any other name as it is.
+ */
+export const isolate = (name: string) => (RTL.test(name) ? `\u2068${name}\u2069` : name);
+
+/**
+ * One test as a results-sheet line, as a graphing app's results sheet lists it: "A vs B · δ +1.00 ·
+ * U 0 · q 0.094" (Cliff's δ read as A against B, as the run's tables give it; the Compare tool and
+ * the tables name each statistic in full).
+ */
+const testText = (t: Contrast) =>
+  [`${t.a} vs ${t.b}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${uText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
+
+/** " · means ×5.45": the higher mean over the lower, when both are above 0. */
 const foldText = (top: StripGroup, bottom: StripGroup) =>
-  top.mean !== null && bottom.mean !== null && top.mean > 0 && bottom.mean > 0 ? `; ${said(top.name)} averages ${sigText(top.mean / bottom.mean)}× ${said(bottom.name)}` : "";
+  top.mean !== null && bottom.mean !== null && top.mean > 0 && bottom.mean > 0 ? `${SEP}means ×${sigText(top.mean / bottom.mean)}` : "";
 
 /** Why a measure outside the run's tested ones has no test: it is not one of the main measures the run compares conditions on. */
 const notInFamily = (tested: readonly string[]) =>
@@ -166,9 +188,9 @@ export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly
   const groups = shortGroups(fullGroups);
   const order = ranked(groups);
   const headline = order.length > 1 ? runTest(tests, order[0]!.name, order[order.length - 1]!.name) : null;
-  if (headline && headline.q !== null) return `${testText(headline)}${foldText(order[0]!, order[order.length - 1]!)}.`;
+  if (headline && headline.q !== null) return `${testText(headline)}${foldText(order[0]!, order[order.length - 1]!)}`;
   const best = strongestFirst(tests)[0];
-  if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}.`;
+  if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}`;
   const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? notInFamily(tested) : null);
   return why ? notTestedText(why) : "";
 }
@@ -182,15 +204,21 @@ const rangeText = (ns: number[]) => (Math.min(...ns) === Math.max(...ns) ? `${ns
  * clear (its panel says so) or nothing was tested.
  */
 export function runCaveat(tests: readonly Contrast[]): string | null {
+  const parts = runCaveatParts(tests);
+  return parts && [parts.head, parts.why].filter(Boolean).join(" ");
+}
+
+/** The run's caveat as its headline and the reason behind it ("" when there is none to give): the board shows the reason on request. */
+export function runCaveatParts(tests: readonly Contrast[]): { head: string; why: string } | null {
   const ran = tests.filter((t) => t.q !== null);
   if (ran.length === 0 || ran.some((t) => isClear(t.q))) return null;
   const head = `No difference in this run is clear (every q ≥ ${SIGNIFICANT}).`;
   const sized = ran.filter((t) => t.nA !== null && t.nB !== null);
   const ns = sized.flatMap((t) => [t.nA!, t.nB!]);
-  if (ns.length === 0 || Math.min(...ns) >= 5) return head;
+  if (ns.length === 0 || Math.min(...ns) >= 5) return { head, why: "" };
   const floor = Math.min(...sized.map((t) => minimumP(t.nA!, t.nB!)));
   // the range is the tests' own: a measure with fewer samples was not tested, and says so on its panel
-  return `${head} The tests compare ${rangeText(ns)} samples per condition, so none can reach p below ${statText(floor)} before correction.`;
+  return { head, why: `The tests compare ${rangeText(ns)} samples per condition, so none can reach p below ${statText(floor)} before correction.` };
 }
 
 /** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "largest effect medium"); "" when none ran. */

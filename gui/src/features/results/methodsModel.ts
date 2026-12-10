@@ -181,6 +181,37 @@ export function validationVerdict(t: Table): string {
   return `Found ${tp ?? "—"} of ${truth ?? "—"} true objects, with ${fp ?? "—"} extra (F1 ${fmtValue(num(t, r, "f1"))}, Dice ${fmtValue(num(t, r, "dice"))} at an overlap of ${iou ?? "—"}).`;
 }
 
+/** The measures of a stats run's source table whose values may lie beyond the depths sampled, by their censoring column. */
+const CENSORED_BY: Record<string, string> = { lambda_um: "lambda_censored" };
+
+/** How many samples of the source table `t` have a value beyond the depths sampled (right-censored, so no value) for one of
+    the measures a stats run tested (`metrics`, its run_config's); 0 when none of them can be censored. */
+export function censoredSamples(t: Table, metrics: unknown): number {
+  const tested = Array.isArray(metrics) ? metrics.map(String) : [];
+  const columns = tested.flatMap((m) => (CENSORED_BY[m] ? [t.columns.indexOf(CENSORED_BY[m]!)] : [])).filter((i) => i >= 0);
+  const role = t.columns.indexOf("role");
+  return t.rows.filter((r) => (role < 0 || r[role] !== "aux") && columns.some((i) => r[i] === "above")).length;
+}
+
+/** The note on a stats run whose λ values lie beyond the depths sampled in `n` samples: left out of its tests and trends. */
+export const censoredNote = (n: number) =>
+  `λ lies beyond the depths sampled in ${n} ${n === 1 ? "sample" : "samples"} of the table (right-censored): ${n === 1 ? "it has" : "they have"} no λ, so the λ tests and trends here rest on the measured samples alone, whose means are biased low, and a λ ranking or trend is not reliable. Compare the AUC, which is not censored.`;
+
+/** How a folder's images were paired with their ground truths, when not all by name: the pairs guessed from their order
+    in the folder (validation.csv's `paired_by`), and the images left with no partner (run_config's `unmatched`); "" when none. */
+export function pairingNote(t: Table, unmatched: unknown): string {
+  const guessed = t.rows.filter((r) => str(t, r, "paired_by") === "position").map((r) => `${str(t, r, "pred")} with ${str(t, r, "truth")}`);
+  const lone = (k: string) => (unmatched && typeof unmatched === "object" && Array.isArray((unmatched as Record<string, unknown>)[k]) ? ((unmatched as Record<string, unknown[]>)[k] ?? []).map(String) : []);
+  const [pred, truth] = [lone("pred"), lone("truth")];
+  return [
+    guessed.length ? `Paired by their order in the folder, as their names say nothing: ${guessed.join("; ")}.` : "",
+    pred.length ? `Not scored, with no ground truth: ${pred.join(", ")}.` : "",
+    truth.length ? `Ground truths with no segmentation: ${truth.join(", ")}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** Whether validation.csv scored a whole folder (a row per image, with its condition). */
 export const isBatch = (t: Table) => t.columns.includes("condition");
 
@@ -195,10 +226,12 @@ export function batchVerdict(summary: Table, iou: number | null): string {
   const of = (m: string) => all.find((r) => str(summary, r, "measure") === m);
   const f1 = of("f1");
   if (!f1) return "";
+  // below the bootstrap's minimum of images there is no interval, and the table says why (`ci_note`)
   const ci = (r: Scalar[]) => interval(num(summary, r, "ci_low"), num(summary, r, "ci_high"));
+  const ciText = (r: Scalar[]) => (ci(r) ? `95% CI ${ci(r)}` : str(summary, r, "ci_note") || "95% CI —");
   const dice = of("dice");
-  const tail = dice ? `; Dice ${fmtValue(num(summary, dice, "mean"))} (${ci(dice) ?? "—"})` : "";
-  return `F1 ${fmtValue(num(summary, f1, "mean"))} (95% CI ${ci(f1) ?? "—"}) over ${num(summary, f1, "n_images") ?? "—"} images at an overlap of ${iou ?? "—"}${tail}.`;
+  const tail = dice ? `; Dice ${fmtValue(num(summary, dice, "mean"))} (${ci(dice) ?? (str(summary, dice, "ci_note") || "—")})` : "";
+  return `F1 ${fmtValue(num(summary, f1, "mean"))} (${ciText(f1)}) over ${num(summary, f1, "n_images") ?? "—"} images at an overlap of ${iou ?? "—"}${tail}.`;
 }
 
 /** validation_summary.csv as dot-chart rows: each score's mean and interval, over every image and per condition. */
@@ -207,7 +240,8 @@ export function summaryScoreRows(summary: Table): DotRow[] {
     const condition = str(summary, r, "condition");
     const [value, low, high] = [num(summary, r, "mean"), num(summary, r, "ci_low"), num(summary, r, "ci_high")];
     const n = num(summary, r, "n_images");
-    return { key: `${str(summary, r, "measure")}-${condition}`, label: scoreLabel(str(summary, r, "measure")), sub: condition === ALL_IMAGES ? "All images" : condition, value, low, high, note: value === null ? "not measured" : `${fmtValue(value)}, n = ${n ?? "—"}` };
+    const why = str(summary, r, "ci_note");
+    return { key: `${str(summary, r, "measure")}-${condition}`, label: scoreLabel(str(summary, r, "measure")), sub: condition === ALL_IMAGES ? "All images" : condition, value, low, high, note: value === null ? "not measured" : `${fmtValue(value)}, n = ${n ?? "—"}${why ? ` (${why})` : ""}` };
   });
 }
 
@@ -269,14 +303,24 @@ export interface Trend {
   jtP: number | null;
   jtQ: number | null;
   reason: string;
+  /** The groups the tests ran over (those with a value). */
+  nGroups?: number | null;
+  /** The groups of the order with no value for the measure (e.g. every λ beyond the depths sampled): left out of the tests. */
+  missing?: string[];
 }
 
-/** trend.csv (two rows per measure, one per test) as one trend per measure. */
-export function trends(t: Table): Trend[] {
+/** trend.csv (two rows per measure, one per test) as one trend per measure; `groups` (trend_means.csv's, in order) names
+    the groups each measure's tests left out for having no value. */
+export function trends(t: Table, groups: readonly string[] = []): Trend[] {
   const out = new Map<string, Trend>();
   for (const r of t.rows) {
     const metric = str(t, r, "metric");
-    const prev = out.get(metric) ?? { metric, order: str(t, r, "order"), n: num(t, r, "n"), rho: null, rhoP: null, rhoQ: null, j: null, z: null, jtP: null, jtQ: null, reason: str(t, r, "reason") };
+    const order = str(t, r, "order");
+    const ran = order.split(" < ");
+    const prev = out.get(metric) ?? {
+      metric, order, n: num(t, r, "n"), rho: null, rhoP: null, rhoQ: null, j: null, z: null, jtP: null, jtQ: null, reason: str(t, r, "reason"),
+      nGroups: num(t, r, "n_groups"), missing: groups.filter((g) => !ran.includes(g)),
+    };
     const spearman = str(t, r, "test").startsWith("Spearman");
     const stat = num(t, r, "statistic");
     const [p, q] = [num(t, r, "p"), num(t, r, "q")];
@@ -302,16 +346,32 @@ export function trendVerdict(tr: Trend, label: string): string {
   if (tr.rhoP === null && tr.jtP === null) return `${label}: not tested${tr.reason ? ` (${tr.reason})` : ""}.`;
   const jt = tr.jtQ !== null;
   const [q, sign] = jt ? [tr.jtQ, tr.z ?? 0] : [tr.rhoQ, tr.rho ?? 0];
-  const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, Spearman ρ ${deltaText(tr.rho)}, n = ${tr.n ?? "—"}`;
+  // each statistic beside its own q: the ordered-trend test's, then Spearman's ρ with ρ's
+  const rho = `Spearman ρ ${deltaText(tr.rho)}${jt ? `, ${qText(tr.rhoQ)}` : ""}`;
+  const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, ${rho}, n = ${tr.n ?? "—"}`;
+  if (partialTrend(tr)) return `${label}: no trend along the whole order can be read. ${coverText(tr)} (${facts}).`;
   if (!isClear(q) || sign === 0) return `No clear trend in ${inProse(label)} along the order (${facts}).`;
   return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
+}
+
+/** The tests ran over fewer than three groups, or left groups of the order out: what they show is not a trend along the order. */
+const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups != null && tr.nGroups < 3);
+/** Which groups a partial trend's tests covered, and which they left out. */
+function coverText(tr: Trend): string {
+  const ran = tr.order ? tr.order.split(" < ") : [];
+  const missing = tr.missing ?? [];
+  const total = ran.length + missing.length;
+  const covered = `The tests covered ${ran.length} of the ${total} groups (${ran.join(", ")})`;
+  const why = tr.metric === "lambda_um" ? " (λ beyond the depths sampled, right-censored, or no accepted fit)" : "";
+  const out = missing.length ? `; ${missing.join(", ")} had no value${why}, so ${missing.length === 1 ? "it was" : "they were"} left out` : "";
+  return `${covered}${out}${ran.length < 3 ? ", and over two groups the test compares two groups, not a trend" : ""}`;
 }
 
 const trendTested = (tr: Trend) => tr.rhoP !== null || tr.jtP !== null;
 /** The q a trend is called by (the ordered-trend test's; Spearman's when it alone ran) and its direction. */
 const trendQ = (tr: Trend) => (tr.jtQ !== null ? tr.jtQ : tr.rhoQ);
 const trendSign = (tr: Trend) => Math.sign((tr.jtQ !== null ? tr.z : tr.rho) ?? 0);
-const isClearTrend = (tr: Trend) => isClear(trendQ(tr)) && trendSign(tr) !== 0;
+const isClearTrend = (tr: Trend) => isClear(trendQ(tr)) && trendSign(tr) !== 0 && !partialTrend(tr);
 const rhoText = (rho: number | null) => (rho === null ? "—" : rho.toFixed(3).replace(/^-/, "−"));
 
 /**
@@ -323,7 +383,8 @@ export function trendHeadline(found: readonly Trend[], labelOf: (metric: string)
   const tested = found.filter(trendTested).sort((a, b) => (trendQ(a) ?? 1) - (trendQ(b) ?? 1) || Math.abs(b.rho ?? 0) - Math.abs(a.rho ?? 0));
   const best = tested[0];
   if (!best || found.length < 2) return null;
-  const facts = `ρ ${rhoText(best.rho)}, ${qText(trendQ(best))}`;
+  // each statistic with its own q, never ρ beside the other test's
+  const facts = best.jtQ !== null ? `Jonckheere–Terpstra ${qText(best.jtQ)}; ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}` : `ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}`;
   if (!isClearTrend(best)) return `No clear trend in any of the ${tested.length} measures; the strongest is ${labelOf(best.metric)} (${facts}).`;
   const list = (trs: Trend[]) => trs.map((tr) => `${labelOf(tr.metric)} (${qText(trendQ(tr))})`).join(", ");
   const also = tested.slice(1).filter(isClearTrend);
@@ -373,11 +434,29 @@ export const methodName = (column: string, tool: AnalysisId | null = null) => me
 /** A ranking's number, as its table shows it: three significant figures, the real minus. */
 const rankNumber = (v: number | null) => (v === null ? "—" : sigText(v));
 
-/** agreement_ranking.csv: each method's mean absolute error, the whisker ± its residual SD; filled when unbiased. */
+/** What a ranked method's bias is, by the two readings the table gives: its one-sample t-test at the Bonferroni level
+    across the methods (`unbiased` false: significant), and its 95% interval, which is not corrected (it can exclude 0 when
+    the corrected test does not). */
+export type BiasFinding = "significant" | "ci" | "none";
+
+export function biasFinding(t: Table, r: Scalar[]): BiasFinding {
+  if (!isTrue(str(t, r, "unbiased"))) return "significant";
+  const [lo, hi] = [num(t, r, "bias_ci_low"), num(t, r, "bias_ci_high")];
+  return lo !== null && hi !== null && (lo > 0 || hi < 0) ? "ci" : "none";
+}
+
+/** A bias finding in words, as the ranking's table and notes say it. */
+export const BIAS_WORDS: Record<BiasFinding, string> = {
+  significant: "significant bias",
+  ci: "bias detected by the 95% CI only, not significant after Bonferroni",
+  none: "no bias detected",
+};
+
+/** agreement_ranking.csv: each method's mean absolute error, the whisker ± its residual SD; filled when no bias is detected by either reading. */
 export function rankingRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
   return t.rows.map((r) => {
     const [mae, sd, bias] = [num(t, r, "mae"), num(t, r, "residual_sd"), num(t, r, "mean_bias")];
-    const unbiased = isTrue(str(t, r, "unbiased"));
+    const finding = biasFinding(t, r);
     const p = qText(num(t, r, "bias_p"), "p");
     const [lo, hi] = [num(t, r, "bias_ci_low"), num(t, r, "bias_ci_high")];
     const ci = lo !== null && hi !== null ? `, 95% CI ${signed(lo)} to ${signed(hi)}` : "";
@@ -389,8 +468,8 @@ export function rankingRows(t: Table, tool: AnalysisId | null = null): DotRow[] 
       value: mae,
       low: mae !== null && sd !== null ? mae - sd : null,
       high: mae !== null && sd !== null ? mae + sd : null,
-      mark: unbiased ? "filled" : "hollow",
-      note: `MAE ${rankNumber(mae)}, bias ${signed(bias)}${ci}: ${unbiased ? "no significant bias" : "significant bias"} (${p}${against})`,
+      mark: finding === "none" ? "filled" : "hollow",
+      note: `MAE ${rankNumber(mae)}, bias ${signed(bias)}${ci}: ${BIAS_WORDS[finding]} (${p}${against})`,
     };
   });
 }
@@ -400,20 +479,27 @@ export function rankingVerdict(t: Table, tool: AnalysisId | null = null): string
   const r = t.rows[0];
   if (!r) return "";
   const reference = methodName(str(t, r, "reference"), tool);
-  const names = (want: boolean) => t.rows.filter((x) => isTrue(str(t, x, "unbiased")) === want).map((x) => methodName(str(t, x, "method"), tool));
-  const [good, bad] = [names(true), names(false)];
-  const split = `No significant bias (mean error not significantly different from 0, one-sample t, Bonferroni; not proof of no bias): ${good.join(", ") || "none"}. Significant bias: ${bad.join(", ") || "none"}.`;
+  const names = (want: BiasFinding) => t.rows.filter((x) => biasFinding(t, x) === want).map((x) => methodName(str(t, x, "method"), tool));
+  const [bad, ci, none] = [names("significant"), names("ci"), names("none")];
+  const split = [
+    `Significant bias (mean error tested against 0, one-sample t at a Bonferroni level across the ${t.rows.length} methods): ${bad.join(", ") || "none"}.`,
+    ci.length ? `Bias detected by the 95% CI, which excludes 0, but not significant after Bonferroni: ${ci.join(", ")}.` : "",
+    `No bias detected by either (not proof of none): ${none.join(", ") || "none"}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   // a reference built from the methods ranked (a consensus of counts) favours them: the ranking is partly circular
   const circular = /consensus/i.test(str(t, r, "reference")) ? ` The reference, ${inProse(reference)}, combines methods ranked here, so this ranking is partly circular.` : "";
   return `Closest to ${inProse(reference)}: ${methodName(str(t, r, "method"), tool)} (mean absolute error ${rankNumber(num(t, r, "mae"))}). ${split}${circular}`;
 }
 
 /** The ranking's columns a table shows (the reference is in its title, the Bonferroni level in its help), each method by its name. */
-const RANKING_SHOWN = ["method", "n", "mae", "mean_bias", "residual_sd", "bias_p", "unbiased", "ccc", "spearman"];
+// the bias's 95% CI is in each method's line on the chart, so the table fits the window
+const RANKING_SHOWN = ["method", "n", "mae", "mean_bias", "residual_sd", "bias_p", "bias_finding", "ccc", "spearman"];
 export function rankingTable(t: Table, tool: AnalysisId | null = null): Table {
-  const keep = RANKING_SHOWN.filter((c) => col(t, c) >= 0);
-  const mi = col(t, "method");
-  return { ...t, columns: keep, rows: t.rows.map((r) => keep.map((c) => (c === "method" && mi >= 0 ? methodName(str(t, r, "method"), tool) : r[col(t, c)]!))) };
+  const keep = RANKING_SHOWN.filter((c) => col(t, c) >= 0 || (c === "bias_finding" && col(t, "unbiased") >= 0));
+  const cell = (r: Scalar[], c: string): Scalar => (c === "method" ? methodName(str(t, r, "method"), tool) : c === "bias_finding" ? BIAS_WORDS[biasFinding(t, r)] : r[col(t, c)]!);
+  return { ...t, columns: keep, rows: t.rows.map((r) => keep.map((c) => cell(r, c))) };
 }
 
 /** agreement_ratio.csv's answer for every sample together: the ratio of the two methods, its interval and limits. */

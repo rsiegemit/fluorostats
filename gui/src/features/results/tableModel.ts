@@ -87,6 +87,20 @@ export function formatNumber(v: number): string {
   return sigText(v);
 }
 
+/** The columns that say how a table was made (its test, the correction) rather than what it found. */
+const METHOD_COLUMNS = ["test", "correction"];
+
+/**
+ * The method columns holding one value in every row: said once in a caption above the table,
+ * as Prism heads a results sheet with its parameters, not repeated down a wide column.
+ */
+export function liftedColumns(columns: readonly Column[], rows: readonly Scalar[][]): Column[] {
+  return columns.filter((c) => {
+    const first = rows[0]?.[c.index];
+    return METHOD_COLUMNS.includes(c.name) && typeof first === "string" && first !== "" && rows.every((r) => r[c.index] === first);
+  });
+}
+
 export type SortDir = "asc" | "desc";
 export interface Sort {
   column: number;

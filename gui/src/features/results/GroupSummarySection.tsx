@@ -5,7 +5,7 @@ import { Field, Select, Skeleton } from "@/components";
 import { columnMetric, labelWithUnit } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
-import { groupSummaries, smallSampleSpread, type GroupSummary } from "./chartModel";
+import { groupSummaries, meanNote, smallSampleSpread, type GroupSummary } from "./chartModel";
 import { samplesText, sigText, valueText } from "./board/words";
 import { columnSpec, fileNamed, type MetricSpec, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
@@ -16,7 +16,7 @@ const spreadHelp = (spread: GroupSummary["spread"], derived: boolean, median: bo
   `Mean ± ${spread}${median ? " and median" : ""} per condition${derived ? ", SD worked out as the run's SEM × √n" : ""}.`;
 
 /** A spread in its measure's style, without a unit for a share (it follows the mean's). */
-const spreadText = (v: number | null, m: MetricSpec) => (v === null ? "—" : m.format === "percent" ? sigText(v * 100) : sigText(v));
+const spreadText = (v: number | null, m: MetricSpec) => (v === null ? null : m.format === "percent" ? sigText(v * 100) : sigText(v));
 
 /** A condition's mean as a dot, ± its spread as a line, its median as a tick (when the table has one). */
 function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
@@ -28,17 +28,17 @@ function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
     low: p.mean !== null && p.spread !== null ? p.mean - p.spread : null,
     high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
     median: p.median,
-    note: `${valueText(p.mean, m)} ± ${spreadText(p.spread, m)} (${summary.spread}), ${p.n === null ? "samples unknown" : samplesText(p.n)}`,
+    note: meanNote(valueText(p.mean, m), spreadText(p.spread, m), summary.spread, p.n === null ? "samples unknown" : samplesText(p.n)),
   }));
 }
 
 /** Each condition's mean ± spread of one measure, from the run's own condition summary table, the measure picked from a menu. */
-export function GroupSummarySection({ run, tool, spec, order }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[] }) {
+export function GroupSummarySection({ run, tool, spec, order, control }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[]; control: string | null }) {
   const file = spec.groupSummary ? fileNamed(run.files, spec.groupSummary) : null;
   const table = useTable(file?.path ?? null);
   const [chosen, setChosen] = useState<string | null>(null);
   if (!file) return null;
-  const all = table.data ? groupSummaries(table.data, order).filter((g) => !columnMetric(g.metric, tool).info.bookkeeping) : [];
+  const all = table.data ? groupSummaries(table.data, order, control).filter((g) => !columnMetric(g.metric, tool).info.bookkeeping) : [];
   const summary = all.find((g) => g.metric === chosen) ?? all.find((g) => spec.metrics.some((m) => g.metric === m || g.metric.startsWith(`${m}_`))) ?? all[0];
   return (
     <section className={s.section} aria-labelledby="condition-means-title">
@@ -68,7 +68,7 @@ function SummaryChart({ summary: written, all, tool, onChoose }: { summary: Grou
   const axis = (m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label);
   const data = {
     columns: ["Condition", "n", "Mean", summary.spread, ...(median ? ["Median"] : [])],
-    rows: summary.points.map((p) => [p.group, p.n ?? "—", valueText(p.mean, m), spreadText(p.spread, m), ...(median ? [valueText(p.median, m)] : [])]),
+    rows: summary.points.map((p) => [p.group, p.n ?? "—", valueText(p.mean, m), spreadText(p.spread, m) ?? "—", ...(median ? [valueText(p.median, m)] : [])]),
   };
   return (
     <ChartFrame

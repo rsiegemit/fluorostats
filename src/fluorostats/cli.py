@@ -12,7 +12,7 @@ import click
 import matplotlib
 import pandas as pd
 
-from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_stats
+from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_stats, ground_truth
 from . import io as iq_io
 from . import parallel, plots, pubfig, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
@@ -79,14 +79,28 @@ QUANT_OUTPUTS = {
     "objects": "objects.csv",
 }
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
+_label_images_option = click.option(
+    "--label-images",
+    "label_images",
+    type=click.Choice(ground_truth.LABEL_MODES),
+    default="beside",
+    show_default=True,
+    help="Which files named like a label image or mask (labels, mask, gt, truth) are left "
+    "out of the samples: 'beside' those with the image they label beside them, 'all' every "
+    "one, 'none' none (all measured). Those left out are recorded under "
+    "label_images_left_out in run_config.json. With --conditions the groups decide: a label "
+    "image they name is measured",
+)
 
 
-def quant_inputs(kind: str, root: Path, leave_out: Iterable[str] = ()) -> list[Path]:
+def quant_inputs(
+    kind: str, root: Path, leave_out: Iterable[str] = (), label_mode: str = "beside"
+) -> list[Path]:
     """The samples quant3d or quant2d (``kind``) measures under ``root``
-    (`cli_paths.find_samples`, said nothing about), less the files ``leave_out`` names
-    (``--leave-out``): the GUI counts these too."""
+    (`cli_paths.find_samples` with ``label_mode``, said nothing about), less the files
+    ``leave_out`` names (``--leave-out``): the GUI counts these too."""
     gone = {Path(p).resolve() for p in leave_out}
-    found = cli_paths.find_samples(root, kind == "quant3d", echo=False)
+    found, _ = cli_paths.find_samples(root, kind == "quant3d", echo=False, label_mode=label_mode)
     return [f for f in found if f.resolve() not in gone]
 
 
@@ -251,6 +265,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @_condition_option
 @_conditions_option
 @_leave_out_option
+@_label_images_option
 @cli_options.segmentation_options
 @cli_options.downsample_xy_option
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
@@ -289,6 +304,7 @@ def quant3d(
     condition_from,
     conditions,
     leave_out,
+    label_images,
     channel,
     threshold,
     threshold_scale,
@@ -334,7 +350,10 @@ def quant3d(
     ch_override = _parse_channel(channel)
 
     # Find volume files
-    found = cli_paths.find_samples(input_path, volumes=True)
+    # --conditions names every file it measures: a label image it names is measured, one it
+    # does not is named as not measured (`cli_paths.condition_groups`)
+    label_images = "none" if conditions else label_images
+    found, labels_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = _grouped(files, conditions, condition_from)
     if not files:
@@ -405,6 +424,7 @@ def quant3d(
 @_condition_option
 @_conditions_option
 @_leave_out_option
+@_label_images_option
 @_channel_option
 @click.option(
     "--threshold",
@@ -463,6 +483,7 @@ def quant2d(
     condition_from,
     conditions,
     leave_out,
+    label_images,
     channel,
     threshold,
     threshold_scale,
@@ -499,7 +520,10 @@ def quant2d(
 
     ch_override = _parse_channel(channel)
 
-    found = cli_paths.find_samples(input_path, volumes=False)
+    # --conditions names every file it measures: a label image it names is measured, one it
+    # does not is named as not measured (`cli_paths.condition_groups`)
+    label_images = "none" if conditions else label_images
+    found, labels_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = _grouped(files, conditions, condition_from)
     if not files:
@@ -630,7 +654,12 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
             "output_dir": str(output_path.resolve()),
         }
         left_out = [str(f.resolve()) for f in config["blanks"]]
-        nested = {"files_read": read, **({"blanks_left_out": left_out} if left_out else {})}
+        labels = [str(f.resolve()) for f in config["labels_out"]]
+        nested = {
+            "files_read": read,
+            **({"blanks_left_out": left_out} if left_out else {}),
+            **({"label_images_left_out": labels} if labels else {}),
+        }
         if config.get("groups"):  # --conditions: the conditions as the run resolved them
             nested["resolved"] = {"groups": config["groups"]}
         report.write_run_config(output_path, config, nested, tool=tool)

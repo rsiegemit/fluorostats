@@ -174,10 +174,31 @@ describe("conditionsFromFolders", () => {
     const flat: Listing = {
       path: "/d/Series c75",
       parent: "/d",
-      entries: [...n.map((i) => e("/d/Series c75", `image-final_000${i}.tif`)), ...n.map((i) => ({ ...e("/d/Series c75", `image-labels_000${i}.tif`), labels: true }))],
+      entries: [
+        ...n.map((i) => e("/d/Series c75", `image-final_000${i}.tif`)),
+        ...n.map((i) => ({ ...e("/d/Series c75", `image-labels_000${i}.tif`), labels: true, label_of: `/d/Series c75/image-final_000${i}.tif` })),
+        { ...e("/d/Series c75", "image-labels_0009.tif"), labels: true, label_of: "/d/elsewhere/image-final_0009.tif" },
+      ],
     };
     const out = conditionsFromFolders(flat, []);
-    expect(out.draft.conditions.map((c) => [c.name, names(c.stacks)])).toEqual([["Series c75", ["image-final_0000.tif", "image-final_0001.tif", "image-final_0002.tif"]]]);
+    const finals = ["image-final_0000.tif", "image-final_0001.tif", "image-final_0002.tif"];
+    const labels = ["image-labels_0000.tif", "image-labels_0001.tif", "image-labels_0002.tif"];
+    // one condition: the label images join it after their images, marked, so Run asks about them
+    expect(out.draft.conditions.map((c) => [c.name, names(c.stacks)])).toEqual([["Series c75", [...finals, ...labels]]]);
+    expect(out.draft.conditions[0]!.stacks.map((st) => !!st.labels)).toEqual([false, false, false, true, true, true]);
+    expect(out.notes).toContain("3 stacks are named like a label image or mask (ground truth for scoring, not a sample); Run asks whether to leave them out.");
+    expect(out.notes).toContain("image-labels_0009: label image of a file that is not a stack here, so left out.");
+  });
+
+  it("keeps a lone mask as a marked sample, and never takes a numbered control for a blank once the masks are counted", () => {
+    const c: Listing = { path: "/d/Control", parent: "/d", entries: [{ ...e("/d/Control", "Control 1 mask.tif"), labels: true }, { ...e("/d/Control", "Control 2 mask.tif"), labels: true }, e("/d/Control", "Control 3.tif")] };
+    const t: Listing = { path: "/d/Treated", parent: "/d", entries: ["Treated 1.tif", "Treated 2.tif"].map((f) => e("/d/Treated", f)) };
+    const r: Listing = { path: "/d", parent: null, entries: ["Control", "Treated"].map((f) => e("/d", f, "folder")) };
+    const out = conditionsFromFolders(r, [c, t]);
+    const control = out.draft.conditions[0]!;
+    expect(control.blanks).toEqual([]);
+    expect(names(control.stacks)).toEqual(["Control 1 mask.tif", "Control 2 mask.tif", "Control 3.tif"]);
+    expect(control.stacks.map((st) => !!st.labels)).toEqual([true, true, false]);
   });
 
   it("sorts a folder series by its varying number (c00 … c75)", () => {

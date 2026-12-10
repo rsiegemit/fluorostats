@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { firstSliceWarnings, fitRows, fitVerdict, hasSurfaceDetail, stackCurves } from "./depthModel";
+import { firstSliceWarnings, fitRows, fitVerdict, fitVerdictHelp, hasSurfaceDetail, stackCurves } from "./depthModel";
 import { DASHES } from "./summaryModel";
 
 describe("a depth run measured from the first slice of stacks that start above the sample", () => {
@@ -66,12 +66,20 @@ describe("why a fit was not accepted", () => {
   const row = (lambda: number | null, r2: number | null, ok: boolean | null, lambdaOutOfRange = false) => ({ group: "g", stack: "s", aux: false, lambda, r2, ok, lambdaOutOfRange, surfaceOffset: null, censored: null });
   it("is read from the run's columns: a λ past the stack's depth, or an R² below the threshold", () => {
     expect(fitVerdict(row(82, 0.97, true), 0.85)).toBe("Yes");
-    expect(fitVerdict(row(null, 1, false, true), 0.85)).toBe("No: λ outside the depths sampled (longer than the stack, or shorter than a step)");
+    expect(fitVerdict(row(null, 1, false, true), 0.85)).toBe("No: λ outside the depths sampled");
+    expect(fitVerdictHelp(row(null, 1, false, true))).toBe("λ is longer than the stack, or shorter than a step.");
     // M1: a table that says which side gets a verdict that says which
-    expect(fitVerdict({ ...row(null, 0.98, false, true), lambdaBeyond: { side: "above", bound: 92 } }, 0.85)).toBe(
-      "No: λ is longer than the stack is deep (> 92 µm), right-censored: the signal falls too little to measure λ",
-    );
-    expect(fitVerdict({ ...row(null, 0.9, false, true), lambdaBeyond: { side: "below", bound: 2 } }, 0.85)).toBe("No: λ is shorter than one z-step (< 2 µm), not resolved");
+    // short enough for the table cell, never cut mid-word; the tooltip says it in full
+    const above = { ...row(null, 0.98, false, true), lambdaBeyond: { side: "above" as const, bound: 92 } };
+    expect(fitVerdict(above, 0.85)).toBe("No: λ > 92 µm (right-censored)");
+    expect(fitVerdictHelp(above)).toMatch(/^λ is longer than the stack is deep: the signal falls too little/);
+    expect(fitVerdict({ ...above, lambdaBeyond: { side: "above" as const, bound: null } }, 0.85)).toBe("No: λ > the stack (right-censored)");
+    const below = { ...row(null, 0.9, false, true), lambdaBeyond: { side: "below" as const, bound: 2 } };
+    expect(fitVerdict(below, 0.85)).toBe("No: λ < 2 µm (not resolved)");
+    expect(fitVerdict({ ...below, lambdaBeyond: { side: "below" as const, bound: null } }, 0.85)).toBe("No: λ < a z-step (not resolved)");
+    expect(fitVerdictHelp(below)).toBe("λ is shorter than one z-step, so the slices cannot resolve it.");
+    expect(fitVerdictHelp(row(null, 0.815, false))).toBeUndefined();
+    expect(fitVerdictHelp(row(82, 0.97, true))).toBeUndefined();
     expect(fitVerdict(row(null, 0.815, false), 0.85)).toBe("No: R² 0.815 below 0.85");
     expect(fitVerdict(row(null, 0.815, false), null)).toBe("No: R² too low");
     expect(fitVerdict(row(null, null, false), 0.85)).toBe("No: the fit did not converge");
@@ -114,7 +122,7 @@ describe("fitRows", () => {
     expect(rows.map((r) => r.lambda)).toEqual([null, null, null, 81.9]);
     expect(rows.map((r) => fitVerdict(r, 0.85))).toEqual([
       "No: R² 0.62 below 0.85",
-      "No: λ outside the depths sampled (longer than the stack, or shorter than a step)",
+      "No: λ outside the depths sampled",
       "No: the fit did not converge",
       "Yes",
     ]);

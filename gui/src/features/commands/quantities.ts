@@ -30,6 +30,9 @@ const UNITS: readonly [RegExp, QuantityKind, number][] = [
 /** Words before a number that make it a time ("Day 3", "week 2"). */
 const TIME_WORDS: Record<string, number> = { day: 24, days: 24, week: 168, weeks: 168, hour: 1, hours: 1 };
 
+/** Words before a bare number that make it an amount: time ("t=24"), dose, concentration, pH, temperature, passage. */
+const QUANTITY_WORDS = /^(?:t|time|dose|conc|concentration|ph|temp|temperature|passage|p|level|ratio|percent|pct)$/i;
+
 /** Words before a number that make it a label, not an amount: a clone, line, batch, replicate or sample. */
 const LABEL_WORDS = /^(?:clone|line|batch|lot|rep|replicate|well|plate|donor|mouse|animal|patient|sample|field|fov|pos|position|run|exp|experiment|ko|kd|sh|sg|guide|mutant|isolate|strain)$/i;
 
@@ -88,6 +91,8 @@ export function quantitiesIn(raw: string): Quantity[] {
     const unit = unitOf(rawUnit.trim());
     const timeWord = TIME_WORDS[word.toLowerCase()];
     const [kind, factor] = unit ?? (timeWord && gap ? ["time" as const, timeWord] : ["plain" as const, 1]);
+    // a bare number after a word is an index of a label ("Cond 3", "Gel B 2") unless the word names a quantity ("pH 7", "t=24")
+    if (kind === "plain" && word && gap && !QUANTITY_WORDS.test(word)) continue;
     out.push({ value: number * factor, kind });
   }
   return out;
