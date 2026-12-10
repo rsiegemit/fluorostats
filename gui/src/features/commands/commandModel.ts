@@ -8,7 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
-import { joinItems } from "@/lib/listItems";
+import { joinItems, splitItems } from "@/lib/listItems";
 import { axisTitle, columnMetric, inProse, metricInfo, validityFilters } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
@@ -205,7 +205,7 @@ export function emptyGroups(table: Table, values: SettingValues): string[] {
 /** A form's values with `groups` taken out of its order. */
 export function withoutGroups(values: SettingValues, groups: readonly string[]): SettingValues {
   if (typeof values.order !== "string" || !groups.length) return values;
-  return { ...values, order: values.order.split(",").map((g) => g.trim()).filter((g) => g && !groups.includes(g)).join(", ") };
+  return { ...values, order: joinItems(splitItems(values.order).filter((g) => !groups.includes(g))) };
 }
 
 const andList = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -349,7 +349,7 @@ function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Recor
   if (cmd.id === "agreement") return values.method_a && values.method_b ? `${name(values.method_a)} and ${name(values.method_b)}` : null;
   const metrics = Array.isArray(values.metrics) ? values.metrics : [];
   if (metrics.length !== 1) return null;
-  const order = typeof values.order === "string" ? values.order.split(",").map((g) => g.trim()).filter(Boolean) : [];
+  const order = typeof values.order === "string" ? splitItems(values.order) : [];
   return trendOnly(values) && order.length >= 2 ? `${name(metrics[0])} across ${order[0]} → ${order[order.length - 1]}` : name(metrics[0]);
 }
 

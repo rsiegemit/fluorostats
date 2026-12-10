@@ -4,7 +4,7 @@ holds the same cases)."""
 
 import pytest
 
-from fluorostats.items import join_items, list_item, split_items
+from fluorostats.items import join_items, list_item, split_items, split_pairs
 
 NAMES = [
     "4 h, early",
@@ -37,3 +37,14 @@ def test_typed_lists_read_as_before():
     assert split_items('"1,5 mM"=#112233, B=#445566') == ["1,5 mM=#112233", "B=#445566"]
     assert split_items('"open, never closed') == ["open, never closed"]
     assert split_items('a"b, c') == ['a"b', "c"]  # a quote inside a plain item is a quote
+
+
+def test_colour_pairs_keep_every_name_as_written():
+    """--colors as the interface writes it (`listItem(name)=#hex`): each name comes back
+    exactly, edge spaces included, so its colour reaches its group."""
+    given = ", ".join(f"{list_item(n)}=#112233" for n in NAMES)
+    assert split_pairs(given) == [(n, "#112233") for n in NAMES]
+    assert split_pairs("A = #112233, B=#445566") == [("A", "#112233"), ("B", "#445566")]
+    assert split_pairs('"  A" =#112233') == [("  A", "#112233")]
+    assert split_pairs('"a=b"') == [("a", "b")]  # no "=" after the quotes: as typed
+    assert split_pairs("Hybrid") == [("", "Hybrid")]

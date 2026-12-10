@@ -139,6 +139,8 @@ describe("command forms", () => {
     const labels = { density_per_mm3: "Structures per mm³", a: "Auto count", b: "Manual count" };
     const trend = { analyses: ["trend"], metrics: ["density_per_mm3"], order: "GelMA, ALMA 0.5%, ALMA 1.5%" };
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, trend, labels)).toBe("Trend: Structures per mm³ across GelMA → ALMA 1.5%");
+    const commaEnds = { ...trend, order: '"Gel, 10 % w／v", Day 3, "Gel, 20 %"' };
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, commaEnds, labels)).toBe("Trend: Structures per mm³ across Gel, 10 % w／v → Gel, 20 %");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv", null, { analyses: ["pairs"], metrics: ["density_per_mm3"] }, labels)).toBe("Compare groups: Structures per mm³");
     expect(jobLabel({ id: "agreement", title: "Agreement of two methods" }, "/d/t.csv", null, { method_a: "a", method_b: "b" }, labels)).toBe("Agreement of two methods: Auto count and Manual count");
     expect(jobLabel({ id: "agreement", title: "Agreement of two methods" }, "/d/t.csv", null, {}, labels)).toBe("Agreement of two methods: t.csv");
@@ -280,6 +282,12 @@ describe("groups a side run's filters leave empty", () => {
   it("are dropped from the order sent", () => {
     expect(withoutGroups(values, ["24 h", "72 h"])).toEqual({ ...values, order: "4 h, 12 h" });
     expect(withoutGroups({ metrics: ["x"] }, ["24 h"])).toEqual({ metrics: ["x"] });
+  });
+
+  it("keep a name holding a comma or edge spaces whole in the order sent", () => {
+    const odd = { order: '"Gel, 10 % w／v", "  leading spaces", Day 3' };
+    expect(withoutGroups(odd, ["Day 3"])).toEqual({ order: '"Gel, 10 % w／v", "  leading spaces"' });
+    expect(withoutGroups(odd, ["Gel, 10 % w／v"])).toEqual({ order: '"  leading spaces", Day 3' });
   });
 
   it("are said plainly, with the measure's reason, and a trend of fewer than three is not offered", () => {

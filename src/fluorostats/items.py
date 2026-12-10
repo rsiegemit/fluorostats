@@ -29,25 +29,49 @@ def _quoted(text: str, start: int) -> tuple[str, int]:
     return "".join(out), i
 
 
-def split_items(given: str | None) -> list[str]:
-    """A list option's items, in order, empty ones left out (module docstring)."""
+def _split(given: str | None) -> list[tuple[str, str]]:
+    """Each item as (its quoted part, as written, or "" when it opens unquoted; the rest,
+    stripped), in order, empty ones left out."""
     text = " ".join((given or "").splitlines())  # one line, as a shell may wrap it
     items, i = [], 0
     while i <= len(text):
         start = len(text) - len(text[i:].lstrip(" "))
         if text[start : start + 1] == _QUOTE:
-            item, after = _quoted(text, start)
+            head, after = _quoted(text, start)
             end = text.find(",", after)
             end = len(text) if end < 0 else end
-            item += text[after:end].rstrip()
+            rest = text[after:end].rstrip()
         else:
             end = text.find(",", i)
             end = len(text) if end < 0 else end
-            item = text[i:end].strip()
-        if item:
-            items.append(item)
+            head, rest = "", text[i:end].strip()
+        if head or rest:
+            items.append((head, rest))
         i = end + 1
     return items
+
+
+def split_items(given: str | None) -> list[str]:
+    """A list option's items, in order, empty ones left out (module docstring)."""
+    return [head + rest for head, rest in _split(given)]
+
+
+def split_pairs(given: str | None) -> list[tuple[str, str]]:
+    """A list option's ``NAME=VALUE`` items (``--colors``) as (name, value) pairs, in order.
+
+    The value follows the last ``=``. A quoted name is kept as written, edge spaces and
+    all (``"  A"=#112233``); an unquoted one is stripped (``A = #112233``). The value is
+    stripped; an item with no ``=`` has the value "".
+    """
+    pairs = []
+    for head, rest in _split(given):
+        if head and "=" in rest:  # a quoted name: kept as written
+            before, _, value = rest.rpartition("=")
+            pairs.append((head + before.rstrip(), value.strip()))
+        else:
+            name, _, value = (head + rest).rpartition("=")
+            pairs.append((name.strip(), value.strip()))
+    return pairs
 
 
 def list_item(name: str) -> str:
