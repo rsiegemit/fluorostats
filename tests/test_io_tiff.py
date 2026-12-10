@@ -264,3 +264,104 @@ def test_2d_read_does_not_warn_about_the_z_spacing(tmp_path, kwargs):
     assert not [w for w in rec if "z voxel size" in str(w.message) or "spacing" in str(w.message)]
     with pytest.warns(RuntimeWarning, match="z voxel size|spacing"):
         io.load_volume(p)  # the volume read still says it
+
+
+# ---------------------------------------------------------------------------
+# Damaged files: refused in plain words, never read as part of themselves
+# ---------------------------------------------------------------------------
+
+
+def _imagej_stack(path, z=6):
+    vol = np.arange(z * 16 * 16, dtype=np.uint16).reshape(z, 16, 16)
+    tifffile.imwrite(path, vol, imagej=True, metadata={"spacing": 2.0, "unit": "um", "axes": "ZYX"})
+    return path
+
+
+@pytest.mark.parametrize("keep", [1 / 3, 0.9])
+def test_a_truncated_tiff_is_refused_not_read_as_fewer_slices(tmp_path, keep):
+    # cut in the page chain (1/3) or inside the last plane's data (0.9)
+    good = _imagej_stack(tmp_path / "good.tif").read_bytes()
+    cut = tmp_path / "cut.tif"
+    cut.write_bytes(good[: int(len(good) * keep)])
+    for load in (io.load_volume, io.load_image):
+        with pytest.raises(ValueError, match="cut.tif: the file is truncated or damaged"):
+            load(cut)
+
+
+def test_a_plain_tiff_with_a_broken_page_chain_is_refused(tmp_path):
+    good = tmp_path / "plain.tif"
+    tifffile.imwrite(
+        good, np.zeros((4, 16, 16), np.uint16), photometric="minisblack", metadata=None
+    )
+    data = good.read_bytes()
+    cut = tmp_path / "cut.tif"
+    cut.write_bytes(data[: len(data) - 40])  # the last page's IFD is cut short
+    with pytest.raises(ValueError, match="truncated or damaged"):
+        io.load_volume(cut)
+
+
+def test_a_tiff_cut_inside_its_only_plane_is_refused(tmp_path):
+    good = tmp_path / "one.tif"
+    tifffile.imwrite(good, np.ones((64, 64), np.uint16), metadata=None)
+    cut = tmp_path / "cut.tif"
+    cut.write_bytes(good.read_bytes()[:-100])
+    with pytest.raises(
+        ValueError, match="cut.tif: the file is truncated or damaged .its data runs"
+    ):
+        io.load_image(cut)
+
+
+def test_a_compressed_tiff_cut_inside_its_last_plane_is_refused(tmp_path):
+    # compressed planes are not one contiguous block: each page's data is checked
+    good = tmp_path / "z.tif"
+    rng = np.random.default_rng(0)
+    data = rng.integers(0, 4000, (3, 64, 64), dtype=np.uint16)
+    tifffile.imwrite(good, data, compression="zlib", photometric="minisblack", metadata=None)
+    cut = tmp_path / "cut.tif"
+    cut.write_bytes(good.read_bytes()[:-100])
+    with pytest.raises(
+        ValueError, match="cut.tif: the file is truncated or damaged .its data runs"
+    ):
+        io.load_volume(cut)
+
+
+def test_an_imagej_header_counting_more_images_than_there_are_is_damage():
+    series = types.SimpleNamespace(shape=(2, 4, 4), axes="ZYX", size=32)
+    tif = types.SimpleNamespace(pages=[], series=[series], imagej_metadata={"images": 5})
+    assert io_tiff._damage(tif, []) == "its ImageJ header counts 5 images; 2 are there"
+
+
+def test_a_tiff_tifffile_cannot_parse_is_damaged(tmp_path, monkeypatch):
+    path = tmp_path / "x.tif"
+    path.write_bytes(b"II*\x00")
+
+    def broken(_):
+        raise tifffile.TiffFileError("corrupted IFD structure")
+
+    monkeypatch.setattr(io_tiff.tifffile, "TiffFile", broken)
+    with pytest.raises(
+        ValueError, match=r"x.tif: the file is truncated or damaged \(corrupted IFD"
+    ):
+        io.load_volume(path)
+
+
+def test_a_tiff_whose_first_page_cannot_be_found_is_damaged_not_foreign(tmp_path):
+    bad = tmp_path / "bad.tif"
+    bad.write_bytes(b"II*\x00" + (10**9).to_bytes(4, "little") + bytes(64))
+    with pytest.raises(ValueError, match="bad.tif: the file is truncated or damaged"):
+        io.load_volume(bad)
+
+
+def test_an_empty_file_and_a_text_file_are_named_in_plain_words(tmp_path):
+    empty, text = tmp_path / "empty.tif", tmp_path / "text.tif"
+    empty.write_bytes(b"")
+    text.write_text("this is text, not an image\n")
+    with pytest.raises(ValueError, match=r"empty.tif: the file is empty \(0 bytes\)"):
+        io.load_volume(empty)
+    with pytest.raises(ValueError, match="text.tif: not a TIFF file"):
+        io.load_image(text)
+
+
+def test_a_complete_tiff_still_reads_every_slice(tmp_path):
+    vol, _ = io.load_volume(_imagej_stack(tmp_path / "good.tif"))
+    assert vol.shape == (1, 6, 16, 16)
