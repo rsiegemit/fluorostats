@@ -1,5 +1,6 @@
+import type { Contrast, MetricSpec } from "./summaryModel";
 import type { Table } from "@/api/types";
-import { DELTA_ZONES, effectRows, foldRows, meanForests, neededRows, significant, statisticRows } from "./statsRows";
+import { DELTA_ZONES, effectRows, foldRows, meanForests, neededRows, significant, statisticRows, rowsVerdict, testsVerdict } from "./statsRows";
 import { deltaSize, deltaWords, parseContrasts } from "./summaryModel";
 
 describe("Cliff's δ sizes", () => {
@@ -115,5 +116,39 @@ describe("statistics tables as rows", () => {
       [5, "filled", "5 per group"],
       [12, "hollow", "more than 12 (power 5 % there)"],
     ]);
+  });
+});
+
+describe("the answer of a table's tests, first, in words", () => {
+  const c = (metric: string, a: string, b: string, q: number | null, delta: number | null, stratum?: string): Contrast =>
+    ({ metric, window: "", a, b, nA: 3, nB: 3, p: q, q, delta, test: "Mann-Whitney U, two-sided", correction: "", reason: q === null ? "n<2" : "", stratum }) as Contrast;
+  const spec = (column: string, label: string) => ({ column, label, format: "number" }) as MetricSpec;
+  const metrics = [spec("area", "Area"), spec("count", "Count")];
+
+  it("names each clear difference, the condition that is higher, its δ and q; and how many are not clear", () => {
+    const tests = [c("area", "1", "3", 0.043, -1), c("area", "1", "5", 0.043, -1), c("area", "3", "5", 0.3, -0.33), c("count", "1", "3", 0.6, 0.1)];
+    expect(testsVerdict(tests, metrics)).toBe("Clear: Area, 3 higher than 1 (Cliff's δ −1.00, q = 0.043); Area, 5 higher than 1 (Cliff's δ −1.00, q = 0.043). Not clear: 2 other comparisons (q ≥ 0.05).");
+  });
+
+  it("says plainly when nothing is clear, with the closest test, and names a stratum", () => {
+    expect(testsVerdict([c("area", "A", "B", 0.2, 0.5, "day 14")], metrics)).toBe("No clear difference (every q ≥ 0.05; the closest: Area · day 14, A higher than B, q = 0.2).");
+    expect(testsVerdict([c("area", "A", "B", null, null)], metrics)).toBe("No comparison could be tested.");
+  });
+});
+
+describe("the answer of a two-factor, pooled or bootstrap table, first", () => {
+  it("names the clear rows, or says none is clear", () => {
+    const rows = [
+      { key: "a", label: "Volume fraction", sub: "by day", value: 44, mark: "filled" as const, note: "" },
+      { key: "b", label: "Volume fraction", sub: "material and day together (interaction)", value: 1, mark: "hollow" as const, note: "" },
+    ];
+    expect(rowsVerdict(rows, "q")).toBe("Clear (q < 0.05): Volume fraction by day. Not clear: 1 other.");
+    expect(rowsVerdict(rows.slice(1), "q")).toBe("None is clear (q ≥ 0.05 for every row).");
+    const folds = [
+      { key: "f", label: "Area", sub: "3 ÷ 1", value: 2.25, low: 1.77, high: 3.08, note: "" },
+      { key: "g", label: "Area", sub: "5 ÷ 1", value: 1.1, low: 0.9, high: 1.3, note: "" },
+    ];
+    expect(rowsVerdict(folds, "interval", 1)).toBe("Clear (95% interval leaves out 1): Area 3 ÷ 1. Not clear: 1 other.");
+    expect(rowsVerdict([], "q")).toBe("");
   });
 });
