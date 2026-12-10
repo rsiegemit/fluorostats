@@ -144,16 +144,16 @@ def _check_olympus_planes(
     """Raise when the plane files do not make the image the mainfile describes,
     rather than return a stack with planes missing or out of place."""
     wrong = [
-        f"{a}: {found.get(a, 0)} planes, mainfile {n}"
+        f"{found.get(a, 0)} of its {n} {a} planes"
         for a, n in expected.items()
         if found.get(a, 1 if n == 1 else 0) != n
     ]
     if n_files != int(np.prod(list(found.values()))):
-        wrong.append(f"{n_files} plane files for {found}")
+        wrong.append(f"{n_files} image files for {found}")
     if wrong:
         raise ValueError(
-            f"{path.name}: the plane files do not match the image the file describes "
-            f"({'; '.join(wrong)}), so it is not read."
+            f"{path.name}: the image files saved with it hold {'; '.join(wrong)}, so it is "
+            "incomplete (copied without all of them?) and is not read."
         )
 
 
