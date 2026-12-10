@@ -38,6 +38,42 @@ describe("SettingsForm windows setting", () => {
   });
 });
 
+describe("SettingsForm list of choices", () => {
+  const METRICS = { name: "metrics", label: "Measures", help: "", kind: "metrics", default: [], advanced: false } as unknown as Param;
+  const columns = ["live_coverage", "dead_coverage", "viability_area", "live_cells", "dead_cells", "snr", "crowding"];
+  function Choices({ seen }: { seen: unknown[] }) {
+    const [values, setValues] = useState<Record<string, unknown>>({ metrics: ["snr"] });
+    const labels = Object.fromEntries(columns.map((c) => [c, c.replace(/_/g, " ")]));
+    return (
+      <SettingsForm
+        params={[METRICS]}
+        values={values}
+        context={{ table: { columns, numeric: columns, groups: [], columnLabels: labels } }}
+        onChange={(n, v) => {
+          seen.push(v);
+          setValues({ ...values, [n]: v });
+        }}
+      />
+    );
+  }
+  it("is a row and a switch per choice, with a filter on a long list and the count chosen beside its name", () => {
+    const seen: unknown[] = [];
+    render(<Choices seen={seen} />);
+    const group = screen.getByRole("group", { name: "Measures" });
+    expect(group).toHaveTextContent("1 chosen");
+    expect(screen.getAllByRole("switch")).toHaveLength(7);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: "live cells" }));
+    expect(seen.at(-1)).toEqual(["snr", "live_cells"]);
+    expect(group).toHaveTextContent("2 chosen");
+    // the filter matches the name, in any case, word by word
+    fireEvent.change(screen.getByRole("searchbox", { name: "Filter measures" }), { target: { value: "COVERAGE dead" } });
+    expect(screen.getAllByRole("switch").map((el) => el.getAttribute("aria-label"))).toEqual(["dead coverage"]);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Filter measures" }), { target: { value: "zzz" } });
+    expect(screen.getByText("No measures match “zzz”.")).toBeInTheDocument();
+  });
+});
+
 describe("SettingsForm reset", () => {
   it("offers Reset to defaults only while a setting differs from its default", () => {
     const onReset = vi.fn();

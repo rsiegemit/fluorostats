@@ -1,10 +1,8 @@
-import { Link } from "react-router-dom";
-import { useJobs, useTable } from "@/api/hooks";
-import type { Job } from "@/api/types";
-import { dirname } from "@/lib/format";
-import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
-import { Button, Skeleton } from "@/components";
-import { orderedSeries } from "@/features/commands/commandModel";
+import type { CSSProperties } from "react";
+import { useTable } from "@/api/hooks";
+import { Skeleton } from "@/components";
+import { BoardBar } from "./BoardBar";
+import { useWidth } from "./hooks";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
 import { FitSection, ProfilesSection } from "./DepthSections";
@@ -17,31 +15,38 @@ import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import { fileNamed, type Contrast, type MetricSpec } from "./summaryModel";
 import { FigureSheet } from "./board/FigureSheet";
 import { ResultPanel, TrendSetup } from "./board/ResultPanel";
-import { runCaveat } from "./board/findings";
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
+
+/** The board's width (px) from which it takes three columns: each panel then still holds a chart of a few conditions at their pitch. */
+const THREE_COLUMNS_W = 1320;
+
+/** The columns the last of `n` panels spans: what its row leaves, so no cell beside it is empty. */
+const lastSpan = (n: number, cols: number) => (n % cols === 0 ? 1 : cols - (n % cols) + 1);
 
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
 export function SummaryTab({ board }: { board: Board }) {
   const { run, tool, spec, table, order, control } = board;
+  const [boardRef, boardW] = useWidth<HTMLDivElement>();
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
-  const caveat = runCaveat(board.tests);
+  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0);
+  const cols = boardW >= THREE_COLUMNS_W ? 3 : 2;
+  const n = board.shown.length;
   return (
     <div className={s.page}>
-      {caveat && board.shown.length > 0 && <p className={s.caveat}>{caveat}</p>}
-      <SeriesPrompt board={board} />
-      {board.shown.length === 0 ? (
+      <BoardBar board={board} />
+      {board.trend === EVERY_MEASURE && metrics.length > 0 && <TrendSetup board={board} metrics={metrics} />}
+      {n === 0 ? (
         <p className={s.empty}>No measure is on the board; add one from the list on the left.</p>
       ) : (
-        <div className={s.board}>
+        <div ref={boardRef} className={s.board} style={{ "--board-cols": cols } as CSSProperties}>
           {board.shown.map((m, i) => (
-            // an odd last panel takes the whole row: no empty cell beside it
-            <ResultPanel key={m.column} board={board} metric={m} index={i} alone={i === board.shown.length - 1 && i % 2 === 0} />
+            <ResultPanel key={m.column} board={board} metric={m} index={i} span={i === n - 1 ? lastSpan(n, cols) : 1} />
           ))}
         </div>
       )}
       {spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} control={control} />}
-      <GroupSummarySection run={run} tool={tool} spec={spec} order={order} />
+      <GroupSummarySection run={run} tool={tool} spec={spec} order={order} control={control} />
       <FitSection table={table} order={order} config={run.config} />
       <SizesSection run={run} tool={tool} spec={spec} order={order} control={control} />
       <PartitionSection run={run} spec={spec} order={order} control={control} />
@@ -59,35 +64,6 @@ export function SummaryTab({ board }: { board: Board }) {
       {figure && <FigureSheet board={board} metric={figure} onClose={() => board.setFigure(null)} />}
     </div>
   );
-}
-
-/**
- * Conditions that form a dose or time series (4 h, 12 h, 24 h, 72 h): the pairwise tests miss
- * what such a run asks, so its trend is offered at the top, on every measure on the board the run
- * tested, each with its own q; the result heads them with the strongest.
- */
-function SeriesPrompt({ board }: { board: Board }) {
-  const series = orderedSeries(board.groupsOf(board.spec.labelColumn).map((g) => g.name), board.control);
-  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0);
-  const last = useLastTrend(board.run.path);
-  if (board.trend === EVERY_MEASURE && metrics.length) return <TrendSetup board={board} metrics={metrics} />;
-  if (!series || !metrics.length || board.trend) return null;
-  return (
-    <p className={`${s.caveat} ${s.series}`}>
-      These conditions may form an ordered series ({series.join(" → ")}; check the order when you set up the trend): a trend test asks whether a measure rises or falls along it, which pairwise tests do not.
-      {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
-      <Button size="sm" onClick={() => board.setTrend(EVERY_MEASURE)}>
-        {metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
-      </Button>
-    </p>
-  );
-}
-
-/** The newest finished trend test run on one of this run's tables (a side run written beside it), or null. */
-function useLastTrend(path: string): Job | null {
-  const jobs = useJobs().data ?? [];
-  const trends = jobs.filter((j) => j.kind === "stats" && j.status === "succeeded" && j.label.startsWith("Trend") && !!j.source && dirname(j.source) === path);
-  return trends.reduce<Job | null>((a, j) => (!a || runStart(j) > runStart(a) ? j : a), null);
 }
 
 /** Why there are no test rows (every pair of conditions is tested when it can be). */
