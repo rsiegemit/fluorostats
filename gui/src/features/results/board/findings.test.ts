@@ -249,7 +249,9 @@ describe("number words", () => {
     expect(valueText(-2.5, { format: "number", unit: "µm" })).toBe("−2.50\u202fµm");
     expect(valueText(1.68, { format: "fold" })).toBe("1.68\u202f×");
     expect(statText(0.0935065)).toBe("0.094");
-    expect(qText(0.0002)).toBe("q < 0.001");
+    expect(qText(0.0002)).toBe("q = 2×10⁻⁴");
+    expect(statText(7.59e-11)).toBe("7.6×10⁻¹¹");
+    expect(statText(0)).toBe("< 10⁻¹⁵");
     expect(deltaText(-0.333)).toBe("−0.33");
     expect(deltaText(1)).toBe("+1.00");
     expect(testsOf([{ ...test("a", "b", 0.1, 0), metric: "auc", window: "0_100um" }], "auc_0_100um")).toHaveLength(1);
