@@ -385,3 +385,29 @@ def test_the_estimate_says_whether_a_preview_fits_and_how_to_make_it_fit(env, mo
     monkeypatch.setattr(parallel, "physical_memory_bytes", lambda: None)
     unknown = c.post("/api/preview/estimate", json=body).json()
     assert unknown["fits"] and unknown["limit_bytes"] is None and unknown["region"] is None
+
+
+def test_quant3d_preview_counts_objects_as_the_run_does(env):
+    """Count objects (and its split and border options, tiling and densities) change the
+    preview: its object count is the run's (`cli_measure.measure_volume`)."""
+    from fluorostats import cli_measure
+
+    c, b1 = env["client"], env["paths"]["b1"]
+    plain = c.post("/api/preview/quant3d", json={"path": b1, "channel": 0}).json()["summary"]
+    assert "n_objects" not in plain
+    body = {"path": b1, "channel": 0, "count_objects": True, "tile_grid": "3,3"}
+    out = c.post("/api/preview/quant3d", json=body).json()["summary"]
+    seg = ("threshold", "threshold_scale", "min_size", "sigma", "bg_radius", "opening")
+    run = cli_measure.measure_volume(
+        b1, ch_override=0, no_skeleton=True, prune=True, min_branch_length=0.0,
+        overlay_dir=None, input_root=None, count_objects=True, tile_grid=(3, 3),
+        **{k: getattr(Quant3DIn(path=b1), k) for k in seg},
+    )  # fmt: skip
+    assert out["n_objects"] == run["n_objects"] > 0
+    assert out["object_density_per_mm3"] == pytest.approx(run["object_density_per_mm3"])
+    assert out["coverage_tile_cv"] == pytest.approx(run["coverage_tile_cv"])
+    assert "eq_diameters_um" not in out  # the per-object list is the run's alone
+    border = {**body, "count_objects": False, "exclude_border_objects": True}
+    bordered = c.post("/api/preview/quant3d", json=border).json()["summary"]
+    assert bordered["n_objects"] <= out["n_objects"]
+    assert c.post("/api/preview/quant3d", json={**body, "tile_grid": "0,3"}).status_code == 422

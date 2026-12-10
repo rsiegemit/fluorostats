@@ -37,6 +37,7 @@ from ..depth import parse_window, window_label, window_title
 from ..io import READ_ERRORS
 from ..manifest import depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
+from ..report import OBJECT_DIAMETERS
 from .catalog import GUI_AUC_WINDOWS, click_defaults
 from .security import confine
 from .stacks import Axis, png, request_stack, take_plane, user_notes
@@ -220,6 +221,26 @@ class Quant3DIn(BaseModel):
     min_branch_length: float = Field(_Q3["min_branch_length"], ge=0)
     downsample_xy: int = Field(_Q3["downsample_xy"], ge=1, le=budget.MAX_DOWNSAMPLE)
     region: Region | None = None  # a central region of the stack only (`budget.central_region`)
+    count_objects: bool = _Q3["count_objects"]
+    split_min_distance_um: float = Field(_Q3["split_min_distance_um"], ge=0)
+    exclude_border_objects: bool = _Q3["exclude_border_objects"]
+    tile_grid: str = _Q3["tile_grid"]
+    tile_reducer: Literal["mean", "median"] = _Q3["tile_reducer"]
+    densities: bool = _Q3["densities"]
+
+
+def _counted(mask: np.ndarray, meta: dict, body: Quant3DIn) -> dict[str, Any]:
+    """quant3d's object count of the previewed mask (`cli_measure.object_metrics`), as
+    the run counts it (a split distance counts objects too); {} when it is not asked for.
+    The per-object list (objects.csv) is the run's alone."""
+    if not (body.count_objects or body.split_min_distance_um > 0 or body.exclude_border_objects):
+        return {}
+    found = cli_measure.object_labels(
+        mask, meta, body.split_min_distance_um, body.min_size, body.exclude_border_objects
+    )
+    counted = cli_measure.object_metrics(mask, meta, *found)
+    counted.pop(OBJECT_DIAMETERS)
+    return counted
 
 
 def _region(data: np.ndarray, region: Region | None, factor: int):
@@ -257,6 +278,9 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         no_skeleton=not body.measure_skeleton,
         prune=body.prune,
         min_branch_length=body.min_branch_length,
+        tile_grid=_run(cli_options.parse_tile_grid, body.tile_grid),
+        tile_reducer=body.tile_reducer,
+        densities=body.densities,
         sigma=body.sigma,
         bg_radius=body.bg_radius,
         threshold=body.threshold,
@@ -265,6 +289,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         opening=body.opening,
         notes=notes,
     )
+    metrics = {**metrics, **_run(_counted, mask, meta, body)}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     grid = None if region is None else _grid(st.data, f)
     key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), f, origin, grid))
