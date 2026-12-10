@@ -61,6 +61,21 @@ async function expectClear(page: Page, n: number) {
   }
 }
 
+test("the comparisons of twelve conditions are a dense table: one line a row, no column squeezed into a sliver", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, `/results?job=${jobs[12]}`);
+  await page.getByRole("tab", { name: /^Tables/ }).click();
+  const table = page.getByRole("region", { name: "Run" }).getByRole("table").first();
+  await expect(table.locator("tbody tr").first()).toBeVisible({ timeout: 30_000 });
+  const sizes = await table.evaluate((t) => ({
+    rows: Array.from(t.querySelectorAll("tbody tr")).slice(0, 40).map((r) => r.getBoundingClientRect().height),
+    cells: Array.from(t.querySelectorAll("tbody tr:first-child td")).map((c) => ({ width: c.getBoundingClientRect().width, text: c.textContent ?? "" })),
+    line: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--control")),
+  }));
+  for (const h of sizes.rows) expect(h, "a row one line high").toBeLessThanOrEqual(sizes.line + 2);
+  for (const c of sizes.cells) if (c.text.length > 3) expect(c.width, `"${c.text}" has room for a word`).toBeGreaterThanOrEqual(40);
+});
+
 for (const n of [7, 12]) {
   for (const width of [1440, 1280]) {
     test(`${n} conditions: no mean value sits on a dot, a bar or another value at ${width} px`, async ({ page }) => {
