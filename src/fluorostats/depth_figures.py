@@ -242,7 +242,7 @@ def _legend_outside(fig: plt.Figure, ax: plt.Axes) -> None:
     leg = ax.legend(
         loc="upper left", bbox_to_anchor=(1.02, 1.0), borderaxespad=0, frameon=False, ncol=ncol
     )
-    width = leg.get_window_extent(fig.canvas.get_renderer()).width / fig.dpi
+    width = leg.get_window_extent().width / fig.dpi
     fig.set_figwidth(fig.get_figwidth() + width + 0.1)
 
 
