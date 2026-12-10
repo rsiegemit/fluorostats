@@ -24,7 +24,8 @@ from pydantic import BaseModel
 from ..colors import OKABE
 from ..manifest import resolve_paths
 from .catalog import Analysis, catalog
-from .commands import COMMAND_KINDS, SECOND_INPUTS, Command, commands, variant_problem
+from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
+from .commands import variant_problem
 from .jobs import FINAL, MANIFEST_KINDS, Job, Kind, option_args
 from .preview import preview_fields
 from .security import confine
@@ -173,6 +174,8 @@ def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
         if problem:
             raise ValueError(problem)
         option_args(body.kind, params)
+        if body.kind == "validate" and not params.get("batch"):
+            _refuse_intensity([source, Path(params["truth"])])
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     return {"input": str(source), "variant": body.variant, "params": params}
@@ -189,7 +192,35 @@ def _second_inputs(request: Request, body: JobIn) -> dict[str, str]:
         if not path.exists():
             raise HTTPException(404, f"{path} does not exist")
         out[name] = str(path)
+    for name in PATH_SETTINGS.get(body.kind, ()):
+        value = body.params.get(name)
+        if isinstance(value, str) and value:
+            path = confine(value, request.app.state.settings.readable)
+            if not path.exists():
+                raise HTTPException(404, f"{path} does not exist")
+            out[name] = str(path)
     return out
+
+
+def _refuse_intensity(paths: list[Path]) -> None:
+    """ValueError naming the first of ``paths`` that is an intensity image, not labels
+    (`validate.looks_like_intensity`): scoring one would count every bright patch as an
+    object. A file the command cannot read is left to it to refuse."""
+    from .. import validate
+    from ..cli_methods import load_labels
+
+    for path in paths:
+        try:
+            labels = load_labels(path)
+        except ValueError:
+            continue
+        if validate.looks_like_intensity(labels):
+            raise ValueError(
+                f"{path.name} is an intensity image, not labels: choose a label image "
+                "(0 = background, each object its own number) or a mask. To score "
+                "FluoroStats's own objects, run the analysis with “Save the objects as "
+                "label images” and score the run."
+            )
 
 
 @router.post("/jobs", response_model=Job, status_code=201)

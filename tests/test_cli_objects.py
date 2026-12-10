@@ -116,3 +116,52 @@ def test_object_metrics_of_an_empty_mask():
     out = cli_measure.object_metrics(mask, meta, *cli_measure.object_labels(mask, meta, 0, 0))
     assert out["n_objects"] == 0 and np.isnan(out["median_eq_diameter_um"])
     assert out["object_density_per_mm2"] == 0.0 and out[report.OBJECT_DIAMETERS].size == 0
+
+
+@pytest.mark.parametrize(
+    "kind,shape,centres,r,split",
+    [
+        ("quant3d", (20, 40, 56), [(10, 20, 12), (10, 20, 25), (10, 20, 44)], 7, 6.0),
+        ("quant2d", (48, 64), [(24, 14), (24, 29), (24, 50)], 8, 4.0),
+    ],
+)
+def test_save_labels_writes_the_counted_objects_and_changes_no_result(
+    tmp_path, kind, shape, centres, r, split
+):
+    (tmp_path / "in" / "A").mkdir(parents=True)
+    img = _balls(shape, centres, r)
+    tifffile.imwrite(tmp_path / "in" / "A" / "s.tif", img)
+    base = [kind, "--input", str(tmp_path / "in"), *_gui_args(kind)]
+    plain, saved = tmp_path / "plain", tmp_path / "saved"
+    split_args = ["--split-min-distance-um", str(split)]
+    assert CliRunner().invoke(cli, [*base, *split_args, "--output", str(plain)]).exit_code == 0
+    res = CliRunner().invoke(cli, [*base, *split_args, "--save-labels", "--output", str(saved)])
+    assert res.exit_code == 0, res.output
+    a = pd.read_csv(plain / "per_file.csv")
+    assert a.equals(pd.read_csv(saved / "per_file.csv"))  # results do not change
+    written = tifffile.imread(saved / "labels" / "A" / "s.tif")
+    labels, n = _benchmark_labels(img, split)
+    assert written.shape == img.shape and np.array_equal(written, labels) and n == 3
+    # without counting: the mask's connected objects; a rerun without it removes them
+    out = tmp_path / "cc"
+    assert CliRunner().invoke(cli, [*base, "--save-labels", "--output", str(out)]).exit_code == 0
+    assert np.array_equal(
+        tifffile.imread(out / "labels" / "A" / "s.tif"), _benchmark_labels(img, None)[0]
+    )
+    assert CliRunner().invoke(cli, [*base, "--output", str(out)]).exit_code == 0
+    assert not (out / "labels" / "A" / "s.tif").exists()
+
+
+def test_save_labels_keeps_the_full_image_size_after_auto_crop(tmp_path):
+    (tmp_path / "in" / "A").mkdir(parents=True)
+    img = np.full((80, 90), 128, np.uint8)  # a flat grey border, which auto-crop removes
+    img[12:-12, 12:-12] = np.random.default_rng(0).integers(0, 40, (56, 66))
+    img[35:45, 40:50] = 220
+    tifffile.imwrite(tmp_path / "in" / "A" / "s.tif", img)
+    out = tmp_path / "o"
+    args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(out), "--save-labels"]
+    res = CliRunner().invoke(cli, args)
+    assert res.exit_code == 0, res.output
+    assert pd.read_csv(out / "per_file.csv").loc[0, "auto_crop_box"] != "[0:80, 0:90]"
+    labels = tifffile.imread(out / "labels" / "A" / "s.tif")
+    assert labels.shape == img.shape and labels[40, 45] > 0 and labels[:, :10].max() == 0

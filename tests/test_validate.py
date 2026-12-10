@@ -74,3 +74,14 @@ def test_validate_empty_gt_and_double_claim():
 def test_dice_scores_foreground_overlap(pred, gt, expected):
     assert validate.dice(np.array(pred), np.array(gt)) == pytest.approx(expected)
     assert isinstance(validate.dice(np.array(pred), np.array(gt)), float)
+
+
+def test_an_intensity_image_is_told_apart_from_labels_and_masks():
+    labels = np.zeros((20, 20), np.uint16)
+    labels[2:8, 2:8], labels[2:8, 8:14] = 1, 2  # two touching objects: one changing pair per row
+    assert validate.changing_neighbours(labels) == pytest.approx(6 / (6 * 11))
+    assert not validate.looks_like_intensity(labels)
+    assert not validate.looks_like_intensity(labels > 0)
+    assert validate.changing_neighbours(np.zeros((4, 4))) == 0.0
+    noisy = np.random.default_rng(0).integers(1, 4000, (20, 20))
+    assert validate.looks_like_intensity(noisy)

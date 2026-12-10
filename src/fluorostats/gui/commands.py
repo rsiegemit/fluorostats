@@ -37,6 +37,8 @@ COMMAND_KINDS: tuple[str, ...] = (
 # The settings that are a command's second input file, by command: a path the job
 # passes after the first input, confined to the library's roots like the first.
 SECOND_INPUTS: dict[str, tuple[str, ...]] = {"validate": ("truth",), "join": ("other",)}
+# The settings that are a path besides the second inputs (``--against``), confined the same way.
+PATH_SETTINGS: dict[str, tuple[str, ...]] = {"validate": ("against",)}
 
 
 class Variant(BaseModel):
@@ -112,6 +114,9 @@ METHOD_OUTPUT_TITLES = {
     "agreement_points.csv": "Each sample's two values",
     "validation.csv": "Segmentation scores",
     "validation_ap.csv": "Average precision by overlap",
+    "validation_summary.csv": "Mean scores, with 95% intervals",
+    "validation_against.csv": "The other segmentation's scores",
+    "validation_paired.csv": "Difference from the other segmentation",
 }
 
 
@@ -153,12 +158,14 @@ STATS_TEXT = {
         "Columns to compare within (e.g. a culture day); the tests are pooled across them.",
         kind="columns",
         needs="analyses=stratified",
+        required=True,
     ),
     "factor": Text(
         "Second factor",
         "The column of the second factor (e.g. time point).",
         kind="column",
         needs="analyses=srh",
+        required=True,
     ),
     "order": Text(
         "Groups, in order",
@@ -166,6 +173,7 @@ STATS_TEXT = {
         "Check it: move a group with its arrows, untick it to leave it out of the trend.",
         kind="order",
         needs="analyses=trend",
+        required=True,
     ),
     "n_boot": Text(
         "Resamples",
@@ -186,6 +194,7 @@ POWER_TEXT = {
         "Each other group is compared with this one; with two groups, empty uses the first.",
         kind="group",
         labels={"": "First group"},
+        needed_above_groups=2,
     ),
     "ns": Text(
         "Samples per group to try",
@@ -247,8 +256,18 @@ JOIN_TEXT = {
 VALIDATE_TEXT = {
     "truth": Text(
         "Ground truth",
-        "A label image or stack of the true objects, the same size as the segmentation.",
+        "A label image or stack of the true objects, the same size as the segmentation; "
+        "for a whole run, the folder of them, each named as its stack.",
         kind="file",
+        folder_when="batch=true",
+    ),
+    "batch": Text("Score a whole folder", "Set by where scoring starts.", fixed=True),
+    "against": Text(
+        "Compare with another segmentation",
+        "Optional: a folder (or run) segmenting the same images another way, e.g. another "
+        "tool's labels; adds each score's paired difference with its 95% interval.",
+        kind="folder",
+        needs="batch=true",
     ),
     "iou": Text(
         "Match at overlap",
@@ -480,7 +499,7 @@ def commands() -> list[Command]:
             "F1, precision, recall and average precision.",
             input="labels",
             params=_params("validate", VALIDATE_TEXT),
-            outputs=_method_outputs(cli_methods.VALIDATE_TABLES),
+            outputs=_method_outputs((*cli_methods.VALIDATE_TABLES, *cli_methods.BATCH_TABLES)),
         ),
         Command(
             id="project",

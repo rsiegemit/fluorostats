@@ -102,7 +102,8 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
     Only names this tool writes are touched (``per_file.csv``, ``per_condition.csv``,
     ``failures.csv``, ``objects.csv``,
     any reported metric's ``_bar``/``_box`` PNG, the summary panel, ``pvalues.csv``,
-    ``*_overlay.png`` under ``overlays/``, ``run_config.json``), so an earlier run's
+    ``*_overlay.png`` under ``overlays/``, the ``.tif`` label images under
+    ``labels/``, ``run_config.json``), so an earlier run's
     results never sit next to this run's and nothing else in the folder is removed.
     """
     plot_dir = output_path / "plots"
@@ -121,6 +122,7 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
         output_path / "run_config.json",
     ]
     owned += (output_path / "overlays").rglob("*_overlay.png")
+    owned += (output_path / "labels").rglob("*.tif")
     removed = claim_folder(output_path, tool, owned, overwrite)
     if mark:
         report.mark_output_dir(output_path, tool)

@@ -12,8 +12,11 @@ output folder, reports) are in `cli`.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import click
 import numpy as np
+import tifffile
 
 from . import cli_field, cli_objects, cli_paths, parallel
 from . import io as iq_io
@@ -112,12 +115,14 @@ def measure_volume(
     tile_grid=(5, 5),
     tile_reducer="mean",
     densities=False,
+    labels_dir=None,
     **seg,
 ) -> dict:
     """quant3d's per-file metrics (volume fraction, connectivity, skeleton, coverage;
     with ``count_objects``, `counted_objects`'s too; ``analyses``: the opt-in
     `cli_objects` and `cli_field` options; ``tile_grid``, ``tile_reducer`` and
-    ``densities`` as in `measure_loaded_volume`)."""
+    ``densities`` as in `measure_loaded_volume`). With ``labels_dir``, its objects
+    are saved there too (`save_labels`)."""
     analyses = analyses or {}
     arr, meta = iq_io.load_volume(fpath)
     metrics, vol, mask = measure_loaded_volume(
@@ -134,11 +139,13 @@ def measure_volume(
     )
     if overlay_dir is not None:
         qc.overlay_3d(vol, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
-    counted = (
-        counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses)
-        if count_objects
-        else {}
+    found = _objects_if(
+        count_objects or labels_dir, mask, meta, split_min_distance_um, seg, analyses
     )
+    if labels_dir is not None:
+        whole = (slice(None),) * mask.ndim
+        save_labels(found[0], mask.shape, whole, labels_path(fpath, input_root, labels_dir))
+    counted = counted_objects(arr, mask, meta, seg, analyses, found) if count_objects else {}
     return {**metrics, **counted, **cli_field.field_metrics(vol, mask, meta, analyses)}
 
 
@@ -200,27 +207,33 @@ def measure_image(
     analyses=None,
     tile_grid=(5, 5),
     tile_reducer="mean",
+    labels_dir=None,
     **seg,
 ) -> dict:
     """quant2d's per-file metrics (area fraction, clusters, coverage uniformity over
     ``tile_grid`` tiles reduced by ``tile_reducer``; with ``count_objects``,
     `counted_objects`'s too; ``analyses``: the opt-in `cli_objects` and `cli_field`
-    options)."""
+    options). With ``labels_dir``, its objects are saved there too, at the image's
+    size before any auto-crop (`save_labels`)."""
     analyses = analyses or {}
     arr, meta = iq_io.load_image(fpath)
+    full_shape = arr.shape[1:]
     crop_box = ""
+    window: tuple[slice, ...] = (slice(None), slice(None))
     if auto_crop:  # crop microscope borders before channel selection
         arr, (y0, y1, x0, x1) = preprocess.auto_crop(arr)
         crop_box = f"[{y0}:{y1}, {x0}:{x1}]"
+        window = (slice(y0, y1), slice(x0, x1))
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     img, mask = segment_with_options(arr[ch], **seg)
     if overlay_dir is not None:
         qc.overlay_2d(img, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
-    counted = (
-        counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses)
-        if count_objects
-        else {}
+    found = _objects_if(
+        count_objects or labels_dir, mask, meta, split_min_distance_um, seg, analyses
     )
+    if labels_dir is not None:
+        save_labels(found[0], full_shape, window, labels_path(fpath, input_root, labels_dir))
+    counted = counted_objects(arr, mask, meta, seg, analyses, found) if count_objects else {}
     return {
         "shape": str(arr.shape),
         "voxel_size_um": str(meta["voxel_size_um"]),
@@ -254,18 +267,53 @@ def object_options(f):
     )(f)
 
 
-def counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses) -> dict:
-    """The object count (`object_metrics`) of ``mask``'s objects (`object_labels`),
-    with the per-object analyses ``analyses`` asks for (`cli_objects`): for
-    --associate-channel, that channel of ``arr`` segmented with ``seg`` as the
-    measured one."""
-    labels, n = object_labels(
-        mask,
-        meta,
-        split_min_distance_um,
-        seg["min_size"],
-        analyses.get("exclude_border_objects", False),
-    )
+# Where --save-labels writes each file's objects, under the output folder.
+LABELS_DIR = "labels"
+
+
+def save_labels_option(f):
+    """quant2d and quant3d's --save-labels."""
+    return click.option(
+        "--save-labels",
+        is_flag=True,
+        help=f"Save each file's objects as a label image, {LABELS_DIR}/<subfolder>/<name>.tif "
+        "(0 = background, each object its own number: the objects --count-objects counts, "
+        "else the mask's connected objects), e.g. to score them against a ground truth "
+        "with `fluorostats validate --batch`. Results do not change",
+    )(f)
+
+
+def labels_path(fpath: Path, input_root: Path, labels_dir: Path) -> Path:
+    """Where ``fpath``'s label image goes: its subfolder under the input root mirrored
+    under ``labels_dir``, so same-named files of two conditions stay apart."""
+    return labels_dir / fpath.relative_to(input_root).parent / f"{fpath.stem}.tif"
+
+
+def save_labels(labels: np.ndarray, shape, window: tuple[slice, ...], path: Path) -> None:
+    """Write ``labels`` (the field at ``window`` of an image of ``shape``, e.g. what
+    auto-crop kept) as a ``shape`` label image at ``path``: 16-bit, 32-bit past
+    65,535 objects, its axes named so that a stack reads back as slices."""
+    dtype = np.uint16 if labels.max(initial=0) <= np.iinfo(np.uint16).max else np.uint32
+    full = np.zeros(shape, dtype)
+    full[window] = labels
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tifffile.imwrite(path, full, metadata={"axes": "ZYX" if full.ndim == 3 else "YX"})
+
+
+def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses):
+    """`object_labels` of ``mask`` with a run's options when ``wanted``, else None."""
+    if not wanted:
+        return None
+    exclude = analyses.get("exclude_border_objects", False)
+    return object_labels(mask, meta, split_min_distance_um, seg["min_size"], exclude)
+
+
+def counted_objects(arr, mask, meta, seg, analyses, found) -> dict:
+    """The object count (`object_metrics`) of ``mask``'s objects ``found`` (``(labels,
+    n)`` of `object_labels`), with the per-object analyses ``analyses`` asks for
+    (`cli_objects`): for --associate-channel, that channel of ``arr`` segmented with
+    ``seg`` as the measured one."""
+    labels, n = found
     assoc = analyses.get("associate_channel")
     if assoc is not None:
         c = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], assoc)

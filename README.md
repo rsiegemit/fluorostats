@@ -132,6 +132,12 @@ fluorostats agreement ./joined/joined.csv --a n_domains --b manual --output ./ag
 
 # segmentation accuracy against a ground truth (label images or stacks of the same shape)
 fluorostats validate ./pred_labels.tif ./truth_labels.tif --iou 0.5 --output ./validation/
+
+# a whole run's segmentation against a folder of ground truths, matched by name
+fluorostats quant2d --input ./nuclei/ --output ./run/ --count-objects --save-labels
+fluorostats validate ./run/ ./truth/ --batch --output ./scores/
+# ...and paired against a second segmentation of the same images
+fluorostats validate ./run/ ./truth/ --batch --against ./other_tool_labels/ --output ./scores_vs/
 ```
 
 - `stats --analysis trend` writes `trend.csv`: Spearman's ρ between each value and its
@@ -153,7 +159,17 @@ fluorostats validate ./pred_labels.tif ./truth_labels.tif --iou 0.5 --output ./v
 - `validate` writes `validation.csv` (foreground Dice; instance F1, precision, recall and
   mean matched IoU at `--iou`; mean average precision over IoU 0.5–0.9; object counts) and
   `validation_ap.csv` (average precision at each IoU). A binary mask has its connected
-  objects numbered.
+  objects numbered. With `--batch` (opt-in), PRED and TRUTH are folders: every label image
+  of PRED (a folder, or a `quant2d`/`quant3d` run saved with `--save-labels`, whose
+  `labels/` are read) is scored against the TRUTH image of the same name (without its
+  extension and a trailing `_labels`, `_label`, `_mask`, `_masks`, `_gt` or `_truth`).
+  Both tables then have a row per image and a `condition` column (the sub-folder of
+  PRED, or its own name), and `validation_summary.csv` gives each score's mean with its
+  95% percentile-bootstrap interval (5,000 resamples, seed 0) over every image (`all`)
+  and per condition. Unmatched images are left out and named. `--against FOLDER` scores
+  a second segmentation of the same images too (`validation_against.csv`) and writes
+  `validation_paired.csv`: each score's paired mean difference (PRED minus FOLDER) with
+  its bootstrap interval and the Wilcoxon signed-rank p.
 
 Every analysis command (`quant3d`, `quant2d`, `depth`, `viability`, `domains`) takes these
 options:
@@ -766,6 +782,7 @@ plots and lollipops from a results table (All CLI Options).
 | `--min-branch-length` | `5.0` | Spur-pruning length in µm (with `--prune`) |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop), to score them with `fluorostats validate --batch`; results do not change |
 | `--object-spacing` | off | Adds `nn_mean_distance_um`, `nn_median_distance_um` and `clark_evans_r` (<1 clustered, 1 random, >1 regular; `objects.nearest_neighbor_stats`); implies `--count-objects` |
 | `--object-homogeneity` | off | Adds `object_centroid_gini` and `object_centroid_cv`: how unevenly the objects' centres spread over an 8 × 8 grid of tiles (0 = even; `objects.centroid_homogeneity`); implies `--count-objects` |
 | `--radial-centre` | `off` | `image` (field centre) or `objects` (their centroid): adds `radial_mean_norm_radius`, `radial_r_max_um`, `radial_fraction_shell_1`…`_8` (inner to outer) and `angular_gini`, `angular_resultant_length`, `angular_dominant_deg` of the objects' (y, x) centres (`objects.radial_distribution`, `objects.angular_homogeneity`); implies `--count-objects` |
@@ -802,6 +819,7 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop), to score them with `fluorostats validate --batch`; results do not change |
 | `--object-shape` | off | Adds `elongation`, `orientation_deg`, `solidity`, `major_axis_um`, `minor_axis_um` per object to `objects.csv` (`objects.object_shape_metrics`), and `median_elongation`, `median_solidity`, `median_major_axis_um`, `median_minor_axis_um`, `object_orientation_order`, `object_mean_orientation_deg` (`texture.orientation_order`) to `per_file.csv`; implies `--count-objects` |
 | `--object-spacing`, `--object-homogeneity`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |
 | `--texture` | off | As quant3d, on the image itself |

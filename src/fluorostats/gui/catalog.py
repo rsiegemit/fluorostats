@@ -96,6 +96,12 @@ QUANT_TEXT: dict[str, Text] = {
         unit="µm",
         range=(0.0, 30.0, 0.5),
     ),
+    "save_labels": Text(
+        "Save the objects as label images",
+        "Writes each stack's objects as a label image, to score them against a ground "
+        "truth afterwards. Results do not change.",
+        True,
+    ),
     "object_shape": Text(
         "Measure object shape",
         "How elongated, how smooth-edged and which way each object points, and whether "
