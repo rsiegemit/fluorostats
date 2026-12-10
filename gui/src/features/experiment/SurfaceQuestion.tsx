@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Notice, NoticeActions } from "@/components";
 
 /**
- * Whether Run asks about depth from the first slice: stacks seem to start above the gel
+ * Whether Run asks about depth from the first slice: stacks seem to start above the sample
  * (`aboveGel`, empty once the surface is detected) and running from the first slice was not
  * already chosen for those stacks. `detect` switches the surface to "Detect automatically";
  * `accept` keeps the first slice for these stacks; each then calls `then`.
@@ -27,7 +27,7 @@ export function useFirstSliceAsk(ex: { aboveGel?: readonly string[]; setSetting:
 
 /**
  * Run's question when depth would be measured from the first slice of stacks that seem to
- * start above the gel: that inflates their area under the curve, so the run waits for an answer.
+ * start above the sample: that inflates their area under the curve, so the run waits for an answer.
  */
 export function SurfaceQuestion({ n, onDetect, onRun }: { n: number; onDetect: () => void; onRun: () => void }) {
   // the question answers the Run press: focus moves to its first answer
@@ -36,7 +36,7 @@ export function SurfaceQuestion({ n, onDetect, onRun }: { n: number; onDetect: (
   return (
     <Notice>
       <span id="run-surface">
-        {n === 1 ? "1 stack seems" : `${n} stacks seem`} to start above the gel. Taken from the first slice, depth also measures what is above the gel and inflates the area under the curve.
+        {n === 1 ? "1 stack seems" : `${n} stacks seem`} to start above the sample. Taken from the first slice, depth also measures what is above the sample and inflates the area under the curve.
       </span>{" "}
       <NoticeActions alert>
         <Button size="sm" ref={first} onClick={onDetect} aria-describedby="run-surface">

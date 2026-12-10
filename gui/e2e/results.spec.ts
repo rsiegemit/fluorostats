@@ -84,8 +84,8 @@ test.describe("a finished domains run", () => {
   test("Summary is a board: a panel per measure with its finding, dots and caption, then the analysis's views and every test", async ({ page }) => {
     await expect(tab(page, /^Summary/)).toHaveAttribute("aria-selected", "true");
     const panel = tabPanel(page);
-    const share = panel.getByRole("region", { name: /Share of gel volume/ });
-    await expect(share.getByRole("group", { name: /^Share of gel volume\. Control: mean .*, 2 samples; Treated: mean .*, 2 samples$/ })).toBeVisible();
+    const share = panel.getByRole("region", { name: /Share of material volume/ });
+    await expect(share.getByRole("group", { name: /^Share of material volume\. Control: mean .*, 2 samples; Treated: mean .*, 2 samples$/ })).toBeVisible();
     // The finding reads the run's own numbers; with two samples each no q can be below 0.05, so it never claims a difference.
     const finding = share.getByText(/^Higher mean in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)\./);
     await expect(finding).toBeVisible();
@@ -93,10 +93,10 @@ test.describe("a finished domains run", () => {
     // the statistics on one results-sheet line under the chart
     await expect(share.getByText(/^\u2068?(Control|Treated)\u2069? vs \u2068?(Control|Treated)\u2069? · δ [+−]?\d\.\d\d · (U \d+ · )?q /)).toBeVisible();
     // one action as a word, the rest in the "⋯" menu, both on the head's line
-    const actions = share.getByRole("group", { name: "What to do with Share of gel volume" });
+    const actions = share.getByRole("group", { name: "What to do with Share of material volume" });
     await expect(actions.getByRole("button")).toHaveText(["Compare", ""]);
-    await actions.getByRole("button", { name: "More for Share of gel volume" }).press("Enter");
-    await expect(page.getByRole("menu", { name: "More for Share of gel volume" }).getByRole("menuitem").or(page.getByRole("menu").getByRole("menuitemcheckbox"))).toHaveText([
+    await actions.getByRole("button", { name: "More for Share of material volume" }).press("Enter");
+    await expect(page.getByRole("menu", { name: "More for Share of material volume" }).getByRole("menuitem").or(page.getByRole("menu").getByRole("menuitemcheckbox"))).toHaveText([
       "Plan sample size",
       "Make a figure…",
       "Agree with another measure…",
@@ -104,12 +104,12 @@ test.describe("a finished domains run", () => {
       "Download values as CSV",
     ]);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("navigation", { name: "Results" }).getByRole("button", { name: /^Share of gel volume/ })).toBeVisible();
-    // The analysis's own views: every structure's size, and inside vs surrounding gel by depth; then every test.
+    await expect(page.getByRole("navigation", { name: "Results" }).getByRole("button", { name: /^Share of material volume/ })).toBeVisible();
+    // The analysis's own views: every structure's size, and inside vs surrounding material by depth; then every test.
     await expect(panel.getByRole("heading", { name: "Structures", exact: true })).toBeVisible();
     await expect(panel.getByRole("img", { name: /^Structure diameters\. Control: 0 structures.*; Treated: \d+ structures/ })).toBeVisible();
     await expect(panel.getByText(/^Large: ≥ 50 µm$/)).toBeVisible();
-    await expect(panel.getByRole("heading", { name: "Inside structures and surrounding gel, by depth" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Inside structures and surrounding material, by depth" })).toBeVisible();
     // small multiples: one depth profile per condition, on one shared scale
     await expect(panel.getByRole("img", { name: /^Mean intensity against depth for / })).toHaveCount(2);
     await expect(panel.getByRole("heading", { name: "Every test in this run" })).toBeVisible();
@@ -118,15 +118,15 @@ test.describe("a finished domains run", () => {
   });
 
   test("the depth profiles save as one set, each panel named by its condition", async ({ page }) => {
-    const section = tabPanel(page).getByRole("region", { name: "Inside structures and surrounding gel, by depth" });
+    const section = tabPanel(page).getByRole("region", { name: "Inside structures and surrounding material, by depth" });
     await section.scrollIntoViewIfNeeded();
     // one save for the set, none on each panel
     await expect(section.getByRole("button", { name: /^Save .* as SVG$/ })).toHaveCount(1);
     const saved = page.waitForEvent("download");
     await section.hover();
-    await section.getByRole("button", { name: "Save Inside structures and surrounding gel, by depth as SVG" }).click();
+    await section.getByRole("button", { name: "Save Inside structures and surrounding material, by depth as SVG" }).click();
     const download = await saved;
-    expect(download.suggestedFilename()).toBe("Inside structures and surrounding gel, by depth.svg");
+    expect(download.suggestedFilename()).toBe("Inside structures and surrounding material, by depth.svg");
     const svg = readFileSync((await download.path())!, "utf8");
     expect(svg.match(/<\?xml/g)).toHaveLength(1);
     for (const name of ["Control", "Treated"]) expect(svg).toMatch(new RegExp(`>${name}(, \\d+ samples?)?</text><svg x="`));
@@ -137,21 +137,21 @@ test.describe("a finished domains run", () => {
     const panel = tabPanel(page);
     const list = page.getByRole("navigation", { name: "Results" });
     const chart = (name: string) => panel.getByRole("group", { name: new RegExp(`^${name}\\. Control: mean`) });
-    await expect(chart("Share of gel volume")).toBeVisible();
+    await expect(chart("Share of material volume")).toBeVisible();
     await expect(chart("Structures found")).toHaveCount(0);
 
     await list.getByRole("button", { name: /^\d+ more measures$/ }).click();
     await list.getByRole("list", { name: "Measures to add" }).getByRole("button", { name: "Structures found" }).click();
     await expect(chart("Structures found")).toBeVisible();
-    await list.getByRole("button", { name: "Take Share of gel volume off the board" }).click();
-    await expect(chart("Share of gel volume")).toHaveCount(0);
+    await list.getByRole("button", { name: "Take Share of material volume off the board" }).click();
+    await expect(chart("Share of material volume")).toHaveCount(0);
 
     // The choice is kept for this analysis, and "Usual measures" brings the usual set back.
     await page.reload();
     await expect(chart("Structures found")).toBeVisible();
     await list.getByRole("button", { name: /^\d+ more measures$/ }).click();
     await list.getByRole("button", { name: "Usual measures" }).click();
-    await expect(chart("Share of gel volume")).toBeVisible();
+    await expect(chart("Share of material volume")).toBeVisible();
     await expect(chart("Structures found")).toHaveCount(0);
   });
 
@@ -166,7 +166,7 @@ test.describe("a finished domains run", () => {
   });
 
   test("Compare conditions opens in place: the pair bracketed, an honest verdict, its facts, and a copyable sentence", async ({ page }) => {
-    const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
+    const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });
     await share.getByRole("button", { name: "Compare conditions" }).click();
     const tool = tabPanel(page).getByRole("region", { name: "Compare conditions" });
     await expect(tool.getByRole("combobox", { name: "First condition" })).toBeVisible();
@@ -215,7 +215,7 @@ test.describe("a finished domains run", () => {
 
   test("Plan sample size runs the power command on the per-sample table and reads its curve in place", async ({ page }) => {
     test.setTimeout(120_000);
-    const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
+    const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });
     const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
     await panelAction(share, "Plan sample size");
     const body = (await submitted).postDataJSON() as { kind: string; input_file: string; params: Record<string, unknown> };
@@ -229,10 +229,10 @@ test.describe("a finished domains run", () => {
   });
 
   test("Make a figure opens a sheet with the exported figure live, and exports it with its caption", async ({ page }) => {
-    const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
+    const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });
     await panelAction(share, "Make a figure…");
     const sheet = page.getByRole("dialog", { name: "Make a figure" });
-    const figure = sheet.getByRole("img", { name: /^Share of gel volume\. Control: mean/ });
+    const figure = sheet.getByRole("img", { name: /^Share of material volume\. Control: mean/ });
     await expect(figure).toBeVisible();
     const width = async () => Number(await figure.getAttribute("width"));
     const narrow = await width();
@@ -242,7 +242,7 @@ test.describe("a finished domains run", () => {
     const downloads: string[] = [];
     page.on("download", (d) => downloads.push(d.suggestedFilename()));
     await sheet.getByRole("button", { name: "Export figure" }).click();
-    await expect.poll(() => downloads.sort()).toEqual(["Share of gel volume caption.txt", "Share of gel volume.svg"]);
+    await expect.poll(() => downloads.sort()).toEqual(["Share of material volume caption.txt", "Share of material volume.svg"]);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
   });
@@ -274,7 +274,7 @@ test.describe("a finished domains run", () => {
   });
 
   test("a dot opens its stack in Explore", async ({ page }) => {
-    const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
+    const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });
     await share.getByRole("button", { name: /^c1, Control: / }).click();
     await share.getByRole("dialog", { name: "c1" }).getByRole("button", { name: "Open in Explore" }).click();
     await expect(page).toHaveURL(/\/$/);
@@ -314,7 +314,7 @@ test.describe("a finished domains run", () => {
     const index = page.getByRole("group", { name: "Run index" });
     const list = page.getByRole("navigation", { name: "Results" });
     await expect(list).toBeHidden();
-    const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
+    const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });
     // measured only once both are laid out at the new width (a box is null until then)
     await expect(share).toBeVisible();
     const ratio = async () => {
@@ -325,7 +325,7 @@ test.describe("a finished domains run", () => {
 
     await index.getByRole("button", { name: "Show the run index" }).click();
     await expect(list).toBeVisible();
-    await list.getByRole("button", { name: /^Share of gel volume/ }).click();
+    await list.getByRole("button", { name: /^Share of material volume/ }).click();
     await expect(list).toBeHidden();
   });
 
@@ -434,7 +434,7 @@ test.describe("a finished domains run", () => {
     const version = panel.getByText("FluoroStats version", { exact: true }).locator("xpath=..");
     await expect(version).toHaveText(new RegExp(`^FluoroStats version\\s*${VERSION.replace(/\./g, "\\.")}$`));
     await expect(panel.getByRole("heading", { name: "Methods paragraph" })).toBeVisible();
-    const methods = panel.getByText(/^Tracer-enriched domains were segmented with fluorostats /i);
+    const methods = panel.getByText(/^Domains brighter than their surroundings were segmented with fluorostats /i);
     await expect(methods).toContainText(VERSION);
     await expect(methods).toContainText("Conditions: Control (n = 2) and Treated (n = 2).");
     const conditions = panel.getByRole("table");

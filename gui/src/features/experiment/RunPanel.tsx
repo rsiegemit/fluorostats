@@ -4,6 +4,7 @@ import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
 import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename } from "@/lib/format";
+import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { SurfaceHint } from "@/features/analyze/SurfaceHint";
@@ -62,6 +63,7 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
           items={ex.analyses.map((a) => ({ value: a.id, label: a.title }))}
           onChange={(id) => {
             ex.setAnalysisId(id as AnalysisId);
+            rememberAnalysis(id as AnalysisId);
             ex.clearSubmitError();
           }}
         >

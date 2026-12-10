@@ -5,7 +5,7 @@
 import { basename, fileStem } from "./format";
 
 /** Words that say a file is a blank, not what it is made of. */
-const NOT_MATERIAL = /^(?:blank|control|ctrl|no|fluo|fluoro|fluorescence)$/;
+const NOT_MATERIAL = /^(?:blanks?|control|ctrl|no|fluo|fluoro|fluorescence|dyes?|unstained|background)$/;
 
 /**
  * The words of a name that can name its material: its words of letters (the words that say
@@ -13,8 +13,9 @@ const NOT_MATERIAL = /^(?:blank|control|ctrl|no|fluo|fluoro|fluorescence)$/;
  * never a replicate number in the middle or at the end ("(5)", "1_2").
  */
 export function materialWords(name: string): string[] {
-  const lower = name.toLowerCase().trim();
-  const words = lower.split(/[^a-z]+/).filter((w) => w.length > 1 && !NOT_MATERIAL.test(w));
+  const lower = name.toLocaleLowerCase().trim();
+  // words of letters in any script ("gélatine", "明胶"); a single Latin letter says nothing, a single ideograph may
+  const words = lower.split(/[^\p{L}]+/u).filter((w) => (w.length > 1 || /\P{Script=Latin}/u.test(w)) && !NOT_MATERIAL.test(w));
   const lead = /^(\d+)(?:[\s_-]|$)/.exec(lower)?.[1];
   return lead ? [`#${lead}`, ...words] : words;
 }

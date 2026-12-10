@@ -1,8 +1,9 @@
 // Files whose names look like blanks are never taken for blanks or samples from the name:
 // Run asks first. A folder of a "Control" condition ("Control 1", "Control 2") and a
-// blank beside the Treated samples: kept as samples, the run measures them and says so;
-// used as blanks, the run leaves them out and says so. Filling an experiment from it
-// keeps the numbered Control stacks as samples and asks there too.
+// blank beside the Treated samples: for an analysis without blanks only the blank is asked
+// about (a Control group's stacks are samples); kept as a sample, the run measures it and
+// says so; used as a blank, the run leaves it out and says so. Filling an experiment for an
+// analysis that takes blanks keeps the numbered Control stacks as samples and asks there.
 
 import path from "node:path";
 import { dataRoot, expect, login, test } from "./fixtures";
@@ -19,6 +20,8 @@ async function pressRun(page: Page, label: string) {
   await login(page, `/experiment?folder=${encodeURIComponent(named())}`);
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await page.getByRole("menuitemradio", { name: "3D network and coverage" }).click();
+  // an analysis without blanks fills again: Treated's blank.tif is one of its stacks, for Run to ask about
+  await expect(page.getByRole("region", { name: /^Condition Treated/ }).getByRole("button", { name: /^blank(, extra field)?$/ })).toBeVisible();
   await side(page).getByRole("textbox", { name: "Run name" }).fill(label);
   const run = side(page).getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });
@@ -34,6 +37,7 @@ async function finishOnRecord(page: Page) {
   return page.getByRole("region", { name: "Run" });
 }
 
+// run names never say "blanks": the palette spec searches that word and must find the action, not a run
 test.describe("a folder run whose files look like blanks", () => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
 
@@ -41,47 +45,40 @@ test.describe("a folder run whose files look like blanks", () => {
     await pressRun(page, `E2E kept ${Date.now()}`);
     await expect(page).toHaveURL(/\/experiment\?folder=/); // nothing runs before the answer
     await expect(side(page).getByText("One question before the run:")).toBeVisible();
-    await expect(side(page).getByText("2 files look like blanks (Control 1.tif, Control 2.tif).")).toBeVisible();
+    await expect(side(page).getByText("1 file looks like a blank (blank.tif).")).toBeVisible();
     await expect(side(page).getByText("Blanks or samples? Nothing is assumed from a name.")).toBeVisible();
-    await expect(side(page).getByRole("list", { name: "Files that look like blanks" }).getByRole("listitem")).toHaveText([
-      "Control/Control 1.tif",
-      "Control/Control 2.tif",
-    ]);
+    // 3D network and coverage takes no blanks: the Control group's stacks are samples, never asked about
+    await expect(side(page).getByRole("list", { name: "Files that look like blanks" }).getByRole("listitem")).toHaveText(["Treated/blank.tif"]);
     await expect(side(page).getByRole("list", { name: "Samples per condition" }).getByRole("listitem")).toHaveText([
-      "Control: 2 samples if kept, no samples if used as blanks",
+      "Treated: 3 samples if kept, 2 samples if used as blanks",
     ]);
-    const keep = side(page).getByRole("button", { name: "Keep them as samples" });
+    const keep = side(page).getByRole("button", { name: /^Keep (it|them) as (a )?samples?$/ });
     await expect(keep).toBeFocused();
     await page.keyboard.press("Enter");
 
     const run = await finishOnRecord(page);
-    const notice = run.getByRole("note").filter({ hasText: "measured as samples" });
-    // Treated's blank.tif is its condition's blank in the experiment, never measured: two files, not three
-    await expect(notice).toContainText("2 files named like blanks, measured as samples");
+    const notice = run.getByRole("note").filter({ hasText: "measured as a sample" });
+    await expect(notice).toContainText("1 file named like a blank, measured as a sample");
     await notice.getByRole("button", { name: "Show" }).click();
-    await expect(notice.getByRole("listitem")).toHaveText(["Control/Control 1.tifmeasured as a sample", "Control/Control 2.tifmeasured as a sample"]);
+    await expect(notice.getByRole("listitem")).toHaveText(["Treated/blank.tifmeasured as a sample"]);
     await expect(run.getByRole("tabpanel").getByText(/^Three-dimensional structure was quantified with fluorostats /)).toContainText(
-      "Two files named like a blank (Control 1.tif and Control 2.tif) were measured as samples, not as blanks.",
+      "One file named like a blank (blank.tif) was measured as a sample, not as a blank.",
     );
   });
 
   test("used as blanks, the run leaves them out of the samples and says so, above every view and in Methods", async ({ page }) => {
-    // no "blanks" in the name: palette.spec searches for that word and expects a command first
-    await pressRun(page, `E2E chosen out ${Date.now()}`);
-    await side(page).getByRole("button", { name: "Use them as blanks (left out of the samples)" }).click();
+    await pressRun(page, `E2E left out ${Date.now()}`);
+    await side(page).getByRole("button", { name: /^Use (it|them) as (a )?blanks? \(left out of the samples\)$/ }).click();
 
     const run = await finishOnRecord(page);
-    const notice = run.getByRole("note").filter({ hasText: "left out as blanks" });
-    await expect(notice).toContainText("2 files left out as blanks");
+    const notice = run.getByRole("note").filter({ hasText: "left out as a blank" });
+    await expect(notice).toContainText("1 file left out as a blank");
     await notice.getByRole("button", { name: "Show" }).click();
-    await expect(notice.getByRole("list", { name: "Files left out as blanks" }).getByRole("listitem")).toHaveText([
-      "Control/Control 1.tifchosen as a blank",
-      "Control/Control 2.tifchosen as a blank",
-    ]);
+    await expect(notice.getByRole("list", { name: "Files left out as blanks" }).getByRole("listitem")).toHaveText(["Treated/blank.tifchosen as a blank"]);
     await expect(run.getByRole("tabpanel").getByText(/^Three-dimensional structure was quantified with fluorostats /)).toContainText(
-      "on 2 z-stacks",
+      "on 4 z-stacks",
     );
-    await expect(run.getByRole("tabpanel")).toContainText("Two files (Control 1.tif and Control 2.tif) were chosen as blanks (no-dye control) and left out of the samples.");
+    await expect(run.getByRole("tabpanel")).toContainText("One file (blank.tif) was chosen as a blank (no-dye control) and left out of the samples.");
   });
 });
 

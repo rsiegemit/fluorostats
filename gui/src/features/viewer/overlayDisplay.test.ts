@@ -38,4 +38,16 @@ describe("channel colours", () => {
     expect(defaultChannels(2, ["FITC", "GFP"]).map((c) => c.color)).toEqual(["green", "cyan"]);
     expect(defaultChannels(1, ["DAPI"])[0]!.color).toBe("gray");
   });
+  it("show transmitted light grey, far red in its own colour, and use no colour twice while one is free", () => {
+    const six = defaultChannels(6, ["DAPI", "Alexa Fluor 488", "Cy3", "Cy5", "SiR-actin", "Brightfield"]).map((c) => c.color);
+    expect(six).toEqual(["blue", "green", "red", "violet", "cyan", "gray"]);
+    expect(defaultChannels(3, ["SYTOX Green", "DRAQ7", "Calcein-AM"]).map((c) => c.color)).toEqual(["green", "violet", "cyan"]);
+    expect(defaultChannels(2, ["488 nm", "561 nm"]).map((c) => c.color)).toEqual(["green", "red"]);
+    expect(defaultChannels(2, ["Ex561/Em610", "640 nm"]).map((c) => c.color)).toEqual(["red", "violet"]);
+    expect(defaultChannels(2, ["DIC", "GFP"]).map((c) => c.color)).toEqual(["gray", "green"]);
+    // eight unnamed channels take eight colours; a ninth repeats only once every colour is used
+    const nine = defaultChannels(9).map((c) => c.color);
+    expect(new Set(nine.slice(0, 8)).size).toBe(8);
+    expect(nine[8]).toBe("green");
+  });
 });

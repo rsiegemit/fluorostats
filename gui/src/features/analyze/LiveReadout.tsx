@@ -15,7 +15,13 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
           {/* a number this preview has none for is said in words at body size, never a large dash that reads as a glitch */}
           <dd className={clsx(s.liveValue, r.value === NONE && s.liveNone)}>
             {r.value === NONE ? "Not measured" : r.value}
-            {r.unit && r.value !== NONE && <span className={s.liveUnit}>{r.unit}</span>}
+            {/* a real space, so the value reads and copies as "22.4 µm", as Stat writes it */}
+            {r.unit && r.value !== NONE && (
+              <>
+                {" "}
+                <span className={s.liveUnit}>{r.unit}</span>
+              </>
+            )}
           </dd>
         </div>
       ))}
