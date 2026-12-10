@@ -59,6 +59,12 @@ const QUANT_OPTIONAL: Record<string, MetricInfo> = {
   // Measure object spread
   object_centroid_gini: ratio("Unevenness of object spread (Gini)", "How unevenly the objects' centres fall over a grid of equal tiles: 0 is the same number in every tile, towards 1 all in a few."),
   object_centroid_cv: ratio("Variation of object spread", "Tile-to-tile coefficient of variation (CV) of the number of object centres over a grid of equal tiles: 0 is even."),
+  // Measure clustering of objects (the classical point-pattern statistics)
+  morisita_index: ratio("Clustering of objects (Morisita)", "Morisita's index of the object centres over a grid of equal tiles: about 1 is random, above 1 clustered, below 1 evenly spread."),
+  quadrat_vmr: ratio("Tile count variance-to-mean", "Variance of the number of object centres per tile over its mean: about 1 is random, above 1 clustered, below 1 evenly spread."),
+  lacunarity: ratio("Gappiness (lacunarity)", "Gliding-box lacunarity of the object centres: 1 is evenly filled; higher means larger gaps between clusters."),
+  ripley_l_minus_r_um: num("Clustering at a scale (Ripley's L − r)", "Ripley's L(r) minus r, at r a tenth of the field's shorter side: above 0 the objects cluster at that scale, below 0 they keep apart.", "µm"),
+  clark_evans_field: ratio("Spacing over the field (Clark–Evans)", "Nearest-neighbour distance over what randomly placed objects in the whole field would give: below 1 clustered, about 1 random, above 1 evenly spaced."),
   // Position around a centre
   radial_mean_norm_radius: ratio("Distance from the centre", "Mean distance of the objects from the centre, as a share of the farthest object's: 0 is at the centre, 1 at the edge."),
   radial_r_max_um: num("Farthest object from the centre", "Distance from the centre to the farthest object: the radius the positions are measured against.", "µm"),
@@ -301,7 +307,7 @@ const METRICS: Record<string, MetricInfo> = {
   n_junctions: count("Junction-to-junction branches", "Branches that connect two junctions."),
   mean_branch_length_um: { label: "Mean branch length", unit: "µm", format: "number", help: "Average skeleton branch length." },
   coverage_tile_cv: {
-    label: "Coverage unevenness",
+    label: "Coverage unevenness (CV)",
     format: "number",
     digits: 2,
     help: "Tile-to-tile coefficient of variation (CV) of coverage: 0 means evenly filled, higher is patchier.",
