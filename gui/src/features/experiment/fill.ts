@@ -10,6 +10,7 @@ import { isBlankName, isLoneControl, looksLikeBlank, mayBeBlankName, naturalComp
 import { orderedSeries } from "@/features/commands/commandModel";
 import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
+import { guessConditionLevel, levelNames } from "./fillLevels";
 import { colorAt } from "./stackEdits";
 import { blanksImagedLike, blanksNamedFor, type Imaging, imagingWords, nameOf } from "@/lib/blankMatch";
 
@@ -151,8 +152,14 @@ const noBlanks: BlanksOf = () => [];
 export const splitsByName = (paths: readonly string[]) => splitByName(paths.filter((p) => !looksLikeBlank(p))) !== null;
 
 /** How a dataset whose stacks lie deeper than its first folders is read: each deepest folder a
-    condition ("Control › day 1"), or each first folder one condition holding all below it. */
-export type NestMode = "split" | "group";
+    condition ("Control › day 1"), each first folder one condition holding all below it, the folders at
+    one level naming the conditions ("level-1": "replicate 1 / Drug X / …" → Drug X), or a sample sheet
+    beside the stacks naming each one's condition (`sampleSheet.ts`). "auto" (a fill's default) is "split" unless one
+    level plainly names the conditions (`guessConditionLevel`). */
+export type NestMode = "auto" | "split" | "group" | `level-${number}` | "sheet";
+
+/** The folder level a mode names conditions by, or null. */
+export const levelOf = (mode: NestMode) => (mode.startsWith("level-") ? Number(mode.slice("level-".length)) : null);
 
 /** Folder levels below the dataset that a fill reads (`fillFromFolder.listTree`). */
 export const NEST_LEVELS = 3;
@@ -168,6 +175,10 @@ export interface Filled {
   nested?: NestMode;
   /** Folders deeper than `NEST_LEVELS` were not read. */
   truncated?: boolean;
+  /** For stacks two or more folders down: the folder names at each level, so the user can choose the one that names conditions. */
+  levels?: string[][];
+  /** A sample sheet beside the stacks that names each one's condition: its file name, offered as another way to fill. */
+  sheet?: string;
 }
 
 function conditionFrom(name: string, color: number, volumes: string[], sharedBlanks: string[], blanksOf: BlanksOf): Condition {
@@ -232,6 +243,37 @@ function nestedConditions(name: string, at: number, leaves: Leaf[], ownBlanks: s
   return leaves.map((l, i) => conditionFrom([name, ...l.rel].map((n) => n.trim()).join(NEST_SEPARATOR), at + i, l.volumes, ownBlanks.length ? ownBlanks : sharedBlanks, blanksOf));
 }
 
+/** Every folder holding stacks under the root's folders, with its folder names from the root ("replicate 1", "Drug X", "2024-01-15"). */
+const allLeaves = (root: Listing, byPath: ReadonlyMap<string, Listing>, blanksOf: BlanksOf): Leaf[] =>
+  foldersOf(root).flatMap((f) => {
+    const volumes = volumesOf(byPath.get(f.path));
+    return samplesAmong(volumes, blanksOf).length ? [{ rel: [f.name], volumes }] : leavesUnder(byPath.get(f.path), byPath, blanksOf, [f.name]);
+  });
+
+/** The conditions the folders at `level` name, each holding the stacks of every folder of that name, labelled by the other levels' names. */
+function levelConditions(leaves: readonly Leaf[], level: number, sharedBlanks: string[], blanksOf: BlanksOf): Condition[] {
+  const sorted = [...new Set(leaves.map((l) => (l.rel[level] ?? "").trim()))].sort(naturalCompare);
+  const names = orderedSeries(sorted, null) ?? sorted;
+  return names.map((name, i) => {
+    const mine = leaves.filter((l) => (l.rel[level] ?? "").trim() === name);
+    const blanks = [...new Set(mine.flatMap((l) => blanksOf(l.volumes)))];
+    const stacks = mine.flatMap((l) =>
+      samplesAmong(l.volumes, blanksOf)
+        .sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))))
+        .map((p) => ({ ...makeStack(p), label: [...l.rel.filter((_, j) => j !== level), fileStem(basename(p))].join(" ").trim() })),
+    );
+    return { id: newId("c"), name, color: colorAt(i), blanks: blanks.length ? blanks : blanksNamedFor([name, ...stacks.map((st) => nameOf(st.path))], sharedBlanks), stacks };
+  });
+}
+
+/** The note on conditions named by the folders at one level. */
+function levelNote(levels: readonly string[][], level: number, guessed: boolean): string {
+  const like = (names: readonly string[]) => `“${names[0]}”`;
+  const others = levels.flatMap((names, i) => (i === level ? [] : [like(names)]));
+  const why = guessed ? ", the other levels reading like replicates or dates" : "";
+  return `The folders like ${like(levels[level]!)} name the conditions${why}; the folders like ${listed(others)} label their stacks.`;
+}
+
 /** A split's groups with the files set aside from it added by their names: to the group of that name, else as a group of their own. */
 function withAside(split: [string, string[]][], aside: readonly string[]): [string, string[]][] {
   return aside.reduce<[string, string[]][]>((groups, p) => {
@@ -260,7 +302,7 @@ function nestedNote(names: string[], mode: NestMode): string {
  * Blanks are taken only for an analysis that `usesBlanks`, and only from names that say so (`isBlankName`):
  * otherwise, and for any "control", the stack is a sample (in a split folder, a lone "control" is its own condition).
  */
-export function conditionsFromFolders(root: Listing, subs: Listing[], mode: NestMode = "split", truncated = false, usesBlanks = true): Filled {
+export function conditionsFromFolders(root: Listing, subs: Listing[], mode: NestMode = "auto", truncated = false, usesBlanks = true): Filled {
   const blanksOf = usesBlanks ? namedBlanks : noBlanks;
   const notes: string[] = [];
   const byPath = new Map(subs.map((l) => [l.path, l]));
@@ -270,6 +312,17 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   const folders = series ? series.map((name) => sorted.find((f) => f.name === name)!) : sorted;
   const topVolumes = volumesOf(root);
   const sharedBlanks = blanksOf(topVolumes);
+  // stacks the same number of folders down, two or more: the folders at one level name the conditions, when chosen or plain from the names
+  const leaves = allLeaves(root, byPath, blanksOf);
+  const even = leaves.length > 0 && leaves.every((l) => l.rel.length === leaves[0]!.rel.length && l.rel.length >= 2);
+  const levels = even ? levelNames(leaves.map((l) => l.rel)) : null;
+  const guessed = levels && mode === "auto" ? guessConditionLevel(leaves.map((l) => l.rel)) : null;
+  const level = levels ? (levelOf(mode) ?? guessed) : null;
+  if (levels && level !== null && level < levels.length) {
+    const draft = withControl(levelConditions(leaves, level, sharedBlanks, blanksOf), root.path);
+    return { draft, notes: [levelNote(levels, level, guessed !== null)], nested: `level-${level}`, levels, ...(truncated ? { truncated } : {}) };
+  }
+  const read = mode === "group" ? "group" : "split";
 
   const conditions: Condition[] = [];
   const empty: string[] = [];
@@ -280,12 +333,12 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
     const leaves = samplesAmong(volumes, blanksOf).length ? [] : leavesUnder(listing, byPath, blanksOf);
     if (leaves.length) {
       nested.push(f.name);
-      conditions.push(...nestedConditions(f.name, conditions.length, leaves, blanksOf(volumes), sharedBlanks, mode, blanksOf));
+      conditions.push(...nestedConditions(f.name, conditions.length, leaves, blanksOf(volumes), sharedBlanks, read, blanksOf));
     } else if (volumes.length) conditions.push(conditionFrom(f.name, conditions.length, volumes, sharedBlanks, blanksOf));
     else empty.push(f.name);
   }
 
-  if (nested.length) notes.push(nestedNote(nested, mode));
+  if (nested.length) notes.push(nestedNote(nested, read));
   notes.push(...trimClashes(foldersOf(root).map((f) => f.name)));
   if (empty.length) notes.push(empty.length === 1 ? `${empty[0]} has no stacks, so it was left out.` : `${empty.length} folders have no stacks, so they were left out.`);
   // files that may be blanks yet are samples here ("control", or "blank" for an analysis without blanks) never stop a split: each name is its own condition
@@ -304,7 +357,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
         `${ignored.length === 1 ? basename(ignored[0]!) : `${ignored.length} stacks`} beside the condition folders ${ignored.length === 1 ? "was" : "were"} left out.`,
       );
   }
-  return { draft: withControl(conditions, root.path), notes, ...(nested.length ? { nested: mode } : {}), ...(truncated ? { truncated } : {}) };
+  return { draft: withControl(conditions, root.path), notes, ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
 }
 
 /**
@@ -343,7 +396,7 @@ export function fillSummary(filled: Filled): string {
 export const isControlName = (name: string) => /\b(?:control|ctrl|untreated|vehicle|mock)\b/i.test(name);
 
 /** The conditions with the one named as the control (if exactly one is) first and in the control's grey. */
-function withControl(conditions: Condition[], folder: string): Draft {
+export function withControl(conditions: Condition[], folder: string): Draft {
   const named = conditions.filter((c) => isControlName(c.name));
   if (named.length !== 1 || conditions.length < 2) return { conditions, folder, control: null };
   const control = named[0]!;

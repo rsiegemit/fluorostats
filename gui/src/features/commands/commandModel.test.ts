@@ -263,7 +263,8 @@ describe("an ordered series of conditions", () => {
     expect(orderedSeries(["Run024_c50", "Run024", "Run024_c75", "Run024_c25"], null)).toEqual(["Run024", "Run024_c25", "Run024_c50", "Run024_c75"]);
     expect(orderedSeries(["set c50", "set c00", "set c25", "set c75"], null)).toEqual(["set c00", "set c25", "set c50", "set c75"]);
     expect(seriesNumbers(["Day 1", "Day 12", "Day 2"])).toEqual([24, 288, 48]); // in hours
-    expect(seriesNumbers(["A 7", "B 7"])).toEqual([7, 7]); // no number differs: the first
+    expect(seriesNumbers(["A 7 %", "B 7 %"])).toEqual([7, 7]); // no number differs: the first
+    expect(seriesNumbers(["A 7", "B 7"])).toEqual([null, null]); // an index after a word is a label
   });
 
   it("reads numbers with their units, so mixed units order by what they mean", () => {

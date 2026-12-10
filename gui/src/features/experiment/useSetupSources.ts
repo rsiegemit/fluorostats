@@ -12,10 +12,13 @@ import { fillFromFolder } from "./fillFromFolder";
 import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
 import { exploreTune, tuneKey, type ExperimentSetup } from "./useExperimentSetup";
 
-/** How the last fill read folders that hold their stacks in sub-folders, so the sheet can offer the other way. */
+/** How the last fill read folders that hold their stacks in sub-folders, or a sample sheet, so the sheet can offer the other ways:
+    the folder names at each level (`levels`) and a sample sheet that names the conditions (`sheet`). */
 export interface Nesting {
   folder: string;
   mode: NestMode;
+  levels?: string[][];
+  sheet?: string;
 }
 
 /** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read),
@@ -26,7 +29,7 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
   const [nesting, setNesting] = useState<Nesting | null>(null);
   const last = useRef<{ folder: string; mode: NestMode; usesBlanks: boolean; draft: Draft } | null>(null);
   const fill = useCallback(
-    async (folder: string, mode: NestMode = "split") => {
+    async (folder: string, mode: NestMode = "auto") => {
       setLoading(`Reading ${basename(folder)}…`);
       setStartError(null);
       try {
@@ -37,7 +40,7 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
         window.getSelection()?.removeAllRanges();
         setExtras({});
         setNotes(out.notes);
-        setNesting(out.nested ? { folder, mode: out.nested } : null);
+        setNesting(out.nested || out.sheet ? { folder, mode: out.nested ?? "split", ...(out.levels ? { levels: out.levels } : {}), ...(out.sheet ? { sheet: out.sheet } : {}) } : null);
         setInputDir(folder);
         setFolderPath(folder);
         setStarted(true);
