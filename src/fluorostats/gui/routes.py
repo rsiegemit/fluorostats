@@ -77,6 +77,19 @@ def check_manifest(kind: str, manifest: dict[str, Any]) -> tuple[dict | None, li
             return None, (lines[1:] if len(lines) > 1 else lines)
 
 
+def blank_problems(kind: str, loaded: dict) -> list[str]:
+    """Every blank of a driver-read depth manifest that the run would refuse
+    (`depth_batch.load_blanks`, which reads them), so the run is refused before it
+    starts with each problem pinned to its condition; empty for other kinds."""
+    if kind != "depth":
+        return []
+    try:
+        _driver(kind).load_blanks(loaded["groups"], loaded)
+    except ValueError as e:
+        return str(e).split("\n  - ")[1:]
+    return []
+
+
 def manifest_problems(kind: str, manifest: dict[str, Any]) -> list[str]:
     """Every problem the batch driver finds in ``manifest`` (empty when it would run)."""
     return check_manifest(kind, manifest)[1]
@@ -205,6 +218,9 @@ def submit_job(request: Request, body: JobIn) -> Job:
         if loaded is None:
             raise HTTPException(422, {"problems": problems})
         confine_manifest(loaded, s.readable)
+        problems = blank_problems(body.kind, loaded)
+        if problems:
+            raise HTTPException(422, {"problems": problems})
         try:
             option_args(body.kind, body.params)  # the job options, e.g. --workers
         except ValueError as e:

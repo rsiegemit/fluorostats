@@ -251,6 +251,26 @@ describe("methodsParagraph", () => {
     expect(text).toContain("Library source revision 42ebbe5.");
   });
 
+  it("says what a run did with blanks: files left out of the samples, stacks deeper than their blank", () => {
+    expect(readRecord(depth)!.shortBlanks).toEqual([]);
+    expect(methodsParagraph(depth)).not.toContain("did not reach");
+    const short = [{ group: "GelMA", stack: "GelMA 1", blank_depth_um: 475.2, stack_depth_um: 499.2 }, { group: "x" }];
+    const held = { ...depth, blank_shorter_than_stacks: short };
+    expect(readRecord(held)!.shortBlanks).toEqual([{ group: "GelMA", stack: "GelMA 1", blankDepth: 475.2, stackDepth: 499.2 }]);
+    expect(readRecord(held)!.settings.some((s) => s.key === "blank_shorter_than_stacks")).toBe(false);
+    expect(methodsParagraph(held)).toContain(
+      "For one stack (GelMA 1), the blank did not reach the stack's full depth (blank to 475.2 µm, stacks to 499.2 µm); below the blank's last slice, that slice's level was subtracted.",
+    );
+    const two = [short[0]!, { group: "ALMA", stack: "ALMA 2", blank_depth_um: 480, stack_depth_um: 504 }];
+    expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: two })).toContain("For 2 stacks, the blank did not reach the stack's full depth (blank to 475.2 µm, stacks to 504 µm)");
+    const left = { ...quant3d, blanks_left_out: ["/d/B/blank.tif", 3] };
+    expect(readRecord(left)!.blanksLeftOut).toEqual(["/d/B/blank.tif"]);
+    expect(readRecord(left)!.settings.some((s) => s.key === "blanks_left_out")).toBe(false);
+    expect(methodsParagraph(left)).toContain("One file named as a blank (no-dye control) was left out of the samples.");
+    expect(methodsParagraph({ ...quant3d, blanks_left_out: ["/a", "/b"] })).toContain("Two files named as a blank (no-dye control) were left out of the samples.");
+    expect(methodsParagraph(quant3d)).not.toContain("named as a blank");
+  });
+
   it("tests every pair when there are more than two conditions, and none with one", () => {
     const three = { ...depth, resolved: { ...depth.resolved, groups: [...depth.resolved.groups, { name: "C", stacks: [] }] } };
     expect(methodsParagraph(three)).toContain("Every pair of conditions was compared with two-sided Mann–Whitney U tests");

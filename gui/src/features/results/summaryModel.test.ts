@@ -266,11 +266,17 @@ describe("failures", () => {
   it("lists each file not measured with its condition and reason", () => {
     const table: Table = {
       columns: ["file", "condition", "error"],
-      rows: [["broken.tif", "Treated", "TiffFileError: not a TIFF file"], ["x.tif", null, null]],
+      rows: [
+        ["broken.tif", "Treated", "TiffFileError: not a TIFF file"],
+        ["cut.tif", "A", "ValueError: cut.tif: the file is truncated or damaged"],
+        ["x.tif", null, null],
+      ],
       truncated: false,
     };
+    // the reason in words: no Python error type, no repeat of the file's name
     expect(parseFailures(table)).toEqual([
-      { file: "broken.tif", condition: "Treated", error: "TiffFileError: not a TIFF file" },
+      { file: "broken.tif", condition: "Treated", error: "not a TIFF file" },
+      { file: "cut.tif", condition: "A", error: "the file is truncated or damaged" },
       { file: "x.tif", condition: "", error: "" },
     ]);
   });

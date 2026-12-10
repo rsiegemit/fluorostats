@@ -37,6 +37,12 @@ and, for join, a run's per-stack table of 18 columns and manual counts of six of
 eight stacks (sharing condition and stack)::
 
     join/run_table.csv, join/manual_counts.csv
+
+and inputs the analyses refuse or flag: a depth experiment whose "All zero" blank is
+all zero, and a folder of stacks holding a blank, a truncated stack and a 2D image::
+
+    edge/depth/{Normal,All zero}/{blank,s1,s2}.tif
+    edge/quant/A/{a1,a2,blank,cut}.tif, edge/quant/B/{b1,b2,flat}.tif
 """
 
 from __future__ import annotations
@@ -221,12 +227,37 @@ def make_cells2d(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_edge(root: Path) -> dict[str, str]:
+    """Inputs the analyses must refuse or flag, file by file: a depth experiment one of
+    whose conditions has an all-zero blank, and a folder of stacks holding a blank, a
+    truncated stack and a 2D image."""
+    paths: dict[str, str] = {}
+    for i, (condition, level) in enumerate((("Normal", 100.0), ("All zero", 0.0))):
+        folder = root / "edge" / "depth" / condition
+        folder.mkdir(parents=True)
+        paths[f"edge/depth/{condition}/blank"] = write_stack(folder / "blank.tif", np.full(SHAPE, level))
+        for j in (1, 2):
+            write_stack(folder / f"s{j}.tif", droplets(seed=70 + 10 * i + j))
+    quant = root / "edge" / "quant"
+    for i, condition in enumerate(("A", "B")):
+        (quant / condition).mkdir(parents=True)
+        for j in (1, 2):
+            write_stack(quant / condition / f"{condition.lower()}{j}.tif", droplets(seed=90 + 10 * i + j))
+    write_stack(quant / "A" / "blank.tif", np.full(SHAPE, 100.0))
+    whole = (quant / "A" / "a1.tif").read_bytes()
+    (quant / "A" / "cut.tif").write_bytes(whole[: len(whole) // 3])  # the first third of a stack
+    flat = droplets(seed=99)[0].astype(np.float32)
+    tifffile.imwrite(quant / "B" / "flat.tif", flat, imagej=True, resolution=(1 / XY_UM, 1 / XY_UM))
+    paths["edge/quant"] = str(quant)
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
-    parts += (make_cells2d, make_join)
+    parts += (make_cells2d, make_join, make_edge)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 
