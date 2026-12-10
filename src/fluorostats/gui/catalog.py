@@ -21,7 +21,7 @@ from .. import viability_batch
 from ..cli import QUANT3D_TESTED, QUANT_OUTPUTS
 from ..cli import cli as _cli
 from ..manifest import DEPTH_FIELDS, DEPTH_GROUP_FIELDS, SURFACE_MODES
-from ..report import METRICS_2D
+from ..report import METRICS_2D, OPTIONAL_METRICS
 from .forms import (
     OPENING_LABELS,
     SEGMENTATION_TEXT,
@@ -49,6 +49,8 @@ class Analysis(BaseModel):
     preview_fields: list[str] = []
     # the tables a run writes, by what each holds ("per_sample", "comparisons", ...)
     outputs: dict[str, str] = {}
+    # the per-stack columns each opt-in setting adds (`report.OPTIONAL_METRICS`), by setting
+    optional_metrics: dict[str, list[str]] = {}
 
 
 CONDITION_LABELS = {
@@ -655,6 +657,12 @@ def _viability_analysis() -> Analysis:
     return analysis.model_copy(update={"params": seg})
 
 
+def _optional(command: str) -> dict[str, list[str]]:
+    """The opt-in measures of the quant ``command``'s settings, by setting."""
+    names = {p.name for p in _cli.commands[command].params}
+    return {k: list(v) for k, v in OPTIONAL_METRICS.items() if k in names}
+
+
 def catalog() -> list[Analysis]:
     """Every analysis the GUI offers, in the order the UI lists them."""
     return [
@@ -671,6 +679,7 @@ def catalog() -> list[Analysis]:
             previewable=True,
             tested_metrics=list(QUANT3D_TESTED),
             outputs=QUANT_OUTPUTS,
+            optional_metrics=_optional("quant3d"),
         ),
         Analysis(
             id="quant2d",
@@ -682,6 +691,7 @@ def catalog() -> list[Analysis]:
             previewable=True,
             tested_metrics=list(METRICS_2D),
             outputs=QUANT_OUTPUTS,
+            optional_metrics=_optional("quant2d"),
         ),
     ]
 

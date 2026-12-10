@@ -7,6 +7,7 @@ import { FitSection, ProfilesSection } from "./DepthSections";
 import { PartitionSection, SizesSection } from "./DomainsSections";
 import { GroupSummarySection } from "./GroupSummarySection";
 import { SampleScatter } from "./SampleCharts";
+import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
 import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import { fileNamed, parseContrasts, type Contrast, type MetricSpec } from "./summaryModel";
@@ -43,6 +44,7 @@ export function SummaryTab({ board }: { board: Board }) {
       <ViabilityDepthSection run={run} spec={spec} order={order} control={control} />
       <ObjectsSection run={run} tool={tool} spec={spec} order={order} control={control} />
       <RingsSection table={table} spec={spec} order={order} control={control} />
+      <SpreadSection table={table} tool={tool} />
       {board.all.length >= 2 && (
         <section className={s.section} aria-label="Two measures per sample">
           <SampleScatter table={table} spec={spec} metrics={[...board.shown, ...board.all.filter((m) => !board.shown.includes(m))]} order={order} control={control} />

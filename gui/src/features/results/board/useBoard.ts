@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAnalyses, useTable } from "@/api/hooks";
 import { summarySpec } from "@/lib/analyses";
 import type { AnalysisId, Run, Table } from "@/api/types";
-import { chartableMetrics, contrastLabel, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
+import { boardMetrics, chartableMetrics, contrastLabel, fileNamed, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
 import { familyOf, testsOf, type TestFamily } from "./words";
@@ -89,7 +89,8 @@ export function useBoardState(args: BoardTables): Board {
   );
   const control = controlOf(run.config);
   const all = chartableMetrics(tool, table);
-  const { shown, choose, toggle } = useChosenMetrics(tool, all, metricsFor(tool, table.columns));
+  const optional = useAnalyses().data?.find((a) => a.id === tool)?.optional_metrics;
+  const { shown, choose, toggle } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, optional));
   const [open, setOpen] = useState<OpenTool | null>(null);
   const [figure, setFigure] = useState<string | null>(null);
   // ?trend=1 (the palette's "Trend across conditions") opens it on every measure the run tested
