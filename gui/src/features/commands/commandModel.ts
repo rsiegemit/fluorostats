@@ -324,9 +324,14 @@ function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Recor
 /**
  * A run's name in Jobs and Results: what it did, and what it asked ("Trend: Structures per mm³
  * across GelMA → ALMA 1.5%", "Agreement of two methods: A and B"), else to what table (a run's
- * by its name in words: "Per stack"). `labels` names the columns as the form does.
+ * by its name in words: "Per stack"; a run of this app by `inputName`, its own name). `labels` names the columns as the form does.
  */
-export function jobLabel(cmd: Pick<Command, "id" | "title">, input: string, variant: Pick<Variant, "label"> | null = null, values: SettingValues = {}, labels: Record<string, string> = {}): string {
+export function jobLabel(cmd: Pick<Command, "id" | "title">, input: string, variant: Pick<Variant, "label"> | null = null, values: SettingValues = {}, labels: Record<string, string> = {}, inputName?: string): string {
+  const what = inputName ?? fileLabel(basename(input));
+  if (cmd.id === "validate") return `${SCORED}: ${what}`;
   const head = cmd.id === "stats" && trendOnly(values) ? "Trend" : variant ? `${cmd.title} (${variant.label})` : cmd.title;
-  return `${head}: ${question(cmd, values, labels) ?? fileLabel(basename(input))}`;
+  return `${head}: ${question(cmd, values, labels) ?? what}`;
 }
+
+/** A scoring run's name, before what it scored. */
+const SCORED = "Segmentation scored against ground truth";

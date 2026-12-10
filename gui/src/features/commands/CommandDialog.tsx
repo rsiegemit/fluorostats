@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAnalyses, useCommandCatalog, usePalette, useTable } from "@/api/hooks";
+import { useAnalyses, useCommandCatalog, useJobs, usePalette, useTable } from "@/api/hooks";
 import type { ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
@@ -7,6 +7,7 @@ import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
 import { defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
+import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
@@ -19,6 +20,13 @@ export interface ParentRun {
   order?: readonly string[];
   /** The colour the user chose for the control, when not the default grey (`controlColor`). */
   recolour?: string | null;
+}
+
+/** A run of this app (e.g. a run being scored) by its own name, not its folder's; undefined for any other input. */
+function useRunName(input: string): string | undefined {
+  const runLabel = useRunLabel();
+  const job = useJobs().data?.find((j) => j.output_dir === input);
+  return job ? runLabel(job).title : undefined;
 }
 
 export interface CommandDialogProps {
@@ -120,12 +128,12 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const { values, change, reset } = useCommandValues(cmd, table, variant, given, parent);
   const parentPath = parent?.path ?? null;
   const [output, setOutput] = useState(() => defaultOutput(cmd.id, variantId, parentPath));
-  const palette = usePalette().data ?? [];
   const { submit, submitting, error } = useSubmitCommand(onClose);
+  const inputName = useRunName(input);
   const shared = useJoinColumns(cmd, table, values, change);
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
   const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
-  const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette };
+  const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette: usePalette().data ?? [] };
   const groups = context.table?.groups.length ?? 0;
   const { sent, leftOut } = leftOutGroups(cmd, table, values, groups);
   const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values, { groups }), ...(leftOut.problem ? [leftOut.problem] : [])];
@@ -137,7 +145,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const run = () =>
     void submit({
       kind: cmd.id,
-      label: jobLabel(cmd, input, variant, valuesToSend(params, sent), columnLabels),
+      label: jobLabel(cmd, input, variant, valuesToSend(params, sent), columnLabels, inputName),
       input_file: input,
       variant: variantId,
       params: valuesToSend(params, sent),
@@ -145,7 +153,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
     });
   const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} />;
   return (
-    <Dialog wide title={cmd.title} subtitle={`${cmd.summary} On ${tableName(input)}.`} onClose={onClose} footer={footer}>
+    <Dialog wide title={cmd.title} subtitle={`${cmd.summary} On ${inputName ?? tableName(input)}.`} onClose={onClose} footer={footer}>
       {variant && <VariantPicker variants={cmd.variants} value={variant.id} onChange={chooseVariant} />}
       {shownParams(params, values)
         .filter((p) => isPath(p) && !p.fixed)
