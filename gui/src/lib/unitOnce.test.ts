@@ -13,4 +13,10 @@ describe("a measure's unit", () => {
     expect(axisTitle(metricInfo("volume_fraction"))).toBe("Volume fraction (%)");
     expect(axisTitle({ label: "Fold", format: "fold" })).toBe("Fold (×)");
   });
+  it("joins a label's own brackets rather than adding a second pair", () => {
+    // Regression (r8): the figure's axis read "Viability (by area) (%)"
+    expect(axisTitle({ label: "Viability (by area)", format: "percent" })).toBe("Viability (by area, %)");
+    expect(labelWithUnit("Live volume fraction (3D)", "%")).toBe("Live volume fraction (3D, %)");
+    expect(labelWithUnit("Depth imaged (µm)", "µm")).toBe("Depth imaged (µm)");
+  });
 });

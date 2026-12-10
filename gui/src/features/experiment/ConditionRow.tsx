@@ -5,10 +5,11 @@ import { ICON, ICON_LG } from "@/components/icon";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/app/store";
 import { dirname } from "@/lib/format";
+import { distinctNames } from "@/lib/distinctNames";
 import { viewWillChange } from "@/lib/focusRescue";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionHeader, unreadableNoteId } from "./ConditionHeader";
-import type { Action, Condition, Draft } from "./model";
+import { stackName, type Action, type Condition, type Draft } from "./model";
 import type { MappedProblem } from "./problems";
 import type { StackSelection } from "./selection";
 import { keyboardMove } from "./stackEdits";
@@ -17,6 +18,9 @@ import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
 import { ROLE } from "@/api/types";
+
+/** The characters a tile's name holds: its width (--tile and --space-4, 112 px) over a character of --text-md (about 7.5 px). */
+const TILE_CHARS = 14;
 
 export interface ConditionRowProps {
   draft: Draft;
@@ -41,8 +45,10 @@ export interface ConditionRowProps {
   onLeaveOut: (stackIds: string[]) => void;
   /** Remove this condition and its stacks (with an Undo). */
   onRemove: () => void;
-  /** Why the server cannot read a stack, by path. */
+  /** Why the server cannot read a stack, or the analysis cannot measure one (`unfit`), by path. */
   unreadable: ReadonlyMap<string, string>;
+  /** The stacks read that the analysis cannot measure (a 2D image for an analysis of depth, a flat stack). */
+  unfit?: ReadonlySet<string>;
 }
 
 /** The line showing where a dragged condition would land: above this row, or below the last. */
@@ -110,11 +116,12 @@ export function ConditionRow(p: ConditionRowProps) {
   );
 }
 
-function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
+function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable, unfit }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
+  const shortNames = distinctNames(c.stacks.map(stackName), TILE_CHARS);
   const openInExplore = useOpenInExplore();
   const move = (stackId: string, key: string) => {
     const action = keyboardMove(draft, stackId, key);
@@ -131,6 +138,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
         <div key={st.id} data-stack={st.id} className={s.tileSlot}>
           <StackTile
             stack={st}
+            shortName={shortNames[i]!}
             channel={channel}
             selected={selection.ids.includes(st.id)}
             lifted={!!drag.dragging?.includes(st.id)}
@@ -138,6 +146,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
             usesExtras={usesExtras}
             missing={missing.has(st.id)}
             unreadable={unreadable.get(st.path)}
+            unfit={unfit?.has(st.path)}
             describedBy={unreadableNoteId(c.id)}
             drag={drag}
             onSelect={(mods) => selection.click(st.id, mods)}

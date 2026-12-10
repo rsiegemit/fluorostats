@@ -11,8 +11,27 @@
   height: 100%;
   object-fit: cover;
 }
+/* a picture on its way (a large experiment's tiles wait their turn): the tile breathes, quietly */
 .waiting {
-  background: var(--raise);
+  animation: breathe var(--dur-pulse) ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    background: var(--raise);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waiting {
+    animation: none;
+    background: var(--raise);
+  }
+}
+/* no picture could be made: said in words, not left an empty square */
+.none {
+  display: grid;
+  place-content: center;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
 .tile {
   width: var(--tile);

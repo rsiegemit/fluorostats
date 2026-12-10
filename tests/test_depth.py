@@ -190,6 +190,10 @@ def test_fit_rejects_lambda_beyond_acquired_range():
     assert np.isfinite(fit.r_squared)  # r_squared kept (fit was attempted)
     # M1: right-censored, not missing: lambda lies beyond the 96 um the stack spans
     assert (fit.censored, fit.bound_um) == ("above", pytest.approx(96.0))
+    # a poor fit (R² below the threshold) is rejected, not censored: it shows nothing about λ
+    noisy = fit_penetration_depth(z, y + np.where(np.arange(z.size) % 2, 3.0, -3.0))
+    assert noisy.r_squared < 0.85 and not noisy.fit_ok
+    assert (noisy.censored, noisy.bound_um) == ("", None)
 
 
 def test_a_lambda_shorter_than_a_step_is_censored_below_and_a_good_fit_not_at_all():

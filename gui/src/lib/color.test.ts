@@ -45,7 +45,7 @@ describe("colors", () => {
     // a thirteenth condition shares the first one's colour, never its shape
     expect(colours[12]).toBe(colours[0]);
     expect(seriesName(series[12]!)).toBe("Sky blue, square");
-    expect(seriesName(series[6]!)).toBe("Dark green");
+    expect(seriesName(series[6]!)).toBe("Coral");
     expect(seriesShape(CONTROL_SERIES)).toBe("circle");
     // with a control, the twelve others still have twelve colours
     const withControl = conditionSeries(names.slice(0, 13), "C1");
@@ -135,11 +135,24 @@ describe("the figure palette", () => {
     }
   });
 
-  it("draws the violet at 3:1 or more on white paper, and edges exported dots in ink while any colour is under 3:1", () => {
+  it("gives every condition colour a hue family of its own, so twelve conditions never read as pairs of one", () => {
+    const labHue = (hex: string) => {
+      const [, a, b] = simulated(hex, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+      return { chroma: Math.hypot(a!, b!), hue: ((Math.atan2(b!, a!) * 180) / Math.PI + 360) % 360 };
+    };
+    const chromatic = SLOTS.map((slot) => [slot, labHue(token(`--c-${slot}`)!)] as const).filter(([, c]) => c.chroma >= 15);
+    expect(chromatic).toHaveLength(12);
+    chromatic.forEach(([a, p], i) =>
+      chromatic.slice(i + 1).forEach(([b, q]) => {
+        const gap = Math.abs(p.hue - q.hue) % 360;
+        expect(Math.min(gap, 360 - gap), `slots ${a} and ${b}`).toBeGreaterThanOrEqual(18);
+      }),
+    );
+  });
+
+  it("draws every slot, the yellow included, at 3:1 or more on white paper, so no dot fades into the page", () => {
     const contrast = (hex: string) => 1.05 / (luminance(hex) + 0.05);
-    expect(contrast(token("--fig-c-3")!)).toBeGreaterThanOrEqual(3);
-    const dots = readFileSync(join(process.cwd(), "src/features/results/board/JournalDots.module.css"), "utf8");
-    if (paper.some((hex) => contrast(hex) < 3)) expect(dots).toMatch(/\.figure \.dot \{[^}]*stroke: var\(--fig-ink\);/);
+    SLOTS.forEach((slot, i) => expect(contrast(paper[i]!), `figure slot ${slot} (${paper[i]}) on white`).toBeGreaterThanOrEqual(3));
   });
 });
 

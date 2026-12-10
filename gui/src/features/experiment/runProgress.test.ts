@@ -22,8 +22,17 @@ describe("the log as read on the Running screen", () => {
       "  warnings.warn('resource_tracker: process died unexpectedly, '\n" +
       "/src/fluorostats/cli_measure.py:138: RuntimeWarning: no channel name identifies the green channel\n" +
       "  metrics, vol, mask = measure_loaded_volume(\n";
-    expect(readableLog(teardown)).toBe(
-      "Measured c1 (Cond 1)\n/src/fluorostats/cli_measure.py:138: RuntimeWarning: no channel name identifies the green channel\n  metrics, vol, mask = measure_loaded_volume(\n",
+    // the analysis's own warning stays, as its message: without the code location and the source line under it
+    expect(readableLog(teardown)).toBe("Measured c1 (Cond 1)\nWarning: no channel name identifies the green channel\n");
+  });
+
+  it("says each warning once, in the app's words, however often the run repeats it", () => {
+    const warn = (file: string) =>
+      `/src/fluorostats/cli_methods.py:211: RuntimeWarning: ${file}: no y/x calibration found in the file; assuming 1.0 µm per pixel. Check voxel_size_um.\n  arr = iq_io.load_auto(path)\n`;
+    expect(readableLog(warn("a.tif") + warn("a.tif") + warn("b.tif") + "Done.")).toBe(
+      "Warning: a.tif: no y/x calibration found in the file; assuming 1.0 µm per pixel. Check the pixel size the microscope saved with the file.\n" +
+        "Warning: b.tif: no y/x calibration found in the file; assuming 1.0 µm per pixel. Check the pixel size the microscope saved with the file.\n" +
+        "Done.",
     );
   });
 });

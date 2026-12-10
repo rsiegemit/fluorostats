@@ -1,7 +1,7 @@
 import { StopRun } from "@/features/jobs/StopRun";
 import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Download, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ICON_SM } from "@/components/icon";
 import { ICON } from "@/components/icon";
@@ -13,7 +13,7 @@ import { isAnalysisId, summarySpec } from "@/lib/analyses";
 import { channelTableWarning } from "@/lib/channels";
 import { fileNamed } from "./summaryModel";
 import { firstSliceWarnings } from "./depthModel";
-import type { Job, Run } from "@/api/types";
+import type { Job, Run, Table } from "@/api/types";
 import { Button, Tooltip, usePopoverDismissal } from "@/components";
 import { durationText, fmtWhen, isActive, jobStatusLabel, resultsHref, runStart, upsertJob } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
@@ -53,20 +53,29 @@ function useCancelRun(job: Job | null) {
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const counted = (n: number, noun: string) => `${NUMBER_WORDS[n] ?? n} ${noun}${n === 1 ? "" : "s"}`;
 
-/** "15 stacks in four conditions", "four conditions", or null when the record names none. */
-function runSize(run: Run | null): string | null {
-  const conditions = conditionOrder(run?.config ?? null).length;
-  const stacks = stackPaths(run?.config ?? null).size;
-  if (!conditions) return null;
-  return `${stacks ? `${stacks} stacks in ` : ""}${counted(conditions, "condition")}`;
+/** "15 stacks in four conditions", "four conditions", or null when the record names none. A folder run's
+    conditions and stacks are its per-sample table's (`perSample`, its condition column `group`): the samples
+    it measured, by the folders it read them from (a linked file is recorded at its target, in another folder).
+    "three conditions, one with nothing measured" when the table holds no row of some of the record's conditions. */
+export function runSize(config: Run["config"] | null, perSample: Table | null = null, group: string | null = null): string | null {
+  const gi = perSample && group ? perSample.columns.indexOf(group) : -1;
+  const names = perSample && gi >= 0 ? perSample.rows.map((r) => String(r[gi] ?? "")) : [];
+  const order = conditionOrder(config, names);
+  const listed = stackPaths(config).size;
+  const measured = perSample && gi >= 0 && !perSample.truncated ? (perSample.total ?? perSample.rows.length) : 0;
+  const stacks = listed || measured;
+  if (!order.length) return null;
+  const seen = new Set(names);
+  const empty = names.length ? order.filter((c) => !seen.has(c)).length : 0;
+  return `${stacks ? `${stacks} ${stacks === 1 ? "stack" : "stacks"} in ` : ""}${counted(order.length, "condition")}${empty ? `, ${NUMBER_WORDS[empty] ?? empty} with nothing measured` : ""}`;
 }
 
-/** The run's per-sample table, when its analysis has one: its stacks' channels are checked from it. */
+/** The run's per-sample table, when its analysis has one (its stacks' channels are checked from it), and its condition column. */
 function usePerSample(run: Run | null, tool: string | null) {
   const catalog = useAnalyses();
   const spec = tool && isAnalysisId(tool) ? summarySpec(tool, catalog.data) : null;
   const file = spec && run ? fileNamed(run.files, spec.perSample) : null;
-  return useTable(file?.path ?? null).data ?? null;
+  return { table: useTable(file?.path ?? null).data ?? null, group: spec?.groupColumn ?? null };
 }
 
 /** A depth run's per-stack profiles (depth_profiles_long.csv), read only when it measured from the first slice. */
@@ -105,12 +114,12 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const status = job && job.status !== "succeeded" ? jobStatusLabel(job) : null;
   // one fact per line, so a narrow rail never leaves a separator dangling at a line end
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
-  const facts = [gist, runSize(run), status, timing].filter((f): f is string => !!f);
   // the stacks a run measured on other channels than the rest are said here, never only in the log
   const perSample = usePerSample(run, tool);
+  const facts = [gist, runSize(run?.config ?? null, perSample.table, perSample.group), status, timing].filter((f): f is string => !!f);
   // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
   const unnamed = channelFlagWarnings(run?.config ?? null);
-  const odd = perSample && !unnamed.length ? channelTableWarning(perSample) : null;
+  const odd = perSample.table && !unnamed.length ? channelTableWarning(perSample.table) : null;
   // a depth run from the first slice of stacks that seem to start above the gel: said with its results, not only before the run
   const profiles = useStackProfiles(run, tool);
   const resolved = run?.config?.resolved as { surface?: unknown } | undefined;
@@ -141,6 +150,8 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
           <summary>
             <TriangleAlert {...ICON_SM} className={s.warnGlyph} aria-hidden="true" />
             {n.summary}
+            {/* one chevron in every engine: the browser's own marker is hidden (WebKit draws a triangle, Chromium none here) */}
+            <ChevronRight {...ICON_SM} className={s.chevron} aria-hidden="true" />
           </summary>
           <p>{n.detail}</p>
         </details>

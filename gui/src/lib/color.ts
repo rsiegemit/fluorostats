@@ -30,12 +30,12 @@ export const SERIES = [
   { token: "--c-5", name: "Reddish purple" },
   { token: "--c-6", name: "Yellow" },
   { token: "--c-ctrl", name: "Grey" },
-  { token: "--c-7", name: "Dark green" },
-  { token: "--c-8", name: "Olive" },
-  { token: "--c-9", name: "Plum" },
-  { token: "--c-10", name: "Purple" },
-  { token: "--c-11", name: "Magenta" },
-  { token: "--c-12", name: "Crimson" },
+  { token: "--c-7", name: "Coral" },
+  { token: "--c-8", name: "Amber" },
+  { token: "--c-9", name: "Green" },
+  { token: "--c-10", name: "Aqua" },
+  { token: "--c-11", name: "Blue" },
+  { token: "--c-12", name: "Orchid" },
 ] as const;
 
 const SERIES_TOKENS: readonly string[] = SERIES.map((s) => s.token);

@@ -61,7 +61,7 @@ test("Compare groups tests a trend in the groups' order, and charts the means ag
   test.setTimeout(JOB_TIMEOUT + 60_000);
   const dialog = await openCountsCommand(page, "Compare groups…", "Compare groups");
   await dialog.getByRole("combobox", { name: "Groups come from" }).selectOption("day");
-  await dialog.getByRole("checkbox", { name: /Trend across ordered groups/ }).check();
+  await dialog.getByRole("switch", { name: /Trend across ordered groups/ }).check();
   // the order starts at the groups as they first appear in the table, and its rows move
   const order = dialog.getByRole("group", { name: "Groups, in order" });
   await expect(order.getByRole("listitem")).toHaveText(["d1", "d3", "d7"]);
@@ -69,7 +69,7 @@ test("Compare groups tests a trend in the groups' order, and charts the means ag
   await expect(order.getByRole("listitem")).toHaveText(["d1", "d7", "d3"]);
   await order.getByRole("button", { name: "Move d3 earlier" }).click();
   await expect(order.getByRole("listitem")).toHaveText(["d1", "d3", "d7"]);
-  await dialog.getByRole("checkbox", { name: /^auto count$/i }).check();
+  await dialog.getByRole("switch", { name: /^auto count$/i }).check();
   const body = await runAndWait(page, dialog);
   expect(body.params).toMatchObject({ group: "day", analyses: ["pairs", "trend"], order: "d1, d3, d7", metrics: ["auto_count"] });
 
@@ -113,7 +113,8 @@ test("2D coverage warns before reading a folder of z-stacks, and a run refuses a
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await page.getByRole("menuitemradio", { name: "2D coverage" }).click();
   await expect(page.getByText(/\w+\.tif is a z-stack of \d+ slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks\.$/)).toBeVisible();
-  const run = page.getByRole("button", { name: "Run the analysis" });
+  // the folder filled the experiment: the folder analysis runs on its conditions
+  const run = page.getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled();
 
   await page.getByRole("button", { name: /more settings/ }).click();

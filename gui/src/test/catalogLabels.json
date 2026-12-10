@@ -106,6 +106,12 @@
     "invert": false
    },
    {
+    "name": "retention_depths_um",
+    "label": "Signal left at depths",
+    "kind": "text",
+    "invert": false
+   },
+   {
     "name": "n_surface",
     "label": "Surface slices to normalise by",
     "kind": "integer",
@@ -277,6 +283,12 @@
     "name": "opening",
     "label": "Speck removal",
     "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "downsample_xy",
+    "label": "Pool pixels across",
+    "kind": "integer",
     "invert": false
    },
    {
@@ -580,6 +592,12 @@
     "invert": false
    },
    {
+    "name": "measure_where",
+    "label": "Each measure's accepted values",
+    "kind": "measure_filters",
+    "invert": false
+   },
+   {
     "name": "analyses",
     "label": "Tests",
     "kind": "choices",
@@ -858,7 +876,7 @@
    {
     "name": "also",
     "label": "Also rank these methods",
-    "kind": "columns",
+    "kind": "metrics",
     "invert": false
    },
    {

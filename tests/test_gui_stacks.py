@@ -83,6 +83,23 @@ def test_a_thumbnail_is_the_slice_with_most_contrast_as_explore_shows_it(env):
     assert c.get("/api/stack/thumb", params={"path": path, "max_dim": 2}).status_code == 422
 
 
+def test_a_thumbnail_says_how_its_stack_was_imaged(env):
+    """The picture's X-Imaging header: shape, voxel size, channels, and the one value of an
+    all-zero or flat channel, so Experiment checks its stacks without reading them again."""
+    import json
+    from urllib.parse import unquote
+
+    from gui_data import write_stack
+
+    c, root, b2 = env["client"], env["root"], env["paths"]["b2"]
+    said = json.loads(unquote(c.get("/api/stack/thumb", params={"path": b2}).headers["X-Imaging"]))
+    assert said["shape"] == [2, *SHAPE] and said["voxel_um"] == pytest.approx([4.8, 2.5, 2.5])
+    assert said["calibrated"] is True and len(said["channels"]) == 2 and said["constant"] is None
+    flat = write_stack(root / "zeros.tif", np.zeros((4, 16, 16)))
+    zero = c.get("/api/stack/thumb", params={"path": flat})
+    assert json.loads(unquote(zero.headers["X-Imaging"]))["constant"] == 0.0
+
+
 def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     c, root = env["client"], env["root"]
     meta = c.get("/api/stack/meta", params={"path": env["paths"]["image"]}).json()
@@ -230,3 +247,21 @@ def test_only_warnings_for_the_user_are_shown_and_a_library_deprecation_is_logge
         assert user_notes(caught) == ["no voxel size: 1 um assumed", "skeleton_metrics failed"]
     logged = caplog.text
     assert "Setting the shape" in logged and "a later default" in logged and "soon gone" in logged
+
+
+@pytest.mark.parametrize(
+    ("names", "c", "label"),
+    [
+        (["Ch1", "Ch2"], 1, "Channel 2"),
+        (["CH0"], 0, "Channel 1"),
+        (["C 3"], 0, "Channel 1"),
+        (["", "FITC"], 0, "Channel 1"),
+        (["", "FITC"], 1, "FITC"),
+        (["DAPI"], 2, "Channel 3"),
+        (["Chromeo 488"], 0, "Chromeo 488"),
+    ],
+)
+def test_a_channel_is_named_by_its_dye_else_by_its_number_from_one(names, c, label):
+    from fluorostats.gui.stacks import channel_label
+
+    assert channel_label(names, c) == label

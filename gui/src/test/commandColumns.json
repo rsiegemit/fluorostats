@@ -202,7 +202,8 @@
   "fn",
   "n_pred",
   "n_gt",
-  "mAP"
+  "mAP",
+  "paired_by"
  ],
  "validation_against.csv": [
   "condition",
@@ -219,7 +220,8 @@
   "fn",
   "n_pred",
   "n_gt",
-  "mAP"
+  "mAP",
+  "paired_by"
  ],
  "validation_ap.csv": [
   "condition",
@@ -240,7 +242,8 @@
   "test",
   "ci",
   "n_boot",
-  "seed"
+  "seed",
+  "ci_note"
  ],
  "validation_summary.csv": [
   "condition",
@@ -251,7 +254,8 @@
   "ci_high",
   "ci",
   "n_boot",
-  "seed"
+  "seed",
+  "ci_note"
  ],
  "welch.csv": [
   "metric",

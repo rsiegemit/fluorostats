@@ -3,7 +3,7 @@
 // A "Control" condition's "Control 1", "Control 2" are samples; "blank.tif" beside them may not be.
 
 import { basename, dirname, fileStem } from "@/lib/format";
-import { isBlankName } from "@/features/library/libraryModel";
+import { isBlankName, isLabelName } from "@/features/library/libraryModel";
 import type { Draft } from "./model";
 import { ROLE } from "@/api/types";
 
@@ -59,7 +59,8 @@ function suggestion(stacks: readonly RunStack[], flagged: ReadonlySet<string>): 
 
 /** The question to ask before a run of `stacks`, or null when no file looks like a blank. */
 export function blankQuestion(stacks: readonly RunStack[]): BlankQuestion | null {
-  const files = stacks.filter((s) => isBlankName(s.path)).map((s) => s.path);
+  // a label image or mask is ground truth, never a blank (Run asks about it apart)
+  const files = stacks.filter((s) => isBlankName(s.path) && !isLabelName(s.path)).map((s) => s.path);
   if (!files.length) return null;
   const flagged = new Set(files);
   const names = [...new Set(stacks.filter((s) => flagged.has(s.path)).map((s) => s.condition))];

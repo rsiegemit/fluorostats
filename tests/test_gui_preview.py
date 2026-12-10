@@ -88,6 +88,7 @@ def test_depth_preview(env):
     out = r.json()
     assert len(out["profile"]["depth_um"]) > 5 and "0_100um" in out["auc"]
     assert out["surface"]["surface_mode"] == "detect" and "lambda_um" in out["fit"]
+    assert {"censored", "bound_um"} <= set(out["fit"])  # why λ is missing, as the run says
     assert any("reaches past" in w for w in out["warnings"])  # the 0-200 µm window
     plain = c.post("/api/preview/depth", json={"path": p["b1"]}).json()
     assert plain["surface"]["surface_offset_um"] is None
@@ -259,6 +260,15 @@ def test_quant2d_preview_runs_measure_image_and_outlines_the_mask(env):
     assert stack.status_code == 422 and "2D images" in stack.json()["detail"]
 
 
+@pytest.mark.parametrize("kind", ["domains", "depth", "quant3d"])
+def test_an_analysis_of_depth_refuses_a_single_2d_image(env, kind):
+    """The reverse of 2D coverage refusing a z-stack: one slice has no depth, so no
+    share of gel volume or penetration is reported for it."""
+    c, image = env["client"], env["paths"]["image"]
+    r = c.post(f"/api/preview/{kind}", json={"path": image})
+    assert r.status_code == 422 and ("z-stack" in r.json()["detail"])
+
+
 def test_viability_preview_runs_the_driver_per_stack_function(env):
     from fluorostats import viability_batch
 
@@ -401,3 +411,29 @@ def test_the_estimate_says_whether_a_preview_fits_and_how_to_make_it_fit(env, mo
     monkeypatch.setattr(parallel, "physical_memory_bytes", lambda: None)
     unknown = c.post("/api/preview/estimate", json=body).json()
     assert unknown["fits"] and unknown["limit_bytes"] is None and unknown["region"] is None
+
+
+def test_quant3d_preview_counts_objects_as_the_run_does(env):
+    """Count objects (and its split and border options, tiling and densities) change the
+    preview: its object count is the run's (`cli_measure.measure_volume`)."""
+    from fluorostats import cli_measure
+
+    c, b1 = env["client"], env["paths"]["b1"]
+    plain = c.post("/api/preview/quant3d", json={"path": b1, "channel": 0}).json()["summary"]
+    assert "n_objects" not in plain
+    body = {"path": b1, "channel": 0, "count_objects": True, "tile_grid": "3,3"}
+    out = c.post("/api/preview/quant3d", json=body).json()["summary"]
+    seg = ("threshold", "threshold_scale", "min_size", "sigma", "bg_radius", "opening")
+    run = cli_measure.measure_volume(
+        b1, ch_override=0, no_skeleton=True, prune=True, min_branch_length=0.0,
+        overlay_dir=None, input_root=None, count_objects=True, tile_grid=(3, 3),
+        **{k: getattr(Quant3DIn(path=b1), k) for k in seg},
+    )  # fmt: skip
+    assert out["n_objects"] == run["n_objects"] > 0
+    assert out["object_density_per_mm3"] == pytest.approx(run["object_density_per_mm3"])
+    assert out["coverage_tile_cv"] == pytest.approx(run["coverage_tile_cv"])
+    assert "eq_diameters_um" not in out  # the per-object list is the run's alone
+    border = {**body, "count_objects": False, "exclude_border_objects": True}
+    bordered = c.post("/api/preview/quant3d", json=border).json()["summary"]
+    assert bordered["n_objects"] <= out["n_objects"]
+    assert c.post("/api/preview/quant3d", json={**body, "tile_grid": "0,3"}).status_code == 422

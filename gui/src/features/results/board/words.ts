@@ -10,6 +10,13 @@ const MINUS = "−";
 
 const minus = (text: string) => text.replace(/^-/, MINUS);
 
+/** A condition's name as a sentence says it: a name that is only a number ("2", "1.5 %") reads as "condition 2", never "Every 2 sample". */
+export const said = (name: string) => (/^[\s\p{Nd}.,%+−-]+$/u.test(name) && /\p{Nd}/u.test(name) ? `condition ${name.trim()}` : name);
+/** A sentence opening on `said` words: "Condition 2 is higher…"; a name of letters stays as the user wrote it. */
+export const capitalFirst = (text: string) => text.replace(/^condition /, "Condition ");
+/** `said` at the start of a sentence. */
+export const saidFirst = (name: string) => capitalFirst(said(name));
+
 /** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 10 000. */
 export function sigText(v: number): string {
   const a = Math.abs(v);

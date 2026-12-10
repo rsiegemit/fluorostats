@@ -160,8 +160,8 @@ const METRICS: Record<string, MetricInfo> = {
     format: "fold",
     help: "Each structure's mean intensity divided by the gel just around it, averaged with large structures counting more.",
   },
-  mean_intensity_domain: { label: "Intensity inside structures", format: "number", help: "Mean blank-subtracted intensity of every voxel inside a structure." },
-  mean_intensity_matrix: { label: "Intensity of surrounding gel", format: "number", help: "Mean blank-subtracted intensity of the gel outside the structures." },
+  mean_intensity_domain: { label: "Intensity inside structures", format: "number", help: "Mean intensity (less the blank, when there is one) of every voxel inside a structure." },
+  mean_intensity_matrix: { label: "Intensity of surrounding gel", format: "number", help: "Mean intensity (less the blank, when there is one) of the gel outside the structures." },
   clark_evans_R: {
     label: "Spacing pattern (Clark–Evans R)",
     format: "number",
@@ -176,12 +176,12 @@ const METRICS: Record<string, MetricInfo> = {
   y_um: num("Position down the image", "Position of the centre down the image (y).", "µm"),
   x_um: num("Position across the image", "Position of the centre across the image (x).", "µm"),
   "domains:depth_um": num("Depth", "Depth of the centre below the gel surface.", "µm"),
-  mean_inside: num("Intensity inside", "Mean blank-subtracted intensity inside the structure."),
-  mean_shell: num("Intensity just around it", "Mean blank-subtracted intensity of the gel in a thin shell round the structure."),
+  mean_inside: num("Intensity inside", "Mean intensity (less the blank, when there is one) inside the structure."),
+  mean_shell: num("Intensity just around it", "Mean intensity (less the blank, when there is one) of the gel in a thin shell round the structure."),
   enrichment: { label: "Brightness inside vs around", format: "fold", help: "The structure's mean intensity divided by that of the gel just around it." },
-  mean_domain: { label: "Inside structures", format: "number", help: "Mean blank-subtracted intensity inside structures at this depth." },
-  mean_matrix: { label: "Surrounding gel", format: "number", help: "Mean blank-subtracted intensity of the gel outside structures at this depth." },
-  mean_depleted: { label: "Darker than around it", format: "number", help: "Mean blank-subtracted intensity of gel darker than its surroundings at this depth." },
+  mean_domain: { label: "Inside structures", format: "number", help: "Mean intensity (less the blank, when there is one) inside structures at this depth." },
+  mean_matrix: { label: "Surrounding gel", format: "number", help: "Mean intensity (less the blank, when there is one) of the gel outside structures at this depth." },
+  mean_depleted: { label: "Darker than around it", format: "number", help: "Mean intensity (less the blank, when there is one) of gel darker than its surroundings at this depth." },
   // the domains analysis's own word: another table's density_per_mm3 is not of structures
   "domains:density_per_mm3": { label: "Structures per mm³", format: "number", help: "Structures counted per cubic millimetre of usable gel." },
   "domains:volume_fraction": { label: "Share of gel volume", format: "percent", help: "Volume inside structures, as a share of the analysed gel volume." },
@@ -263,8 +263,14 @@ const METRICS: Record<string, MetricInfo> = {
   surface_censored_fraction: share("Surface not found", "Share of the field where no gel surface was detected; those pixels are left out of the profile."),
   voxel_z_um: record("Slice spacing", "Distance between z slices.", "µm"),
   n_slices: record("Slices", "Number of z slices in the stack."),
+  // a note in words (empty when the channels were named), never a measure, even when no stack needed one
+  channel_note: record("Channel note", "Why a stack's live and dead channels were taken by position, when they were."),
   // Live/Dead viability
-  viability_area: { label: "Viability (by area)", format: "percent", help: "Live area as a share of live plus dead area on the projection." },
+  viability_area: {
+    label: "Viability (by area)",
+    format: "percent",
+    help: "Live area as a share of live plus dead area, segmented on the maximum projection itself (thresholds found in 2D).",
+  },
   live_cov_frac: { label: "Live coverage", format: "percent", help: "Share of the projected field covered by live signal." },
   live_density_permm2: { label: "Live cells per mm²", format: "number", help: "Live cells counted per square millimetre of field." },
   dead_cov_frac: share("Dead coverage", "Share of the projected field covered by dead signal."),
@@ -288,7 +294,10 @@ const METRICS: Record<string, MetricInfo> = {
   live_frac_3d: share("Live volume fraction (3D)", "Share of the stack's volume segmented as live."),
   live_frac_midplane: share("Live fraction, middle slice", "Share of the stack's middle slice segmented as live (in 3D): the 2D shortcut of imaging one plane."),
   viability_3d: share("Viability (3D, voxelwise)", "Live voxels as a share of live plus dead voxels, in the whole volume."),
-  viability_mip: share("Viability, projection", "Live as a share of live plus dead pixels in the projection of the 3D masks: the 2D shortcut of a maximum projection."),
+  viability_mip: share(
+    "Viability, 3D masks projected",
+    "Live as a share of live plus dead pixels once the stack's 3D masks are projected flat: the 2D shortcut compared with 3D. Not Viability (by area), which segments the projected image itself, so the two can differ by many points.",
+  ),
   viability_midplane: share("Viability, middle slice", "Live as a share of live plus dead pixels in the stack's middle slice: the 2D shortcut of imaging one plane."),
   viability_brightest: share("Viability, brightest slice", "Live as a share of live plus dead pixels in the stack's brightest slice: the 2D shortcut of imaging the plane in focus."),
   viability_mean_slices: share("Viability, mean of slices", "The mean of every slice's own viability (slices with a live or dead pixel)."),
@@ -421,6 +430,12 @@ export function metricInfo(column: string, analysis?: AnalysisId | null): Metric
   return shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" };
 }
 
+/** Whether the dictionary names `column` as a measure (or a measure's window), not a record of how it was made. */
+export const isKnownMeasure = (column: string): boolean => {
+  const info = METRICS[column] ?? (windowBase(column) ? METRICS[windowBase(column)!] : undefined);
+  return !!info && !info.bookkeeping;
+};
+
 /** A per-sample column's metric; a per-window column ("auc_absolute_0_100um") is read as its metric and window label. */
 export function columnMetric(column: string, analysis?: AnalysisId | null): { info: MetricInfo; window: string | null } {
   if ((analysis && METRICS[`${analysis}:${column}`]) || METRICS[column]) return { info: metricInfo(column, analysis), window: null };
@@ -444,12 +459,16 @@ export const measureValidityFilters = (metrics: readonly string[], columns: read
   });
 
 /** A label with its unit in brackets, once: "Network length (µm)", but "Normalised AUC, 0–200 µm" as it is. */
-export const labelWithUnit = (label: string, unit: string | null | undefined): string => (unit && !label.includes(unit) ? `${label} (${unit})` : label);
+/** A label and its unit in brackets, "Network length (µm)"; a label that already ends in brackets takes the unit
+    inside them, "Viability (by area, %)", never a second pair ("Viability (by area) (%)"). */
+export function labelWithUnit(label: string, unit: string | null | undefined): string {
+  if (!unit || label.includes(unit)) return label;
+  return label.endsWith(")") ? `${label.slice(0, -1)}, ${unit})` : `${label} (${unit})`;
+}
 
 /** A value axis's title: the measure and its unit, "Volume fraction (%)", "Network length (µm)"; never the unit twice ("Normalised AUC, 0–200 µm"). */
 export function axisTitle(info: Pick<MetricInfo, "label" | "format" | "unit">): string {
-  const unit = info.format === "percent" ? "%" : info.format === "fold" ? "×" : info.unit;
-  return unit && !info.label.includes(unit) ? `${info.label} (${unit})` : info.label;
+  return labelWithUnit(info.label, info.format === "percent" ? "%" : info.format === "fold" ? "×" : info.unit);
 }
 
 /** A value in its metric's format: the number, and the unit to show beside it ("%" for a share). */

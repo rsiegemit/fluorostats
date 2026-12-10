@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import type { Run } from "@/api/types";
 import { Notice } from "@/components";
 import { basename, dirname, fmtNumber } from "@/lib/format";
-import { readRecord, type ShortBlank, type SizedBlank } from "@/lib/record";
+import { readRecord, withoutLeftOut, type ShortBlank, type SizedBlank } from "@/lib/record";
 import { sampleName } from "./board/words";
 import x from "./extras.module.css";
 
@@ -84,15 +84,15 @@ function ShortNote({ short }: { short: ShortBlank[] }) {
 
 /**
  * What a run did with blanks, above every view (run_config.json): files a folder run left
- * out of its samples, chosen as blanks before the run; files named like blanks that were
+ * out of its samples, as label images or masks or chosen as blanks before the run; files named like blanks that were
  * measured as samples; stacks of a depth run deeper than their blank, below whose last
  * slice that slice's level was subtracted; and stacks imaged at another size than their blank. Each is one line until
- * opened.
+ * opened. Files the user left out for another reason (`leftOut`, the job's) are not said to be blanks.
  */
-export function BlankNotices({ run, className }: { run: Run; className?: string }) {
-  const record = readRecord(run.config);
-  const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short, sizedBlanks: sized } = record ?? { blanksLeftOut: [], blankNamedSamples: [], shortBlanks: [], sizedBlanks: [] };
-  if (left.length + kept.length + short.length + sized.length === 0) return null;
+export function BlankNotices({ run, leftOut, className }: { run: Run; leftOut?: readonly string[]; className?: string }) {
+  const record = readRecord(withoutLeftOut(run.config, leftOut));
+  const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short, sizedBlanks: sized, labelsLeftOut: labels } = record ?? { blanksLeftOut: [], blankNamedSamples: [], shortBlanks: [], sizedBlanks: [], labelsLeftOut: [] };
+  if (left.length + kept.length + short.length + sized.length + labels.length === 0) return null;
   const shortList = (
     <ul className={x.failures} aria-label="Stacks deeper than their blank">
       {short.map((b) => (
@@ -105,6 +105,12 @@ export function BlankNotices({ run, className }: { run: Run; className?: string 
   );
   return (
     <div className={className}>
+      {labels.length > 0 && (
+        <Notice tone="info" title={`${plural(labels.length, "file", "files")} left out as ${labels.length === 1 ? "a label image or mask" : "label images or masks"}`}>
+          <p>Named like ground truth for scoring a segmentation, so not measured as samples. If one is a sample, run the analysis again and measure it.</p>
+          <FileList label="Files left out as label images" paths={labels} why="left out as a label image" />
+        </Notice>
+      )}
       {left.length > 0 && (
         <Folded tone="info" title={`${plural(left.length, "file", "files")} left out as ${left.length === 1 ? "a blank" : "blanks"}`}>
           <p>Chosen as {left.length === 1 ? "a blank" : "blanks"} (no-dye control) before the run, so not measured as samples. If one is a sample, run the analysis again and keep it.</p>

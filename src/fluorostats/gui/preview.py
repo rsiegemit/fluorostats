@@ -37,9 +37,10 @@ from ..depth import parse_window, window_label, window_title
 from ..io import READ_ERRORS
 from ..manifest import DEPTH_BOUNDS, Bound, depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
+from ..report import OBJECT_DIAMETERS
 from .catalog import GUI_AUC_WINDOWS, click_bounds, click_defaults
 from .security import confine
-from .stacks import Axis, png, request_stack, take_plane, user_notes
+from .stacks import Axis, Stack, png, request_stack, take_plane, user_notes
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 
@@ -187,6 +188,17 @@ def found_per_slice(found: np.ndarray) -> list[int]:
     return [int(np.unique(plane[plane > 0]).size) for plane in found]
 
 
+def _z_stack(st: Stack, analysis: str) -> Stack:
+    """``st`` when it has more than one z slice; HTTP 422 for a single 2D image, which an
+    analysis of depth measures as nonsense (one slice has no depth), as 2D coverage refuses
+    a z-stack."""
+    if st.data.shape[1] == 1:
+        raise HTTPException(
+            422, f"{st.path.name} is a single 2D image; {analysis} measures z-stacks"
+        )
+    return st
+
+
 # A region of a stack, (y0, y1, x0, x1) in its pixels.
 Region = tuple[int, int, int, int]
 
@@ -226,6 +238,26 @@ class Quant3DIn(BaseModel):
     min_branch_length: float = bounded(_Q3["min_branch_length"], _Q3B["min_branch_length"])
     downsample_xy: int = bounded(_Q3["downsample_xy"], _Q3B["downsample_xy"])
     region: Region | None = None  # a central region of the stack only (`budget.central_region`)
+    count_objects: bool = _Q3["count_objects"]
+    split_min_distance_um: float = Field(_Q3["split_min_distance_um"], ge=0)
+    exclude_border_objects: bool = _Q3["exclude_border_objects"]
+    tile_grid: str = _Q3["tile_grid"]
+    tile_reducer: Literal["mean", "median"] = _Q3["tile_reducer"]
+    densities: bool = _Q3["densities"]
+
+
+def _counted(mask: np.ndarray, meta: dict, body: Quant3DIn) -> dict[str, Any]:
+    """quant3d's object count of the previewed mask (`cli_measure.object_metrics`), as
+    the run counts it (a split distance counts objects too); {} when it is not asked for.
+    The per-object list (objects.csv) is the run's alone."""
+    if not (body.count_objects or body.split_min_distance_um > 0 or body.exclude_border_objects):
+        return {}
+    found = cli_measure.object_labels(
+        mask, meta, body.split_min_distance_um, body.min_size, body.exclude_border_objects
+    )
+    counted = cli_measure.object_metrics(mask, meta, *found)
+    counted.pop(OBJECT_DIAMETERS)
+    return counted
 
 
 def _region(data: np.ndarray, region: Region | None, factor: int):
@@ -263,6 +295,9 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         no_skeleton=not body.measure_skeleton,
         prune=body.prune,
         min_branch_length=body.min_branch_length,
+        tile_grid=_run(cli_options.parse_tile_grid, body.tile_grid),
+        tile_reducer=body.tile_reducer,
+        densities=body.densities,
         sigma=body.sigma,
         bg_radius=body.bg_radius,
         threshold=body.threshold,
@@ -271,6 +306,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         opening=body.opening,
         notes=notes,
     )
+    metrics = {**metrics, **_run(_counted, mask, meta, body)}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     grid = None if region is None else _grid(st.data, f)
     key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), f, origin, grid))
@@ -367,7 +403,7 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
     problems = domains_batch.param_problems(body.params)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = request_stack(request, body.path)
+    st = _z_stack(request_stack(request, body.path), "rounded structures in 3D")
     notes = list(st.warnings)
     blank_path = _path(request, body.blank)
     blank = 0.0
@@ -465,7 +501,7 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
     problems = depth_reducer_problems(body.surface, body.reducer) + window_problems(body.windows)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = request_stack(request, body.path)
+    st = _z_stack(request_stack(request, body.path), "dye penetration with depth")
     windows = [parse_window(w) for w in body.windows]
     cfg = {
         **body.model_dump(
@@ -501,6 +537,9 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
                 "I0": fit.I0,
                 "r_squared": fit.r_squared,
                 "fit_ok": fit.fit_ok,
+                # why λ is out of range ("above": right-censored, past the stack), as the run says
+                "censored": fit.censored,
+                "bound_um": fit.bound_um,
             }
         ),
         surface=clean(

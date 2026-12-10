@@ -236,7 +236,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
       <RunNotices run={run} />
       <ScoreRun run={run} path={path} />
       <FailuresNotice run={run} tool={tool} className={s.pad} />
-      <BlankNotices run={run} className={s.pad} />
+      <BlankNotices run={run} leftOut={jobs.find((j) => j.output_dir === path)?.left_out} className={s.pad} />
       <Tabs
         label="Result views"
         value={tab}

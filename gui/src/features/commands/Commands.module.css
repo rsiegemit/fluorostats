@@ -1,36 +1,25 @@
 .output input {
   width: 100%;
 }
+/* the figure kinds: one segmented control, a monochrome glyph and a short name each */
 .variants {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr));
-  gap: var(--space-2);
+  display: flex;
+  overflow-x: auto;
 }
-.variant {
-  display: grid;
-  justify-items: center;
+.kind {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--sunk);
+  white-space: nowrap;
+}
+.glyph {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
   color: var(--ink-2);
-  font-size: var(--text-sm);
 }
-.variant:hover {
-  border-color: var(--ink-off);
+[aria-checked="true"] .glyph {
   color: var(--ink);
-}
-.variantOn {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
-  color: var(--ink);
-}
-.sketch {
-  display: block;
-}
-.variantName {
-  text-align: center;
 }
 .actions {
   display: flex;

@@ -48,12 +48,24 @@ export interface RecordView {
   unblanked: string[];
   /** Files a folder run found but left out of its samples, chosen as blanks before the run (`--leave-out`; their paths). */
   blanksLeftOut: string[];
+  /** Files a run found but could not measure (its failures.csv, by name): never counted as measured. Not in run_config.json: the caller gives them. */
+  skipped?: readonly string[];
   /** Files measured as samples whose names look like blanks (no-dye controls): kept as samples (their paths). */
   blankNamedSamples: string[];
   /** Stacks of a depth run deeper than their blank reaches: past it, the blank's last level was subtracted. */
   shortBlanks: ShortBlank[];
   /** Stacks of a depth run whose blank was imaged at another (Y, X) size: only its per-slice level was subtracted. */
   sizedBlanks: SizedBlank[];
+  /** Live/Dead stacks whose live or dead channel no dye name identified (`channel_flags`): taken by position. */
+  channelFlags: ChannelFlag[];
+  /** Files a folder run left out of its samples as label images or masks (`label_images_left_out`; their paths). */
+  labelsLeftOut: string[];
+}
+
+/** A Live/Dead stack whose channels were taken by position; `kept` when it entered the means and tests (role primary). */
+export interface ChannelFlag {
+  stack: string;
+  kept: boolean;
 }
 
 /** A stack deeper than its blank (depth µm from the surface). */
@@ -111,6 +123,9 @@ const NOT_SETTINGS = new Set([
   "overwrite",
   "channel_names",
   "windows", // the depth driver's normalised copy of auc_windows_um
+  "channel_flags",
+  "label_images_left_out",
+  "label_images", // which of them a folder run left out: said with the files left out
   "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
   "blank_shorter_than_stacks",
   "blank_size_differs",
@@ -162,8 +177,8 @@ const channelText = (v: Json, names: readonly string[]): string => {
   if (typeof v === "string" && /^\d+$/.test(v)) return channelText(Number(v), names);
   if (typeof v !== "number") return v === null ? "Chosen automatically" : settingValue("channel", v);
   const name = names[v];
-  // as the settings form names it: the dye, else its place counted from 1
-  return name || `Channel ${v + 1}`;
+  // as the settings form names it: the dye, else its place counted from 1 (a reader's "Ch2" is no dye)
+  return name && !/^(ch|c)\s*\d+$/i.test(name.trim()) ? name : `Channel ${v + 1}`;
 };
 
 /** One recorded setting, labelled as the analysis form labels it (catalog `Param`), else humanised. */
@@ -216,6 +231,8 @@ const blankChoices = (config: Obj, filesRead: Obj) => ({
   blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter(isBlankName),
   shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   sizedBlanks: sizedBlanksOf(config.blank_size_differs),
+  channelFlags: (Array.isArray(config.channel_flags) ? config.channel_flags.filter(isObj) : []).map((f) => ({ stack: str(f.stack) ?? "", kept: f.role !== ROLE.aux })),
+  labelsLeftOut: strings(config.label_images_left_out),
 });
 
 function shortBlanksOf(v: unknown): ShortBlank[] {
@@ -238,6 +255,20 @@ function sizedBlanksOf(v: unknown): SizedBlank[] {
     const blankYX = sizeOf(r.blank_yx);
     return stackYX && blankYX ? [{ group: str(r.group) ?? "", stack: str(r.stack) ?? "", stackYX, blankYX }] : [];
   });
+}
+
+/** A path's last two parts ("GelMA 1D/a.oib"): a file the run recorded at its link's target still matches the path it was chosen by. */
+const tail = (p: string) => p.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
+
+/**
+ * The record without the files the user left out of a folder run (the job's `left_out`: a file that
+ * could not be read) among its --leave-out files, which the record keeps as blanks: those are said
+ * as left out, never as blanks.
+ */
+export function withoutLeftOut(config: Record<string, unknown> | null | undefined, leftOut: readonly string[] = []): Record<string, unknown> | null | undefined {
+  if (!isObj(config) || !leftOut.length || !Array.isArray(config.blanks_left_out)) return config;
+  const gone = new Set(leftOut.map(tail));
+  return { ...config, blanks_left_out: config.blanks_left_out.filter((p) => typeof p !== "string" || !gone.has(tail(p))) };
 }
 
 /** An analysis or command as the catalogs serve it: what a record is labelled from. */
@@ -293,7 +324,8 @@ export function readRecord(
 
   return {
     tool,
-    toolLabel: kindLabel(tool, catalog),
+    // an older record that names no analysis says so, never a placeholder name
+    toolLabel: tool ? kindLabel(tool, catalog) : "Not recorded",
     complete: config.status === undefined || config.status === "complete",
     version: str(packages.fluorostats),
     commit: str(env.fluorostats_commit),

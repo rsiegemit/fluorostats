@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import type { KeyboardEvent, MouseEvent } from "react";
+import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Check, X } from "lucide-react";
 import { ICON_SM_STRONG, ICON_STRONG } from "@/components/icon";
 import { IconButton, Tag } from "@/components";
@@ -19,6 +19,8 @@ const modifiers = (ev: MouseEvent | KeyboardEvent): Modifiers => ({ shift: ev.sh
 
 interface StackTileProps {
   stack: DraftStack;
+  /** Its name as the tile shows it while not edited: cut to stay apart from its neighbours' (distinctNames); its whole name when not given. */
+  shortName?: string;
   channel: number;
   selected: boolean;
   /** A dragged tile leaves a faint square where it was. */
@@ -28,8 +30,10 @@ interface StackTileProps {
   usesExtras: boolean;
   /** The file is gone: the tile says so instead of showing an empty square. */
   missing?: boolean;
-  /** Why the server cannot read the file: the tile says so instead of showing a picture. */
+  /** Why the server cannot read the file (or, `unfit`, why the analysis cannot measure it): the tile says so instead of showing a picture. */
   unreadable?: string;
+  /** The file was read, and `unreadable` says why the analysis cannot measure it. */
+  unfit?: boolean;
   /** The id of the note that says why the file cannot be read (its condition's), which describes the tile. */
   describedBy?: string;
   drag: TileDrag;
@@ -49,12 +53,12 @@ interface StackTileProps {
 /** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
     with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
     tile is pointed at, focused or selected (the bulk bar marks a selection too). */
-export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
+export function StackTile({ stack, shortName, channel, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const extra = usesExtras && stack.role === ROLE.aux;
-  const mark = missing ? "missing" : unreadable !== undefined ? "unreadable" : null;
-  const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} cannot be read: ${unreadable}` : `${file}. Double-click to open it in Explore.`;
+  const mark = missing ? "missing" : unreadable === undefined ? null : unfit ? "unmeasurable" : "unreadable";
+  const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${file}. Double-click to open it in Explore.`;
   const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
     if (ev.altKey && MOVE_KEYS.includes(ev.key)) {
       ev.preventDefault();
@@ -70,13 +74,13 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
         role="button"
         tabIndex={0}
         aria-pressed={selected}
-        aria-label={`${name}${extra ? ", extra field" : ""}${mark ? `, ${mark}` : ""}`}
+        aria-label={`${name}${extra ? ", extra field" : ""}${mark ? `, ${mark === "unmeasurable" ? "cannot be measured" : mark}` : ""}`}
         aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
-        aria-describedby={mark === "unreadable" ? describedBy : undefined}
+        aria-describedby={mark === "unreadable" || mark === "unmeasurable" ? describedBy : undefined}
         title={title}
         className={clsx(s.pick, selected && s.selected, lifted && s.lifted)}
         onClick={(ev) => onSelect(modifiers(ev))}
-        onDoubleClick={mark ? undefined : onOpen}
+        onDoubleClick={mark && mark !== "unmeasurable" ? undefined : onOpen}
         onKeyDown={onKeyDown}
         {...drag.tile(stack.id)}
       >
@@ -97,7 +101,24 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
           </Tag>
         </span>
       )}
-      <input className={s.tileName} value={name} aria-label={`Label for ${file}`} spellCheck={false} onChange={(ev) => onLabel(ev.target.value)} />
+      <TileName name={name} shortName={shortName ?? name} file={file} onLabel={onLabel} />
     </div>
+  );
+}
+
+/** A tile's label, cut to stay apart from its neighbours' while not edited, whole while it is. */
+function TileName({ name, shortName, file, onLabel }: { name: string; shortName: string; file: string; onLabel: (label: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <input
+      className={s.tileName}
+      value={editing ? name : shortName}
+      title={shortName === name ? undefined : name}
+      aria-label={`Label for ${file}`}
+      spellCheck={false}
+      onFocus={() => setEditing(true)}
+      onBlur={() => setEditing(false)}
+      onChange={(ev) => onLabel(ev.target.value)}
+    />
   );
 }
