@@ -9,7 +9,7 @@ import type { AnalysisId, CommandId, Job, Run } from "@/api/types";
 import { Button, EmptyState, IconButton, Notice, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
 import { useApp } from "@/app/store";
-import { commonFolder, dirname } from "@/lib/format";
+import { commonFolder } from "@/lib/format";
 import { useModKey } from "@/lib/useModKey";
 import { isAnalysisId } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
@@ -86,7 +86,8 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   // The top bar names the experiment: the folder every stack of this run came from, or, for a
   // side run (a trend, a figure) of a run's table, every stack of that run.
   const setFolderPath = useApp((st) => st.setFolderPath);
-  const parentRun = useRun(job?.parent && job.source ? dirname(job.source) : null);
+  const parentJob = useJobs().data?.find((j) => j.id === job?.parent && j.record);
+  const parentRun = useRun(parentJob?.output_dir ?? null);
   useEffect(() => {
     const stacksOf = (r: Run | undefined) => {
       const read = (r?.config as { files_read?: { stacks?: unknown } } | null | undefined)?.files_read?.stacks;
