@@ -7,7 +7,7 @@ import { useAnalyses, useCommandCatalog, useCommandOutputs } from "@/api/hooks";
 import { EmptyState } from "@/components";
 import { PlainTable, WithTable } from "./CommandTables";
 import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
-import { TrendSection, useSourceConditions } from "./TrendSection";
+import { TrendSection, useSourceConditions, type Conditions } from "./TrendSection";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
 import { FoldChart, MeanForests, NeededChart, StatisticChart } from "./StatsCharts";
@@ -15,7 +15,7 @@ import { testsVerdict } from "./statsRows";
 import { figureGroups, formatName, neededText, powerSeries, powerVerdict, samplesNeeded, smallestTried, stratifiedContrasts, type SamplesNeeded } from "./commandModel";
 import { pilotCaveat } from "./board/plan";
 import { PowerChart, seriesName } from "./PowerChart";
-import { columnSpec, fileNamed, parseContrasts } from "./summaryModel";
+import { columnSpec, fileNamed, orientContrasts, parseContrasts } from "./summaryModel";
 import { tableTool } from "@/lib/analyses";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
@@ -45,9 +45,10 @@ function statsSections(outputs: readonly CommandOutput[], files: readonly RunFil
 }
 
 /** A stats table as its chart and, beside it, the table itself. */
-function StatsView({ table: t, view, tool }: { table: Table; view: Exclude<StatsView, "trend">; tool: AnalysisId | null }) {
+function StatsView({ table: t, view, tool, conditions }: { table: Table; view: Exclude<StatsView, "trend">; tool: AnalysisId | null; conditions: Conditions }) {
   if (view === "contrasts" || view === "stratified") {
-    const tests = view === "stratified" ? stratifiedContrasts(t) : parseContrasts(t);
+    // read treated against control, in the compared run's order
+    const tests = orientContrasts(view === "stratified" ? stratifiedContrasts(t) : parseContrasts(t), conditions.order, conditions.control);
     // each measure in the words of the analysis whose table was compared
     const metrics = [...new Set(tests.map((c) => c.metric))].map((m) => columnSpec(tool, m));
     return (
@@ -66,13 +67,13 @@ function StatsView({ table: t, view, tool }: { table: Table; view: Exclude<Stats
   );
 }
 
-function StatsSection({ file, title, view, note, tool }: { file: RunFile; title: string; view: Exclude<StatsView, "trend">; note?: string; tool: AnalysisId | null }) {
+function StatsSection({ file, title, view, note, tool, conditions }: { file: RunFile; title: string; view: Exclude<StatsView, "trend">; note?: string; tool: AnalysisId | null; conditions: Conditions }) {
   return (
     <section className={st.section} aria-label={title}>
       <h2 className={st.h2}>{title}</h2>
       {note && <p className={st.lede}>{note}</p>}
       <WithTable file={file}>
-        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} view={view} tool={tool} />)}
+        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} view={view} tool={tool} conditions={conditions} />)}
       </WithTable>
     </section>
   );
@@ -91,7 +92,7 @@ function StatsSummary({ run }: { run: Run }) {
         x.view === "trend" ? (
           <TrendSection key={x.file.path} title={x.title} tests={x.file} means={trendMeans ? fileNamed(run.files, trendMeans.file) : null} tool={tool} conditions={conditions} />
         ) : (
-          <StatsSection key={x.file.path} {...x} view={x.view} tool={tool} />
+          <StatsSection key={x.file.path} {...x} view={x.view} tool={tool} conditions={conditions} />
         ),
       )}
     </div>
