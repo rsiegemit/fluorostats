@@ -2,7 +2,7 @@
 // real size, so the PNG scale that reaches 600 dpi follows from it.
 
 import { figureHexOf, figureSeriesHex } from "@/lib/color";
-import { listItem } from "@/lib/format";
+import { joinItems, listItem } from "@/lib/listItems";
 import { crowded } from "./labelLayout";
 import { columnBand, journalSides } from "./dotScales";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
@@ -85,7 +85,7 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
  */
 export function figureCommandColors(groups: readonly Pick<StripGroup, "name" | "series" | "color">[], paper: readonly string[] = figureSeriesHex()): { order: string; colors: string } {
   return {
-    order: groups.map((g) => listItem(g.name)).join(", "),
+    order: joinItems(groups.map((g) => g.name)),
     colors: groups.map((g) => `${listItem(g.name)}=${g.color ?? figureHexOf(paper, g.series)}`).join(", "),
   };
 }

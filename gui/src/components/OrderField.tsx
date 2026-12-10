@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
+import { joinItems, splitItems } from "@/lib/listItems";
 import { ICON } from "./icon";
 import { HintedSet } from "./HintedSet";
 import s from "./SettingsForm.module.css";
 
-/** A comma-separated order ("Day 1, Day 3, Day 7") as its groups. */
-export const parseOrder = (value: unknown): string[] =>
-  String(value ?? "")
-    .split(",")
-    .map((g) => g.trim())
-    .filter(Boolean);
+/** A comma-separated order ("Day 1, Day 3, Day 7"; a name holding a comma quoted, `splitItems`) as its groups. */
+export const parseOrder = (value: unknown): string[] => splitItems(value);
 
 /** `list` with the item at `from` moved to `to`. */
 export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
@@ -40,7 +37,7 @@ export function OrderField({ label, help, value, groups, onChange, autoFocus }: 
   }, [autoFocus]);
   const left = groups.filter((g) => !order.includes(g));
   const [dragged, setDragged] = useState<number | null>(null);
-  const set = (next: string[]) => onChange(next.join(", "));
+  const set = (next: string[]) => onChange(joinItems(next));
   return (
     <HintedSet label={label} help={help}>
       <ol ref={list} className={s.order}>

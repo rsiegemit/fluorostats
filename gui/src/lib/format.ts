@@ -1,9 +1,6 @@
 // Number formatting shared by every view: one style for µm, %, fold-changes.
 
 /** Whether `v` is a number other than NaN or ±Infinity. */
-/** A name as one item of a command-line list ("A, B"; `cli_options.split_items`): in double quotes when it holds a comma or a quote, a quote doubled, as in a CSV file. */
-export const listItem = (name: string): string => (/[,"]/.test(name) ? `"${name.replace(/"/g, '""')}"` : name);
-
 export const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 /** `v` when it is a finite number, else null. */

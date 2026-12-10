@@ -10,12 +10,12 @@ the figure commands, and the parsing of a ``--channel`` value and of ``GROUP=#RR
 from __future__ import annotations
 
 import functools
-import csv
 import re
 
 import click
 
 from . import pubfig, segment, stats
+from .items import split_items
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1).
 overwrite_option = click.option(
@@ -160,18 +160,10 @@ densities_option = click.option(
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
 
-def split_items(given: str | None) -> list[str]:
-    """A comma-separated list ("A, B") as its items, stripped, empty ones left out. An
-    item in double quotes may hold a comma ("\"1,5 mM\", Control"); a quote inside one is
-    doubled, as in a CSV file. Without quotes, an item is everything between commas."""
-    line = " ".join((given or "").splitlines())  # one line, as a shell may wrap it
-    return [s.strip() for s in next(csv.reader([line], skipinitialspace=True), []) if s.strip()]
-
-
 def parse_colors(given: str | None, option: str = "--colors") -> dict[str, str]:
     """``GROUP=#RRGGBB, ...`` ("A=#5e5a54, B=#3584c9") as group -> colour; empty when
     unset; a usage error naming ``option`` for an item of another shape. A group whose
-    name holds a comma is quoted (`split_items`): ``"1,5 mM"=#5e5a54``; one holding an
+    name holds a comma is quoted (`items.split_items`): ``"1,5 mM"=#5e5a54``; one holding an
     equals sign needs no quotes, as the colour follows the last one."""
     out = {}
     for item in split_items(given):

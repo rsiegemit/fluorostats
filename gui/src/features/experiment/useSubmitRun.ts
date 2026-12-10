@@ -12,7 +12,7 @@ import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
 import { makePlan, useRunPlans } from "./runPlan";
 import { conditionSeries, figureHexOf, figureSeriesHex } from "@/lib/color";
-import { listItem } from "@/lib/format";
+import { joinItems, listItem } from "@/lib/listItems";
 
 /** The Running screen of a job (Experiment, while it runs). */
 export const runningHref = (jobId: string) => `/experiment?job=${encodeURIComponent(jobId)}`;
@@ -53,7 +53,7 @@ export function plotLook(names: readonly string[], conditionFrom: unknown, paper
   const series = conditionSeries(names);
   if (conditionFrom !== "parent" || !names.length) return { plot_percent: true };
   return {
-    plot_order: names.map(listItem).join(", "),
+    plot_order: joinItems(names),
     plot_colors: names.map((n, i) => `${listItem(n)}=${figureHexOf(paper, series[i]!)}`).join(", "),
     plot_percent: true,
   };

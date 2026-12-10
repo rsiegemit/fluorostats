@@ -358,7 +358,11 @@ def _col(name: str, text: str):
     multiple=True,
     metavar="COLUMN",
 )
-@_option("order", "Groups to draw, comma-separated, in order (default: all, sorted)")
+@_option(
+    "order",
+    "Groups to draw, comma-separated, in order; quote a name holding a comma "
+    "(default: all, sorted)",
+)
 @_option(
     "colors",
     "Group colours, comma-separated GROUP=#RRGGBB (default: the house colours)",

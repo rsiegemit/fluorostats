@@ -8,6 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
+import { joinItems } from "@/lib/listItems";
 import { axisTitle, columnMetric, inProse, metricInfo, validityFilters } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
@@ -74,7 +75,7 @@ export function colourColumnOf(cmd: Command, variant: Variant | null, values: Se
 
 /** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */
 export const orderStart = (cmd: Command, groups: readonly string[], control: string | null = null): SettingValues =>
-  Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, trendOrder(groups, control).join(", ")]));
+  Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, joinItems(trendOrder(groups, control))]));
 
 /**
  * A figure's --order and --colors from the run its table is of: the table's groups in the
