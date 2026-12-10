@@ -172,3 +172,10 @@ def test_scratch_array_stays_in_memory_when_the_disk_is_nearly_full(monkeypatch)
     monkeypatch.setattr(preprocess.shutil, "disk_usage", lambda folder: Full)
     out = preprocess.scratch_array((10, 10, 10), np.float64)
     assert out.base is None and out.shape == (10, 10, 10)
+
+
+def test_connectivity_metrics_of_a_2d_mask_is_skimages_euler_number():
+    mask = _blobs(np.random.default_rng(10), (30, 30))
+    out = metrics_3d.connectivity_metrics(mask)
+    assert out["euler_number"] == euler_number(mask, connectivity=2)
+    assert out["n_components"] == ndi.label(mask)[1]
