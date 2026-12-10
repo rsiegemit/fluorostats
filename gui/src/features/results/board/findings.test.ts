@@ -93,6 +93,9 @@ describe("finding sentences", () => {
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
     expect(gist([gel, high], tests)).toBe("No clear difference");
     expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest in ALMA 1.5%");
+    // a condition with no value at all (no accepted fit) is never passed over in silence
+    const flat = { ...group("24 h", 3, []), nPrimary: 6 };
+    expect(gist([gel, high, flat], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest measured in ALMA 1.5%, none in 24 h");
     expect(gist([gel, high], [])).toBe("Not tested");
   });
 
@@ -229,5 +232,15 @@ describe("number words", () => {
     expect(deltaText(-0.333)).toBe("−0.33");
     expect(deltaText(1)).toBe("+1.00");
     expect(testsOf([{ ...test("a", "b", 0.1, 0), metric: "auc", window: "0_100um" }], "auc_0_100um")).toHaveLength(1);
+  });
+});
+
+describe("conditions with no value", () => {
+  it("are named in the finding with the measure's reason", () => {
+    const flat = (name: string) => ({ ...group(name, 3, []), nPrimary: 6 });
+    const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", format: "number", unit: "µm", help: "" };
+    const text = findingSentence(lambda, [group("4 h", 0, [90, 95, 100]), group("12 h", 1, [200, 210, 220]), flat("24 h"), flat("72 h")], []);
+    expect(text).toContain("24 h and 72 h have no accepted fit, so they are left out.");
+    expect(text).not.toMatch(/;/);
   });
 });

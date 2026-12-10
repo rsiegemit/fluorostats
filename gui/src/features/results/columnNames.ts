@@ -6,7 +6,7 @@ import type { AnalysisId, Scalar } from "@/api/types";
 import { RUN_RECORD } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
 import { deltaText, statText } from "./board/words";
-import { formatCell, type Column } from "./tableModel";
+import { formatCell, formatNumber, type Column } from "./tableModel";
 
 /** Columns of the run's tables that are not measures. */
 const COLUMN_WORDS: Record<string, string> = {
@@ -43,17 +43,19 @@ const COLUMN_WORDS: Record<string, string> = {
   position: "Place in the order",
 };
 
-/** A column's name in words, with its unit: "Typical diameter (µm)", "Condition". */
-export function columnLabel(name: string, tool: AnalysisId | null): string {
+/** A column's name in words, with its unit: "Typical diameter (µm)", "Condition"; a share's "(%)" only
+    where its cells are shown in % (`percent`, the tables), not where a measure is chosen. */
+export function columnLabel(name: string, tool: AnalysisId | null, percent = true): string {
   if (Object.hasOwn(COLUMN_WORDS, name)) return COLUMN_WORDS[name]!;
   const info = metricInfo(name, tool);
+  if (info.format === "percent") return percent ? `${info.label} (%)` : info.label;
   return info.format === "number" && info.unit ? `${info.label} (${info.unit})` : info.label;
 }
 
 /** The pickers' names for a table's columns: each column the dictionary knows, in words ("group" → "Condition"); any other keeps its own name. */
 export function pickerLabels(columns: readonly string[], tool: AnalysisId | null): Record<string, string> {
   const known = (c: string) => Object.hasOwn(COLUMN_WORDS, c) || metricInfo(c, tool).help !== "";
-  return Object.fromEntries(columns.filter(known).map((c) => [c, columnLabel(c, tool)]));
+  return Object.fromEntries(columns.filter(known).map((c) => [c, columnLabel(c, tool, false)]));
 }
 
 const MINUS = "−";
@@ -73,6 +75,8 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "metric" && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
+  // a share in the dictionary's unit, %, as the board shows it (the file keeps the fraction)
+  if (n !== null && !Object.hasOwn(COLUMN_WORDS, column.name) && metricInfo(column.name, tool).format === "percent") return formatNumber(n * 100).replace(/^-/, MINUS);
   const text = formatCell(v, column);
   return column.type === "number" ? text.replace(/^-/, MINUS) : text;
 }

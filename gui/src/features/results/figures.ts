@@ -57,18 +57,16 @@ const SUMMARY_TITLES: Record<string, string> = {
 };
 
 /**
- * A figure's title: a summary figure of one measure by the measure's name ("fig_auc_normalized_0_100um"
+ * A figure's title: a figure of one measure by the measure's name ("fig_auc_normalized_0_100um"
  * → "Normalised AUC, 0–100 µm"), the depth curves by what they show, any other file by its
  * name in words ("figures/GelMA-ALMA_1_2_qc" → "GelMA-ALMA 1 2 qc").
  */
 export function figureTitle(stem: string): string {
   const base = stem.split("/").pop() ?? stem;
   const key = base.replace(/^fig_/, "");
-  if (key !== base) {
-    const measure = metricInfo(key).label;
-    const named = SUMMARY_TITLES[key] ?? (measure !== humanise(key) ? measure : null);
-    if (named) return named;
-  }
+  const measure = metricInfo(key).label;
+  const named = SUMMARY_TITLES[key] ?? (measure !== humanise(key) ? measure : null);
+  if (named) return named;
   const words = key.replace(/_/g, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

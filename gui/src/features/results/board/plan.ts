@@ -4,13 +4,16 @@
 import { fmtPercent } from "@/lib/format";
 import type { Fact } from "./compare";
 import { inProse } from "@/lib/metrics";
-import { minimumP, type MetricSpec } from "../summaryModel";
+import { minimumP, type MetricSpec, type StripGroup } from "../summaryModel";
 import { SIGNIFICANT, statText, type TestFamily } from "./words";
 
 export interface CurvePoint {
   n: number;
   power: number;
 }
+
+/** The conditions Plan can pair: those with a sample that has a value (the power command resamples them). */
+export const planNames = (groups: readonly Pick<StripGroup, "name" | "n">[]): string[] => groups.filter((g) => g.n > 0).map((g) => g.name);
 
 /** The samples per condition the curve first reaches `target` at; null when it never does. */
 export const neededN = (points: readonly CurvePoint[], target: number): number | null => points.find((p) => p.power >= target)?.n ?? null;

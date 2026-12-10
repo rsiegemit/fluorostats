@@ -2,7 +2,7 @@
 // and how well each stack's exponential fit and surface detection went (auc_per_stack.csv).
 
 import type { Scalar, Table } from "@/api/types";
-import { asFinite } from "@/lib/format";
+import { asFinite, fmtNumber } from "@/lib/format";
 import { conditionSeries } from "@/lib/color";
 import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
 
@@ -73,6 +73,16 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
     order,
   );
   return [...rows].sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group));
+}
+
+/** A fit's acceptance in words, with the reason the run's columns give when it was not accepted (the threshold from the run's settings). */
+export function fitVerdict(r: FitRow, threshold: number | null): string {
+  if (r.ok === null) return "—";
+  if (r.ok) return "Yes";
+  if (r.r2 === null) return "No: the fit did not converge";
+  if (r.lambda === null) return "No: too flat to fit within the stack (λ longer than its depth, or shorter than a step)";
+  const below = threshold !== null ? `R² ${fmtNumber(r.r2)} below ${fmtNumber(threshold)}` : "R² too low";
+  return `No: ${below} (λ ${fmtNumber(r.lambda)} not used)`;
 }
 
 /** Whether any stack has a detected-surface value (offset or censored share) worth a column. */

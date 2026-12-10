@@ -6,7 +6,7 @@ import { defaultPair, type Pair } from "./compare";
 import { Facts } from "./ComparePanel";
 import { PairPicker } from "./PairPicker";
 import { PlanCurve } from "./PlanCurve";
-import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, planCorrections, planFacts, planFailure, planVerdict, type PlanCorrection } from "./plan";
+import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, planCorrections, planFacts, planFailure, planNames, planVerdict, type PlanCorrection } from "./plan";
 import { WidePanel, type PanelContext } from "./ResultPanel";
 import { testedColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
 import { samplesText } from "./words";
@@ -27,7 +27,7 @@ function useCorrection(ctx: PanelContext): [PlanCorrection[], PlanCorrection, (i
 /** Plan sample size, opened in place: the power curve on the left, the answer and its settings on the right. */
 export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   const { board, metric, groups } = ctx;
-  const names = groups.map((g) => g.name);
+  const names = planNames(groups);
   const [pair, setPair] = useState<Pair | null>(() => defaultPair(board.testsOf(metric.column), names, board.control));
   const [target, setTarget] = useState(PLAN_TARGET);
   const [options, correction, choose] = useCorrection(ctx);

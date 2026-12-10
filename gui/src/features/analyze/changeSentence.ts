@@ -4,6 +4,7 @@
 
 import type { Param } from "@/api/types";
 import { basename, fmtNumber, isFiniteNumber } from "@/lib/format";
+import { windowLabelOf, windowTitle } from "@/lib/windows";
 import type { StatRow } from "./labels";
 import type { PreviewRequest } from "./requests";
 
@@ -31,6 +32,8 @@ export function settingText(param: Param | undefined, value: unknown): string {
   if (value === undefined || value === null || value === "") return "none";
   if (typeof value === "boolean") return value ? "on" : "off";
   if (isFiniteNumber(value)) return withUnit(fmtNumber(value), param?.unit);
+  // a list of depth ranges ([[0, 100], "full"]) as ranges: "0–100 µm, full depth"
+  if (Array.isArray(value) && value.some(Array.isArray)) return value.map((w) => windowTitle(windowLabelOf(w) ?? String(w))).join(", ");
   if (Array.isArray(value)) return value.map((v) => settingText(param, v)).join(", ");
   const text = String(value);
   const label = param?.choice_labels?.[text];
