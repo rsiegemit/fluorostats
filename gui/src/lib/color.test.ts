@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CONDITION_COLOURS, CONTROL_SERIES, conditionSeries, cssVar, figureHexOf, figureSeriesHex, hexToRgb, seriesHex, seriesName, seriesShape, seriesVar } from "./color";
+import { CONDITION_COLOURS, CONTROL_SERIES, SERIES, SERIES_NAMES, conditionSeries, cssVar, figureHexOf, figureSeriesHex, hexToRgb, seriesHex, seriesName, seriesShape, seriesVar } from "./color";
 
 const SLOTS = ["1", "2", "3", "4", "5", "6", "ctrl", "7", "8", "9", "10", "11", "12"];
 
@@ -140,5 +140,14 @@ describe("the figure palette", () => {
     expect(contrast(token("--fig-c-3")!)).toBeGreaterThanOrEqual(3);
     const dots = readFileSync(join(process.cwd(), "src/features/results/board/JournalDots.module.css"), "utf8");
     if (paper.some((hex) => contrast(hex) < 3)) expect(dots).toMatch(/\.figure \.dot \{[^}]*stroke: var\(--fig-ink\);/);
+  });
+});
+
+describe("the series slots", () => {
+  it("are one list of a token and its name, each token in tokens.css and each name once", () => {
+    expect(SERIES.map((s) => s.token)).toEqual(SLOTS.map((n) => `--c-${n}`));
+    for (const { token } of SERIES) expect(tokens).toMatch(new RegExp(`^\\s*${token}:`, "m"));
+    expect(new Set(SERIES_NAMES).size).toBe(SERIES.length);
+    expect(SERIES_NAMES[CONTROL_SERIES]).toBe("Grey");
   });
 });

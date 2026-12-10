@@ -72,8 +72,8 @@
   --warn: #e0b066;
   --err: #e58a7a;
 
-  /* Conditions: the control is always neutral grey; the rest after Okabe–Ito, lifted for dark:
-     sky blue, bluish green, violet, vermillion, reddish purple, yellow. On screen the third is a
+  /* Conditions: the control is always neutral grey; the rest after Okabe–Ito, lifted for dark
+     (each slot's name: lib/color.ts SERIES). On screen the third is a
      violet, not Okabe–Ito's orange, which sat too close to the vermillion and the yellow
      (ΔE 29 and 31); every pair is now ΔE ≥ 39 apart, and every pair, the grey included, stays
      apart under deuteranopia and protanopia (CIELAB ΔE ≥ 15 simulated, Machado 2009). Each
@@ -87,7 +87,7 @@
   --c-4: #e3743c;
   --c-5: #d58cb8;
   --c-6: #e8dc5a;
-  /* Conditions 7 to 12, past the six above: dark green, olive, plum, purple, magenta, crimson,
+  /* Conditions 7 to 12, past the six above (named in lib/color.ts SERIES),
      each ≥ 4.5:1 on --paper and CIELAB ΔE ≥ 10 from every other slot, the grey included, as
      seen and under simulated deuteranopia, protanopia and tritanopia (Machado 2009). Past 12
      the colours repeat and the marks change shape (lib/color.ts). */
