@@ -127,8 +127,15 @@ function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, 
 
 /** The journal dot chart: one column per condition (rows, past MOST_COLUMNS), every sample a dot, the mean a bar with its value, direct labels. */
 export function JournalDots(props: Props) {
-  return props.groups.length > MOST_COLUMNS ? <JournalRows {...props} options={props.options ?? SCREEN} /> : <JournalColumns {...props} />;
+  // its place's width, measured here (the columns' own measure is gone while rows are drawn)
+  const [ref, measured] = useWidth<HTMLDivElement>();
+  const rows = props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width ?? Math.max(measured, 260)) === "angled";
+  // names that would have to lean (long, or many for the width) read level in rows instead: never angled
+  return <div ref={ref}>{rows ? <JournalRows {...props} options={props.options ?? SCREEN} /> : <JournalColumns {...props} />}</div>;
 }
+
+/** How the condition names would sit under columns in a place `room` px wide (flat, wrapped or angled). */
+const nameLayoutAt = (props: Props, room: number) => chartLayout(props, props.width ?? pitched(props, room)).names.mode;
 
 /** The journal dot chart in columns: every sample a dot, the mean a bar with its value, direct labels under the axis. */
 function JournalColumns(props: Props) {

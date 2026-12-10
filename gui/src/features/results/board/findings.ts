@@ -101,8 +101,8 @@ export function longNames(groups: readonly Pick<StripGroup, "name">[]): string |
 }
 
 /** The groups and tests with their conditions' names as the sentences say them (`shortName`). */
-export const shortGroups = (groups: readonly StripGroup[]) => groups.map((g) => ({ ...g, name: shortName(g.name) }));
-export const shortTests = (tests: readonly Contrast[]) => tests.map((t) => ({ ...t, a: shortName(t.a), b: shortName(t.b) }));
+export const shortGroups = (groups: readonly StripGroup[]) => groups.map((g) => ({ ...g, name: isolate(shortName(g.name)) }));
+export const shortTests = (tests: readonly Contrast[]) => tests.map((t) => ({ ...t, a: isolate(shortName(t.a)), b: isolate(shortName(t.b)) }));
 
 /** The panel's finding: where the means lie, then whether the difference is clear. */
 export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[], fullTests: readonly Contrast[]): string {
@@ -137,8 +137,14 @@ const listText = (items: readonly string[]) => (items.length < 2 ? items.join(""
 /** Between the statistics of a caption, listed on one line as a results sheet lists them. */
 const SEP = " · ";
 
-/** A name set apart from the line around it (Unicode first-strong isolate), so a right-to-left name keeps "vs" and the numbers in their place. */
-const isolate = (name: string) => `⁨${name}⁩`;
+/** Hebrew, Arabic, Syriac, Thaana and their presentation forms: the scripts written right to left. */
+const RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
+
+/**
+ * A right-to-left name set apart from the sentence around it (Unicode first-strong isolate),
+ * so its value in brackets, "vs" and the numbers after it keep their places; any other name as it is.
+ */
+export const isolate = (name: string) => (RTL.test(name) ? `\u2068${name}\u2069` : name);
 
 /**
  * One test as a results-sheet line, as a graphing app's results sheet lists it: "A vs B · δ +1.00 ·
@@ -146,7 +152,7 @@ const isolate = (name: string) => `⁨${name}⁩`;
  * the tables name each statistic in full).
  */
 const testText = (t: Contrast) =>
-  [`${isolate(t.a)} vs ${isolate(t.b)}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${sigText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
+  [`${t.a} vs ${t.b}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${sigText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
 
 /** " · means ×5.45": the higher mean over the lower, when both are above 0. */
 const foldText = (top: StripGroup, bottom: StripGroup) =>

@@ -91,7 +91,7 @@ test.describe("a finished domains run", () => {
     await expect(finding).toBeVisible();
     await expect(finding).not.toContainText(/significan|differs|;/i);
     // the statistics on one results-sheet line under the chart
-    await expect(share.getByText(/^⁨?(Control|Treated)⁩? vs ⁨?(Control|Treated)⁩? · δ [+−]?\d\.\d\d · (U \d+ · )?q /)).toBeVisible();
+    await expect(share.getByText(/^\u2068?(Control|Treated)\u2069? vs \u2068?(Control|Treated)\u2069? · δ [+−]?\d\.\d\d · (U \d+ · )?q /)).toBeVisible();
     // one action as a word, the rest in the "⋯" menu, both on the head's line
     const actions = share.getByRole("group", { name: "What to do with Share of gel volume" });
     await expect(actions.getByRole("button")).toHaveText(["Compare", ""]);
