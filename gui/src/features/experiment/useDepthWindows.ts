@@ -3,8 +3,8 @@ import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { SettingValues } from "@/components";
-import { stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
-import type { Draft } from "./model";
+import { deepWindowNotes, stackDepthUm, windowsSet, withDepthWindows } from "@/lib/aucWindows";
+import { type Draft, stackName } from "./model";
 import { informativeNames } from "./useChannelCheck";
 
 /**
@@ -20,16 +20,18 @@ export function withSignalLabel(settings: SettingValues, channels: readonly { in
 }
 
 /**
- * A depth experiment's settings with its AUC windows fitted to its shallowest counted stack (`withDepthWindows`),
- * whoever set them: a window deeper than a stack is never offered or tested as its own measure (it would repeat a
- * shallower one under another name). Any other analysis's settings as they are. The stacks' metadata is asked for
- * only for a depth run, and the windows stay the catalog's until every counted stack has been read.
+ * A depth experiment's settings with its default AUC windows fitted to its shallowest counted stack
+ * (`withDepthWindows`), and `deep`: a sentence per window that reaches past counted stacks, naming them. Windows the
+ * user set (`overrides`) are kept as set, never changed behind their back; the sentence says what they cover. Any other
+ * analysis's settings as they are. The stacks' metadata is asked for only for a depth run, and the windows stay the
+ * catalog's until every counted stack has been read.
  */
-export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean): SettingValues {
-  const paths = depth ? [...new Set(draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => st.path)))] : [];
-  const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
-  const settled = paths.length > 0 && metas.every((m) => m.data || m.isError);
-  const depths = settled ? metas.flatMap((m) => (m.data ? [stackDepthUm(m.data)] : [])) : [];
-  const shallowest = depths.length ? Math.min(...depths) : null;
-  return useMemo(() => (shallowest === null ? settings : withDepthWindows(settings, shallowest)), [settings, shallowest]);
+export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined): { settings: SettingValues; deep: string[] } {
+  const stacks = depth ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => ({ path: st.path, name: `${c.name} ${stackName(st)}` }))) : [];
+  const metas = useQueries({ queries: stacks.map((s) => ({ queryKey: keys.meta(s.path), queryFn: () => api.meta(s.path), staleTime: Infinity })) });
+  const settled = stacks.length > 0 && metas.every((m) => m.data || m.isError);
+  const depths = settled ? stacks.flatMap((s, i) => (metas[i]?.data ? [{ name: s.name, depthUm: stackDepthUm(metas[i].data) }] : [])) : [];
+  const shallowest = depths.length ? Math.min(...depths.map((d) => d.depthUm)) : null;
+  const fitted = useMemo(() => (shallowest === null || windowsSet(overrides) ? settings : withDepthWindows(settings, shallowest)), [settings, shallowest, overrides]);
+  return { settings: fitted, deep: deepWindowNotes(fitted, depths) };
 }

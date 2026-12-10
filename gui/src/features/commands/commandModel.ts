@@ -87,7 +87,8 @@ export function orderedSeries(groups: readonly string[], control: string | null)
   const values = numbered.map((q) => q.value);
   const unnumbered = groups.length - numbered.length;
   if (groups.length < SERIES_MIN || unnumbered > 1 || numbered.length < SERIES_MIN - 1 || new Set(values).size < values.length) return null;
-  return new Set(numbered.map((q) => q.kind)).size === 1 ? trendOrder(groups, control) : null;
+  // a bare 0 ("t=0" beside "t=30min") is zero in any unit
+  return new Set(numbered.filter((q) => !(q.kind === "plain" && q.value === 0)).map((q) => q.kind)).size <= 1 ? trendOrder(groups, control) : null;
 }
 
 /** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */

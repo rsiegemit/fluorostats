@@ -37,6 +37,21 @@ const LABEL_WORDS = /^(?:clone|line|batch|lot|rep|replicate|well|plate|donor|mou
 // then an optional unit that ends the word ("4C", "10 nM", "37 °C"; not the "C" of "18C1")
 const QUANTITY = /([+\-−]?)(\d+(?:[.,]\d+)?(?:e[+\-−]?\d+)?)(\s*(?:°C|%|[µμ]M|[A-Za-z]+))?(?![\p{L}\p{N}])/gu;
 
+/** A decimal digit of any script as its value: Unicode keeps each script's digits 0–9 in one contiguous run (and
+    runs of several sets back to back start each at 0), so the digits before it in its run, modulo 10, are its value. */
+function digitValue(ch: string): number {
+  let cp = ch.codePointAt(0)!;
+  let back = 0;
+  while (/\p{Nd}/u.test(String.fromCodePoint(cp - 1))) {
+    cp -= 1;
+    back += 1;
+  }
+  return back % 10;
+}
+
+/** `name` with every decimal digit in ASCII: "٤ س" (Arabic-Indic) → "4 س", "１０ nM" → "10 nM". */
+export const asciiDigits = (name: string) => name.replace(/\p{Nd}/gu, (d) => (d >= "0" && d <= "9" ? d : String(digitValue(d))));
+
 // a decimal comma ("0,5 %") reads as a point
 const toNumber = (s: string) => Number(s.replace(/−/g, "-").replace(",", "."));
 
@@ -55,14 +70,18 @@ function wordBefore(name: string, at: number): [string, string] {
 /**
  * The quantities in a name, in order. A number glued to a word of two or more letters ("KO1", "Run024") or
  * after a label word ("batch 3", "clone 2") is a label and left out; one glued to a single letter ("c25") is kept.
+ * A zero-padded number ("P001") is an identifier too. Digits of any script count ("٤ h" is 4 hours, "１０ nM" 10 nM).
  */
-export function quantitiesIn(name: string): Quantity[] {
+export function quantitiesIn(raw: string): Quantity[] {
+  const name = asciiDigits(raw);
   const out: Quantity[] = [];
   for (const m of name.matchAll(QUANTITY)) {
     const at = m.index;
     const [sign, digits, rawUnit = ""] = [m[1]!, m[2]!, m[3]];
     const [word, gap] = wordBefore(name, at + sign.length);
     if (word && ((!gap && word.length > 1) || LABEL_WORDS.test(word))) continue;
+    // a zero-padded number is an identifier ("P001", "Run 007"), not an amount
+    if (/^0\d/.test(digits)) continue;
     // a hyphen right after a digit or letter separates ("1-2", "G-5"), it is no minus
     const signed = sign && !/[\p{L}\p{N}]$/u.test(name.slice(0, at)) ? sign : "";
     const number = toNumber(`${signed}${digits}`);
