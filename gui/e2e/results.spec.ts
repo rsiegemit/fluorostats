@@ -152,7 +152,8 @@ test.describe("a finished domains run", () => {
 
   test("a measure chosen in the results list scrolls the board to it, never the window", async ({ page }) => {
     const list = page.getByRole("navigation", { name: "Results" });
-    for (const item of await list.getByRole("list").first().getByRole("button").all()) {
+    // each measure's own button (not its "Take … off the board", shown on hover)
+    for (const item of await list.getByRole("list").first().getByRole("button", { name: /^(?!Take )/ }).all()) {
       await item.click();
       await page.waitForTimeout(400); // past a smooth scroll
       expect(await page.evaluate(() => [window.scrollY, document.documentElement.scrollTop, document.body.scrollTop])).toEqual([0, 0, 0]);
