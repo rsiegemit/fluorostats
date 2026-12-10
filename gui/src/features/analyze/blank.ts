@@ -1,7 +1,7 @@
 // Choosing the blank (no-dye) stack that sits beside the open stack.
 
 import type { Entry } from "@/api/types";
-import { isBlankName, naturalCompare } from "@/features/library/libraryModel";
+import { looksLikeBlank, naturalCompare } from "@/features/library/libraryModel";
 import { type Imaging, rankBlanks } from "@/lib/blankMatch";
 
 /** Volume files in the folder that could be the blank: every volume but the open stack. */
@@ -10,7 +10,7 @@ export function blankCandidates(entries: Entry[], stackPath: string): Entry[] {
 }
 
 /** The candidates whose names say they are blanks. */
-export const namedBlanks = (candidates: Entry[]) => candidates.filter((e) => isBlankName(e.name));
+export const namedBlanks = (candidates: Entry[]) => candidates.filter((e) => looksLikeBlank(e.name));
 
 /**
  * The candidate whose name says it is a blank; of several, the one that goes with the stack at

@@ -4,6 +4,7 @@
 import { create } from "zustand";
 import type { AnalysisId } from "@/api/types";
 import type { SettingValues } from "@/components";
+import { rememberAnalysis } from "@/lib/defaultAnalysis";
 
 /** Settings a finished run measured a stack with, opened from its board ("Open in Explore"). */
 export interface FromRun {
@@ -32,7 +33,10 @@ interface AnalyzeState {
 
 export const useAnalyze = create<AnalyzeState>((set) => ({
   analysis: null,
-  setAnalysis: (analysis) => set({ analysis, fromRun: null }),
+  setAnalysis: (analysis) => {
+    rememberAnalysis(analysis);
+    set({ analysis, fromRun: null });
+  },
   values: {},
   setValues: (id, v) => set((s) => ({ values: { ...s.values, [id]: v }, fromRun: null })),
   blanks: {},

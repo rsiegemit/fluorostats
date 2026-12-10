@@ -6,12 +6,13 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needs
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { censoredNote, commandHeading, defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { censoredNote, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
+import { FigurePreview, PREVIEWED } from "./FigurePreview";
 import s from "./Commands.module.css";
 
 /** The run a table belongs to: its folder, its control condition and its conditions in order (each keeps its colour). */
@@ -21,7 +22,7 @@ export interface ParentRun {
   order?: readonly string[];
   /** The colour the user chose for the control, when not the default grey (`controlColor`). */
   recolour?: string | null;
-  /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of gel volume"). */
+  /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of material volume"). */
   tool?: AnalysisId | null;
 }
 
@@ -166,13 +167,15 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} runLabel={embed?.run} />;
   const body = (
     <>
-      {variant && !embed && <VariantPicker variants={cmd.variants} value={variant.id} onChange={chooseVariant} />}
+      {variant && !embed && <VariantPicker variants={drawableVariants(cmd, columns, variant.id)} value={variant.id} onChange={chooseVariant} />}
       {shownParams(params, values)
         .filter((p) => isPath(p) && !p.fixed)
         .map((p) => (
           <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} exclude={input} />
         ))}
       <FormNotes values={values} notes={[leftOut.note, censored]} />
+      {/* a forest plot or heatmap drawn live from the table, as the command will draw it, while it is set up */}
+      {cmd.id === "figure" && variant && table && PREVIEWED.has(variant.id) && <FigurePreview kind={variant.id} table={table} values={values} />}
       <SettingsForm params={params.filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
       <OutputField value={output} onChange={setOutput} />
       {error && (

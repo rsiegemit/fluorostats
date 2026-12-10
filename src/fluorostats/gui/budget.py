@@ -49,6 +49,9 @@ class Estimate(BaseModel):
     """A preview's predicted peak memory and time, against what the computer allows."""
 
     peak_bytes: int
+    # what the stack and its analysis add to the program's own memory (`FIXED_BYTES`): the
+    # figure said to the user, so a 330 KB stack is not said to need the program's 300 MB
+    analysis_bytes: int
     limit_bytes: int | None  # None: the computer's memory is not known
     seconds: float
     fits: bool
@@ -96,6 +99,7 @@ def estimate(kind: str, shape: tuple[int, ...], itemsize: int, factor: int) -> E
     region = None if fits or limit is None else central_region(kind, shape, itemsize, factor, limit)
     return Estimate(
         peak_bytes=peak,
+        analysis_bytes=peak - FIXED_BYTES,
         limit_bytes=limit,
         seconds=seconds(kind, z, y, x, factor),
         fits=fits,

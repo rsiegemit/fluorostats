@@ -11,6 +11,7 @@ import { SaveLink } from "@/lib/host/SaveLink";
 import { keys, useAnalyses, useJobs, useTable } from "@/api/hooks";
 import { isAnalysisId, summarySpec } from "@/lib/analyses";
 import { channelTableWarning } from "@/lib/channels";
+import { windowReachWarnings } from "@/lib/aucWindows";
 import { fileNamed } from "./summaryModel";
 import { firstSliceWarnings } from "./depthModel";
 import type { Job, Run, Table } from "@/api/types";
@@ -121,10 +122,10 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
   const unnamed = channelFlagWarnings(run?.config ?? null);
   const odd = perSample.table && !unnamed.length ? channelTableWarning(perSample.table) : null;
-  // a depth run from the first slice of stacks that seem to start above the gel: said with its results, not only before the run
+  // a depth run from the first slice of stacks that seem to start above the sample: said with its results, not only before the run
   const profiles = useStackProfiles(run, tool);
   const resolved = run?.config?.resolved as { surface?: unknown } | undefined;
-  const notes = [...(job ? stackWarnings(job) : []), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null), ...firstSliceWarnings(resolved?.surface, profiles), ...dataNoteWarnings(run?.config ?? null)];
+  const notes = [...(job ? stackWarnings(job) : []), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.

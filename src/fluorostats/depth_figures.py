@@ -51,10 +51,13 @@ def plot_depth_curves(
     """
     fig, ax = plt.subplots(figsize=(4.6, 3.6))
     if auc_window is not None:
-        ax.axvspan(
-            auc_window[0], auc_window[1], color=PALETTE["highlight"], alpha=0.08, lw=0, zorder=0
-        )
-        ax.axvline(auc_window[1], color=PALETTE["muted"], lw=0.8, ls=":", zorder=0)
+        # the axis spans the data's depth: a window reaching past the deepest stack is
+        # shaded to that depth, with no end line, instead of stretching the axis
+        deepest = max((float(np.max(r["result"]["depth_um"])) for r in rows), default=np.inf)
+        end = min(auc_window[1], deepest)
+        ax.axvspan(auc_window[0], end, color=PALETTE["highlight"], alpha=0.08, lw=0, zorder=0)
+        if auc_window[1] <= deepest:
+            ax.axvline(auc_window[1], color=PALETTE["muted"], lw=0.8, ls=":", zorder=0)
     for g, agg in aggregates.items():
         c = colors[g]
         # individual stacks
