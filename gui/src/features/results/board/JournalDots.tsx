@@ -26,6 +26,8 @@ const R = DOT_R;
 const LINE = 1.4;
 const KEY = 1.6;
 const BASE_BOTTOM = 4;
+/** In ems: how far an angled name hangs below the row of colour marks under the columns. */
+const MARK_ROW = 1.1;
 /** On screen, room under the last count line, so "1 no value" does not sit on the panel's edge (px, the 8-pt grid's step). */
 const FOOT_PAD = 8;
 
@@ -76,7 +78,8 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   // angled names leave no room for a count under each: one line under them says every count
   const caption = options.counts && names.mode === "angled" ? countCaption(groups, metric.missingWhy) : null;
   const lines = caption ? 1 : options.counts ? Math.max(1, ...counts.map((c) => c.length)) : 0;
-  const nameDepth = names.mode === "wrap" ? names.depth * LINE * em : names.depth * namePx;
+  // on screen an angled name hangs below its colour mark (Name), a row's height lower
+  const nameDepth = names.mode === "wrap" ? names.depth * LINE * em : names.depth * namePx + (figure ? 0 : MARK_ROW * em);
   const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth + (figure ? 0 : FOOT_PAD);
   // an angled first name leans left past its column: the plot moves right to keep it in the figure
   const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
@@ -293,13 +296,20 @@ function Name({ g, cx, y, em, name, color, tip }: { g: StripGroup; cx: number; y
   // the whole name when it is cut, and its count when the names are angled (the count is not under it)
   const title = name.layout.cut || tip ? <title>{tip ? `${g.name}: ${tip}` : g.name}</title> : null;
   if (name.layout.mode === "angled") {
-    const top = y - 0.6 * em;
+    // the mark stands upright under its column, a row of them like a key; the name hangs from it
+    const top = y - 0.6 * em + (mark ? MARK_ROW * em : 0);
     return (
-      <text className={s.name} x={cx + 0.3 * em} y={top} dy="0.71em" textAnchor="end" transform={`rotate(${-ANGLE} ${cx + 0.3 * em} ${top})`}>
-        {title}
-        {name.lines[0]}
-        {mark && <tspan dx="0.3em">{mark}</tspan>}
-      </text>
+      <g>
+        {mark && (
+          <text className={s.nameMark} x={cx} y={y - 0.6 * em} dy="0.71em" textAnchor="middle" aria-hidden="true">
+            {mark}
+          </text>
+        )}
+        <text className={s.name} x={cx + 0.3 * em} y={top} dy="0.71em" textAnchor="end" transform={`rotate(${-ANGLE} ${cx + 0.3 * em} ${top})`}>
+          {title}
+          {name.lines[0]}
+        </text>
+      </g>
     );
   }
   return (
