@@ -118,6 +118,13 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
  * When some conditions had a blank stack subtracted and others had none: a warning naming
  * those without, whose values are not background-subtracted. Empty otherwise.
  */
+/** Which conditions the run subtracted a blank from: all, some or none (a group's `background`). */
+export function blankUse(config: Config): "all" | "some" | "none" {
+  const groups = groupsOf(config);
+  const blanked = groups.filter((g) => (Array.isArray(g.background) ? g.background.length > 0 : !!g.background)).length;
+  return blanked === 0 ? "none" : blanked === groups.length ? "all" : "some";
+}
+
 export function blankWarnings(config: Config): { summary: string; detail: string }[] {
   const groups = groupsOf(config);
   const has = (g: Record<string, unknown>) => (Array.isArray(g.background) ? g.background.length > 0 : typeof g.background === "string" && g.background !== "");

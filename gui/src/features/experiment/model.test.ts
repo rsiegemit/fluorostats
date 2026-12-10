@@ -15,9 +15,38 @@ describe("reducer", () => {
       ["GelMA", 0],
       ["Condition 2", 1],
     ]);
+    // colours follow run order, as Results and the run's figures draw them: the one left moves up to the first
     const removed = reducer(d, { type: "removeCondition", id: d.conditions[0]!.id });
+    expect(removed.conditions[0]!.color).toBe(0);
     const again = reducer(removed, { type: "addCondition" });
-    expect(again.conditions[1]!.color).toBe(0);
+    expect(again.conditions.map((c) => c.color)).toEqual([0, 1]);
+  });
+
+  it("keeps the control's colour and gives the others the next colours in run order", () => {
+    const d = reducer(withTwo(), { type: "addCondition" });
+    const [a, b, c] = d.conditions;
+    const ctl = reducer(d, { type: "setControl", id: b!.id });
+    expect(ctl.conditions.map((x) => x.color)).toEqual([0, CONTROL_SERIES, 1]);
+    const moved = reducer(ctl, { type: "moveCondition", id: c!.id, delta: -1 });
+    expect(moved.conditions.map((x) => [x.id, x.color])).toEqual([
+      [a!.id, 0],
+      [c!.id, 1],
+      [b!.id, CONTROL_SERIES],
+    ]);
+  });
+
+  it("puts a left-out stack back in the condition it came from, and keeps listing it until then", () => {
+    let d = withTwo();
+    const id = d.conditions[1]!.id;
+    d = reducer(d, { type: "addStacks", id, paths: ["/x/a.oib", "/x/b.oib"] });
+    const gone = d.conditions[1]!.stacks[0]!;
+    d = reducer(d, { type: "removeStacks", stackIds: [gone.id] });
+    expect(d.leftOut).toEqual(["/x/a.oib"]);
+    expect(d.leftOutStacks).toEqual([{ stack: gone, from: id }]);
+    d = reducer(d, { type: "restoreStack", path: "/x/a.oib" });
+    expect(d.conditions[1]!.stacks.map((s) => s.path)).toEqual(["/x/b.oib", "/x/a.oib"]);
+    expect([d.leftOut, d.leftOutStacks]).toEqual([[], []]);
+    expect(reducer(d, { type: "restoreStack", path: "/x/none.oib" })).toBe(d);
   });
 
   it("never mutates the previous draft", () => {
@@ -63,11 +92,15 @@ describe("reducer", () => {
     expect(d.conditions[0]!.blanks).toEqual([]);
   });
 
-  it("gives a condition the colour chosen for it, leaving the others", () => {
+  it("gives the control the colour chosen for it, leaving the others in run order", () => {
     const d = withTwo();
     const [a, b] = d.conditions;
-    const next = reducer(d, { type: "setColor", id: a!.id, color: 5 });
-    expect(next.conditions.map((c) => c.color)).toEqual([5, b!.color]);
+    const ctl = reducer(d, { type: "setControl", id: a!.id });
+    const next = reducer(ctl, { type: "setColor", id: a!.id, color: 5 });
+    expect(next.conditions.map((c) => c.color)).toEqual([5, 0]);
+    expect(next.conditions[1]!.id).toBe(b!.id);
+    // another condition's colour is its slot in run order
+    expect(reducer(next, { type: "setColor", id: b!.id, color: 4 }).conditions[1]!.color).toBe(0);
   });
 
   it("labels default to condition + stem and follow a rename until edited", () => {

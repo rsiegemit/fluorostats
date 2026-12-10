@@ -56,16 +56,18 @@ export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras
   const from = bad && source ? `${bad},${source}` : `${bad}${source}`;
   const control = draft.conditions.find((c) => c.id === draft.control);
   const lead = `${stacks.charAt(0).toUpperCase()}${stacks.slice(1)}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
-  return control ? `${lead} ${control.name || "The first"} is the control.` : lead;
+  const gone = draft.leftOutStacks?.length ?? 0;
+  const out = gone ? ` ${gone === 1 ? "One stack is" : `${gone} stacks are`} left out, listed below.` : "";
+  return `${control ? `${lead} ${control.name || "The first"} is the control.` : lead}${out}`;
 }
 
 /** How many of the draft's stacks the engine says are missing (a missing blank is not a stack). */
 export const missingStacks = (problems: readonly MappedProblem[]): number => new Set(problems.filter((p) => p.missing && !p.blank).flatMap((p) => p.stackIds)).size;
 
 const subtitleOf = (ex: Experiment) =>
-  ex.manifestKind
+  ex.sheetKind
     ? ex.showSheet
-      ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.manifestKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length)
+      ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length)
       : null
     : ex.effectiveInput
       ? `The analysis reads ${basename(ex.effectiveInput)}, one sub-folder per condition.`
@@ -84,7 +86,7 @@ function SheetHeader({ ex, libraryToggle, refill, onToggleRefill, saveOpen, onTo
   return (
     <header className={s.head}>
       <div className={s.titleBlock}>
-        <h1 className={s.title}>{ex.manifestKind ? "Conditions" : "Folder"}</h1>
+        <h1 className={s.title}>{ex.sheetKind ? "Conditions" : "Folder"}</h1>
         {subtitleOf(ex) && <p className={s.sub}>{subtitleOf(ex)}</p>}
       </div>
       {ex.showSheet && (
@@ -93,7 +95,7 @@ function SheetHeader({ ex, libraryToggle, refill, onToggleRefill, saveOpen, onTo
           <Button variant="quiet" onClick={onToggleRefill} aria-expanded={refill}>
             Fill from a folder…
           </Button>
-          <Button variant="quiet" disabled={!ex.counts.conditions} onClick={onToggleSave} aria-expanded={saveOpen}>
+          <Button variant="quiet" disabled={!ex.counts.conditions || !ex.manifestKind} onClick={onToggleSave} aria-expanded={saveOpen}>
             Save experiment…
           </Button>
           {/* one quiet style for the whole bar: the emphasis is the inspector's Run the experiment */}

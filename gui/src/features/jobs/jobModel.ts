@@ -36,6 +36,19 @@ export const isIncomplete = (job: Pick<Job, "status"> & Partial<Pick<Job, "error
 export const jobStatusLabel = (job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>) => (isIncomplete(job) ? "Incomplete" : statusLabel(job.status));
 export const jobStatusTone = (job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>): Tone => (isIncomplete(job) ? "warn" : statusTone(job.status));
 
+/** An incomplete run's stacks measured, of those it found (from its error); null for any other run. */
+export function measuredOf(job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>): { measured: number; found: number } | null {
+  const m = isIncomplete(job) ? PARTIAL_ERROR.exec(job.error!) : null;
+  return m ? { measured: Number(m[2]) - Number(m[1]), found: Number(m[2]) } : null;
+}
+
+/** A run's stacks as every list says them: "13 stacks", or "12 of 13 stacks measured" for an incomplete run; null when unknown. */
+export function stacksText(job: Pick<Job, "status" | "total"> & Partial<Pick<Job, "error" | "record">>): string | null {
+  const part = measuredOf(job);
+  if (part) return `${part.measured} of ${part.found} ${part.found === 1 ? "stack" : "stacks"} measured`;
+  return job.total ? `${job.total} ${job.total === 1 ? "stack" : "stacks"}` : null;
+}
+
 /** Done stacks clamped to the total (the server's count may overshoot). */
 export function progress(job: Pick<Job, "done" | "total">): { done: number; total: number | null; fraction: number | null } {
   const total = job.total && job.total > 0 ? job.total : null;

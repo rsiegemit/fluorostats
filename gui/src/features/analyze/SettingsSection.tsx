@@ -1,6 +1,15 @@
 import type { Analysis, ChannelInfo } from "@/api/types";
-import { Section, SettingsForm, type SettingValues } from "@/components";
+import { Notice, Section, SettingsForm, type SettingValues } from "@/components";
+import { listed } from "@/lib/format";
+import { previewTakes } from "@/lib/settingsRequest";
 import { BlankPicker } from "./BlankPicker";
+
+/** Said under a setting the preview does not take (a run-only measure, how the run is grouped or saved). */
+export const RUN_ONLY = "Applies to the run only: this preview does not show it.";
+
+/** The analysis's settings, each the preview does not take saying so, so a switch that leaves the preview as it is never reads as ignored. */
+const withRunOnly = (analysis: Analysis) =>
+  analysis.previewable ? analysis.params.map((p) => (previewTakes(analysis, p) ? p : { ...p, help: p.help ? `${p.help} ${RUN_ONLY}` : RUN_ONLY })) : analysis.params;
 
 interface SettingsSectionProps {
   analysis: Analysis;
@@ -19,7 +28,16 @@ export function SettingsSection({ analysis, values, onChange, stackPath, blank, 
   return (
     <Section title="Settings">
       {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} />}
-      <SettingsForm params={analysis.params} values={values} onChange={onChange} channels={channels} onReset={onReset} />
+      <SettingsForm params={withRunOnly(analysis)} values={values} onChange={onChange} channels={channels} onReset={onReset} />
+      <RunOnlyNote analysis={analysis} values={values} />
     </Section>
   );
+}
+
+/** The run-only settings moved from their defaults, named once under the form: the preview stays as it is for them. */
+function RunOnlyNote({ analysis, values }: { analysis: Analysis; values: SettingValues }) {
+  if (!analysis.previewable) return null;
+  const moved = analysis.params.filter((p) => !previewTakes(analysis, p) && p.name in values && JSON.stringify(values[p.name]) !== JSON.stringify(p.default) && p.name !== "workers");
+  if (!moved.length) return null;
+  return <Notice>{`${listed(moved.map((p) => p.label))} ${moved.length === 1 ? "applies" : "apply"} to the run only: this preview does not show ${moved.length === 1 ? "it" : "them"}.`}</Notice>;
 }

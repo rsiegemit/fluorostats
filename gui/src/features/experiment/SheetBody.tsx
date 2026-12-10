@@ -79,11 +79,12 @@ function KindChoiceNotice({ choice, analyses, onChoose }: { choice: KindChoice; 
 
 /** The folder analysis's input, the loading skeleton, the start panel, or the conditions. */
 function SheetContent({ ex }: { ex: Experiment }) {
-  const { manifestKind, analysis, loading, showSheet } = ex;
+  const { sheetKind, analysis, loading, showSheet } = ex;
   // the stack open in Explore names its dataset, so its Fill is offered however Experiment was reached
   const openStack = useApp((st) => st.stackPath);
   const conditionParam = ex.params.find((p) => p.name === "condition_from");
-  if (!manifestKind && analysis)
+  // a folder analysis reads a folder by itself until the experiment has stacks: then it runs on their conditions
+  if (!sheetKind && analysis)
     return (
       <FolderInput
         analysis={analysis.id}
@@ -96,7 +97,7 @@ function SheetContent({ ex }: { ex: Experiment }) {
       />
     );
   if (loading) return <LoadingGhost label={loading} />;
-  if (!manifestKind || !showSheet)
+  if (!sheetKind || !showSheet)
     return (
       <StartPanel
         startFolder={ex.startFolder}
@@ -110,7 +111,7 @@ function SheetContent({ ex }: { ex: Experiment }) {
         }}
       />
     );
-  return <ConditionSheet ex={ex} manifestKind={manifestKind} />;
+  return <ConditionSheet ex={ex} sheetKind={sheetKind} />;
 }
 
 function LoadingGhost({ label }: { label: string }) {

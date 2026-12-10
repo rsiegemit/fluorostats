@@ -13,13 +13,15 @@ const JOB_TIMEOUT = 120_000;
 const side = (page: Page) => page.getByRole("complementary", { name: "Analysis and run" });
 const named = () => path.join(dataRoot(), "named");
 
-/** Open the folder in Experiment with 3D network and coverage, name the run and press Run. */
+/** Open the folder in Experiment with 3D network and coverage, name the run and press Run. The
+    folder fills the experiment (Treated's blank.tif becomes its condition's blank), and the
+    folder analysis runs on those conditions. */
 async function pressRun(page: Page, label: string) {
   await login(page, `/experiment?folder=${encodeURIComponent(named())}`);
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await page.getByRole("menuitemradio", { name: "3D network and coverage" }).click();
   await side(page).getByRole("textbox", { name: "Run name" }).fill(label);
-  const run = side(page).getByRole("button", { name: "Run the analysis" });
+  const run = side(page).getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });
   await run.click();
 }

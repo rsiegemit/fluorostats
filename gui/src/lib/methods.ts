@@ -320,14 +320,18 @@ function objectSentence(m: Obj, is3d: boolean): string {
 
 /** quant3d and quant2d: one folder of images, conditions from the folders. */
 function quantSentences(is3d: boolean): SentenceFn {
-  return (r, m, analysis) => {
-    const files = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
+  return (r, m, analysis, tested) => {
+    const found = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
+    const skipped = r.skipped ?? [];
+    const files = found === null ? null : found - skipped.length;
+    const unit = is3d ? "z-stacks" : "images";
     const skeleton = is3d && m.no_skeleton !== true;
     const branch = asFinite(m.min_branch_length);
     const prune = skeleton && m.prune === true && branch !== null ? ` (spurs shorter than ${pyG(branch)} µm pruned)` : "";
     const by = m.condition_from === "parent" ? "their parent folder" : (str(m.condition_from) ?? "folder");
     return [
-      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${is3d ? "z-stacks" : "images"}` : ""}${channelPhrase(asFinite(m.channel), null)}, grouped into conditions by ${by}.`,
+      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${unit}` : ""}${channelPhrase(asFinite(m.channel), null)}, grouped into conditions by ${by}.`,
+      skippedSentence(skipped),
       blanksLeftOutSentence(r.blanksLeftOut),
       segmentationSentence(m, analysis, is3d),
       is3d
@@ -335,11 +339,31 @@ function quantSentences(is3d: boolean): SentenceFn {
         : "Area fraction, cluster size and coverage uniformity were measured per image.",
       objectSentence(m, is3d),
       "Values are reported per file and summarised per condition.",
+      quantTestSentence(analysis, tested),
     ];
   };
+}
+
+/** Files a run found and could not measure, by name (up to three), or "". */
+function skippedSentence(names: readonly string[]): string {
+  const n = names.length;
+  if (n === 0) return "";
+  return `${countWord(n)} further ${n === 1 ? "file" : "files"}${fileNames(names)} could not be read and ${n === 1 ? "was" : "were"} not measured.`;
+}
+
+/** A folder run's comparisons, as its comparisons table records them (pvalues.csv), or "" when it records none. */
+function quantTestSentence(analysis: Analysis | undefined, tested?: Tested | null): string {
+  if (!tested || tested.families.length === 0) return "";
+  const measures = testedMetrics(analysis, tested);
+  const on = measures ? ` on ${measures}` : "";
+  const fix = correctionWords(tested.families, analysis);
+  const test = testWords(tested.test);
+  const note = /mann.?whitney/i.test(test) ? " Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to 50 samples per comparison." : "";
+  return `Every pair of conditions was compared with ${fix ? `${test} tests${on} (${fix})` : `a ${test} test${on} (a single test, not corrected)`}; effect sizes are given as Cliff's δ.${note}`;
 }
 
 export { depthSentences, domainsSentences, quantSentences, viabilitySentences };
 
 /** For a record of an analysis this interface does not know. */
-export const fallbackSentence = (r: RecordView) => `Images were analysed with ${versionPhrase(r)} (${r.toolLabel}).`;
+export const fallbackSentence = (r: RecordView) =>
+  r.tool ? `Images were analysed with ${versionPhrase(r)} (${r.toolLabel}).` : `Images were analysed with ${versionPhrase(r)}; the run's record does not name the analysis.`;
