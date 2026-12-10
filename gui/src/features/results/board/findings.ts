@@ -16,6 +16,12 @@ type Metric = Pick<MetricSpec, "format" | "unit">;
 /** The conditions with a mean, highest first. */
 const ranked = (groups: readonly StripGroup[]) => groups.filter((g) => g.mean !== null && g.n > 0).sort((a, b) => b.mean! - a.mean!);
 
+/** The pair a panel's finding is about: the highest mean against the lowest; null with fewer than two conditions with a value. */
+export function findingPair(groups: readonly StripGroup[]): { a: string; b: string } | null {
+  const order = ranked(groups);
+  return order.length >= 2 ? { a: order[0]!.name, b: order[order.length - 1]!.name } : null;
+}
+
 /** "3 samples each", "3–5 samples each". */
 export function eachText(a: StripGroup, b: StripGroup): string {
   const [lo, hi] = [Math.min(a.n, b.n), Math.max(a.n, b.n)];
@@ -56,7 +62,9 @@ export function findingSentence(metric: Metric, groups: readonly StripGroup[], t
   const v = (g: StripGroup) => valueText(g.mean, metric);
   if (order.length === 1) return `Mean ${v(top)} in ${top.name}, from ${samplesText(top.n)}. Nothing to compare it with.`;
   const bottom = order[order.length - 1]!;
-  const lead = order.length > 2 ? `Highest in ${top.name} (${v(top)}), lowest in ${bottom.name} (${v(bottom)}).` : `Higher mean in ${top.name} (${v(top)}) than in ${bottom.name} (${v(bottom)}).`;
+  // a name that ends in brackets takes its value after a colon, never a second pair of brackets (L4)
+  const at = (g: StripGroup) => (/\)\s*$/.test(g.name) ? `${g.name}: ${v(g)}` : `${g.name} (${v(g)})`);
+  const lead = order.length > 2 ? `Highest in ${at(top)}, lowest in ${at(bottom)}.` : `Higher mean in ${at(top)} than in ${at(bottom)}.`;
   return [lead, claritySentence(top, bottom, pairTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
 }
 

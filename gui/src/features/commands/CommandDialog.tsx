@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, setti
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { defaultOutput, figureLook, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName } from "./commandModel";
+import { defaultOutput, figureLook, requiredMissing, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName } from "./commandModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
@@ -99,7 +99,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
   const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
   const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette };
-  const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values)];
+  const problems = [...requiredMissing(params, values), ...missingColumns(params, values, variant, columns), ...settingProblems(params, values)];
   const chooseVariant = (id: string) => {
     setVariantId(id);
     reset(cmd.variants.find((v) => v.id === id) ?? null);

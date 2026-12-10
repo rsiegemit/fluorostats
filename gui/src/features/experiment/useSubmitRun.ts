@@ -11,6 +11,7 @@ import { joinPath, outputFolderName } from "./naming";
 import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
 import { makePlan, useRunPlans } from "./runPlan";
+import { conditionSeries, figureHexOf, figureSeriesHex } from "@/lib/color";
 
 /** The Running screen of a job (Experiment, while it runs). */
 export const runningHref = (jobId: string) => `/experiment?job=${encodeURIComponent(jobId)}`;
@@ -30,6 +31,8 @@ interface RunRequest {
   analysis: Analysis | undefined;
   /** The first stack's channels, to name a channel setting on the Running screen. */
   channels: readonly ChannelInfo[];
+  /** A folder run's conditions, by folder in natural order, for its plots' order and colours. */
+  conditions?: readonly string[];
 }
 
 // The settings of a manifest analysis that are options of its command, not manifest keys.
@@ -39,8 +42,25 @@ const JOB_OPTIONS = ["workers"];
 export const jobOptions = (settings: SettingValues): SettingValues =>
   Object.fromEntries(JOB_OPTIONS.flatMap((k) => (settings[k] === undefined || settings[k] === null || settings[k] === "" ? [] : [[k, settings[k]]])));
 
+/**
+ * A folder run's plots drawn as its board will draw them (quant --plot-order, --plot-colors,
+ * --plot-percent): its conditions (by folder) in natural order, each in its paper colour,
+ * and fractions in %. Grouped another way, only the percentages: the conditions are not
+ * known before the run. A name holding a comma or an equals sign cannot be listed.
+ */
+export function plotLook(names: readonly string[], conditionFrom: unknown, paper: readonly string[] = figureSeriesHex()): SettingValues {
+  const listable = names.filter((n) => !/[,=]/.test(n));
+  if (conditionFrom !== "parent" || !listable.length) return { plot_percent: true };
+  const series = conditionSeries(listable);
+  return {
+    plot_order: listable.join(", "),
+    plot_colors: listable.map((n, i) => `${n}=${figureHexOf(paper, series[i]!)}`).join(", "),
+    plot_percent: true,
+  };
+}
+
 /** Submit the run and show it running; a refused run reports the server's problems as text. */
-export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels }: RunRequest) {
+export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels, conditions = [] }: RunRequest) {
   const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -55,7 +75,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     try {
       const job = manifestKind
         ? await api.submitJob({ kind, label: title, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft) })
-        : await api.submitJob({ kind, label: title, input_dir: input, params: settings, output_dir });
+        : await api.submitJob({ kind, label: title, input_dir: input, params: { ...settings, ...plotLook(conditions, settings.condition_from ?? "parent") }, output_dir });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title, draft, settings, channels }));
       viewWillChange();

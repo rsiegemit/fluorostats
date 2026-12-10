@@ -1,3 +1,4 @@
+import { labelWithUnit } from "@/lib/metrics";
 import { useState } from "react";
 import type { AnalysisId, Table } from "@/api/types";
 import { Disclosure, Field, Select } from "@/components";
@@ -23,7 +24,7 @@ const KIND_WORDS: Record<ChartKind, string> = {
   line: "A line per group, joining the rows in order.",
 };
 
-const axisName = (m: MetricSpec) => (m.unit && m.format === "number" ? `${m.label} (${m.unit})` : m.label);
+const axisName = (m: MetricSpec) => ((m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label));
 /** A column in a menu: its dictionary name, and the column as the file names it. */
 const optionText = (tool: AnalysisId | null, c: string) => {
   const label = columnSpec(tool, c).label;

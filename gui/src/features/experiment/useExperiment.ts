@@ -3,6 +3,7 @@ import { useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
 import { settingProblems } from "@/components";
 import { useFolderInputs } from "./FolderInput";
+import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
 import { dataFolder, joinPath, outputFolderName } from "./naming";
 import { describeRun } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
@@ -29,6 +30,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   const firstStack = draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null;
   const meta = useMeta(manifestKind ? firstStack : null);
+  // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
+  const aboveGel = useStartsAboveGel(firstStack, settings, kind === "depth");
   const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id);
   const effectiveInput = inputDir ?? draft.folder;
   // 2D coverage reads single-plane images: the first stack's planes say whether the folder holds z-stacks
@@ -40,11 +43,11 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     firstPlanes: firstMeta.data?.shape[1] ?? null,
   });
   const channels = meta.data?.channels ?? [];
-  const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels });
+  const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    analyses, fill, apply, meta, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, apply, meta, aboveGel, firstStack, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,

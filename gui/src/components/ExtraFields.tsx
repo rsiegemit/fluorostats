@@ -49,9 +49,12 @@ function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "con
   );
 }
 
+/** The table's measures: its numeric columns, without the run's bookkeeping (pixel size, slice count, yes/no flags). */
+const measures = (table: TableContext | undefined) => (table?.numeric ?? []).filter((c) => !metricInfo(c).bookkeeping);
+
 function listOptions(p: Param, table: TableContext | undefined) {
   if (p.kind === "choices") return (p.choices ?? []).map((c) => ({ value: c, label: p.choice_labels?.[c] ?? c }));
-  const cols = (p.kind === "metrics" ? table?.numeric : table?.columns) ?? [];
+  const cols = (p.kind === "metrics" ? measures(table) : table?.columns) ?? [];
   return cols.map((c) => ({ value: c, label: table?.columnLabels?.[c] ?? (p.kind === "metrics" ? metricInfo(c).label : c), title: c }));
 }
 
@@ -217,13 +220,14 @@ function Filters({ param: p, value, onChange, values, labels, valueLabels }: Omi
 
 /** Whether ExtraField draws this setting (else SettingsForm's own rows do). */
 export const isExtra = (p: Param) =>
-  ["choices", "columns", "metrics", "column", "group", "color", "numbers", "filters", "order"].includes(p.kind) || (p.default === null && (p.kind === "number" || p.kind === "integer"));
+  ["choices", "columns", "metrics", "column", "metric", "group", "color", "numbers", "filters", "order"].includes(p.kind) || (p.default === null && (p.kind === "number" || p.kind === "integer"));
 
 /** A setting of one of the extra kinds. */
 export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   const table = context.table;
   if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table)} />;
   if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={table?.columns ?? []} labels={table?.columnLabels} />;
+  if (p.kind === "metric") return <Pick param={p} value={value} onChange={onChange} options={measures(table)} labels={table?.columnLabels} />;
   if (p.kind === "group") return <Pick param={p} value={value} onChange={onChange} options={table?.groups ?? []} />;
   if (p.kind === "order") return <OrderField label={p.label} help={p.help} value={value} groups={table?.groups ?? []} onChange={onChange} autoFocus={table?.focusOrder} />;
   if (p.kind === "filters") return <Filters param={p} value={value} onChange={onChange} values={table?.values ?? {}} labels={table?.columnLabels} valueLabels={table?.valueLabels} />;

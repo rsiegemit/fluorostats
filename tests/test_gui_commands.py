@@ -276,7 +276,13 @@ def test_command_jobs_refuse_bad_input(env, tmp_path):
 def test_agreement_validate_and_trend_settings():
     by_id = {c.id: c for c in commands()}
     agreement = {p.name: p for p in by_id["agreement"].params}
-    assert [agreement[n].kind for n in ("method_a", "method_b", "by")] == ["column"] * 3
+    assert [agreement[n].kind for n in ("method_a", "method_b", "by")] == [
+        "metric",
+        "metric",
+        "column",
+    ]
+    # Run waits for both methods (M5): the command cannot run without them
+    assert agreement["method_b"].required and not agreement["by"].required
     assert agreement["where"].kind == "filters" and by_id["agreement"].input == "table"
     validate = {p.name: p for p in by_id["validate"].params}
     assert validate["truth"].kind == "file" and by_id["validate"].input == "labels"

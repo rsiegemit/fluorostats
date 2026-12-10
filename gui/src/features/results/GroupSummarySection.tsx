@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
 import { Field, Select, Skeleton } from "@/components";
-import { columnMetric } from "@/lib/metrics";
+import { columnMetric, labelWithUnit } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
 import { groupSummaries, smallSampleSpread, type GroupSummary } from "./chartModel";
@@ -65,7 +65,7 @@ function SummaryChart({ summary: written, all, tool, onChoose }: { summary: Grou
   const m = columnSpec(tool, summary.metric);
   const rows = summaryRows(summary, m);
   const median = summary.points.some((p) => p.median !== null);
-  const axis = m.format === "number" && m.unit ? `${m.label} (${m.unit})` : m.label;
+  const axis = (m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label);
   const data = {
     columns: ["Condition", "n", "Mean", summary.spread, ...(median ? ["Median"] : [])],
     rows: summary.points.map((p) => [p.group, p.n ?? "—", valueText(p.mean, m), spreadText(p.spread, m), ...(median ? [valueText(p.median, m)] : [])]),

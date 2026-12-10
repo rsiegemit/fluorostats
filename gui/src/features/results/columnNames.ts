@@ -4,7 +4,7 @@
 
 import type { AnalysisId, Scalar } from "@/api/types";
 import { RUN_RECORD } from "@/lib/analyses";
-import { metricInfo } from "@/lib/metrics";
+import { metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, statText } from "./board/words";
 import { formatCell, type Column } from "./tableModel";
 
@@ -47,7 +47,7 @@ const COLUMN_WORDS: Record<string, string> = {
 export function columnLabel(name: string, tool: AnalysisId | null): string {
   if (Object.hasOwn(COLUMN_WORDS, name)) return COLUMN_WORDS[name]!;
   const info = metricInfo(name, tool);
-  return info.format === "number" && info.unit ? `${info.label} (${info.unit})` : info.label;
+  return (info.format === "number" ? labelWithUnit(info.label, info.unit) : info.label);
 }
 
 /** The pickers' names for a table's columns: each column the dictionary knows, in words ("group" → "Condition"); any other keeps its own name. */
