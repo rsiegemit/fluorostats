@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { asFinite, basename } from "./format";
 import { inProse, metricInfo } from "./metrics";
-import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView, type ShortBlank } from "./record";
+import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView, type ShortBlank, type SizedBlank } from "./record";
 import { windowLabelOf, windowTitle } from "./windows";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
@@ -181,6 +181,17 @@ function shortBlankSentence(short: readonly ShortBlank[]): string {
   return `${which}, the blank did not reach the stack's full depth (blank to ${reach} µm, stacks to ${deepest} µm); below the blank's last slice, that slice's level was subtracted.`;
 }
 
+const pixels = ([y, x]: readonly [number, number]) => `${y} × ${x} pixels`;
+
+/** Stacks whose blank was imaged at another (Y, X) size: only its per-slice level was subtracted, or "". */
+function sizedBlankSentence(sized: readonly SizedBlank[]): string {
+  if (sized.length === 0) return "";
+  const first = sized[0]!;
+  const which = sized.length === 1 ? `For one stack (${first.stack}, ${pixels(first.stackYX)})` : `For ${sized.length} stacks`;
+  const blank = sized.length === 1 ? ` (${pixels(first.blankYX)})` : "";
+  return `${which}, the blank was imaged at another size${blank}; only its per-slice level was subtracted, so its size did not enter the result.`;
+}
+
 /** Up to three files by name, in parentheses (" (a.tif and b.tif)"); more are only counted. */
 const fileNames = (paths: readonly string[]) => (paths.length <= 3 ? ` (${list(paths.map(basename))})` : "");
 
@@ -213,6 +224,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
     shortBlankSentence(r.shortBlanks),
+    sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across windows", tested),
   ];

@@ -29,6 +29,14 @@ describe("BlankNotices", () => {
     expect(screen.queryByRole("list", { name: "Files left out as blanks" })).toBeNull();
   });
 
+  it("names each stack whose blank was imaged at another size, with both sizes", () => {
+    const sized = [{ group: "GelMA", stack: "GelMA short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }];
+    render(<BlankNotices run={run({ tool: "depth", blank_size_differs: sized })} />);
+    expect(screen.getByText("The blank was imaged at another size than 1 stack")).toBeInTheDocument();
+    const item = within(screen.getByRole("list", { name: "Stacks imaged at another size than their blank" })).getByRole("listitem");
+    expect(item).toHaveTextContent("GelMA/GelMA short 11024 × 1024 pixels; blank 512 × 512");
+  });
+
   it("says nothing when the run left nothing out and every blank was deep enough", () => {
     const { container } = render(<BlankNotices run={run({ tool: "depth", blank_shorter_than_stacks: [] })} />);
     expect(container).toBeEmptyDOMElement();

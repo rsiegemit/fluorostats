@@ -266,6 +266,17 @@ describe("methodsParagraph", () => {
     );
     const two = [short[0]!, { group: "ALMA", stack: "ALMA 2", blank_depth_um: 480, stack_depth_um: 504 }];
     expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: two })).toContain("For 2 stacks, the blank did not reach the stack's full depth (blank to 475.2 µm, stacks to 504 µm)");
+    expect(readRecord(depth)!.sizedBlanks).toEqual([]);
+    expect(methodsParagraph(depth)).not.toContain("pixels");
+    const sized = [{ group: "GelMA", stack: "GelMA short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }, { group: "x", stack_yx: [3] }];
+    const other = { ...depth, blank_size_differs: sized };
+    expect(readRecord(other)!.sizedBlanks).toEqual([{ group: "GelMA", stack: "GelMA short 1", stackYX: [1024, 1024], blankYX: [512, 512] }]);
+    expect(readRecord(other)!.settings.some((s) => s.key === "blank_size_differs")).toBe(false);
+    expect(methodsParagraph(other)).toContain(
+      "For one stack (GelMA short 1, 1024 × 1024 pixels), the blank was imaged at another size (512 × 512 pixels); only its per-slice level was subtracted, so its size did not enter the result.",
+    );
+    const sizedTwo = [sized[0]!, { group: "ALMA", stack: "ALMA short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }];
+    expect(methodsParagraph({ ...depth, blank_size_differs: sizedTwo })).toContain("For 2 stacks, the blank was imaged at another size");
     const left = { ...quant3d, blanks_left_out: ["/d/B/blank.tif", 3] };
     expect(readRecord(left)!.blanksLeftOut).toEqual(["/d/B/blank.tif"]);
     expect(readRecord(left)!.settings.some((s) => s.key === "blanks_left_out")).toBe(false);
