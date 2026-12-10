@@ -67,10 +67,12 @@ from . import domains, objects, parallel, report, surface
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import load_volume
 from .manifest import (
+    AT_LEAST_ONE,
+    CHANNEL_BOUND,
+    POSITIVE,
     channel_problems,
     check_groups,
     is_int,
-    is_number,
     not_strings,
     require_groups,
     resolve_paths,
@@ -101,6 +103,14 @@ _NUMBER_PARAMS = (
 )  # fmt: skip
 # The `segment_domains` settings a manifest's ``params`` object may hold.
 PARAM_FIELDS = (*_NUMBER_PARAMS, "smooth_sigma_um")
+# The values each numeric field accepts (``params`` fields included; for
+# ``smooth_sigma_um``, each of its three numbers).
+BOUNDS = {
+    "channel": CHANNEL_BOUND,
+    "downsample_xy": AT_LEAST_ONE,
+    "large_diameter_um": POSITIVE,
+    **{k: POSITIVE for k in PARAM_FIELDS},
+}
 CONTRAST_METRICS = ("volume_fraction", "density_per_mm3", "median_enrichment")
 # Every table a run writes, by what it holds (the GUI reads them by role).
 OUTPUT_FILES = {
@@ -128,9 +138,9 @@ def _validate(m: dict) -> None:
     """Check a domains manifest before any image is loaded; raise listing every problem."""
     problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
     problems += channel_problems(m["channel"]) + surface_problems(m["surface"])
-    if not is_int(m["downsample_xy"]) or m["downsample_xy"] < 1:
+    if not is_int(m["downsample_xy"]) or not BOUNDS["downsample_xy"].accepts(m["downsample_xy"]):
         problems.append(f"downsample_xy must be a positive integer, got {m['downsample_xy']!r}")
-    if not is_number(m["large_diameter_um"]) or m["large_diameter_um"] <= 0:
+    if not BOUNDS["large_diameter_um"].accepts(m["large_diameter_um"]):
         problems.append(
             f"large_diameter_um must be a positive number, got {m['large_diameter_um']!r}"
         )
@@ -151,10 +161,12 @@ def param_problems(params) -> list[str]:
     problems += [
         f"params.{k} must be a positive number, got {params[k]!r}"
         for k in _NUMBER_PARAMS
-        if k in params and not (is_number(params[k]) and params[k] > 0)
+        if k in params and not BOUNDS[k].accepts(params[k])
     ]
     s = params.get("smooth_sigma_um", [1.0, 1.0, 1.0])
-    if not (isinstance(s, list) and len(s) == 3 and all(is_number(v) and v > 0 for v in s)):
+    if not (
+        isinstance(s, list) and len(s) == 3 and all(BOUNDS["smooth_sigma_um"].accepts(v) for v in s)
+    ):
         problems.append(f"params.smooth_sigma_um must be three positive numbers, got {s!r}")
     return problems
 

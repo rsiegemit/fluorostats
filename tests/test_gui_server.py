@@ -558,7 +558,10 @@ def _catalog_labels() -> list[dict]:
         {
             "id": a.id,
             "title": a.title,
-            "params": [{"name": p.name, "label": p.label, "kind": p.kind, "invert": p.invert} for p in a.params],
+            "params": [
+                {"name": p.name, "label": p.label, "kind": p.kind, "invert": p.invert}
+                for p in a.params
+            ],
         }
         for a in [*get_analyses(), *get_commands()]
     ]

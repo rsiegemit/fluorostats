@@ -14,6 +14,7 @@ relative paths relative to the working directory.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .depth import parse_window, window_label
@@ -28,6 +29,49 @@ def is_int(v: object) -> bool:
 def is_number(v: object) -> bool:
     """An int or float, not a bool."""
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+@dataclass(frozen=True)
+class Bound:
+    """The values a numeric manifest setting accepts (None: no bound; ``*_open``: strictly
+    above / below). The one definition the driver's validator, the GUI catalog
+    (`param`) and the live preview's request model (`field`) all read."""
+
+    lowest: float | None = None
+    highest: float | None = None
+    lowest_open: bool = False
+    highest_open: bool = False
+
+    def accepts(self, v: object) -> bool:
+        """``v`` is a number within the bounds (a NaN is within none)."""
+        if not is_number(v):
+            return False
+        x = float(v)  # type: ignore[arg-type]
+        lo, hi = self.lowest, self.highest
+        above = lo is None or (x > lo if self.lowest_open else x >= lo)
+        below = hi is None or (x < hi if self.highest_open else x <= hi)
+        return above and below
+
+    def field(self) -> dict[str, float]:
+        """The bounds as pydantic ``Field`` keywords (``ge``/``gt``, ``le``/``lt``)."""
+        kw: dict[str, float] = {}
+        if self.lowest is not None:
+            kw["gt" if self.lowest_open else "ge"] = self.lowest
+        if self.highest is not None:
+            kw["lt" if self.highest_open else "le"] = self.highest
+        return kw
+
+    def param(self) -> dict[str, float | bool | None]:
+        """The bounds as the GUI catalog's ``Param`` keywords."""
+        return asdict(self)
+
+
+NON_NEGATIVE = Bound(0)
+POSITIVE = Bound(0, lowest_open=True)
+AT_LEAST_ONE = Bound(1)
+UNIT_INTERVAL = Bound(0, 1)
+# A channel index: the first channel is 0.
+CHANNEL_BOUND = NON_NEGATIVE
 
 
 def not_strings(m: dict, keys: Iterable[str]) -> list[str]:
@@ -267,11 +311,17 @@ DEPTH_FIELDS = (
 SURFACE_MODES = ("first_slice", "detect")
 DEPTH_GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
 _DEPTH_STACK_FIELDS = ("label", "path", "role")
+# The values each numeric depth field accepts.
+DEPTH_BOUNDS = {
+    "channel": CHANNEL_BOUND,
+    "n_surface": AT_LEAST_ONE,
+    "fit_r2_threshold": UNIT_INTERVAL,
+}
 
 
 def channel_problems(channel) -> list[str]:
     """Problems with a depth or domains manifest's tracer ``channel`` (an index)."""
-    if is_int(channel) and channel >= 0:
+    if is_int(channel) and CHANNEL_BOUND.accepts(channel):
         return []
     return [f"channel must be a non-negative integer, got {channel!r}"]
 
@@ -303,7 +353,7 @@ def check_depth(m: dict) -> list[str]:
     reducers = tuple(REDUCERS)
     if m["reducer"] not in reducers:
         problems.append(f"reducer must be one of {reducers}, got {m['reducer']!r}")
-    if not is_int(m["n_surface"]) or m["n_surface"] < 1:
+    if not is_int(m["n_surface"]) or not DEPTH_BOUNDS["n_surface"].accepts(m["n_surface"]):
         problems.append(f"n_surface must be a positive integer, got {m['n_surface']!r}")
     problems += surface_problems(m["surface"])
     problems += depth_reducer_problems(m["surface"], m["reducer"])
@@ -314,7 +364,7 @@ def check_depth(m: dict) -> list[str]:
     ]
     problems += not_strings(m, ("title", "signal_label", "output_dir"))
     r2 = m["fit_r2_threshold"]
-    if not (is_number(r2) and 0 <= r2 <= 1):
+    if not DEPTH_BOUNDS["fit_r2_threshold"].accepts(r2):
         problems.append(f"fit_r2_threshold must be a number in [0, 1], got {r2!r}")
     problems += window_problems(m["auc_windows_um"])
     return problems + check_groups(
