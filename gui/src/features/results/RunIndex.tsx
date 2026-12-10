@@ -11,7 +11,7 @@ import { keys, useAnalyses, useTable } from "@/api/hooks";
 import { isAnalysisId, summarySpec } from "@/lib/analyses";
 import { channelTableWarning } from "@/lib/channels";
 import { fileNamed } from "./summaryModel";
-import type { Job, Run } from "@/api/types";
+import type { Job, Run, Table } from "@/api/types";
 import { Button, Tooltip, usePopoverDismissal } from "@/components";
 import { durationText, fmtWhen, isActive, jobStatusLabel, runStart, upsertJob } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
@@ -51,20 +51,26 @@ function useCancelRun(job: Job | null) {
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const counted = (n: number, noun: string) => `${NUMBER_WORDS[n] ?? n} ${noun}${n === 1 ? "" : "s"}`;
 
-/** "15 stacks in four conditions", "four conditions", or null when the record names none. */
-function runSize(run: Run | null): string | null {
-  const conditions = conditionOrder(run?.config ?? null).length;
-  const stacks = stackPaths(run?.config ?? null).size;
+/** "15 stacks in four conditions", "four conditions", or null when the record names none. A folder run's
+    conditions and stacks are its per-sample table's (`perSample`, its condition column `group`): the samples
+    it measured, by the folders it read them from (a linked file is recorded at its target, in another folder). */
+export function runSize(config: Run["config"] | null, perSample: Table | null = null, group: string | null = null): string | null {
+  const gi = perSample && group ? perSample.columns.indexOf(group) : -1;
+  const names = perSample && gi >= 0 ? perSample.rows.map((r) => String(r[gi] ?? "")) : [];
+  const conditions = conditionOrder(config, names).length;
+  const listed = stackPaths(config).size;
+  const measured = perSample && gi >= 0 && !perSample.truncated ? (perSample.total ?? perSample.rows.length) : 0;
+  const stacks = listed || measured;
   if (!conditions) return null;
-  return `${stacks ? `${stacks} stacks in ` : ""}${counted(conditions, "condition")}`;
+  return `${stacks ? `${stacks} ${stacks === 1 ? "stack" : "stacks"} in ` : ""}${counted(conditions, "condition")}`;
 }
 
-/** The run's per-sample table, when its analysis has one: its stacks' channels are checked from it. */
+/** The run's per-sample table, when its analysis has one (its stacks' channels are checked from it), and its condition column. */
 function usePerSample(run: Run | null, tool: string | null) {
   const catalog = useAnalyses();
   const spec = tool && isAnalysisId(tool) ? summarySpec(tool, catalog.data) : null;
   const file = spec && run ? fileNamed(run.files, spec.perSample) : null;
-  return useTable(file?.path ?? null).data ?? null;
+  return { table: useTable(file?.path ?? null).data ?? null, group: spec?.groupColumn ?? null };
 }
 
 /** The run block: its title and one line of facts (what ran, on what, when, how long); Stop while it runs. */
@@ -82,12 +88,12 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const status = job && job.status !== "succeeded" ? jobStatusLabel(job) : null;
   // one fact per line, so a narrow rail never leaves a separator dangling at a line end
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
-  const facts = [gist, runSize(run), status, timing].filter((f): f is string => !!f);
   // the stacks a run measured on other channels than the rest are said here, never only in the log
   const perSample = usePerSample(run, tool);
+  const facts = [gist, runSize(run?.config ?? null, perSample.table, perSample.group), status, timing].filter((f): f is string => !!f);
   // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
   const unnamed = channelFlagWarnings(run?.config ?? null);
-  const odd = perSample && !unnamed.length ? channelTableWarning(perSample) : null;
+  const odd = perSample.table && !unnamed.length ? channelTableWarning(perSample.table) : null;
   const notes = [...(job ? stackWarnings(job) : []), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control

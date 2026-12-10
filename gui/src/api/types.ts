@@ -402,6 +402,8 @@ export interface Run {
   truncated?: boolean;
   /** Why ``config`` could not be read (e.g. a malformed run_config.json). */
   warning?: string | null;
+  /** The record names no analysis (an older run): `tool`, also put in `config`, was read from its tables. */
+  tool_inferred?: boolean;
 }
 
 export interface Table {
