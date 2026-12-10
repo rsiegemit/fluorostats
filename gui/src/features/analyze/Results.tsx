@@ -1,11 +1,12 @@
 import { useMemo, type ReactNode } from "react";
 import type { AnalysisId, DepthOut, PreviewOut, StackMeta } from "@/api/types";
 import { Disclosure } from "@/components";
+import { channelUsed } from "@/lib/channelName";
 import { fmtNumber } from "@/lib/format";
 import { DepthChart } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
 import { ScatterChart } from "@/features/results/ScatterChart";
-import { aucRows, besideReadout, channelUsed, domainStats, lambdaText, measuredRows, quant3dView, structurePoints, surfaceRows, toStructures } from "./labels";
+import { aucRows, besideReadout, domainStats, lambdaText, measuredRows, quant3dView, structurePoints, surfaceRows, toStructures } from "./labels";
 import { StatList } from "./StatList";
 import { StructureTable } from "./StructureTable";
 import { isProfile, type PreviewResult } from "./usePreview";
