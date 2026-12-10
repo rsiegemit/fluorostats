@@ -51,13 +51,15 @@ def test_depth_batch_run(tmp_path):
     ps = pd.read_csv(out / "auc_per_stack.csv")
     assert len(ps) == 4  # 2 groups x 2 stacks
     # plain TIFFs carry no calibration: the table records that the 1 µm z-step is a default
-    assert list(ps.columns[-6:]) == [
+    assert list(ps.columns[-8:]) == [
         "voxel_size_source",
         "window_complete_0_10um",
         "window_complete_full",
         "surface_mode",
         "surface_offset_um",
         "surface_censored_fraction",
+        "lambda_censored",
+        "lambda_bound_um",
     ]
     assert (ps["surface_mode"] == "first_slice").all()
     assert ps["surface_offset_um"].isna().all()
@@ -435,8 +437,8 @@ def test_auc_csv_flags_a_window_the_stack_covers_only_partly(tmp_path):
         cfg["windows"],
     )
     ps = pd.read_csv(tmp_path / "auc.csv")
-    assert list(ps.columns[-5:-3]) == ["window_complete_0_5um", "window_complete_5_20um"]
-    assert ps.iloc[0, -5:-3].tolist() == [1, 0]
+    assert list(ps.columns[-7:-5]) == ["window_complete_0_5um", "window_complete_5_20um"]
+    assert ps.iloc[0, -7:-5].tolist() == [1, 0]
 
 
 def test_run_refuses_a_folder_holding_files_it_did_not_write(tmp_path):
