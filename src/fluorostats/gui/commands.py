@@ -150,6 +150,13 @@ STATS_TEXT = {
     "group": _GROUP,
     "metrics": _METRICS,
     "where": _WHERE,
+    "measure_where": Text(
+        "Each measure's accepted values",
+        "Set from the measures chosen: a measure with a validity column (e.g. λ's accepted "
+        "fit) is tested on its accepted values alone; the other measures keep every row.",
+        kind="measure_filters",
+        fixed=True,
+    ),
     "analyses": Text(
         "Tests",
         "Mann-Whitney is the default; Welch's t-test assumes normally distributed values.",

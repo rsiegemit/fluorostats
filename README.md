@@ -954,6 +954,8 @@ Options of both commands:
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--analysis` | `pairs` | Repeatable; one or more of the analyses below |
+| `--measure-where METRIC:COLUMN=VALUE` | off | Opt-in. Use only matching rows for METRIC alone (repeatable); every other measure keeps all its rows. For λ pass `lambda_um:lambda_fit_ok=1` (or `--where lambda_fit_ok=1`): without a filter, rejected fits' λ values are tested too |
+| `--order` | none | The groups in order, for `trend`; a group that `--where` leaves with no row is left out of the order, with a message |
 | `--stratum` | none | Column to stratify by, for `stratified` (repeatable) |
 | `--factor` | none | Second factor column, for `srh` |
 | `--n-boot` | `5000` | Bootstrap resamples per interval, for `bootstrap` |

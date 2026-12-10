@@ -76,16 +76,37 @@ def load_table(path: Path, where: Sequence[str] = ()) -> pd.DataFrame:
     no row left."""
     df = pd.read_csv(path)
     for spec in where:
-        col, sep, value = spec.partition("=")
-        if not sep:
-            raise ValueError(f"--where {spec!r}: write it as COLUMN=VALUE, e.g. role=primary")
-        differs = col.endswith("!")
-        col = col.removesuffix("!")
-        _require_columns(df, [col], "--where")
-        df = df[(df[col].astype(str) == value) != differs]
+        df = df[_filter_mask(df, spec, "--where", "COLUMN=VALUE, e.g. role=primary")]
     if df.empty:
         matching = f" matching --where {', '.join(where)}" if where else ""
         raise ValueError(f"{path}: no rows to analyse{matching}")
+    return df
+
+
+def _filter_mask(df: pd.DataFrame, spec: str, option: str, form: str) -> pd.Series:
+    """The rows ``spec`` (``"COLUMN=VALUE"`` or ``"COLUMN!=VALUE"``) keeps, as text."""
+    col, sep, value = spec.partition("=")
+    if not sep:
+        raise ValueError(f"{option} {spec!r}: write it as {form}")
+    differs = col.endswith("!")
+    col = col.removesuffix("!")
+    _require_columns(df, [col], option)
+    return (df[col].astype(str) == value) != differs
+
+
+def measure_where(df: pd.DataFrame, specs: Sequence[str]) -> pd.DataFrame:
+    """``df`` with each ``"METRIC:COLUMN=VALUE"`` filter applied to METRIC alone: its
+    value is blanked on the rows the filter rejects, so its tests leave them out while
+    every other measure keeps them (e.g. ``lambda_um:lambda_fit_ok=1``). ValueError for
+    a malformed filter or an unknown column."""
+    form = "METRIC:COLUMN=VALUE, e.g. lambda_um:lambda_fit_ok=1"
+    for spec in specs:
+        metric, sep, rest = spec.partition(":")
+        if not sep or "=" not in rest:
+            raise ValueError(f"--measure-where {spec!r}: write it as {form}")
+        _require_columns(df, [metric], "--measure-where")
+        keep = _filter_mask(df, rest, "--measure-where", form)
+        df = df.assign(**{metric: df[metric].where(keep)})
     return df
 
 
@@ -363,12 +384,15 @@ ANALYSES: dict[str, tuple[Callable[[Design], dict[str, pd.DataFrame]], tuple[str
 }
 
 
-def resolve_order(order: str | None, analyses: Sequence[str], groups: Sequence[str]) -> list[str]:
+def resolve_order(
+    order: str | None, analyses: Sequence[str], groups: Sequence[str], emptied: Sequence[str] = ()
+) -> list[str]:
     """``order`` (comma-separated groups, e.g. ``"4h,12h,24h"``) as a list, checked
-    against ``groups``; [] when it is not given. ValueError when trend has no order,
-    an order is given without trend, or it names an unknown or repeated group or
-    fewer than `stats_trend.MIN_GROUPS` groups."""
-    names = [g.strip() for g in (order or "").split(",") if g.strip()]
+    against ``groups``, without the ``emptied`` groups (a row filter left them no row);
+    [] when it is not given. ValueError when trend has no order, an order is given
+    without trend, or it names an unknown or repeated group or fewer than
+    `stats_trend.MIN_GROUPS` groups."""
+    names = [g.strip() for g in (order or "").split(",") if g.strip() and g.strip() not in emptied]
     if "trend" in analyses and not names:
         raise ValueError("--analysis trend needs --order, the groups in order, e.g. 4h,12h,24h")
     if names and "trend" not in analyses:

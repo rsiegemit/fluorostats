@@ -8,7 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
-import { axisTitle, columnMetric, inProse, metricInfo, validityFilters } from "@/lib/metrics";
+import { axisTitle, columnMetric, inProse, measureValidityFilters, metricInfo, validityFilters } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
 import { figureCommandColors } from "@/features/results/board/figure";
@@ -120,19 +120,29 @@ export function rowFilterStart(cmd: Command, table: Table, values: SettingValues
   if (!filter) return {};
   const i = table.columns.indexOf(ROLE.column);
   const role = i >= 0 && table.rows.some((r) => r[i] === ROLE.extra) ? [`${ROLE.column}=${ROLE.counted}`] : [];
-  const where = [...role, ...validityFilters(chosenMeasures(values), table.columns)];
-  return where.length ? { [filter.name]: where } : {};
+  const perMeasure = cmd.params.find((p) => p.kind === "measure_filters");
+  const measures = chosenMeasures(values);
+  const own = perMeasure ? measureValidityFilters(measures, table.columns) : [];
+  const where = [...role, ...(perMeasure ? [] : validityFilters(measures, table.columns))];
+  return { ...(where.length && { [filter.name]: where }), ...(perMeasure && own.length && { [perMeasure.name]: own }) };
 }
 
-/** A form's values after a change (`before` to `after`): the validity filters follow the measures chosen, and every other filter stays. */
+/** `filter`'s list in `after`, its `old` automatic entries swapped for `now`, the user's own kept. */
+function swapFilters(after: SettingValues, name: string, old: string[], now: string[]): SettingValues {
+  if (old.join() === now.join()) return after;
+  const kept = filterList(after[name]).filter((f) => !old.includes(f));
+  return { ...after, [name]: [...kept, ...now.filter((f) => !kept.includes(f))] };
+}
+
+/** A form's values after a change (`before` to `after`): the validity filters follow the measures chosen (each measure's own when the
+    command filters per measure), and every other filter stays. */
 export function followMeasures(cmd: Command, table: Table, before: SettingValues, after: SettingValues): SettingValues {
   const filter = cmd.params.find((p) => p.kind === "filters");
+  const perMeasure = cmd.params.find((p) => p.kind === "measure_filters");
   if (JSON.stringify(before.metric) !== JSON.stringify(after.metric)) after = { ...after, ...figureLook(cmd, after) };
-  const old = validityFilters(chosenMeasures(before), table.columns);
-  const now = validityFilters(chosenMeasures(after), table.columns);
-  if (!filter || old.join() === now.join()) return after;
-  const kept = filterList(after[filter.name]).filter((f) => !old.includes(f));
-  return { ...after, [filter.name]: [...kept, ...now.filter((f) => !kept.includes(f))] };
+  if (perMeasure) return swapFilters(after, perMeasure.name, measureValidityFilters(chosenMeasures(before), table.columns), measureValidityFilters(chosenMeasures(after), table.columns));
+  if (!filter) return after;
+  return swapFilters(after, filter.name, validityFilters(chosenMeasures(before), table.columns), validityFilters(chosenMeasures(after), table.columns));
 }
 
 /** What a form's validity filters leave out, a sentence per measure, for the dialog to say so. */
@@ -140,7 +150,10 @@ export function rejectedOut(values: SettingValues): string[] {
   const where = Object.values(values).flatMap(filterList);
   return chosenMeasures(values).flatMap((m) => {
     const { info } = columnMetric(m);
-    return info.validWhen && where.includes(`${info.validWhen}=1`) ? [`Rows where ${inProse(info.label)} has ${info.missingWhy ?? "no value"} are left out, as in the run’s own tests.`] : [];
+    if (!info.validWhen) return [];
+    const why = `Rows where ${inProse(info.label)} has ${info.missingWhy ?? "no value"} are left out`;
+    if (where.includes(`${m}:${info.validWhen}=1`)) return [`${why} of its tests, as in the run’s own; the other measures keep them.`];
+    return where.includes(`${info.validWhen}=1`) ? [`${why}, as in the run’s own tests.`] : [];
   });
 }
 
