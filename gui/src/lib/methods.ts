@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { asFinite } from "./format";
 import { inProse, metricInfo } from "./metrics";
-import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView } from "./record";
+import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView, type ShortBlank } from "./record";
 import { windowLabelOf, windowTitle } from "./windows";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
@@ -166,6 +166,22 @@ function settingsWords(params: unknown, analysis: Analysis | undefined): string 
   );
 }
 
+/** Stacks deeper than their blank: past its last slice, that slice's level was subtracted (held), or "". */
+function shortBlankSentence(short: readonly ShortBlank[]): string {
+  if (short.length === 0) return "";
+  const reach = Math.min(...short.map((b) => b.blankDepth));
+  const deepest = Math.max(...short.map((b) => b.stackDepth));
+  const which = short.length === 1 ? `For one stack (${short[0]!.stack})` : `For ${short.length} stacks`;
+  return `${which}, the blank did not reach the stack's full depth (blank to ${reach} µm, stacks to ${deepest} µm); below the blank's last slice, that slice's level was subtracted.`;
+}
+
+/** Files a folder run left out of its samples as blanks, or "". */
+function blanksLeftOutSentence(paths: readonly string[]): string {
+  if (paths.length === 0) return "";
+  const n = paths.length;
+  return `${countWord(n)} ${n === 1 ? "file" : "files"} named as a blank (no-dye control) ${n === 1 ? "was" : "were"} left out of the samples.`;
+}
+
 const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const { ch, name } = channelOf(r, m);
   const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
@@ -180,6 +196,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `For each z-stack${channelPhrase(ch, name || str(m.signal_label))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
+    shortBlankSentence(r.shortBlanks),
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across windows", tested),
   ];
@@ -273,6 +290,7 @@ function quantSentences(is3d: boolean): SentenceFn {
     const by = m.condition_from === "parent" ? "their parent folder" : (str(m.condition_from) ?? "folder");
     return [
       `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${is3d ? "z-stacks" : "images"}` : ""}${channelPhrase(asFinite(m.channel), null)}, grouped into conditions by ${by}.`,
+      blanksLeftOutSentence(r.blanksLeftOut),
       segmentationSentence(m, analysis, is3d),
       is3d
         ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity were measured per stack.`

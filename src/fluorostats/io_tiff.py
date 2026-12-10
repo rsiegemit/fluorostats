@@ -8,8 +8,13 @@ in µm converted from the file's length unit, ``channel_names`` and ``format``.
 
 from __future__ import annotations
 
+import logging
+import re
+import threading
 import warnings
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
 
@@ -22,12 +27,83 @@ from .io_vendors import positional_names, valid_size, warn_first_only, warn_unre
 
 def load_tiff_volume(path: Path) -> tuple[np.ndarray, dict]:
     """TIFF / OME-TIFF / ImageJ TIFF -> ((C, Z, Y, X), meta), series 0."""
-    with tifffile.TiffFile(str(path)) as tif:
+    with _complete_tiff(path) as tif:
         data, axes = tif.series[0].asarray(), tif.series[0].axes
         meta = _tiff_volume_meta(tif)
         _warn_first_series(tif, path)
     data, meta = canonicalize_volume(data, meta, axes, _TIFF_INDEX_AXES)
     return data, meta
+
+
+# What tifffile logs when a file's page chain ends early or its metadata does not
+# match what is there: a file cut short or damaged, which must not be read as a
+# smaller image.
+_DAMAGE_LOGS = ("invalid page offset", "corrupted")
+
+
+class _ThreadLog(logging.Handler):
+    """The messages tifffile logs in this thread (the GUI reads files in several)."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.thread = threading.get_ident()
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.thread == self.thread:
+            self.messages.append(record.getMessage())
+
+
+@contextmanager
+def _complete_tiff(path: Path) -> Iterator[tifffile.TiffFile]:
+    """The open TIFF at ``path``, for reading its first series; ValueError in plain
+    words for an empty file, a file that is not a TIFF, and one that is truncated or
+    damaged (tifffile cannot follow its pages, an ImageJ header counts more images
+    than it holds, or its data runs past the end of the file)."""
+    if path.stat().st_size == 0:
+        raise ValueError(f"{path.name}: the file is empty (0 bytes)")
+    log = _ThreadLog()
+    logger = logging.getLogger("tifffile")
+    logger.addHandler(log)
+    try:
+        with tifffile.TiffFile(str(path)) as tif:
+            problem = _damage(tif, log.messages)
+            if problem is None:
+                yield tif
+    except tifffile.TiffFileError as e:
+        if str(e).startswith("not a TIFF file"):
+            raise ValueError(f"{path.name}: not a TIFF file (it has no TIFF header)") from e
+        problem = str(e)
+    finally:
+        logger.removeHandler(log)
+    if problem:
+        raise ValueError(f"{path.name}: the file is truncated or damaged ({problem})")
+
+
+def _damage(tif: tifffile.TiffFile, logged: list[str]) -> str | None:
+    """Why the first series of an open TIFF is not all there, or None."""
+    len(tif.pages)  # follow the whole page chain (an ImageJ series may not), logging a break
+    damaged = [m for m in logged if any(k in m for k in _DAMAGE_LOGS)]
+    if damaged:  # without tifffile's "<tifffile.TiffPages @8>" object prefix
+        return re.sub(r"^<[^>]*>\s*", "", damaged[0])
+    if not tif.series:
+        return "it holds no image"
+    series = tif.series[0]
+    images = (tif.imagej_metadata or {}).get("images")
+    plane = int(np.prod([n for n, a in zip(series.shape, series.axes) if a in "YXS"]))
+    if isinstance(images, int) and series.size // max(plane, 1) < images:
+        return f"its ImageJ header counts {images} images; {series.size // plane} are there"
+    if series.dataoffset is not None:
+        end = series.dataoffset + series.nbytes
+    else:
+        ends = [
+            o + n for p in series.pages if p is not None
+            for o, n in zip(p.dataoffsets, p.databytecounts)
+        ]  # fmt: skip
+        end = max(ends, default=0)
+    if end > tif.filehandle.size:
+        return f"its data runs to byte {end}, past the file's end at {tif.filehandle.size}"
+    return None
 
 
 def read_tiff_volume_meta(path: Path) -> dict:
@@ -62,7 +138,7 @@ def _warn_first_series(tif: tifffile.TiffFile, path: Path) -> None:
 def load_tiff_image(path: Path) -> tuple[np.ndarray, dict]:
     """TIFF -> ((C, Y, X), meta), series 0; the y/x pixel size and channel names
     are read as `load_tiff_volume` reads them (OME-XML first, then ImageJ)."""
-    with tifffile.TiffFile(str(path)) as tif:
+    with _complete_tiff(path) as tif:
         data, axes = tif.series[0].asarray(), tif.series[0].axes
         volume_meta = _tiff_volume_meta(tif, "yx")
         _warn_first_series(tif, path)

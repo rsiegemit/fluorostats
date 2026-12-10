@@ -19,6 +19,7 @@ import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
 import { sampleNames } from "./figures";
 import { RecordTab } from "./RecordTab";
+import { BlankNotices } from "./BlankNotices";
 import { FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
@@ -212,6 +213,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list }: Layout
     <RunLayout runs={runs} header={header} list={list?.(() => setTab("summary"))} footer={footer}>
       <RunNotices run={run} />
       <FailuresNotice run={run} tool={tool} className={s.pad} />
+      <BlankNotices run={run} className={s.pad} />
       <Tabs
         label="Result views"
         value={tab}

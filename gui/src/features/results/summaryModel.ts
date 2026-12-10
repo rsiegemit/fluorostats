@@ -318,11 +318,17 @@ export interface Failure {
   error: string;
 }
 
+/** A failure's reason in words: without the Python error type, and without the file's name, which its row shows. */
+function reasonOf(error: string, file: string): string {
+  const words = error.replace(/^\w*(Error|Exception): /, "");
+  return file && words.startsWith(`${file}: `) ? words.slice(file.length + 2) : words;
+}
+
 /** failures.csv: the files a run could not measure, and why. */
 export function parseFailures(table: Table): Failure[] {
   const [fi, ci, ei] = ["file", "condition", "error"].map((n) => col(table, n));
   const at = (r: Scalar[], i: number) => (i < 0 || r[i] === null || r[i] === undefined ? "" : String(r[i]));
-  return table.rows.map((r) => ({ file: at(r, fi!), condition: at(r, ci!), error: at(r, ei!) }));
+  return table.rows.map((r) => ({ file: at(r, fi!), condition: at(r, ci!), error: reasonOf(at(r, ei!), at(r, fi!)) }));
 }
 
 /** Where |δ| turns small, medium and large (Romano et al. 2006). */

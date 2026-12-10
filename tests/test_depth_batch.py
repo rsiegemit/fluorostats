@@ -377,7 +377,7 @@ def test_analyse_volume_matches_analyse_stack_and_leaves_the_volume(tmp_path, mo
     z = np.arange(40, dtype=np.float32)[:, None, None]
     sig = 500.0 * np.exp(-z / 10.0) + 20.0
     tifffile.imwrite(s, np.ascontiguousarray(np.broadcast_to(sig, (40, 64, 64)), np.float32))
-    blank = depth.intensity_depth_profile(np.full((40, 8, 8), 20.0, np.float32), 1.0)
+    blank = depth.intensity_depth_profile(np.full((40, 64, 64), 20.0, np.float32), 1.0)
     cfg = {**_cfg(surface=mode), "windows": [(0.0, 20.0), depth.parse_window("full")]}
     with pytest.warns(RuntimeWarning):
         vol, meta = load_volume(s)
@@ -531,7 +531,7 @@ def test_surface_detect_registers_a_stack_starting_above_the_sample(tmp_path):
     s_top, s_deep = tmp_path / "top.tif", tmp_path / "deep.tif"
     _stack_below_surface(s_top, top=0)
     _stack_below_surface(s_deep, top=12)
-    blank = depth.intensity_depth_profile(np.full((40, 8, 8), 20.0, np.float32), 1.0)
+    blank = depth.intensity_depth_profile(np.full((40, 64, 64), 20.0, np.float32), 1.0)
     cfg = {**_cfg(surface="detect"), "windows": [(0.0, 20.0)]}
     a = depth_batch.analyse_stack(s_top, blank, cfg)
     b = depth_batch.analyse_stack(s_deep, blank, cfg)
@@ -575,7 +575,7 @@ def test_surface_detect_matches_first_slice_under_axial_blur(tmp_path):
     tifffile.imwrite(
         inside, np.broadcast_to(inner[:, None, None], (n_z, 64, 64)).astype(np.float32)
     )
-    blank = depth.intensity_depth_profile(np.full((n_z, 8, 8), 20.0, np.float32), 1.0)
+    blank = depth.intensity_depth_profile(np.full((n_z, 64, 64), 20.0, np.float32), 1.0)
     cfg = {**_cfg(), "windows": [(0.0, 30.0)]}
     a = depth_batch.analyse_stack(above, blank, {**cfg, "surface": "detect"})
     b = depth_batch.analyse_stack(inside, blank, cfg)

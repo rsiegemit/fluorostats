@@ -160,7 +160,13 @@ def measure_loaded_volume(
     preview run, so a preview is exactly what the run measures. Coverage uniformity
     uses ``tile_grid`` tiles reduced by ``tile_reducer``
     (`spatial.coverage_heterogeneity`); ``densities`` appends
-    `metrics_3d.normalise_skeleton_metrics`'s densities over the imaged volume."""
+    `metrics_3d.normalise_skeleton_metrics`'s densities over the imaged volume. A
+    volume of one z-slice (a 2D image) is a ValueError."""
+    if arr.shape[1] == 1:
+        raise ValueError(
+            "a single 2D plane, not a z-stack: the 3D analysis measures z-stacks "
+            "(measure 2D images with the 2D analysis, quant2d)"
+        )
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     vol, mask = segment_with_options(arr[ch], **seg)

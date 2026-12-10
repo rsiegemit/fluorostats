@@ -27,6 +27,17 @@ describe("mapProblem", () => {
     expect(p.text).toBe("The blank control is missing (last seen in x). Choose the blank again.");
   });
 
+  it("pins a blank the run cannot use to its condition, in words", () => {
+    const tail = "; remove it to analyse the condition without a blank, or choose another";
+    const zero = mapProblem(`group 'A': blank zero.tif: no slice has a mean > 0 (it is empty or all zero), so there is no background to subtract${tail}`, d);
+    expect(zero).toMatchObject({ conditionId: a!.id, blank: true });
+    expect(zero.text).toBe("The blank of “A” (zero.tif) is empty or all zero, so there is no background to subtract. Remove it to analyse the condition without a blank, or choose another.");
+    const cut = mapProblem(`group 'A': blank cut.tif: the file is truncated or damaged (invalid page offset)${tail}`, d);
+    expect(cut).toMatchObject({ conditionId: a!.id, blank: true });
+    expect(cut.text).toBe("The blank of “A” (cut.tif) cannot be used: the file is truncated or damaged (invalid page offset). Remove it, or choose another.");
+    expect(mapProblem("blank b.tif: not a TIFF file", d).text).toBe("The blank b.tif cannot be used: not a TIFF file. Remove it, or choose another.");
+  });
+
   it("pins duplicate labels to both stacks", () => {
     const p = mapProblem("group 'A': stack label 'A a' is used by more than one stack; labels must be unique within a group", d);
     expect(p.stackIds).toEqual(a!.stacks.map((s) => s.id));
