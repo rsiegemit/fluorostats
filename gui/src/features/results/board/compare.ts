@@ -31,6 +31,11 @@ export function verdict(metric: Metric, a: StripGroup, b: StripGroup, tests: rea
   if (a.mean === null || b.mean === null) return `${a.mean === null ? a.name : b.name} has no sample with a value.`;
   const t = pairTest(tests, a.name, b.name);
   const [hi, lo] = a.mean >= b.mean ? [a, b] : [b, a];
+  // means equal as shown: neither is higher
+  if (valueText(hi.mean, metric) === valueText(lo.mean, metric)) {
+    const tail = t && t.q !== null ? ", and the samples overlap." : `. ${notTestedText(whyUntested([a, b], t))}`;
+    return `${a.name} and ${b.name} have the same mean (${valueText(a.mean, metric)})${tail}`;
+  }
   const every = above(hi, lo);
   const means = `(${valueText(hi.mean, metric)} against ${valueText(lo.mean, metric)})`;
   if (t && isClear(t.q)) return every ? `Every ${hi.name} sample is above every ${lo.name} sample.` : `${hi.name} is higher than ${lo.name} ${means}.`;

@@ -70,6 +70,14 @@ describe("finding sentences", () => {
     expect(findingSentence(metric, [low, five], tests)).toMatch(/Their samples don't overlap\.$/);
   });
 
+  it("never calls a tie a difference: equal means, as shown, are the same mean", () => {
+    const a = group("Gel A", 0, [12.32, 12.32]);
+    const b = group("Gel B", 1, [12.32, 12.32]);
+    expect(findingSentence(metric, [a, b], [test("Gel A", "Gel B", 1, 0)])).toBe("The same mean in Gel A and Gel B (12.3). Their samples overlap.");
+    const c = group("Gel C", 2, [12.318, 12.322]);
+    expect(findingSentence(metric, [a, b, c], [])).toBe("The same mean in every condition (12.3).");
+  });
+
   it("leaves why a measure was not tested to the caption, saying it once", () => {
     expect(findingSentence(metric, [gel, low, high], [])).toBe("Highest in ALMA 1.5% (309), lowest in GelMA (18.0).");
     const one = group("GelMA", 6, [18]);
@@ -142,6 +150,9 @@ describe("Compare conditions", () => {
     expect(verdict(metric, overlap, gel, [test("ALMA 1%", "GelMA", 0.01, 0.6)])).toBe("ALMA 1% is higher than GelMA (200 against 18.0).");
     expect(verdict(metric, gel, high, [test("ALMA 1.5%", "GelMA", 0.01, 1)])).toBe("Every ALMA 1.5% sample is above every GelMA sample.");
     expect(verdict(metric, gel, low, [])).toBe("ALMA 0.5% has the higher mean (112 against 18.0). Not tested.");
+    // a tie is not a higher mean
+    const twin = group("Twin", 3, [10, 18, 26]);
+    expect(verdict(metric, gel, twin, [test("GelMA", "Twin", 1, 0)])).toBe("GelMA and Twin have the same mean (18.0), and the samples overlap.");
     for (const v of [verdict(metric, high, gel, tests), verdict(metric, gel, low, [])]) {
       expect(v).not.toMatch(CLAIM);
       expect(v).not.toMatch(STYLE);

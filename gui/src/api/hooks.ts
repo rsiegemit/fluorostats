@@ -57,5 +57,6 @@ export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, 
 export const useRun = (path: string | null) =>
   useQuery({ queryKey: keys.run(path ?? ""), queryFn: () => api.run(path!), enabled: !!path });
 
+/** A run table, every row of it: charts and their counts are drawn from all of them, never from the first few thousand. */
 export const useTable = (path: string | null) =>
-  useQuery({ queryKey: keys.table(path ?? ""), queryFn: () => api.table(path!), enabled: !!path, staleTime: Infinity });
+  useQuery({ queryKey: keys.table(path ?? ""), queryFn: () => api.table(path!, 0), enabled: !!path, staleTime: Infinity });

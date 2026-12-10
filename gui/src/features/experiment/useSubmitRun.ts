@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { keys } from "@/api/hooks";
-import type { Analysis, AnalysisId, ChannelInfo, Manifest } from "@/api/types";
+import type { Analysis, AnalysisId, ChannelInfo, Manifest, Param } from "@/api/types";
 import type { SettingValues } from "@/components";
 import type { ManifestKind } from "./manifest";
 import { runNotes, type Draft } from "./model";
@@ -39,6 +39,12 @@ const JOB_OPTIONS = ["workers"];
 export const jobOptions = (settings: SettingValues): SettingValues =>
   Object.fromEntries(JOB_OPTIONS.flatMap((k) => (settings[k] === undefined || settings[k] === null || settings[k] === "" ? [] : [[k, settings[k]]])));
 
+/** A folder run's settings: those changed from the catalog's default (the command's own). A default
+    the command is not given stays untyped, as on the command line: quant3d refuses a typed
+    --min-branch-length beside --no-skeleton, even at its default. */
+export const folderOptions = (params: readonly Param[], settings: SettingValues): SettingValues =>
+  Object.fromEntries(Object.entries(settings).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(params.find((p) => p.name === k)?.default)));
+
 /** Submit the run and show it running; a refused run reports the server's problems as text. */
 export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels }: RunRequest) {
   const addPlan = useRunPlans((s) => s.add);
@@ -55,7 +61,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     try {
       const job = manifestKind
         ? await api.submitJob({ kind, label: title, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft) })
-        : await api.submitJob({ kind, label: title, input_dir: input, params: settings, output_dir });
+        : await api.submitJob({ kind, label: title, input_dir: input, params: folderOptions(analysis?.params ?? [], settings), output_dir });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title, draft, settings, channels }));
       viewWillChange();

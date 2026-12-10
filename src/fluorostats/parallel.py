@@ -12,6 +12,7 @@ processes x threads does not exceed them.
 
 from __future__ import annotations
 
+import math
 import multiprocessing
 import os
 import warnings
@@ -43,7 +44,7 @@ def resolve_workers(requested: int | str, paths: Sequence[Path]) -> int:
 
     An integer is taken as given. ``"auto"`` is the smallest of the CPU count, the
     number of stacks and the memory cap ``MEMORY_FRACTION`` x physical memory //
-    (``PEAK_BYTES_PER_FILE_BYTE`` x the largest stack's size on disk); without a
+    (``PEAK_BYTES_PER_FILE_BYTE`` x the largest stack's `input_bytes`); without a
     known physical memory size (e.g. Windows) the cap is 1.
     """
     if requested != AUTO:
@@ -57,14 +58,33 @@ def resolve_workers(requested: int | str, paths: Sequence[Path]) -> int:
 
 
 def input_bytes(path: Path) -> int:
-    """Bytes a stack occupies on disk: a file (with an OIF's ``<name>.files`` planes)
-    or a folder-format volume (every file in it); 0 for a path that is not there."""
+    """Bytes a stack occupies: a file (with an OIF's ``<name>.files`` planes) or a
+    folder-format volume (every file in it, e.g. a Keyence export's slices); 0 for a path
+    that is not there. A TIFF counts at its decoded size when that is larger than on disk
+    (compressed), so a compressed stack is not taken for a small one."""
     if path.is_dir():
-        return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+        return sum(_file_bytes(f) for f in path.rglob("*") if f.is_file())
     if not path.is_file():
         return 0
     companion = path.with_name(path.name + ".files")
-    return path.stat().st_size + (input_bytes(companion) if companion.is_dir() else 0)
+    return _file_bytes(path) + (input_bytes(companion) if companion.is_dir() else 0)
+
+
+def _file_bytes(path: Path) -> int:
+    """A file's size on disk, or a TIFF's decoded size (its first series, read from the
+    header only) when larger."""
+    disk = path.stat().st_size
+    if path.suffix.lower() not in (".tif", ".tiff"):
+        return disk
+    import tifffile  # only when a TIFF is sized
+
+    try:
+        with tifffile.TiffFile(path) as tif:
+            series = tif.series[0]
+            decoded = math.prod(series.shape) * series.dtype.itemsize
+    except (tifffile.TiffFileError, OSError, ValueError, IndexError):
+        return disk  # not a readable TIFF: the reader will say so
+    return max(disk, decoded)
 
 
 def physical_memory_bytes() -> int | None:

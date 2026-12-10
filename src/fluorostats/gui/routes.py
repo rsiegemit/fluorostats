@@ -443,6 +443,7 @@ class Table(BaseModel):
     columns: list[str]
     rows: list[list[Any]]
     truncated: bool
+    total: int  # data rows in the file, of which ``rows`` are the first
 
 
 def _cell(v: str) -> Any:
@@ -454,7 +455,9 @@ def _cell(v: str) -> Any:
 
 
 @router.get("/run/table", response_model=Table)
-def get_table(request: Request, path: str, max_rows: int = 5000) -> Table:
+def get_table(request: Request, path: str, max_rows: int = Query(5000, ge=0)) -> Table:
+    """A run table's first ``max_rows`` rows (0: every row, which charts draw), and how many
+    it holds."""
     p = confine(path, request.app.state.settings.readable)
     if p.suffix.lower() != ".csv":
         raise HTTPException(400, "only .csv tables can be read")
@@ -471,11 +474,12 @@ def _read_table(p: Path, max_rows: int) -> Table:
         reader = csv.reader(f)
         columns = next(reader, [])
         rows: list[list[Any]] = []
-        for i, r in enumerate(reader):
-            if i >= max_rows:
-                return Table(columns=columns, rows=rows, truncated=True)
-            rows.append([_cell(v) for v in r])
-    return Table(columns=columns, rows=rows, truncated=False)
+        total = 0
+        for r in reader:
+            if not max_rows or total < max_rows:
+                rows.append([_cell(v) for v in r])
+            total += 1
+    return Table(columns=columns, rows=rows, truncated=len(rows) < total, total=total)
 
 
 @router.get("/raw")

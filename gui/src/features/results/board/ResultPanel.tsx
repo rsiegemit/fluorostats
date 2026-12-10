@@ -59,6 +59,8 @@ interface ActionsProps {
   open: PanelTool | null;
   /** Compare and Plan are offered only for a measure the run tested. */
   tested: boolean;
+  /** Test a measure the run did not (absent when tested, or with too few samples to compare). */
+  onTest?: () => void;
   samples: boolean;
   onTool: (t: PanelTool) => void;
   onFigure: () => void;
@@ -70,7 +72,7 @@ interface ActionsProps {
 }
 
 /** The panel's toolbar, always shown at its foot: one word per action, the full name on hover and to readers. */
-export function PanelActions({ metric, groups, open, tested, samples, onTool, onFigure, onTrend, onAgree, onSamples }: ActionsProps) {
+export function PanelActions({ metric, groups, open, tested, onTest, samples, onTool, onFigure, onTrend, onAgree, onSamples }: ActionsProps) {
   const act = (on: boolean, tool: { word: string; name: string }, onClick: () => void) => (
     <button type="button" className={clsx(s.action, on && s.actionOn)} aria-pressed={on} aria-label={tool.name} title={tool.name} onClick={onClick}>
       {tool.word}
@@ -80,6 +82,7 @@ export function PanelActions({ metric, groups, open, tested, samples, onTool, on
     <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
       {tested && act(open === "compare", TOOLS.compare, () => onTool("compare"))}
       {tested && act(open === "plan", TOOLS.plan, () => onTool("plan"))}
+      {onTest && act(false, TOOLS.test, onTest)}
       {act(false, TOOLS.figure, onFigure)}
       {/* the usual three first; the further analyses and the samples after a rule, in quieter ink */}
       <span className={s.actionRule} aria-hidden="true" />
@@ -132,6 +135,19 @@ function TrendSetup({ board, metric }: { board: Board; metric: MetricSpec }) {
   );
 }
 
+/** A test of a measure the run did not test: Compare groups on this run's per-sample table, the measure chosen. */
+function TestSetup({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
+  return (
+    <CommandDialog
+      command="stats"
+      input={board.perSamplePath}
+      run={{ path: board.run.path, control: board.control }}
+      given={{ group: board.spec.groupColumn, metrics: [metric.column] }}
+      onClose={onClose}
+    />
+  );
+}
+
 /** The agreement of this measure with another the run measured on the same samples: the second is the user's to choose. */
 function AgreementSetup({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
   return <CommandDialog command="agreement" input={board.perSamplePath} run={parentRunOf(board.run)} given={{ method_a: metric.column }} onClose={onClose} />;
@@ -142,11 +158,14 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
   const headId = useId();
   const [samples, setSamples] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
+  const [testing, setTesting] = useState(false);
   const onOpen = useOpenInExplore();
   const open = board.open?.column === metric.column ? board.open.tool : null;
   const groups = board.groupsOf(metric.column);
   const tests = board.testsOf(metric.column);
   const tested = tests.some((t) => t.q !== null);
+  // a measure the run did not test (e.g. a quant run's object counts): a side run of Compare groups tests it
+  const testable = !tested && groups.filter((g) => g.n >= 2).length >= 2;
   const setTool = (t: PanelTool) => board.setOpen(t === open ? null : { column: metric.column, tool: t });
   const actions = (
     <>
@@ -155,6 +174,7 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
         groups={groups}
         open={open}
         tested={tested}
+        onTest={testable ? () => setTesting(true) : undefined}
         samples={samples}
         onTool={setTool}
         onFigure={() => board.setFigure(metric.column)}
@@ -164,6 +184,7 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
       />
       {board.trend === metric.column && <TrendSetup board={board} metric={metric} />}
       {agreeing && <AgreementSetup board={board} metric={metric} onClose={() => setAgreeing(false)} />}
+      {testing && <TestSetup board={board} metric={metric} onClose={() => setTesting(false)} />}
     </>
   );
   const shownSamples = samples && <SamplesTable metric={metric} groups={groups} />;
