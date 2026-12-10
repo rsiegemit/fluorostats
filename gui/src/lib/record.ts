@@ -52,6 +52,8 @@ export interface RecordView {
   blankNamedSamples: string[];
   /** Stacks of a depth run deeper than their blank reaches: past it, the blank's last level was subtracted. */
   shortBlanks: ShortBlank[];
+  /** Stacks of a depth run whose blank was imaged at another (Y, X) size: only its per-slice level was subtracted. */
+  sizedBlanks: SizedBlank[];
 }
 
 /** A stack deeper than its blank (depth µm from the surface). */
@@ -60,6 +62,14 @@ export interface ShortBlank {
   stack: string;
   blankDepth: number;
   stackDepth: number;
+}
+
+/** A stack whose blank was imaged at another size ((Y, X) pixels of each). */
+export interface SizedBlank {
+  group: string;
+  stack: string;
+  stackYX: [number, number];
+  blankYX: [number, number];
 }
 
 /** Names for recorded keys that no catalog setting names (driver-recorded facts, CLI-only options).
@@ -103,6 +113,7 @@ const NOT_SETTINGS = new Set([
   "windows", // the depth driver's normalised copy of auc_windows_um
   "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
   "blank_shorter_than_stacks",
+  "blank_size_differs",
 ]);
 
 /** A recorded key in words: the catalog's label when a catalog setting names it (`params`), else `RECORD_LABELS`, else humanised. */
@@ -196,10 +207,13 @@ const INPUT_LABELS: Record<string, string> = { stacks: "Stacks", backgrounds: "B
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : []);
 
-/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples. */
+/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples;
+    and the stacks of a depth run deeper than, or of another size than, their blank. */
 const blankChoices = (config: Obj, filesRead: Obj) => ({
   blanksLeftOut: strings(config.blanks_left_out),
   blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter(isBlankName),
+  shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
+  sizedBlanks: sizedBlanksOf(config.blank_size_differs),
 });
 
 function shortBlanksOf(v: unknown): ShortBlank[] {
@@ -209,6 +223,19 @@ function shortBlanksOf(v: unknown): ShortBlank[] {
       ? [{ group: str(r.group) ?? "", stack: str(r.stack) ?? "", blankDepth: r.blank_depth_um, stackDepth: r.stack_depth_um }]
       : [],
   );
+}
+
+/** A (Y, X) size of two numbers, or null. */
+const sizeOf = (v: unknown): [number, number] | null =>
+  Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number") ? [v[0] as number, v[1] as number] : null;
+
+function sizedBlanksOf(v: unknown): SizedBlank[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter(isObj).flatMap((r) => {
+    const stackYX = sizeOf(r.stack_yx);
+    const blankYX = sizeOf(r.blank_yx);
+    return stackYX && blankYX ? [{ group: str(r.group) ?? "", stack: str(r.stack) ?? "", stackYX, blankYX }] : [];
+  });
 }
 
 /** An analysis or command as the catalogs serve it: what a record is labelled from. */
@@ -281,6 +308,5 @@ export function readRecord(
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
     unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
     ...blankChoices(config, filesRead),
-    shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   };
 }

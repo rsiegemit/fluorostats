@@ -91,11 +91,6 @@ def blank_problems(kind: str, loaded: dict) -> list[str]:
     return []
 
 
-def manifest_problems(kind: str, manifest: dict[str, Any]) -> list[str]:
-    """Every problem the batch driver finds in ``manifest`` (empty when it would run)."""
-    return check_manifest(kind, manifest)[1]
-
-
 def confine_manifest(loaded: dict, allowed: tuple[Path, ...]) -> None:
     """HTTP 403 naming the first stack or blank of a driver-read manifest that lies
     outside ``allowed`` (a job must read only what the GUI may)."""
@@ -122,8 +117,15 @@ class Problems(BaseModel):
 
 
 @router.post("/manifests/validate", response_model=Problems)
-def validate_manifest(body: ManifestIn) -> Problems:
-    problems = manifest_problems(body.kind, body.manifest)
+def validate_manifest(request: Request, body: ManifestIn) -> Problems:
+    """Every problem for which `submit_job` would refuse the run, so it shows before Run."""
+    loaded, problems = check_manifest(body.kind, body.manifest)
+    if loaded is not None:
+        try:
+            confine_manifest(loaded, request.app.state.settings.readable)
+            problems = blank_problems(body.kind, loaded)
+        except HTTPException as e:
+            problems = [str(e.detail)]
     return Problems(ok=not problems, problems=problems)
 
 
@@ -521,4 +523,4 @@ def get_raw(request: Request, path: str, download: bool = False):
     return FileResponse(p, filename=p.name if download else None)
 
 
-__all__ = ["check_manifest", "confine_manifest", "manifest_problems", "router", "run_files"]
+__all__ = ["check_manifest", "confine_manifest", "router", "run_files"]
