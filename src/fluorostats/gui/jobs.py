@@ -74,6 +74,9 @@ class Job(BaseModel):
     # counted as samples (by label), and the stacks the user left out (by path)
     flagged: list[str] = []
     left_out: list[str] = []
+    # a run repeated at another value of one setting (its manifest's ``sweep``:
+    # setting, value, and the output folder of the run it repeats)
+    sweep: dict[str, Any] | None = None
 
 
 def job_key(kind: str, spec: dict[str, Any], output_dir: Path | None) -> str:
@@ -303,6 +306,7 @@ class JobManager:
                 key=key,
                 flagged=(notes or {}).get("flagged", []),
                 left_out=(notes or {}).get("left_out", []),
+                sweep=spec.get("manifest", {}).get("sweep") if kind in MANIFEST_KINDS else None,
             )
             self._args[job_id] = cli_args(kind, job_dir, out, spec)
             self._save(job)

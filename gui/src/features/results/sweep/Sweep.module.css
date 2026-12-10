@@ -1,0 +1,104 @@
+/* The setting sweep: its dialog, and the Sweep view of a run (a line chart per measure,
+   the verdict sentence, the values behind them). */
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.note {
+  margin: 0;
+  min-height: var(--space-4);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.error {
+  margin: 0;
+  color: var(--err);
+  font-size: var(--text-sm);
+}
+
+.view {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.lead {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.leadTitle {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.values a {
+  color: var(--ink);
+  text-decoration-color: var(--accent-line);
+}
+
+.measure {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.verdict {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.verdict[data-holds="false"] {
+  color: var(--warn);
+}
+
+.measureTitle {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.caption {
+  padding-bottom: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+}
+
+.table thead th {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.table .r {
+  text-align: right;
+}

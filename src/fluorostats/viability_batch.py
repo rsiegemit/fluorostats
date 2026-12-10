@@ -146,6 +146,7 @@ from .manifest import (
     not_strings,
     require_groups,
     resolve_paths,
+    sweep_problems,
     unknown_keys,
 )
 from . import parallel, report
@@ -174,7 +175,7 @@ _ROLES = ("primary", "aux")
 # Every field a manifest, group, stack and seg block may have (anything else is refused).
 FIELDS = (
     "title", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
-    "attenuation_correction", "figures", "shortcuts_2d", "output_dir", "groups",
+    "attenuation_correction", "figures", "shortcuts_2d", "output_dir", "groups", "sweep",
 )  # fmt: skip
 # The opt-in switches (each off by default: the tables are then unchanged).
 SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
@@ -220,6 +221,7 @@ def load_manifest(path: Path) -> dict:
 def _validate(m: dict) -> None:
     """Check a viability manifest before any image is loaded; raise listing every problem."""
     problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
+    problems += sweep_problems(m)
     for key in ("live_channel", "dead_channel"):
         v = m[key]
         if v is not None and (not is_int(v) or v < 0):
