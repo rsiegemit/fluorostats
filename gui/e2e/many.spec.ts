@@ -26,7 +26,7 @@ test.describe.configure({ mode: "default" });
 let jobId = "";
 test.beforeAll(async () => {
   test.setTimeout(150_000);
-  const job = await runJob({ kind: "quant2d", label: `E2E many ${Date.now()}`, input_dir: path.join(dataRoot(), "many"), params: { no_overlays: false } });
+  const job = await runJob({ kind: "quant2d", label: `E2E many ${Date.now()}`, input_dir: path.join(dataRoot(), "many"), params: { no_overlays: false, workers: "1" } }); // one process: the other specs share the machine
   expect(job.status).toBe("succeeded");
   jobId = job.id;
   // the PNG beside each condition's first image is a preview: 18 images measured, not 27
