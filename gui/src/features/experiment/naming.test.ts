@@ -43,17 +43,17 @@ describe("naming", () => {
 
 describe("withoutCondition", () => {
   it("drops the condition's name from a tile's caption, as the rail does", () => {
-    expect(withoutCondition("GelMA 1 day (1)", "GelMA 1 day")).toBe("(1)");
-    expect(withoutCondition("gelma_2", "GelMA")).toBe("2");
+    expect(withoutCondition("Gel A day 1 (1)", "Gel A day 1")).toBe("(1)");
+    expect(withoutCondition("gel a_2", "Gel A")).toBe("2");
     expect(withoutCondition("Sample A - 3", "Sample A")).toBe("3");
     expect(withoutCondition("样本 A（2）", "样本 A")).toBe("（2）");
     expect(withoutCondition("عينة 1", "عينة")).toBe("1");
   });
   it("leaves a name that only begins like the condition's, is just its name, or has none in front", () => {
-    expect(withoutCondition("GelMA 1 days 2", "GelMA 1 day")).toBe("GelMA 1 days 2");
-    expect(withoutCondition("GelMA", "GelMA")).toBe("GelMA");
-    expect(withoutCondition("GelMA --", "GelMA")).toBe("GelMA --");
-    expect(withoutCondition("tube 3", "GelMA")).toBe("tube 3");
+    expect(withoutCondition("Gel A day 12 2", "Gel A day 1")).toBe("Gel A day 12 2");
+    expect(withoutCondition("Gel A", "Gel A")).toBe("Gel A");
+    expect(withoutCondition("Gel A --", "Gel A")).toBe("Gel A --");
+    expect(withoutCondition("tube 3", "Gel A")).toBe("tube 3");
     expect(withoutCondition("tube 3", "  ")).toBe("tube 3");
   });
 });

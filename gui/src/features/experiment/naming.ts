@@ -53,8 +53,8 @@ export function defaultSavePath(draft: Draft, fallback: string | null): string |
 /** What may part a condition's name from the rest of a stack's: a space, a rule, a dot or a bracket. */
 const PARTING = /^[\s_\-–—·.()[\]（）]/;
 
-/** A tile's caption without its condition's name in front, as the rail shows stacks: "GelMA 1 day (1)"
-    under "GelMA 1 day" reads "(1)". A name that only begins like the condition's ("GelMA 1 days 2"), or
+/** A tile's caption without its condition's name in front, as the rail shows stacks: "Gel A day 1 (1)"
+    under "Gel A day 1" reads "(1)". A name that only begins like the condition's ("Gel A day 12 2"), or
     is nothing more than it, is left whole. */
 export function withoutCondition(name: string, condition: string): string {
   const c = condition.trim();
