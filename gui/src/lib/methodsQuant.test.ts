@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { methodsParagraph } from "./analyses";
+import { testedOf } from "./methods";
+
+const files = ["/d/A/1.oib", "/d/A/2.oib", "/d/B/3.oib", "/d/B/bad.oib"];
+const run = { tool: "quant3d", status: "complete", condition_from: "parent", no_skeleton: true, files_read: { files } };
+
+describe("a folder run's Methods paragraph", () => {
+  it("counts only the stacks measured, and names the ones that could not be read", () => {
+    const text = methodsParagraph(run, undefined, null, ["bad.oib"]);
+    expect(text).toContain("on 3 z-stacks");
+    expect(text).toContain("One further file (bad.oib) could not be read and was not measured.");
+    expect(methodsParagraph(run)).toContain("on 4 z-stacks");
+    expect(methodsParagraph(run)).not.toContain("could not be read");
+  });
+
+  it("states the test and correction its comparisons table records, and none when it records none", () => {
+    const row = (metric: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction: "Benjamini-Hochberg FDR across all tested rows", p: 0.1 });
+    const tested = testedOf([row("volume_fraction"), row("n_components")]);
+    const text = methodsParagraph(run, undefined, tested);
+    expect(text).toContain("Every pair of conditions was compared with two-sided Mann–Whitney U tests");
+    expect(text).toContain("Benjamini–Hochberg false-discovery-rate correction across the 2 tests");
+    expect(text).toContain("Cliff's δ");
+    expect(methodsParagraph(run, undefined, testedOf([row("volume_fraction")]))).toContain("(a single test, not corrected)");
+    expect(methodsParagraph(run)).not.toContain("compared with");
+  });
+
+  it("says plainly when an older record names no analysis", () => {
+    const text = methodsParagraph({ input_dir: "/d", _environment: { packages: { fluorostats: "0.9.1" } } });
+    expect(text).toBe("Images were analysed with fluorostats 0.9.1; the run's record does not name the analysis.");
+    expect(text).not.toContain("(Analysis)");
+  });
+});
