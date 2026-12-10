@@ -18,6 +18,13 @@
 .inline .select {
   max-width: 100%;
 }
+/* a segmented choice keeps every segment on one line: its row gives the label what is left */
+.inline:has(.segmented) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.segment {
+  white-space: nowrap;
+}
 .labelBox {
   min-width: 0;
 }
