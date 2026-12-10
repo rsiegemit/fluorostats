@@ -8,6 +8,9 @@ import { metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, statText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
 
+/** Power's pilot samples, each group's (n_pilot_a, n_pilot_b), and as one heading over both. */
+export const PILOT_SAMPLES = "Pilot samples";
+
 /** Columns of the run's tables that are not measures. */
 const COLUMN_WORDS: Record<string, string> = {
   group: "Condition",
@@ -85,8 +88,8 @@ const COLUMN_WORDS: Record<string, string> = {
   power_at_n_required: "Power there",
   max_n: "Largest size tried",
   power_at_max_n: "Power at the largest size tried",
-  n_pilot_a: "Pilot samples (first)",
-  n_pilot_b: "Pilot samples (second)",
+  n_pilot_a: `${PILOT_SAMPLES} (first)`,
+  n_pilot_b: `${PILOT_SAMPLES} (second)`,
   // agreement of two methods
   subset: "Samples",
   method_a: "First method",

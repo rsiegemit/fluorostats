@@ -14,6 +14,7 @@ import { DotChart } from "./DotChart";
 import s from "./SummaryTab.module.css";
 import t from "./ContrastsTable.module.css";
 import x from "./extras.module.css";
+import { columnLabel } from "./columnNames";
 
 /** A pair of readouts of the same stacks, as a paired chart with the mean difference in words. */
 function Pair({ table, tool, columns, title, order, control }: { table: Table; tool: AnalysisId; columns: [string, string]; title: string; order: string[]; control: string | null }) {
@@ -147,7 +148,7 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
             <tr>
               <th scope="col">Sample</th>
               <th scope="col">Condition</th>
-              <th scope="col">Counting suited to the images</th>
+              <th scope="col">{columnLabel("regime_method", null)}</th>
               {head("regime_snr")}
               {head("regime_crowding")}
               {head("viability_count_spread")}

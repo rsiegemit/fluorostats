@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { toolOfTable } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
@@ -97,5 +99,23 @@ describe("every column the table commands write, in words", () => {
     expect(columnLabel("df", null)).toBe("Degrees of freedom");
     expect(columnLabel("n_gt", null)).toBe("True objects");
     expect(columnLabel("voxel_size_um", null)).toBe("Voxel size (µm)");
+  });
+});
+
+describe("one name for each column", () => {
+  // Regression (L8): the methods and statistics views named columns a second time
+  it("is written only in the dictionary: no results view repeats a column's words", () => {
+    const dir = join(process.cwd(), "src", "features", "results");
+    const words = [...readFileSync(join(dir, "columnNames.ts"), "utf8").matchAll(/^ {2}\w+: "([^"]{12,})",$/gm)].map((m) => m[1]!);
+    expect(words.length).toBeGreaterThan(20);
+    const files = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && !f.endsWith("columnNames.ts"));
+    // a view's code, its comments left out (they may quote a name); a name as a string or as JSX text
+    const code = (f: string) => readFileSync(join(dir, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+    const written = (text: string, w: string) => text.includes(`"${w}"`) || new RegExp(`>\\s*${w.replace(/[()]/g, "\\$&")}\\s*<`).test(text);
+    const repeated = files.flatMap((f) => {
+      const text = code(f);
+      return words.filter((w) => written(text, w)).map((w) => `${f}: ${w}`);
+    });
+    expect(repeated).toEqual([]);
   });
 });

@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { ICON_STRONG } from "@/components/icon";
 import type { Pair } from "./compare";
 import s from "./Board.module.css";
+import { columnLabel } from "../columnNames";
 
 interface Props {
   /** The words around the two choices: "Compare A with B", "Plan for A against B". */
@@ -30,7 +31,7 @@ export function PairPicker({ lead, join, names, pair, onChange }: Props) {
   );
   return (
     <p className={s.picker}>
-      {lead} {choice(pair.a, pair.b, "First condition", (a) => ({ ...pair, a }))} {join} {choice(pair.b, pair.a, "Second condition", (b) => ({ ...pair, b }))}
+      {lead} {choice(pair.a, pair.b, columnLabel("group_a", null), (a) => ({ ...pair, a }))} {join} {choice(pair.b, pair.a, columnLabel("group_b", null), (b) => ({ ...pair, b }))}
     </p>
   );
 }
