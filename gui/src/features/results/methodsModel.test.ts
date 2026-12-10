@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, validationVerdict, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
+import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -168,6 +168,16 @@ describe("trend", () => {
     expect(trendVerdict({ ...base, jtQ: 0.2 }, "Structures per mm³")).toBe("No clear trend in structures per mm³ along the order (Jonckheere–Terpstra q = 0.2, Spearman ρ +0.79, n = 12).");
     expect(trendVerdict({ ...base, jtQ: null, jtP: null }, "AUC")).toMatch(/^AUC rises along the order: a clear trend \(Spearman q = 0\.004/);
     expect(trendVerdict({ ...base, rhoP: null, jtP: null, reason: "n<2" }, "AUC")).toBe("AUC: not tested (n<2).");
+  });
+
+  it("heads several measures' trends with the strongest, honestly", () => {
+    const t = (metric: string, rho: number, jtQ: number) => ({ metric, order: "", n: 21, rho, rhoP: jtQ, rhoQ: jtQ, j: 1, z: Math.sign(rho), jtP: jtQ, jtQ, reason: "" });
+    const label = (m: string) => ({ a100: "AUC 0–100", a200: "AUC 0–200", full: "AUC, full depth" })[m] ?? m;
+    const found = [t("a100", 0.3, 0.14), t("a200", 0.913, 7.6e-11), t("full", 0.88, 2e-9)];
+    expect(trendHeadline(found, label)).toBe("Clear rising trend in AUC 0–200 (ρ 0.913, q = 7.6×10⁻¹¹); also clear in AUC, full depth (q = 2×10⁻⁹); not clear in AUC 0–100 (q = 0.14).");
+    expect(trendHeadline([t("a100", -0.3, 0.14), t("a200", -0.2, 0.3)], label)).toBe("No clear trend in any of the 2 measures; the strongest is AUC 0–100 (ρ −0.300, q = 0.14).");
+    expect(trendHeadline([t("a200", -0.913, 0.001)], label)).toBeNull();
+    expect(trendHeadline([t("a200", -0.913, 0.001), { ...t("x", 0, 1), rhoP: null, jtP: null }], label)).toBe("Clear falling trend in AUC 0–200 (ρ −0.913, q = 0.001).");
   });
 
   it("charts each measure's means in their order, ± SEM", () => {

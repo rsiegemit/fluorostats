@@ -124,13 +124,13 @@ const atStyle = (index: number) => ({ "--at": index }) as CSSProperties;
 const TREND_MIN = 3;
 
 /** A trend of one measure across the conditions: Compare groups with its trend test, set up on this run's per-sample table. */
-function TrendSetup({ board, metric }: { board: Board; metric: MetricSpec }) {
+export function TrendSetup({ board, metrics }: { board: Board; metrics: readonly string[] }) {
   return (
     <CommandDialog
       command="stats"
       input={board.perSamplePath}
       run={parentRunOf(board.run)}
-      given={{ group: board.spec.groupColumn, metrics: [metric.column], analyses: ["trend"] }}
+      given={{ group: board.spec.groupColumn, metrics: [...metrics], analyses: ["trend"] }}
       onClose={() => board.setTrend(null)}
     />
   );
@@ -183,7 +183,7 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
         onAgree={board.all.length >= 2 ? () => setAgreeing(true) : undefined}
         onSamples={() => setSamples(!samples)}
       />
-      {board.trend === metric.column && <TrendSetup board={board} metric={metric} />}
+      {board.trend === metric.column && <TrendSetup board={board} metrics={[metric.column]} />}
       {agreeing && <AgreementSetup board={board} metric={metric} onClose={() => setAgreeing(false)} />}
       {testing && <TestSetup board={board} metric={metric} onClose={() => setTesting(false)} />}
     </>
