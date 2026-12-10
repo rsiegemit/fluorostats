@@ -2,18 +2,19 @@ import { StopRun } from "@/features/jobs/StopRun";
 import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download, TriangleAlert } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ICON_SM } from "@/components/icon";
 import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { host } from "@/lib/host";
 import { SaveLink } from "@/lib/host/SaveLink";
-import { keys, useAnalyses, useTable } from "@/api/hooks";
+import { keys, useAnalyses, useJobs, useTable } from "@/api/hooks";
 import { isAnalysisId, summarySpec } from "@/lib/analyses";
 import { channelTableWarning } from "@/lib/channels";
 import { fileNamed } from "./summaryModel";
 import type { Job, Run } from "@/api/types";
 import { Button, Tooltip, usePopoverDismissal } from "@/components";
-import { durationText, fmtWhen, isActive, jobStatusLabel, runStart, upsertJob } from "@/features/jobs/jobModel";
+import { durationText, fmtWhen, isActive, jobStatusLabel, resultsHref, runStart, upsertJob } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
 import { useKindLabel } from "@/lib/kindLabel";
 import { isAnalysisKind, runGist } from "@/lib/runName";
@@ -89,6 +90,8 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const unnamed = channelFlagWarnings(run?.config ?? null);
   const odd = perSample && !unnamed.length ? channelTableWarning(perSample) : null;
   const notes = [...(job ? stackWarnings(job) : []), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null)];
+  // a side run (a trend, a plan) leads back to the run whose table it ran on
+  const parent = useJobs().data?.find((j) => !!job?.parent && j.id === job.parent) ?? null;
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.
@@ -101,6 +104,11 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
       <h1 ref={heading} className={s.title}>
         {title}
       </h1>
+      {parent && (
+        <p className={s.status}>
+          From <Link to={resultsHref(parent.id)}>{runLabel(parent, kindLabel(parent.kind)).title}</Link>
+        </p>
+      )}
       <p className={s.status}>
         {facts.map((f) => (
           <span key={f} className={s.fact}>

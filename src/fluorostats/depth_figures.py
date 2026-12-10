@@ -93,7 +93,7 @@ def plot_depth_curves(
     ax.set_xlabel("Depth (µm)")
     ax.set_ylabel(ylabel)
     ax.set_title(title)
-    ax.legend()
+    _legend_outside(fig, ax)
     ax.margins(x=0)
     _save(fig, out_base)
 
@@ -224,8 +224,26 @@ def plot_retention_multiwindow(
     ax.set_ylabel("Mean retained fraction (surface = 1)")
     ax.set_title(title)
     ax.set_ylim(0, 1.05)
-    ax.legend()
+    _legend_outside(fig, ax)
     _save(fig, out_base)
+
+
+#: Legend entries per column beside the plot; more conditions wrap into a second column.
+_LEGEND_ROWS = 14
+
+
+def _legend_outside(fig: plt.Figure, ax: plt.Axes) -> None:
+    """The groups' legend to the right of the plot, never over a curve or a bar: the
+    figure is widened by the legend's own width, so the axes keep their size."""
+    labels = ax.get_legend_handles_labels()[1]
+    if not labels:
+        return
+    ncol = -(-len(labels) // _LEGEND_ROWS)
+    leg = ax.legend(
+        loc="upper left", bbox_to_anchor=(1.02, 1.0), borderaxespad=0, frameon=False, ncol=ncol
+    )
+    width = leg.get_window_extent(fig.canvas.get_renderer()).width / fig.dpi
+    fig.set_figwidth(fig.get_figwidth() + width + 0.1)
 
 
 def _retained(auc: dict) -> float:

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileStack, FlaskConical, FolderOpen, LayoutGrid, Microscope, Play, Sheet, Table2, Target, TrendingUp } from "lucide-react";
+import { FileStack, FlaskConical, FolderOpen, Keyboard, LayoutGrid, Microscope, Play, Settings, Sheet, Table2, Target, TrendingUp } from "lucide-react";
 import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
+import { openSettings } from "@/app/SettingsSheet";
+import { pressShortcut } from "@/lib/host/appMenu";
 import { ICON_LG } from "@/components/icon";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
@@ -33,6 +35,26 @@ export const GO = [
 ];
 
 type Go = (to: string) => () => void;
+
+/** The app commands the desktop menu bar and the top bar hold, found here by name in the browser too. */
+const APP_COMMANDS: Command[] = [
+  {
+    id: "settings",
+    group: "App",
+    title: "Settings…",
+    keywords: "settings preferences options workers threads cores memory folder runs where saved",
+    icon: <Settings {...ICON} />,
+    run: openSettings,
+  },
+  {
+    id: "shortcuts",
+    group: "App",
+    title: "Keyboard shortcuts",
+    keywords: "keys keyboard shortcuts hotkeys help",
+    icon: <Keyboard {...ICON} />,
+    run: () => pressShortcut("shortcuts"),
+  },
+];
 
 const actionCommands = (go: Go): Command[] => [
   {
@@ -77,6 +99,7 @@ const actionCommands = (go: Go): Command[] => [
     // the latest 2D or 3D run's scoring, against a folder of true label images
     run: go("/results?score=1"),
   },
+  ...APP_COMMANDS,
   ...GO.map((g) => ({
     id: `go-${g.key}`,
     group: "Go to",
