@@ -10,12 +10,11 @@ import pytest  # noqa: E402
 
 from fluorostats.depth import PenetrationFit, parse_window, window_label  # noqa: E402
 from fluorostats.depth_figures import (
-    group_color,
     plot_auc,
     plot_depth_curves,  # noqa: E402
     plot_retention_multiwindow,
 )
-from fluorostats.pubfig import material_color  # noqa: E402
+from fluorostats.pubfig import GROUP_CYCLE, PALETTE  # noqa: E402
 
 
 @pytest.fixture
@@ -48,11 +47,6 @@ def _auc_row(group, i, windows, norm, role="primary"):
 
 def _saved(out_base):
     return [(out_base.parent / f"{out_base.name}{ext}").exists() for ext in (".png", ".pdf")]
-
-
-def test_group_color_uses_override_else_palette():
-    assert group_color("GelMA", "#123456") == "#123456"
-    assert group_color("GelMA", None) == material_color("GelMA")
 
 
 def test_plot_depth_curves_with_none_agg(tmp_path, last_axes):
@@ -277,9 +271,11 @@ def test_depth_groups_get_distinct_colours_unless_the_manifest_sets_them():
         {"name": "Alginate", "color": "#123456"},
     ]
     colours = group_colours(groups)
-    assert colours["GelMA"] == material_color("GelMA")
+    assert colours["GelMA"] == GROUP_CYCLE[0]  # by order, not by name
     assert colours["Alginate"] == "#123456"
     assert len(set(colours.values())) == 4
+    marked = group_colours([{"name": "PEG"}, {"name": "GelMA", "control": True}])
+    assert marked == {"PEG": GROUP_CYCLE[0], "GelMA": PALETTE["muted"]}
 
 
 @pytest.mark.parametrize("n_groups", [2, 4, 7, 12, 20])

@@ -188,20 +188,20 @@ def test_palette_keys():
     assert {"mesh", "background"} <= set(pubfig.DARK_PALETTE)
 
 
-def test_material_color_exact_name_else_fallback():
-    assert pubfig.material_color("GelMA") == pubfig.MATERIAL_COLORS["GelMA"]
-    # GEN-1: a substring match gave "GelMA-CMCMA" GelMA's colour
-    assert pubfig.material_color("GelMA-CMCMA") == pubfig.PALETTE["muted"]
-    assert pubfig.material_color("totally unknown", "#123456") == "#123456"
-
-
-def test_group_colors_keep_known_names_and_give_every_other_group_its_own_colour():
-    names = ["GelMA", "GelMA-CMCMA", "PEG", "Alginate", "Hybrid", "Collagen"]
+def test_group_colors_go_by_order_whatever_the_names():
+    names = ["Sample A", "Control", "Gel 2", "Alginate", "Hybrid", "Collagen"]
     colors = pubfig.group_colors(names)
     assert list(colors) == names
-    assert colors["GelMA"] == pubfig.MATERIAL_COLORS["GelMA"]
-    assert colors["Hybrid"] == pubfig.MATERIAL_COLORS["Hybrid"]
-    assert len(set(colors.values())) == len(names)  # all distinct
+    assert list(colors.values()) == list(pubfig.GROUP_CYCLE[: len(names)])  # no name is special
+    renamed = pubfig.group_colors(["Hybrid", "GelMA"]).values()
+    assert list(pubfig.group_colors(["x", "y"]).values()) == list(renamed)
+
+
+def test_group_colors_grey_the_control_only():
+    colors = pubfig.group_colors(["Day 1", "Day 3", "Day 7"], control="Day 3")
+    assert colors["Day 3"] == pubfig.PALETTE["muted"]
+    assert [colors["Day 1"], colors["Day 7"]] == list(pubfig.GROUP_CYCLE[:2])
+    assert pubfig.group_colors(["A"], {"A": "#123456"}, control="A") == {"A": "#123456"}
 
 
 def test_group_colors_overrides_win_and_are_not_reused():
