@@ -16,6 +16,10 @@ import { apiClient, dataRoot, expect, login, runExperimentJob, test } from "./fi
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VERSION = /^version = "(.+)"$/m.exec(readFileSync(path.resolve(here, "..", "..", "pyproject.toml"), "utf8"))![1]!;
 const LABEL = `E2E results ${Date.now()}`;
+// the Plan tool's chance and sizes, as the interface sets them (board/plan.ts)
+const PLAN = readFileSync(path.resolve(here, "..", "src", "features", "results", "board", "plan.ts"), "utf8");
+const PLAN_TARGET = Number(/^export const PLAN_TARGET = ([\d.]+);$/m.exec(PLAN)![1]);
+const PLAN_NS = /^export const PLAN_NS = "([^"]+)";$/m.exec(PLAN)![1]!;
 
 // One run per describe, opened by each of its tests in turn.
 test.describe.configure({ mode: "default" });
@@ -216,11 +220,11 @@ test.describe("a finished domains run", () => {
     const body = (await submitted).postDataJSON() as { kind: string; input_file: string; params: Record<string, unknown> };
     expect(body.kind).toBe("power");
     expect(body.input_file).toMatch(/domains_per_stack\.csv$/);
-    expect(body.params).toMatchObject({ group: "group", metrics: ["volume_fraction"], ns: "3,4,5,6,7,8,9,10,11,12", where: ["role=primary"] });
+    expect(body.params).toMatchObject({ group: "group", metrics: ["volume_fraction"], ns: PLAN_NS, where: ["role=primary"] });
     await expect(share.getByRole("img", { name: /^Chance of a clear result against samples per condition: 3: / })).toBeVisible({ timeout: 90_000 });
     const tool = tabPanel(page).getByRole("region", { name: "Plan sample size" });
     await expect(tool.getByText(/samples per condition would give (a|an) \d+\u202f% chance of a clear result|^Even 12 samples per condition/)).toBeVisible();
-    await expect(tool.getByRole("slider", { name: "Chance of a clear result" })).toHaveValue("80");
+    await expect(tool.getByRole("slider", { name: "Chance of a clear result" })).toHaveValue(String(Math.round(PLAN_TARGET * 100)));
   });
 
   test("Make a figure opens a sheet with the exported figure live, and exports it with its caption", async ({ page }) => {
