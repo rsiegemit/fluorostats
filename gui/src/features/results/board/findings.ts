@@ -47,6 +47,9 @@ export function eachText(a: StripGroup, b: StripGroup): string {
  */
 export function whyUntested(groups: readonly StripGroup[], test: Contrast | null): string | null {
   const few = groups.find((g) => g.n < 2 && (!test || g.name === test.a || g.name === test.b));
+  // samples with no value (a fit that failed, nothing found) are not too few samples: said as they are
+  if (few && few.nPrimary > few.n)
+    return few.n ? `only ${few.n} of the ${few.nPrimary} samples of ${few.name} has a value for this measure` : `no sample of ${few.name} has a value for this measure`;
   if (few) return `too few samples in ${few.name}`;
   if (test?.reason) return test.reason.startsWith("n<") ? "too few samples" : test.reason;
   return test ? "the test could not be run" : null;
