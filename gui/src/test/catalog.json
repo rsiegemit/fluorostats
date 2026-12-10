@@ -211,6 +211,8 @@
    "count_method",
    "depth_profile",
    "attenuation_correction",
+   "figures",
+   "shortcuts_2d",
    "output_dir",
    "groups"
   ],
@@ -279,6 +281,16 @@
    },
    {
     "name": "attenuation_correction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "shortcuts_2d",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "figures",
     "group": null,
     "invert": false
    },

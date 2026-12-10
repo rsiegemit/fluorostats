@@ -488,6 +488,24 @@ def viability_2d_vs_3d(
     }
 
 
+def shortcut_fractions(
+    live: np.ndarray, z_axis: int = 0, *, live_mask: np.ndarray | None = None, **seg
+) -> dict:
+    """The live fraction a single-slice 2D shortcut reads from a stack: the 3D live
+    mask's middle slice (``live_fraction_midplane``, as `viability_2d_vs_3d`) and
+    its slice where the live channel is brightest overall
+    (``live_fraction_brightest``, the plane one would focus on). Compare them with
+    `viability_2d_vs_3d`'s MIP and 3D fractions. The mask is ``live_mask``, else
+    ``live`` segmented with ``seg``."""
+    lm = _mask(live, live_mask, **seg)
+    nz = lm.shape[z_axis]
+    sums = np.asarray(live, float).sum(axis=tuple(a for a in range(live.ndim) if a != z_axis))
+    return {
+        "live_fraction_midplane": float(np.take(lm, nz // 2, axis=z_axis).mean()),
+        "live_fraction_brightest": float(np.take(lm, int(np.argmax(sums)), axis=z_axis).mean()),
+    }
+
+
 # The reference slices `attenuation_correct` can scale every slice to.
 ATTENUATION_REFERENCES = ("max", "first", "mean")
 

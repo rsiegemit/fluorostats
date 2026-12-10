@@ -52,6 +52,11 @@ Manifest schema (all fields except groups/stacks optional)::
                                   # both channels to that reference slice's mean
                                   # (viability.attenuation_correct) before ANY readout
                                   # is measured (CHANGES RESULTS); null = off
+      "shortcuts_2d": false,      # true: also write live_frac_midplane and
+                                  # live_frac_brightest (viability.shortcut_fractions)
+      "figures": false,           # true: figures/<group>_<label>_livedead.png per stack
+                                  # (projections.live_dead_mip) and <measure>_box.png
+                                  # per FIGURE_METRICS measure (plots.boxplot_by_condition)
       "output_dir": "viability_out",
       "groups": [
         {"name": "Day 1", "control": true,  # optional; the reference condition (recorded only)
@@ -119,6 +124,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from .io import load_volume
 from . import stats
@@ -134,6 +140,7 @@ from .manifest import (
     unknown_keys,
 )
 from . import parallel, report
+from .report import safe_name
 from . import segment
 from . import viability as viab
 
@@ -156,8 +163,13 @@ _ROLES = ("primary",)
 # Every field a manifest, group, stack and seg block may have (anything else is refused).
 FIELDS = (
     "title", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
-    "attenuation_correction", "output_dir", "groups",
+    "attenuation_correction", "figures", "shortcuts_2d", "output_dir", "groups",
 )  # fmt: skip
+# The opt-in switches (each off by default: the tables are then unchanged).
+SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
+# The measures `figures` draws a box plot of, by condition.
+FIGURE_METRICS = (*("live_cov_frac", "live_density_permm2", "viability_area"), "live_frac_3d")
+FIGURES_DIR = "figures"
 GROUP_FIELDS = ("name", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
@@ -214,11 +226,12 @@ def _validate(m: dict) -> None:
 
 
 def _option_problems(m: dict) -> list[str]:
-    """Problems with the optional ``depth_profile`` / ``attenuation_correction`` fields."""
-    problems = []
-    dp = m.get("depth_profile", False)
-    if not isinstance(dp, bool):
-        problems.append(f"depth_profile must be true or false, got {dp!r}")
+    """Problems with the optional switches (`SWITCHES`) and ``attenuation_correction``."""
+    problems = [
+        f"{k} must be true or false, got {m[k]!r}"
+        for k in SWITCHES
+        if not isinstance(m.get(k, False), bool)
+    ]
     ac = m.get("attenuation_correction")
     if ac is not None and ac not in viab.ATTENUATION_REFERENCES:
         problems.append(
@@ -297,6 +310,9 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     )
     regime = viab.choose_count_method(live_mip, **seg)  # transparent regime
     bias = viab.viability_2d_vs_3d(live, **seg)  # MIP vs full 3D
+    shortcuts = viab.shortcut_fractions(live, **seg) if cfg.get("shortcuts_2d") else None
+    if cfg.get("figure"):
+        _livedead_figure(live, dead, cfg["figure"])
 
     row = {
         "live_channel_name": names[li],
@@ -314,6 +330,14 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
         "live_frac_mip": bias["live_fraction_mip"],
         "live_frac_3d": bias["live_fraction_3d"],
         "overestimate_mip": bias["overestimate_mip"],
+        **(
+            {
+                "live_frac_midplane": shortcuts["live_fraction_midplane"],
+                "live_frac_brightest": shortcuts["live_fraction_brightest"],
+            }
+            if shortcuts
+            else {}
+        ),
         # regime detection (live channel)
         "regime_snr": regime["snr"],
         "regime_crowding": regime["crowding"],
@@ -328,6 +352,38 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
         prof = viab.viability_depth_profile(live, dead, **seg)
         row[DEPTH_PROFILE] = {"depth_um": np.arange(nz) * vz, **prof}
     return row
+
+
+def _livedead_figure(live: np.ndarray, dead: np.ndarray, figure: tuple[str, str]) -> None:
+    """The stack's live/dead projection (`projections.live_dead_mip`), titled ``figure[0]``,
+    saved at ``figure[1]``."""
+    import matplotlib.pyplot as plt
+
+    from .projections import live_dead_mip
+    from .pubfig import save_figure
+
+    fig, ax = plt.subplots(figsize=(4, 4))
+    live_dead_mip(live, dead, ax=ax)
+    ax.set_title(figure[0], fontsize=9)
+    fig.tight_layout()
+    save_figure(fig, {Path(figure[1]): 150})
+    plt.close(fig)
+
+
+def _box_figures(out: Path, rows: list[dict], groups: list[str]) -> list[Path]:
+    """A box plot of each `FIGURE_METRICS` measure by condition (`plots.boxplot_by_condition`)."""
+    import matplotlib.pyplot as plt
+
+    from . import plots, pubfig
+
+    pubfig.apply_style("house")
+    df = pd.DataFrame(rows)
+    paths = []
+    for metric in FIGURE_METRICS:
+        path = out / FIGURES_DIR / f"{metric}_box.png"
+        plt.close(plots.boxplot_by_condition(df, metric, path, group_col="group", order=groups))
+        paths.append(path)
+    return paths
 
 
 def run(
@@ -349,16 +405,27 @@ def run(
     # removing the earlier outputs first keeps a failed run from leaving an
     # earlier run's tables next to its "incomplete" marker; a completed run
     # writes every name again, so none is ever stale (no report.stale_notices)
-    report.claim_output_dir(out, "viability", [out / n for n in _OUTPUTS], overwrite)
+    owned = [out / n for n in _OUTPUTS] + list((out / FIGURES_DIR).glob("*.png"))
+    report.claim_output_dir(out, "viability", owned, overwrite)
     cfg = {k: m[k] for k in ("live_channel", "dead_channel", "seg", "count_method")}
     cfg["depth_profile"] = m.get("depth_profile", False)
+    cfg["shortcuts_2d"] = m.get("shortcuts_2d", False)
     cfg["attenuation_correction"] = m.get("attenuation_correction")
 
     jobs = [(grp["name"], st) for grp in m["groups"] for st in grp["stacks"]]
     n_workers = parallel.resolve_workers(workers, [st["path"] for _, st in jobs])
+    figures = [
+        (
+            f"{g}: {st['label']}",
+            str(out / FIGURES_DIR / f"{safe_name(g)}_{safe_name(st['label'])}_livedead.png"),
+        )
+        if m.get("figures")
+        else None
+        for g, st in jobs
+    ]
     results = parallel.map_stacks(
         analyse_stack,
-        [(Path(st["path"]), cfg) for _, st in jobs],
+        [(Path(st["path"]), {**cfg, "figure": fig}) for (_, st), fig in zip(jobs, figures)],
         n_workers,
         lambda i: report.print_stack_line(jobs[i][0], jobs[i][1]["label"]),
     )
@@ -385,12 +452,20 @@ def run(
         profiles = [(g, st["label"], r[DEPTH_PROFILE]) for (g, st), r in zip(jobs, results)]
         write_depth_tables(out, profiles, groups)
 
+    drawn = [Path(f[1]) for f in figures if f] + (
+        _box_figures(out, rows, groups) if m.get("figures") else []
+    )
+
     _print_summary(rows, groups, tests)
     count_seg = m["seg"].get("method", viab.DEFAULT_SEG_METHOD)  # counts use seg.method too
+    params = {"manifest": Path(manifest_path), "count_seg_method": count_seg, "workers": n_workers}
+    nested: dict = {"resolved": m, "mip_columns": MIP_COLUMNS, "files_read": _files_read(m, out)}
+    if drawn:  # only a run asked for figures records them, so other records are unchanged
+        nested["figures"] = [str(p.relative_to(out)) for p in drawn]
     report.write_run_config(
         out,
-        {"manifest": Path(manifest_path), "count_seg_method": count_seg, "workers": n_workers},
-        nested={"resolved": m, "mip_columns": MIP_COLUMNS, "files_read": _files_read(m, out)},
+        params,
+        nested=nested,
         tool="viability",
     )
     print(f"\nOutputs written to {out}/")

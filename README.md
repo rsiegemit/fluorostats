@@ -239,18 +239,24 @@ Your browser opens on the interface. In it you can:
   two methods…", after "Add another table's columns…" for counts kept in another sheet):
   `fluorostats stats --analysis trend`, `fluorostats agreement` and `fluorostats join`
 - score the open stack, a label image, against a ground truth from the viewer's toolbar
-  ("Score against a ground truth…"): `fluorostats validate`
+  ("Score against a ground truth…"): `fluorostats validate`; and a whole 2D or 3D run
+  saved with "Save the objects as label images" against a folder of true labels, from the
+  run ("Score against ground truth…", also in ⌘K), optionally paired against another
+  segmentation: `fluorostats validate --batch`
 - export projection panels or a 3D render of the open stack from the viewer's toolbar
   ("Export panels…", "3D render…"): `fluorostats project` and `render`; a render
   starts from the 3D view's camera, turned over past the pole (elevation beyond ±90°)
   so the first slice is on top as in the view
 
 The settings are the command-line options and manifest fields, with the same defaults,
-with one exception: a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
+with two exceptions: a Live/Dead run draws its figures (below), and a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
 full depth unless you type other ranges (for example `0-100, 0-384, full`). Live/Dead
 runs also take the counting method and, under "More settings", the threshold
 sensitivity and speck removal of the manifest's `seg` block, `depth_profile` (the
 Results then chart live, dead and viability against depth) and `attenuation_correction`.
+A Live/Dead run from the app draws its figures (`figures`, which the manifest leaves off),
+and "Compare 2D shortcuts with 3D" (`shortcuts_2d`) adds the middle- and brightest-slice
+readouts to the Results' "2D shortcuts against 3D" chart.
 The 3D and 2D analyses can count objects such as nuclei (`--count-objects`,
 `--split-min-distance-um`); the Results then chart their number, density and typical
 diameter, and every measure of every object (diameter; with `--object-shape` also
@@ -480,7 +486,7 @@ A parallel manifest-driven driver quantifies **Live/Dead viability** across many
 fluorostats viability manifest.json   # or: from fluorostats.viability_batch import run
 ```
 
-With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
+With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. Two more opt-in switches add, and change, nothing else: `"shortcuts_2d": true` adds `live_frac_midplane` and `live_frac_brightest` to `viability_per_stack.csv` (the 3D live mask's middle slice and its brightest slice, `viability.shortcut_fractions`), the single-slice 2D shortcuts to set beside `live_frac_mip` and `live_frac_3d`; `"figures": true` writes `figures/<group>_<label>_livedead.png` (each stack's live/dead projection, `projections.live_dead_mip`) and `figures/<measure>_box.png` (a box plot by condition of live coverage, live density, viability by area and the 3D live fraction). See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
 
 ### Per-object measurements
 
