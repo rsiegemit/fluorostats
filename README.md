@@ -235,6 +235,12 @@ To leave files out, such as blanks (no-dye controls) beside the samples, name ea
 `--leave-out FILE` (repeatable); they are named on the console and recorded under
 `blanks_left_out` in `run_config.json`. The interface asks before a run whose files look
 like blanks, and passes the answer this way.
+To name the conditions yourself, for example in a flat folder, give `--conditions FILE`,
+a JSON file with a manifest's `groups` (each a `name`, its `stacks` as `[{"path": ...}]`,
+and optionally `control` and `color`) in place of `--condition-from`: only the files it
+names are measured, the plots follow its order and colours, and the groups are recorded
+under `resolved.groups` in `run_config.json`. The interface writes this file when a
+folder analysis runs on an experiment's conditions.
 
 Watch the console too: fluorostats warns, rather than guessing silently, when a
 file lacks calibration, when the channel is chosen by position because no name
@@ -358,7 +364,14 @@ and stops it when you quit. The engine may read your home folder and keeps its r
 remembered state (recent stacks, the open stack, the experiment being set up) in the
 app's data folder: `~/Library/Application Support/FluoroStats` on macOS,
 `%APPDATA%\FluoroStats` on Windows. Closing the window while an analysis runs asks
-whether to keep it running in the background or to stop it.
+whether to keep it running in the background or to stop it. Kept running on macOS, the app
+steps into the background (as ⌘H hides it) and does not quit: when the run ends, its Dock
+icon shows a badge and bounces once, and macOS shows a notification (in a signed build, once
+allowed; an unsigned build cannot post one, so it has the badge and bounce only); clicking either brings
+the window back on the results. macOS asks before the app first reads your Downloads,
+Documents or Desktop folder or an external drive; if that was refused, the app says which
+setting to turn on (System Settings › Privacy & Security › Files and Folders) and can open
+it. Help › FluoroStats Help is the app's own help and works offline.
 
 Only one FluoroStats runs at a time: opening it again brings the window forward. Stacks and
 dataset folders open from Finder's Open With, from a drop on the Dock icon, or with

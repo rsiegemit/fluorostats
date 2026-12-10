@@ -73,18 +73,17 @@
 .file svg {
   color: var(--ink-2);
 }
-
-/* the one-click answer in a notice: a link in its sentence */
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer; /* a hyperlink in running text: the one place the hand belongs */
+/* a file the server cannot read: named, why on hover, and its one way on */
+.fileBad {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--accent-line);
-  text-underline-offset: 3px;
+  font-size: var(--text-sm);
 }
-.link:hover {
-  text-decoration-color: var(--accent);
+.fileBad svg {
+  color: var(--warn);
+}
+.why {
+  color: var(--warn);
 }

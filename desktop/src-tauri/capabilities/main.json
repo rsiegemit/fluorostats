@@ -12,6 +12,7 @@
     "core:app:allow-version",
     "core:window:allow-set-title",
     "core:window:allow-set-focus",
+    "core:window:allow-close",
     "core:webview:allow-set-webview-focus",
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",
@@ -22,7 +23,7 @@
     "opener:allow-reveal-item-in-dir",
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "https://*" }]
+      "allow": [{ "url": "https://*" }, { "url": "x-apple.systempreferences:*" }]
     },
     {
       "identifier": "opener:allow-open-path",
@@ -32,6 +33,7 @@
     "allow-set-busy",
     "allow-restart-engine",
     "allow-take-opened",
-    "allow-zoom-window"
+    "allow-zoom-window",
+    "allow-run-finished"
   ]
 }

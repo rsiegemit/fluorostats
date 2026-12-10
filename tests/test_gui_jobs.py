@@ -298,6 +298,34 @@ def test_manifest_validate_save_load(env):
     assert c.get("/api/manifests/load", params={"path": str(root / "bad.json")}).status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("files", "tool"),
+    [
+        ({"per_file.csv": "file,condition,volume_fraction\n"}, "quant3d"),
+        ({"per_file.csv": "file,condition,area_fraction\n"}, "quant2d"),
+        ({"auc_per_stack.csv": "stack\n"}, "depth"),
+        ({"per_file.csv": "file,condition\n"}, None),
+        ({}, None),
+    ],
+)
+def test_an_older_record_without_its_analysis_is_read_from_its_tables(env, files, tool):
+    """A v0.9.1 run_config.json names no tool: the analysis is read from the tables in
+    its folder, and said to be inferred; the record on disk is untouched."""
+    c, root = env["client"], env["root"]
+    run = root / "older"
+    run.mkdir()
+    (run / "run_config.json").write_text(json.dumps({"input_dir": "/d", "no_skeleton": True}))
+    for name, text in files.items():
+        (run / name).write_text(text)
+    info = c.get("/api/run", params={"path": str(run)}).json()
+    assert info["tool"] == tool and info["tool_inferred"] is (tool is not None)
+    assert info["config"].get("tool") == tool and info["config"]["no_skeleton"] is True
+    assert "tool" not in json.loads((run / "run_config.json").read_text())
+    (run / "per_file.csv").write_bytes(b"\xff\xfe")  # unreadable as text: nothing inferred
+    if "per_file.csv" in files:
+        assert c.get("/api/run", params={"path": str(run)}).json()["tool"] is None
+
+
 def test_results_tables_and_raw_files(env):
     c, run = env["client"], env["paths"]["run"]
     info = c.get("/api/run", params={"path": run}).json()
@@ -729,3 +757,24 @@ def test_event_stream_waits_between_polls_until_the_job_ends(tmp_path, sleeper):
     text = client.get(f"/api/jobs/{job.id}/events", params={"interval": 0.1}).text
     assert text.count("event: job") >= 2  # running, then cancelled
     assert '"running"' in text and '"cancelled"' in text
+
+
+def test_job_events_say_they_are_alive_while_a_job_is_silent(tmp_path, sleeper, monkeypatch):
+    """A job that writes nothing for a while (queued, or a long step) still sends a comment
+    line now and then, so a browser never drops the stream as timed out."""
+    import threading
+
+    from fluorostats.gui import routes
+
+    monkeypatch.setattr(routes, "EVENTS_HEARTBEAT_S", 0.15)
+    root = tmp_path / "data"
+    root.mkdir()
+    settings = GuiSettings.create([root], tmp_path / "work")
+    app = create_app(settings)
+    app.state.jobs = JobManager(settings.workdir, python=sleeper)
+    client = TestClient(app, base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    job = app.state.jobs.submit("quant3d", {"input_dir": str(root)}, None, "slow")
+    threading.Timer(0.8, app.state.jobs.cancel, args=(job.id,)).start()
+    text = client.get(f"/api/jobs/{job.id}/events", params={"interval": 0.1}).text
+    assert ": still here\n\n" in text and '"cancelled"' in text

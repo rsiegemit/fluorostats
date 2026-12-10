@@ -531,12 +531,15 @@ def _write_figures(rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path)
     fixed = [w for w in windows if w != ("full",)]
     shade_window = min(fixed, key=lambda w: w[1]) if fixed else None
     model = {"n_surface": cfg["n_surface"], "fit_offset": cfg["fit_offset"]}
+    # the default name is a common noun: "Mean signal intensity", never "Mean Signal intensity";
+    # a dye's own name ("FITC-dextran") keeps its case
+    mid = sig.lower() if sig == DEFAULTS["signal_label"] else sig
     depth_figures.plot_depth_curves(
         rows,
         aggregates,
         colors,
         "bg_subtracted",
-        f"Mean {sig} intensity (a.u., blank-subtracted)",
+        f"Mean {mid} intensity (a.u., blank-subtracted)",
         f"{sig} intensity vs depth",
         out_dir / "fig_depth_absolute",
         auc_window=shade_window,
@@ -548,7 +551,7 @@ def _write_figures(rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path)
         colors,
         "normalized",
         "Normalised intensity (surface = 1)",
-        f"Normalised {sig} intensity vs depth",
+        f"Normalised {mid} intensity vs depth",
         out_dir / "fig_depth_normalized",
         auc_window=shade_window,
         **model,

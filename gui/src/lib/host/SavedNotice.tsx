@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
-import { basename, fileStem } from "../format";
+import { basename, dirname } from "../format";
 import { SAVED_EVENT } from "../download";
 import { host } from "./index";
 import s from "./SavedNotice.module.css";
@@ -17,8 +17,11 @@ export function middleTruncate(text: string, max: number): string {
   return `${text.slice(0, head)}…${text.slice(text.length - (max - 1 - head))}`;
 }
 
-/** A saved file in words: its name without the extension, underscores as spaces ("ALMA 0.5 dextran 1 qc"). */
-export const savedName = (path: string) => middleTruncate(fileStem(basename(path)).replace(/_+/g, " ").trim() || basename(path), NAME_CHARS);
+/** A saved file as Finder names it, with its extension ("Structures per mm³.png"), its middle left out when long. */
+export const savedName = (path: string) => middleTruncate(basename(path), NAME_CHARS);
+
+/** The folder a file was saved in, by its name ("figures"). */
+export const savedFolder = (path: string) => middleTruncate(basename(dirname(path)), NAME_CHARS);
 
 /** "Saved <file> in <folder>", with Show in Finder, for a moment after each save in the desktop app. */
 export function SavedNotice() {
@@ -42,6 +45,7 @@ export function SavedNotice() {
           <Check {...ICON_LG} className={s.icon} aria-hidden="true" />
           <p className={s.line} title={path}>
             Saved <strong>{savedName(path)}</strong>
+            {savedFolder(path) && ` in ${savedFolder(path)}`}
           </p>
           {host.revealLabel && (
             <button type="button" className={s.action} onClick={() => void host.reveal(path)}>

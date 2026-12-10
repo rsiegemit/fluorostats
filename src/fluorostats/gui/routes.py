@@ -26,7 +26,7 @@ from ..manifest import resolve_paths
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
 from .commands import variant_problem
-from .jobs import FINAL, MANIFEST_KINDS, Job, Kind, option_args
+from .jobs import FINAL, GROUPED_KINDS, MANIFEST_KINDS, Job, Kind, option_args
 from .preview import preview_fields
 from .security import confine
 
@@ -173,6 +173,9 @@ class JobIn(BaseModel):
     # an experiment's possible extra fields counted as samples, and its left-out stacks
     flagged: list[str] = []
     left_out: list[str] = []
+    # a folder analysis run on an experiment's conditions (quant3d/quant2d --conditions):
+    # its groups as a manifest's (name, stacks [{path}], control, color)
+    groups: list[dict[str, Any]] | None = None
 
 
 def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
@@ -238,6 +241,25 @@ def _refuse_intensity(paths: list[Path]) -> None:
             )
 
 
+def _folder_groups(body: JobIn, folder: Path) -> list[dict[str, Any]]:
+    """An experiment's groups for a folder analysis that takes them (``--conditions``):
+    each a name and its stacks, every stack a file under the analysed ``folder``."""
+    if body.kind not in GROUPED_KINDS:
+        raise HTTPException(422, f"{body.kind} does not take an experiment's conditions")
+    groups = body.groups or []
+    for g in groups:
+        stacks = g.get("stacks")
+        if not isinstance(g.get("name"), str) or not isinstance(stacks, list) or not stacks:
+            raise HTTPException(422, "every condition needs a name and at least one stack")
+        for st in stacks:
+            path = Path(str(st.get("path", ""))) if isinstance(st, dict) else Path()
+            if not path.resolve().is_relative_to(folder.resolve()) or not path.exists():
+                raise HTTPException(422, f"{path} is not a stack in {folder}")
+    if not groups:
+        raise HTTPException(422, "the experiment has no conditions with stacks")
+    return groups
+
+
 @router.post("/jobs", response_model=Job, status_code=201)
 def submit_job(request: Request, body: JobIn) -> Job:
     s = request.app.state.settings
@@ -270,6 +292,8 @@ def submit_job(request: Request, body: JobIn) -> Job:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         spec = {"input_dir": str(folder), "params": body.params}
+        if body.groups is not None:
+            spec["groups"] = _folder_groups(body, folder)
     label = body.label or body.kind
     notes = {"flagged": body.flagged, "left_out": body.left_out}
     return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)
@@ -305,26 +329,38 @@ def get_log(request: Request, job_id: str, offset: int = 0) -> dict[str, Any]:
     return {"text": text, "offset": end}
 
 
+#: Seconds a job's event stream may stay silent before it sends a comment line: a job
+#: waiting in the queue says nothing for minutes, and WebKit drops a request that has
+#: sent no bytes for 60 s ("The request timed out").
+EVENTS_HEARTBEAT_S = 15.0
+
+
 @router.get("/jobs/{job_id}/events")
 async def job_events(request: Request, job_id: str, interval: float = Query(0.25, ge=0.1, le=5)):
     """Server-sent events: ``log`` (new console text) and ``job`` (state), until the
-    job ends."""
+    job ends; a comment line every `EVENTS_HEARTBEAT_S` when nothing else was sent."""
     _job(request, job_id)
     jobs = request.app.state.jobs
 
     async def stream():
-        offset, last = 0, None
+        offset, last, sent = 0, None, time.monotonic()
         while True:
             # state before log: a job is final only after its last line is written,
             # so the log read after a final state is complete
             job = jobs.get(job_id)
             text, offset = jobs.log(job_id, offset)
+            state = job.model_dump_json()
+            said = bool(text) or state != last
             if text:
                 yield f"event: log\ndata: {json.dumps(text)}\n\n"
-            state = job.model_dump_json()
             if state != last:
                 yield f"event: job\ndata: {state}\n\n"
                 last = state
+            if not said and time.monotonic() - sent >= EVENTS_HEARTBEAT_S:
+                yield ": still here\n\n"
+                said = True
+            if said:
+                sent = time.monotonic()
             if job.status in FINAL:
                 return
             await asyncio.sleep(interval)
@@ -365,6 +401,28 @@ class Run(BaseModel):
     files: list[RunFile]
     truncated: bool = False  # more files, or deeper folders, than are listed
     warning: str | None = None  # run_config.json could not be read
+    # the record names no analysis (written before records did): ``tool`` was read from its tables
+    tool_inferred: bool = False
+
+
+# A quant run's per-file table, by the measure only that analysis writes (an older record names no tool).
+_QUANT_BY_COLUMN = {"volume_fraction": "quant3d", "area_fraction": "quant2d"}
+
+
+def inferred_tool(folder: Path) -> str | None:
+    """The analysis that wrote a run folder whose record does not name it: the one whose
+    per-sample table is there (`Analysis.outputs`), the 3D and 2D quant analyses (both
+    per_file.csv) told apart by the measure in its header; None when no table says."""
+    found = [a.id for a in catalog() if (folder / a.outputs.get("per_sample", "\0")).is_file()]
+    if len(found) == 1:
+        return found[0]
+    try:
+        with (folder / "per_file.csv").open(encoding="utf-8", newline="") as f:
+            header = next(csv.reader(f), [])
+    except (OSError, UnicodeDecodeError):
+        return None
+    tools = {_QUANT_BY_COLUMN[c] for c in header if c in _QUANT_BY_COLUMN}
+    return tools.pop() if len(tools) == 1 else None
 
 
 RECORD = "run_config.json"  # what makes a folder a run
@@ -415,13 +473,17 @@ def get_run(request: Request, path: str) -> Run:
     if config is not None and not isinstance(config, dict):
         config, warning = None, "run_config.json does not hold a run record"
     files, truncated = run_files(folder)
+    tool = (config or {}).get("tool")
+    inferred = config is not None and not tool and (tool := inferred_tool(folder)) is not None
     return Run(
         path=str(folder),
-        tool=(config or {}).get("tool"),
-        config=config,
+        tool=tool,
+        # every view reads the analysis from the record: an inferred one is put there (the file stays as it is)
+        config={**config, "tool": tool} if inferred and config is not None else config,
         files=files,
         truncated=truncated,
         warning=warning,
+        tool_inferred=inferred,
     )
 
 

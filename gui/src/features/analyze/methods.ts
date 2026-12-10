@@ -4,7 +4,7 @@
 
 import type { Analysis } from "@/api/types";
 import type { SettingValues } from "@/components";
-import { manifestPart } from "@/lib/settingsRequest";
+import { manifestPart, previewTakes } from "@/lib/settingsRequest";
 import { asFinite } from "@/lib/format";
 import { isProfile, type PreviewResult } from "./usePreview";
 
@@ -31,7 +31,9 @@ function previewFacts(a: Analysis, result: PreviewResult | null): Record<string,
 /** The run record these settings would make: a manifest's keys under `resolved`, a folder run's flat. */
 export function analyzeRecord(a: Analysis, values: SettingValues, ctx: MethodsContext): Record<string, unknown> {
   // A run records its command's own switches: an inverted form switch ("Measure network branches") is the opposite flag.
-  const flags = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === "boolean" && a.params.some((p) => p.name === k && p.invert) ? !v : v]));
+  // only what the preview ran with: a run-only measure (texture, object spacing) is not described as done
+  const ran = Object.entries(values).filter(([k]) => !a.previewable || a.params.every((p) => p.name !== k || previewTakes(a, p)));
+  const flags = Object.fromEntries(ran.map(([k, v]) => [k, typeof v === "boolean" && a.params.some((p) => p.name === k && p.invert) ? !v : v]));
   const settings = { ...(a.input === "manifest" ? manifestPart(a, flags) : flags), ...previewFacts(a, ctx.result) };
   const common = {
     tool: a.id,

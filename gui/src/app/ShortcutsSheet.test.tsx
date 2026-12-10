@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { host } from "@/lib/host";
 import { SHORTCUTS, SHORTCUT_GROUPS, ariaKeys, capOf } from "@/lib/shortcuts";
 import { ShortcutsButton } from "./ShortcutsSheet";
 
@@ -43,6 +44,22 @@ describe("the shortcuts sheet", () => {
     within(sheet).getByRole("button", { name: "Close" }).focus(); // a browser moves focus into a modal; jsdom does not
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("lists the desktop app's menu bar keys only there, the window's zoom apart from the image's", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<ShortcutsButton />);
+    await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+    expect(screen.queryByRole("region", { name: "Menu bar" })).toBeNull();
+    unmount();
+    const desktop = vi.spyOn(host, "desktop", "get").mockReturnValue(true);
+    render(<ShortcutsButton />);
+    await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+    const menu = screen.getByRole("region", { name: "Menu bar" });
+    expect(within(menu).getByText("View › Zoom In")).toBeInTheDocument();
+    expect(within(menu).getByText("File › Run Experiment")).toBeInTheDocument();
+    expect(screen.getByText("Zoom the image in")).toBeInTheDocument();
+    desktop.mockRestore();
   });
 });
 

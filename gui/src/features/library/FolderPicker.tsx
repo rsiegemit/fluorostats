@@ -103,7 +103,9 @@ function useBrowse(start: string | null | undefined, kind: Mode["kind"]) {
   const crumbs = folder && root ? breadcrumbs(folder, root) : [];
   const pending = atRoots ? roots.isPending : files.isPending;
 
-  return { folder, atRoots, pending, ticked, setTicked, files, tookFocus, go, canUp, up, entries, volumes, crumbs };
+  // the folder browsed is itself a results folder (a root that is one, or one opened): it can be opened from inside
+  const isRun = !atRoots && !!files.data?.entries.some((e) => e.name === "run_config.json");
+  return { folder, atRoots, pending, ticked, setTicked, files, tookFocus, go, canUp, up, entries, volumes, crumbs, isRun };
 }
 
 type Browse = ReturnType<typeof useBrowse>;
@@ -181,7 +183,7 @@ const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]
   stack: noStacks,
   file: noStacks,
   table: { title: "No tables here", body: () => "Open a folder holding a CSV file." },
-  run: { title: "No folders here", body: () => "A results folder holds the run_config.json a run wrote." },
+  run: { title: "No results folders here", body: () => "A results folder is one a FluoroStats run wrote, with its run record. Tables a script wrote open one at a time with Open a table…" },
 };
 
 const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", file: "Folders and images", table: "Folders and tables", run: "Folders and results" };
@@ -206,6 +208,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
         ))}
       </div>
     );
+  if (entries.length === 0 && mode.kind === "run" && browse.isRun) return <EmptyState title="This is a results folder">It holds the run_config.json a run wrote: open it below.</EmptyState>;
   if (entries.length === 0) return <EmptyState title={EMPTY[mode.kind].title}>{EMPTY[mode.kind].body(formats)}</EmptyState>;
   return (
     <FileList
@@ -224,14 +227,21 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
 }
 
 /** The picker's buttons: what choosing means depends on the mode. */
-function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
+function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
+  // tables written by a script, not by a FluoroStats run (no run record): say why it does not open, and what does
+  const scriptTables = mode.kind === "run" && !!folder && !!files.data && !files.data.in_run && files.data.entries.some((e) => e.name.toLowerCase().endsWith(".csv"));
   // the platform's order: hints and extras, then Cancel, then the action at the far right
   return (
     <div className={s.foot}>
       {mode.kind === "stack" && <span className={s.hint}>Click a stack to choose it.</span>}
       {mode.kind === "file" && <span className={s.hint}>Click an image or stack to choose it.</span>}
       {mode.kind === "table" && <span className={s.hint}>Click a table to choose it.</span>}
-      {mode.kind === "run" && <span className={s.hint}>Click a results folder to open it.</span>}
+      {mode.kind === "run" && !isRun && !scriptTables && <span className={s.hint}>Click a results folder to open it.</span>}
+      {scriptTables && (
+        <span className={s.hint} role="note">
+          This folder holds tables but no FluoroStats run record, so it does not open as a run. Open each table with “Open a table…” from Search in the top bar.
+        </span>
+      )}
       {mode.kind === "folder" && folder && mode.summary && <span className={s.hint}>{mode.summary(folder)}</span>}
       {mode.kind === "stacks" && volumes.length > 1 && (
         <Button variant="quiet" onClick={() => setTicked(ticked.length === volumes.length ? [] : volumes)}>
@@ -249,6 +259,11 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes }, mode, onCa
       {mode.kind === "stacks" && (
         <Button variant="primary" disabled={!ticked.length} onClick={() => mode.onPick(ticked)}>
           {ticked.length ? `Add ${ticked.length} ${ticked.length === 1 ? "stack" : "stacks"}` : "Choose stacks"}
+        </Button>
+      )}
+      {mode.kind === "run" && isRun && folder && (
+        <Button variant="primary" onClick={() => mode.onPick(folder)}>
+          Open “{basename(folder)}”
         </Button>
       )}
     </div>

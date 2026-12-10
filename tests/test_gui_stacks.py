@@ -29,6 +29,8 @@ def test_meta_planes_projections_volume_histogram(env):
     assert [ch["name"] for ch in meta["channels"]][0] and meta["channels"][1]["index"] == 1
     names = [ch["name"] for ch in meta["channels"]]
     assert meta["live_dead_note"] == viability.channel_note(names)  # H2: the GUI's flag
+    one = c.get("/api/stack/meta", params={"path": env["paths"]["b1"]}).json()
+    assert len(one["channels"]) == 1 and one["live_dead_note"] == ""  # nothing to take by position
     assert png_array(c.get("/api/stack/plane", params={"path": b2, "index": 5})).shape == SHAPE[1:]
     assert png_array(
         c.get("/api/stack/plane", params={"path": b2, "axis": "y", "index": 3})
@@ -81,6 +83,23 @@ def test_a_thumbnail_is_the_slice_with_most_contrast_as_explore_shows_it(env):
     assert c.get("/api/stack/thumb", params={"path": path, "max_dim": 2}).status_code == 422
 
 
+def test_a_thumbnail_says_how_its_stack_was_imaged(env):
+    """The picture's X-Imaging header: shape, voxel size, channels, and the one value of an
+    all-zero or flat channel, so Experiment checks its stacks without reading them again."""
+    import json
+    from urllib.parse import unquote
+
+    from gui_data import write_stack
+
+    c, root, b2 = env["client"], env["root"], env["paths"]["b2"]
+    said = json.loads(unquote(c.get("/api/stack/thumb", params={"path": b2}).headers["X-Imaging"]))
+    assert said["shape"] == [2, *SHAPE] and said["voxel_um"] == pytest.approx([4.8, 2.5, 2.5])
+    assert said["calibrated"] is True and len(said["channels"]) == 2 and said["constant"] is None
+    flat = write_stack(root / "zeros.tif", np.zeros((4, 16, 16)))
+    zero = c.get("/api/stack/thumb", params={"path": flat})
+    assert json.loads(unquote(zero.headers["X-Imaging"]))["constant"] == 0.0
+
+
 def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     c, root = env["client"], env["root"]
     meta = c.get("/api/stack/meta", params={"path": env["paths"]["image"]}).json()
@@ -88,7 +107,10 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     assert any("calibration" in w for w in meta["warnings"])  # shown to the user, not just logged
     a1 = env["paths"]["a1"]
     assert c.get("/api/stack/plane", params={"path": a1, "index": 999}).status_code == 400
-    assert c.get("/api/stack/plane", params={"path": a1, "channel": 5}).status_code == 400
+    no_channel = c.get("/api/stack/plane", params={"path": a1, "channel": 5})
+    assert no_channel.status_code == 400
+    # counted from 1, as the interface counts channels
+    assert no_channel.json()["detail"].startswith("there is no channel 6: this stack has ")
     assert c.get("/api/stack/meta", params={"path": str(root / "nope.tif")}).status_code == 404
     (root / "garbage.tif").write_bytes(b"not a tiff")
     r = c.get("/api/stack/meta", params={"path": str(root / "garbage.tif")})

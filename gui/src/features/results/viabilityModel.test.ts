@@ -97,7 +97,7 @@ describe("2D shortcuts against 3D", () => {
     const rows = shortcutRows(viab, ["Day 1"], null, VIABILITY_SHORTCUTS);
     expect(rows.map((r) => [r.label, r.value])).toEqual([
       ["Viability (3D, voxelwise)", 0.55],
-      ["Viability, projection", 0.6],
+      ["Viability, 3D masks projected", 0.6],
       ["Viability, middle slice", 0.55],
       ["Viability, brightest slice", 0.55],
       ["Viability, mean of slices", 0.56],
@@ -105,7 +105,7 @@ describe("2D shortcuts against 3D", () => {
   });
 
   it("gives each reduction's bias against 3D in points, over the stacks with both", () => {
-    expect(shortcutBias(viab, VIABILITY_SHORTCUTS)).toBe("Against 3D viability (55.0 %, 2 stacks): projection +5.0 points, middle slice 0.0 points, brightest slice +5.0 points (1 stack), mean of slices +1.0 points.");
+    expect(shortcutBias(viab, VIABILITY_SHORTCUTS)).toBe("Against 3D viability (55.0 %, 2 stacks): 3D masks projected +5.0 points, middle slice 0.0 points, brightest slice +5.0 points (1 stack), mean of slices +1.0 points.");
     expect(shortcutBias({ ...viab, rows: [] }, VIABILITY_SHORTCUTS)).toBe("");
   });
 });

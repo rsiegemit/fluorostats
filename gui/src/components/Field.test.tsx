@@ -59,6 +59,13 @@ describe("a setting's help", () => {
     expect(screen.getByRole("slider", { name: "Brighter than surroundings by" })).toHaveAccessibleDescription(description);
     expect(screen.getByRole("textbox", { name: "Brighter than surroundings by value" })).toHaveAccessibleDescription(description);
   });
+
+  it("takes the focus once its track is clicked, so the arrow keys move it next (WebKit does not focus it itself)", () => {
+    render(<Slider label="Brighter than surroundings by" value={1.5} min={1} max={3} step={0.1} onChange={() => {}} />);
+    const track = screen.getByRole("slider", { name: "Brighter than surroundings by" });
+    fireEvent.pointerUp(track);
+    expect(track).toHaveFocus();
+  });
 });
 
 describe("an icon button", () => {

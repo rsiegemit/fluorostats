@@ -126,6 +126,20 @@ button.tag {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.noticeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+/* an answer that names a condition or what it means may run long: it wraps in a narrow dock */
+.noticeActions > button {
+  height: auto;
+  min-height: var(--control-sm);
+  padding-block: var(--space-1);
+  white-space: normal;
+  text-align: start;
+}
 
 /* An empty place: one line and its action */
 .empty {

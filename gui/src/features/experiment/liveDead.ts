@@ -13,7 +13,7 @@ export interface LiveDeadSettings {
 }
 
 const index = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
-const channelName = (names: readonly string[], i: number) => names[i] ?? `channel ${i + 1}`;
+const channelName = (names: readonly string[], i: number) => names[i] ?? `Channel ${i + 1}`;
 
 /** One channel chosen for both live and dead: the sentence for the settings, naming the other to choose; null otherwise. */
 export function sameChannelProblem(settings: LiveDeadSettings, names: readonly string[]): string | null {

@@ -328,3 +328,42 @@ def test_an_unbreakable_auc_name_that_still_does_not_fit_is_angled(tmp_path, las
     ax, texts, _ = _auc_names(tmp_path, last_axes, names, "word")
     assert texts == names
     assert {t.get_rotation() for t in ax.get_xticklabels()} == {40.0}
+
+
+@pytest.mark.parametrize("n_groups", [2, 4, 7, 12, 20])
+def test_depth_legend_never_sits_on_the_curves(tmp_path, last_axes, n_groups):
+    """However many conditions there are, the legend covers no curve: left inside the
+    plot where it is clear of them, else beside it (the figure widened to hold it), in
+    as many columns as keep it within the figure's height."""
+    z = np.arange(0.0, 101.0, 5.0)
+    rows, aggs, colors = [], {}, {}
+    for g in range(n_groups):
+        name = f"Condition {g + 1} h, λ=126±20 µm"
+        curve = 100 * np.exp(-z / (20 + 10 * g))
+        result = {"depth_um": z, "normalized": curve}
+        rows.append({"group": name, "stack": "s", "role": "primary", "result": result})
+        aggs[name] = {"depth_um": z, "norm_mean": curve, "norm_sem": np.zeros_like(z), "n": 1}
+        colors[name] = "#3F6AB3"
+    plot_depth_curves(rows, aggs, colors, "normalized", "y", "t", tmp_path / "curves")
+    ax = last_axes()
+    fig = ax.figure
+    renderer = fig.canvas.get_renderer()
+    legend = ax.get_legend()
+    box = legend.get_window_extent(renderer)
+    for line in ax.get_lines():
+        xy = ax.transData.transform(line.get_xydata())
+        inside = (
+            (xy[:, 0] > box.x0) & (xy[:, 0] < box.x1) & (xy[:, 1] > box.y0) & (xy[:, 1] < box.y1)
+        )
+        assert not inside.any(), f"the legend covers {line.get_label()}"
+    assert box.x1 <= fig.bbox.x1 + 1 and box.y0 >= 0
+
+
+def test_a_plot_without_labels_draws_no_legend(tmp_path, last_axes):
+    z = np.arange(0.0, 11.0, 5.0)
+    rows = [
+        {"group": "A", "stack": "s", "role": "primary", "result": {"depth_um": z, "normalized": z}}
+    ]
+    plot_depth_curves(rows, {"A": None}, {"A": "#3F6AB3"}, "normalized", "y", "t", tmp_path / "c")
+    assert last_axes().get_legend() is None
+    assert last_axes().figure.get_figwidth() == pytest.approx(4.6)
