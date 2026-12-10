@@ -150,6 +150,15 @@ test.describe("a finished domains run", () => {
     await expect(chart("Structures found")).toHaveCount(0);
   });
 
+  test("a measure chosen in the results list scrolls the board to it, never the window", async ({ page }) => {
+    const list = page.getByRole("navigation", { name: "Results" });
+    for (const item of await list.getByRole("list").first().getByRole("button").all()) {
+      await item.click();
+      await page.waitForTimeout(400); // past a smooth scroll
+      expect(await page.evaluate(() => [window.scrollY, document.documentElement.scrollTop, document.body.scrollTop])).toEqual([0, 0, 0]);
+    }
+  });
+
   test("Compare conditions opens in place: the pair bracketed, an honest verdict, its facts, and a copyable sentence", async ({ page }) => {
     const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
     await share.getByRole("button", { name: "Compare conditions" }).click();

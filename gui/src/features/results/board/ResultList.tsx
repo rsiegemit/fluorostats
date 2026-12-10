@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { Plus, X } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { IconButton } from "@/components";
+import { scrollToTop } from "@/lib/scrollWithin";
 import type { MetricSpec } from "../summaryModel";
 import { effectText, gist, strongestMeasures } from "./findings";
 import { panelId } from "./ResultPanel";
@@ -12,9 +13,12 @@ import s from "./ResultList.module.css";
 const OPEN_GIST: Record<PanelTool, string> = { compare: "Comparing conditions", plan: "Planning sample size" };
 
 
-/** Scroll the board to a measure's panel. */
+/** Scroll the board, and only the board (never the window), to a measure's panel. */
 const reveal = (column: string) =>
-  requestAnimationFrame(() => document.getElementById(panelId(column))?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+  requestAnimationFrame(() => {
+    const panel = document.getElementById(panelId(column));
+    if (panel) scrollToTop(panel, !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  });
 
 /** The results on the board, each with its gist; the measures recorded but not on it fold below. */
 export function ResultList({ board, onShow }: { board: Board; onShow: () => void }) {
