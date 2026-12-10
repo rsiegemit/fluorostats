@@ -15,6 +15,7 @@ from scipy import ndimage as ndi
 from skimage.morphology import local_maxima, reconstruction
 from skimage.segmentation import clear_border, watershed
 
+from ._numpy_compat import quiet_shape_setting
 from .metrics_3d import density_per_mm3
 from .segment import remove_small_labels
 from .spatial import tile_point_density
@@ -96,7 +97,8 @@ def watershed_split(
     dist = ndi.distance_transform_edt(m, sampling=sampling)
     # h-maxima as regional maxima of the reconstruction of (EDT - h) under the EDT;
     # peaks joined above their saddle by less than h merge into one plateau, one seed.
-    rec = reconstruction(dist - min_distance / 2, dist, method="dilation")
+    with quiet_shape_setting():
+        rec = reconstruction(dist - min_distance / 2, dist, method="dilation")
     peaks = local_maxima(rec, connectivity=m.ndim) & m
     markers, _ = ndi.label(peaks, structure=np.ones((3,) * m.ndim))
     components, n_comp = ndi.label(m)

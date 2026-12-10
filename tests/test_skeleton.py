@@ -333,3 +333,32 @@ def test_pruning_default_is_one_micrometre_constant_with_a_voxel_fallback():
         prune_skeleton(skel, voxel_size_um=(1.0, 1.0)),
         prune_skeleton(skel, 5.0, voxel_size_um=(1.0, 1.0)),
     )
+
+
+def _warns_shape(fn):
+    """`fn`, warning as scikit-image's map_array does under NumPy 2.5 (it sets .shape)."""
+
+    def wrapped(*a, **kw):
+        warnings.warn(
+            "Setting the shape on a NumPy array has been deprecated in NumPy 2.5.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return fn(*a, **kw)
+
+    return wrapped
+
+
+def test_numpy_shape_deprecation_inside_skan_neither_fails_nor_shows(monkeypatch):
+    """NumPy 2.5's warning from inside skan is not ours to show, and with warnings as
+    errors (as a strict engine may run) the skeleton is still measured, unchanged."""
+    want = skeleton_metrics(
+        _spurred_line(), voxel_size_um=(1, 1), prune=True, min_branch_length_um=5
+    )
+    monkeypatch.setattr(skeleton.skan, "Skeleton", _warns_shape(skeleton.skan.Skeleton))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        got = skeleton_metrics(
+            _spurred_line(), voxel_size_um=(1, 1), prune=True, min_branch_length_um=5
+        )
+    assert got == want

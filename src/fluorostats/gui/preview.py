@@ -38,7 +38,7 @@ from ..manifest import depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
 from .catalog import GUI_AUC_WINDOWS, click_defaults
 from .security import confine
-from .stacks import Axis, png, request_stack, take_plane
+from .stacks import Axis, png, request_stack, take_plane, user_notes
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 
@@ -140,7 +140,7 @@ def _run(fn, *args, notes: list[str] | None = None, **kw):
     except READ_ERRORS as e:
         raise HTTPException(422, str(e)) from e
     if notes is not None:
-        notes.extend(dict.fromkeys(str(w.message) for w in caught))
+        notes.extend(user_notes(caught))
     return out
 
 
