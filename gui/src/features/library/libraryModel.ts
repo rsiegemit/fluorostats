@@ -88,6 +88,11 @@ export const isLoneControl = (path: string) => /^\s*(?:control|ctrl)\s*$/i.test(
 /** A file that may be a blank: named so, named just "control", or with a word that may say blank in another language. */
 export const looksLikeBlank = (path: string) => isBlankName(path) || isLoneControl(path) || mayBeBlankName(path);
 
+/** A file named like a label image or mask ("X 1 mask.tif", "labels_2", "gt"; the server's `ground_truth.LABEL_WORDS`):
+    ground truth, never taken for a blank. */
+const LABEL_NAME = /(?:^|[^0-9a-z])(?:labels?|masks?|gt|truth|groundtruth|annotations?)(?:[^0-9a-z]|$)/i;
+export const isLabelName = (path: string) => LABEL_NAME.test(fileStem(basename(path)));
+
 /** Stacks open in the viewer; everything else does something else. */
 export const isStack = (e: Entry) => e.kind === "volume" || e.kind === "image";
 

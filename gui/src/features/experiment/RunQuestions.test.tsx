@@ -54,7 +54,7 @@ describe("Run's question about stacks on other channels", () => {
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(ex.run).not.toHaveBeenCalled();
-    expect(screen.getByText("Day 5 (1) may be measured on the wrong channels.")).toBeInTheDocument();
+    expect(screen.getByText("Day 5 (1) may be measured on the wrong channels: keep it out, count it anyway, or choose the live and dead channels in the settings.")).toBeInTheDocument();
     // said once, in the question
     expect(screen.getAllByText(ODD.sentence)).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Keep it out of the statistics" })).toHaveFocus();

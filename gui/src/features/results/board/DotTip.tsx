@@ -7,6 +7,8 @@ export interface Tip {
   x: number;
   y: number;
   group: string;
+  /** The condition's mean and count ("Mean 12.0 per mm³, 3 samples"). */
+  summary?: string;
   point: StripPoint;
   /** Clicked (stays, and offers Open in Explore) rather than hovered. */
   pinned: boolean;
@@ -37,6 +39,7 @@ export function DotTip({ tip, metric, path, onOpen, onClose }: Props) {
         {tip.point.aux ? ", extra field" : ""}
       </span>
       <span className={s.tipValue}>{valueWithUnit(tip.point.value, metric)}</span>
+      {tip.summary && <span className={s.tipSummary}>{tip.summary}</span>}
       {canOpen && (
         <button type="button" className={s.open} onClick={() => onOpen(path)} tabIndex={tip.pinned ? 0 : -1}>
           Open in Explore

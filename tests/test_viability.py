@@ -389,6 +389,22 @@ def test_live_dead_channels_one_channel_has_no_dead_channel():
         viability.live_dead_channels(["Calcein"])
 
 
+@pytest.mark.parametrize(
+    "names, expected",
+    [
+        # the dead guess skips the nuclear stain and lands on the next channel
+        (["DAPI", "AF488", "Cy3", "Cy5", "SiR-actin", "Brightfield"], (1, 2)),
+        (["Hoechst 33342", "Cy3", "GFP"], (1, 2)),  # GFP is a reporter, no live dye
+        # no channel but the nuclear one is left for the dead guess: the old position
+        (["DAPI", "Alexa Fluor 647"], (1, 0)),
+        (["BF", "Ch2", "Ch3"], (1, 2)),
+    ],
+)
+def test_live_dead_guesses_never_take_a_nuclear_stain_or_transmitted_light(names, expected):
+    with pytest.warns(RuntimeWarning, match="by position"):
+        assert viability.live_dead_channels(names) == expected
+
+
 def test_live_dead_channels_rejects_negative_indices():
     with pytest.raises(ValueError, match="negative"):
         viability.live_dead_channels(["a", "b"], live=-1, dead=1)

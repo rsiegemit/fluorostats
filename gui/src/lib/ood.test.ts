@@ -51,6 +51,9 @@ describe("digits of any script", () => {
     expect(orderedSeries(["１０ nM", "１ µM", "０ nM"], null)).toEqual(["０ nM", "１０ nM", "１ µM"]);
     expect(orderedSeries(["t=2h", "t=0", "t=1d", "t=30min"], null)).toEqual(["t=0", "t=30min", "t=2h", "t=1d"]); // a bare 0 is zero in any unit
     expect(orderedSeries(["P001", "P002", "P003", "P004"], null)).toBeNull(); // zero-padded: patient identifiers
+    expect(orderedSeries(["Cond 1", "Cond 2", "Cond 3", "Cond 10"], null)).toBeNull(); // an index, not a quantity
+    expect(orderedSeries(["pH 5", "pH 7", "pH 9"], null)).toEqual(["pH 5", "pH 7", "pH 9"]); // a word that names a quantity
+    expect(orderedSeries(["1", "10", "2", "100"], null)).toEqual(["1", "2", "10", "100"]); // bare numbers
     const out = conditionsFromFolders(flat(["عينة أ ١.tif", "عينة أ ٢.tif", "عينة ب ١.tif", "عينة ب ٢.tif"]), []);
     expect(out.draft.conditions.map((c) => c.name)).toEqual(["عينة أ", "عينة ب"]);
   });

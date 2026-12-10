@@ -19,6 +19,8 @@ export interface DraftStack {
   role: Role;
   /** Why this stack looks like an extra field, until accepted or dismissed. */
   suggestion: string | null;
+  /** Named like a label image or mask (ground truth): Run asks whether to measure it. */
+  labels?: boolean;
 }
 
 export interface Condition {

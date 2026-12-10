@@ -16,7 +16,7 @@ const within = (path: string, root: string) => path === root || path.startsWith(
  */
 export function conditionsAbove(folder: string, tree: { root: Listing; subs: Listing[]; truncated: boolean }, usesBlanks: boolean): boolean {
   if (tree.root.entries.some((e) => e.kind === "volume")) return false;
-  const names = conditionsFromFolders(tree.root, tree.subs, "split", tree.truncated, usesBlanks).draft.conditions.map((c) => c.name);
+  const names = conditionsFromFolders(tree.root, tree.subs, "auto", tree.truncated, usesBlanks).draft.conditions.map((c) => c.name);
   return names.length >= 2 && names.length <= MAX_CONDITIONS && names.includes(basename(folder).trim());
 }
 

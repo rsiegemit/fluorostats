@@ -151,6 +151,27 @@ def test_confine_refuses_paths_outside_roots(env, tmp_path):
     assert env["client"].get("/api/files", params={"path": str(tmp_path)}).status_code == 403
 
 
+def test_files_flags_label_images_and_the_image_each_labels(env):
+    import numpy as np
+    import tifffile
+
+    c, root = env["client"], env["root"]
+    folder = root / "masks"
+    folder.mkdir()
+    mask = np.zeros((4, 32, 32), np.uint8)
+    mask[:, 4:20, 4:20] = 255
+    tifffile.imwrite(folder / "X 1 mask.tif", mask)  # beside the image it labels
+    tifffile.imwrite(folder / "X 1.tif", np.full((4, 32, 32), 9, np.uint16))
+    tifffile.imwrite(folder / "X 2 mask.tif", mask)  # alone: a sample unless the run says
+    listing = c.get("/api/files", params={"path": str(folder)}).json()
+    by = {e["name"]: (e["labels"], e["label_of"]) for e in listing["entries"]}
+    assert by == {
+        "X 1 mask.tif": (True, str(folder / "X 1.tif")),
+        "X 1.tif": (False, None),
+        "X 2 mask.tif": (True, None),
+    }
+
+
 def test_files_lists_and_classifies(env, monkeypatch):
     c, root = env["client"], env["root"]
     (root / ".hidden").write_text("x")

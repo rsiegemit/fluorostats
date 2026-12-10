@@ -62,10 +62,10 @@ test("Open a table… from the palette reaches every test on any CSV, and Run wa
   await fileRow(open.getByRole("listbox"), "counts.csv").click();
   await page.getByRole("dialog", { name: "counts.csv" }).getByRole("button", { name: "Compare groups…" }).click();
   const dialog = page.getByRole("dialog", { name: "Compare groups" });
-  await dialog.getByRole("checkbox", { name: /Within each stratum/ }).check();
+  await dialog.getByRole("switch", { name: /Within each stratum/ }).check();
   await expect(dialog.getByText("Choose “Compare within each” before running.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Run" })).toBeDisabled();
-  await expect(dialog.getByRole("checkbox", { name: /Two factors \(Scheirer-Ray-Hare\)/ })).toBeVisible();
+  await expect(dialog.getByRole("switch", { name: /Two factors \(Scheirer-Ray-Hare\)/ })).toBeVisible();
   await expect(dialog).not.toContainText("--stratum");
 });
 

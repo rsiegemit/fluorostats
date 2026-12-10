@@ -10,6 +10,11 @@
   background: var(--sunk);
   overflow: auto;
 }
+/* the preview shrunk to the sheet from its top left corner, its box as wide as the figure */
+.scaled {
+  width: max-content;
+  transform-origin: top left;
+}
 .paper {
   box-sizing: border-box;
   max-width: 100%;
@@ -44,4 +49,14 @@
   align-items: center;
   justify-content: space-between;
   color: var(--ink);
+}
+/* the command's Cancel and Run, drawn into the sheet's footer as its own buttons */
+.slot {
+  display: contents;
+}
+/* what the chosen kind shows, and that the figure command draws it: one line under the kinds */
+.kindNote {
+  margin: var(--space-3) 0 var(--space-4);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }

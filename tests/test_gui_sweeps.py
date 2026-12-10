@@ -14,7 +14,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from fluorostats import domains_batch, manifest, report, viability_batch  # noqa: E402
+from fluorostats import domains_batch, manifest, report, stats, viability_batch  # noqa: E402
 from fluorostats.gui import create_app, sweeps  # noqa: E402
 from fluorostats.gui.forms import Param  # noqa: E402
 from fluorostats.gui.jobs import Job  # noqa: E402
@@ -107,6 +107,12 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
     assert {x["value"] for x in body["contrasts"]} == {1.3, 1.5, 2.0}
     assert {x["measure"] for x in body["contrasts"]} <= set(domains_batch.CONTRAST_METRICS)
     assert {t["value"] for t in body["trends"]} == {1.3, 1.5, 2.0}
+    # each trend's p corrected over the run's measures at its value (Benjamini-Hochberg)
+    at = [t for t in body["trends"] if t["value"] == 1.5]
+    want = stats.bh_fdr([float("nan") if t["p"] is None else t["p"] for t in at])
+    for t, q in zip(at, want):
+        assert t["q"] == (None if q != q else pytest.approx(q))
+    assert all(m["censored"] == 0 for m in body["means"])
 
     none = c.post("/api/sweep", json={"path": env["paths"]["run"]})
     assert none.status_code == 422 and "not been repeated" in none.text
@@ -218,3 +224,8 @@ def test_a_depth_sweep_counts_only_accepted_fits(tmp_path):
     )
     assert list(sweeps._samples(rows, "lambda_um")["lambda_um"]) == [1]
     assert len(sweeps._samples(rows.drop(columns="role"), "auc")) == 3
+    # λ beyond the stack is counted apart, primary samples only
+    rows["lambda_censored"] = ["above", "below", "above"]
+    assert sweeps._censored(rows, "lambda_um", "A") == 1
+    assert sweeps._censored(rows, "auc", "A") == 0
+    assert sweeps._censored(rows.drop(columns="lambda_censored"), "lambda_um", "A") == 0
