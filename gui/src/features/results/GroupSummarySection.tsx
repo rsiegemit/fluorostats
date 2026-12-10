@@ -33,12 +33,12 @@ function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
 }
 
 /** Each condition's mean ± spread of one measure, from the run's own condition summary table, the measure picked from a menu. */
-export function GroupSummarySection({ run, tool, spec, order }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[] }) {
+export function GroupSummarySection({ run, tool, spec, order, control }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[]; control: string | null }) {
   const file = spec.groupSummary ? fileNamed(run.files, spec.groupSummary) : null;
   const table = useTable(file?.path ?? null);
   const [chosen, setChosen] = useState<string | null>(null);
   if (!file) return null;
-  const all = table.data ? groupSummaries(table.data, order).filter((g) => !columnMetric(g.metric, tool).info.bookkeeping) : [];
+  const all = table.data ? groupSummaries(table.data, order, control).filter((g) => !columnMetric(g.metric, tool).info.bookkeeping) : [];
   const summary = all.find((g) => g.metric === chosen) ?? all.find((g) => spec.metrics.some((m) => g.metric === m || g.metric.startsWith(`${m}_`))) ?? all[0];
   return (
     <section className={s.section} aria-labelledby="condition-means-title">

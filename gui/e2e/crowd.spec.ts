@@ -70,7 +70,7 @@ test("the comparisons of twelve conditions are a dense table: one line a row, no
   const sizes = await table.evaluate((t) => ({
     rows: Array.from(t.querySelectorAll("tbody tr")).slice(0, 40).map((r) => r.getBoundingClientRect().height),
     cells: Array.from(t.querySelectorAll("tbody tr:first-child td")).map((c) => ({ width: c.getBoundingClientRect().width, text: c.textContent ?? "" })),
-    line: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--control")),
+    line: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--row-dense")),
   }));
   for (const h of sizes.rows) expect(h, "a row one line high").toBeLessThanOrEqual(sizes.line + 2);
   for (const c of sizes.cells) if (c.text.length > 3) expect(c.width, `"${c.text}" has room for a word`).toBeGreaterThanOrEqual(40);

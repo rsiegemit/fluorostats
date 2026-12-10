@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from scipy import stats as sps
 
-from fluorostats import stats_trend
+from fluorostats import stats, stats_trend
 
 
 def _j_by_counting(groups):
@@ -48,7 +48,24 @@ def test_jt_matches_counting_and_the_exact_null_moments():
     assert r["mean"] == pytest.approx(null.mean(), rel=1e-12)
     assert r["var"] == pytest.approx(null.var(), rel=1e-12)
     assert r["z"] == pytest.approx((r["J"] - null.mean()) / null.std(), rel=1e-12)
+    # a small design's p is exact: that very null, ties included (twice the smaller tail)
+    tail = min((null >= r["J"] - 1e-9).mean(), (null <= r["J"] + 1e-9).mean())
+    assert r["p_method"] == stats_trend.JT_EXACT
+    assert r["p"] == pytest.approx(min(1.0, 2 * tail), rel=1e-12)
+    # the normal p under the scipy policy, as the Mann-Whitney's
+    normal = stats_trend.jonckheere_terpstra(groups, method="scipy")
+    assert normal["p_method"] == stats_trend.JT_NORMAL
+    assert normal["p"] == pytest.approx(2 * sps.norm.sf(abs(r["z"])), rel=1e-12)
+
+
+def test_jt_is_normal_beyond_the_exact_design():
+    rng = np.random.default_rng(0)
+    big = [rng.normal(i, 1, 20) for i in range(3)]  # 60 values: past the exact limit
+    r = stats_trend.jonckheere_terpstra(big)
+    assert r["p_method"] == stats_trend.JT_NORMAL
     assert r["p"] == pytest.approx(2 * sps.norm.sf(abs(r["z"])), rel=1e-12)
+    many = [rng.normal(i, 1, 4) for i in range(8)]  # 32 values, 5^8 count states
+    assert stats_trend.jonckheere_terpstra(many)["p_method"] == stats_trend.JT_NORMAL
 
 
 def test_jt_without_ties_has_the_textbook_variance():
@@ -68,7 +85,10 @@ def test_jt_two_groups_is_mann_whitney():
     r = stats_trend.jonckheere_terpstra([a, b])
     mw = sps.mannwhitneyu(b, a, method="asymptotic", use_continuity=False)
     assert r["J"] == mw.statistic
-    assert r["p"] == pytest.approx(mw.pvalue, rel=1e-12)
+    # exact, as the exact Mann-Whitney of the same two groups
+    assert r["p"] == pytest.approx(stats.mann_whitney(a, b)["p"], rel=1e-12)
+    normal = stats_trend.jonckheere_terpstra([a, b], method="scipy")
+    assert normal["p"] == pytest.approx(mw.pvalue, rel=1e-12)
 
 
 def test_spearman_trend_equals_rho_on_any_increasing_coding():

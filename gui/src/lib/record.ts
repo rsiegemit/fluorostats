@@ -2,7 +2,7 @@
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
 import type { Analysis, Param } from "@/api/types";
-import { isBlankName } from "@/features/library/libraryModel";
+import { isBlankName, namesControl } from "@/features/library/libraryModel";
 import { kindLabel } from "./kindLabel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
@@ -56,6 +56,16 @@ export interface RecordView {
   shortBlanks: ShortBlank[];
   /** Stacks of a depth run whose blank was imaged at another (Y, X) size: only its per-slice level was subtracted. */
   sizedBlanks: SizedBlank[];
+  /** Live/Dead stacks whose live or dead channel no dye name identified (`channel_flags`): taken by position. */
+  channelFlags: ChannelFlag[];
+  /** Files a folder run left out of its samples as label images or masks (`label_images_left_out`; their paths). */
+  labelsLeftOut: string[];
+}
+
+/** A Live/Dead stack whose channels were taken by position; `kept` when it entered the means and tests (role primary). */
+export interface ChannelFlag {
+  stack: string;
+  kept: boolean;
 }
 
 /** A stack deeper than its blank (depth µm from the surface). */
@@ -147,6 +157,9 @@ const NOT_SETTINGS = new Set([
   "overwrite",
   "channel_names",
   "windows", // the depth driver's normalised copy of auc_windows_um
+  "channel_flags",
+  "label_images_left_out",
+  "label_images", // which of them a folder run left out: said with the files left out
   "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
   "blank_shorter_than_stacks",
   "blank_size_differs",
@@ -244,13 +257,15 @@ const INPUT_LABELS: Record<string, string> = { stacks: "Stacks", backgrounds: "B
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : []);
 
-/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples;
-    and the stacks of a depth run deeper than, or of another size than, their blank. */
-const blankChoices = (config: Obj, filesRead: Obj) => ({
+/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples
+    (in a run that takes blanks, a "control" too: Run asked about it); and the stacks of a depth run deeper than, or of another size than, their blank. */
+const blankChoices = (config: Obj, filesRead: Obj, usesBlank: boolean) => ({
   blanksLeftOut: strings(config.blanks_left_out),
-  blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter(isBlankName),
+  blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter((p) => isBlankName(p) || (usesBlank && namesControl(p))),
   shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   sizedBlanks: sizedBlanksOf(config.blank_size_differs),
+  channelFlags: (Array.isArray(config.channel_flags) ? config.channel_flags.filter(isObj) : []).map((f) => ({ stack: str(f.stack) ?? "", kept: f.role !== "aux" })),
+  labelsLeftOut: strings(config.label_images_left_out),
 });
 
 function shortBlanksOf(v: unknown): ShortBlank[] {
@@ -348,6 +363,7 @@ export function readRecord(
     channelNames,
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
     unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
-    ...blankChoices(config, filesRead),
+    // whether the run took blanks: the catalog says, else the record (blanks read or given to its conditions)
+    ...blankChoices(config, filesRead, catalog?.find((a) => a.id === tool)?.uses_blank ?? (backgrounds || conditions.some((c) => c.background.length > 0))),
   };
 }

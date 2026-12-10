@@ -124,11 +124,15 @@ def leave_out(
     return [f for f in files if f not in left], left
 
 
-def find_samples(root: Path, volumes: bool, echo: bool = True) -> list[Path]:
-    """The files a quant command measures under ``root`` (`find_inputs`: volumes, folder
-    volumes included, or 2D images; never a preview or an earlier output, nor a label
-    image or mask, `ground_truth.is_label_image`); with ``echo`` it names the files it
-    left out on the console."""
+def find_samples(
+    root: Path, volumes: bool, echo: bool = True, label_mode: str = "beside"
+) -> tuple[list[Path], list[Path]]:
+    """``(samples, label images left out)``: the files a quant command measures under
+    ``root`` (`find_inputs`: volumes, folder volumes included, or 2D images; never a
+    preview or an earlier output), less the label images or masks ``label_mode`` leaves
+    out (`ground_truth.split_labels`: by default those with the image they label beside
+    them). With ``echo`` it names on the console the files it left out, and the files
+    named like label images that it measures."""
     found, derived = (
         find_inputs(root, VOLUME_SUFFIXES, DIRECTORY_FORMATS)
         if volumes
@@ -140,14 +144,34 @@ def find_samples(root: Path, volumes: bool, echo: bool = True) -> list[Path]:
             f"Left out {len(derived)} image(s) derived from raw data (previews beside a raw "
             f"stack, or an earlier run's outputs): {names}"
         )
-    found, labels = ground_truth.split_labels(found)
-    if labels and echo:
-        names = ", ".join(f.relative_to(root).as_posix() for f in labels)
+    found, labels = ground_truth.split_labels(found, label_mode)
+    if echo:
+        _say_labels(root, found, labels, label_mode)
+    return found, labels
+
+
+def _say_labels(root: Path, samples: list[Path], labels: list[Path], mode: str) -> None:
+    """Name the label images ``labels`` left out, and the ``samples`` measured although
+    their names say label image or mask (`ground_truth.named_as_labels`)."""
+
+    def names(files: list[Path]) -> str:
+        return ", ".join(f.relative_to(root).as_posix() for f in files)
+
+    if labels:
+        why = "each beside the image it labels" if mode == "beside" else "--label-images all"
         click.echo(
-            f"Left out {len(labels)} label image(s) or mask(s), ground truth to score a "
-            f"segmentation against, not samples: {names}"
+            f"Left out {len(labels)} label image(s) or mask(s) ({why}), ground truth to score "
+            f"a segmentation against, not samples: {names(labels)}. "
+            "--label-images none measures them."
         )
-    return found
+    named = [f for f in samples if ground_truth.named_as_labels(f)]
+    if named:
+        why = "--label-images none" if mode == "none" else "no image they label is beside them"
+        click.echo(
+            f"Measured {len(named)} file(s) named like a label image or mask as samples "
+            f"({why}): {names(named)}"
+            + (". --label-images all leaves them out." if mode != "all" else "")
+        )
 
 
 def find_files(

@@ -175,27 +175,25 @@
   padding: var(--space-4);
   color: var(--ink-2);
 }
-/* nothing to show: one centred block, a title, a line and two buttons */
-.nothing {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: var(--space-2);
-  min-height: 60%;
-  padding: var(--space-6) var(--space-4);
-  color: var(--ink-2);
-  text-align: center;
-}
-.nothingTitle {
+/* a one-line state's action: a word in ink at the end of its sentence, as a native list's empty view offers one */
+.lineAction {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-hair);
+  background: none;
   color: var(--ink);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-strong);
-  line-height: var(--leading-lg);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
 }
-.nothingActions {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
+.lineAction:hover {
+  text-decoration-color: currentColor;
+}
+.lineAction:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 .tabBody {
   flex: 1;

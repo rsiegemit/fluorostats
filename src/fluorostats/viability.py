@@ -104,10 +104,40 @@ COUNT_METHODS = tuple(_COUNTERS)
 
 
 # Well-known Live/Dead dyes, matched in channel names when a run does not give its
-# channel indices. Live: calcein, FITC, GFP, Alexa Fluor 488. Dead: propidium iodide,
-# ethidium homodimer. Other dyes (e.g. DAPI, far-red labels) are never guessed.
-LIVE_DYES = re.compile(r"calcein|fitc|gfp|alexa.*488|af\s*488", re.IGNORECASE)
-DEAD_DYES = re.compile(r"propidium|\bpi\b|ethd|ethidium", re.IGNORECASE)
+# channel indices. Live: calcein, FITC/fluorescein, 488 nm dyes (Alexa Fluor, CF), the
+# words "live" and "green". Dead: propidium iodide, ethidium homodimer, SYTOX, 7-AAD,
+# DRAQ7, TO-PRO, TRITC-type reds, 561/594/640 nm lines, the words "dead" and "red". A
+# laser line or colour is only how the microscope names a channel: a match is the likely
+# role, never proof, and a dye's own name outranks it ("SYTOX Green" is dead). Reporters
+# (GFP, mCherry) mark cells whatever their state, so they are no Live/Dead dye. A digit
+# or letter never touches a matched number ("1488" is no 488).
+LIVE_DYES = re.compile(
+    r"calcein|fitc|fluorescein|alexa.*488|af\s*488|cf\s*488|(?<!\d)488(?!\d)|\blive\b|\bgreen\b",
+    re.IGNORECASE,
+)
+DEAD_DYES = re.compile(
+    r"propidium|\bpi\b|ethd|ethidium|sytox|7-?aad|draq\s*7|to-?pro|tritc|"
+    r"(?<!\d)(?:561|594|640)(?!\d)|\bdead\b|\bred\b",
+    re.IGNORECASE,
+)
+# How a microscope names a channel by its laser line or colour, not by its dye.
+_IMAGED_AS = re.compile(r"(?<!\d)(?:488|561|594|640)(?!\d)|\bgreen\b|\bred\b", re.IGNORECASE)
+# Channels never taken as live or dead by position: nuclear stains (DAPI, Hoechst, DRAQ5,
+# NucBlue) mark every cell, and transmitted light (brightfield, DIC, phase) is no stain.
+NOT_LIVE_DEAD = re.compile(
+    r"dapi|hoechst|draq\s*5|nucblue|bright[\s_-]?field|\bbf\b|\bdic\b|\bphase\b|\btl\b|"
+    r"transmitted|\btrans\b",
+    re.IGNORECASE,
+)
+
+
+def _names_role(name: str, pattern: re.Pattern, other: re.Pattern) -> bool:
+    """Whether ``name`` names the role of ``pattern``: it matches, and the other role's
+    match is no stronger (a dye name outranks a laser line or colour: "SYTOX Green")."""
+    if not pattern.search(name):
+        return False
+    dye = _IMAGED_AS.sub(" ", name)
+    return bool(pattern.search(dye)) or not other.search(dye)
 
 
 def channel_note(channel_names: list[str], live: int | None = None, dead: int | None = None) -> str:
@@ -118,8 +148,11 @@ def channel_note(channel_names: list[str], live: int | None = None, dead: int | 
     so its readouts measure the wrong stains."""
     missing = [
         role
-        for role, given, dyes in (("live", live, LIVE_DYES), ("dead", dead, DEAD_DYES))
-        if given is None and not any(dyes.search(n) for n in channel_names)
+        for role, given, dyes, other in (
+            ("live", live, LIVE_DYES, DEAD_DYES),
+            ("dead", dead, DEAD_DYES, LIVE_DYES),
+        )
+        if given is None and not any(_names_role(n, dyes, other) for n in channel_names)
     ]
     if not missing:
         return ""
@@ -136,19 +169,26 @@ def live_dead_channels(
     """Indices ``(live, dead)`` of the live and dead channels among ``channel_names``.
 
     An index given explicitly is used as is. Otherwise the first channel whose name
-    matches `LIVE_DYES` / `DEAD_DYES` is chosen; with no match the channel is a guess
-    by position (live 0, dead 1; the other of the two when that one is already the
-    other role's channel), announced with a RuntimeWarning. Raises ValueError if both resolve to one channel or an
+    names the role (`LIVE_DYES` / `DEAD_DYES`, a dye name outranking a laser line or
+    colour) is chosen; with no match the channel is a guess by position (live 0, dead 1),
+    announced with a RuntimeWarning: the first channel from there that the other role
+    has not taken and that is no nuclear stain or transmitted light (`NOT_LIVE_DEAD`),
+    else the first one not taken. Raises ValueError if both resolve to one channel or an
     index is negative or past the channel count.
     """
 
-    def by_name(given, pattern):
+    def by_name(given, pattern, other):
         if given is not None:
             return given
-        return next((i for i, name in enumerate(channel_names) if pattern.search(name)), None)
+        found = (i for i, name in enumerate(channel_names) if _names_role(name, pattern, other))
+        return next(found, None)
 
     def guess(role, preferred, taken):
-        default = preferred if preferred != taken else 1 - preferred
+        order = sorted(range(len(channel_names)), key=lambda i: i != preferred)
+        free = [i for i in order if i != taken]
+        stained = [i for i in free if not NOT_LIVE_DEAD.search(channel_names[i])]
+        # a one-channel stack has none free: the preferred index, refused below
+        default = (stained or free or [preferred])[0]
         warnings.warn(
             f"no channel name identifies the {role} channel among "
             f"{channel_names}; using channel {default} by position. Set "
@@ -158,8 +198,8 @@ def live_dead_channels(
         )
         return default
 
-    li = by_name(live, LIVE_DYES)
-    di = by_name(dead, DEAD_DYES)
+    li = by_name(live, LIVE_DYES, DEAD_DYES)
+    di = by_name(dead, DEAD_DYES, LIVE_DYES)
     if li is None:
         li = guess("live", 0, di)
     if di is None:

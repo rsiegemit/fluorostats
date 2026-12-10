@@ -92,7 +92,7 @@ const state = (over: Partial<RunState>): RunState => ({
   draft: draft(),
   validation: { state: "idle", problems: [] },
   mapped: [],
-  folderInputs: { stacks: 0, conditions: 0, pending: false, first: null, names: [], paths: [], leftOut: [], mixed: [] },
+  folderInputs: { labelFiles: [], stacks: 0, conditions: 0, pending: false, first: null, names: [], paths: [], leftOut: [], mixed: [] },
   effectiveInput: null,
   settingProblems: [],
   firstPlanes: null,

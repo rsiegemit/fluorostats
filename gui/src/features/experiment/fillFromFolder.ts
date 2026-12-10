@@ -1,7 +1,9 @@
 import { api } from "@/api/client";
 import type { Listing } from "@/api/types";
 import { type Imaging, imagedLike } from "@/lib/blankMatch";
-import { conditionsFromFolders, type Filled, keepBlanksImagedLike, NEST_LEVELS, type NestMode } from "./fill";
+import { conditionsFromFolders, controlQuestion, type Filled, keepBlanksImagedLike, NEST_LEVELS, type NestMode } from "./fill";
+import { conditionsFromSheet, readSheet, type SheetReading, sheetsIn } from "./sampleSheet";
+import { basename } from "@/lib/format";
 
 /** The most folders one fill lists: a dataset is small, but a fill can be counted on any folder being browsed. */
 export const MAX_LISTINGS = 200;
@@ -38,14 +40,36 @@ async function imagingOf(paths: readonly string[]): Promise<Map<string, Imaging>
   return new Map(read.flat());
 }
 
+/** The first sample sheet in the folder that names the conditions of its stacks (`readSheet`), with those stacks; null when none does or none can be read. */
+async function sheetFor(root: Listing, subs: readonly Listing[]): Promise<{ name: string; stacks: string[]; reading: SheetReading } | null> {
+  const stacks = [root, ...subs].flatMap((l) => l.entries.filter((e) => e.kind === "volume" && !e.labels).map((e) => e.path));
+  for (const path of sheetsIn(root)) {
+    const table = await api.table(path, 0).catch(() => null);
+    const reading = table ? readSheet(table, stacks) : null;
+    if (reading) return { name: basename(path), stacks, reading };
+  }
+  return null;
+}
+
 /**
- * List a data folder and the folders under it, then group them into conditions. A condition
+ * List a data folder and the folders under it, then group them into conditions; with `mode` "sheet", as the folder's sample sheet names them. A condition
  * given blanks imaged in more than one way keeps those imaged like its stacks
  * (`keepBlanksImagedLike`): the blanks are read first, and the stacks only when they differ.
  */
-export async function fillFromFolder(path: string, mode: NestMode = "split"): Promise<Filled> {
+export async function fillFromFolder(path: string, mode: NestMode = "auto", usesBlanks = true): Promise<Filled> {
+  const filled = await fillOnce(path, mode, usesBlanks);
+  // no condition says it is the control: the fill asks, never picks one
+  const ask = controlQuestion(filled.draft);
+  return ask ? { ...filled, notes: [...filled.notes, ask] } : filled;
+}
+
+async function fillOnce(path: string, mode: NestMode, usesBlanks: boolean): Promise<Filled> {
   const { root, subs, truncated } = await listTree(path);
-  const filled = conditionsFromFolders(root, subs, mode, truncated);
+  const sheet = await sheetFor(root, subs);
+  if (mode === "sheet" && sheet) return conditionsFromSheet(root.path, sheet.stacks, sheet.reading, sheet.name, usesBlanks);
+  const fromFolders = conditionsFromFolders(root, subs, mode === "sheet" ? "auto" : mode, truncated, usesBlanks);
+  // a sample sheet that names the stacks' conditions is offered beside what the folders made
+  const filled = sheet ? { ...fromFolders, sheet: sheet.name, notes: [...fromFolders.notes, `${sheet.name} names a condition for each stack.`] } : fromFolders;
   const several = filled.draft.conditions.filter((c) => c.blanks.length > 1);
   if (!several.length) return filled;
   const blanks = await imagingOf([...new Set(several.flatMap((c) => c.blanks))]);

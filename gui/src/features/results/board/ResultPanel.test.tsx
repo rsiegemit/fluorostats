@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { MetricSpec, StripGroup } from "../summaryModel";
@@ -17,6 +17,15 @@ const GROUPS = [group("Control", 6, [2, 178, 5]), group("Treated", 0, [88, 92, 9
 
 function board(): Board {
   return { open: null, figure: null, control: "Control", stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
+}
+
+/** The items of the panel's "⋯" menu, opened as a click (or Enter on it) would. */
+function moreItems(): string[] {
+  fireEvent.click(screen.getByRole("button", { name: /^More for / }));
+  // jsdom lays nothing out, so the menu stays unplaced (hidden) while it is open
+  const items = [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].map((i) => i.textContent ?? "");
+  fireEvent.click(screen.getByRole("button", { name: /^More for / }));
+  return items;
 }
 
 const metric = (over: Partial<MetricSpec>): MetricSpec => ({ column: "m", label: "Measure", unit: "", format: "number", help: "", ...over }) as MetricSpec;
@@ -72,20 +81,30 @@ describe("a board panel", () => {
 
   it("offers the agreement with another measure only when the run has one", () => {
     const { unmount } = render(<ResultPanel board={board()} metric={metric({})} />, { wrapper: MemoryRouter });
-    expect(screen.getByRole("button", { name: "Agree with another measure" })).toBeInTheDocument();
+    expect(moreItems()).toContain("Agree with another measure…");
     unmount();
     render(<ResultPanel board={{ ...board(), all: [metric({})] } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
-    expect(screen.queryByRole("button", { name: "Agree with another measure" })).toBeNull();
+    expect(moreItems()).not.toContain("Agree with another measure…");
   });
 
   it("offers a trend only across three or more conditions that have a value", () => {
     const saturated = [group("4 h", 0, [90]), group("12 h", 1, [200]), group("24 h", 2, []), group("72 h", 3, [])];
     const { unmount } = render(<ResultPanel board={{ ...board(), groupsOf: () => saturated } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
-    expect(screen.queryByRole("button", { name: "Trend across conditions" })).toBeNull();
+    expect(moreItems()).not.toContain("Trend across conditions…");
     unmount();
     const three = [...saturated.slice(0, 2), group("24 h", 2, [300])];
     render(<ResultPanel board={{ ...board(), groupsOf: () => three } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
-    expect(screen.getByRole("button", { name: "Trend across conditions" })).toBeInTheDocument();
+    expect(moreItems()).toContain("Trend across conditions…");
+  });
+
+  it("keeps one action as a word and the rest in its ⋯ menu, reachable from the keyboard", () => {
+    const tested = { ...board(), testsOf: () => [{ a: "Control", b: "Treated", q: 0.2, p: 0.2, delta: 1 }] } as unknown as Board;
+    render(<ResultPanel board={tested} metric={metric({})} />, { wrapper: MemoryRouter });
+    const actions = screen.getByRole("group", { name: "What to do with Measure" });
+    expect([...actions.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Compare conditions", "More for Measure"]);
+    expect(moreItems()).toEqual(["Plan sample size", "Make a figure…", "Agree with another measure…", "Show samples", "Download values as CSV"]);
+    // no row of actions under the chart: the caption is the panel's last line
+    expect(screen.getByRole("region").lastElementChild?.tagName).toBe("P");
   });
 
   it("never repeats a unit in its heading, a depth window's own µm included", () => {

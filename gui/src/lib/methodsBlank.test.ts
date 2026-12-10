@@ -27,9 +27,22 @@ describe("blank subtraction, per condition", () => {
   it("says nothing more when every condition, or none, had a blank", () => {
     const all = run([group("GelMA", "/d/b1.oib"), group("Hybrid", "/d/b2.oib")]);
     expect(methodsParagraph(all)).not.toContain("except in");
+    // each condition subtracted a blank of its own
+    expect(methodsParagraph(all)).toContain("each condition's own blank (no-fluorophore) stack was subtracted");
     expect(blankWarnings(all)).toEqual([]);
-    expect(blankWarnings(run([group("GelMA"), group("Hybrid")]))).toEqual([]);
+    expect(blankWarnings({ ...run([group("GelMA"), group("Hybrid")]), tool: "domains" })).toEqual([]);
     expect(blankWarnings(null)).toEqual([]);
+  });
+
+  it("says that λ without any blank is biased high, on the run and in Methods, never calling the profile background-subtracted", () => {
+    const none = { ...run([group("GelMA"), group("Hybrid")]), files_read: { stacks: [], backgrounds: [] } };
+    expect(blankWarnings(none)).toEqual([{ summary: "No blank: λ is biased high", detail: expect.stringContaining("λ comes out longer than the dye's own") }]);
+    const text = methodsParagraph(none);
+    expect(text).toContain("without blank subtraction");
+    expect(text).toContain("was fitted to each profile to give the penetration constant λ");
+    expect(text).not.toContain("background-subtracted profile");
+    expect(text).toContain("With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.");
+    expect(methodsParagraph(run([group("GelMA", "/d/b.oib")]))).toContain("fitted to each background-subtracted profile");
   });
 
   it("states the surface the depth analysis used, the first slice when the record names none", () => {

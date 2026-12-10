@@ -278,8 +278,9 @@ def get_meta(request: Request, path: str) -> StackMeta:
             for c in range(st.data.shape[0])
         ],
         warnings=st.warnings,
-        # the channels as the GUI names them ("Channel 1", not the reader's "Ch1"); a one-channel
-        # stack has no live and dead pair to take by position, so no note on the wrong stain
+        # a one-channel stack has no live and dead pair to take by position: the run says
+        # it has one channel, so no note on the wrong stain; the channels as the GUI names
+        # them ("Channel 1", not the reader's "Ch1")
         live_dead_note=(
             channel_note([channel_label(names, c) for c in range(st.data.shape[0])])
             if st.data.shape[0] >= 2

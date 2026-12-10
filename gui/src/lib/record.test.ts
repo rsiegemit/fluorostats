@@ -1,6 +1,7 @@
 import type { Analysis, Param } from "@/api/types";
 import { methodsParagraph } from "./analyses";
 import { testedOf } from "./methods";
+import { CATALOG } from "@/test/catalog";
 import { describeSetting, readRecord, settingLabel, settingValue } from "./record";
 
 const env = {
@@ -160,7 +161,7 @@ describe("settings as the analysis form labels them", () => {
       manifest_fields: [],
       group_fields: [],
       params: [
-        param({ name: "channel", label: "Tracer channel", kind: "channel" }),
+        param({ name: "channel", label: "Signal channel", kind: "channel" }),
         param({ name: "surface", label: "Gel surface", kind: "choice", choice_labels: { detect: "Detect automatically" } }),
         param({ name: "reducer", label: "Slice average", kind: "choice" }),
         param({ name: "enrich", label: "Brighter than surroundings by", kind: "number", unit: "×" }),
@@ -211,7 +212,7 @@ describe("settings as the analysis form labels them", () => {
   });
 
   it("names channels when the record has their names", () => {
-    expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Tracer channel", value: "FITC-dextran" });
+    expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Signal channel", value: "FITC-dextran" });
     const bare = { ...domains, resolved: { ...domains.resolved, channel_names: undefined } };
     expect(byKey(readRecord(bare, catalog)).get("channel")?.value).toBe("Channel 2"); // index 1, counted from 1 as the form counts
     // a reader's stand-in ("Ch2") is no dye: the channel is named by its place, as the form names it
@@ -248,6 +249,10 @@ describe("methodsParagraph", () => {
     // with no name recorded, its place in words
     const bare = { ...depth, resolved: { ...depth.resolved, signal_label: undefined, channel_names: undefined } };
     expect(methodsParagraph(bare)).toContain("(first channel)");
+    // the analysis's default figure label ("Signal") names no channel
+    const unnamed = { ...depth, resolved: { ...depth.resolved, signal_label: "Signal", channel_names: undefined } };
+    const served = CATALOG.map((a) => (a.id === "depth" ? { ...a, tested_metrics: [], params: [{ name: "signal_label", default: "Signal" } as Param] } : a));
+    expect(methodsParagraph(unnamed, served)).toContain("For each z-stack (first channel)");
     expect(text).toContain("surface detected locally");
     expect(text).toContain("first 3 slices");
     expect(text).toContain("0–100 µm, 0–200 µm and full depth");
@@ -293,12 +298,54 @@ describe("methodsParagraph", () => {
     const many = ["/a", "/b", "/c", "/d"];
     expect(methodsParagraph({ ...quant3d, blanks_left_out: many })).toContain("Four files were chosen as blanks (no-dye control) and left out of the samples.");
     expect(methodsParagraph(quant3d)).not.toContain("blank");
+    const labels = { ...quant3d, label_images: "beside", label_images_left_out: ["/d/A/X 1 mask.tif"] };
+    expect(readRecord(labels)!.labelsLeftOut).toEqual(["/d/A/X 1 mask.tif"]);
+    expect(readRecord(labels)!.settings.some((s) => s.key.startsWith("label_images"))).toBe(false);
+    expect(methodsParagraph(labels)).toContain("One file (X 1 mask.tif) named as a label image or mask was left out of the samples.");
+    expect(methodsParagraph({ ...quant3d, label_images_left_out: ["/a", "/b"] })).toContain("Two files (a and b) named as label images or masks were left out of the samples.");
+  });
+
+  it("says which Live/Dead stacks had their channels taken by position, and whether they were counted", () => {
+    const viability = { tool: "viability", status: "complete", resolved: { groups: [{ name: "Day 5", stacks: [{ label: "Day 5 (1)", path: "/d/1.oir" }] }] } };
+    const flag = (stack: string, role: string) => ({ group: "Day 5", stack, role, note: "DAPI and Alexa Fluor 647" });
+    expect(methodsParagraph(viability)).not.toContain("taken by position");
+    expect(methodsParagraph({ ...viability, channel_flags: [flag("Day 5 (1)", "aux")] })).toContain(
+      "For one stack (Day 5 (1)), no channel name identified the live or dead dye, so the channels were taken by position; it was kept out of the condition means and tests.",
+    );
+    expect(methodsParagraph({ ...viability, channel_flags: [flag("a", "primary"), flag("b", "primary")] })).toContain("For two stacks (a and b), no channel name identified the live or dead dye, so the channels were taken by position; they were counted in the condition means and tests.");
+    expect(methodsParagraph({ ...viability, channel_flags: [flag("a", "aux"), flag("b", "primary")] })).toContain("; one of them was kept out of the condition means and tests.");
+    expect(methodsParagraph({ ...viability, channel_flags: [flag("a", "aux"), flag("b", "aux")] })).toContain("they were kept out of the condition means and tests");
+    expect(methodsParagraph({ ...viability, channel_flags: [flag("a", "primary")] })).toContain("it was counted in the condition means and tests");
+    const four = ["a", "b", "c", "d"].map((s) => flag(s, "aux"));
+    expect(methodsParagraph({ ...viability, channel_flags: four })).toContain("For four stacks, no channel name");
+    expect(methodsParagraph({ ...viability, live_channel: 0, dead_channel: 1, resolved: { ...viability.resolved, live_channel: 0, dead_channel: 1 }, channel_flags: four })).not.toContain("taken by position");
+  });
+
+  it("never says the channels were identified by dye names when no name showed one, nor writes a placeholder as a dye", () => {
+    const stacks = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `s${i}`, path: `/d/s${i}.tif` }));
+    const run = (n: number, extra: Record<string, unknown> = {}) => ({ tool: "viability", status: "complete", resolved: { groups: [{ name: "A", stacks: stacks(n) }], ...extra } });
+    const flags = (n: number) => Array.from({ length: n }, (_, i) => ({ group: "A", stack: `s${i}`, role: "primary", note: "no channel name shows a live or dead dye (channels: none)" }));
+    // no names at all (an ImageJ file), every stack by position
+    const all = methodsParagraph({ ...run(2), channel_flags: flags(2) });
+    expect(all).toContain("(live and dead channels taken by position, as no channel name showed a live or dead dye)");
+    expect(all).not.toContain("identified by their dye names");
+    // some stacks by name, some by position
+    expect(methodsParagraph({ ...run(3), channel_flags: flags(1) })).toContain("(live and dead channels identified by their dye names except in the stacks named below, taken by position)");
+    expect(methodsParagraph(run(2))).toContain("(live and dead channels identified by their dye names)");
+    // one channel set, the other found: said apart
+    expect(methodsParagraph({ ...run(2, { live_channel: 4 }), channel_flags: flags(2) })).toContain("(live channel 5, dead channel taken by position, as no channel name showed a live or dead dye)");
+    expect(methodsParagraph(run(2, { dead_channel: 1 }))).toContain("(dead channel 2, live channel identified by its dye name)");
+    // six channels named only "Ch1"…"Ch6": the numbers, never the placeholders, as if they were dyes
+    const six = { ...run(2, { live_channel: 4, dead_channel: 5 }), channel_names: ["Ch1", "Ch2", "Ch3", "Ch4", "C5", "Channel 6"] };
+    expect(methodsParagraph(six)).toContain("(live channel 5, dead channel 6)");
+    expect(methodsParagraph({ ...six, channel_names: ["DAPI", "Ch2", "Ch3", "Ch4", "Calcein", "EthD-1"] })).toContain("(live channel Calcein, dead channel EthD-1)");
   });
 
   it("says when files named like blanks were measured as samples, in a folder run or an experiment", () => {
-    const kept = { ...quant3d, files_read: { files: ["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/B/b1.tif"], output_dir: "/out" } };
-    expect(readRecord(kept)!.blankNamedSamples).toEqual(["/d/Control/Control 1.tif", "/d/Control/Control 2.tif"]);
-    expect(methodsParagraph(kept)).toContain("Two files named like a blank (Control 1.tif and Control 2.tif) were measured as samples, not as blanks.");
+    // a run without blanks: a Control group's stacks are samples, only a name that says "blank" is noted
+    const kept = { ...quant3d, files_read: { files: ["/d/Control/Control 1.tif", "/d/B/no fluo.tif", "/d/B/blank 2.tif", "/d/B/b1.tif"], output_dir: "/out" } };
+    expect(readRecord(kept)!.blankNamedSamples).toEqual(["/d/B/no fluo.tif", "/d/B/blank 2.tif"]);
+    expect(methodsParagraph(kept)).toContain("Two files named like a blank (no fluo.tif and blank 2.tif) were measured as samples, not as blanks.");
     const one = { ...depth, files_read: { stacks: ["/d/A/control.oib"], backgrounds: ["/d/A/blank.oib"] } };
     expect(methodsParagraph(one)).toContain("One file named like a blank (control.oib) was measured as a sample, not as a blank.");
     expect(methodsParagraph(depth)).not.toContain("named like a blank");
