@@ -204,6 +204,9 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
   ];
 };
 
+/** A channel as the interface names it: its recorded name, else its number counted from 1. */
+const channelWord = (r: RecordView, i: number) => r.channelNames[i] || String(i + 1);
+
 const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const seg = isObj(m.seg) ? m.seg : {};
   const live = asFinite(m.live_channel);
@@ -221,7 +224,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   ].join("");
   const attenuation = str(m.attenuation_correction);
   return [
-    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis${live !== null && dead !== null ? ` (live channel ${live}, dead channel ${dead})` : ""}.`,
+    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${live !== null && dead !== null ? `live channel ${channelWord(r, live)}, dead channel ${channelWord(r, dead)}` : "live and dead channels identified by their dye names"}).`,
     attenuation
       ? `Before any measurement, every z slice of both channels was scaled so that its mean intensity matched a reference slice (${inProse(choiceWord(analysis, "attenuation_correction", attenuation))}), to correct for signal lost with depth.`
       : "",
