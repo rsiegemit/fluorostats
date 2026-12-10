@@ -262,6 +262,47 @@ describe("the menu bar", () => {
     expect(bare.items[0]!.items.map((i) => i.text)).not.toContain("Settings…");
   });
 
+  it("ends View with Actual Size, Zoom In and Zoom Out, which zoom the window through the shell", async () => {
+    const m = (await buildMenu(menu, "mac")) as unknown as { items: { text: string; items: { kind: string; text?: string; item?: unknown; o?: { accelerator?: string; action: () => void } }[] }[] };
+    const view = m.items.find((i) => i.text === "View")!;
+    const own = view.items.filter((i) => i.kind === "item");
+    expect(own.map((i) => [i.text, i.o!.accelerator])).toEqual([
+      ["Actual Size", "CmdOrCtrl+0"],
+      ["Zoom In", "CmdOrCtrl+="],
+      ["Zoom Out", "CmdOrCtrl+-"],
+    ]);
+    expect(view.items.at(-1)).toMatchObject({ item: "Fullscreen" });
+    calls.invoke.mockResolvedValue(1.1);
+    own[1]!.o!.action();
+    own[2]!.o!.action();
+    own[0]!.o!.action();
+    expect(calls.invoke.mock.calls).toEqual([
+      ["zoom_window", { step: "in" }],
+      ["zoom_window", { step: "out" }],
+      ["zoom_window", { step: "reset" }],
+    ]);
+  });
+
+  it("zooms from the keys too: ⌘= as well as ⌘+, ⌘− and ⌘0, and leaves other keys alone", async () => {
+    calls.invoke.mockResolvedValue(1);
+    const host = tauriHost();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({}) })));
+    await host.ready();
+    const press = (key: string, mod: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }) => {
+      const e = new KeyboardEvent("keydown", { key, cancelable: true, bubbles: true, ...mod });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    const mod = navigator.platform.startsWith("Mac") ? { metaKey: true } : { ctrlKey: true };
+    expect(press("=", mod)).toBe(true);
+    expect(press("+", { ...mod, shiftKey: true })).toBe(true);
+    expect(press("-", mod)).toBe(true);
+    expect(press("0", mod)).toBe(true);
+    expect(press("=", {})).toBe(false);
+    expect(press("k", mod)).toBe(false);
+    expect(calls.invoke.mock.calls.filter((c) => c[0] === "zoom_window").map((c) => c[1])).toEqual([{ step: "in" }, { step: "in" }, { step: "out" }, { step: "reset" }]);
+  });
+
   it("is set as the app's menu", async () => {
     await tauriHost().setMenu(menu);
     expect(calls.setAsAppMenu).toHaveBeenCalled();
