@@ -87,8 +87,8 @@ describe("one name, one measure", () => {
 
   it("never offers a note as a measure, even a column of notes no stack needed", () => {
     const t = table(["group", "viability_area", "channel_note"], [["Day 1", 0.5, null], ["Day 5", 0.8, null]]);
-    // the column reads as missing numbers; the dictionary says it is a note, which the measure lists leave out
-    expect(tableContext(t, "group").numeric).toEqual(["viability_area", "channel_note"]);
+    // the column reads as missing numbers, but no number is in it: never offered as a measure; the dictionary says it is a note
+    expect(tableContext(t, "group").numeric).toEqual(["viability_area"]);
     expect(metricInfo("channel_note").bookkeeping).toBe(true);
   });
 
