@@ -1,11 +1,16 @@
 // The table and stack commands run as jobs (statistics, a figure, a panel export),
 // a condition's colour, and the live 2D coverage preview.
 
+import { readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { dataRoot, expect, fileRow, libraryList, login, openStack, showLibrary, showOtherFiles, test, waitForApi } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
+const TOKENS = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "styles", "tokens.css"), "utf8");
+/** A token's value in tokens.css (its first, light definition). */
+const token = (name: string) => new RegExp(`^\\s*${name}:\\s*([^;]+);`, "m").exec(TOKENS)![1]!.trim();
 const runHeader = (page: Page) => page.getByRole("region", { name: "Run" }).locator("header");
 const summary = (page: Page) => page.getByRole("tabpanel", { name: "summary" });
 
@@ -83,7 +88,7 @@ test("a condition's chosen colour is the group colour the run is given, in its c
   const checked = page.waitForRequest((r) => {
     if (!r.url().endsWith("/api/manifests/validate")) return false;
     const groups = (r.postDataJSON() as { manifest: { groups: { name: string; color?: string }[] } }).manifest.groups;
-    return groups.find((g) => g.name === "Control")?.color === "#cc79a7"; // --fig-c-5, reddish purple on white (not the screen's --c-5)
+    return groups.find((g) => g.name === "Control")?.color === token("--fig-c-5"); // reddish purple on white (not the screen's --c-5)
   });
   await control.getByRole("radiogroup", { name: "Colour of Control" }).getByRole("radio", { name: "Reddish purple" }).click();
   await checked;
