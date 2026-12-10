@@ -47,6 +47,16 @@ _condition_option = click.option(
     show_default=True,
     help="How to assign condition labels",
 )
+_conditions_option = click.option(
+    "--conditions",
+    "conditions",
+    default=None,
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="A JSON file naming each condition's files (a manifest's groups: name, stacks "
+    "[{path}], control, color) in place of --condition-from: only the files it names are "
+    "measured, and the plots follow its order and colours. Recorded under resolved.groups "
+    "in run_config.json",
+)
 _channel_option = cli_options.channel_option
 _leave_out_option = click.option(
     "--leave-out",
@@ -239,6 +249,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 )
 @_quant_output_option
 @_condition_option
+@_conditions_option
 @_leave_out_option
 @cli_options.segmentation_options
 @cli_options.downsample_xy_option
@@ -276,6 +287,7 @@ def quant3d(
     input_dir,
     output_dir,
     condition_from,
+    conditions,
     leave_out,
     channel,
     threshold,
@@ -324,6 +336,7 @@ def quant3d(
     # Find volume files
     found = cli_paths.find_samples(input_path, volumes=True)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
+    files, condition_of, groups = _grouped(files, conditions, condition_from)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
@@ -358,7 +371,7 @@ def quant3d(
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
-        files, condition_from, "Processing volumes", measure, workers
+        files, condition_of, "Processing volumes", measure, workers
     )
 
     report.mark_output_dir(output_path, "quant3d")  # before the first table
@@ -370,7 +383,7 @@ def quant3d(
             list(QUANT3D_TESTED),
             no_plots,
             "3D Confocal Quantification Summary",
-            _plot_look(config),
+            _plot_look(config, groups),
         )
     _finish(output_path, config, previous, "quant3d", failures, len(files))
 
@@ -390,6 +403,7 @@ def quant3d(
 )
 @_quant_output_option
 @_condition_option
+@_conditions_option
 @_leave_out_option
 @_channel_option
 @click.option(
@@ -447,6 +461,7 @@ def quant2d(
     input_dir,
     output_dir,
     condition_from,
+    conditions,
     leave_out,
     channel,
     threshold,
@@ -486,6 +501,7 @@ def quant2d(
 
     found = cli_paths.find_samples(input_path, volumes=False)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
+    files, condition_of, groups = _grouped(files, conditions, condition_from)
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
@@ -518,7 +534,7 @@ def quant2d(
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
-        files, condition_from, "Processing images", measure, workers
+        files, condition_of, "Processing images", measure, workers
     )
     report.mark_output_dir(output_path, "quant2d")  # before the first table
     if rows:  # no file measured: no tables, and the marker stays (_finish)
@@ -529,7 +545,7 @@ def quant2d(
             list(report.METRICS_2D),
             no_plots,
             "2D Coverage Summary",
-            _plot_look(config),
+            _plot_look(config, groups),
         )
     _finish(output_path, config, previous, "quant2d", failures, len(files))
 
@@ -566,18 +582,36 @@ def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, 
         _draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title, look)
 
 
-def _plot_look(config: dict) -> dict:
-    """The --plot-order, --plot-colors and --plot-percent of a quant run."""
-    return {k: config[k] for k in ("plot_order", "plot_colors", "plot_percent")}
+def _grouped(files: list[Path], conditions: Path | None, condition_from: str):
+    """The files to measure and how each one's condition is named: by --condition-from,
+    or by the groups of --conditions (`cli_paths.condition_groups`), then also returned."""
+    if conditions is None:
+        return files, condition_from, []
+    if _given("condition_from"):
+        raise click.UsageError(
+            "--condition-from and --conditions both name the conditions; give one"
+        )
+    return cli_paths.condition_groups(conditions, files)
 
 
-def _plot_order(df: pd.DataFrame, given: str | None) -> list[str] | None:
-    """The conditions in --plot-order's order, any it does not name after them,
-    sorted; None (sorted) when it is unset."""
+def _plot_look(config: dict, groups: list[dict] | None = None) -> dict:
+    """The --plot-order, --plot-colors and --plot-percent of a quant run; the groups of
+    --conditions give the order and colours those options leave unset."""
+    look = {k: config[k] for k in ("plot_order", "plot_colors", "plot_percent")}
+    if groups:
+        look["plot_order"] = look["plot_order"] or [g["name"] for g in groups]
+        look["group_colors"] = {g["name"]: g["color"] for g in groups if "color" in g}
+    return look
+
+
+def _plot_order(df: pd.DataFrame, given: str | list[str] | None) -> list[str] | None:
+    """The conditions in --plot-order's order (or the groups' list), any it does not name
+    after them, sorted; None (sorted) when it is unset."""
     if not given:
         return None
     present = sorted(df["condition"].unique())
-    named = [c for c in dict.fromkeys(g.strip() for g in given.split(",")) if c in present]
+    names = given.split(",") if isinstance(given, str) else given
+    named = [c for c in dict.fromkeys(g.strip() for g in names) if c in present]
     return named + [c for c in present if c not in named]
 
 
@@ -597,6 +631,8 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
         }
         left_out = [str(f.resolve()) for f in config["blanks"]]
         nested = {"files_read": read, **({"blanks_left_out": left_out} if left_out else {})}
+        if config.get("groups"):  # --conditions: the conditions as the run resolved them
+            nested["resolved"] = {"groups": config["groups"]}
         report.write_run_config(output_path, config, nested, tool=tool)
     for line in report.stale_notices(previous):
         click.echo(line)
@@ -621,7 +657,8 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LO
     # plotted nor listed as untestable pairs in pvalues.csv
     metrics = [m for m in metrics if m in df.columns and df[m].notna().any()]
     order = _plot_order(df, look["plot_order"])
-    palette = cli_options.parse_colors(look["plot_colors"], "--plot-colors") or None
+    given = cli_options.parse_colors(look["plot_colors"], "--plot-colors")
+    palette = {**look.get("group_colors", {}), **given} or None
     shown, labels = plots.as_percent(df, metrics) if look["plot_percent"] else (df, {})
     for metric in metrics:
         label = labels.get(metric)

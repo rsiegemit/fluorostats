@@ -49,14 +49,15 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   const analyses = useMemo(() => catalog ?? [], [catalog]);
   const choice = useAnalysisChoice(analyses, setup);
-  const { analysis, kind, manifestKind, blanksUsed, settings } = choice;
+  const { analysis, kind, manifestKind, sheetKind, blanksUsed, settings } = choice;
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
 
-  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
-  // stacks the server cannot read or the analysis cannot measure (a sheet's or a folder's): never counted, the run waits until they are left out
-  const stackPaths = manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : folderInputs.paths;
+  // a folder analysis on the experiment's conditions reads their stacks, not a folder by itself
+  const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
+  // stacks the server cannot read or the analysis cannot measure (the sheet's or the folder's): never counted, the run waits until they are left out
+  const stackPaths = sheetKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : folderInputs.paths;
   const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates } = useStackChecks(stackPaths, settings, analysis?.id);
-  // the first stack's channels (the experiment's or the folder's), asked for once the server has read it: never of a file it cannot read
+  // the first stack's channels, asked for once the server has read it: never of a file it cannot read
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
   const settingsMeta = useSettingsMeta(setup, firstStack, meta.data, analyses);
@@ -68,14 +69,14 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
   const mapped = useMemo(
-    () => (manifestKind ? [...check.mapped, ...unreadableProblems(draft, unreadable, unfitPaths), ...liveDead.problems] : folderUnreadableProblems(unreadable, unfitPaths)),
-    [manifestKind, check.mapped, draft, unreadable, unfitPaths, liveDead.problems],
+    () => (sheetKind ? [...check.mapped, ...unreadableProblems(draft, unreadable, unfitPaths), ...liveDead.problems] : folderUnreadableProblems(unreadable, unfitPaths)),
+    [sheetKind, check.mapped, draft, unreadable, unfitPaths, liveDead.problems],
   );
   const out = useLeaveOut(draft, setup.dispatch);
-  const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(manifestKind ? draft : null, out.leaveOut, effectiveInput);
+  const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(sheetKind ? draft : null, out.leaveOut, effectiveInput);
 
   const plan = describeRun({
-    analysis, manifestKind, blanksUsed, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, folderInputs, effectiveInput,
+    analysis, sheetKind, blanksUsed, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, folderInputs, effectiveInput, firstStack,
     settingProblems: [...settingProblems(choice.params, settings), ...(liveDead.setting ? [liveDead.setting] : [])],
     firstPlanes: analysis?.id === "quant2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
@@ -91,10 +92,10 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // several blanks short of their stacks, or of another size: one note per kind, each blank on request
   const blankNotes = useBlankCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
-  const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
+  const blankAsk = blankQuestion(runStacks(draft, !!sheetKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
   const submit = useSubmitRun({
-    kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels: meta.data?.channels ?? [],
-    conditions: folderInputs.names, leftOut: manifestKind ? [] : folderInputs.leftOut,
+    kind, blocked: plan.blocked, manifestKind, grouped: !!sheetKind && !manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis,
+    channels: meta.data?.channels ?? [], conditions: folderInputs.names, leftOut: sheetKind ? [] : folderInputs.leftOut,
   });
 
   return {
@@ -104,7 +105,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,
-    showSheet: !!manifestKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
+    showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
   };
 }
 

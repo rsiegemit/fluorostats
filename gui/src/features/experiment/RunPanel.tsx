@@ -16,7 +16,7 @@ import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { DuplicatesQuestion } from "./Duplicates";
 import { ChannelsQuestion, NoBlankQuestion } from "./RunQuestions";
-import { groupedNotes } from "./useChannelCheck";
+import { groupedNotes, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { BlankNoteList } from "./BlankNoteList";
 import s from "./RunPanel.module.css";
@@ -38,7 +38,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
               </p>
             )}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} />
-            {ex.manifestKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
+            {ex.sheetKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
             {ex.aboveGel.length > 0 && <SurfaceHint stacks={ex.aboveGel} onDetect={() => ex.setSetting("surface", "detect")} />}
           </section>
         )}
@@ -203,9 +203,33 @@ function FooterNotes({ ex, q }: { ex: Experiment; q: ReturnType<typeof useRunQue
       {!ex.blocked && <DuplicatesQuestion groups={ex.duplicates} onLeaveOut={ex.leaveOutPaths} />}
       {/* the question about stacks on other channels says their sentences itself */}
       {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !groupedNotes(q.channels.odd).includes(line)).map((line) => (
-        <Notice key={line}>{line}</Notice>
+        <ChannelNote key={line} line={line} stacks={notedStacks(ex.oddChannels ?? [], line)} onLeaveOut={(ids) => ex.out.leaveOut(ids)} />
       ))}
     </>
+  );
+}
+
+/** The stacks on other stains a channel sentence names (`groupedNotes` says one sentence per note), none for any other sentence. */
+export function notedStacks(odd: readonly OddChannels[], line: string): OddChannels[] {
+  const notes = [...new Set(odd.map((o) => o.note))];
+  const at = groupedNotes(odd).indexOf(line);
+  return at < 0 ? [] : odd.filter((o) => o.note === notes[at]);
+}
+
+/** One channel sentence; the stacks it names can be left out right here (Undo and Put back stay on the sheet). */
+function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddChannels[]; onLeaveOut: (ids: string[]) => void }) {
+  return (
+    <Notice>
+      {line}
+      {stacks.length > 0 && (
+        <>
+          {" "}
+          <Button variant="quiet" size="sm" onClick={() => onLeaveOut(stacks.map((o) => o.stackId))}>
+            {stacks.length === 1 ? `Leave ${stacks[0]!.label} out` : `Leave the ${stacks.length} stacks out`}
+          </Button>
+        </>
+      )}
+    </Notice>
   );
 }
 
@@ -224,7 +248,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
       <div className={s.scope} aria-live="polite">
         {ex.checking ? (
           <span>Checking the experiment…</span>
-        ) : ex.blocked && ex.manifestKind && !ex.counts.conditions ? (
+        ) : ex.blocked && ex.sheetKind && !ex.counts.conditions ? (
           // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
           <span id="run-blocked" className={s.blockedQuiet}>
             {ex.blocked}
@@ -236,7 +260,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <span>One question before the run:</span>
         ) : (
           // with conditions, the sheet's header already says what runs: the footer gives only the time
-          <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
+          <span>{ex.sheetKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
         <FooterNotes ex={ex} q={q} />
         <BlankNoteList notes={ex.blankNotes ?? []} />
