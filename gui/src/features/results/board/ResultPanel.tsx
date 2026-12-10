@@ -155,7 +155,7 @@ function AgreementSetup({ board, metric, onClose }: { board: Board; metric: Metr
 }
 
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
-export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric: MetricSpec; index?: number }) {
+export function ResultPanel({ board, metric, index = 0, alone = false }: { board: Board; metric: MetricSpec; index?: number; alone?: boolean }) {
   const headId = useId();
   const [samples, setSamples] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
@@ -195,7 +195,7 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
   const caption = captionLine(tests, groups, board.testedNames);
   return (
     // with its samples shown it takes the whole row, rather than leaving a hole beside it
-    <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index)} aria-labelledby={headId}>
+    <section id={panelId(metric.column)} className={clsx(s.panel, (samples || alone) && s.spanning)} style={atStyle(index)} aria-labelledby={headId}>
       <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
       <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
       {metric.circular ? (

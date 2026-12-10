@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, runTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
+import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, runTest, qText, samplesText, sigText, statText, strongestFirst, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -91,8 +91,13 @@ const listText = (items: readonly string[]) => (items.length < 2 ? items.join(""
 /** One test in words: "Cliff's δ of A against B +1.00 (A higher), q = 0.094". */
 const testText = (t: Contrast) => {
   const hi = higherOf(t);
-  return `${deltaOf(t)} ${deltaText(t.delta)} (${hi ? `${hi} higher` : "no tendency"}), ${qText(t.q)}`;
+  const u = t.u === undefined || t.u === null ? "" : `U = ${sigText(t.u)}, `;
+  return `${deltaOf(t)} ${deltaText(t.delta)} (${hi ? `${hi} higher` : "no tendency"}), ${u}${qText(t.q)}`;
 };
+
+/** "; B averages 5.45× A": the fold change of the higher mean over the lower, when both are above 0. */
+const foldText = (top: StripGroup, bottom: StripGroup) =>
+  top.mean !== null && bottom.mean !== null && top.mean > 0 && bottom.mean > 0 ? `; ${top.name} averages ${sigText(top.mean / bottom.mean)}× ${bottom.name}` : "";
 
 /** Why a measure outside the run's tested ones has no test: it is not one of the main measures the run compares conditions on. */
 const notInFamily = (tested: readonly string[]) =>
@@ -107,7 +112,7 @@ const notInFamily = (tested: readonly string[]) =>
 export function captionLine(tests: readonly Contrast[], groups: readonly StripGroup[] = [], tested: readonly string[] = []): string {
   const order = ranked(groups);
   const headline = order.length > 1 ? runTest(tests, order[0]!.name, order[order.length - 1]!.name) : null;
-  if (headline && headline.q !== null) return `${testText(headline)}.`;
+  if (headline && headline.q !== null) return `${testText(headline)}${foldText(order[0]!, order[order.length - 1]!)}.`;
   const best = strongestFirst(tests)[0];
   if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}.`;
   const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? notInFamily(tested) : null);
