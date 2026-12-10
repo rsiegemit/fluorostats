@@ -14,6 +14,7 @@ import { unreadableIds } from "./runReadiness";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
+import { ChannelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import s from "./RunPanel.module.css";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
@@ -211,12 +212,24 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
         {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
-        {(ex.channelNotes ?? []).map((line) => (
+        {/* the question about stacks on other channels says their sentences itself */}
+        {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !q.channels.odd.some((o) => o.sentence === line)).map((line) => (
           <Notice key={line}>{line}</Notice>
         ))}
         {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
         {q.shown === "blanks" && q.blanks && !ex.blocked && (
           <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
+        )}
+        {q.shown === "channels" && !ex.blocked && <ChannelsQuestion {...q.channels} />}
+        {q.shown === "noBlank" && !ex.blocked && (
+          <NoBlankQuestion
+            conditions={q.noBlank.conditions}
+            onRun={q.noBlank.onRun}
+            onShow={(id) => {
+              q.noBlank.onClose();
+              onJump(id);
+            }}
+          />
         )}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
