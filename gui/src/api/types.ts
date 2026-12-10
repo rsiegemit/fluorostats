@@ -203,6 +203,8 @@ export type Region = [number, number, number, number];
 /** What a preview of a stack would need before it runs (src/fluorostats/gui/budget.py). */
 export interface PreviewEstimate {
   peak_bytes: number;
+  /** What the stack and its analysis add to the program's own memory: the figure said when the preview fits. */
+  analysis_bytes: number;
   /** The share of this computer's memory a preview or a run may fill; null when unknown. */
   limit_bytes: number | null;
   seconds: number;

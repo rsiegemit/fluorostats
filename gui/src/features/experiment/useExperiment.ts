@@ -20,6 +20,7 @@ import { useLeaveOutFiles, useStackChecks } from "./useStackChecks";
 import { folderUnreadableProblems, onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
+import { useFieldScale } from "./useFieldScale";
 import { useLiveDeadDefault } from "./useLiveDeadDefault";
 
 /**
@@ -47,7 +48,9 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const [outputBase, setOutputBase] = useState<string | null>(null);
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
-  const { settings: fitted, deep } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
+  const { settings: windowed, deep } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
+  // structure sizes fitted to the stacks' pixels and field, said so (a smallest structure wider than the field, too)
+  const { settings: fitted, notes: sized } = useFieldScale(windowed, draft, kind === "domains", overrides, choice.params);
 
   // a folder analysis on the experiment's conditions reads their stacks, not a folder by itself
   const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(fitted.condition_from ?? "parent"));
@@ -97,7 +100,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
     settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths,
-    analyses, fill, nesting, apply, meta, settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, nesting, apply, meta, settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,

@@ -7,6 +7,7 @@ import { Button, Notice, Section, Skeleton, Tooltip, defaultValues } from "@/com
 import { methodsParagraph } from "@/lib/analyses";
 import { defaultAnalysis } from "@/lib/defaultAnalysis";
 import { stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
+import { fieldOf, sizeNotes, withFieldScale } from "@/lib/domainScale";
 import { basename, fileStem } from "@/lib/format";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
@@ -76,8 +77,10 @@ function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: bo
   );
 }
 
-/** The analysis's default settings for the open stack: a depth preview's AUC windows fit its depth (`withDepthWindows`). */
-const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined) => withDepthWindows(defaultValues(analysis.params), meta ? stackDepthUm(meta) : null);
+/** The analysis's default settings for the open stack: a depth preview's AUC windows fit its depth (`withDepthWindows`),
+    structure sizes its pixels and field (`withFieldScale`). */
+const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined) =>
+  withFieldScale(withDepthWindows(defaultValues(analysis.params), meta ? stackDepthUm(meta) : null), meta ? fieldOf(meta) : null);
 /** Each channel's name at its index ("" where the stack names none). */
 const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
 
@@ -109,7 +112,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const channelNames = namesByIndex(meta.data?.channels ?? []);
   const record = analyzeRecord(analysis, values, { channelNames, blank, version: health.data?.version ?? null, result: preview.result });
   const methods = methodsParagraph(record, analyses);
-  const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings);
+  const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
   const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : null;
 

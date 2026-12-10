@@ -66,9 +66,16 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   if (few && few.nPrimary > few.n)
     return few.n ? `only ${few.n} of the ${few.nPrimary} samples of ${said(few.name)} has a value for this measure` : `no sample of ${said(few.name)} has a value for this measure`;
   if (few) return `too few samples in ${said(few.name)}`;
+  if (test?.reason === TIED) return allZero(groups) ? "every sample measured 0" : "every sample has the same value";
   if (test?.reason) return test.reason.startsWith("n<") ? "too few samples" : test.reason;
   return test ? "the test could not be run" : null;
 }
+
+/** The run's reason for a pair whose samples all share one value (`stats.mann_whitney`). */
+const TIED = "all values tied";
+
+/** Whether every condition's samples measured 0 (nothing found in any): a reason worth saying in words. */
+const allZero = (groups: readonly StripGroup[]) => groups.length > 0 && groups.every((g) => g.mean === 0);
 
 /** "Not tested: too few samples." or, with no reason to give, "Not tested." */
 export const notTestedText = (why: string | null) => (why ? `Not tested: ${why}.` : "Not tested.");
@@ -212,7 +219,8 @@ export function strongestMeasures<T extends { column: string }>(metrics: readonl
 /** Two or three words for the results list. */
 export function gist(groups: readonly StripGroup[], tests: readonly Contrast[]): string {
   const ran = strongestFirst(tests);
-  if (ran.length === 0) return "Not tested";
+  // nothing tested: why, in two words, when every test gives the same reason
+  if (ran.length === 0) return tests.length > 0 && tests.every((t) => t.reason === TIED) ? (allZero(groups) ? "None in any sample" : "Every sample the same") : "Not tested";
   if (!isClear(ran[0]!.q)) return "No clear difference";
   const top = ranked(groups)[0];
   const censored = censoredGroups(groups);
