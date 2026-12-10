@@ -9,7 +9,7 @@ import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
-import { captionLine, findingSentence } from "./findings";
+import { captionLine, findingSentence, longNames } from "./findings";
 import { JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
@@ -197,14 +197,16 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
     // with its samples shown it takes the whole row, rather than leaving a hole beside it
     <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index)} aria-labelledby={headId}>
       <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
-      <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
+      <p className={s.finding} title={longNames(groups)}>
+        {findingSentence(metric, groups, tests)}
+      </p>
       {metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       )}
-      <p className={`${s.caption} ${s.whole}`}>
+      <p className={`${s.caption} ${s.whole}`} title={longNames(groups)}>
         {caption}
       </p>
       {shownSamples}

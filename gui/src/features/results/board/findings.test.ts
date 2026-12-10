@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingSentence, gist, runCaveat } from "./findings";
+import { captionLine, findingSentence, gist, longNames, runCaveat, shortName } from "./findings";
 import { findingPair } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
@@ -106,6 +106,15 @@ describe("finding sentences", () => {
     expect(captionLine([], [gel, high])).toBe(""); // the results list already says "Not tested"
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: too few samples in GelMA.");
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
+    // a very long name is shortened in its middle in the sentences (the panel's tooltip has it whole), so it never runs on for lines
+    const long = "A very long condition name that keeps going well past any reasonable chart label width – 10 % GelMA, 37 °C, day 14";
+    const shown = shortName(long);
+    expect(shown).toBe("A very long condition name…37 °C, day 14");
+    expect(shortName("GelMA")).toBe("GelMA");
+    const caption = captionLine([test(long, "GelMA", 0.01, 1)]);
+    expect(caption).toBe(`Cliff's δ of ${shown} against GelMA +1.00 (${shown} higher), q = 0.01.`);
+    expect(longNames([group(long, 0, [1]), gel])).toBe(long);
+    expect(longNames([gel])).toBeUndefined();
     // samples there, but none with a value (a fit that failed on each): said as it is
     const noValues = { ...group("GelMA", 6, []), nPrimary: 3, missing: 3 };
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [noValues, overlap])).toBe("Not tested: no sample of GelMA has a value for this measure.");

@@ -69,8 +69,29 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
   return every ? "Their samples don't overlap." : "Their samples overlap.";
 }
 
+/** Names longer than this are shortened in the sentences (`shortName`): a headline never runs on for lines. */
+export const LONG_NAME = 40;
+/** The characters of a long name kept before and after the ellipsis. */
+const NAME_HEAD = 26;
+const NAME_TAIL = 14;
+
+/** A long condition name with its middle left out ("A very long condition name…37 °C, day 14"); a short one as it is. */
+export const shortName = (name: string) => (name.length <= LONG_NAME ? name : `${name.slice(0, NAME_HEAD).trimEnd()}…${name.slice(-NAME_TAIL).trimStart()}`);
+
+/** The conditions' names in full, one a line, for the tooltip of a sentence that shortens them; undefined when none is long. */
+export function longNames(groups: readonly Pick<StripGroup, "name">[]): string | undefined {
+  const long = groups.map((g) => g.name).filter((n) => n.length > LONG_NAME);
+  return long.length ? long.join("\n") : undefined;
+}
+
+/** The groups and tests with their conditions' names as the sentences say them (`shortName`). */
+export const shortGroups = (groups: readonly StripGroup[]) => groups.map((g) => ({ ...g, name: shortName(g.name) }));
+export const shortTests = (tests: readonly Contrast[]) => tests.map((t) => ({ ...t, a: shortName(t.a), b: shortName(t.b) }));
+
 /** The panel's finding: where the means lie, then whether the difference is clear. */
-export function findingSentence(metric: Metric, groups: readonly StripGroup[], tests: readonly Contrast[]): string {
+export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[], fullTests: readonly Contrast[]): string {
+  const groups = shortGroups(fullGroups);
+  const tests = shortTests(fullTests);
   const order = ranked(groups);
   if (order.length === 0) return "No sample has a value for this measure.";
   const top = order[0]!;
@@ -107,7 +128,9 @@ const notInFamily = (tested: readonly string[]) =>
  * from the run's tables, or that the run tests only `tested` (its measures' names).
  * "" when there is nothing to say that the results list does not.
  */
-export function captionLine(tests: readonly Contrast[], groups: readonly StripGroup[] = [], tested: readonly string[] = []): string {
+export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = []): string {
+  const tests = shortTests(fullTests);
+  const groups = shortGroups(fullGroups);
   const order = ranked(groups);
   const headline = order.length > 1 ? runTest(tests, order[0]!.name, order[order.length - 1]!.name) : null;
   if (headline && headline.q !== null) return `${testText(headline)}.`;
