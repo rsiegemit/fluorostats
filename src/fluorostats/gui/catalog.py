@@ -173,6 +173,13 @@ QUANT_TEXT: dict[str, Text] = {
         "Network length, junctions and branches per cubic millimetre, comparable across "
         "zoom levels.",
     ),
+    "downsample_xy": Text(
+        "Pool pixels across",
+        "Averages this many pixels across before measuring: far less memory and time for "
+        "very large stacks. 1 keeps every pixel. Changes the results.",
+        True,
+        range=(1.0, 8.0, 1.0),
+    ),
     "workers": WORKERS_TEXT,
 }
 

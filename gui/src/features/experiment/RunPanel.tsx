@@ -214,6 +214,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
         {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
+        {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
         {/* the question about stacks on other channels says their sentences itself */}
         {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !q.channels.odd.some((o) => o.sentence === line)).map((line) => (
           <Notice key={line}>{line}</Notice>

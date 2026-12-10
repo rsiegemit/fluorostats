@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field
 from scipy import ndimage as ndi
 
 from .. import cli_measure, cli_options, depth_batch, domains_batch, preprocess, segment
+from . import budget
 from .. import viability as viab
 from .. import viability_batch
 from ..depth import parse_window, window_label, window_title
@@ -45,11 +46,36 @@ router = APIRouter(prefix="/api/preview", tags=["preview"])
 
 @dataclass
 class Result:
-    """One preview's arrays on its own grid (``scale`` = stack pixels per grid pixel in Y/X)."""
+    """One preview's arrays on its own grid (``scale`` = stack pixels per grid pixel in Y/X).
+
+    A preview of a central region found ``found`` at ``origin`` (y, x, in grid pixels)
+    of the whole stack's ``grid`` (Z, Y, X); its planes and mesh are placed there."""
 
     found: np.ndarray  # int labels (domains) or bool mask (quant3d), (Z, Y, X)
     voxel_size_um: tuple[float, float, float]
     scale: int
+    origin: tuple[int, int] = (0, 0)
+    grid: tuple[int, int, int] | None = None
+
+    def plane(self, axis: Axis, index: int) -> np.ndarray:
+        """The plane at ``index`` along ``axis`` of the whole grid, empty outside the region."""
+        if self.grid is None:
+            return take_plane(self.found, axis, index)
+        ax = "zyx".index(axis)
+        if not 0 <= index < self.grid[ax]:
+            raise HTTPException(
+                400, f"index {index} is outside 0..{self.grid[ax] - 1} along {axis}"
+            )
+        # where the region sits on the grid, per axis (z: all of it)
+        place = [
+            slice(0, self.grid[0]),
+            *(slice(o, o + n) for o, n in zip(self.origin, self.found.shape[1:])),
+        ]
+        out = np.zeros([n for i, n in enumerate(self.grid) if i != ax], self.found.dtype)
+        inside = place.pop(ax)
+        if inside.start <= index < inside.stop:
+            out[tuple(place)] = np.take(self.found, index - inside.start, axis=ax)
+        return out
 
 
 PREVIEW_BUDGET = 2**30  # bytes of found arrays kept; a full-resolution stack's mask is ~0.4 GB
@@ -161,6 +187,10 @@ def found_per_slice(found: np.ndarray) -> list[int]:
     return [int(np.unique(plane[plane > 0]).size) for plane in found]
 
 
+# A region of a stack, (y0, y1, x0, x1) in its pixels.
+Region = tuple[int, int, int, int]
+
+
 class PreviewOut(BaseModel):
     id: str
     seconds: float
@@ -169,6 +199,8 @@ class PreviewOut(BaseModel):
     table: list[dict[str, Any]] = []
     warnings: list[str] = []
     per_slice: list[int] = []  # `found_per_slice` of a 3D preview, top slice first
+    # the central region previewed (y0, y1, x0, x1, stack pixels); None: the whole stack
+    region: Region | None = None
 
 
 _Q3 = click_defaults("quant3d")  # the preview's defaults are the command's
@@ -186,6 +218,27 @@ class Quant3DIn(BaseModel):
     measure_skeleton: bool = False  # a preview skips the slow skeleton unless asked
     prune: bool = _Q3["prune"]
     min_branch_length: float = Field(_Q3["min_branch_length"], ge=0)
+    downsample_xy: int = Field(_Q3["downsample_xy"], ge=1, le=budget.MAX_DOWNSAMPLE)
+    region: Region | None = None  # a central region of the stack only (`budget.central_region`)
+
+
+def _region(data: np.ndarray, region: Region | None, factor: int):
+    """``data`` (C, Z, Y, X) cut to ``region`` (y0, y1, x0, x1; the start moved back onto
+    whole pooled pixels), with that region and its origin on the pooled grid; the whole
+    stack, None and (0, 0) without one. HTTP 422 for a region outside the stack."""
+    if region is None:
+        return data, None, (0, 0)
+    y0, y1, x0, x1 = region
+    y0, x0 = y0 - y0 % factor, x0 - x0 % factor
+    _, _, ny, nx = data.shape
+    if not (0 <= y0 < y1 <= ny and 0 <= x0 < x1 <= nx and y1 - y0 >= factor and x1 - x0 >= factor):
+        raise HTTPException(422, f"the region {list(region)} is not inside the {nx} × {ny} stack")
+    return data[:, :, y0:y1, x0:x1], (y0, y1, x0, x1), (y0 // factor, x0 // factor)
+
+
+def _grid(data: np.ndarray, factor: int) -> tuple[int, int, int]:
+    """The (Z, Y, X) grid of a (C, Z, Y, X) stack pooled by ``factor``."""
+    return data.shape[1], data.shape[2] // factor, data.shape[3] // factor
 
 
 @router.post("/quant3d", response_model=PreviewOut)
@@ -193,10 +246,13 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
     st = request_stack(request, body.path)
     t0 = time.perf_counter()
     notes = list(st.warnings)
+    f = body.downsample_xy
+    data, region, origin = _region(st.data, body.region, f)
+    data, meta = cli_measure.pooled_volume(data, st.meta, f)
     metrics, _vol, mask = _run(
         cli_measure.measure_loaded_volume,
-        st.data,
-        st.meta,
+        data,
+        meta,
         ch_override=body.channel,
         no_skeleton=not body.measure_skeleton,
         prune=body.prune,
@@ -209,15 +265,17 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         opening=body.opening,
         notes=notes,
     )
-    vs = tuple(float(v) for v in st.meta["voxel_size_um"])
-    key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), 1))
+    vs = tuple(float(v) for v in meta["voxel_size_um"])
+    grid = None if region is None else _grid(st.data, f)
+    key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), f, origin, grid))
     return PreviewOut(
         id=key,
         seconds=time.perf_counter() - t0,
-        scale=1,
+        scale=f,
         summary=clean(metrics),
         warnings=notes,
         per_slice=found_per_slice(mask),
+        region=region,
     )
 
 
@@ -291,6 +349,7 @@ class DomainsIn(BaseModel):
     downsample_xy: int = Field(_DOM["downsample_xy"], ge=1, le=8)
     large_diameter_um: float = Field(_DOM["large_diameter_um"], gt=0)
     params: dict[str, Any] = {}
+    region: Region | None = None  # a central region of the stack only (`budget.central_region`)
 
 
 @router.post("/domains", response_model=PreviewOut)
@@ -314,11 +373,12 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
         include={"channel", "surface", "downsample_xy", "params", "large_diameter_um"}
     )
     t0 = time.perf_counter()
-    res = _run(
-        domains_batch.analyse_volume, st.data, st.meta, blank, cfg, st.path.name, notes=notes
-    )
+    f = body.downsample_xy
+    data, region, origin = _region(st.data, body.region, f)
+    res = _run(domains_batch.analyse_volume, data, st.meta, blank, cfg, st.path.name, notes=notes)
     seg = res["seg"]
-    key = request.app.state.previews.put(Result(seg.labels, seg.voxel_size_um, body.downsample_xy))
+    grid = None if region is None else _grid(st.data, f)
+    key = request.app.state.previews.put(Result(seg.labels, seg.voxel_size_um, f, origin, grid))
     table = res["table"]
     rows = [{k: v[i] for k, v in table.items()} for i in range(len(table["label"]))]
     return PreviewOut(
@@ -332,7 +392,28 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
         table=clean(rows),
         warnings=notes,
         per_slice=found_per_slice(seg.labels),
+        region=region,
     )
+
+
+class EstimateIn(BaseModel):
+    kind: str
+    path: str
+    # the pooling the preview will use; None: the analysis's own default
+    downsample_xy: int | None = Field(None, ge=1, le=budget.MAX_DOWNSAMPLE)
+
+
+@router.post("/estimate", response_model=budget.Estimate | None)
+def preview_estimate(request: Request, body: EstimateIn) -> budget.Estimate | None:
+    """What a preview of ``kind`` on the stack would need (`budget.estimate`), before it
+    runs; None for an analysis whose previews are light."""
+    model = PREVIEW_MODELS.get(body.kind)
+    if model is None or "downsample_xy" not in model.model_fields:
+        return None
+    st = request_stack(request, body.path)
+    factor = body.downsample_xy or model.model_fields["downsample_xy"].default
+    c, z, y, x = st.data.shape
+    return budget.estimate(body.kind, (c, z, y, x), st.data.itemsize, factor)
 
 
 _DEPTH = depth_batch.DEFAULTS
@@ -485,7 +566,7 @@ def get_overlay(request: Request, key: str, axis: Axis = "z", index: int = 0):
     """What the preview found on one plane, as RGBA: a translucent fill and a solid outline
     in the reserved overlay ink, on the preview's grid (``scale`` from the preview)."""
     res = request.app.state.previews.get(key)
-    plane = take_plane(res.found, axis, index)
+    plane = res.plane(axis, index)
     labels = plane.astype(np.int64) if plane.dtype != bool else ndi.label(plane)[0]
     edge = labels != ndi.grey_erosion(labels, size=3)
     edge &= labels > 0
@@ -513,7 +594,9 @@ def get_mesh(request: Request, key: str, max_vertices: int = 400_000):
         if len(verts) <= max_vertices or step >= 8:
             break
         step *= 2
-    verts = (verts - np.array(res.voxel_size_um)).astype("<f4")[:, ::-1]  # unpad; to x, y, z
+    # unpad, and place a central region's surface where the region is in the stack
+    shift = np.array(res.voxel_size_um) * (1, 1 - res.origin[0], 1 - res.origin[1])
+    verts = (verts - shift).astype("<f4")[:, ::-1]  # to x, y, z
     body = (
         struct.pack("<II", len(verts), len(faces)) + verts.tobytes() + faces.astype("<u4").tobytes()
     )
@@ -534,8 +617,8 @@ PREVIEW_MODELS: dict[str, type[BaseModel]] = {
     "depth": DepthIn,
     "viability": ViabilityIn,
 }
-# The request's own fields, which are not settings: the stack and its blank.
-_NOT_SETTINGS = ("path", "blank")
+# The request's own fields, which are not settings: the stack, its blank and the region of it.
+_NOT_SETTINGS = ("path", "blank", "region")
 
 
 def preview_fields(kind: str) -> list[str]:
