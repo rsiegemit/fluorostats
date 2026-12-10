@@ -126,15 +126,16 @@ def visual_order(s: str) -> str:
             strong[i] = "L" if near[0] == "EN" else "A"
         elif k == "ET" and "EN" in near:
             strong[i] = "L"
-    base = next(("R" if k == "A" else k) for k in strong if k)
+    base = next(("R" if x == "A" else x) for x in strong if x)
     # a neutral takes its neighbours' direction when they agree, else the text's own
-    resolved = []
-    for i, k in enumerate(strong):
-        if k is None:
+    resolved: list[str] = []
+    for i, own in enumerate(strong):
+        if own is None:
             before = next(("R" if x == "A" else x for x in reversed(strong[:i]) if x), base)
             after = next(("R" if x == "A" else x for x in strong[i + 1 :] if x), base)
-            k = before if before == after else base
-        resolved.append(k)
+            resolved.append(before if before == after else base)
+        else:
+            resolved.append(own)
     runs: list[tuple[str, str]] = []
     for c, k in zip(s, resolved):
         if runs and runs[-1][0] == k:
