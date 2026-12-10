@@ -27,16 +27,21 @@ const PROPS = [
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** "Object diameter (µm)" → "object-diameter-um": a file name from a chart's title. */
+/** The most characters a file name made from a title keeps. */
+const NAME_MAX = 120;
+
+/** A file name from a chart's title, as people write it ("Structures per mm³"): only the characters no
+    system allows in a name (/ \ : * ? " < > |, control characters) go, and a leading or trailing dot. */
 export function chartFileName(title: string): string {
   const stem = title
-    .replace(/[µμ]/g, "u")
-    .normalize("NFKD")
-    .replace(/[^\w\s-]/g, "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[/\\:*?"<>|\u0000-\u001f]/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
-    .toLowerCase()
-    .replace(/[\s_-]+/g, "-");
-  return stem || "chart";
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, NAME_MAX)
+    .trim();
+  return stem || "Chart";
 }
 
 /** The first opaque background colour behind `el` (the chart's card), for the saved file's backdrop. */

@@ -5,7 +5,7 @@ import { Calculator, ChartColumn, CornerLeftUp, FlaskConical, HardDrive, Search,
 import { ICON } from "@/components/icon";
 import { useFormats } from "@/api/hooks";
 import type { Entry } from "@/api/types";
-import { EmptyState, IconButton, Notice, Select, Skeleton } from "@/components";
+import { Button, EmptyState, IconButton, Notice, Select, Skeleton } from "@/components";
 import { useApp } from "@/app/store";
 import { basename } from "@/lib/format";
 import { TableDialog } from "@/features/commands/TableActions";
@@ -164,7 +164,7 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, action }: Libra
         </div>
       ) : entries.length === 0 ? (
         filter ? (
-          <EmptyState title="Nothing matches" action={<button type="button" className={s.link} onClick={() => setFilter("")}>Clear the filter</button>}>
+          <EmptyState title="Nothing matches" action={<Button size="sm" onClick={() => setFilter("")}>Clear the filter</Button>}>
             No file or folder here contains “{filter}”.
           </EmptyState>
         ) : (

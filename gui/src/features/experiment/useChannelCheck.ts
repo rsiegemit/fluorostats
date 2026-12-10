@@ -6,7 +6,7 @@ import { basename } from "@/lib/format";
 import { channelOutliers } from "@/lib/channels";
 import type { ManifestKind } from "./manifest";
 import { type Draft, stackName } from "./model";
-import { blankNotes, type Imaged } from "./stackChecks";
+import { blankNotes, type BlankNote, type Imaged } from "./stackChecks";
 
 /** The analyses that read a live and a dead channel from every stack. */
 const TWO_CHANNEL: readonly ManifestKind[] = ["viability"];
@@ -18,6 +18,29 @@ export interface OddChannels {
   stackId: string;
   label: string;
   sentence: string;
+  /** Its condition's name, and the server's note alone, for `groupedNotes`. */
+  condition: string;
+  note: string;
+}
+
+/** A stack by its condition and name, the condition once ("GelMA dextran 1", "Day 1 (2)"). */
+const fullName = (o: OddChannels) => (o.label.toLowerCase().includes(o.condition.toLowerCase()) ? o.label : `${o.condition} ${o.label}`);
+
+/** At most this many stacks are named in a grouped note; the rest are counted. */
+const NAMED = 3;
+
+/**
+ * The odd stacks' notes, one line per distinct note, not per stack: "4 stacks (GelMA dextran 1, ALMA dextran 1,
+ * ALMA dextran 2 and 1 more): no channel name shows a dead dye …", so fifteen stacks make one line, not fifteen.
+ */
+export function groupedNotes(odd: readonly OddChannels[]): string[] {
+  const byNote = new Map<string, OddChannels[]>();
+  for (const o of odd) byNote.set(o.note, [...(byNote.get(o.note) ?? []), o]);
+  return [...byNote.entries()].map(([note, all]) => {
+    if (all.length === 1) return all[0]!.sentence;
+    const more = all.length > NAMED ? ` and ${all.length - NAMED} more` : "";
+    return `${all.length} stacks (${all.slice(0, NAMED).map(fullName).join(", ")}${more}): ${note}.`;
+  });
 }
 
 /** A channel name that says nothing of its stain: none, "Ch1", "C2", "Ch1-T1", "Channel 0" (the server's name for an unnamed one). */
@@ -37,15 +60,15 @@ type ChannelMeta = Pick<StackMeta, "live_dead_note"> & { channels?: readonly { n
  */
 export function oddChannels(draft: Draft, meta: ReadonlyMap<string, ChannelMeta>, explicit = false): OddChannels[] {
   if (explicit) return [];
-  const counted = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary"));
-  const named = counted.flatMap((st) => {
+  const counted = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => ({ st, condition: c.name })));
+  const named = counted.flatMap(({ st }) => {
     const names = meta.get(st.path)?.channels?.map((ch) => ch.name) ?? [];
     return informativeNames(names) ? [{ label: st.id, names }] : [];
   });
   const outliers = new Set(channelOutliers(named).map((o) => o.label));
-  return counted.flatMap((st) => {
+  return counted.flatMap(({ st, condition }) => {
     const note = meta.get(st.path)?.live_dead_note;
-    return note && outliers.has(st.id) ? [{ stackId: st.id, label: stackName(st), sentence: `${stackName(st)}: ${note}.` }] : [];
+    return note && outliers.has(st.id) ? [{ stackId: st.id, label: stackName(st), sentence: `${stackName(st)}: ${note}.`, condition, note }] : [];
   });
 }
 
@@ -73,8 +96,8 @@ function imaged(path: string, meta: Metas): Imaged | null {
   return m ? { name: basename(path), slices: m.shape[1], zStep: m.voxel_size_um[0], yx: [m.shape[2], m.shape[3]] } : null;
 }
 
-/** What the depth run will say of each condition's blanks (one ending above its stacks, or of another size), a sentence each. */
-function depthBlankNotes(draft: Draft, meta: Metas): string[] {
+/** What the depth run will say of the conditions' blanks (ending above their stacks, or of another size), a note per kind. */
+function depthBlankNotes(draft: Draft, meta: Metas): BlankNote[] {
   return blankNotes(
     draft.conditions.map((c) => ({
       name: c.name,
@@ -87,20 +110,29 @@ function depthBlankNotes(draft: Draft, meta: Metas): string[] {
   );
 }
 
+/** The metadata of `paths` read so far. */
+function useMetas(paths: readonly string[]): Metas {
+  const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
+  return new Map(paths.flatMap((p, i) => (metas[i]?.data ? [[p, metas[i].data] as const] : [])));
+}
+
 /**
  * What each stack's metadata says before the run, a sentence each (`notes`): a stack whose channel
  * names show no live or dead dye (a DAPI stack among Live/Dead stacks, unless `explicitChannels`;
- * those stacks are also `odd`, for Run to ask about), and, for a depth run, a blank that ends above its condition's
- * stacks or was imaged at another size. `oneStain`: the analysis offered when every stack has one channel.
+ * those stacks are also `odd`, for Run to ask about), grouped per note (`groupedNotes`), and one sentence when the
+ * names say nothing or every stack has one channel (`positionNote`; `oneStain`: the analysis offered then).
  */
-export function useChannelCheck(draft: Draft, kind: ManifestKind | null, blanksUsed = false, explicitChannels = false, oneStain: string | null = null): { notes: string[]; odd: OddChannels[] } {
+export function useChannelCheck(draft: Draft, kind: ManifestKind | null, explicitChannels = false, oneStain: string | null = null): { notes: string[]; odd: OddChannels[] } {
   const channels = !!kind && TWO_CHANNEL.includes(kind);
-  const blanks = blanksUsed && kind === "depth";
-  const wanted = kind && (channels || blanks) ? draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...(blanks ? c.blanks : [])]) : [];
-  const paths = [...new Set(wanted)];
-  const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
-  const meta: Metas = new Map(paths.flatMap((p, i) => (metas[i]?.data ? [[p, metas[i].data] as const] : [])));
+  const meta = useMetas(channels ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : []);
   const odd = channels ? oddChannels(draft, meta, explicitChannels) : [];
   const position = channels ? positionNote(draft, meta, odd, explicitChannels, oneStain) : null;
-  return { notes: [...odd.map((o) => o.sentence), ...(position ? [position] : []), ...(blanks ? depthBlankNotes(draft, meta) : [])], odd };
+  return { notes: [...groupedNotes(odd), ...(position ? [position] : [])], odd };
+}
+
+/** For a depth run with blanks: blanks that end above their condition's stacks or were imaged at another size, a note per kind. */
+export function useBlankCheck(draft: Draft, kind: ManifestKind | null, blanksUsed: boolean): BlankNote[] {
+  const blanks = blanksUsed && kind === "depth";
+  const meta = useMetas(blanks ? [...new Set(draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...c.blanks]))] : []);
+  return blanks ? depthBlankNotes(draft, meta) : [];
 }

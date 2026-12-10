@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Notice } from "@/components";
+import { Button, Notice, NoticeActions } from "@/components";
 import { listed } from "@/lib/format";
 import type { OddChannels } from "./useChannelCheck";
 import type { Unblanked } from "./useRunQuestions";
@@ -22,14 +22,14 @@ export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: 
   const first = useFirstAnswer();
   const one = odd.length === 1;
   const keepOut = (
-    <button key="out" ref={all ? undefined : first} type="button" className={s.link} onClick={onKeepOut}>
+    <Button key="out" size="sm" ref={all ? undefined : first} onClick={onKeepOut}>
       {one ? "Keep it out of the statistics" : "Keep them out of the statistics"}
-    </button>
+    </Button>
   );
   const count = (
-    <button key="count" ref={all ? first : undefined} type="button" className={s.link} onClick={onRun}>
+    <Button key="count" size="sm" ref={all ? first : undefined} onClick={onRun}>
       {one ? "Count it anyway" : "Count them anyway"}
-    </button>
+    </Button>
   );
   return (
     <Notice>
@@ -39,7 +39,7 @@ export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: 
           <li key={o.stackId}>{o.sentence}</li>
         ))}
       </ul>
-      <span className={s.answers}>{all ? [count, " ", keepOut] : [keepOut, " ", count]}</span>
+      <NoticeActions>{all ? [count, keepOut] : [keepOut, count]}</NoticeActions>
     </Notice>
   );
 }
@@ -57,14 +57,14 @@ export function NoBlankQuestion({ conditions, onShow, onRun }: { conditions: rea
       <span id="run-noBlank">
         {`${names} ${one ? "has" : "have"} no blank, while the other conditions have one: ${one ? "its" : "their"} background would not be subtracted, so comparing ${one ? "it" : "them"} with the others mixes two treatments.`}
       </span>{" "}
-      <span className={s.answers}>
-        <button ref={first} type="button" className={s.link} onClick={() => onShow(conditions[0]!.id)}>
+      <NoticeActions>
+        <Button size="sm" ref={first} onClick={() => onShow(conditions[0]!.id)}>
           {one ? `Choose a blank for ${conditions[0]!.name}` : `Show ${conditions[0]!.name}`}
-        </button>{" "}
-        <button type="button" className={s.link} onClick={onRun}>
+        </Button>
+        <Button size="sm" onClick={onRun}>
           Run anyway
-        </button>
-      </span>
+        </Button>
+      </NoticeActions>
     </Notice>
   );
 }

@@ -55,6 +55,7 @@ test.describe("a folder run whose files look like blanks", () => {
     const run = await finishOnRecord(page);
     const notice = run.getByRole("note").filter({ hasText: "measured as a sample" });
     await expect(notice).toContainText("1 file named like a blank, measured as a sample");
+    await notice.getByRole("button", { name: "Show" }).click();
     await expect(notice.getByRole("listitem")).toHaveText(["Treated/blank.tifmeasured as a sample"]);
     await expect(run.getByRole("tabpanel").getByText(/^Three-dimensional structure was quantified with fluorostats /)).toContainText(
       "One file named like a blank (blank.tif) was measured as a sample, not as a blank.",
@@ -68,6 +69,7 @@ test.describe("a folder run whose files look like blanks", () => {
     const run = await finishOnRecord(page);
     const notice = run.getByRole("note").filter({ hasText: "left out as a blank" });
     await expect(notice).toContainText("1 file left out as a blank");
+    await notice.getByRole("button", { name: "Show" }).click();
     await expect(notice.getByRole("list", { name: "Files left out as blanks" }).getByRole("listitem")).toHaveText(["Treated/blank.tifchosen as a blank"]);
     await expect(run.getByRole("tabpanel").getByText(/^Three-dimensional structure was quantified with fluorostats /)).toContainText(
       "on 4 z-stacks",

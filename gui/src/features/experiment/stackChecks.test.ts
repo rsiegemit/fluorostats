@@ -13,7 +13,11 @@ describe("what a depth run will say of its blanks", () => {
       blanks: [imaged("1 no fluo2.oib", 100, 512)],
     };
     expect(blankNotes([gelma])).toEqual([
-      "The blank 1 no fluo2.oib of GelMA is 512 × 512 pixels, unlike its 3 extra fields (1024 × 1024 pixels). Only its level in each slice is subtracted, so the run uses it and says so.",
+      {
+        text: "The blank 1 no fluo2.oib of GelMA is 512 × 512 pixels, unlike its 3 extra fields (1024 × 1024 pixels). Only its level in each slice is subtracted, so the run uses it and says so.",
+        items: [],
+        tone: "warn",
+      },
     ]);
   });
 
@@ -24,7 +28,33 @@ describe("what a depth run will say of its blanks", () => {
       blanks: [imaged("Lab Gel blank 30.tif", 30, 64), imaged("Lab Gel blank.tif", 100, 64)],
     };
     expect(blankNotes([c])).toEqual([
-      "The blank Lab Gel blank 30.tif of Lab Gel has 30 slices, fewer than its 2 primaries (100 slices) and its extra field (100 slices). Below its last slice, that slice's level will be subtracted; a blank imaged as deep as its stacks measures the background there.",
+      {
+        text: "The blank Lab Gel blank 30.tif of Lab Gel has 30 slices, fewer than its 2 primaries (100 slices) and its extra field (100 slices). Below its last slice, that slice's level will be subtracted; a blank imaged as deep as its stacks measures the background there.",
+        items: [],
+        tone: "warn",
+      },
+    ]);
+  });
+
+  it("groups blanks shared by a time course's conditions into one note, minor when one slice short, each blank on request", () => {
+    const blanks = [1, 2, 3, 4, 5, 6].map((i) => imaged(`no fluoro (${i}).oib`, 100, 64, 4.8));
+    const conditions: ConditionStacks[] = ["4h", "12 h", "24 h"].map((name) => ({ name, stacks: [1, 2].map((i) => ({ ...primary(`${name} (${i})`, 101, 64), zStep: 4.8 })), blanks }));
+    const notes = blankNotes(conditions);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.text).toBe(
+      "6 blanks end above 6 stacks of their condition, by up to 4.8 µm (1 slice). Below a blank's last slice, that slice's level will be subtracted; blanks imaged as deep as their stacks measure the background there.",
+    );
+    expect(notes[0]!.tone).toBe("info");
+    expect(notes[0]!.items).toHaveLength(18);
+    expect(notes[0]!.items[0]).toBe("The blank no fluoro (1).oib of 4h has 100 slices, fewer than its 2 primaries (101 slices).");
+    // several slices short is a warning still
+    const deep = conditions.map((c) => ({ ...c, stacks: c.stacks.map((s) => ({ ...s, slices: 110 })) }));
+    expect(blankNotes(deep)[0]!.text).toContain("by up to 48 µm (10 slices)");
+    expect(blankNotes(deep)[0]!.tone).toBe("warn");
+    // blanks of another size, grouped the same way
+    const sized = conditions.map((c) => ({ ...c, stacks: c.stacks.map((s) => ({ ...s, slices: 100, yx: [128, 128] as const })) }));
+    expect(blankNotes(sized)).toEqual([
+      expect.objectContaining({ text: "6 blanks were imaged at another size than 6 stacks of their condition. Only a blank's level in each slice is subtracted, so the run uses them and says so.", tone: "warn" }),
     ]);
   });
 

@@ -637,3 +637,25 @@ def test_retention_is_off_by_default_and_checked(tmp_path):
         with pytest.raises(ValueError, match="retention_depths_um"):
             depth_batch.load_manifest(_retention_manifest(tmp_path, bad))
     assert depth_batch.load_manifest(_retention_manifest(tmp_path, ""))["retention_depths_um"] == []
+
+
+@pytest.mark.parametrize(
+    "sig, mean, normalised",
+    [
+        ("Signal", "Mean signal intensity", "Normalised signal intensity"),
+        ("FITC-dextran", "Mean FITC-dextran intensity", "Normalised FITC-dextran intensity"),
+    ],
+)
+def test_figure_labels_say_the_default_signal_in_lower_case(
+    monkeypatch, tmp_path, sig, mean, normalised
+):
+    """The default name "Signal" mid-phrase is a common noun; a dye keeps its own case."""
+    seen = []
+    monkeypatch.setattr(
+        depth_batch.depth_figures, "plot_depth_curves", lambda *a, **k: seen.append(a[4:6])
+    )
+    monkeypatch.setattr(depth_batch.depth_figures, "plot_auc", lambda *a, **k: None)
+    cfg = {"windows": [(0.0, 10.0)], "n_surface": 3, "fit_offset": False}
+    depth_batch._write_figures([], {}, {}, cfg, sig, tmp_path)
+    assert seen[0][0].startswith(mean) and seen[0][1] == f"{sig} intensity vs depth"
+    assert seen[1][1] == f"{normalised} vs depth"

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
-import type { Analysis } from "@/api/types";
+import type { Analysis, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
@@ -16,6 +16,7 @@ import { PreviewHeader } from "./PreviewHeader";
 import { buildPreviewRequest } from "./requests";
 import { PreviewSurfaceHint } from "./SurfaceHint";
 import { ResultsSection } from "./ResultsSection";
+import { RegionNote } from "./RegionNote";
 import { RunCost } from "./RunCost";
 import { SettingsSection } from "./SettingsSection";
 import { uniqueWarnings } from "./labels";
@@ -23,6 +24,7 @@ import { previewErrorText } from "./errors";
 import { useAnalysisPreview } from "./useAnalysisPreview";
 import { useBlankChoice } from "./useBlankChoice";
 import { usePreviewChange } from "./usePreviewChange";
+import { usePreviewBudget, withRegion } from "./usePreviewBudget";
 import { usePreviewKey } from "./usePreviewKey";
 import "./devHooks";
 import s from "./AnalyzePanel.module.css";
@@ -59,6 +61,24 @@ export function AnalyzePanel() {
   return <Analyze stackPath={stackPath} analyses={analyses.data} />;
 }
 
+/** Whose numbers these are: the first pane's when comparing, and the run's settings when opened from a result. */
+function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: boolean; stackPath: string; fromRunName: string | null; blanks: number }) {
+  return (
+    <>
+      {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
+      {fromRunName !== null && (
+        <p className={s.comparing}>
+          Settings from run {fromRunName}
+          {blanks > 1 && `; background: the mean of its ${blanks} blanks, as the run subtracted it`}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The analysis's default settings for the open stack: a depth preview's AUC windows fit its depth (`withDepthWindows`). */
+const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined) => withDepthWindows(defaultValues(analysis.params), meta ? stackDepthUm(meta) : null);
+
 function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
   const navigate = useNavigate();
   const setPendingRun = useApp((st) => st.setPendingRun);
@@ -66,17 +86,20 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const meta = useMeta(stackPath);
   const health = useHealth();
 
-  const { analysis: chosen, setAnalysis, values: allValues, setValues, blanks, setBlank } = useAnalyze();
+  const { analysis: chosen, setAnalysis, values: allValues, setValues, blanks, setBlank, fromRun } = useAnalyze();
   const analysis = analyses.find((a) => a.id === chosen) ?? defaultAnalysis(analyses, meta.data?.shape[1] ?? null)!;
   const id = analysis.id;
-  // the AUC windows of a depth preview fit the open stack (`withDepthWindows`) until the user sets them
-  const defaults = useMemo(() => withDepthWindows(defaultValues(analysis.params), meta.data ? stackDepthUm(meta.data) : null), [analysis.params, meta.data]);
-  const values = useMemo(() => allValues[id] ?? defaults, [allValues, id, defaults]);
+  const values = useMemo(() => allValues[id] ?? stackDefaults(analysis, meta.data), [allValues, id, analysis, meta.data]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
   const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
-  const request = blankSettled ? buildPreviewRequest(analysis, values, stackPath, blank) : null;
-  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis);
+  // a stack too large for this computer is previewed on a central region (`RegionNote` says so)
+  const budget = usePreviewBudget(analysis, values, stackPath);
+  // opened from a run whose condition had several blanks: their mean, as the run subtracted it (until the blank is changed here)
+  const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
+  const runBlanks = ofRun?.blanks ?? [];
+  const request = withRegion(blankSettled && budget.settled ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
+  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
 
@@ -86,7 +109,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings);
   const error = preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null;
-  const paused = !request ? "Waiting for the folder listing" : null;
+  const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : null;
 
   const runOnExperiment = () => {
     setPendingRun({ analysis: id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath });
@@ -97,18 +120,18 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
     <div className={s.panel}>
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} />
-        {/* side by side, the numbers here are still the open stack's alone: say which */}
-        {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
+        <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
+        <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} onReset={() => setValues(id, defaults)} />
+      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} onReset={() => setValues(id, stackDefaults(analysis, meta.data))} />
       {id === "depth" && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
       <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
       <Section title="Methods">
         <MethodsNote text={methods} />
       </Section>
       <div className={s.foot}>
-        <RunCost kind={id} />
+        <RunCost kind={id} estimate={budget.estimate} />
         <Tooltip content="These settings, on every stack of the experiment: choose its conditions next, then run" placement="top">
           <Button variant="primary" onClick={runOnExperiment} className={s.run} data-command="run">
             Set up the experiment

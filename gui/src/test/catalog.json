@@ -23,7 +23,8 @@
    "opening",
    "measure_skeleton",
    "prune",
-   "min_branch_length"
+   "min_branch_length",
+   "downsample_xy"
   ],
   "params": [
    {
@@ -63,6 +64,11 @@
    },
    {
     "name": "opening",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "downsample_xy",
     "group": null,
     "invert": false
    },

@@ -121,7 +121,7 @@ test.describe("a finished domains run", () => {
     await section.hover();
     await section.getByRole("button", { name: "Save Inside structures and surrounding material, by depth as SVG" }).click();
     const download = await saved;
-    expect(download.suggestedFilename()).toBe("inside-structures-and-surrounding-material-by-depth.svg");
+    expect(download.suggestedFilename()).toBe("Inside structures and surrounding material, by depth.svg");
     const svg = readFileSync((await download.path())!, "utf8");
     expect(svg.match(/<\?xml/g)).toHaveLength(1);
     for (const name of ["Control", "Treated"]) expect(svg).toMatch(new RegExp(`>${name}(, \\d+ samples?)?</text><svg x="`));
@@ -237,7 +237,7 @@ test.describe("a finished domains run", () => {
     const downloads: string[] = [];
     page.on("download", (d) => downloads.push(d.suggestedFilename()));
     await sheet.getByRole("button", { name: "Export figure" }).click();
-    await expect.poll(() => downloads.sort()).toEqual(["share-of-material-volume-caption.txt", "share-of-material-volume.svg"]);
+    await expect.poll(() => downloads.sort()).toEqual(["Share of material volume caption.txt", "Share of material volume.svg"]);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
   });

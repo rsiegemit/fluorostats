@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { Trash2 } from "lucide-react";
 import { ICON } from "@/components/icon";
-import { IconButton, Notice } from "@/components";
+import { Button, IconButton, Notice, NoticeActions } from "@/components";
 import { BlankLine } from "./BlankLine";
 import { ColorDot } from "./ColorDot";
 import { type Action, type Condition, conditionSummary } from "./model";
@@ -74,10 +74,12 @@ function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlan
     <>
       {usesBlanks && !c.blanks.length && (
         <Notice>
-          No blank, so no background is subtracted.{" "}
-          <button type="button" className={s.link} onClick={onChooseBlank}>
-            Choose a blank
-          </button>
+          No blank, so no background is subtracted.
+          <NoticeActions>
+            <Button size="sm" onClick={onChooseBlank}>
+              Choose a blank
+            </Button>
+          </NoticeActions>
         </Notice>
       )}
       {problems.map((p) => (
@@ -97,15 +99,14 @@ function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlan
 function UnreadableActions({ condition: c, stackIds, onLeaveOut }: { condition: Condition; stackIds: string[]; onLeaveOut: (ids: string[]) => void }) {
   const paths = c.stacks.filter((st) => stackIds.includes(st.id)).map((st) => st.path);
   return (
-    <>
-      {" "}
-      <button type="button" className={s.link} onClick={() => onLeaveOut(stackIds)}>
+    <NoticeActions>
+      <Button size="sm" onClick={() => onLeaveOut(stackIds)}>
         {stackIds.length === 1 ? "Leave it out" : "Leave them out"}
-      </button>{" "}
-      <button type="button" className={s.link} onClick={() => recheck(paths)}>
+      </Button>
+      <Button size="sm" onClick={() => recheck(paths)}>
         Check again
-      </button>
-    </>
+      </Button>
+    </NoticeActions>
   );
 }
 

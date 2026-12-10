@@ -2,7 +2,7 @@ import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useModKey } from "../useModKey";
-import { accelerator, appMenu, pressShortcut, RECENT_SHOWN, runCommand } from "./appMenu";
+import { accelerator, appMenu, menuShortcuts, pressShortcut, RECENT_SHOWN, runCommand } from "./appMenu";
 import type { MenuCommand } from "./types";
 
 describe("accelerator", () => {
@@ -117,6 +117,31 @@ describe("appMenu", () => {
     const stacks = Array.from({ length: RECENT_SHOWN + 3 }, (_, i) => `/d/c/s${i}.tif`);
     const many = appMenu({ ...actions, recent: { ...actions.recent, stacks } });
     expect(many.recent[2]!.items).toHaveLength(RECENT_SHOWN);
+  });
+});
+
+describe("menuShortcuts", () => {
+  it("lists every menu command with keys, by its menu and its words, from the entries the menu bar is built from", () => {
+    const mac = menuShortcuts(true);
+    expect(mac).toContainEqual({ label: "FluoroStats › Settings…", keys: ["mod", ","] });
+    expect(mac).toContainEqual({ label: "File › Open Stack…", keys: ["mod", "Shift", "O"] });
+    expect(mac).toContainEqual({ label: "File › Run Experiment", keys: ["mod", "R"] });
+    expect(mac).toContainEqual({ label: "File › Close Window", keys: ["mod", "W"] });
+    expect(mac).toContainEqual({ label: "View › Experiment", keys: ["mod", "2"] });
+    expect(mac).toContainEqual({ label: "View › Show Library", keys: ["mod", "L"] });
+    // the window's zoom, apart from the viewer's own zoom of the image
+    expect(mac).toContainEqual({ label: "View › Zoom In", keys: ["mod", "="] });
+    expect(mac).toContainEqual({ label: "View › Zoom Out", keys: ["mod", "-"] });
+    expect(mac).toContainEqual({ label: "View › Actual Size", keys: ["mod", "0"] });
+    // nothing without keys (Open Table…, FluoroStats Help)
+    expect(mac.some((m) => m.label.endsWith("Open Table…") || m.label.endsWith("FluoroStats Help"))).toBe(false);
+    expect(mac).toHaveLength(15);
+  });
+
+  it("puts Settings… in File off a Mac, where the system's own Close Window is used", () => {
+    const other = menuShortcuts(false);
+    expect(other).toContainEqual({ label: "File › Settings…", keys: ["mod", ","] });
+    expect(other.some((m) => m.label.startsWith("FluoroStats ›") || m.label === "File › Close Window")).toBe(false);
   });
 });
 

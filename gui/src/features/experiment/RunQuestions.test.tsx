@@ -4,11 +4,11 @@ import { vi } from "vitest";
 import { RunPanel } from "./RunPanel";
 import type { Experiment } from "./useExperiment";
 import { unblanked } from "./useRunQuestions";
-import { informativeNames, oddChannels, positionNote } from "./useChannelCheck";
+import { groupedNotes, informativeNames, oddChannels, positionNote } from "./useChannelCheck";
 
 const stack = (id: string) => ({ id, path: `/d/${id}.tif`, label: null, role: "primary", suggestion: null });
 const cond = (id: string, blanks: string[], ids: string[]) => ({ id, name: id, color: 0, blanks, stacks: ids.map(stack) });
-const ODD = { stackId: "d5", label: "Day 5 (1)", sentence: "Day 5 (1): no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain." };
+const ODD = { stackId: "d5", label: "Day 5 (1)", sentence: "Day 5 (1): no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain.", condition: "Day 5", note: "no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain" };
 
 // only what the panel reads
 const experiment = (over: Partial<Record<string, unknown>>) =>
@@ -116,7 +116,7 @@ describe("stacks whose channel names show no live or dead dye", () => {
       ["/d/e.tif", { live_dead_note: "", channels: ch("Alexa Fluor 488", "PI") }],
       ["/d/x.tif", { live_dead_note: note, channels: ch("DAPI", "Alexa Fluor 647") }],
     ]);
-    expect(oddChannels(draft as never, meta)).toEqual([{ stackId: "d5", label: "d5", sentence: `d5: ${note}.` }]);
+    expect(oddChannels(draft as never, meta)).toEqual([{ stackId: "d5", label: "d5", sentence: `d5: ${note}.`, condition: "Day 5", note }]);
     expect(oddChannels(draft as never, meta, true)).toEqual([]);
     expect(positionNote(draft as never, meta, oddChannels(draft as never, meta))).toBeNull();
   });
@@ -138,5 +138,13 @@ describe("stacks whose channel names show no live or dead dye", () => {
     expect(informativeNames(["", "CH 2-T1"])).toBe(false);
     expect(informativeNames(["488 nm", "Ch2"])).toBe(true);
     expect(informativeNames(["Green", "Red"])).toBe(true);
+  });
+
+  it("say one line per distinct note, the stacks named by condition, three at most and the rest counted", () => {
+    const note = "no channel name shows a dead dye (channels: Alexa Fluor 488); taken by position, so it may be the wrong stain";
+    const odd = (condition: string, label: string, n = note) => ({ stackId: `${condition}/${label}`, label, sentence: `${label}: ${n}.`, condition, note: n });
+    const many = [odd("GelMA", "dextran 1"), odd("ALMA 1%", "dextran 1"), odd("ALMA 1%", "dextran 2"), odd("ALMA 2%", "dextran 1"), odd("Day 5", "Day 5 (1)", "other")];
+    expect(groupedNotes(many)).toEqual([`4 stacks (GelMA dextran 1, ALMA 1% dextran 1, ALMA 1% dextran 2 and 1 more): ${note}.`, "Day 5 (1): other."]);
+    expect(groupedNotes(many.slice(0, 2))).toEqual([`2 stacks (GelMA dextran 1, ALMA 1% dextran 1): ${note}.`]);
   });
 });

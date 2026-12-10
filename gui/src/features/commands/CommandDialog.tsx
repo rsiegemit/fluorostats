@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useAnalyses, useCommandCatalog, useJobs, usePalette, useTable } from "@/api/hooks";
-import type { ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
+import type { AnalysisId, ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { censoredNote, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { censoredNote, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
@@ -20,6 +20,8 @@ export interface ParentRun {
   order?: readonly string[];
   /** The colour the user chose for the control, when not the default grey (`controlColor`). */
   recolour?: string | null;
+  /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of gel volume"). */
+  tool?: AnalysisId | null;
 }
 
 /** A run of this app (e.g. a run being scored) by its own name, not its folder's; undefined for any other input. */
@@ -82,12 +84,12 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
   // the control first in a trend; a figure in the run's colours; extra fields and rejected values left out of the tests, as the run's own tests do
   const filters = table ? rowFilterStart(cmd, table, given) : {};
   const startGroups = groupsOf({ ...given, ...filters });
-  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters, ...figureLook(cmd, given ?? {}) };
+  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters, ...figureLook(cmd, given ?? {}, parent?.tool) };
   const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>
     setValues((x) => {
-      const next = table ? followMeasures(cmd, table, x, { ...x, [name]: v }) : { ...x, [name]: v };
+      const next = table ? followMeasures(cmd, table, x, { ...x, [name]: v }, parent?.tool) : { ...x, [name]: v };
       return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) } : next;
     });
   return { values, change, reset: (vt: Variant | null) => setValues(start(vt)) };
@@ -112,6 +114,9 @@ function useJoinColumns(cmd: Command, table: Table | null, values: SettingValues
 
 /** A setting that is a second input (a file, table or folder), chosen in the library's browser. */
 const isPath = (p: Param) => p.kind === "file" || p.kind === "table" || p.kind === "folder";
+
+/** The dialog's title and subtitle: what the command does, on what. */
+const headingOf = ({ title, summary }: { title: string; summary: string }, on: string) => ({ title, subtitle: `${summary} On ${on}.` });
 
 /** The form's values as sent, without the groups its filters leave with no value, and what the dialog says about them. */
 function leftOutGroups(cmd: Command, table: Table | null, values: SettingValues, groups: number) {
@@ -154,7 +159,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
     });
   const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} />;
   return (
-    <Dialog wide title={cmd.title} subtitle={`${cmd.summary} On ${inputName ?? tableName(input)}.`} onClose={onClose} footer={footer}>
+    <Dialog wide {...headingOf(commandHeading(cmd, values), inputName ?? tableName(input))} onClose={onClose} footer={footer}>
       {variant && <VariantPicker variants={drawableVariants(cmd, columns, variant.id)} value={variant.id} onChange={chooseVariant} />}
       {shownParams(params, values)
         .filter((p) => isPath(p) && !p.fixed)

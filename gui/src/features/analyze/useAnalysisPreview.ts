@@ -9,9 +9,9 @@ import { isProfile, usePreview, type PreviewResult } from "./usePreview";
 /**
  * The live preview of `request`, with the viewer's overlay following it: what a
  * preview found becomes the overlay, and a different analysis clears the one the
- * previous analysis left.
+ * previous analysis left. `guess`: how long it should take (s), before any was timed.
  */
-export function useAnalysisPreview(request: PreviewRequest | null, scope: string, analysis: Analysis) {
+export function useAnalysisPreview(request: PreviewRequest | null, scope: string, analysis: Analysis, guess: number | null = null) {
   const setOverlay = useApp((st) => st.setOverlay);
   const setSignal = useApp((st) => st.setSignal);
   const params = analysis.params;
@@ -27,7 +27,7 @@ export function useAnalysisPreview(request: PreviewRequest | null, scope: string
     },
     [setOverlay, setSignal, params],
   );
-  const preview = usePreview(request, scope, onResult);
+  const preview = usePreview(request, scope, onResult, guess);
 
   // A different analysis: the old overlay no longer describes anything (opening a stack clears it already).
   const id = analysis.id;

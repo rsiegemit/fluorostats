@@ -5,7 +5,7 @@
 
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { keys, useFormats, useRoots } from "@/api/hooks";
 import type { FileFormat, Listing, Roots } from "@/api/types";
@@ -16,10 +16,13 @@ import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/feat
 import { safeLocalStorage } from "../storage";
 import { basename, dirname } from "../format";
 import { host } from "./index";
+import type { Platform } from "./types";
 
 export type OpenTarget =
   | { kind: "stack" | "folder" | "run"; path: string }
-  | { kind: "outside" | "unreadable"; path: string };
+  /** outside the readable folders; refused by the system (macOS privacy settings); its folder could not be
+      listed; or listed, but neither a stack, a folder nor a run */
+  | { kind: "outside" | "denied" | "unreadable" | "unsupported"; path: string };
 
 /**
  * The folders that may be read once `paths`, chosen by the user in the system's dialog or dropped on
@@ -52,14 +55,62 @@ export function useGrantChosen() {
 /** What `path` is, as the engine lists it in its folder. */
 export async function targetOf(path: string, roots: string[], list: (folder: string) => Promise<Listing>): Promise<OpenTarget> {
   if (!rootOf(path, roots)) return { kind: "outside", path };
+  let listing: Listing;
   try {
-    const entry = (await list(dirname(path))).entries.find((e) => e.path === path);
-    if (entry?.kind === "volume" || entry?.kind === "image") return { kind: "stack", path };
-    if (entry?.kind === "folder" || entry?.kind === "run") return { kind: entry.kind, path };
-  } catch {
-    /* the folder cannot be listed: said below */
+    listing = await list(dirname(path));
+  } catch (e) {
+    return { kind: e instanceof ApiError && e.reason === "permission" ? "denied" : "unreadable", path };
   }
-  return { kind: "unreadable", path };
+  const entry = listing.entries.find((e) => e.path === path);
+  if (entry?.kind === "volume" || entry?.kind === "image") return { kind: "stack", path };
+  if (entry?.kind === "folder" || entry?.kind === "run") return { kind: entry.kind, path };
+  return { kind: entry ? "unsupported" : "unreadable", path };
+}
+
+/** macOS's privacy panes, as System Settings opens them from a link: Files and Folders, and Full Disk Access. */
+const PRIVACY_PANE = "x-apple.systempreferences:com.apple.preference.security?";
+export const FILES_AND_FOLDERS = `${PRIVACY_PANE}Privacy_FilesAndFolders`;
+const FULL_DISK_ACCESS = `${PRIVACY_PANE}Privacy_AllFiles`;
+/** The folders macOS asks about one by one (System Settings › Privacy & Security › Files and Folders). */
+const ASKED_FOLDER = /^\/Users\/[^/]+\/(Desktop|Documents|Downloads)(?:\/|$)/;
+
+/** What to allow when the system refused to let FluoroStats read `path`: a title, what to do, and the
+    System Settings pane to open (the Mac app), else null. */
+export function deniedHelp(path: string, platform: Platform, desktop: boolean): { title: string; message: string; settings: string | null } {
+  const name = basename(path);
+  const title = `Allow FluoroStats to read ${name}`;
+  if (platform !== "mac") {
+    return { title, message: `The system did not let FluoroStats read ‘${name}’. Check that your account may open it, then open it again.`, settings: null };
+  }
+  if (!desktop) {
+    return {
+      title,
+      message: `macOS did not let FluoroStats read ‘${name}’. In System Settings › Privacy & Security › Files and Folders, allow the app you started FluoroStats from (Terminal, say), then open it again.`,
+      settings: null,
+    };
+  }
+  const folder = ASKED_FOLDER.exec(path)?.[1];
+  if (folder || path.startsWith("/Volumes/")) {
+    const item = folder ? `${folder} Folder` : "Removable Volumes (Network Volumes for a shared drive)";
+    return {
+      title: folder ? `Allow FluoroStats to read ${folder}` : title,
+      message: `macOS hasn't let FluoroStats read ${folder ? `your ${folder} folder` : `‘${name}’`}. In System Settings › Privacy & Security › Files and Folders, turn on ${item} under FluoroStats, then open ‘${name}’ again.`,
+      settings: FILES_AND_FOLDERS,
+    };
+  }
+  return {
+    title,
+    message: `macOS hasn't let FluoroStats read ‘${name}’. In System Settings › Privacy & Security › Full Disk Access, turn on FluoroStats, then open ‘${name}’ again.`,
+    settings: FULL_DISK_ACCESS,
+  };
+}
+
+/** Say what to allow for a path the system refused, offering to open the System Settings pane where that is done. */
+export async function explainDenied(path: string): Promise<void> {
+  const help = deniedHelp(path, host.platform, host.desktop);
+  const open = help.settings ? await host.confirm({ title: help.title, message: help.message, ok: "Open System Settings", cancel: "Not Now" }) : null;
+  if (open === null) await host.notify(help.message);
+  else if (open && help.settings) await host.openExternal(help.settings);
 }
 
 /** The one target to open among several dropped: a stack first, then a run, then a folder; else the first refusal. */
@@ -77,7 +128,9 @@ export function refusal(target: OpenTarget, roots: string[]): string | null {
     const where = roots.map(basename).join(", ");
     return `‘${basename(target.path)}’ is outside ${where}; FluoroStats can open files and folders only inside ${roots.length === 1 ? "it" : "those"}.`;
   }
-  if (target.kind === "unreadable") return `${basename(target.path)} is not a stack or a folder FluoroStats can open.`;
+  if (target.kind === "unsupported") return `${basename(target.path)} is not a stack or a folder FluoroStats can open.`;
+  if (target.kind === "unreadable") return `‘${basename(target.path)}’ could not be read. Check that it is still there, then open it again.`;
+  if (target.kind === "denied") return deniedHelp(target.path, host.platform, host.desktop).message;
   return null;
 }
 
@@ -115,6 +168,7 @@ export function useOpenPaths() {
       const rootList = await grant(paths, roots ?? (await api.roots()).roots);
       const target = chooseTarget(await Promise.all(paths.map((p) => targetOf(p, rootList, api.files))));
       if (!target) return;
+      if (target.kind === "denied") return explainDenied(target.path);
       const refused = refusal(target, rootList);
       if (refused) return void host.notify(refused);
       if (target.kind === "stack") {

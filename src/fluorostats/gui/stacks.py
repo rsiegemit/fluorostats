@@ -234,7 +234,10 @@ def unreadable_reason(e: HTTPException) -> str:
 
 def _channel(stack: Stack, c: int) -> int:
     if not 0 <= c < stack.data.shape[0]:
-        raise HTTPException(400, f"channel {c} is outside 0..{stack.data.shape[0] - 1}")
+        # counted from 1, as the interface counts channels
+        raise HTTPException(
+            400, f"there is no channel {c + 1}: this stack has {stack.data.shape[0]}"
+        )
     return c
 
 
@@ -260,7 +263,9 @@ def get_meta(request: Request, path: str) -> StackMeta:
             for c in range(st.data.shape[0])
         ],
         warnings=st.warnings,
-        live_dead_note=channel_note(names),
+        # a one-channel stack has no live and dead pair to take by position: the run says
+        # it has one channel, so no note on the wrong stain
+        live_dead_note=channel_note(names) if st.data.shape[0] >= 2 else "",
     )
 
 
