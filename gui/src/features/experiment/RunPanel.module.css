@@ -157,6 +157,16 @@
   text-align: start;
 }
 
+/* a grouped blank note's blanks, one line each, opened on request */
+.noteMore {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.noteMore summary {
+  color: var(--ink-2);
+}
+
 .blockedQuiet {
   color: var(--ink-2);
   font-size: var(--text-sm);

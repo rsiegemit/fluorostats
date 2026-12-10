@@ -5,7 +5,7 @@ import type { StackMeta } from "@/api/types";
 import { basename } from "@/lib/format";
 import type { ManifestKind } from "./manifest";
 import { type Draft, stackName } from "./model";
-import { blankNotes, type Imaged } from "./stackChecks";
+import { blankNotes, type BlankNote, type Imaged } from "./stackChecks";
 
 /** The analyses that read a live and a dead channel from every stack. */
 const TWO_CHANNEL: readonly ManifestKind[] = ["viability"];
@@ -63,8 +63,8 @@ function imaged(path: string, meta: Metas): Imaged | null {
   return m ? { name: basename(path), slices: m.shape[1], zStep: m.voxel_size_um[0], yx: [m.shape[2], m.shape[3]] } : null;
 }
 
-/** What the depth run will say of each condition's blanks (one ending above its stacks, or of another size), a sentence each. */
-function depthBlankNotes(draft: Draft, meta: Metas): string[] {
+/** What the depth run will say of the conditions' blanks (ending above their stacks, or of another size), a note per kind. */
+function depthBlankNotes(draft: Draft, meta: Metas): BlankNote[] {
   return blankNotes(
     draft.conditions.map((c) => ({
       name: c.name,
@@ -77,19 +77,27 @@ function depthBlankNotes(draft: Draft, meta: Metas): string[] {
   );
 }
 
+/** The metadata of `paths` read so far. */
+function useMetas(paths: readonly string[]): Metas {
+  const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
+  return new Map(paths.flatMap((p, i) => (metas[i]?.data ? [[p, metas[i].data] as const] : [])));
+}
+
 /**
  * What each stack's metadata says before the run, a sentence each (`notes`): a stack whose channel
  * names show no live or dead dye (a DAPI stack among Live/Dead stacks, unless `explicitChannels`;
- * those stacks are also `odd`, for Run to ask about), and, for a depth run, a blank that ends above its condition's
- * stacks or was imaged at another size.
+ * those stacks are also `odd`, for Run to ask about).
  */
-export function useChannelCheck(draft: Draft, kind: ManifestKind | null, blanksUsed = false, explicitChannels = false): { notes: string[]; odd: OddChannels[] } {
+export function useChannelCheck(draft: Draft, kind: ManifestKind | null, explicitChannels = false): { notes: string[]; odd: OddChannels[] } {
   const channels = !!kind && TWO_CHANNEL.includes(kind);
-  const blanks = blanksUsed && kind === "depth";
-  const wanted = kind && (channels || blanks) ? draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...(blanks ? c.blanks : [])]) : [];
-  const paths = [...new Set(wanted)];
-  const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
-  const meta: Metas = new Map(paths.flatMap((p, i) => (metas[i]?.data ? [[p, metas[i].data] as const] : [])));
+  const meta = useMetas(channels ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : []);
   const odd = channels ? oddChannels(draft, meta, explicitChannels) : [];
-  return { notes: [...groupedNotes(odd), ...(blanks ? depthBlankNotes(draft, meta) : [])], odd };
+  return { notes: groupedNotes(odd), odd };
+}
+
+/** For a depth run with blanks: blanks that end above their condition's stacks or were imaged at another size, a note per kind. */
+export function useBlankCheck(draft: Draft, kind: ManifestKind | null, blanksUsed: boolean): BlankNote[] {
+  const blanks = blanksUsed && kind === "depth";
+  const meta = useMetas(blanks ? [...new Set(draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...c.blanks]))] : []);
+  return blanks ? depthBlankNotes(draft, meta) : [];
 }

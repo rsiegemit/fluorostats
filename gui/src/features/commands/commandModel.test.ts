@@ -236,6 +236,9 @@ describe("join columns", () => {
     const depth: Table = { columns: ["group", "role", "volume_fraction", "lambda_um", "lambda_fit_ok"], rows: [["A", "primary", 0.1, 80, 1], ["A", "aux", 0.2, null, 0]], truncated: false };
     expect(rowFilterStart(fig, depth, { metric: ["lambda_um"] })).toEqual({ where: ["role=primary", "lambda_fit_ok=1"] });
     expect(figureLook(fig, { metric: ["volume_fraction"] })).toEqual({ center: "mean", percent: true, xlabel: "Condition", ylabel: "Volume fraction (%)" });
+    // the run's analysis names its measure as its board does
+    expect(figureLook(fig, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of gel volume (%)" });
+    expect(followMeasures(fig, depth, { metric: [] }, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of gel volume (%)" });
     expect(figureLook(fig, { metric: ["total_length_um"] })).toMatchObject({ percent: false, ylabel: "Network length (µm)" });
     expect(figureLook(fig, { metric: ["volume_fraction", "total_length_um"] })).toMatchObject({ percent: false, ylabel: "" });
     expect(figureLook(fig, { metric: [] })).toEqual({});

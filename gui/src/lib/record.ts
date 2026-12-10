@@ -4,7 +4,7 @@
 import type { Analysis, Param } from "@/api/types";
 import { isBlankName } from "@/features/library/libraryModel";
 import { kindLabel } from "./kindLabel";
-import { windowLabelOf, windowTitle } from "./windows";
+import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Obj = { [k: string]: Json };
@@ -176,7 +176,7 @@ export function settingValue(key: string, v: Json): string {
     const phrase = SWITCH_PHRASES[leaf];
     return phrase ? phrase[v ? 0 : 1] : v ? "Yes" : "No";
   }
-  if (typeof v === "number") return leaf === "downsample_xy" ? `${v}×` : withUnit(String(v));
+  if (typeof v === "number") return leaf === "downsample_xy" ? `${v}×` : withUnit(Number.isInteger(v) ? String(v) : pyG(v));
   if (typeof v === "string") return v;
   // an empty list (no retention depths asked for) is none, not a unit alone
   if (Array.isArray(v) && v.length === 0) return "None";
