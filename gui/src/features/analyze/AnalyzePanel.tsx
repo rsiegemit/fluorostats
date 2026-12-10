@@ -11,7 +11,7 @@ import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
 import { analyzeRecord } from "./methods";
 import { PreviewHeader } from "./PreviewHeader";
-import { buildPreviewRequest } from "./requests";
+import { buildPreviewRequest, sliceMismatch } from "./requests";
 import { PreviewSurfaceHint } from "./SurfaceHint";
 import { ResultsSection } from "./ResultsSection";
 import { RegionNote } from "./RegionNote";
@@ -75,7 +75,9 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
   // a stack too large for this computer is previewed on a central region (`RegionNote` says so)
   const budget = usePreviewBudget(analysis, values, stackPath);
-  const request = withRegion(blankSettled && budget.settled ? buildPreviewRequest(analysis, values, stackPath, blank) : null, budget.region);
+  // a 2D image for an analysis of depth (or a z-stack for 2D coverage) is said here, never sent to be refused
+  const mismatch = sliceMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1]);
+  const request = withRegion(blankSettled && budget.settled && mismatch === null ? buildPreviewRequest(analysis, values, stackPath, blank) : null, budget.region);
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
@@ -85,7 +87,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const record = analyzeRecord(analysis, values, { channelNames, blank, version: health.data?.version ?? null, result: preview.result });
   const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings);
-  const error = preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null;
+  const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
   const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : null;
 
   const runOnExperiment = () => {

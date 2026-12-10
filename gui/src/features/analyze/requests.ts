@@ -17,5 +17,22 @@ export function buildPreviewRequest(analysis: Analysis, values: SettingValues, p
   return { kind: analysis.id, body: { path, ...(analysis.uses_blank && { blank }), ...previewBody(analysis, values) } };
 }
 
+/** The analyses that measure through depth: one 2D image has none. */
+const NEEDS_Z: readonly string[] = ["quant3d", "depth", "domains"];
+
+/**
+ * Why `analysis` cannot preview a stack of `slices` z slices, said before asking the server (which would refuse it):
+ * a single 2D image for an analysis of depth, a z-stack for 2D coverage. Null when it can; undefined while the
+ * stack's slices are not known yet (nothing is asked for until they are). `slices` null: its metadata could not be read.
+ */
+export function sliceMismatch(analysis: Pick<Analysis, "id" | "title">, name: string, slices: number | null | undefined): { message: string; fix: string } | null | undefined {
+  if (analysis.id !== "quant2d" && !NEEDS_Z.includes(analysis.id)) return null;
+  if (slices === undefined) return undefined;
+  if (slices === null) return null;
+  if (analysis.id === "quant2d" && slices > 1) return { message: `${name} is a z-stack of ${slices} slices, and 2D coverage measures 2D images.`, fix: "Choose 3D network and coverage for z-stacks." };
+  if (analysis.id !== "quant2d" && slices === 1) return { message: `${name} is a single 2D image, and ${analysis.title} measures z-stacks.`, fix: "Choose 2D coverage for 2D images." };
+  return null;
+}
+
 /** A stable key for a request: equal keys mean the same computation. */
 export const requestKey = (r: PreviewRequest | null) => (r ? `${r.kind}:${JSON.stringify(r.body)}` : "");
