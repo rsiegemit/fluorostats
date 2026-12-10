@@ -21,7 +21,8 @@ import tifffile
 
 from . import cli_field, cli_objects, cli_paths, parallel
 from . import io as iq_io
-from . import metrics_2d, metrics_3d, objects, preprocess, qc, report, segment, skeleton, spatial
+from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
+from . import skeleton, spatial
 
 
 def _workers(ctx, param, value: str) -> int | str:
@@ -126,15 +127,17 @@ def measure_volume(
     tile_reducer="mean",
     densities=False,
     labels_dir=None,
+    downsample_xy=1,
     **seg,
 ) -> dict:
     """quant3d's per-file metrics (volume fraction, connectivity, skeleton, coverage;
     with ``count_objects``, `counted_objects`'s too; ``analyses``: the opt-in
     `cli_objects` and `cli_field` options; ``tile_grid``, ``tile_reducer`` and
-    ``densities`` as in `measure_loaded_volume`). With ``labels_dir``, its objects
-    are saved there too (`save_labels`)."""
+    ``densities`` as in `measure_loaded_volume`), measured on the volume pooled by
+    ``downsample_xy`` (`pooled_volume`; 1 = as loaded). With ``labels_dir``, its
+    objects are saved there too (`save_labels`), on the measured grid."""
     analyses = analyses or {}
-    arr, meta = iq_io.load_volume(fpath)
+    arr, meta = pooled_volume(*iq_io.load_volume(fpath), downsample_xy)
     metrics, vol, mask = measure_loaded_volume(
         arr,
         meta,
@@ -157,6 +160,21 @@ def measure_volume(
         save_labels(found[0], mask.shape, whole, labels_path(fpath, input_root, labels_dir))
     counted = counted_objects(arr, mask, meta, seg, analyses, found) if count_objects else {}
     return {**metrics, **counted, **cli_field.field_metrics(vol, mask, meta, analyses)}
+
+
+def pooled_volume(arr: np.ndarray, meta: dict, factor: int) -> tuple[np.ndarray, dict]:
+    """A (C, Z, Y, X) volume with every channel mean-pooled ``factor`` x ``factor`` in Y
+    and X (`domains.downsample_xy`: float32, a remainder cropped), and its metadata with
+    the voxel size scaled to match and ``downsample_xy`` recorded; unchanged for 1."""
+    if factor == 1:
+        return arr, meta
+    pooled = np.stack([domains.downsample_xy(channel, factor) for channel in arr])
+    vz, vy, vx = (float(v) for v in meta["voxel_size_um"])
+    return pooled, {
+        **meta,
+        "voxel_size_um": (vz, vy * factor, vx * factor),
+        "downsample_xy": factor,
+    }
 
 
 def measure_loaded_volume(
