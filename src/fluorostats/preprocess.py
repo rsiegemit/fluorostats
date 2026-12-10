@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import math
 import re
+import shutil
+import tempfile
 import warnings
 
 import numpy as np
@@ -14,6 +17,11 @@ from skimage.morphology import disk, white_tophat
 # the median row/column variance is a blank border. Hand-set; no benchmark table
 # chose it.
 AUTO_CROP_VAR_FRACTION = 0.05
+
+# A denoised stack larger than this many bytes is kept in an unnamed temporary file
+# that the system pages in and out (`scratch_array`), not in memory: a real-size
+# Keyence BZ-X tube channel (2748 x 3664 x 106) is 8.5 GB of float64.
+DISK_BACKED_BYTES = 2**30
 
 # Real dye/fluorophore names that indicate the green / F-actin channel. Deliberately
 # NOT a positional token like "ch2": the loader pads missing channel names with
@@ -99,7 +107,8 @@ def denoise(arr: np.ndarray, sigma: float = 1.0) -> np.ndarray:
 
     A 3D stack is blurred in-plane, one z-slice at a time (no cross-slice
     blur) — cheap on memory and matched to confocal sampling, where the
-    in-plane PSF dominates. Pass a single channel, not a (C, Z, Y, X) volume.
+    in-plane PSF dominates; its float64 result is a `scratch_array`. Pass a
+    single channel, not a (C, Z, Y, X) volume.
     """
     if arr.ndim not in (2, 3):
         raise ValueError(
@@ -110,10 +119,25 @@ def denoise(arr: np.ndarray, sigma: float = 1.0) -> np.ndarray:
         return gaussian(arr, sigma=sigma, preserve_range=True)
 
     # 3D: per-slice
-    out = np.empty_like(arr, dtype=np.float64)
+    out = scratch_array(arr.shape, np.float64)
     for z in range(arr.shape[0]):
         out[z] = gaussian(arr[z], sigma=sigma, preserve_range=True)
     return out
+
+
+def scratch_array(shape: tuple[int, ...], dtype) -> np.ndarray:
+    """An uninitialised array, in memory up to `DISK_BACKED_BYTES` and above that in an
+    unnamed temporary file (removed when the array is freed) that the system pages in and
+    out, so that one large intermediate does not have to fit in memory beside the stack.
+    It holds the same numbers either way. Falls back to memory when the temporary
+    folder has less than twice the array's size free."""
+    nbytes = math.prod(shape) * np.dtype(dtype).itemsize
+    if nbytes > DISK_BACKED_BYTES:
+        folder = tempfile.gettempdir()
+        if shutil.disk_usage(folder).free > 2 * nbytes:
+            backing = tempfile.TemporaryFile(dir=folder)
+            return np.memmap(backing, dtype=dtype, mode="w+", shape=shape).view(np.ndarray)
+    return np.empty(shape, dtype)
 
 
 def background_subtract(arr: np.ndarray, radius: int = 15) -> np.ndarray:
@@ -130,7 +154,7 @@ def background_subtract(arr: np.ndarray, radius: int = 15) -> np.ndarray:
     if arr.ndim == 2:
         return white_tophat(arr, footprint=selem)
 
-    out = np.empty_like(arr)
+    out = scratch_array(arr.shape, arr.dtype)
     for z in range(arr.shape[0]):
         out[z] = white_tophat(arr[z], footprint=selem)
     return out

@@ -5,8 +5,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { APP_NAME } from "@/lib/appName";
 import { useNavigate } from "react-router-dom";
-import { useHealth, useJobs } from "@/api/hooks";
+import { useJobs } from "@/api/hooks";
 import { useApp } from "@/app/store";
+import { openHelp } from "@/app/HelpSheet";
 import { openSettings } from "@/app/SettingsSheet";
 import { resultsHref, sortJobs } from "@/features/jobs/jobModel";
 import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/features/jobs/paletteModel";
@@ -71,7 +72,6 @@ export function useHostShell(documentName: string): void {
   const { recent, clear } = useRecent();
   const running = (useJobs().data ?? []).some((j) => j.status === "running" || j.status === "queued");
   const { runBlocked, canSave } = useMenuState();
-  const helpUrl = useHealth().data?.help ?? "";
   useSession();
 
   const menu = useMemo(
@@ -86,13 +86,13 @@ export function useHostShell(documentName: string): void {
         canSave,
         press: (id) => pressShortcut(id),
         settings: openSettings,
-        help: () => void (helpUrl && host.openExternal(helpUrl)),
+        help: openHelp,
         recent,
         open: (path) => void openPaths([path]),
         openRun: (id) => navigate(resultsHref(id)),
         clearRecent: clear,
       }),
-    [navigate, pickFolder, pickStack, folderPath, recent, clear, openPaths, runBlocked, canSave, helpUrl],
+    [navigate, pickFolder, pickStack, folderPath, recent, clear, openPaths, runBlocked, canSave],
   );
 
   useEffect(() => {

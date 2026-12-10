@@ -39,6 +39,8 @@ Manifest schema (all fields except groups/stacks are optional)::
       "fit_r2_threshold": 0.85,    # minimum R² for fit_ok (default depth.FIT_R2_THRESHOLD)
       "parametric": false,         # true → also print Welch t-tests (Mann-Whitney always)
       "auc_windows_um": [[0, 100], [0, 200], "full"],  # one or more windows
+      "retention_depths_um": [],   # opt-in: [240] adds retention_240um, the normalised
+                                   # profile at 240 µm (NaN past the stack); text "96, 240" too
       "output_dir": "results/permeability",
       "groups": [
         {
@@ -95,7 +97,7 @@ from matplotlib.colors import is_color_like
 
 from . import depth, depth_blanks, depth_figures, parallel, stats, surface
 from .io import load_volume
-from .manifest import ROLE_PRIMARY, check_depth, require_groups, resolve_paths
+from .manifest import ROLE_PRIMARY, check_depth, require_groups, resolve_paths, retention_depths
 from . import pubfig, report
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
 from .depth_tables import (
@@ -145,6 +147,7 @@ DEFAULTS: dict[str, Any] = {
     "parametric": False,
     # default [0, 100] µm: no benchmark chose it (REU-5, open)
     "auc_windows_um": [[0.0, 100.0]],
+    "retention_depths_um": [],
 }
 
 
@@ -160,6 +163,7 @@ def load_manifest(path: Path) -> dict:
         m.setdefault(k, copy.deepcopy(v))
     _validate(m)
     m["windows"] = [depth.parse_window(w) for w in m["auc_windows_um"]]
+    m["retention_depths_um"] = retention_depths(m["retention_depths_um"])
     return m
 
 
@@ -309,6 +313,10 @@ def analyse_volume(
         "surface_mode": mode,
         "channel_names": list(meta.get("channel_names") or []),
         "blank_depth_um": blank_depth,
+        "retention": {
+            d: float(np.interp(d, raw.depth_um, norm_curve)) if d <= max_depth else float("nan")
+            for d in cfg.get("retention_depths_um", [])
+        },
         "shape_yx": [int(vol.shape[-2]), int(vol.shape[-1])],
         "blank_yx": blank_yx,
         **qc,
@@ -349,6 +357,7 @@ def run(
             "windows",
             "fit_offset",
             "fit_r2_threshold",
+            "retention_depths_um",
         )
     }
     windows = cfg["windows"]
@@ -357,7 +366,7 @@ def run(
     report.mark_output_dir(out_dir, "depth")  # only now: a failed run leaves no new folder
 
     write_profiles_csv(out_dir / OUTPUT_FILES["stack_profiles"], rows)
-    write_auc_csv(out_dir / OUTPUT_FILES["per_sample"], rows, windows)
+    write_auc_csv(out_dir / OUTPUT_FILES["per_sample"], rows, windows, cfg["retention_depths_um"])
     write_group_summary_csv(out_dir / OUTPUT_FILES["profiles"], aggregates)
     tests = contrasts(rows, windows)
     write_contrasts_csv(out_dir / OUTPUT_FILES["comparisons"], tests)
@@ -522,12 +531,15 @@ def _write_figures(rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path)
     fixed = [w for w in windows if w != depth.FULL]
     shade_window = min(fixed, key=lambda w: w[1]) if fixed else None
     model = {"n_surface": cfg["n_surface"], "fit_offset": cfg["fit_offset"]}
+    # the default name is a common noun: "Mean signal intensity", never "Mean Signal intensity";
+    # a dye's own name ("FITC-dextran") keeps its case
+    mid = sig.lower() if sig == DEFAULTS["signal_label"] else sig
     depth_figures.plot_depth_curves(
         rows,
         aggregates,
         colors,
         "bg_subtracted",
-        f"Mean {sig} intensity (a.u., blank-subtracted)",
+        f"Mean {mid} intensity (a.u., blank-subtracted)",
         f"{sig} intensity vs depth",
         out_dir / "fig_depth_absolute",
         auc_window=shade_window,
@@ -539,7 +551,7 @@ def _write_figures(rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path)
         colors,
         "normalized",
         "Normalised intensity (surface = 1)",
-        f"Normalised {sig} intensity vs depth",
+        f"Normalised {mid} intensity vs depth",
         out_dir / "fig_depth_normalized",
         auc_window=shade_window,
         **model,

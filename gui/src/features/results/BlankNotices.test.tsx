@@ -1,12 +1,16 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Run } from "@/api/types";
 import { BlankNotices } from "./BlankNotices";
+
+/** Opens every folded notice, as a click on its Show does. */
+const unfold = () => screen.getAllByRole("button", { name: "Show" }).forEach((b) => fireEvent.click(b));
 
 const run = (config: Record<string, unknown> | null): Run => ({ path: "/out", tool: "quant3d", config, files: [] });
 
 describe("BlankNotices", () => {
   it("names each file a folder run left out, chosen as a blank", () => {
     render(<BlankNotices run={run({ tool: "quant3d", blanks_left_out: ["/d/A/blank.tif", "/d/B/no fluo.tif"] })} />);
+    unfold();
     const list = screen.getByRole("list", { name: "Files left out as blanks" });
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["A/blank.tifchosen as a blank", "B/no fluo.tifchosen as a blank"]);
     expect(screen.getByText("2 files left out as blanks")).toBeInTheDocument();
@@ -15,26 +19,52 @@ describe("BlankNotices", () => {
   it("names each file named like a blank that was measured as a sample", () => {
     const files = ["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/B/b1.tif"];
     render(<BlankNotices run={run({ tool: "quant3d", files_read: { files } })} />);
+    unfold();
     const list = screen.getByRole("list", { name: "Files named like blanks, measured as samples" });
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Control/Control 1.tifmeasured as a sample", "Control/Control 2.tifmeasured as a sample"]);
     expect(screen.getByText("2 files named like blanks, measured as samples")).toBeInTheDocument();
   });
 
   it("names each stack deeper than its blank, with both depths", () => {
-    const short = [{ group: "Short blank", stack: "sample 1", blank_depth_um: 36, stack_depth_um: 92 }];
+    const short = [{ group: "Short blank", stack: "sample 1", blank_depth_um: 36, stack_depth_um: 91.99999999999999 }];
     render(<BlankNotices run={run({ tool: "depth", blank_shorter_than_stacks: short })} />);
+    unfold();
     expect(screen.getByText("The blank is shorter than 1 stack")).toBeInTheDocument();
     const item = within(screen.getByRole("list", { name: "Stacks deeper than their blank" })).getByRole("listitem");
     expect(item).toHaveTextContent("Short blank/sample 1blank to 36 µm of 92 µm");
     expect(screen.queryByRole("list", { name: "Files left out as blanks" })).toBeNull();
   });
 
+  it("says a shortfall of 2 % or less in one quiet line, each stack named once", () => {
+    const short = [
+      { group: "4h", stack: "4h 4h_2", blank_depth_um: 235.2, stack_depth_um: 240 },
+      { group: "24 h", stack: "24 h (3)", blank_depth_um: 235.2, stack_depth_um: 240 },
+    ];
+    render(<BlankNotices run={run({ tool: "depth", blank_shorter_than_stacks: short })} />);
+    expect(screen.queryByText(/^The blank is shorter than/)).toBeNull();
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "The blank ends up to 4.8 µm (2 %) above the bottom of 2 stacks (4h_2, 24 h (3)); below its last slice, that slice's level is subtracted.",
+    );
+  });
+
   it("names each stack whose blank was imaged at another size, with both sizes", () => {
     const sized = [{ group: "GelMA", stack: "GelMA short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }];
     render(<BlankNotices run={run({ tool: "depth", blank_size_differs: sized })} />);
+    unfold();
     expect(screen.getByText("The blank was imaged at another size than 1 stack")).toBeInTheDocument();
     const item = within(screen.getByRole("list", { name: "Stacks imaged at another size than their blank" })).getByRole("listitem");
-    expect(item).toHaveTextContent("GelMA/GelMA short 11024 × 1024 pixels; blank 512 × 512");
+    expect(item).toHaveTextContent("GelMA short 11024 × 1024 pixels; blank 512 × 512");
+  });
+
+  it("folds each notice to its title until Show opens it", () => {
+    const short = [{ group: "Short blank", stack: "sample 1", blank_depth_um: 36, stack_depth_um: 92 }];
+    render(<BlankNotices run={run({ tool: "depth", blank_shorter_than_stacks: short })} />);
+    const show = screen.getByRole("button", { name: "Show" });
+    expect(show).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("list", { name: "Stacks deeper than their blank" })).toBeNull();
+    fireEvent.click(show);
+    expect(screen.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("list", { name: "Stacks deeper than their blank" })).toBeInTheDocument();
   });
 
   it("says nothing when the run left nothing out and every blank was deep enough", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { colourColumnOf, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { colourColumnOf, commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -126,9 +126,27 @@ describe("command forms", () => {
     expect(rejectedOut({ metrics: ["lambda_um"], where: [] })).toEqual([]);
   });
 
+  it("filters a measure's rejected values for that measure alone when the command can, never the whole table", () => {
+    const stats: Command = { ...figure, id: "stats", variants: [], params: [param("group", "column"), param("metrics", "metrics", []), param("where", "filters", []), param("measure_where", "measure_filters", [])] };
+    const depth: Table = { columns: ["group", "role", "lambda_um", "lambda_fit_ok", "auc"], rows: [["A", "primary", 80, 1, 2], ["A", "aux", null, 0, 3]], truncated: false };
+    expect(rowFilterStart(stats, depth, { metrics: ["lambda_um", "auc"] })).toEqual({ where: ["role=primary"], measure_where: ["lambda_um:lambda_fit_ok=1"] });
+    expect(rowFilterStart(stats, depth, { metrics: ["auc"] })).toEqual({ where: ["role=primary"] });
+    const before = { metrics: ["auc"], where: ["role=primary"], measure_where: [] };
+    const after = followMeasures(stats, depth, before, { ...before, metrics: ["auc", "lambda_um"] });
+    expect([after.where, after.measure_where]).toEqual([["role=primary"], ["lambda_um:lambda_fit_ok=1"]]);
+    expect(followMeasures(stats, depth, after, { ...after, metrics: ["auc"] }).measure_where).toEqual([]);
+    expect(rejectedOut(after)).toEqual(["Rows where penetration constant λ has no accepted fit are left out of its tests, as in the run’s own; the other measures keep them."]);
+  });
+
   it("writes a side run of a run beside that run, never inside it", () => {
     expect(defaultOutput("stats", null, "/d/runs/Dextran 2026-12-09")).toBe("/d/runs/Dextran 2026-12-09 statistics");
     expect(defaultOutput("figure", "box", "/d/runs/R")).toBe("/d/runs/R box");
+  });
+
+  it("names a score by what was scored, the run by its own name", () => {
+    const validate = { id: "validate" as const, title: "Score a segmentation" };
+    expect(jobLabel(validate, "/work/jobs/1/output", null, {}, {}, "Nuclei watershed")).toBe("Segmentation scored against ground truth: Nuclei watershed");
+    expect(jobLabel(validate, "/d/labels/pred.tif")).toBe("Segmentation scored against ground truth: pred.tif");
   });
 
   it("names a side run by the table in words", () => {
@@ -142,6 +160,12 @@ describe("command forms", () => {
     const commaEnds = { ...trend, order: '"Gel, 10 % w／v", Day 3, "Gel, 20 %"' };
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, commaEnds, labels)).toBe("Trend: Structures per mm³ across Gel, 10 % w／v → Gel, 20 %");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv", null, { analyses: ["pairs"], metrics: ["density_per_mm3"] }, labels)).toBe("Compare groups: Structures per mm³");
+    const stats = { id: "stats" as const, title: "Compare groups", summary: "Tests between groups." };
+    expect(commandHeading(stats, { analyses: ["trend"] }).title).toBe("Trend across conditions");
+    expect(commandHeading(stats, { analyses: ["pairs", "trend"] })).toEqual({ title: "Compare groups", summary: "Tests between groups." });
+    const every = { analyses: ["trend"], metrics: ["density_per_mm3", "a", "b", "c"], order: "4 h, 12 h, 24 h, 72 h" };
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/auc_per_stack.csv", null, every, labels)).toBe("Trend: 4 measures across 4 h → 72 h");
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/auc_per_stack.csv", null, { analyses: ["pairs"], metrics: ["a", "b"] }, labels)).toBe("Compare groups: Per stack");
     expect(jobLabel({ id: "agreement", title: "Agreement of two methods" }, "/d/t.csv", null, { method_a: "a", method_b: "b" }, labels)).toBe("Agreement of two methods: Auto count and Manual count");
     expect(jobLabel({ id: "agreement", title: "Agreement of two methods" }, "/d/t.csv", null, {}, labels)).toBe("Agreement of two methods: t.csv");
     expect(tableName("/d/run/domains_per_stack.csv")).toBe("the per stack table");
@@ -227,6 +251,9 @@ describe("join columns", () => {
     const depth: Table = { columns: ["group", "role", "volume_fraction", "lambda_um", "lambda_fit_ok"], rows: [["A", "primary", 0.1, 80, 1], ["A", "aux", 0.2, null, 0]], truncated: false };
     expect(rowFilterStart(fig, depth, { metric: ["lambda_um"] })).toEqual({ where: ["role=primary", "lambda_fit_ok=1"] });
     expect(figureLook(fig, { metric: ["volume_fraction"] })).toEqual({ center: "mean", percent: true, xlabel: "Condition", ylabel: "Volume fraction (%)" });
+    // the run's analysis names its measure as its board does
+    expect(figureLook(fig, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of gel volume (%)" });
+    expect(followMeasures(fig, depth, { metric: [] }, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of gel volume (%)" });
     expect(figureLook(fig, { metric: ["total_length_um"] })).toMatchObject({ percent: false, ylabel: "Network length (µm)" });
     expect(figureLook(fig, { metric: ["volume_fraction", "total_length_um"] })).toMatchObject({ percent: false, ylabel: "" });
     expect(figureLook(fig, { metric: [] })).toEqual({});

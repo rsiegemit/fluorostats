@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 
 import click
 import numpy as np
@@ -203,6 +204,12 @@ def test_stats_and_power_jobs_write_their_tables(env):
     assert list(pairwise["metric"]) == ["area"] and (root / "stats" / "welch.csv").exists()
     run = c.get("/api/run", params={"path": str(root / "stats")}).json()
     assert run["tool"] == "stats"
+    # a measure's validity filter goes to that measure alone
+    own = {"metrics": ["area"], "measure_where": ["area:day!=-1"]}
+    job = _run(c, {"kind": "stats", "input_file": str(table), "params": own})
+    assert job["status"] == "succeeded", c.get(f"/api/jobs/{job['id']}/log").json()["text"]
+    record = json.loads((Path(job["output_dir"]) / "run_config.json").read_text())
+    assert record["measure_where"] == ["area:day!=-1"]
     power = {"ns": "4,6", "n_boot": 50, "fdr": True}
     job = _run(c, {"kind": "power", "input_file": str(table), "params": power})
     assert job["status"] == "succeeded", c.get(f"/api/jobs/{job['id']}/log").json()["text"]

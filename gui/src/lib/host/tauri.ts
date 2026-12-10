@@ -9,8 +9,9 @@ import { listen } from "@tauri-apps/api/event";
 import { Menu, MenuItem, PredefinedMenuItem, Submenu, type PredefinedMenuItemOptions } from "@tauri-apps/api/menu";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { message, open } from "@tauri-apps/plugin-dialog";
+import { ask, message, open } from "@tauri-apps/plugin-dialog";
 import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { CLOSE_WINDOW, ZOOM_KEYS, type ZoomStep } from "./menuKeys";
 import { platformOf } from "./browser";
 import { APP_NAME } from "@/lib/appName";
 import { loadPrefs, PrefsStorage, sendPrefs } from "./prefsStorage";
@@ -50,7 +51,10 @@ async function fileMenu(menu: AppMenu, mac: boolean) {
   const entries: MenuEntry[] = [...menu.file, "separator", ...(mac || !menu.app.length ? [] : [...menu.app, "separator" as const])];
   const own = await Promise.all(entries.map(entryItem));
   const at = menu.file.findIndex((e) => e !== "separator" && e.id === "openStack") + 1;
-  const rest = await Promise.all((mac ? ["CloseWindow"] : ["CloseWindow", "Quit"]).map((i) => predefined(i as Predefined)));
+  // a Mac's Close Window is the app's own (CLOSE_WINDOW): closing goes through the shell as the window's close button does
+  const rest = mac
+    ? [await entryItem({ ...CLOSE_WINDOW, run: () => void getCurrentWindow().close() })]
+    : await Promise.all((["CloseWindow", "Quit"] as Predefined[]).map(predefined));
   const items = at > 0 ? [...own.slice(0, at), await openRecent(menu.recent, menu.recentClear), ...own.slice(at)] : own;
   return Submenu.new({ text: "File", items: [...items, ...rest] });
 }
@@ -63,24 +67,23 @@ async function macAppMenu(own: MenuEntry[]) {
   return Submenu.new({ text: APP_NAME, items: [about, ...mine, ...rest] });
 }
 
-/** The shell's zoom steps (zoom.rs `stepped`). */
-type ZoomStep = "in" | "out" | "reset";
 const zoom = (step: ZoomStep) => void invoke(IPC.zoom, { step });
 
-/** View's last own items: the window's zoom, as a browser's View menu has it (WCAG 1.4.4: text the user can enlarge). */
-const ZOOM_ITEMS: MenuEntry[] = [
-  { id: "zoomReset", label: "Actual Size", accelerator: "CmdOrCtrl+0", run: () => zoom("reset") },
-  { id: "zoomIn", label: "Zoom In", accelerator: "CmdOrCtrl+=", run: () => zoom("in") },
-  { id: "zoomOut", label: "Zoom Out", accelerator: "CmdOrCtrl+-", run: () => zoom("out") },
-];
+/** View's last own items: the window's zoom. */
+const ZOOM_ITEMS: MenuEntry[] = ZOOM_KEYS.map(({ step, ...item }) => ({ ...item, run: () => zoom(step) }));
 
 let zoomKeys = false;
+/** Whether a key press is ⌘+ (Ctrl+ elsewhere): the "+" typed, or ⇧ with the "=" key, which is how WebKit
+    reports a real ⌘⇧= (the key under the shift, not the "+" it types). */
+export const isZoomInKey = (e: KeyboardEvent, mac: boolean) =>
+  (e.key === "+" || (e.code === "Equal" && e.shiftKey)) && !e.altKey && (mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey);
+
 /** ⌘+ (⇧⌘=), the one zoom key the menu does not catch: an item carries one accelerator, and the shell's accelerators name keys, not the "+" they type. ⌘=, ⌘− and ⌘0 are left to the menu, so no press zooms twice. Once per page. */
 function listenZoomKeys(mac: boolean): void {
   if (zoomKeys) return;
   zoomKeys = true;
   window.addEventListener("keydown", (e) => {
-    if (e.key !== "+" || e.altKey || (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey)) return;
+    if (!isZoomInKey(e, mac)) return;
     e.preventDefault();
     zoom("in");
   });
@@ -106,7 +109,7 @@ export function dispositionName(header: string | null): string {
 }
 
 /** The shell's commands, as desktop/shell.env names them (CMD_*; tests/test_gui_desktop.py holds them to one set). */
-const IPC = { save: "save_file", busy: "set_busy", restart: "restart_engine", takeOpened: "take_opened", zoom: "zoom_window" } as const;
+const IPC = { save: "save_file", busy: "set_busy", restart: "restart_engine", takeOpened: "take_opened", zoom: "zoom_window", finished: "run_finished" } as const;
 /** The shell's word that paths wait to be opened (opened.rs OPEN_PATHS_EVENT). */
 const OPEN_PATHS_EVENT = "open-paths";
 /** The header save_file reads the file's name from (save.rs NAME_HEADER). */
@@ -165,6 +168,7 @@ export function tauriHost(): Host {
     version: () => getVersion(),
     setTitle: (title) => void getCurrentWindow().setTitle(title),
     setBusy: (busy) => void invoke(IPC.busy, { busy }),
+    runFinished: (id, title, body) => void invoke(IPC.finished, { id, title, body }),
     setMenu: async (menu) => {
       await (await buildMenu(menu, platform)).setAsAppMenu();
     },
@@ -184,5 +188,6 @@ export function tauriHost(): Host {
       return () => void listening.then((stop) => stop());
     },
     notify: (text) => message(text, { title: APP_NAME, kind: "info" }).then(() => undefined),
+    confirm: (q) => thenRefocus(ask(q.message, { title: q.title, kind: "warning", okLabel: q.ok, cancelLabel: q.cancel })),
   };
 }

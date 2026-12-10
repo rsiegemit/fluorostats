@@ -8,7 +8,7 @@ import { PROFILE_VIEWS, StackProfiles, type ProfileView } from "./DepthSections"
 import { PairedChart } from "./PairedChart";
 import { ProfileChart, type XAxis } from "./ProfileChart";
 import { columnSpec, fileNamed, profileSeries, type SummarySpec } from "./summaryModel";
-import { meanDifference, methodWords, pairedRows, regimeRows, shortcutRows, shortcutVerdict, type RegimeRow } from "./viabilityModel";
+import { meanDifference, methodWords, pairedRows, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, SHORTCUTS, VIABILITY_SHORTCUTS, type RegimeRow } from "./viabilityModel";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart } from "./DotChart";
 import s from "./SummaryTab.module.css";
@@ -59,16 +59,35 @@ export function ViabilitySection({ table, tool, order, control }: { table: Table
   );
 }
 
-/** The paper's 2D-shortcut comparison: each condition's live fraction in 3D and by every 2D shortcut the run read. */
+type ShortcutView = "viability" | "coverage";
+const SHORTCUT_VIEWS: { value: ShortcutView; label: string }[] = [
+  { value: "viability", label: "Viability" },
+  { value: "coverage", label: "Live coverage" },
+];
+
+/**
+ * The paper's 2D-shortcut comparison: each condition's viability (live / (live + dead)) in 3D and by every
+ * 2D reduction the run read, each reduction's bias against 3D in words; live coverage the same way beside it.
+ */
 function Shortcuts({ table, order, control }: { table: Table; order: string[]; control: string | null }) {
-  const rows = shortcutRows(table, order, control);
+  const viability = shortcutRows(table, order, control, VIABILITY_SHORTCUTS);
+  const [view, setView] = useState<ShortcutView>("viability");
+  const shown: ShortcutView = viability.length ? view : "coverage";
+  const readouts = shown === "viability" ? VIABILITY_SHORTCUTS : SHORTCUTS;
+  const rows = shown === "viability" ? viability : shortcutRows(table, order, control);
   if (rows.length === 0) return null;
-  const title = "2D shortcuts against 3D";
+  const what = shown === "viability" ? "Viability" : "Live fraction";
+  const title = `2D shortcuts against 3D: ${what.toLowerCase()}`;
+  const help =
+    shown === "viability"
+      ? "Each condition's mean viability (live as a share of live plus dead), the line through it ± one standard error: voxelwise in the whole volume (3D), and as each flat reduction of the same masks reads it."
+      : "Each condition's mean live fraction, the line through it ± one standard error: in the whole volume (3D), and as a flat image reads it.";
   return (
     <div className={x.pair}>
-      <p className={s.verdict}>{shortcutVerdict(table)}</p>
-      <ChartFrame title={title} help="Each condition's mean live fraction, the line through it ± one standard error: in the whole volume (3D), and as a flat image reads it (the projection, and with “Compare 2D shortcuts with 3D” the middle and the brightest slice)." data={{ columns: ["Readout", "Condition", "Mean"], rows: rows.map((r) => [r.label, r.sub ?? "", r.note ?? ""]) }}>
-        <DotChart rows={rows} axis={{ title: "Live fraction", format: "percent", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
+      {viability.length > 0 && <Segmented label="2D shortcuts compare" size="sm" value={shown} onChange={setView} options={SHORTCUT_VIEWS} />}
+      <p className={s.verdict}>{shown === "viability" ? shortcutBias(table, readouts) : shortcutVerdict(table, order)}</p>
+      <ChartFrame title={title} help={help} data={{ columns: ["Readout", "Condition", "Mean"], rows: rows.map((r) => [r.label, r.sub ?? "", r.note ?? ""]) }}>
+        <DotChart rows={rows} axis={{ title: what, format: "percent", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
     </div>
   );

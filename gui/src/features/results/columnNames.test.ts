@@ -25,10 +25,18 @@ describe("a run's tables in words", () => {
     expect(columnLabel("mystery_thing_px", null)).toBe("Mystery thing (px)");
   });
 
+  it("names the channel measured as the menus do, counted from 1, whatever the file keeps", () => {
+    expect(columnLabel("channel_used", "quant3d")).toBe("Channel measured");
+    expect(cellText("1 (Alexa Fluor 488)", col("channel_used", "text"), "quant3d")).toBe("Alexa Fluor 488");
+    expect(cellText("1 ()", col("channel_used", "text"), "quant3d")).toBe("Channel 2");
+    expect(cellText(0, col("channel_used"), "quant2d")).toBe("Channel 1");
+    expect(cellText(null, col("channel_used", "text"), "quant3d")).toBe("—");
+  });
+
   it("prints p and q to two significant figures, δ signed, measures in words and true minus signs", () => {
     expect(cellText(0.6286, col("p"), null)).toBe("0.63");
     expect(cellText(0.09351, col("q"), null)).toBe("0.094");
-    expect(cellText(0.0002, col("q"), null)).toBe("< 0.001");
+    expect(cellText(0.0002, col("q"), null)).toBe("2×10⁻⁴");
     expect(cellText(-0.3333, col("cliffs_delta"), null)).toBe("−0.33");
     expect(cellText(1, col("cliffs_delta"), null)).toBe("+1.00");
     expect(cellText("volume_fraction", col("metric", "text"), "domains")).toBe("Share of gel volume");

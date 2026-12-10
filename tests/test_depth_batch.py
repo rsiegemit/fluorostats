@@ -591,3 +591,71 @@ def test_surface_detect_names_the_file_on_error(tmp_path):
     decay_stack(s0, yx=8)  # smaller than the 32 px surface block
     with pytest.raises(ValueError, match="tiny.tif: block_px"):
         depth_batch.analyse_stack(s0, None, _cfg(surface="detect"))
+
+
+def _retention_manifest(tmp_path, depths):
+    blank = tmp_path / "blank.tif"
+    _smoke_decay_stack(blank, lam=1e9, i0=0.0)
+    stacks = []
+    for i in range(2):
+        p = tmp_path / f"s{i}.tif"
+        _smoke_decay_stack(p, lam=8.0 + 4 * i)
+        stacks.append({"label": f"s {i}", "path": str(p)})
+    m = {
+        "n_surface": 1,
+        "output_dir": str(tmp_path / "out"),
+        "groups": [{"name": "A", "background": str(blank), "stacks": stacks}],
+    }
+    if depths is not None:
+        m["retention_depths_um"] = depths
+    mpath = tmp_path / "manifest.json"
+    mpath.write_text(json.dumps(m))
+    return mpath
+
+
+@pytest.mark.parametrize("depths", [[5, 12.5, 40], "5, 12.5, 40"])
+def test_retention_at_chosen_depths_is_the_normalised_profile_there(tmp_path, depths):
+    with pytest.warns(RuntimeWarning):
+        out = depth_batch.run(_retention_manifest(tmp_path, depths))
+    ps = pd.read_csv(out / "auc_per_stack.csv")
+    assert list(ps.columns[-3:]) == ["retention_5um", "retention_12p5um", "retention_40um"]
+    prof = pd.read_csv(out / "depth_profiles_long.csv")
+    for stack, row in ps.set_index("stack").iterrows():
+        mine = prof[prof["stack"] == stack]
+        want = np.interp([5, 12.5], mine["depth_um"], mine["normalized"])
+        assert [row["retention_5um"], row["retention_12p5um"]] == pytest.approx(want, rel=1e-4)
+        assert np.isnan(row["retention_40um"])  # past the 19 µm stack: not measured
+    config = json.loads((out / "run_config.json").read_text())
+    assert config["resolved"]["retention_depths_um"] == [5, 12.5, 40]
+
+
+def test_retention_is_off_by_default_and_checked(tmp_path):
+    with pytest.warns(RuntimeWarning):
+        out = depth_batch.run(_retention_manifest(tmp_path, None))
+    assert not any(c.startswith("retention_") for c in pd.read_csv(out / "auc_per_stack.csv"))
+    for bad in ("a, 2", [5, 5], [True], [-1], 3):
+        with pytest.raises(ValueError, match="retention_depths_um"):
+            depth_batch.load_manifest(_retention_manifest(tmp_path, bad))
+    assert depth_batch.load_manifest(_retention_manifest(tmp_path, ""))["retention_depths_um"] == []
+
+
+@pytest.mark.parametrize(
+    "sig, mean, normalised",
+    [
+        ("Signal", "Mean signal intensity", "Normalised signal intensity"),
+        ("FITC-dextran", "Mean FITC-dextran intensity", "Normalised FITC-dextran intensity"),
+    ],
+)
+def test_figure_labels_say_the_default_signal_in_lower_case(
+    monkeypatch, tmp_path, sig, mean, normalised
+):
+    """The default name "Signal" mid-phrase is a common noun; a dye keeps its own case."""
+    seen = []
+    monkeypatch.setattr(
+        depth_batch.depth_figures, "plot_depth_curves", lambda *a, **k: seen.append(a[4:6])
+    )
+    monkeypatch.setattr(depth_batch.depth_figures, "plot_auc", lambda *a, **k: None)
+    cfg = {"windows": [(0.0, 10.0)], "n_surface": 3, "fit_offset": False}
+    depth_batch._write_figures([], {}, {}, cfg, sig, tmp_path)
+    assert seen[0][0].startswith(mean) and seen[0][1] == f"{sig} intensity vs depth"
+    assert seen[1][1] == f"{normalised} vs depth"

@@ -43,10 +43,10 @@ test.describe("a 2D run that measured every object's shape", () => {
     const card = summary(page).locator("figure").filter({ hasText: "Two measures per sample" });
     const svg = page.waitForEvent("download");
     await card.getByRole("button", { name: "Save Two measures per sample as SVG" }).click();
-    expect((await svg).suggestedFilename()).toBe("two-measures-per-sample.svg");
+    expect((await svg).suggestedFilename()).toBe("Two measures per sample.svg");
     const png = page.waitForEvent("download");
     await card.getByRole("button", { name: "Save Two measures per sample as PNG" }).click();
-    expect((await png).suggestedFilename()).toBe("two-measures-per-sample.png");
+    expect((await png).suggestedFilename()).toBe("Two measures per sample.png");
   });
 
   test("charts any table from the Tables tab, the kind of chart following the data", async ({ page }) => {
@@ -77,8 +77,8 @@ test.describe("a statistics run", () => {
   test("shows Cliff's δ per measure on −1 … +1 with significance by shape, and the bootstrap intervals, beside the tables", async ({ page }) => {
     await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
     const pairs = summary(page).getByRole("region", { name: "Every pair of groups" });
-    // Treated always covers more than Control: δ = −1, large
-    await expect(pairs.getByRole("img", { name: /^Cliff's δ per measure\. Area fraction: δ −1\.00, Treated tends higher \(large\), q = / })).toBeVisible();
+    // Treated always covers more than Control, read treated against control: δ = +1, large
+    await expect(pairs.getByRole("img", { name: /^Cliff's δ per measure\. Area fraction: δ \+1\.00, Treated tends higher \(large\), q = / })).toBeVisible();
     await expect(pairs.getByRole("list", { name: "Key" })).toContainText("q < 0.05");
     await pairs.getByRole("button", { name: "Show data" }).click();
     await expect(pairs.locator("figure").getByRole("table")).toContainText("large");

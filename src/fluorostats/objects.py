@@ -16,6 +16,7 @@ from skimage.morphology import local_maxima, reconstruction
 from skimage.segmentation import clear_border, watershed
 
 from ._numpy_compat import quiet_shape_setting
+from .distance import distance_transform
 from .metrics_3d import density_per_mm3
 from .segment import remove_small_labels
 from .spatial import DEFAULT_TILES, tile_point_density
@@ -43,6 +44,55 @@ def label_3d(mask: np.ndarray, min_size: int = 0) -> tuple[np.ndarray, int]:
     if min_size <= 0 or n == 0:
         return labels, int(n)
     return remove_small_labels(labels, min_size)
+
+
+# `h_reconstruction` reconstructs objects together while their joint bounding box holds
+# at most this many voxels (one larger object is reconstructed alone).
+RECONSTRUCTION_BOX_VOXELS = 2**22
+
+
+def h_reconstruction(dist: np.ndarray, m: np.ndarray, h: float) -> np.ndarray:
+    """``skimage.morphology.reconstruction(dist - h, dist, method="dilation")`` of the
+    distance transform ``dist`` of the mask ``m`` (0 off it): the same values, computed
+    over the objects' bounding boxes instead of the whole volume (skimage's sort takes
+    about 85 bytes a voxel).
+
+    Exact because reconstruction by dilation only selects values: a voxel of a
+    26-connected object of ``m`` reaches another object only through background, whose
+    mask value is 0, so it is its own object's reconstruction (in a box around it, the
+    other objects made background) or the background's value ``min(G, 0)``, whichever is
+    higher, where ``G`` is the largest seed; every background voxel has that value.
+    Objects are taken in label order, as many together as fit in
+    `RECONSTRUCTION_BOX_VOXELS`."""
+    top = dist.max() - h  # the largest seed, (max dist) - h, as dist - h is monotone
+    floor = 0.0 if top >= 0 else top
+    rec = np.full(dist.shape, floor)
+    objects, _ = ndi.label(m, structure=np.ones((3,) * m.ndim))
+    for first, last, box in _object_groups(ndi.find_objects(objects)):
+        part = objects[box]
+        own = (part >= first) & (part <= last)
+        d = np.where(own, dist[box], 0.0)
+        with quiet_shape_setting():
+            local = reconstruction(d - h, d, method="dilation")
+        rec[box][own] = np.maximum(local[own], floor)
+    return rec
+
+
+def _object_groups(boxes: list):
+    """``(first, last, box)`` runs of consecutive labels (from 1) whose joint bounding box,
+    grown by a voxel each way, holds at most `RECONSTRUCTION_BOX_VOXELS` (or is one object)."""
+    group: list | None = None
+    for label, b in enumerate(boxes, start=1):
+        grown = [(max(s.start - 1, 0), s.stop + 1) for s in b]
+        if group is not None:
+            joint = [(min(a0, b0), max(a1, b1)) for (a0, a1), (b0, b1) in zip(group[2], grown)]
+            if np.prod([hi - lo for lo, hi in joint]) <= RECONSTRUCTION_BOX_VOXELS:
+                group = [group[0], label, joint]
+                continue
+            yield group[0], group[1], tuple(slice(lo, hi) for lo, hi in group[2])
+        group = [label, label, grown]
+    if group is not None:
+        yield group[0], group[1], tuple(slice(lo, hi) for lo, hi in group[2])
 
 
 def watershed_split(
@@ -94,11 +144,10 @@ def watershed_split(
     m = mask > 0
     if not m.any():
         return np.zeros(m.shape, int), 0
-    dist = ndi.distance_transform_edt(m, sampling=sampling)
+    dist = distance_transform(m, sampling)
     # h-maxima as regional maxima of the reconstruction of (EDT - h) under the EDT;
     # peaks joined above their saddle by less than h merge into one plateau, one seed.
-    with quiet_shape_setting():
-        rec = reconstruction(dist - min_distance / 2, dist, method="dilation")
+    rec = h_reconstruction(dist, m, min_distance / 2)
     peaks = local_maxima(rec, connectivity=m.ndim) & m
     markers, _ = ndi.label(peaks, structure=np.ones((3,) * m.ndim))
     components, n_comp = ndi.label(m)

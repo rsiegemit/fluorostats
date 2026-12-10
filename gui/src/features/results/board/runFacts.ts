@@ -1,11 +1,15 @@
 // Facts a run records about its conditions (run_config.json): their order, which one
 // is the control, and where each sample's stack lives.
 
-import { ROLE, type Run } from "@/api/types";
+import { type Analysis, ROLE, type Run } from "@/api/types";
 import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
+import { loadSettings } from "@/lib/settingsRequest";
+import { isAnalysisId } from "@/lib/analyses";
+import { basename } from "@/lib/format";
 import { CONTROL_SERIES, figureSeriesHex, seriesHex } from "@/lib/color";
 import { naturalCompare } from "@/features/library/libraryModel";
+import { orderedSeries } from "@/features/commands/commandModel";
 
 type Config = Run["config"];
 
@@ -35,7 +39,9 @@ export function conditionOrder(config: Config, tableNames: readonly string[] = [
   const files = read.filter((f): f is string => typeof f === "string");
   // the table's own names when given: a file read through a link is recorded at its target, in another folder
   const names = tableNames.length ? tableNames : files.map((f) => conditionOfFile(f, config?.condition_from));
-  return [...new Set(names)].filter(Boolean).sort(naturalCompare);
+  const sorted = [...new Set(names)].filter(Boolean).sort(naturalCompare);
+  // a dose or time series in its natural order (the base gel or control first), on every chart
+  return orderedSeries(sorted, controlOf(config)) ?? sorted;
 }
 
 /**
@@ -70,6 +76,7 @@ export const parentRunOf = (run: Pick<Run, "path" | "config">): ParentRun => ({
   control: controlOf(run.config),
   order: conditionOrder(run.config),
   recolour: controlColor(run.config),
+  tool: isAnalysisId(run.config?.tool) ? run.config.tool : null,
 });
 
 /** A stack file as its folder and name: "/d/ALMA 1.5%/dextran 2_2.oib" → "ALMA 1.5%/dextran 2_2". */
@@ -135,6 +142,30 @@ export function channelFlagWarnings(config: Config): { summary: string; detail: 
     ...(counted.length ? [{ summary: `${counted.length} ${one(counted.length)} with no live or dead stain named counted in the statistics`, detail: counted.map(line).join("; ") }] : []),
     ...(kept.length ? [{ summary: `${kept.length} ${one(kept.length)} with no live or dead stain named left out of the statistics`, detail: kept.map(line).join("; ") }] : []),
   ];
+}
+
+/** A condition's blanks (its background is a path or a list of them). */
+const blanksOf = (background: unknown): string[] => (Array.isArray(background) ? background : [background]).filter((b): b is string => typeof b === "string" && b !== "");
+
+/**
+ * How the run measured one of its stacks, as Explore's settings, for "Open in Explore": the
+ * form values the run recorded (a manifest run's `resolved`, a folder run's own switches with
+ * an inverted one turned back), the stack's blank (its condition's first; undefined for an
+ * analysis that takes none), all its condition's blanks when there are several, and the run's name.
+ */
+export function runSettingsFor(analysis: Analysis, run: Pick<Run, "path" | "config">, stack: string) {
+  const config = run.config;
+  const resolved = isObj(config?.resolved) ? config.resolved : {};
+  const flat = (p: Analysis["params"][number]) => {
+    const v = config?.[p.name];
+    return v === undefined ? [] : [[p.name, p.invert && typeof v === "boolean" ? !v : v] as const];
+  };
+  const values: Record<string, unknown> = analysis.input === "manifest" ? loadSettings(analysis, resolved) : Object.fromEntries(analysis.params.flatMap(flat));
+  const group = groupsOf(config).find((g) => Array.isArray(g.stacks) && g.stacks.some((st) => isObj(st) && st.path === stack));
+  const name = typeof resolved.title === "string" && resolved.title ? resolved.title : basename(run.path);
+  const blanks = blanksOf(group?.background);
+  // several blanks: the run subtracted their mean, which the preview takes as `blanks`; the first stands for them in the picker
+  return { values, blank: analysis.uses_blank ? (blanks[0] ?? null) : undefined, blanks: analysis.uses_blank && blanks.length > 1 ? blanks : undefined, name };
 }
 
 /** Each sample's stack file by its label, for "Open in Explore". */

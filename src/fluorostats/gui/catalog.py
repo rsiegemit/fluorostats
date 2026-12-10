@@ -30,7 +30,8 @@ from ..manifest import (
     SURFACE_MODES,
     Bound,
 )
-from ..report import METRICS_2D
+from ..report import METRICS_2D, OBJECT_METRICS, OPTIONAL_METRICS
+from .budget import MAX_DOWNSAMPLE
 from .forms import (
     OPENING_LABELS,
     SEGMENTATION_TEXT,
@@ -59,6 +60,8 @@ class Analysis(BaseModel):
     preview_fields: list[str] = []
     # the tables a run writes, by what each holds ("per_sample", "comparisons", ...)
     outputs: dict[str, str] = {}
+    # the per-stack columns each opt-in setting adds (`report.OPTIONAL_METRICS`), by setting
+    optional_metrics: dict[str, list[str]] = {}
 
 
 CONDITION_LABELS = {
@@ -180,6 +183,13 @@ QUANT_TEXT: dict[str, Text] = {
         "Densities per mm³",
         "Network length, junctions and branches per cubic millimetre, comparable across "
         "zoom levels.",
+    ),
+    "downsample_xy": Text(
+        "Pool pixels across",
+        "Averages this many pixels across before measuring: far less memory and time for "
+        "very large stacks. 1 keeps every pixel. Changes the results.",
+        True,
+        range=(1.0, float(MAX_DOWNSAMPLE), 1.0),
     ),
     "workers": WORKERS_TEXT,
 }
@@ -335,7 +345,7 @@ def _domains_run_params() -> list[Param]:
             default=_DOM["downsample_xy"],
             min=1,
             **_DOM_BOUNDS["downsample_xy"].param(),
-            max=8,
+            max=MAX_DOWNSAMPLE,
             advanced=True,
         ),
         Param(
@@ -494,6 +504,16 @@ def _depth_analysis() -> Analysis:
                 unit="µm",
             ),
             Param(
+                name="retention_depths_um",
+                label="Signal left at depths",
+                help="Depths below the surface in µm, separated by commas, e.g. 96, 240: each "
+                "stack's signal there as a share of its surface signal. Empty for none.",
+                kind="text",
+                default="",
+                unit="µm",
+                advanced=True,
+            ),
+            Param(
                 name="n_surface",
                 label="Surface slices to normalise by",
                 help="Profiles are divided by the mean of this many top slices.",
@@ -571,8 +591,9 @@ def _viability_depth_params() -> list[Param]:
         Param(
             name="shortcuts_2d",
             label="Compare 2D shortcuts with 3D",
-            help="Also reads each stack's live fraction from its middle slice and its "
-            "brightest slice, to set beside the flattened (MIP) and the true 3D values.",
+            help="Also reads each stack's viability and live fraction from its middle "
+            "slice, its brightest slice and the mean of its slices, to set beside the "
+            "flattened (MIP) and the true 3D values.",
             kind="boolean",
             default=False,
         ),
@@ -687,6 +708,14 @@ def _viability_analysis() -> Analysis:
     return analysis.model_copy(update={"params": seg})
 
 
+def _optional(command: str) -> dict[str, list[str]]:
+    """The opt-in measures of the quant ``command``'s settings, by setting (counting
+    objects: its counts, density and size, which pvalues.csv leaves untested)."""
+    names = {p.name for p in _cli.commands[command].params}
+    counts = {"count_objects": OBJECT_METRICS[command.removeprefix("quant")]}
+    return {k: list(v) for k, v in (counts | OPTIONAL_METRICS).items() if k in names}
+
+
 def catalog() -> list[Analysis]:
     """Every analysis the GUI offers, in the order the UI lists them."""
     return [
@@ -703,6 +732,7 @@ def catalog() -> list[Analysis]:
             previewable=True,
             tested_metrics=list(QUANT3D_TESTED),
             outputs=QUANT_OUTPUTS,
+            optional_metrics=_optional("quant3d"),
         ),
         Analysis(
             id="quant2d",
@@ -714,6 +744,7 @@ def catalog() -> list[Analysis]:
             previewable=True,
             tested_metrics=list(METRICS_2D),
             outputs=QUANT_OUTPUTS,
+            optional_metrics=_optional("quant2d"),
         ),
     ]
 

@@ -2,14 +2,14 @@
 // pair, Stouffer's pooled Z, Scheirer-Ray-Hare H per source, bootstrap intervals and
 // the samples a power plan needs. Every value is the table's own.
 
-import type { Scalar, Table } from "@/api/types";
+import type { AnalysisId, Scalar, Table } from "@/api/types";
 import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
-import { SIGNIFICANT, deltaText, qText } from "./board/words";
+import { SIGNIFICANT, deltaText, qText, sigText } from "./board/words";
 import { neededText, type SamplesNeeded } from "./commandModel";
-import { DELTA_THRESHOLDS, contrastLabel, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
+import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 
 /** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
 export { SIGNIFICANT };
@@ -93,13 +93,13 @@ const SOURCE_WORDS = (source: string) => (source.includes(":") ? `${source.split
  * stouffer.csv (Z per measure and pair) or scheirer_ray_hare.csv (H per measure and
  * source) as rows: a diamond where q < 0.05, an open dot otherwise, p and q in words.
  */
-export function statisticRows(t: Table, kind: "stouffer" | "srh"): DotRow[] {
+export function statisticRows(t: Table, kind: "stouffer" | "srh", tool: AnalysisId | null = null): DotRow[] {
   return t.rows.map((r, i) => {
     const q = at(t, r, "q");
     const sub = kind === "srh" ? SOURCE_WORDS(str(t, r, "source")) : `${str(t, r, "group_a")} vs ${str(t, r, "group_b")}`;
     return {
       key: `${str(t, r, "metric")}-${i}`,
-      label: metricInfo(str(t, r, "metric")).label,
+      label: metricInfo(str(t, r, "metric"), tool).label,
       sub,
       value: at(t, r, kind === "srh" ? "H" : "z"),
       mark: significant(q) ? "filled" : "hollow",
@@ -114,13 +114,13 @@ const level = (t: Table) => {
 };
 
 /** bootstrap_fold_change.csv: median(B) ÷ median(A) per measure and pair, with its bootstrap interval. */
-export function foldRows(t: Table): DotRow[] {
+export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
   const ci = level(t);
   return t.rows.map((r, i) => {
     const [lo, hi] = [at(t, r, "ci_low"), at(t, r, "ci_high")];
     return {
       key: `${str(t, r, "metric")}-${i}`,
-      label: metricInfo(str(t, r, "metric")).label,
+      label: metricInfo(str(t, r, "metric"), tool).label,
       sub: `${str(t, r, "group_b")} ÷ ${str(t, r, "group_a")}`,
       value: at(t, r, "fold_change_median"),
       low: lo,
@@ -164,4 +164,72 @@ export function neededRows(rows: readonly SamplesNeeded[]): DotRow[] {
     mark: r.needed === null ? "hollow" : "filled",
     note: r.needed !== null ? neededText(r) : `${neededText(r)} (power ${fmtPercent(r.powerAtMax, 0)} there)`,
   }));
+}
+
+/** One Welch test, read treated against control: the difference of the means with its 95% interval, t and df. */
+export interface WelchEffect {
+  metric: string;
+  a: string;
+  b: string;
+  difference: number | null;
+  low: number | null;
+  high: number | null;
+  t: number | null;
+  df: number | null;
+  q: number | null;
+  reason: string;
+}
+
+/** welch.csv as effects, each pair read treated against control (`controlSide`): a pair written the other way has its difference, interval and t negated. */
+export function welchEffects(t: Table, order: readonly string[] = [], control: string | null = null): WelchEffect[] {
+  const before = controlSide(order, control);
+  const neg = (v: number | null) => (v === null ? null : -v || 0);
+  return t.rows.map((r) => {
+    const e = { metric: str(t, r, "metric"), a: str(t, r, "group_a"), b: str(t, r, "group_b"), difference: at(t, r, "mean_difference"), low: at(t, r, "ci_low"), high: at(t, r, "ci_high"), t: at(t, r, "statistic"), df: at(t, r, "df"), q: at(t, r, "q"), reason: str(t, r, "reason") };
+    return before(e.a, e.b) ? { ...e, a: e.b, b: e.a, difference: neg(e.difference), low: neg(e.high), high: neg(e.low), t: neg(e.t) } : e;
+  });
+}
+
+/** "Area fraction: Treated − Control 0.21 (95% CI 0.08 to 0.34), t = 3.9, df = 5.2, q = 0.02", or why it was not tested. */
+export function welchText(e: WelchEffect, unit = "", scale = 1): string {
+  if (e.difference === null) return `${e.a} − ${e.b}: not tested${e.reason ? ` (${e.reason})` : ""}`;
+  const u = unit ? ` ${unit}` : "";
+  const v = (x: number) => sigText(x * scale);
+  const ci = e.low !== null && e.high !== null ? ` (95% CI ${v(e.low)} to ${v(e.high)}${u})` : "";
+  const td = e.t !== null && e.df !== null ? `, t = ${sigText(e.t)}, df = ${sigText(e.df)}` : "";
+  return `${e.a} − ${e.b} ${v(e.difference)}${u}${ci}${td}, ${qText(e.q)}`;
+}
+
+/** Per measure, each pair's difference of the means with its 95% interval: filled where q < 0.05. */
+export function welchForests(effects: readonly WelchEffect[]): { metric: string; rows: DotRow[] }[] {
+  return groupOrder(effects.map((e) => e.metric)).map((metric) => ({
+    metric,
+    rows: effects
+      .filter((e) => e.metric === metric)
+      .map((e, i) => ({
+        key: `${metric}-${e.a}-${e.b}-${i}`,
+        label: `${e.a} − ${e.b}`,
+        value: e.difference,
+        low: e.low,
+        high: e.high,
+        mark: significant(e.q) ? "filled" : "hollow",
+        note: e.difference === null ? `not tested${e.reason ? ` (${e.reason})` : ""}` : `${qText(e.q)}; t = ${e.t === null ? "—" : sigText(e.t)}, df = ${e.df === null ? "—" : sigText(e.df)}`,
+      })),
+  }));
+}
+
+/** The Welch tests answered first: each clear difference of the means (q < 0.05) with its interval, else that none is. */
+export function welchVerdict(effects: readonly WelchEffect[], tool: AnalysisId | null = null): string {
+  const ran = effects.filter((e) => e.q !== null).sort((x, y) => x.q! - y.q!);
+  if (ran.length === 0) return "No pair could be tested.";
+  const clear = ran.filter((e) => significant(e.q));
+  const words = (e: WelchEffect) => {
+    const info = metricInfo(e.metric, tool);
+    // a share's difference in percentage points
+    const percent = info.format === "percent";
+    return `${info.label}: means differ by ${welchText(e, percent ? "percentage points" : (info.unit ?? ""), percent ? 100 : 1)}`;
+  };
+  if (clear.length === 0) return `No clear difference of the means (every q ≥ ${SIGNIFICANT}; the closest: ${words(ran[0]!)}).`;
+  const rest = ran.length - clear.length;
+  return `${clear.slice(0, VERDICT_TESTS).map(words).join("; ")}${clear.length > VERDICT_TESTS ? `; and ${clear.length - VERDICT_TESTS} more` : ""}.${rest ? ` Not clear: ${rest} other${rest === 1 ? "" : "s"} (q ≥ ${SIGNIFICANT}).` : ""}`;
 }

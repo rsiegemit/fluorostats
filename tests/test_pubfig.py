@@ -72,6 +72,20 @@ def test_save_figure_writes_each_path_at_its_dpi_and_closes(tmp_path):
     assert not plt.fignum_exists(fig.number)
 
 
+def test_save_figure_writes_vector_files_without_a_creation_date(tmp_path):
+    def draw(name: str) -> bytes:
+        fig = plt.figure(figsize=(1, 1))
+        fig.gca().plot([0, 1], [0, 1])
+        pubfig.save_figure(fig, {tmp_path / name: None})
+        return (tmp_path / name).read_bytes()
+
+    pdf = draw("a.pdf")
+    assert b"/CreationDate" not in pdf
+    # the same figure is the same bytes, whenever and wherever it is drawn
+    assert draw("b.pdf") == pdf
+    assert b"<dc:date>" not in draw("a.svg")
+
+
 @pytest.mark.parametrize("xanchor", [None, 0.03])
 def test_panel_draws_letter_and_title(xanchor):
     fig, ax = plt.subplots()

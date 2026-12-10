@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Dialog, Keys, Switch, Tooltip } from "@/components";
+import { host } from "@/lib/host";
+import { menuShortcuts } from "@/lib/host/appMenu";
 import { SHORTCUTS, SHORTCUT_GROUPS, setSingleKeys, singleKeysOn, type Shortcut } from "@/lib/shortcuts";
 import s from "./ShortcutsSheet.module.css";
 
@@ -78,6 +80,19 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
             </ul>
           </section>
         ))}
+        {/* the desktop app's menu bar, read from the entries it is built from */}
+        {host.desktop && (
+          <section aria-labelledby="keys-group-menu">
+            <h3 id="keys-group-menu" className={s.group}>
+              Menu bar
+            </h3>
+            <ul className={s.list}>
+              {menuShortcuts(host.platform === "mac").map((m) => (
+                <Row key={m.label} shortcut={m} />
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </Dialog>
   );

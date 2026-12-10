@@ -59,6 +59,9 @@ export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w:
     .domain([lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad])
     .range([h - m.bottom, m.top])
     .nice(TICKS.journal);
+  // a share never passes 100 %: its axis stops there rather than at 120 %
+  const [d0, d1] = y.domain() as [number, number];
+  if (format === "percent" && lo >= 0 && hi <= 1 && d1 > 1) y.domain([d0, 1]);
   const ticks = y.ticks(TICKS.journal);
   const x = scaleBand<string>()
     .domain(groups.map((g) => g.name))

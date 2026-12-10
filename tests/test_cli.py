@@ -53,6 +53,39 @@ def test_cli_quant3d(tmp_path):
     assert df["channel_used"].iloc[0].startswith("0")
 
 
+def test_cli_quant3d_downsample_xy_pools_every_channel_and_records_it(tmp_path):
+    make_dataset(tmp_path / "in", blob_3d)
+    base = ["quant3d", "--input", str(tmp_path / "in"), "--no-skeleton", "--no-plots"]
+    full = CliRunner().invoke(cli, [*base, "--output", str(tmp_path / "full")])
+    pooled = CliRunner().invoke(
+        cli, [*base, "--output", str(tmp_path / "pooled"), "--downsample-xy", "2"]
+    )
+    assert full.exit_code == 0 and pooled.exit_code == 0, pooled.output
+    a = pd.read_csv(tmp_path / "full" / "per_file.csv")
+    b = pd.read_csv(tmp_path / "pooled" / "per_file.csv")
+    # the measured grid: 48 x 48 pixels pooled 2 x 2, each pixel twice as wide
+    assert set(a["shape"]) == {"(1, 8, 48, 48)"} and set(b["shape"]) == {"(1, 8, 24, 24)"}
+    assert set(b["voxel_size_um"]) == {"(1.0, 2.0, 2.0)"}
+    # a 2 x 2 average keeps the bright square, so the measured share barely moves
+    assert np.allclose(a["volume_fraction"], b["volume_fraction"], atol=0.05)
+    config = json.loads((tmp_path / "pooled" / "run_config.json").read_text())
+    assert config["downsample_xy"] == 2
+    assert json.loads((tmp_path / "full" / "run_config.json").read_text())["downsample_xy"] == 1
+
+
+def test_pooled_volume_is_unchanged_at_one_and_pools_each_channel():
+    from fluorostats.cli_measure import pooled_volume
+
+    arr = np.arange(2 * 3 * 5 * 6, dtype=np.uint16).reshape(2, 3, 5, 6)
+    meta = {"voxel_size_um": (2.0, 0.5, 0.25), "channel_names": ["a", "b"]}
+    assert pooled_volume(arr, meta, 1) == (arr, meta)
+    pooled, scaled = pooled_volume(arr, meta, 2)
+    assert pooled.shape == (2, 3, 2, 3) and pooled.dtype == np.float32
+    assert pooled[1, 2, 0, 0] == arr[1, 2, :2, :2].mean()  # the odd row is cropped
+    assert scaled["voxel_size_um"] == (2.0, 1.0, 0.5) and scaled["downsample_xy"] == 2
+    assert meta["voxel_size_um"] == (2.0, 0.5, 0.25)  # the caller's metadata is not changed
+
+
 def test_cli_formats():
     res = CliRunner().invoke(cli, ["formats"])
     assert res.exit_code == 0

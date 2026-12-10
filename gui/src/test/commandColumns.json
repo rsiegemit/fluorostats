@@ -265,6 +265,10 @@
   "cliffs_delta",
   "test",
   "correction",
-  "reason"
+  "reason",
+  "mean_difference",
+  "ci_low",
+  "ci_high",
+  "df"
  ]
 }

@@ -1,9 +1,9 @@
 import { SIGNIFICANT, deltaText, statText } from "./board/words";
-import { contrastLabel, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
+import { contrastLabel, deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
 import { correctionText } from "./columnNames";
 import s from "./ContrastsTable.module.css";
 
-/** p or q to two significant figures, "< 0.001" below that. */
+/** p or q to two significant figures, in scientific notation when tiny. */
 export const fmtP = statText;
 
 const REASONS: Record<string, string> = {
@@ -64,6 +64,13 @@ function ContrastsHead({ pairs }: { pairs: boolean }) {
   );
 }
 
+/** A tested pair in words: which condition tends higher and, when q does not reach 0.05, that the difference is not clear. */
+function inWords(t: Contrast): string {
+  const words = deltaWords(t.delta, t.a, t.b);
+  const unclear = t.q !== null && t.q >= SIGNIFICANT && t.delta !== null && deltaSize(t.delta) !== "negligible";
+  return unclear ? `${words}, not clear (q = ${fmtP(t.q)})` : words;
+}
+
 function ContrastRow({ test: t, metrics, pairs, first }: { test: Contrast; metrics: readonly MetricSpec[]; pairs: boolean; first: boolean }) {
   const label = contrastLabel(t, metrics);
   return (
@@ -80,7 +87,7 @@ function ContrastRow({ test: t, metrics, pairs, first }: { test: Contrast; metri
       <td className={s.r}>{fmtP(t.p)}</td>
       <td className={s.r}>{fmtP(t.q)}</td>
       <td className={s.r}>{deltaText(t.delta)}</td>
-      <td className={s.words}>{t.p === null ? notTested(t) : deltaWords(t.delta, t.a, t.b)}</td>
+      <td className={s.words}>{t.p === null ? notTested(t) : inWords(t)}</td>
     </tr>
   );
 }

@@ -30,6 +30,7 @@ ParamKind = Literal[
     "group",  # one value of the group column
     "color",  # a colour, as #rrggbb
     "filters",  # rows to keep, each "COLUMN=VALUE" of the input table
+    "measure_filters",  # a measure's rows to keep for it alone, each "METRIC:COLUMN=VALUE"
     "order",  # groups of the group column in an order, comma-separated
     "file",  # a second input file (an image or stack), chosen in the library
     "table",  # a second input table (a CSV), chosen in the library

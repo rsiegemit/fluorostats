@@ -2,8 +2,8 @@
 
 ``--overwrite`` (every command that writes an output folder), the segmentation
 options ``quant3d`` and ``render`` share (so a render shows the mask quant3d
-measures), the coverage-uniformity tiling of ``quant2d`` and ``quant3d`` and
-``quant3d``'s ``--densities``, the look of their comparison plots, the figure theme options of
+measures), the coverage-uniformity tiling of ``quant2d`` and ``quant3d``,
+``quant3d``'s ``--downsample-xy`` and ``--densities``, the look of their comparison plots, the figure theme options of
 the figure commands, and the parsing of a ``--channel`` value and of ``GROUP=#RRGGBB`` colours.
 """
 
@@ -145,6 +145,20 @@ _COVERAGE_TILING = (
         help="Statistic of each tile's coverage map for coverage uniformity: mean (the "
         "coverage fraction) or median (CAN AFFECT RESULTS)",
     ),
+)
+
+# quant3d's opt-in lateral pooling (cli_measure.pooled_volume), as the domains manifest's
+# downsample_xy: the remedy when a stack is too large for the computer's memory.
+downsample_xy_option = click.option(
+    "--downsample-xy",
+    type=click.IntRange(min=1),
+    default=1,
+    show_default=True,
+    help="Average each N x N block of pixels of every z-slice before measuring, as the "
+    "domains analysis's downsample_xy: about N² times less memory and time for very large "
+    "stacks (e.g. a full Keyence BZ-X field); 1 = every pixel. --sigma, --bg-radius and "
+    "--min-size then count pooled pixels, and the voxel size is N times larger in x and y "
+    "(CHANGES THE RESULTS)",
 )
 
 # quant3d's zoom-safe densities (metrics_3d.normalise_skeleton_metrics).

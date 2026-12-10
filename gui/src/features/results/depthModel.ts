@@ -4,6 +4,7 @@
 import { ROLE, type Scalar, type Table } from "@/api/types";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { conditionSeries } from "@/lib/color";
+import { startsAboveGel } from "@/lib/depthSurface";
 import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
@@ -96,6 +97,28 @@ export function fitVerdict(row: FitRow, threshold: number | null): string {
   if (row.lambdaBeyond?.side === "below") return `No: λ is shorter than one z-step${bound("<")}, not resolved`;
   if (row.lambdaOutOfRange) return "No: λ outside the depths sampled (longer than the stack, or shorter than a step)";
   return threshold === null ? "No: R² too low" : `No: R² ${fmtNumber(row.r2)} below ${fmtNumber(threshold)}`;
+}
+
+/**
+ * A depth run measured from the first slice whose stacks (primaries) seem to start above the
+ * gel, by their own raw profile (depth_profiles_long.csv): a caveat naming them, since their
+ * area under the curve also measures what is above the gel. Empty otherwise.
+ */
+export function firstSliceWarnings(surface: unknown, profiles: Table | null): { summary: string; detail: string }[] {
+  if (surface !== "first_slice" || !profiles) return [];
+  const ri = col(profiles, "role");
+  const primaries = { ...profiles, rows: profiles.rows.filter((r) => ri < 0 || r[ri] !== ROLE.aux) };
+  const above = stackCurves(primaries, "raw_mean")
+    .filter((c) => startsAboveGel(c.points.map((p) => p.mean)))
+    .map((c) => c.name);
+  if (!above.length) return [];
+  const one = above.length === 1;
+  return [
+    {
+      summary: `${above.length} ${one ? "stack seems" : "stacks seem"} to start above the gel, measured from the first slice`,
+      detail: `${above.join(", ")}: ${one ? "its" : "their"} brightest slice lies well below the first, so ${one ? "its" : "their"} area under the curve also measures what is above the gel. Run again with the gel surface detected automatically to measure from the gel.`,
+    },
+  ];
 }
 
 /** Whether any stack has a detected-surface value (offset or censored share) worth a column. */

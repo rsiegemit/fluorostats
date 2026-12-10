@@ -42,6 +42,14 @@ export interface AppMenu {
   help: MenuEntry[];
 }
 
+/** A question before something that cannot be taken back: its title, one sentence on why, and its two answers. */
+export interface Question {
+  title: string;
+  message: string;
+  ok: string;
+  cancel: string;
+}
+
 export interface Host {
   /** The desktop app's window, not a browser tab. */
   readonly desktop: boolean;
@@ -74,6 +82,9 @@ export interface Host {
   setTitle(title: string): void;
   /** Whether an analysis is running, so closing the window can ask first. */
   setBusy(busy: boolean): void;
+  /** A run ended (`id`, its job): the desktop app, when its window is not in front, badges and bounces
+      its Dock icon and shows a notification of `title` and `body`; elsewhere nothing (the page's toast says it). */
+  runFinished(id: string, title: string, body: string): void;
   setMenu(menu: AppMenu): Promise<void>;
   /** Files and folders dropped on the window, as paths; returns the way to stop listening. */
   onDrop(handler: (paths: string[]) => void): () => void;
@@ -81,4 +92,7 @@ export interface Host {
   onOpened(handler: (paths: string[]) => void): () => void;
   /** A short message in the platform's own alert. */
   notify(message: string): Promise<void>;
+  /** A yes-or-no question in the system's own sheet: true for `ok`, false for `cancel`; null where there
+      is no such sheet (the browser), so the page asks in place instead. */
+  confirm(question: Question): Promise<boolean | null>;
 }

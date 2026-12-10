@@ -13,19 +13,28 @@ const fake = vi.hoisted(() => ({
   saveFile: vi.fn(),
   reveal: vi.fn(),
   notify: vi.fn(async () => {}),
+  confirm: vi.fn(async () => null),
 }));
 vi.mock("./index", () => ({ host: fake }));
 vi.mock("@/api/hooks", () => ({
+  keys: { roots: ["roots"] },
   useFormats: () => ({ data: [{ name: "OIB", extensions: [".oib"] }] }),
   useRoots: () => ({ data: { roots: ["/home/me"], workdir: "/work" } }),
 }));
+// the engine makes what the user chose readable (an external drive), unless it refuses it (a whole disk)
+const grantRoots = vi.hoisted(() => vi.fn());
+vi.mock("@/api/client", () => ({ api: { grantRoots } }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ setQueryData: vi.fn() }) }));
 
 import { downloadBlob, SAVED_EVENT } from "../download";
 import { NativePicker } from "./NativePicker";
-import { middleTruncate, SavedNotice, savedName } from "./SavedNotice";
+import { middleTruncate, SavedNotice, savedFolder, savedName } from "./SavedNotice";
 import { SaveLink } from "./SaveLink";
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  grantRoots.mockImplementation(async (paths: string[]) => ({ roots: ["/home/me", ...paths.filter((p) => !p.startsWith("/home/me"))], workdir: "/work", start: "/home/me" }));
+});
 afterEach(() => vi.useRealTimers());
 
 const settle = () => act(async () => {});
@@ -59,7 +68,17 @@ describe("NativePicker", () => {
     await settle();
     expect(cancelled).toHaveBeenCalled();
 
+    // a folder chosen outside the home folder (an external drive) is made readable and handed over
+    const onDrive = vi.fn();
+    fake.pickFolder.mockResolvedValueOnce("/Volumes/Lab drive");
+    picker({ kind: "folder", onPick: onDrive });
+    await settle();
+    expect(grantRoots).toHaveBeenCalledWith(["/Volumes/Lab drive"]);
+    expect(onDrive).toHaveBeenCalledWith("/Volumes/Lab drive");
+
+    // one the engine refuses stays outside, and is said so
     const onPick = vi.fn();
+    grantRoots.mockRejectedValueOnce(new Error("a whole disk"));
     fake.pickFolder.mockResolvedValueOnce("/Volumes/usb");
     const refused = picker({ kind: "folder", onPick });
     await settle();
@@ -101,7 +120,7 @@ describe("saving in the desktop app", () => {
     render(<SavedNotice />);
     fake.saveFile.mockResolvedValueOnce("/home/me/figs/Fig 1.svg").mockResolvedValueOnce(null);
     await act(() => downloadBlob(new Blob(["x"]), "Fig 1.svg"));
-    expect(screen.getByRole("status").textContent).toContain("Saved Fig 1");
+    expect(screen.getByRole("status").textContent).toContain("Saved Fig 1.svg in figs");
     expect(screen.getByTitle("/home/me/figs/Fig 1.svg")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Show in Finder"));
     expect(fake.reveal).toHaveBeenCalledWith("/home/me/figs/Fig 1.svg");
@@ -114,12 +133,13 @@ describe("saving in the desktop app", () => {
     expect(screen.getByRole("status").textContent).toBe("");
   });
 
-  it("names a saved file in words, its middle left out when long", () => {
-    expect(savedName("/r/ALMA_0.5_dextran_1_qc.png")).toBe("ALMA 0.5 dextran 1 qc");
+  it("names a saved file and its folder as Finder does, the middle left out when long", () => {
+    expect(savedName("/r/Structures per mm³.png")).toBe("Structures per mm³.png");
     expect(savedName("/r/.png")).toBe(".png");
+    expect(savedFolder("/home/me/figures/Fig 1.png")).toBe("figures");
     const long = savedName("/r/Lab_Gel_Dextran_Series_rounded_structures_2026-12-09_all_tables.zip");
     expect(long).toHaveLength(36);
-    expect(long).toBe("Lab Gel Dextran Se…-12-09 all tables");
+    expect(long).toBe("Lab_Gel_Dextran_Se…09_all_tables.zip");
     expect(middleTruncate("short", 10)).toBe("short");
   });
 });

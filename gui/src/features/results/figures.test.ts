@@ -91,6 +91,27 @@ describe("figure titles and navigation", () => {
     expect(figureTitle("figures/GelMA-ALMA_1_2_qc")).toBe("GelMA-ALMA 1 2 qc");
   });
 
+  it("captions a segmentation overlay with its condition and sample, each once", () => {
+    expect(figureCaption("overlays/Tube A/1_overlay", "overlay", new Map())).toBe("Tube A · 1");
+    expect(figureCaption("overlays/GelMA/GelMA_2_overlay", "overlay", new Map())).toBe("GelMA 2");
+    expect(figureCaption("overlays/b1_overlay", "overlay", new Map())).toBe("b1");
+  });
+
+  it("names a per-stack live/dead figure by condition and sample once", () => {
+    // the run names it <condition>_<label>_livedead, and the label may start with the condition again
+    expect(figureTitle("figures/Day_1_Day_1_GelMA_1_day_1_livedead")).toBe("Day 1 GelMA 1 day 1, live/dead");
+    expect(figureTitle("figures/GelMA_1_day_GelMA_1_day_1_livedead")).toBe("GelMA 1 day 1, live/dead");
+    expect(figureTitle("figures/GelMA_1_day_GelMA_1_day_GelMA_1_day_1_livedead")).toBe("GelMA 1 day 1, live/dead");
+    expect(figureTitle("figures/dense_dense_4_livedead")).toBe("Dense 4, live/dead");
+    // a viability run records each stem's label: the caption is the label, the condition once
+    const config = { figure_labels: { "GelMA_1_day_GelMA_1_day_1_livedead": "GelMA 1 day (1)" }, resolved: { groups: [{ name: "GelMA 1 day", stacks: [{ label: "GelMA 1 day (1)" }] }] } };
+    expect(figureCaption("figures/GelMA_1_day_GelMA_1_day_1_livedead", "stack", sampleNames(config))).toBe("GelMA 1 day (1)");
+  });
+
+  it("titles a box, bar or strip plot of one measure by the measure", () => {
+    expect(["figures/live_cov_frac_box", "figures/viability_area_box", "figures/live_frac_3d_box", "strip_live_density_permm2"].map(figureTitle)).toEqual(["Live coverage", "Viability (by area)", "Live volume fraction (3D)", "Live cells per mm²"]);
+  });
+
   it("names a summary figure by the measure it draws, as the dictionary does, not by its file name", () => {
     expect(figureTitle("fig_auc_normalized_0_100um")).toBe("Normalised AUC, 0–100 µm");
     expect(figureTitle("fig_auc_absolute_0_100um")).toBe("Absolute AUC, 0–100 µm");

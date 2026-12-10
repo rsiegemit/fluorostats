@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from fluorostats.cli import cli  # noqa: E402
 from fluorostats.gui import app as gui_app  # noqa: E402
 from fluorostats.gui import create_app  # noqa: E402
+from fluorostats.gui import files as gui_files  # noqa: E402
 from fluorostats.gui.files import classify  # noqa: E402
 from fluorostats.gui.security import TOKEN_HEADER, confine  # noqa: E402
 from fluorostats.gui.settings import GuiSettings  # noqa: E402
@@ -185,6 +186,21 @@ def test_files_lists_and_classifies(env, monkeypatch):
     assert run["in_run"] is True
 
 
+def test_files_says_when_the_system_refuses_a_folder(env, monkeypatch):
+    """A folder the system will not let the engine read (macOS privacy settings) answers
+    403 with a reason of its own, not "is not a folder"."""
+
+    def refuse(*_args):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(gui_files, "list_folder", refuse)
+    res = env["client"].get("/api/files", params={"path": str(env["root"])})
+    assert res.status_code == 403
+    detail = res.json()["detail"]
+    assert detail["reason"] == "permission"
+    assert detail["message"].endswith("could not be read: Operation not permitted")
+
+
 def test_in_run_looks_up_to_the_run_but_not_past_the_root(tmp_path):
     from fluorostats.gui.files import RUN_DEPTH, RUN_RECORD, in_run
 
@@ -248,6 +264,8 @@ def test_network_volumes_are_listed_by_name_without_being_read(tmp_path, monkeyp
     listing = files.list_folder(tmp_path, (tmp_path,))
     assert [(e.name, e.kind, e.modified) for e in listing.entries] == [("share", "folder", 0.0)]
     assert read == []
+    # marked, so a fill that reads sub-folders on its own never opens it unasked
+    assert listing.entries[0].network
 
 
 def test_mount_tables_are_read_without_touching_volumes(tmp_path, monkeypatch):
@@ -341,6 +359,17 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert by_id["viability"].group_fields == ["name", "color", "control", "stacks"]
     assert "background" in by_id["depth"].group_fields and "color" in by_id["domains"].group_fields
     assert "area_fraction" in by_id["quant2d"].tested_metrics
+    # each opt-in setting's measures, for the board to show when a run turned it on
+    from fluorostats.report import OPTIONAL_METRICS
+
+    spread = by_id["quant2d"].optional_metrics
+    assert spread["point_pattern"] == OPTIONAL_METRICS["point_pattern"]
+    assert spread["object_homogeneity"] == ["object_centroid_gini", "object_centroid_cv"]
+    # a counting run's counts lead its board too (pvalues.csv tests only the network/coverage set)
+    counts = by_id["quant3d"].optional_metrics["count_objects"]
+    assert counts == ["n_objects", "object_density_per_mm3", "median_eq_diameter_um"]
+    names = {p.name for p in by_id["quant2d"].params}
+    assert set(spread) <= names and by_id["depth"].optional_metrics == {}
     surface = {p.name: p for p in by_id["depth"].params}["surface"]
     assert surface.default == "first_slice" and surface.choices == ["first_slice", "detect"]
 
@@ -360,9 +389,11 @@ def test_catalog_says_where_each_setting_goes_in_a_manifest_and_a_preview():
         viability_batch.SEG_FIELDS
     )
     assert not any(by_id["depth"].values()) and not any(by_id["quant3d"].values())
-    # the preview's settings are its request model's fields, without the stack and its blank
+    # the preview's settings are its request model's fields, without the stack and its blank(s)
     served = {a.id: a.preview_fields for a in get_analyses()}
-    assert served["depth"] == [f for f in DepthIn.model_fields if f not in ("path", "blank")]
+    assert served["depth"] == [
+        f for f in DepthIn.model_fields if f not in ("path", "blank", "blanks")
+    ]
     assert "params" in served["domains"] and "measure_skeleton" in served["quant3d"]
     assert preview_fields("nope") == []
 

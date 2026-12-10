@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { colorOf } from "./dotScales";
 import { useCopy } from "@/lib/useCopy";
-import { findingSentence } from "./findings";
+import { findingSentence, longNames } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
 import { useOpenInExplore, WidePanel, type PanelContext } from "./ResultPanel";
 import { above, correctionPhrase, runTest, qText } from "./words";
 import { COPY_SENTENCE, PANEL_CHART_H, TOOLS } from "./tools";
+import { Button } from "@/components";
 import s from "./Board.module.css";
 
 /** The facts in three columns: a number, and what it means under it. */
@@ -31,7 +32,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const names = groups.map((g) => g.name);
   const [pair, setPair] = useState<Pair | null>(() => defaultPair(tests, names, board.control));
   const { copy, label } = useCopy();
-  const onOpen = useOpenInExplore();
+  const onOpen = useOpenInExplore(board);
   const a = groups.find((g) => g.name === pair?.a);
   const b = groups.find((g) => g.name === pair?.b);
   const t = pair ? runTest(tests, pair.a, pair.b) : null;
@@ -44,7 +45,9 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
 
   const left = (
     <>
-      <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
+      <p className={s.finding} title={longNames(groups)}>
+        {findingSentence(metric, groups, tests)}
+      </p>
       <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} pair={pair} bracket={bracket} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       <p className={`${s.caption} ${s.whole}`}>Each dot is one sample (one stack), each bar a mean. The bracket marks the pair being compared.</p>
     </>
@@ -55,13 +58,12 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
       <p className={s.verdict}>{said}</p>
       <Facts facts={facts} />
       {note && (
-        <p className={s.note}>
-          {note}{" "}
-          <button type="button" className={s.link} onClick={() => board.setOpen({ column: metric.column, tool: "plan" })}>
+        <div className={s.note}>
+          <p>{`${note} ${TOOLS.plan.name} estimates how many would settle it.`}</p>
+          <Button size="sm" className={s.noteAction} onClick={() => board.setOpen({ column: metric.column, tool: "plan" })}>
             {TOOLS.plan.name}
-          </button>{" "}
-          estimates how many would settle it.
-        </p>
+          </Button>
+        </div>
       )}
       <OtherPairs ctx={ctx} pair={pair} onPick={setPair} />
     </WidePanel>

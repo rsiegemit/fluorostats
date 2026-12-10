@@ -6,7 +6,8 @@ import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { APP_NAME } from "@/lib/appName";
 import { basename, dirname, fileStem } from "../format";
 import { isMac, SHORTCUTS, type ShortcutId } from "../shortcuts";
-import type { AppMenu, MenuCommand, RecentGroup } from "./types";
+import { CLOSE_WINDOW, ZOOM_KEYS } from "./menuKeys";
+import type { AppMenu, MenuCommand, MenuEntry, RecentGroup } from "./types";
 
 /** A shortcut as a menu accelerator ("CmdOrCtrl+K"); none for keys a menu cannot carry (sequences, single keys). */
 export function accelerator(id: ShortcutId): string | undefined {
@@ -43,7 +44,7 @@ export interface MenuActions {
   /** Experiment's "Save experiment…" can be used. */
   canSave: boolean;
   press: (id: ShortcutId) => void;
-  /** The settings sheet, and the app's help pages in the browser. */
+  /** The settings sheet, and the app's own help (offline, in the window). */
   settings: () => void;
   help: () => void;
   /** The datasets, runs and stacks opened lately, newest first, and how to open each again. */
@@ -109,6 +110,33 @@ export function appMenu(a: MenuActions): AppMenu {
     ],
     help: [{ id: "help", label: `${APP_NAME} Help`, run: a.help }, shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
   };
+}
+
+/** A menu-bar command with keys, as the keyboard sheet lists it: "View › Zoom In", ["mod", "="]. */
+export interface MenuShortcut {
+  label: string;
+  keys: string[];
+}
+
+const noop = () => {};
+/** The menu with nothing to act on: only its words and keys are read. */
+const IDLE: MenuActions = {
+  go: noop, pickFolder: noop, pickStack: noop, showLibrary: noop, run: noop, runBlocked: false, canSave: true, press: noop, settings: noop, help: noop,
+  recent: { datasets: [], runs: [], stacks: [] }, open: noop, openRun: noop, clearRecent: noop,
+};
+
+/** Every command of the menu bar that has keys, read from the entries the menu bar is built from (appMenu,
+    ZOOM_KEYS, CLOSE_WINDOW), so the keyboard sheet and the menu cannot disagree. */
+export function menuShortcuts(mac: boolean): MenuShortcut[] {
+  const menu = appMenu(IDLE);
+  const listed = (title: string, entries: readonly (MenuEntry | { label: string; accelerator?: string })[]) =>
+    entries.flatMap((e) => (e === "separator" || !e.accelerator ? [] : [{ label: `${title} › ${e.label}`, keys: e.accelerator.split(/\+(?=.)/).map((k) => (k === "CmdOrCtrl" ? "mod" : k)) }]));
+  return [
+    ...(mac ? listed("FluoroStats", menu.app) : []),
+    ...listed("File", [...menu.file, ...(mac ? [CLOSE_WINDOW] : menu.app)]),
+    ...listed("View", [...menu.view, ...ZOOM_KEYS]),
+    ...listed("Help", menu.help),
+  ];
 }
 
 /** Run the screen's own "run" button (marked data-command="run") if it shows one that is enabled; else go to Experiment. */

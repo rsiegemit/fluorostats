@@ -12,8 +12,22 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
-from scipy.ndimage import label
+from scipy import ndimage as ndi
 from skimage.measure import euler_number
+from skimage.measure._regionprops_utils import EULER_COEFS3D_26
+
+from .distance import chunk_slices
+from .segment import label_compact, label_sizes
+
+# skimage's 2x2x2 configuration weights: each voxel's configuration index is the sum
+# of these over the voxel and its predecessors, a number 0..255.
+_EULER_CONFIG = np.array(
+    [
+        [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+        [[0, 0, 0], [0, 1, 4], [0, 2, 8]],
+        [[0, 0, 0], [0, 16, 64], [0, 32, 128]],
+    ]
+)
 
 
 def volume_fraction(mask: np.ndarray) -> float:
@@ -44,25 +58,52 @@ def connectivity_metrics(mask: np.ndarray) -> dict:
     # counts face-connected components like label_3d. Objects touching only at an
     # edge or corner are therefore 2 components but one object for χ, so these two
     # values are not a consistent pair of Betti numbers.
-    mask = np.asarray(mask) > 0
-    labeled, n_comp = label(mask)
-    euler = int(euler_number(mask, connectivity=3))
+    mask = np.asarray(mask)
+    if mask.dtype != bool:  # a boolean mask is used as it is, not copied
+        mask = mask > 0
+    labeled, n_comp = label_compact(mask)
+    if mask.ndim == 3:
+        euler = euler_number_3d(mask)
+    else:
+        euler = int(euler_number(mask, connectivity=3))
 
     # Largest component fraction
-    total_fg = mask.sum()
+    total_fg = np.count_nonzero(mask)
     if total_fg == 0 or n_comp == 0:
         lcf = float("nan")  # no component: undefined, not 0
     else:
-        component_sizes: np.ndarray = np.bincount(labeled.ravel())
+        component_sizes = label_sizes(labeled, n_comp)
         # Index 0 is background, skip it
-        largest = int(component_sizes[1:].max()) if len(component_sizes) > 1 else 0
-        lcf = float(largest / total_fg)
+        lcf = float(int(component_sizes[1:].max()) / total_fg)
 
     return {
         "n_components": n_comp,
         "euler_number": euler,
         "largest_component_fraction": float(lcf),
     }
+
+
+def euler_number_3d(mask: np.ndarray) -> int:
+    """``skimage.measure.euler_number(mask, connectivity=3)`` of a 3D boolean mask, the
+    same integer at a fraction of its memory.
+
+    skimage pads the whole volume as int64, convolves it with `_EULER_CONFIG` into a
+    second int64 volume and counts the 256 configuration indices (24 bytes a voxel).
+    The index of a padded slice depends only on that slice and the one before it, so
+    the counts are summed here over a few slices at a time (`distance.chunk_slices`),
+    in uint8 (the indices fit in a byte)."""
+    nz, ny, nx = mask.shape
+    counts = np.zeros(256, np.int64)
+    step = chunk_slices(mask.shape)
+    for z0 in range(0, nz + 2, step):  # padded slices z0..z1-1, with z0-1
+        z1 = min(z0 + step, nz + 2)
+        block = np.zeros((z1 - z0 + 1, ny + 2, nx + 2), np.uint8)
+        for k, zp in enumerate(range(z0 - 1, z1)):
+            if 1 <= zp <= nz:  # padded slice zp is the mask's slice zp - 1
+                block[k, 1:-1, 1:-1] = mask[zp - 1]
+        index = ndi.convolve(block, _EULER_CONFIG, mode="constant", cval=0)[1:]
+        counts += np.bincount(index.ravel(), minlength=256)
+    return int(0.125 * EULER_COEFS3D_26 @ counts)
 
 
 # ---------------------------------------------------------------------------

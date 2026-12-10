@@ -34,7 +34,8 @@ function group(kind: ManifestKind, fields: readonly string[], c: Condition, colo
   const stacks = c.stacks.map((st: DraftStack) =>
     ANALYSES[kind].extras ? { label: stackLabel(c, st), path: st.path, role: st.role } : { label: stackLabel(c, st), path: st.path },
   );
-  const g: ManifestGroup = { name: c.name, stacks };
+  // spaces around a name (a folder's "   Gel") are not part of it; the stacks' paths keep the folder's own
+  const g: ManifestGroup = { name: c.name.trim(), stacks };
   if (fields.includes("color")) g.color = colorHex;
   if (fields.includes("background") && c.blanks.length) g.background = c.blanks.length === 1 ? c.blanks[0] : [...c.blanks];
   if (fields.includes("control") && isControl) g.control = true;

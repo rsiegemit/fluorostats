@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use tauri::path::BaseDirectory;
+use tauri::webview::{PageLoadEvent, PageLoadPayload};
 use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_shell::process::{Command, CommandChild, CommandEvent};
@@ -265,6 +266,18 @@ pub async fn restart_engine(app: AppHandle) {
     engine.quitting.store(false, Ordering::SeqCst);
     show_splash(&app, SPLASH_STARTING, None);
     start(&app);
+}
+
+/// The splash, loaded: the page gets the keyboard, so Return or Space presses its focused
+/// Restart engine. Leaving the engine's page for the splash swaps WebKit's content view, and
+/// with it the window's first responder, so keys would otherwise go nowhere. Only the
+/// window's own first responder changes: the app is not brought in front of another.
+pub fn on_page_load(window: &tauri::WebviewWindow, payload: &PageLoadPayload<'_>) {
+    let own =
+        payload.url().scheme() == "tauri" || payload.url().host_str() == Some("tauri.localhost");
+    if own && payload.event() == PageLoadEvent::Finished {
+        let _ = window.as_ref().set_focus();
+    }
 }
 
 /// The window may show its own splash and the engine's pages; any other web link opens
