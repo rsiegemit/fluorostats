@@ -11,6 +11,7 @@ import { deltaText, isClear, qText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
+import { columnLabel } from "./columnNames";
 
 /** A number as `fmtValue` gives it, with the real minus: "−0.079"; a value that rounds to zero is "0", with no sign. */
 export function signed(v: number | null | undefined): string {
@@ -98,7 +99,7 @@ export function biasRows(rows: readonly Agreement[]): DotRow[] {
 /** Pearson's r and Spearman's ρ of each subset, two rows each. */
 export function correlationRows(rows: readonly Agreement[]): DotRow[] {
   return rows.flatMap((r) =>
-    ([["Pearson r", r.pearson], ["Spearman ρ", r.spearman]] as const).map(([sub, value]) => ({
+    ([[columnLabel("pearson", null), r.pearson], [columnLabel("spearman", null), r.spearman]] as const).map(([sub, value]) => ({
       key: `${sub}-${r.subset}`,
       label: r.subset,
       sub,
@@ -142,15 +143,8 @@ export function concordanceRows(rows: readonly Agreement[], which: "ccc" | "icc"
   }));
 }
 
-/** The scores of validation.csv, each a share from 0 to 1, in reading order. */
-const SCORES: { column: string; label: string }[] = [
-  { column: "dice", label: "Dice (foreground overlap)" },
-  { column: "f1", label: "F1 (objects found)" },
-  { column: "precision", label: "Precision" },
-  { column: "recall", label: "Recall" },
-  { column: "mean_iou", label: "Mean IoU of matches" },
-  { column: "mAP", label: "Mean average precision" },
-];
+/** The scores of validation.csv, each a share from 0 to 1, in reading order, named as the tables name them. */
+const SCORES: { column: string; label: string }[] = ["dice", "f1", "precision", "recall", "mean_iou", "mAP"].map((column) => ({ column, label: columnLabel(column, null) }));
 
 export function scoreRows(t: Table): DotRow[] {
   const r = t.rows[0];
