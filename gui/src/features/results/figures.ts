@@ -81,7 +81,8 @@ const LIVEDEAD = /_livedead$/i;
 function onceOver(text: string): string {
   const w = text.split(" ");
   for (let k = Math.floor(w.length / 2); k >= 1; k--) {
-    if (w.slice(0, k).join(" ").toLowerCase() === w.slice(k, 2 * k).join(" ").toLowerCase()) return w.slice(k).join(" ");
+    // said once however often it repeats ("GelMA 1 day GelMA 1 day GelMA 1 day 1", from runs before labels dropped it)
+    if (w.slice(0, k).join(" ").toLowerCase() === w.slice(k, 2 * k).join(" ").toLowerCase()) return onceOver(w.slice(k).join(" "));
   }
   return text;
 }
