@@ -201,6 +201,27 @@ export function emptyGroupsNote(empty: readonly string[], values: SettingValues,
   return { note: `${andList(empty)} ${one ? "has" : "have"} ${why} and ${one ? "is" : "are"} left out of the ${trend ? "trend" : "tests"}.`, problem };
 }
 
+/**
+ * The warning for a measure whose missing values are right-censored, not absent (λ longer than
+ * the stack): the groups with such samples, which the tests and trend leave out so those groups'
+ * values are biased low. Null when no chosen measure is censored in the table's primary rows.
+ */
+export function censoredNote(table: Table, values: SettingValues): string | null {
+  const gi = typeof values.group === "string" ? table.columns.indexOf(values.group) : -1;
+  const ri = table.columns.indexOf("role");
+  const hit = chosenMeasures(values).flatMap((m) => {
+    const c = columnMetric(m).info.censored;
+    const ci = c ? table.columns.indexOf(c.above) : -1;
+    return ci < 0 ? [] : [{ m, rows: table.rows.filter((r) => r[ci] === "above" && (ri < 0 || r[ri] !== "aux")) }];
+  });
+  const rows = hit.flatMap((h) => h.rows);
+  if (!rows.length) return null;
+  const groups = gi < 0 ? [] : [...new Set(rows.map((r) => String(r[gi])))];
+  const label = inProse(columnMetric(hit[0]!.m).info.label);
+  const where = groups.length ? ` (${andList(groups)})` : "";
+  return `In ${rows.length} ${rows.length === 1 ? "sample" : "samples"}${where} the ${label} lies beyond the depths sampled: right-censored, not missing. Left out here, they bias their groups low, so a test or trend of it is not reliable; the AUC is not censored.`;
+}
+
 /** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups, then `starts` (e.g. `rowFilterStart`) and what the caller gives. */
 export function initialValues(cmd: Command, variant: Variant | null, columns: readonly string[], given: SettingValues = {}, groups: readonly string[] = [], starts: SettingValues = {}): SettingValues {
   const params = formParams(cmd, variant);

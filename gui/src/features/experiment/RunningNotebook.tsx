@@ -5,7 +5,7 @@ import { fmtRemaining } from "@/lib/eta";
 import { landOnView } from "@/lib/focusRescue";
 import { isActive } from "@/features/jobs/jobModel";
 import { useCancelJob } from "@/features/jobs/useCancelJob";
-import { leftReadout } from "./runProgress";
+import { leftReadout, partialRun } from "./runProgress";
 import type { RunningJob } from "./useRunningJob";
 import s from "./RunPanel.module.css";
 
@@ -32,7 +32,10 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
   const { job, plan, progress: p, left } = run;
   const { cancelling, cancelError, cancel } = useCancelJob();
   const active = !!job && isActive(job.status);
-  const total = p.total ?? plan?.stacks.length ?? null;
+  // a run that could not measure some files counts only those it measured, never the ones it tried
+  const partial = job ? partialRun(job) : null;
+  const total = partial ? partial.of : (p.total ?? plan?.stacks.length ?? null);
+  const measured = partial ? partial.of - partial.failed : p.done;
   const time = leftReadout(left);
   // before the first stack is done the stacks are all under way at once: say it is starting, and keep the line moving
   const starting = active && p.done === 0;
@@ -45,7 +48,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
           <div className={s.readout}>
             <div>
               <span className={s.number}>
-                {p.done}
+                {measured}
                 {total !== null && <span className={s.unit}>of {total}</span>}
               </span>
               <span className={s.label}>stacks measured</span>

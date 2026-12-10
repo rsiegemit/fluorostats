@@ -13,7 +13,7 @@ import { channelTableWarning } from "@/lib/channels";
 import { fileNamed } from "./summaryModel";
 import type { Job, Run } from "@/api/types";
 import { Button, Tooltip, usePopoverDismissal } from "@/components";
-import { durationText, fmtWhen, isActive, runStart, statusLabel, upsertJob } from "@/features/jobs/jobModel";
+import { durationText, fmtWhen, isActive, jobStatusLabel, runStart, upsertJob } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
 import { useKindLabel } from "@/lib/kindLabel";
 import { isAnalysisKind, runGist } from "@/lib/runName";
@@ -23,7 +23,7 @@ import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import { land } from "@/lib/focusRescue";
-import { blankWarnings, conditionOrder, stackPaths, stackWarnings } from "./board/runFacts";
+import { blankWarnings, channelFlagWarnings, conditionOrder, stackPaths, stackWarnings } from "./board/runFacts";
 import { fileLabel } from "./columnNames";
 import s from "./RunView.module.css";
 
@@ -78,14 +78,17 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const gist = tool && isAnalysisKind(tool) ? runGist(title, tool, kindLabel(tool)) : tool && !title.startsWith(kindLabel(tool)) ? kindLabel(tool) : null;
   const when = job ? fmtWhen(runStart(job)) : null;
   const took = job && job.started !== null ? durationText(job, now) : null;
-  const status = job && job.status !== "succeeded" ? statusLabel(job.status) : null;
+  // a run that wrote its tables for the files it could measure is incomplete, as its results say, not failed
+  const status = job && job.status !== "succeeded" ? jobStatusLabel(job) : null;
   // one fact per line, so a narrow rail never leaves a separator dangling at a line end
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   const facts = [gist, runSize(run), status, timing].filter((f): f is string => !!f);
   // the stacks a run measured on other channels than the rest are said here, never only in the log
   const perSample = usePerSample(run, tool);
-  const odd = perSample ? channelTableWarning(perSample) : null;
-  const notes = [...(job ? stackWarnings(job) : []), ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null)];
+  // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
+  const unnamed = channelFlagWarnings(run?.config ?? null);
+  const odd = perSample && !unnamed.length ? channelTableWarning(perSample) : null;
+  const notes = [...(job ? stackWarnings(job) : []), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.

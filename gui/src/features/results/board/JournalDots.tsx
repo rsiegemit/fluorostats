@@ -7,7 +7,7 @@ import { jitter, type MetricSpec, type StripGroup, type StripPoint } from "../su
 import type { Pair } from "./compare";
 import { bareValue, boxOf, colorOf, countLines, dotScales, tickText, type Margins } from "./dotScales";
 import { DotTip, type Tip } from "./DotTip";
-import { ANGLE, CHAR_EM, meanPlace, nameLayout, shortCount, type NameLayout } from "./labelLayout";
+import { ANGLE, CHAR_EM, type LabelBox, meanPlace, nameLayout, shortCount, unclashed, width as textWidth, type NameLayout } from "./labelLayout";
 import { SeriesMark, seriesGlyph } from "../SeriesMark";
 import { samplesText, sampleName, valueText, valueWithUnit } from "./words";
 import s from "./JournalDots.module.css";
@@ -93,6 +93,9 @@ export function JournalDots(props: Props) {
   const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, ${samplesText(g.n)}`).join("; ");
   const faded = (name: string) => !!pair && name !== pair.a && name !== pair.b;
   const starts = groups.map((_, i) => groups.slice(0, i).reduce((a, g) => a + g.points.length, 0));
+  // many conditions: a mean's value that would run into another's is left out (it is in the dots' names and the table)
+  const means = groups.map((g) => (g.mean === null ? null : meanLabel(g.mean, columnX(sc, g.name), sc.y, metric.format, sc.x.bandwidth(), em)));
+  const written = unclashed(means.map((l) => l?.box ?? null));
   // one tab stop per chart: the arrows, Home and End move between its samples
   const move = (to: number) => {
     const next = Math.max(0, Math.min(all.length - 1, to));
@@ -119,6 +122,8 @@ export function JournalDots(props: Props) {
             pointer={!figure}
             onTip={setTip}
             roving={{ start: starts[i]!, focus, move }}
+            first={i === 0}
+            valueShown={options.values && written[i]!}
             name={{ layout: names, lines: names.lines[i]!, px: namePx, depth: nameDepth }}
           />
         ))}
@@ -190,9 +195,9 @@ interface ColumnProps {
 }
 
 /** One condition: its dots (or box and dots), the mean bar and value, its name and count. */
-function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onTip, roving, name }: ColumnProps & { roving: Roving }) {
+function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onTip, roving, name, first, valueShown }: ColumnProps & { roving: Roving; first: boolean; valueShown: boolean }) {
   const band = sc.x.bandwidth();
-  const cx = (sc.x(g.name) ?? 0) + band * 0.45;
+  const cx = columnX(sc, g.name);
   const color = colorOf(g);
   const offsets = jitter(
     g.points.map((p) => sc.y(p.value)),
@@ -207,7 +212,7 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
           g.points.map((p, i) => (
             <Dot key={`${p.label}-${i}`} p={p} x={cx + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} series={g.series} group={g.name} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
           ))}
-        {options.kind === "dots" && g.mean !== null && <MeanBar mean={g.mean} cx={cx} y={sc.y} format={metric.format} written={options.values} band={band} px={em} />}
+        {options.kind === "dots" && g.mean !== null && <MeanBar label={meanLabel(g.mean, cx, sc.y, metric.format, band, em)} written={valueShown} />}
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
         {/* the name in ink, on screen with its colour as a dot before it (coloured text is harder to read);
@@ -217,7 +222,7 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
           <text className={s.count} x={cx} y={h - m.bottom + (3.2 - LINE) * em + name.depth} textAnchor="middle">
             {countLines(g, control, metric.missingWhy).map((line) => (
               <tspan key={line} x={cx} dy={`${LINE}em`}>
-                {shortCount(line, band, em)}
+                {shortCount(line, band, em, !first)}
               </tspan>
             ))}
           </text>
@@ -263,22 +268,34 @@ function Name({ g, cx, y, em, name, color }: { g: StripGroup; cx: number; y: num
   );
 }
 
-/** The mean as a bar across the column, its value beside it when the column has room, else above it. */
-function MeanBar({ mean, cx, y, format, written, band, px }: { mean: number; cx: number; y: ScaleLinear<number, number>; format: MetricSpec["format"]; written: boolean; band: number; px: number }) {
+/** A column's centre line: where its dots, mean bar and name sit. */
+const columnX = (sc: ReturnType<typeof dotScales>, name: string) => (sc.x(name) ?? 0) + sc.x.bandwidth() * 0.45;
+
+/** A mean's bar and value: the value beside the bar when the column has room, else above it, and the box the value takes. */
+function meanLabel(mean: number, cx: number, y: ScaleLinear<number, number>, format: MetricSpec["format"], band: number, px: number) {
   const half = Math.min(20, band * 0.3);
   const text = bareValue(mean, format);
   const beside = meanPlace(text, band, px, half) === "beside";
+  const [at, wide] = [y(mean), textWidth(text, px)];
+  const x = beside ? cx + half + 6 : cx;
+  const ty = beside ? at : at - 0.5 * px;
+  const box: LabelBox = beside ? { x0: x, x1: x + wide, y0: at - 0.6 * px, y1: at + 0.6 * px } : { x0: x - wide / 2, x1: x + wide / 2, y0: at - 1.5 * px, y1: at - 0.4 * px };
+  return { text, beside, cx, half, at, x, ty, box };
+}
+
+/** The mean as a bar across the column, its value (when `written`) beside it or above it. */
+function MeanBar({ label: l, written }: { label: ReturnType<typeof meanLabel>; written: boolean }) {
   return (
     <g>
-      <line className={s.mean} x1={cx - half} x2={cx + half} y1={y(mean)} y2={y(mean)} />
+      <line className={s.mean} x1={l.cx - l.half} x2={l.cx + l.half} y1={l.at} y2={l.at} />
       {written &&
-        (beside ? (
-          <text className={s.meanValue} x={cx + half + 6} y={y(mean)} dy="0.32em">
-            {text}
+        (l.beside ? (
+          <text className={s.meanValue} x={l.x} y={l.ty} dy="0.32em">
+            {l.text}
           </text>
         ) : (
-          <text className={clsx(s.meanValue, s.meanAbove)} x={cx} y={y(mean) - 0.5 * px} textAnchor="middle">
-            {text}
+          <text className={clsx(s.meanValue, s.meanAbove)} x={l.x} y={l.ty} textAnchor="middle">
+            {l.text}
           </text>
         ))}
     </g>

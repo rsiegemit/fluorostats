@@ -28,6 +28,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from .. import io as fio
+from ..viability import channel_note
 from .security import confine
 
 Axis = Literal["z", "y", "x"]
@@ -188,6 +189,9 @@ class StackMeta(BaseModel):
     voxel_size_source: str
     channels: list[ChannelInfo]
     warnings: list[str]
+    # `viability.channel_note` of the channel names: why a Live/Dead run would take
+    # this stack's live or dead channel by position (no dye name shows it), else "".
+    live_dead_note: str = ""
 
 
 def png(arr: np.ndarray) -> Response:
@@ -256,6 +260,7 @@ def get_meta(request: Request, path: str) -> StackMeta:
             for c in range(st.data.shape[0])
         ],
         warnings=st.warnings,
+        live_dead_note=channel_note(names),
     )
 
 

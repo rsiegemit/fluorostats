@@ -27,6 +27,22 @@ test("a depth experiment with an all-zero blank is refused before it starts, nam
   await expect(page).toHaveURL(/\/experiment\?folder=/); // no run started
 });
 
+test("an unreadable stack is named on its tile, in its condition and by Run, with why", async ({ page }) => {
+  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "edge", "quant"))}`);
+  const why = /^cut\.tif cannot be read: the file is truncated or damaged \(invalid page offset \d+\)\. Leave it out to run the rest\.$/;
+  const row = page.getByRole("region", { name: /^Condition B/ });
+  const tile = row.getByRole("button", { name: "cut, unreadable" });
+  await expect(tile).toBeVisible({ timeout: 15_000 });
+  await expect(tile).toContainText("Unreadable");
+  // the tile is described by its condition's note, so a screen reader hears why
+  const described = await tile.getAttribute("aria-describedby");
+  await expect(page.locator(`[id="${described}"]`)).toHaveText(why);
+  const side = page.getByRole("complementary", { name: "Analysis and run" });
+  await expect(side.getByText("A file cannot be read. Leave it out to run the rest.")).toBeVisible();
+  // a readable stack is not flagged
+  await expect(page.getByRole("button", { name: /, unreadable$/ })).toHaveCount(1);
+});
+
 test.describe("a folder run with a blank, a truncated stack and a 2D image", () => {
   let outputDir = "";
   test.beforeAll(async () => {

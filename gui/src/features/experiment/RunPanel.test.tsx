@@ -54,6 +54,9 @@ describe("RunPanel", () => {
     expect(screen.getByRole("button", { name: "Mark it as an extra field" })).toHaveFocus();
     // the samples each condition keeps are always said
     expect(screen.getByText(/Marking it would leave Gel with 3 samples\./)).toBeInTheDocument();
+    // each answer carries the question, so a screen reader reads it with the button
+    for (const name of ["Mark it as an extra field", "Run anyway"])
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("One possible extra field would be counted as samples. Marking it would leave Gel with 3 samples.");
 
     await userEvent.click(screen.getByRole("button", { name: "Run anyway" }));
     expect(run).toHaveBeenCalledOnce();
@@ -114,6 +117,9 @@ describe("RunPanel: files that look like blanks", () => {
     expect(ns.map((li) => li.textContent)).toEqual(["Control: 2 samples if kept, no samples if used as blanks", "Treated: 2 samples if kept, 1 sample if used as blanks"]);
     expect(screen.getByRole("button", { name: "Keep them as samples" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Run" })).toHaveAttribute("aria-describedby", "run-blanks");
+    // each answer carries the question, so a screen reader reads it with the button
+    for (const name of ["Keep them as samples", "Use them as blanks (left out of the samples)"])
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("3 files look like blanks (Control 1.tif, Control 2.tif, …). Blanks or samples? Nothing is assumed from a name.");
 
     await userEvent.click(screen.getByRole("button", { name: "Keep them as samples" }));
     expect(run).toHaveBeenCalledWith([]);

@@ -1,7 +1,7 @@
 import { Badge, ProgressLine } from "@/components";
 import { StopRun } from "./StopRun";
 import type { Job } from "@/api/types";
-import { durationText, fmtWhen, isActive, progress, progressText, remainingText, runStart, statusLabel, statusTone } from "./jobModel";
+import { durationText, fmtWhen, isActive, progress, progressText, remainingText, runStart, jobStatusLabel, jobStatusTone } from "./jobModel";
 import { useRunLabel } from "./runLabel";
 import s from "./JobsIndicator.module.css";
 
@@ -34,7 +34,7 @@ export function JobRow({
         <button type="button" className={s.label} title={job.label} aria-label={`${openWords(job)}: ${label.title}`} onClick={onOpen}>
           {label.title}
         </button>
-        <Badge tone={statusTone(job.status)}>{statusLabel(job.status)}</Badge>
+        <Badge tone={jobStatusTone(job)}>{jobStatusLabel(job)}</Badge>
       </div>
       <div className={s.meta}>
         {label.detail && <span className={s.metaDetail}>{label.detail}</span>}
