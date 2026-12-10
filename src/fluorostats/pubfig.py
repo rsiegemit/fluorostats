@@ -34,7 +34,7 @@ import numpy as np
 from matplotlib.rcsetup import cycler
 from numpy.typing import ArrayLike
 
-from . import agreement
+from . import agreement, figure_text
 from .colors import (  # noqa: F401  (re-exported: pubfig is the figure API)
     DARK_PALETTE,
     GROUP_CYCLE,
@@ -385,8 +385,10 @@ def save_figure(fig: plt.Figure, outputs: dict, bbox_inches: str | None = None) 
     ``savefig.dpi`` rcParam), creating parent folders, then close it.
 
     The one writer behind every figure the library saves; layout (tight_layout or a
-    constrained engine) is the caller's, so each keeps its own.
+    constrained engine) is the caller's, so each keeps its own. Glyphs the theme's
+    font lacks are drawn from fallback fonts or spelled out (`figure_text`).
     """
+    figure_text.make_drawable(fig)
     for path, dpi in outputs.items():
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(str(path), dpi=dpi, bbox_inches=bbox_inches)
