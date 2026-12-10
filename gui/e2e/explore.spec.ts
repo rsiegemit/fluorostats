@@ -161,7 +161,7 @@ test("a 2-channel stack shows two channels and offers the colour-blind-safe pair
   const display = await openDisplay(page);
 
   await expect(display.getByRole("switch", { name: /^Show Ch/ })).toHaveCount(2);
-  const colour = (ch: number, name: string) => display.getByRole("radiogroup", { name: `Colour of Ch${ch + 1}` }).getByRole("radio", { name });
+  const colour = (ch: number, name: string) => display.getByRole("radiogroup", { name: `Colour of Channel ${ch + 1}` }).getByRole("radio", { name });
   // Two channels open as green + cyan; magenta is reserved for what an analysis finds.
   await expect(colour(0, "Green")).toHaveAttribute("aria-checked", "true");
   await expect(colour(1, "Cyan")).toHaveAttribute("aria-checked", "true");
