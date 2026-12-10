@@ -51,6 +51,10 @@ describe("command forms", () => {
     expect(initialValues(figure, box, table.columns)).toEqual({ group: "group", metric: [], style: "house" });
     expect(initialValues(figure, figure.variants[1]!, ["metric", "x"], { style: "compact" })).toEqual({ rows: "metric", style: "compact" });
     expect(firstPresent([undefined, 3, "x"], ["x"])).toBe("x");
+    // a table that spells its condition column another way still has its groups found, as the table spells it
+    expect(firstPresent(["condition", "group"], ["Stack", "Condition", "Area"])).toBe("Condition");
+    expect(firstPresent(["condition", "group"], ["condition", "Group"])).toBe("condition"); // an exact match first
+    expect(firstPresent(["condition"], ["Stack"])).toBeNull();
   });
 
   it("offers a table's columns, numeric columns and groups", () => {
