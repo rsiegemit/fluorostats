@@ -466,6 +466,16 @@ def _depth_analysis() -> Analysis:
                 unit="µm",
             ),
             Param(
+                name="retention_depths_um",
+                label="Signal left at depths",
+                help="Depths below the surface in µm, separated by commas, e.g. 96, 240: each "
+                "stack's signal there as a share of its surface signal. Empty for none.",
+                kind="text",
+                default="",
+                unit="µm",
+                advanced=True,
+            ),
+            Param(
                 name="n_surface",
                 label="Surface slices to normalise by",
                 help="Profiles are divided by the mean of this many top slices.",

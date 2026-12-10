@@ -120,6 +120,7 @@
    "fit_r2_threshold",
    "parametric",
    "auc_windows_um",
+   "retention_depths_um",
    "output_dir",
    "groups"
   ],
@@ -158,6 +159,11 @@
    },
    {
     "name": "auc_windows_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "retention_depths_um",
     "group": null,
     "invert": false
    },

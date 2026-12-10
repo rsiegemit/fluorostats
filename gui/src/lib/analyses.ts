@@ -130,7 +130,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     summary: {
       groupColumn: "group",
       labelColumn: "stack",
-      metrics: ["auc_normalized", "auc_absolute", "lambda_um"],
+      metrics: ["auc_normalized", "auc_absolute", "lambda_um", "retention"],
     },
     readout: ["lambda_um", "auc_normalized"],
     extras: true,

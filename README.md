@@ -122,6 +122,9 @@ fluorostats render ./my_experiment/GelMA/sample1.oib --output ./render/ --mesh s
 
 # a trend across ordered conditions (a time course, a dose series)
 fluorostats stats ./results/auc_per_stack.csv --analysis trend --order 4h,12h,24h,72h --output ./trend/
+# with λ, test only accepted fits' λ (other measures keep every row)
+fluorostats stats ./results/auc_per_stack.csv --analysis trend --order 4h,12h,24h,72h \
+  --metric lambda_um --metric auc_normalized_0_200um --measure-where lambda_um:lambda_fit_ok=1 --output ./trend_lambda/
 
 # do two methods agree? (one row per sample, a column per method)
 fluorostats agreement ./counts.csv --a fluorostats --b manual --by condition --output ./agreement/
@@ -490,6 +493,8 @@ prof = surface.surface_registered_profile(vol, smap.z_index, z_um, exclude=smap.
 ```
 
 `auc_per_stack.csv` then records each stack's median surface depth and the fraction of columns whose surface lies at or above slice 0 (censored).
+
+Opt-in, `"retention_depths_um": [96, 240]` (or the text `"96, 240"`; GUI: "Signal left at depths") adds `retention_96um` and `retention_240um` to the end of `auc_per_stack.csv`: each stack's surface-normalised profile at that depth, the share of its surface signal left there (blank past the stack's depth; `retention_12p5um` for 12.5 µm). Off by default, so the table is otherwise unchanged.
 
 ### Tracer-enriched domains (phase-separated inclusions in a soaked gel)
 
