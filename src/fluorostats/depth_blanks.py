@@ -32,7 +32,7 @@ def warn_sizes(rows: list[dict], groups: list[dict]) -> None:
     """A warning per stack whose blank was imaged at another (Y, X) size, naming its
     condition, the stack (label and file) and the blank's file(s)."""
     paths = {g["name"]: dict((st["label"], st["path"]) for st in g["stacks"]) for g in groups}
-    blanks = {g["name"]: g.get("background") for g in groups}
+    blanks = {g["name"]: g["background"] for g in groups if g.get("background")}
     for s in size_differs(rows):
         bg = blanks[s["group"]]
         blank = ", ".join(Path(p).name for p in ([bg] if isinstance(bg, str) else bg))
