@@ -99,6 +99,8 @@ export type ParamKind =
   | "color"
   /** rows to keep, each "COLUMN=VALUE" of the input table */
   | "filters"
+  /** a measure's rows to keep for it alone, each "METRIC:COLUMN=VALUE" (its validity column) */
+  | "measure_filters"
   /** groups of the group column in an order, comma-separated */
   | "order"
   /** a second input file (an image or stack), chosen in the library */

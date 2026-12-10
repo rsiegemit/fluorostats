@@ -381,6 +381,13 @@ export function columnMetric(column: string, analysis?: AnalysisId | null): { in
 export const validityFilters = (metrics: readonly string[], columns: readonly string[]): string[] =>
   [...new Set(metrics.flatMap((m) => columnMetric(m).info.validWhen ?? []))].filter((c) => columns.includes(c)).map((c) => `${c}=1`);
 
+/** `validityFilters` for each measure alone ("lambda_um:lambda_fit_ok=1"): the other measures keep every row. */
+export const measureValidityFilters = (metrics: readonly string[], columns: readonly string[]): string[] =>
+  [...new Set(metrics)].flatMap((m) => {
+    const valid = columnMetric(m).info.validWhen;
+    return valid && columns.includes(valid) ? [`${m}:${valid}=1`] : [];
+  });
+
 /** A label with its unit in brackets, once: "Network length (µm)", but "Normalised AUC, 0–200 µm" as it is. */
 export const labelWithUnit = (label: string, unit: string | null | undefined): string => (unit && !label.includes(unit) ? `${label} (${unit})` : label);
 

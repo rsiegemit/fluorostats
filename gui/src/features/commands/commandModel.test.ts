@@ -126,6 +126,18 @@ describe("command forms", () => {
     expect(rejectedOut({ metrics: ["lambda_um"], where: [] })).toEqual([]);
   });
 
+  it("filters a measure's rejected values for that measure alone when the command can, never the whole table", () => {
+    const stats: Command = { ...figure, id: "stats", variants: [], params: [param("group", "column"), param("metrics", "metrics", []), param("where", "filters", []), param("measure_where", "measure_filters", [])] };
+    const depth: Table = { columns: ["group", "role", "lambda_um", "lambda_fit_ok", "auc"], rows: [["A", "primary", 80, 1, 2], ["A", "aux", null, 0, 3]], truncated: false };
+    expect(rowFilterStart(stats, depth, { metrics: ["lambda_um", "auc"] })).toEqual({ where: ["role=primary"], measure_where: ["lambda_um:lambda_fit_ok=1"] });
+    expect(rowFilterStart(stats, depth, { metrics: ["auc"] })).toEqual({ where: ["role=primary"] });
+    const before = { metrics: ["auc"], where: ["role=primary"], measure_where: [] };
+    const after = followMeasures(stats, depth, before, { ...before, metrics: ["auc", "lambda_um"] });
+    expect([after.where, after.measure_where]).toEqual([["role=primary"], ["lambda_um:lambda_fit_ok=1"]]);
+    expect(followMeasures(stats, depth, after, { ...after, metrics: ["auc"] }).measure_where).toEqual([]);
+    expect(rejectedOut(after)).toEqual(["Rows where penetration constant λ has no accepted fit are left out of its tests, as in the run’s own; the other measures keep them."]);
+  });
+
   it("writes a side run of a run beside that run, never inside it", () => {
     expect(defaultOutput("stats", null, "/d/runs/Dextran 2026-12-09")).toBe("/d/runs/Dextran 2026-12-09 statistics");
     expect(defaultOutput("figure", "box", "/d/runs/R")).toBe("/d/runs/R box");
