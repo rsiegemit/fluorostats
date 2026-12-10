@@ -157,10 +157,16 @@ interface FinishedProps {
 function Finished(props: FinishedProps) {
   const state = useBoard(props.run, props.tool);
   if (state.status === "ready") return <WithBoard {...props} tables={state.args} />;
+  // While the board's tables load, no export menu or dialog to open yet: the board replaces this
+  // layout when they are in, and anything opened here would close with it.
+  if (state.status === "loading")
+    return (
+      <RunLayout runs={props.runs} header={props.header}>
+        <Loading />
+      </RunLayout>
+    );
   const summary =
-    state.status === "loading" ? (
-      <Loading />
-    ) : state.status === "error" ? (
+    state.status === "error" ? (
       <div className={s.pad}>
         <Notice tone="error" title={`${state.file} could not be read`}>
           {state.message}. Open it from the Tables tab or in a spreadsheet to check it.
