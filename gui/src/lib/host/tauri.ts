@@ -12,6 +12,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { message, open } from "@tauri-apps/plugin-dialog";
 import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { platformOf } from "./browser";
+import { APP_NAME } from "@/lib/appName";
 import { loadPrefs, PrefsStorage, sendPrefs } from "./prefsStorage";
 import type { AppMenu, Host, MenuEntry, Platform } from "./types";
 
@@ -59,7 +60,7 @@ async function macAppMenu(own: MenuEntry[]) {
   const about = await predefined({ About: null });
   const mine = own.length ? await Promise.all(["separator" as const, ...own].map(entryItem)) : [];
   const rest = await Promise.all((["Separator", "Services", "Separator", "Hide", "HideOthers", "ShowAll", "Separator", "Quit"] as Predefined[]).map(predefined));
-  return Submenu.new({ text: "FluoroStats", items: [about, ...mine, ...rest] });
+  return Submenu.new({ text: APP_NAME, items: [about, ...mine, ...rest] });
 }
 
 /** The menu bar: the platform's App, Edit and Window menus around the app's File, View and Help. */
@@ -158,6 +159,6 @@ export function tauriHost(): Host {
       void take();
       return () => void listening.then((stop) => stop());
     },
-    notify: (text) => message(text, { title: "FluoroStats", kind: "info" }).then(() => undefined),
+    notify: (text) => message(text, { title: APP_NAME, kind: "info" }).then(() => undefined),
   };
 }

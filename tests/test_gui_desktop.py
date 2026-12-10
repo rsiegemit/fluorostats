@@ -322,6 +322,11 @@ def test_the_engine_contract_is_shell_env_wherever_named():
     assert desktop.STOP_LINE == env["STOP_LINE"]
     assert desktop.DATA_DIR_ENV == env["DATA_DIR_ENV"]
     assert desktop.APP_NAME == env["APP_NAME"]
+    gui = REPO / "gui"
+    assert (
+        f'export const APP_NAME = "{env["APP_NAME"]}";' in (gui / "src/lib/appName.ts").read_text()
+    )
+    assert f"<title>{env['APP_NAME']}</title>" in (gui / "index.html").read_text()
     tauri = REPO / "desktop" / "src-tauri"
     assert json.loads((tauri / "tauri.conf.json").read_text())["productName"] == env["APP_NAME"]
     sidecar = (REPO / "desktop" / "sidecar" / "fluorostats_server.py").read_text()
