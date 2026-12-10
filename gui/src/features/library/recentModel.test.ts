@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Job } from "@/api/types";
-import { recentCards } from "./recentModel";
+import { menuDatasets, recentCards } from "./recentModel";
 
 const run = (id: string, source: string | null, kind: Job["kind"] = "domains"): Job => ({
   id,
@@ -38,5 +38,19 @@ describe("the Recent screen's cards", () => {
     const jobs = Array.from({ length: 9 }, (_, i) => run(String(i), `/d/set ${i}`));
     expect(recentCards([], jobs)).toHaveLength(6);
     expect(recentCards([], [])).toEqual([]);
+  });
+});
+
+describe("Open Recent's datasets", () => {
+  it("lists the datasets opened first, then other folders, a condition folder of a known dataset as that dataset, each once", () => {
+    // an older build recorded the condition folders of a dataset it ran, not the dataset
+    const stacks = ["/d/Gels/Treated/t1.oib", "/d/Gels/Control/c1.oib", "/e/Lab Gel Dextran/A/a.oib", "/f/loose/x.tif"];
+    const jobs = [run("1", "/d/Gels"), run("2", "/d/Gels/Treated", "figure")];
+    expect(menuDatasets(["/e/Lab Gel Dextran"], recentCards(stacks, jobs), jobs)).toEqual([
+      { path: "/e/Lab Gel Dextran", label: "Lab Gel Dextran" },
+      { path: "/d/Gels", label: "Gels" },
+      { path: "/f/loose", label: "loose — f" },
+    ]);
+    expect(menuDatasets([], [], [])).toEqual([]);
   });
 });
