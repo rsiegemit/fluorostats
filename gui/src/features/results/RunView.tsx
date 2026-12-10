@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { useSearchParams } from "react-router-dom";
@@ -145,6 +145,8 @@ function useResultTab(): [Tab, (t: Tab) => void] {
 }
 
 interface FinishedProps {
+  /** The Export menu's open state, kept while the board loads in beneath it. */
+  exportMenu?: [boolean, Dispatch<SetStateAction<boolean>>];
   run: Run;
   path: string;
   runs: ReactNode;
@@ -154,8 +156,10 @@ interface FinishedProps {
 }
 
 /** A finished run: its board when its tables are in, else its tables, figures and record. */
-function Finished(props: FinishedProps) {
-  const state = useBoard(props.run, props.tool);
+function Finished(own: FinishedProps) {
+  const state = useBoard(own.run, own.tool);
+  const exportMenu = useState(false);
+  const props = { ...own, exportMenu };
   if (state.status === "ready") return <WithBoard {...props} tables={state.args} />;
   const summary =
     state.status === "loading" ? (
@@ -198,13 +202,14 @@ interface LayoutArgs extends FinishedProps {
   list?: (showSummary: () => void) => ReactNode;
 }
 
-function FinishedLayout({ run, path, runs, header, tool, summary, list }: LayoutArgs) {
+function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMenu }: LayoutArgs) {
+  const own = useState(false);
   const [tab, setTab] = useResultTab();
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
   const footer = (
     <>
-      <ExportMenu run={run} path={path} />
+      <ExportMenu run={run} path={path} state={exportMenu ?? own} />
       <Button variant="quiet" onClick={() => setTab("record")}>
         Run record
       </Button>
