@@ -156,6 +156,8 @@ export function settingValue(key: string, v: Json): string {
 export type ParamsByName = ReadonlyMap<string, Param>;
 
 const channelText = (v: Json, names: readonly string[]): string => {
+  // the quant commands record --channel as typed: "1" is a channel's place, not a name
+  if (typeof v === "string" && /^\d+$/.test(v)) return channelText(Number(v), names);
   if (typeof v !== "number") return v === null ? "Chosen automatically" : settingValue("channel", v);
   const name = names[v];
   // as the settings form names it: the dye, else its place counted from 1

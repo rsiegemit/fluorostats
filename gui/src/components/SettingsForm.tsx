@@ -120,6 +120,37 @@ function ChoiceRow({ param: p, value, onChange }: { param: Param; value: unknown
   );
 }
 
+/** The stack's channels by name; a value they do not hold (a channel carried from another
+    stack, or one named) is listed as itself, so the form never shows another channel than the one sent. */
+function ChannelRow({ param: p, value, onChange, channels }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] }) {
+  const id = `setting-${p.name}`;
+  const listed = channels.length ? channels.map((c) => ({ value: String(c.index), name: c.name })) : [{ value: "0", name: "Channel 1" }];
+  const current = value === null || value === undefined || value === "" ? "" : String(value);
+  const extra = current !== "" && !listed.some((c) => c.value === current) ? { value: current, name: typeof value === "number" ? `Channel ${value + 1}` : current } : null;
+  // a carried channel number takes its place among the others; a name comes last
+  const options = !extra ? listed : typeof value === "number" ? [...listed, extra].sort((a, b) => Number(a.value) - Number(b.value)) : [...listed, extra];
+  return (
+    <Field label={p.label} help={p.help} htmlFor={id}>
+      <Select
+        quiet
+        id={id}
+        value={current}
+        onChange={(e) => {
+          const v = e.target.value;
+          onChange(v === "" ? null : v === extra?.value ? value : Number(v));
+        }}
+      >
+        {p.default === null && <option value="">{p.choice_labels?.[""] ?? "Automatic"}</option>}
+        {options.map((c) => (
+          <option key={c.value} value={c.value}>
+            {c.name}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
 function SettingRow({ param: p, value, onChange, channels }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] }) {
   const id = `setting-${p.name}`;
   if (p.kind === "number" || p.kind === "integer") {
@@ -137,26 +168,7 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
     );
   }
   if (p.kind === "choice") return <ChoiceRow param={p} value={value} onChange={onChange} />;
-  if (p.kind === "channel") {
-    const automatic = p.default === null;
-    return (
-      <Field label={p.label} help={p.help} htmlFor={id}>
-        <Select
-          quiet
-          id={id}
-          value={value === null || value === undefined || value === "" ? "" : String(value)}
-          onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
-        >
-          {automatic && <option value="">{p.choice_labels?.[""] ?? "Automatic"}</option>}
-          {(channels.length ? channels : [{ index: 0, name: "Channel 1" } as ChannelInfo]).map((c) => (
-            <option key={c.index} value={c.index}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-    );
-  }
+  if (p.kind === "channel") return <ChannelRow param={p} value={value} onChange={onChange} channels={channels} />;
   const problem = settingProblem(p, value);
   return (
     <div>

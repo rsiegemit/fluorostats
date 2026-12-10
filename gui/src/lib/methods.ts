@@ -31,11 +31,13 @@ function conditionsSentence(conditions: Condition[]): string {
   return text;
 }
 
-/** The metrics a run compares between conditions, in the metric dictionary's words. */
-function testedMetrics(analysis: Analysis | undefined): string {
+/** The metrics a run compares between conditions, in the metric dictionary's words: with the run's
+    comparisons (`tested`), only those it records a test of (λ with no accepted fit is not tested). */
+function testedMetrics(analysis: Analysis | undefined, tested?: Tested | null): string {
   if (!analysis) return "";
+  const recorded = tested ? new Set(tested.families.flatMap((f) => f.metrics)) : null;
   return list(
-    analysis.tested_metrics.map((column) => {
+    analysis.tested_metrics.filter((column) => !recorded || recorded.has(column)).map((column) => {
       const info = metricInfo(column, analysis.id);
       return `${inProse(info.label)}${info.perWindow ? " of each window" : ""}`;
     }),
@@ -108,7 +110,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   if (conditions.length === 0) return "";
   const base = "Values are reported per stack and as the mean ± SEM of each condition.";
   if (conditions.length < 2) return base;
-  const measures = testedMetrics(analysis);
+  const measures = testedMetrics(analysis, tested);
   const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
   const on = measures ? ` on ${measures}` : "";
   const delta = "effect sizes are given as Cliff's δ.";
