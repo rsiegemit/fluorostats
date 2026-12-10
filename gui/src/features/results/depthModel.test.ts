@@ -1,6 +1,30 @@
 import type { Table } from "@/api/types";
-import { fitRows, fitVerdict, hasSurfaceDetail, stackCurves } from "./depthModel";
+import { firstSliceWarnings, fitRows, fitVerdict, hasSurfaceDetail, stackCurves } from "./depthModel";
 import { DASHES } from "./summaryModel";
+
+describe("a depth run measured from the first slice of stacks that start above the gel", () => {
+  // raw profiles: "late" peaks at its 6th slice, twice its first; "flat" falls from its first; an extra field peaks late too
+  const rise = [100, 110, 130, 160, 190, 220, 200, 180, 160, 140];
+  const fall = [220, 200, 180, 160, 140, 120, 100, 90, 80, 70];
+  const rows = (group: string, stack: string, role: string, raw: number[]) => raw.map((v, i) => [group, stack, role, i * 4.8, v]);
+  const profiles: Table = {
+    columns: ["group", "stack", "role", "depth_um", "raw_mean"],
+    rows: [...rows("A", "late", "primary", rise), ...rows("A", "flat", "primary", fall), ...rows("B", "field", "aux", rise)],
+    truncated: false,
+  };
+
+  it("names the primaries whose brightest slice lies well below the first", () => {
+    const [w, ...more] = firstSliceWarnings("first_slice", profiles);
+    expect(more).toEqual([]);
+    expect(w!.summary).toBe("1 stack seems to start above the gel, measured from the first slice");
+    expect(w!.detail).toMatch(/^late \(A\): its brightest slice lies well below the first/);
+  });
+
+  it("says nothing with the surface detected, or before the profiles are read", () => {
+    expect(firstSliceWarnings("detect", profiles)).toEqual([]);
+    expect(firstSliceWarnings("first_slice", null)).toEqual([]);
+  });
+});
 
 describe("stackCurves", () => {
   const long: Table = {

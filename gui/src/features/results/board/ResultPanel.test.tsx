@@ -8,6 +8,8 @@ import type { Board } from "./useBoard";
 
 // The dots need a laid-out width (jsdom has none): stand in for them.
 vi.mock("./JournalDots", () => ({ JournalDots: () => <svg role="img" aria-label="Dots per condition" /> }));
+// Open in Explore reads the catalog for the run's settings: none is served here.
+vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useAnalyses: () => ({ data: undefined }) }));
 
 const group = (name: string, series: number, values: number[]): StripGroup =>
   ({ name, series, n: values.length, points: values.map((value, i) => ({ label: `${name}${i}`, value, aux: false })), missing: 0 }) as unknown as StripGroup;
@@ -34,6 +36,14 @@ describe("a board panel", () => {
     const fills = [...container.querySelectorAll("path")].map((p) => p.style.fill);
     expect(fills).toContain("#123456");
     expect(fills.some((f) => f.startsWith("var(--c-1"))).toBe(true);
+  });
+
+  it("shows the unit once in a head: a window's name ending in µm takes no chip, full depth does", () => {
+    const { unmount } = render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_0_100um", label: "Normalised AUC, 0–100 µm", unit: "µm" })} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, 0–100 µm$/);
+    unmount();
+    render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_full", label: "Normalised AUC, full depth", unit: "µm" })} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, full depthµm$/);
   });
 
   it("draws any other measure as dots per condition", () => {

@@ -98,3 +98,26 @@ describe("the journal dot chart with many conditions", () => {
     expect(container.textContent).not.toContain("in each condition");
   });
 });
+
+describe("the journal dot chart's mean values", () => {
+  it("are each written clear of their column's dots, or kept in their bar's tooltip, in narrow columns", () => {
+    // eight conditions (the most drawn in columns), each two dots either side of its mean (20.5, 25.5, …)
+    const many = Array.from({ length: 8 }, (_, i) => group(`Group ${String(i + 1).padStart(2, "0")}`, i, [20 + 5 * i, 21 + 5 * i]));
+    const { container } = render(<JournalDots metric={metric} groups={many} control={null} height={300} width={300} />);
+    const dots = [...container.querySelectorAll<SVGElement>("[data-dot]")].map((d) => ({ x: Number(d.getAttribute("cx")), y: Number(d.getAttribute("cy")) }));
+    const values = [...container.querySelectorAll<SVGTextElement>("text.meanValue")];
+    const tipped = [...container.querySelectorAll("line title")].filter((t) => t.textContent?.startsWith("Mean "));
+    expect(values.length + tipped.length).toBe(many.length);
+    // a value's box (11 px text, a digit about 0.62 em wide) never meets a dot (radius 4.6)
+    const em = 11;
+    for (const v of values) {
+      const [x, y, w] = [Number(v.getAttribute("x")), Number(v.getAttribute("y")), (v.textContent ?? "").length * 0.62 * em];
+      const anchor = v.getAttribute("text-anchor") ?? "start";
+      const [x0, x1] = anchor === "middle" ? [x - w / 2, x + w / 2] : anchor === "end" ? [x - w, x] : [x, x + w];
+      for (const d of dots) {
+        const apart = d.x + 4.6 <= x0 || d.x - 4.6 >= x1 || d.y + 4.6 <= y - 0.5 * em || d.y - 4.6 >= y + 0.5 * em;
+        expect(apart, `${v.textContent} on a dot`).toBe(true);
+      }
+    }
+  });
+});
