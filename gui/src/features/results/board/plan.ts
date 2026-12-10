@@ -57,7 +57,7 @@ export function planCorrections(family: TestFamily, nMeasures: number): PlanCorr
     label: `As in this run (Benjamini–Hochberg, ${family.n} tests)`,
     alpha: strict,
     fdr: false,
-    meaning: `q < ${PLAN_ALPHA} among ${among}, taken at its strictest: p < ${statText(strict)}`,
+    meaning: `q < ${PLAN_ALPHA} after correcting for ${among}, which at worst means p < ${statText(strict)}`,
   };
   const measures: PlanCorrection = {
     id: "measures",
