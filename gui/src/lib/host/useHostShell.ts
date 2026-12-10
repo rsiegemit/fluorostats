@@ -9,9 +9,8 @@ import { useApp } from "@/app/store";
 import { openSettings } from "@/app/SettingsSheet";
 import { resultsHref, sortJobs } from "@/features/jobs/jobModel";
 import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/features/jobs/paletteModel";
-import { datasetName } from "../runName";
 import { topRuns, useRunLabel } from "@/features/jobs/runLabel";
-import { recentCards } from "@/features/library/recentModel";
+import { menuDatasets, recentCards } from "@/features/library/recentModel";
 import { safeLocalStorage } from "../storage";
 import { appMenu, pressShortcut, RECENT_SHOWN, runCommand } from "./appMenu";
 import { host } from "./index";
@@ -53,13 +52,8 @@ function useRecent() {
   }, [jobs]);
   const recent = useMemo(() => {
     const all = (jobs ?? []).filter((j) => j.created > after);
-    // the datasets opened as such first, by their own name; then the folders of other stacks and runs not inside one
-    const inside = (p: string) => opened.some((d) => p === d || p.startsWith(`${d}/`) || p.startsWith(`${d}\\`));
-    const others = recentCards(stacks, all).filter((c) => !inside(c.path));
-    const datasets = [
-      ...opened.map((path) => ({ path, label: datasetName(path) })),
-      ...others.map((c) => ({ path: c.path, label: c.context ? `${c.name} — ${c.context}` : c.name })),
-    ];
+    // the datasets opened as such first; then the folders of other stacks and runs, each as the dataset it is part of
+    const datasets = menuDatasets(opened, recentCards(stacks, all), jobs ?? []);
     const runs = topRuns(sortJobs(all))
       .slice(0, RECENT_SHOWN)
       .map((j) => ({ id: j.id, title: label(j).title }));
