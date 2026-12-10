@@ -36,7 +36,9 @@ function censoredSentence(metric: Metric, groups: readonly StripGroup[]): string
 function unmeasuredSentence(metric: Metric, groups: readonly StripGroup[]): string {
   const none = unmeasured(groups);
   if (!none.length) return "";
-  const why = metric.column ? (columnMetric(metric.column).info.missingWhy ?? "no value") : "no value";
+  // every sample without a usable volume: that is the reason, never a bare "no value"
+  const empty = groups.filter((g) => none.includes(g.name)).every((g) => (g.noVolume ?? 0) >= g.nPrimary);
+  const why = empty ? "no usable volume" : metric.column ? (columnMetric(metric.column).info.missingWhy ?? "no value") : "no value";
   return `${capitalFirst(listText(none.map(said)))} ${none.length === 1 ? "has" : "have"} ${why}, so ${none.length === 1 ? "it is" : "they are"} left out.`;
 }
 
@@ -65,7 +67,8 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   // samples with no value (a fit that failed, nothing found) are not too few samples: said as they are
   if (few && few.nPrimary > few.n)
     return few.n ? `only ${few.n} of the ${few.nPrimary} samples of ${said(few.name)} has a value for this measure` : `no sample of ${said(few.name)} has a value for this measure`;
-  if (few) return `too few samples in ${said(few.name)}`;
+  // one sample is a sample, not too few of them: the test needs two in each condition
+  if (few) return `${said(few.name)} has ${few.n === 1 ? "one sample" : "no sample"}, and a test needs at least two in each condition`;
   if (test?.reason) return test.reason.startsWith("n<") ? "too few samples" : test.reason;
   return test ? "the test could not be run" : null;
 }
@@ -112,7 +115,12 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
   if (order.length === 0) return ["No sample has a value for this measure.", censored].filter(Boolean).join(" ");
   const top = order[0]!;
   const v = (g: StripGroup) => valueText(g.mean, metric);
-  if (order.length === 1) return [`Mean ${v(top)} in ${said(top.name)}, from ${samplesText(top.n)}. Nothing to compare it with.`, censored].filter(Boolean).join(" ");
+  if (order.length === 1) {
+    // the others' values lie beyond the depths sampled: censored, so there is something to compare with, only not as a mean
+    const beyond = censoredGroups(groups).filter((g) => g.n === 0);
+    const rest = beyond.length ? `${capitalFirst(listText(beyond.map((g) => said(g.name))))} ${beyond.length === 1 ? "has" : "have"} no measured value to compare it with.` : "Nothing to compare it with.";
+    return [`Mean ${v(top)} in ${said(top.name)}, from ${samplesText(top.n)}. ${rest}`, censored].filter(Boolean).join(" ");
+  }
   const bottom = order[order.length - 1]!;
   // means equal as shown: no condition is higher, whatever the last digits say
   if (v(top) === v(bottom)) {

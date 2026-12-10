@@ -29,6 +29,9 @@ MEASURES = ("dice", "f1", "precision", "recall", "mAP")
 ALL_IMAGES = "all"
 N_BOOT = 5000
 SEED = 0
+# The fewest images a bootstrap interval is given over: below it a percentile bootstrap
+# covers far less than its nominal 95%, so no interval is given (``ci_note`` says why).
+MIN_BOOT_N = 5
 # The folder of a quant run that holds its label images (`cli_measure.LABELS_DIR`).
 RUN_LABELS = "labels"
 # The per-image column, kept in memory only, naming each truth image by its path: two
@@ -109,14 +112,18 @@ def _truth_for(key: tuple[str, str], preds: dict, truths: dict, truth_root: Path
 
 # How --batch pairs images: "name" (the default, as above) or "stem" (`ground_truth`).
 PAIR_BY = ("name", "stem")
+# How one pair was found (validation.csv's ``paired_by``): by name, by the names' shared
+# part, or by order in the folder.
+BY_NAME = "name"
+
+Pairs = list[tuple[str, Path, Path, str]]
 
 
-def match_stems(
-    pred_root: Path, truth_root: Path
-) -> tuple[list[tuple[str, Path, Path]], list[Path], list[Path]]:
+def match_stems(pred_root: Path, truth_root: Path) -> tuple[Pairs, list[Path], list[Path]]:
     """`match_pairs` by the part of the names an image and its truth share
     (`ground_truth.propose_pairs`: ``image-final_7`` with ``image-labels_7``, else by
-    order in the folder); only the label images of ``truth_root`` are truths, so it may
+    order in the folder when the names say nothing; each pair's last item says which,
+    `ground_truth.BY_NAME` or `ground_truth.BY_POSITION`); only the label images of ``truth_root`` are truths, so it may
     be the data folder itself. ValueError when no pair is found."""
     truths = [t for t in label_files(truth_root) if ground_truth.holds_labels(t)]
     pairs, lone_p, lone_t = ground_truth.propose_pairs(
@@ -127,14 +134,15 @@ def match_stems(
             f"no label image in {pred_root.name} could be paired with a ground truth in "
             f"{truth_root.name}"
         )
-    return [(c, p, t) for c, p, t, _ in pairs], lone_p, lone_t
+    return pairs, lone_p, lone_t
 
 
 def match_pairs(
     pred_root: Path, truth_root: Path, by: str = "name"
-) -> tuple[list[tuple[str, Path, Path]], list[Path], list[Path]]:
+) -> tuple[Pairs, list[Path], list[Path]]:
     """``(pairs, predictions without a truth, truths without a prediction)``; each
-    pair is ``(condition, prediction, truth)``. A prediction matches the truth at the
+    pair is ``(condition, prediction, truth, how)``, ``how`` `BY_NAME` or as
+    `match_stems` found it. A prediction matches the truth at the
     same path inside the truth folder (``crowded/img_1.tif`` with
     ``truth/crowded/img_1_mask.tif``), else the only truth of its name. ValueError when
     two images of one folder share a name, a name is ambiguous, or no pair matches;
@@ -167,19 +175,18 @@ def run_conditions(pred_root: Path) -> dict[str, str]:
     return {name: next(iter(cs)) for name, cs in by_name.items() if len(cs) == 1}
 
 
-def _run_conditions(
-    pairs: list[tuple[str, Path, Path]], pred_root: Path
-) -> list[tuple[str, Path, Path]]:
+def _run_conditions(pairs: Pairs, pred_root: Path) -> Pairs:
     """``pairs`` with each image saved straight into a run's ``labels/`` (a run of one
     folder of images) given its condition from the run's per-file table
     (`run_conditions`), not the folder's name; images in a sub-folder keep it."""
     conditions = run_conditions(pred_root)
-    return [(conditions.get(p.stem, c) if p.parent == pred_root else c, p, t) for c, p, t in pairs]
+    return [
+        (conditions.get(p.stem, c) if p.parent == pred_root else c, p, t, how)
+        for c, p, t, how in pairs
+    ]
 
 
-def _match_names(
-    pred_root: Path, truth_root: Path
-) -> tuple[list[tuple[str, Path, Path]], list[Path], list[Path]]:
+def _match_names(pred_root: Path, truth_root: Path) -> tuple[Pairs, list[Path], list[Path]]:
     """`match_pairs` by name (its docstring)."""
     preds = _index(label_files(pred_root), pred_root)
     truths = _index(label_files(truth_root), truth_root)
@@ -190,7 +197,7 @@ def _match_names(
             unmatched_p.append(p)
             continue
         used.add(t)
-        pairs.append((pred_root.name if key[0] == "." else key[0], p, t))
+        pairs.append((pred_root.name if key[0] == "." else key[0], p, t, BY_NAME))
     if not pairs:
         raise ValueError(
             f"no label image in {pred_root.name} has a ground truth of the same name in "
@@ -209,12 +216,21 @@ def score(pred: np.ndarray, truth: np.ndarray, iou: float) -> tuple[dict, dict]:
 
 
 def _interval(values: np.ndarray) -> dict:
-    return stats.bootstrap_mean_ci(values, n_boot=N_BOOT, ci=table_stats.CI, seed=SEED)
+    """The mean with its percentile-bootstrap interval, and ``ci_note``: empty, or why
+    there is no interval (fewer than `MIN_BOOT_N` values: NaN bounds)."""
+    n = int(np.sum(~np.isnan(values)))
+    if n < MIN_BOOT_N:
+        mean = float(np.nanmean(values)) if n else float("nan")
+        note = f"no interval: fewer than {MIN_BOOT_N} images"
+        return {"mean": mean, "ci_low": float("nan"), "ci_high": float("nan"), "ci_note": note}
+    ci = stats.bootstrap_mean_ci(values, n_boot=N_BOOT, ci=table_stats.CI, seed=SEED)
+    return {**ci, "ci_note": ""}
 
 
 def summary(scores: pd.DataFrame) -> pd.DataFrame:
-    """Each measure's mean over the images with its percentile-bootstrap interval:
-    over every image, then per condition when there are several."""
+    """Each measure's mean over the images with its percentile-bootstrap interval
+    (none below `MIN_BOOT_N` images, ``ci_note`` saying so): over every image, then per
+    condition when there are several."""
     groups = [(ALL_IMAGES, scores)]
     if scores["condition"].nunique() > 1:
         groups += list(scores.groupby("condition", sort=False))
@@ -223,7 +239,12 @@ def summary(scores: pd.DataFrame) -> pd.DataFrame:
         for c, g in groups
         for m in MEASURES
     ]
-    return pd.DataFrame(rows).assign(ci=table_stats.CI, n_boot=N_BOOT, seed=SEED)
+    return _note_last(pd.DataFrame(rows).assign(ci=table_stats.CI, n_boot=N_BOOT, seed=SEED))
+
+
+def _note_last(df: pd.DataFrame) -> pd.DataFrame:
+    """``df`` with ``ci_note`` its last column: the columns before it stay where they were."""
+    return df[[c for c in df.columns if c != "ci_note"] + ["ci_note"]]
 
 
 def wilcoxon_p(diff: np.ndarray) -> float:
@@ -255,8 +276,10 @@ def paired(scores: pd.DataFrame, other: pd.DataFrame) -> pd.DataFrame:
                 "p_value": wilcoxon_p(diff),
             }
         )
-    return pd.DataFrame(rows).assign(
-        test="Wilcoxon signed-rank", ci=table_stats.CI, n_boot=N_BOOT, seed=SEED
+    return _note_last(
+        pd.DataFrame(rows).assign(
+            test="Wilcoxon signed-rank", ci=table_stats.CI, n_boot=N_BOOT, seed=SEED
+        )
     )
 
 
@@ -264,6 +287,7 @@ __all__ = [
     "ALL_IMAGES",
     "LABEL_SUFFIXES",
     "MEASURES",
+    "MIN_BOOT_N",
     "TRUTH_PATH",
     "label_files",
     "PAIR_BY",

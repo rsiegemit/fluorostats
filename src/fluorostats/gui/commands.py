@@ -244,8 +244,8 @@ AGREEMENT_TEXT = {
     "also": Text(
         "Also rank these methods",
         "Further methods' columns, each compared with the second method the same way: every "
-        "method is then ranked by its mean absolute error, and marked unbiased when its mean "
-        "error is not significantly different from 0 (one-sample t-test, Bonferroni).",
+        "method is then ranked by its mean absolute error, and its mean error tested against "
+        "0 (one-sample t-test at a Bonferroni level) beside its 95% CI, which is not corrected.",
         kind="metrics",
     ),
     "ratio": Text(
@@ -282,7 +282,8 @@ VALIDATE_TEXT = {
         "Ground truth",
         "A label image or stack of the true objects, the same size as the segmentation; "
         "for a whole run, the folder of them, each named as its stack, or the data folder "
-        "itself when its label images are named apart (image-labels_7 for image-final_7).",
+        "itself when its label images are named apart from their images (“sample 7 "
+        "labels” beside “sample 7 raw”).",
         kind="file",
         folder_when="batch=true",
     ),
@@ -291,7 +292,7 @@ VALIDATE_TEXT = {
         "How a saved label image finds its ground truth in the folder.",
         labels={
             "name": "By name (a tag such as _mask dropped)",
-            "stem": "By the part of the names they share (image-final_7 with image-labels_7)",
+            "stem": "By the part of the names they share (“sample 7 raw” with “sample 7 labels”)",
         },
         needs="batch=true",
     ),

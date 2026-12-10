@@ -4,8 +4,10 @@ the experiment left out is never measured."""
 
 import json
 
+import numpy as np
 import pandas as pd
 import pytest
+import tifffile
 from click.testing import CliRunner
 
 from cli_data import blob_2d, make_dataset
@@ -16,6 +18,26 @@ from fluorostats.cli import cli
 def _conditions(path, groups):
     path.write_text(json.dumps({"groups": groups}), encoding="utf-8")
     return path
+
+
+def test_conditions_measure_a_label_image_they_name(tmp_path):
+    # the experiment kept a mask beside its image as a sample: the groups decide, never the name
+    make_dataset(tmp_path / "in", blob_2d)
+    root = tmp_path / "in"
+    tifffile.imwrite(root / "GelMA" / "s0_mask.tif", (blob_2d(0) > 0).astype(np.uint8))
+    paths = ["in/GelMA/s0.tif", "in/GelMA/s0_mask.tif", "in/Hybrid/s0.tif", "in/Hybrid/s1.tif"]
+    groups = [
+        {"name": "A", "stacks": [{"path": p} for p in paths[:2]]},
+        {"name": "B", "stacks": [{"path": p} for p in paths[2:]]},
+    ]
+    cond = _conditions(tmp_path / "conditions.json", groups)
+    args = ["quant2d", "--input", str(root), "--no-overlays", "--no-plots", "--workers", "1"]
+    out = ["--conditions", str(cond), "--output", str(tmp_path / "o")]
+    res = CliRunner().invoke(cli, [*args, *out])
+    assert res.exit_code == 0, res.output
+    assert "s0_mask.tif" in set(pd.read_csv(tmp_path / "o" / "per_file.csv")["file"])
+    config = json.loads((tmp_path / "o" / "run_config.json").read_text())
+    assert config["label_images"] == "none" and "label_images_left_out" not in config
 
 
 def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_path, monkeypatch):

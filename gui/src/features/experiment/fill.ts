@@ -6,7 +6,7 @@
 
 import type { Entry, Listing } from "@/api/types";
 import { basename, fileStem, listed } from "@/lib/format";
-import { isBlankName, isLoneControl, looksLikeBlank, mayBeBlankName, naturalCompare } from "@/features/library/libraryModel";
+import { isBlankName, isLabelName, isLoneControl, looksLikeBlank, mayBeBlankName, naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries, seriesNumbers } from "@/features/commands/commandModel";
 import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
@@ -14,8 +14,10 @@ import { guessConditionLevel, levelNames } from "./fillLevels";
 import { colorAt } from "./stackEdits";
 import { blanksImagedLike, blanksNamedFor, type Imaging, imagingWords, nameOf } from "@/lib/blankMatch";
 
-/** Entries that can be a sample in a batch analysis: z-stacks, never a label image or mask (ground truth). */
-const isVolume = (e: Entry) => e.kind === "volume" && !e.labels;
+/** Entries that can be a sample in a batch analysis: z-stacks. One named like a label image or mask is never left out
+    without a word: beside the image it labels it joins that image's condition afterwards (so it never splits the folder
+    into conditions or becomes a blank), and Run asks whether to measure it (`markLabels`). */
+const isVolume = (e: Entry) => e.kind === "volume" && !e.label_of;
 
 /**
  * Why each stem looks like an extra field rather than a sample, keyed by stem: a short
@@ -142,8 +144,8 @@ function splitByName(samples: string[]): [string, string[]][] | null {
 /** The stacks of one folder that a fill takes for blanks. */
 type BlanksOf = (paths: readonly string[]) => string[];
 
-/** For an analysis that takes blanks: the stacks whose names say they hold no dye. */
-const namedBlanks: BlanksOf = (paths) => paths.filter(isBlankName);
+/** For an analysis that takes blanks: the stacks whose names say they hold no dye, never a label image or mask. */
+const namedBlanks: BlanksOf = (paths) => paths.filter((p) => isBlankName(p) && !isLabelName(p));
 
 /** For an analysis that takes none: every stack is a sample (Run asks about those named like blanks). */
 const noBlanks: BlanksOf = () => [];
@@ -319,8 +321,9 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   const guessed = levels && mode === "auto" ? guessConditionLevel(leaves.map((l) => l.rel)) : null;
   const level = levels ? (levelOf(mode) ?? guessed) : null;
   if (levels && level !== null && level < levels.length) {
-    const draft = withControl(levelConditions(leaves, level, sharedBlanks, blanksOf), root.path);
-    return { draft, notes: [levelNote(levels, level, guessed !== null)], nested: `level-${level}`, levels, ...(truncated ? { truncated } : {}) };
+    const marked = markLabels(levelConditions(leaves, level, sharedBlanks, blanksOf), [root, ...subs]);
+    const notes = [levelNote(levels, level, guessed !== null), ...labelNotes(marked)];
+    return { draft: withControl(marked.conditions, root.path), notes, nested: `level-${level}`, levels, ...(truncated ? { truncated } : {}) };
   }
   const read = mode === "group" ? "group" : "split";
 
@@ -357,8 +360,37 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
         `${ignored.length === 1 ? basename(ignored[0]!) : `${ignored.length} stacks`} beside the condition folders ${ignored.length === 1 ? "was" : "were"} left out.`,
       );
   }
-  return { draft: withControl(conditions, root.path), notes, ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
+  const marked = markLabels(conditions, [root, ...subs]);
+  notes.push(...labelNotes(marked));
+  return { draft: withControl(marked.conditions, root.path), notes, ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
 }
+
+/** The stacks the server names as label images or masks (`Entry.labels`), marked so Run asks about them, and how many. */
+function markLabels(conditions: Condition[], listings: readonly Listing[]): { conditions: Condition[]; n: number; unplaced: string[] } {
+  const entries = listings.flatMap((l) => l.entries).filter((e) => e.kind === "volume" && e.labels);
+  const labelled = new Set(entries.map((e) => e.path));
+  const beside = entries.filter((e) => e.label_of);
+  const out = conditions.map((c) => {
+    const own = c.stacks.map((st) => (labelled.has(st.path) ? { ...st, labels: true } : st));
+    const mine = beside.filter((e) => c.stacks.some((st) => st.path === e.label_of)).map((e) => ({ ...makeStack(e.path), labels: true }));
+    return { ...c, stacks: [...own, ...mine] };
+  });
+  const placed = new Set(out.flatMap((c) => c.stacks.map((st) => st.path)));
+  return { conditions: out, n: out.reduce((a, c) => a + c.stacks.filter((st) => st.labels).length, 0), unplaced: beside.filter((e) => !placed.has(e.path)).map((e) => e.path) };
+}
+
+/** What a fill says of the label images it marked (`markLabels`): how many, and those of a file not here. */
+function labelNotes(marked: { n: number; unplaced: string[] }): string[] {
+  const one = marked.unplaced.length === 1;
+  return [
+    ...(marked.n ? [labelsNote(marked.n)] : []),
+    ...(marked.unplaced.length ? [`${listed(marked.unplaced.map(nameOf))}: label ${one ? "image" : "images"} of a file that is not a stack here, so left out.`] : []),
+  ];
+}
+
+/** The note on stacks named like label images or masks: kept, and asked about at Run. */
+export const labelsNote = (n: number) =>
+  `${n === 1 ? "One stack is" : `${n} stacks are`} named like a label image or mask (ground truth for scoring, not a sample); Run asks whether to leave ${n === 1 ? "it" : "them"} out.`;
 
 /**
  * Each condition holding several blanks keeps those imaged like most of its stacks (`blanksImagedLike`: a 30-slice

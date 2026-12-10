@@ -3,7 +3,7 @@
 // A "Control" condition's "Control 1", "Control 2" are samples; "blank.tif" beside them may not be.
 
 import { basename, dirname, fileStem } from "@/lib/format";
-import { isBlankName, mayBeBlankName, namesControl } from "@/features/library/libraryModel";
+import { isBlankName, isLabelName, mayBeBlankName, namesControl } from "@/features/library/libraryModel";
 import type { Draft } from "./model";
 
 /** The user's answer: the files are blanks, or samples. */
@@ -58,9 +58,12 @@ function suggestion(stacks: readonly RunStack[], flagged: ReadonlySet<string>): 
 
 /** The question to ask before a run of `stacks`, or null when no file looks like a blank: named as one, or, for an
     analysis that takes blanks (`blanksUsed`), with "control" in its name ("Control 1", "control"); a run without blanks
-    measures a Control group's stacks as the samples they are. */
+    measures a Control group's stacks as the samples they are. A label image or mask is ground truth, never a blank
+    (Run asks about it apart). */
 export function blankQuestion(stacks: readonly RunStack[], blanksUsed = true): BlankQuestion | null {
-  const files = stacks.filter((s) => isBlankName(s.path) || mayBeBlankName(s.path) || (blanksUsed && namesControl(s.path))).map((s) => s.path);
+  const files = stacks
+    .filter((s) => !isLabelName(s.path) && (isBlankName(s.path) || mayBeBlankName(s.path) || (blanksUsed && namesControl(s.path))))
+    .map((s) => s.path);
   if (!files.length) return null;
   const flagged = new Set(files);
   const names = [...new Set(stacks.filter((s) => flagged.has(s.path)).map((s) => s.condition))];
