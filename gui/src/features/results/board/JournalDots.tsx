@@ -44,8 +44,8 @@ interface Props {
   pair?: Pair | null;
   bracket?: string | null;
   options?: DotOptions;
-  /** An exported figure: light paper, an axis line, a y-axis title, no pointer. */
-  figure?: { axisTitle: string; fontPx: number } | null;
+  /** An exported figure: light paper, an axis line, a y-axis title, no pointer; gridlines only when asked. */
+  figure?: { axisTitle: string; fontPx: number; grid?: boolean } | null;
   /** The stack file of a sample, when it can be opened in Explore. */
   stackOf?: (label: string) => string | undefined;
   onOpen?: (path: string) => void;
@@ -190,14 +190,14 @@ interface AxisProps {
   height: number;
 }
 
-/** Gridlines and ticks; on a figure also the y-axis line and its title. */
+/** Gridlines and ticks; on a figure also the y-axis line and its title, and gridlines only when asked. */
 function Axis({ sc, w, m, format, figure, height }: AxisProps) {
   const [y0, y1] = [height - m.bottom, m.top];
   return (
     <g>
       {sc.ticks.map((t) => (
         <g key={t}>
-          <line className={s.grid} x1={m.left} x2={w - m.right} y1={sc.y(t)} y2={sc.y(t)} />
+          {(!figure || figure.grid) && <line className={s.grid} x1={m.left} x2={w - m.right} y1={sc.y(t)} y2={sc.y(t)} />}
           {figure && <line className={s.axis} x1={m.left - 4} x2={m.left} y1={sc.y(t)} y2={sc.y(t)} />}
           <text className={s.tick} x={m.left - 10} y={sc.y(t)} dy="0.32em" textAnchor="end">
             {tickText(t, format, sc.decimals)}
