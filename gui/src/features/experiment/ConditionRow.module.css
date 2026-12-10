@@ -3,9 +3,9 @@
 .row {
   user-select: none;
   display: grid;
-  grid-template-columns: var(--hit-min) 232px minmax(0, 1fr);
+  grid-template-columns: var(--hit-min) 200px minmax(0, 1fr);
   column-gap: var(--space-4);
-  padding: var(--space-4) 0;
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -275,7 +275,7 @@
   align-content: flex-start;
   gap: var(--space-3) var(--space-4);
   min-width: 0;
-  min-height: 120px;
+  min-height: calc(var(--tile-short) + var(--leading-lg) + var(--space-1));
 }
 .tileSlot {
   display: contents;
@@ -286,7 +286,7 @@
   position: relative;
   display: grid;
   gap: var(--space-1);
-  width: var(--tile);
+  width: var(--tile-short);
 }
 .slotBefore::before {
   content: "";
@@ -300,8 +300,8 @@
 }
 .pick {
   position: relative;
-  width: var(--tile);
-  height: var(--tile);
+  width: var(--tile-short);
+  height: var(--tile-short);
   border-radius: var(--radius-xs);
   cursor: default;
 }
@@ -386,8 +386,8 @@
 .add {
   display: grid;
   place-items: center;
-  width: var(--tile);
-  height: var(--tile);
+  width: var(--tile-short);
+  height: var(--tile-short);
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;

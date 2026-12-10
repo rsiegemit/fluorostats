@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { useRoots } from "@/api/hooks";
 import { Button, Dialog, Switch } from "@/components";
@@ -11,38 +11,97 @@ import s from "./SettingsSheet.module.css";
 export const useSettingsSheet = create<{ open: boolean }>(() => ({ open: false }));
 export const openSettings = () => useSettingsSheet.setState({ open: true });
 
-/** The settings FluoroStats has: whether single keys act, and where it keeps its own runs. */
+/** The most characters a folder's path shows before its middle gives way to "…". */
+const PATH_CHARS = 44;
+
+/** A long path cut in its middle, never inside its last folder's name: "/Users/me/…/fluorostats/gui". */
+export function middlePath(path: string, max = PATH_CHARS): string {
+  if (path.length <= max) return path;
+  const parts = path.split(/(?<=[\\/])/);
+  const last = parts.pop() ?? path;
+  let head = "";
+  for (const part of parts) {
+    if (head.length + part.length + last.length + 1 > max) break;
+    head += part;
+  }
+  const sep = path.includes("/") ? "/" : "\\";
+  return `${head}…${sep}${last}`;
+}
+
+/** One setting on a grouped list, as macOS Settings lays it out: its name at the left, its control at the right, a line of help under both. */
+function Row({ label, control, hint, id }: { label: ReactNode; control: ReactNode; hint?: ReactNode; id?: string }) {
+  return (
+    <div className={s.row}>
+      <span className={s.label} id={id}>
+        {label}
+      </span>
+      <span className={s.control}>{control}</span>
+      {hint && <p className={s.hint}>{hint}</p>}
+    </div>
+  );
+}
+
+/** A titled group of rows on one inset surface. */
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={s.group} aria-label={title}>
+      <h3 className={s.groupTitle}>{title}</h3>
+      <div className={s.rows}>{children}</div>
+    </section>
+  );
+}
+
+/** A folder as a row's value: its path cut in the middle, whole in its tooltip, and the host's way to reveal it. */
+function FolderValue({ path }: { path: string }) {
+  return (
+    <>
+      <span className={s.path} title={path} data-selectable="">
+        {middlePath(path)}
+      </span>
+      {host.revealLabel && (
+        <Button size="sm" onClick={() => void host.reveal(path)}>
+          {host.revealLabel}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** The settings FluoroStats has: whether single keys act, where it keeps its own runs, and the folders it may read. */
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [single, setSingle] = useState(singleKeysOn);
-  const workdir = useRoots().data?.workdir ?? null;
+  const roots = useRoots().data;
+  const workdir = roots?.workdir ?? null;
   return (
     <Dialog title="Settings" onClose={onClose}>
-      <div className={s.rows}>
-        <div className={s.row}>
-          <Switch
-            checked={single}
-            showLabel
+      <div className={s.groups}>
+        <Group title="Keyboard">
+          <Row
             label="Single-key shortcuts"
-            onChange={(on) => {
-              setSingleKeys(on);
-              setSingle(on);
-            }}
+            control={
+              <Switch
+                checked={single}
+                label="Single-key shortcuts"
+                onChange={(on) => {
+                  setSingleKeys(on);
+                  setSingle(on);
+                }}
+              />
+            }
+            hint="Letters and digits act only in the viewer and the stack rail; ? shows the shortcuts."
           />
-          <p className={s.hint}>Letters and digits act only in the viewer and the stack rail; ? shows the shortcuts.</p>
-        </div>
+        </Group>
         {workdir && (
-          <div className={s.row}>
-            <span className={s.label}>FluoroStats’ own results folder</span>
-            <span className={s.path} title={workdir}>
-              {workdir}
-            </span>
-            <p className={s.hint}>Runs saved in “FluoroStats” go here. A run can be saved in any folder instead, from Experiment’s “Save in”.</p>
-            {host.revealLabel && (
-              <Button size="sm" variant="quiet" className={s.reveal} onClick={() => void host.reveal(workdir)}>
-                {host.revealLabel}
-              </Button>
-            )}
-          </div>
+          <Group title="Folders">
+            <Row
+              label="Results folder"
+              control={<FolderValue path={workdir} />}
+              hint="Runs saved in “FluoroStats” go here. A run can be saved in any folder instead, from Experiment’s “Save in”."
+            />
+            {(roots?.roots ?? []).map((root, i) => (
+              <Row key={root} label={i === 0 ? "Reads from" : ""} control={<FolderValue path={root} />} />
+            ))}
+          </Group>
         )}
       </div>
     </Dialog>

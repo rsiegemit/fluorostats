@@ -19,8 +19,8 @@ export function Select({ className, children, quiet, onChange, ...rest }: Select
   const describedBy = useFieldDescription();
   const ref = useRef<HTMLSelectElement>(null);
   const [shown, setShown] = useState("");
-  // after every render: the value, or the options' words, may have changed (an equal string re-renders nothing)
-  useLayoutEffect(() => setShown(ref.current?.selectedOptions[0]?.text ?? ""));
+  // when the value or the options change (an equal string re-renders nothing)
+  useLayoutEffect(() => setShown(ref.current?.selectedOptions[0]?.text ?? ""), [rest.value, rest.defaultValue, children]);
   const change = (e: ChangeEvent<HTMLSelectElement>) => {
     setShown(e.target.selectedOptions[0]?.text ?? "");
     onChange?.(e);

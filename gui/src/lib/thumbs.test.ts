@@ -71,6 +71,14 @@ describe("requestThumb", () => {
     made[1]!.answer(500);
     await settle();
   });
+
+  it("reads the stored unreadable stacks and ignores anything malformed", () => {
+    expect(readUnreadable(store(JSON.stringify(["/x.oif", 3])))).toEqual(["/x.oif"]);
+    expect(readUnreadable(store("{}"))).toEqual([]);
+    expect(readUnreadable(store("{not json"))).toEqual([]);
+    expect(readUnreadable(undefined)).toEqual([]);
+    expect(UNREADABLE_KEY).toMatch(/unreadable/);
+  });
 });
 
 describe("saveThumb", () => {

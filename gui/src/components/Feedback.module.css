@@ -141,6 +141,29 @@ button.tag {
   text-align: start;
 }
 
+/* A question that holds a run back, answered as an alert is (macOS, Prism's Analyze): both answers on
+   one row, the default one (the first, which has the focus) in brass at the right, the other beside it */
+.alertActions {
+  flex-direction: row-reverse;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+.alertActions > button {
+  flex: 1 1 0;
+  justify-content: center;
+  text-align: center;
+}
+.alertActions > button:first-child {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.alertActions > button:first-child:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.alertActions > button:first-child:active:not(:disabled) {
+  background: var(--accent-press);
+}
+
 /* An empty place: one line and its action */
 .empty {
   display: flex;

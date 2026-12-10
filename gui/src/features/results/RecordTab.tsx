@@ -144,8 +144,9 @@ function RunSection({ run, record }: { run: Run; record: RecordView }) {
 
 /** "Repeat at other values…": the run again at other values of one number setting, then its Sweep tab. */
 function RepeatButton({ job, run, analysis }: { job: Job; run: Run; analysis: Analysis | undefined }) {
-  const [open, setOpen] = useState(false);
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // the palette's "Repeat the latest run at other values…" opens it at once
+  const [open, setOpen] = useState(() => params.get("sweep") === "1");
   const queryClient = useQueryClient();
   if (job.status !== "succeeded" || sweepable(analysis).length === 0) return null;
   const start = async (setting: string, values: number[]) => {
