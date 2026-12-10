@@ -372,6 +372,17 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     return row
 
 
+def _figure_stem(group: str, stack: dict) -> str:
+    """A stack's live/dead figure file name without extension: ``<group>_<label>_livedead``."""
+    return f"{safe_name(group)}_{safe_name(stack['label'])}_livedead"
+
+
+def _figure_title(group: str, label: str) -> str:
+    """A stack's live/dead figure title: ``<group>: <label>``, or the label alone when it
+    already starts with the group's name ("GelMA 1 day (1)" in "GelMA 1 day")."""
+    return label if label.lower().startswith(group.lower()) else f"{group}: {label}"
+
+
 def _livedead_figure(live: np.ndarray, dead: np.ndarray, figure: tuple[str, str]) -> None:
     """The stack's live/dead projection (`projections.live_dead_mip`), titled ``figure[0]``,
     saved at ``figure[1]``."""
@@ -433,10 +444,7 @@ def run(
     jobs = [(grp["name"], st) for grp in m["groups"] for st in grp["stacks"]]
     n_workers = parallel.resolve_workers(workers, [st["path"] for _, st in jobs])
     figures = [
-        (
-            f"{g}: {st['label']}",
-            str(out / FIGURES_DIR / f"{safe_name(g)}_{safe_name(st['label'])}_livedead.png"),
-        )
+        (_figure_title(g, st["label"]), str(out / FIGURES_DIR / f"{_figure_stem(g, st)}.png"))
         if m.get("figures")
         else None
         for g, st in jobs
@@ -492,6 +500,8 @@ def run(
     nested: dict = {"resolved": m, "mip_columns": MIP_COLUMNS, "files_read": _files_read(m, out)}
     if drawn:  # only a run asked for figures records them, so other records are unchanged
         nested["figures"] = [str(p.relative_to(out)) for p in drawn]
+        # figures/<stem>.png per stack: the stack label each stem was made from
+        nested["figure_labels"] = {_figure_stem(g, st): st["label"] for g, st in jobs}
     if flags:  # only a run with such stacks records them
         nested["channel_flags"] = flags
     report.write_run_config(
