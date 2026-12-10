@@ -1,10 +1,12 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
-import type { Analysis, ChannelInfo } from "@/api/types";
+import type { Analysis, ChannelInfo, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
+import { defaultAnalysis } from "@/lib/defaultAnalysis";
+import { stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
 import { basename, fileStem } from "@/lib/format";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
@@ -74,6 +76,8 @@ function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: bo
   );
 }
 
+/** The analysis's default settings for the open stack: a depth preview's AUC windows fit its depth (`withDepthWindows`). */
+const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined) => withDepthWindows(defaultValues(analysis.params), meta ? stackDepthUm(meta) : null);
 /** Each channel's name at its index ("" where the stack names none). */
 const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
 
@@ -85,9 +89,9 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const health = useHealth();
 
   const { analysis: chosen, setAnalysis, values: allValues, setValues, blanks, setBlank, fromRun } = useAnalyze();
-  const analysis = analyses.find((a) => a.id === chosen) ?? analyses[0]!;
+  const analysis = analyses.find((a) => a.id === chosen) ?? defaultAnalysis(analyses, meta.data?.shape[1] ?? null)!;
   const id = analysis.id;
-  const values = useMemo(() => allValues[id] ?? defaultValues(analysis.params), [allValues, id, analysis.params]);
+  const values = useMemo(() => allValues[id] ?? stackDefaults(analysis, meta.data), [allValues, id, analysis, meta.data]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
   const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
@@ -122,7 +126,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} onReset={() => setValues(id, defaultValues(analysis.params))} />
+      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} onReset={() => setValues(id, stackDefaults(analysis, meta.data))} />
       {id === "depth" && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
       <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
       <Section title="Methods">

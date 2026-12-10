@@ -1,5 +1,5 @@
 // The run's files and table columns in words: "Per stack" for domains_per_stack.csv,
-// "Share of gel volume" for volume_fraction, "Cliff's δ" for cliffs_delta. The raw names
+// "Share of material volume" for volume_fraction, "Cliff's δ" for cliffs_delta. The raw names
 // stay in the files and show on hover; only what the screen prints changes.
 
 import type { AnalysisId, Scalar } from "@/api/types";
@@ -61,7 +61,7 @@ const COLUMN_WORDS: Record<string, string> = {
   count_reason_dead: "Why that counting method, dead",
   count_seg_method: "Threshold for counting",
   regime_method: "Counting suited to the images",
-  surface_mode: "Gel surface found by",
+  surface_mode: "Sample surface found by",
   // statistics (stats, power)
   strata: "Strata",
   n_strata: "Strata",
