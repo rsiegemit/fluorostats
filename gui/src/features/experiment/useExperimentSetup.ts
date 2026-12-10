@@ -7,6 +7,7 @@ import { recallExperiment, rememberExperiment } from "@/lib/host/session";
 import { safeLocalStorage } from "@/lib/storage";
 import type { ManifestKind } from "./manifest";
 import { emptyDraft, reducer, type Draft } from "./model";
+import { saveDraft } from "./savedDrafts";
 
 /** A saved experiment that would run as more than one analysis, waiting for the user's pick. */
 export interface KindChoice {
@@ -17,7 +18,7 @@ export interface KindChoice {
 
 /** What the experiment being set up keeps while another workspace is shown, until the page reloads
     (the desktop app also keeps it across launches: lib/host/session.ts). */
-interface Kept {
+export interface Kept {
   draft: Draft;
   started: boolean;
   analysisId: AnalysisId | null;
@@ -141,6 +142,7 @@ export function useExperimentSetup() {
     const next = { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes };
     writeKept(next);
     rememberExperiment(next);
+    saveDraft(next); // per dataset, with the engine: continued after a restart (savedDrafts.ts)
   }, [draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes]);
   const [loading, setLoading] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
@@ -174,8 +176,16 @@ export function useExperimentSetup() {
     return !!back;
   };
 
+  /** Load an experiment saved earlier (savedDrafts.ts), every field as it was kept. */
+  const restore = (back: Kept) => {
+    dispatch({ type: "load", draft: back.draft });
+    const set: Setters = { started: setStarted, analysisId: setAnalysisId, overrides: setOverrides, titleEdit: setTitleEdit, extras: setExtras };
+    applyKept({ ...back, started: true }, { ...set, inputDir: setInputDir, tunedOn: setTunedOn, tuneSeen: setTuneSeen, tuned: setTuned, notes: setNotes });
+  };
+
   return {
     swap,
+    restore,
     draft, dispatch, started, setStarted, analysisId, setAnalysisId, overrides, setOverrides, titleEdit, setTitleEdit,
     extras, setExtras, inputDir, setInputDir, tunedOn, setTunedOn, setTuneSeen, tuned, setTuned, notes, setNotes, loading, setLoading, startError, setStartError, kindChoice, setKindChoice,
   };
