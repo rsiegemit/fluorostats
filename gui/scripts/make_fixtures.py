@@ -392,7 +392,9 @@ def make_named_like_blanks(root: Path) -> dict[str, str]:
             paths[f"named/{condition}/{label}"] = write_stack(
                 root / "named" / condition / f"{label}.tif", vol
             )
-    blank = write_stack(root / "named" / "Treated" / "blank.tif", np.full(SHAPE, 100.0))
+    # a no-dye stack as a camera gives one: dim noise, so measured as a sample it has contrast
+    noise = np.random.default_rng(119).normal(100.0, 2.0, SHAPE)
+    blank = write_stack(root / "named" / "Treated" / "blank.tif", noise)
     paths["named/Treated/blank"] = blank
     return paths
 
