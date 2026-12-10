@@ -37,6 +37,14 @@ describe("a board panel", () => {
     expect(fills.some((f) => f.startsWith("var(--c-1"))).toBe(true);
   });
 
+  it("shows the unit once in a head: a window's name ending in µm takes no chip, full depth does", () => {
+    const { unmount } = render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_0_100um", label: "Normalised AUC, 0–100 µm", unit: "µm" })} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, 0–100 µm$/);
+    unmount();
+    render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_full", label: "Normalised AUC, full depth", unit: "µm" })} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, full depthµm$/);
+  });
+
   it("draws any other measure as dots per condition", () => {
     render(<ResultPanel board={board()} metric={metric({ column: "volume_fraction", label: "Share of gel volume" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("img", { name: "Dots per condition" })).toBeInTheDocument();
