@@ -39,6 +39,9 @@ if TYPE_CHECKING:
 APP_NAME = "FluoroStats"
 STOP_LINE = "stop"
 DATA_DIR_ENV = "FLUOROSTATS_DATA_DIR"
+# Connections the listening socket queues before the server accepts them: the window
+# opens several at once as it loads (128 is macOS's socket.SOMAXCONN).
+BACKLOG = 128
 SHUTDOWN_GRACE = 1  # seconds open connections (a run's progress stream) get once stopping
 # interpreter options a launcher may put before ``-c`` (multiprocessing does): ignored
 _INTERPRETER_FLAG = re.compile(r"^-([BsEIOqu]+|W.+|X.+)$")
@@ -92,7 +95,7 @@ def listening_socket() -> socket.socket:
     connect as soon as the port is announced."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.bind((LOOPBACK, 0))
-    sock.listen(128)
+    sock.listen(BACKLOG)
     return sock
 
 
