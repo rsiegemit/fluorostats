@@ -29,7 +29,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   const firstStack = draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null;
   const meta = useMeta(manifestKind ? firstStack : null);
-  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder));
+  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id);
   const effectiveInput = inputDir ?? draft.folder;
   // 2D coverage reads single-plane images: the first stack's planes say whether the folder holds z-stacks
   const firstMeta = useMeta(analysis?.id === "quant2d" ? folderInputs.first : null);

@@ -17,42 +17,85 @@ export function cssVar(name: string, root: Element | null = documentRoot()): str
   return root ? getComputedStyle(root).getPropertyValue(name).trim() : "";
 }
 
-/** The condition colours in tokens.css, in order: after Okabe–Ito, lifted for dark, then the control's neutral grey. */
-const SERIES_TOKENS = ["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl"] as const;
+/**
+ * The condition colours in tokens.css, as slots: after Okabe–Ito, lifted for dark; the
+ * control's neutral grey (slot 6, where earlier drafts saved it); then conditions 7 to 12.
+ */
+const SERIES_TOKENS = ["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--c-ctrl", "--c-7", "--c-8", "--c-9", "--c-10", "--c-11", "--c-12"] as const;
 
-/** Each condition colour's name, in SERIES_TOKENS order: what a screen reader says for a swatch. */
-export const SERIES_NAMES = ["Sky blue", "Bluish green", "Violet", "Vermillion", "Reddish purple", "Yellow", "Grey"] as const;
+/** Each slot's name, in SERIES_TOKENS order: what a screen reader says for a swatch. */
+export const SERIES_NAMES = [
+  "Sky blue",
+  "Bluish green",
+  "Violet",
+  "Vermillion",
+  "Reddish purple",
+  "Yellow",
+  "Grey",
+  "Dark green",
+  "Olive",
+  "Plum",
+  "Purple",
+  "Magenta",
+  "Crimson",
+] as const;
 
-/** How many condition colours there are. */
+/** How many slots there are, the control's grey included. */
 export const SERIES_COUNT = SERIES_TOKENS.length;
 
-/** The index of the control's neutral grey among the condition colours. */
+/** The slot of the control's neutral grey: only ever the control's. */
 export const CONTROL_SERIES = SERIES_TOKENS.indexOf("--c-ctrl");
 
-/** The condition colour for index `i` (wrapping), as a CSS variable. */
-export const seriesVar = (i: number) => `var(${SERIES_TOKENS[i % SERIES_COUNT]})`;
+/** How many colours a condition other than the control can have; past them a condition's marks change shape. */
+export const CONDITION_COLOURS = SERIES_COUNT - 1;
+
+/** The `rank`-th condition that is not the control (0-based) as a series index, never the grey's slot; past the colours it keeps counting, so its shape can tell it apart. */
+export const seriesOf = (rank: number) => (rank < CONTROL_SERIES ? rank : rank + 1);
+
+/** A non-control series index back to its rank among the conditions. */
+const rankOf = (i: number) => (i < CONTROL_SERIES ? i : i - 1);
+
+/** The slot series `i` is drawn in: the grey for the control's, else its colour's, repeating past CONDITION_COLOURS. */
+const slotOf = (i: number) => (i === CONTROL_SERIES ? CONTROL_SERIES : seriesOf(rankOf(Math.max(0, i)) % CONDITION_COLOURS));
+const tokenOf = (i: number) => SERIES_TOKENS[slotOf(i)]!;
+
+/** The name of series `i`'s colour, with its shape once the colours repeat: "Sky blue", "Sky blue, square". */
+export const seriesName = (i: number) => (seriesShape(i) === "circle" ? SERIES_NAMES[slotOf(i)]! : `${SERIES_NAMES[slotOf(i)]!}, ${seriesShape(i)}`);
+
+/** The condition colour of series `i`, as a CSS variable. */
+export const seriesVar = (i: number) => `var(${tokenOf(i)})`;
+
+/** The marker shapes, in turn: a condition past the colours gets the next one, so two conditions never look alike. */
+export const SHAPES = ["circle", "square", "triangle", "diamond"] as const;
+export type Shape = (typeof SHAPES)[number];
+
+/** The shape of series `i`: a circle for the first CONDITION_COLOURS conditions and the control, then the next shape each time the colours repeat. */
+export const seriesShape = (i: number): Shape => (i === CONTROL_SERIES ? "circle" : SHAPES[Math.floor(rankOf(Math.max(0, i)) / CONDITION_COLOURS) % SHAPES.length]!);
 
 /**
- * The colour index of each condition, by its slot in the run's `order` (the manifest's;
- * names it lacks follow in turn), so a condition keeps its colour on every chart, even one
- * that lacks some conditions or lists them in another order: the control, when one is
- * named, in the neutral grey and the others in turn from the first colour. With no control
- * each condition keeps its place in the order.
+ * The series of each condition, by its slot in the run's `order` (the manifest's, or the
+ * folder run's natural order; names it lacks follow in turn), so a condition keeps its
+ * colour on every chart, even one that lacks some conditions or lists them in another
+ * order: the control, when one is named, in the neutral grey, and the others in turn from
+ * the first colour, never the grey. Past the colours they repeat with another shape.
  */
 export function conditionSeries(names: readonly string[], control: string | null = null, order: readonly string[] = []): number[] {
   const all = [...order, ...names.filter((n) => !order.includes(n))];
   const at = control === null ? -1 : all.indexOf(control);
   return names.map((name) => {
     const i = all.indexOf(name);
-    return i === at ? CONTROL_SERIES : at >= 0 && i > at ? i - 1 : i;
+    return i === at ? CONTROL_SERIES : seriesOf(at >= 0 && i > at ? i - 1 : i);
   });
 }
 
 /** The hex value of every condition colour, read from the live stylesheet (matplotlib cannot read CSS variables). */
 export const seriesHex = (root: Element | null = documentRoot()): string[] => SERIES_TOKENS.map((name) => cssVar(name, root).toLowerCase());
 
-/** The figure palette in tokens.css, in the same order and hues: weighted for white paper, the control's darker grey. */
-const FIGURE_TOKENS = ["--fig-c-1", "--fig-c-2", "--fig-c-3", "--fig-c-4", "--fig-c-5", "--fig-c-6", "--fig-c-ctrl"] as const;
+/** The paper colour of series `i` (`figureSeriesHex` read once), repeating past the colours as `seriesVar` does. */
+export const figureHexOf = (paper: readonly string[], i: number): string => paper[slotOf(i)] ?? "";
 
-/** The hex value of every condition colour on paper: what a run's manifest gives matplotlib, whose figures are white. */
+/** The figure palette in tokens.css, in the same order and hues: weighted for white paper, the control's darker grey. */
+const FIGURE_TOKENS = SERIES_TOKENS.map((t) => t.replace("--c-", "--fig-c-"));
+
+/** The hex value of every condition colour on paper, by slot: what a run's manifest gives matplotlib, whose figures are white. */
 export const figureSeriesHex = (root: Element | null = documentRoot()): string[] => FIGURE_TOKENS.map((name) => cssVar(name, root).toLowerCase());

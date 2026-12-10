@@ -8,7 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
-import { columnMetric, inProse, metricInfo, validityFilters } from "@/lib/metrics";
+import { axisTitle, columnMetric, inProse, metricInfo, validityFilters } from "@/lib/metrics";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -53,9 +53,23 @@ export const orderStart = (cmd: Command, groups: readonly string[], control: str
 /** The role column of a run's per-sample tables: its extra fields, and the samples its tests count. */
 const ROLE = { column: "role", extra: "aux", counted: "primary" } as const;
 
-/** The measures a form's values choose: its metrics, and Agreement's two methods. */
+/** The measures a form's values choose: its metrics (a figure's metric), and Agreement's two methods. */
 const chosenMeasures = (values: SettingValues): string[] =>
-  [...(Array.isArray(values.metrics) ? values.metrics : []), values.method_a, values.method_b].filter((m): m is string => typeof m === "string" && m !== "");
+  [...(Array.isArray(values.metrics) ? values.metrics : []), ...(Array.isArray(values.metric) ? values.metric : []), values.method_a, values.method_b].filter(
+    (m): m is string => typeof m === "string" && m !== "",
+  );
+
+/**
+ * A figure of measures drawn as the board draws them: the mean as the bar, a share in %,
+ * the measure's name and unit as the value axis and "Condition" under the groups. Nothing
+ * for another command, or a figure with no measure chosen.
+ */
+export function figureLook(cmd: Command, values: SettingValues): SettingValues {
+  const measures = Array.isArray(values.metric) ? values.metric.filter((m): m is string => typeof m === "string") : [];
+  if (cmd.id !== "figure" || measures.length === 0) return {};
+  const infos = measures.map((m) => metricInfo(m));
+  return { center: "mean", percent: infos.every((i) => i.format === "percent"), xlabel: "Condition", ylabel: infos.length === 1 ? axisTitle(infos[0]!) : "" };
+}
 
 const filterList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((f): f is string => typeof f === "string") : []);
 
@@ -76,6 +90,7 @@ export function rowFilterStart(cmd: Command, table: Table, values: SettingValues
 /** A form's values after a change (`before` to `after`): the validity filters follow the measures chosen, and every other filter stays. */
 export function followMeasures(cmd: Command, table: Table, before: SettingValues, after: SettingValues): SettingValues {
   const filter = cmd.params.find((p) => p.kind === "filters");
+  if (JSON.stringify(before.metric) !== JSON.stringify(after.metric)) after = { ...after, ...figureLook(cmd, after) };
   const old = validityFilters(chosenMeasures(before), table.columns);
   const now = validityFilters(chosenMeasures(after), table.columns);
   if (!filter || old.join() === now.join()) return after;

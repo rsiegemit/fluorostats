@@ -19,7 +19,7 @@ import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import { land } from "@/lib/focusRescue";
-import { conditionOrder, stackPaths, stackWarnings } from "./board/runFacts";
+import { blankWarnings, conditionOrder, stackPaths, stackWarnings } from "./board/runFacts";
 import { fileLabel } from "./columnNames";
 import s from "./RunView.module.css";
 
@@ -70,7 +70,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // one fact per line, so a narrow rail never leaves a separator dangling at a line end
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   const facts = [gist, runSize(run), status, timing].filter((f): f is string => !!f);
-  const notes = job ? stackWarnings(job) : [];
+  const notes = [...(job ? stackWarnings(job) : []), ...blankWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.
