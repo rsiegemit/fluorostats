@@ -10,8 +10,8 @@ import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
 import { colorAt } from "./stackEdits";
 
-/** Entries that can be a sample in a batch analysis (z-stacks). */
-const isVolume = (e: Entry) => e.kind === "volume";
+/** Entries that can be a sample in a batch analysis: z-stacks, never a label image or mask (ground truth). */
+const isVolume = (e: Entry) => e.kind === "volume" && !e.labels;
 
 /**
  * Why each stem looks like an extra field rather than a sample, keyed by stem: a short

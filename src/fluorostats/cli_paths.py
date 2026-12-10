@@ -13,7 +13,7 @@ from pathlib import Path
 
 import click
 
-from . import report
+from . import ground_truth, report
 from .io import (
     DIRECTORY_FORMATS,
     IMAGE_ONLY_SUFFIXES,
@@ -76,8 +76,9 @@ def leave_out(
 
 def find_samples(root: Path, volumes: bool, echo: bool = True) -> list[Path]:
     """The files a quant command measures under ``root`` (`find_inputs`: volumes, folder
-    volumes included, or 2D images; never a preview or an earlier output), whatever their
-    names; with ``echo`` it names the derived images it left out on the console."""
+    volumes included, or 2D images; never a preview or an earlier output, nor a label
+    image or mask, `ground_truth.is_label_image`); with ``echo`` it names the files it
+    left out on the console."""
     found, derived = (
         find_inputs(root, VOLUME_SUFFIXES, DIRECTORY_FORMATS)
         if volumes
@@ -88,6 +89,13 @@ def find_samples(root: Path, volumes: bool, echo: bool = True) -> list[Path]:
         click.echo(
             f"Left out {len(derived)} image(s) derived from raw data (previews beside a raw "
             f"stack, or an earlier run's outputs): {names}"
+        )
+    found, labels = ground_truth.split_labels(found)
+    if labels and echo:
+        names = ", ".join(f.relative_to(root).as_posix() for f in labels)
+        click.echo(
+            f"Left out {len(labels)} label image(s) or mask(s), ground truth to score a "
+            f"segmentation against, not samples: {names}"
         )
     return found
 

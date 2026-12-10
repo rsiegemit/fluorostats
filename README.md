@@ -136,6 +136,8 @@ fluorostats validate ./pred_labels.tif ./truth_labels.tif --iou 0.5 --output ./v
 # a whole run's segmentation against a folder of ground truths, matched by name
 fluorostats quant2d --input ./nuclei/ --output ./run/ --count-objects --save-labels
 fluorostats validate ./run/ ./truth/ --batch --output ./scores/
+# ...or against the data folder itself, its label images named apart (image-labels_7 for image-final_7)
+fluorostats validate ./run/ ./data/ --batch --pair-by stem --output ./scores/
 # ...and paired against a second segmentation of the same images
 fluorostats validate ./run/ ./truth/ --batch --against ./other_tool_labels/ --output ./scores_vs/
 ```
@@ -176,7 +178,12 @@ fluorostats validate ./run/ ./truth/ --batch --against ./other_tool_labels/ --ou
   else the only TRUTH image of that name, so condition folders may reuse names. Both tables then have a row per image and a `condition` column (the sub-folder of
   PRED, or its own name), and `validation_summary.csv` gives each score's mean with its
   95% percentile-bootstrap interval (5,000 resamples, seed 0) over every image (`all`)
-  and per condition. Unmatched images are left out and named. `--against FOLDER` scores
+  and per condition. Unmatched images are left out and named. A truth that reads as an
+  intensity image is refused. `--pair-by stem` (opt-in) pairs by the part of the names an
+  image and its truth share, without words such as `image`, `final`, `labels`, `mask` or
+  `gt` (`image-final_7` with `image-labels_7`), within the same sub-folder, then the rest
+  by their order in the folder when as many are left on each side; only TRUTH's label
+  images (by name or content) are truths, so TRUTH may be the data folder itself. `--against FOLDER` scores
   a second segmentation of the same images too (`validation_against.csv`) and writes
   `validation_paired.csv`: each score's paired mean difference (PRED minus FOLDER) with
   its bootstrap interval and the Wilcoxon signed-rank p.
@@ -838,7 +845,10 @@ plots and lollipops from a results table (All CLI Options).
 The input folder is searched recursively. PNG, JPEG and BMP images in a folder that also
 holds a raw stack (a microscope's previews or exported renders of it), and every file
 inside an earlier output folder (one with a `run_config.json`), are left out and named
-on the console; they are never measured as samples.
+on the console; they are never measured as samples. So are label images and masks: a
+TIFF or PNG whose name has the word `label(s)`, `mask(s)`, `gt`, `truth`, `ground truth`
+or `annotation(s)` (`image-labels_7.tif`, `cell_mask.png`), unless its pixels read as an
+intensity image (a condition named "labels" is measured).
 
 The three `--plot-*` options change only the PNGs under `plots/`, never a table or a
 test; the GUI passes them so a run's own plots use the board's order, colours and %.

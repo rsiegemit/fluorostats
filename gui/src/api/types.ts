@@ -13,6 +13,8 @@ export interface Entry {
   reader_missing: string | null;
   /** An image beside a raw stack in its folder: a preview, which no analysis reads. */
   derived?: boolean;
+  /** A label image or mask: ground truth to score a segmentation against, never a sample. */
+  labels?: boolean;
 }
 
 /** A readable file format (`io.FORMATS`); `name` is what `Entry.format` names. */
