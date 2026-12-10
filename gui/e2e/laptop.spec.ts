@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { dataRoot, expect, fileRow, libraryList, login, runJob, showLibrary, showOtherFiles, test } from "./fixtures";
+import { chooseTable, dataRoot, expect, fileRow, libraryList, login, runJob, showLibrary, showOtherFiles, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const runHeader = (page: Page) => page.getByRole("region", { name: "Run" }).locator("header");
@@ -25,7 +25,7 @@ async function runAndWait(page: Page, dialog: Locator) {
 /** In Results, open the Tables tab's table `name` and its Analyse menu item `item`; resolves to the dialog titled `title`. */
 async function analyseTable(page: Page, name: string, item: string, title: string) {
   await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Tables/ }).click();
-  await tabPanel(page).getByRole("navigation", { name: "Tables" }).locator(`[title="${name}"]`).click();
+  await chooseTable(tabPanel(page), name);
   await tabPanel(page).getByRole("button", { name: "Analyse" }).click();
   await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: item }).click();
   const dialog = page.getByRole("dialog", { name: title });
@@ -74,7 +74,7 @@ for (const viewport of [
 
       // six of the eight stacks have a manual count; the joined table holds both methods
       const agreement = await analyseTable(page, "joined.csv", "Agreement of two methods…", "Agreement of two methods");
-      await expect(tabPanel(page).getByText(/^6 rows, 20 columns$/)).toBeVisible();
+      await expect(tabPanel(page).getByText(/^6 rows · 20 columns$/)).toBeVisible();
       await agreement.getByRole("combobox", { name: "First method" }).selectOption("auto_count");
       await agreement.getByRole("combobox", { name: "Second method" }).selectOption("manual_count");
       const second = await runAndWait(page, agreement);
