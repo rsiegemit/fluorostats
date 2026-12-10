@@ -37,5 +37,12 @@ describe("checks across an experiment's stacks", () => {
       "The stacks carry different channels: Alexa Fluor 488 / PI in 4 stacks and FITC / PI in x.oib. Check that the measured channel is the same dye in every one.",
     ]);
     expect(imagingNotes(new Map([["/a", im()], ["/b", im()]]))).toEqual([]);
+    // no channel names: told apart by their count, never matched by a missing name; uncalibrated sizes are not compared
+    const unnamed = new Map([
+      ["/d/一/a.tif", im({ shape: [1, 5, 8, 8], channels: [], calibrated: false })],
+      ["/d/二/b.tif", im({ shape: [3, 5, 8, 8], channels: ["", "", ""], calibrated: false })],
+      ["/d/二/c.tif", im({ shape: [3, 5, 8, 8], channels: [], calibrated: false })],
+    ]);
+    expect(imagingNotes(unnamed)).toEqual(["The stacks carry different channels: 3 unnamed channels in 2 stacks and 1 unnamed channel in a.tif. Check that the measured channel is the same dye in every one."]);
   });
 });
