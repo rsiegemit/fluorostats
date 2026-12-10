@@ -1,4 +1,4 @@
-import { countsPath, depthTicks, peakPlane, planeAt, planeFraction } from "./depthColumnModel";
+import { countsPath, depthTicks, peakPlane, planeAt, planeFraction, profileSignal } from "./depthColumnModel";
 
 describe("depthTicks", () => {
   it("puts a few round ticks from the top down to the stack's depth", () => {
@@ -36,5 +36,12 @@ describe("peakPlane", () => {
     expect(peakPlane([0, 2, 5, 5, 1])).toBe(2);
     expect(peakPlane([0, 0])).toBeNull();
     expect(peakPlane([])).toBeNull();
+  });
+});
+
+describe("profileSignal", () => {
+  it("is a dye's mean signal per slice, above the blank, for the column beside the image", () => {
+    expect(profileSignal({ bg_subtracted: [8, 5, null] })).toEqual([8, 5, 0]);
+    expect(profileSignal({ bg_subtracted: [-3, 2] })).toEqual([0, 2]);
   });
 });
