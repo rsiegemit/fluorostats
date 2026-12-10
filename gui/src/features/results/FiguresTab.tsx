@@ -122,17 +122,25 @@ function DownloadLink({ file, label }: { file: RunFile; label: string }) {
   );
 }
 
-/** A full-size figure in a modal dialog: ← / → step through, Esc closes. */
+/** A full-size figure in a modal dialog: ← / → step through (each step said aloud), Esc closes. */
 function Lightbox({ figures, groupOf, index, onIndex, onClose }: { figures: Figure[]; groupOf: (f: Figure) => string; index: number; onIndex: (i: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const figure = figures[index]!;
+  // the dialog's name changes silently as it steps: a live line says where it went
+  const [stepped, setStepped] = useState(false);
 
   useEffect(() => {
     const d = dialog.current;
-    if (d && !d.open) d.showModal();
+    if (!d || d.open) return;
+    d.showModal();
+    // showModal focuses the first control (PNG); the dialog opens on Close, as every sheet does
+    d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
   }, []);
 
-  const go = (delta: 1 | -1) => onIndex(neighbour(figures.length, index, delta));
+  const go = (delta: 1 | -1) => {
+    setStepped(true);
+    onIndex(neighbour(figures.length, index, delta));
+  };
 
   return (
     <dialog
@@ -156,9 +164,12 @@ function Lightbox({ figures, groupOf, index, onIndex, onClose }: { figures: Figu
         <span className={s.lbActions}>
           {figure.image && <DownloadLink file={figure.image} label="PNG" />}
           {figure.pdf && <DownloadLink file={figure.pdf} label="PDF" />}
-          <IconButton autoFocus label="Close (Esc)" icon={<X {...ICON_LG} />} onClick={() => dialog.current?.close()} />
+          <IconButton data-autofocus label="Close (Esc)" icon={<X {...ICON_LG} />} onClick={() => dialog.current?.close()} />
         </span>
       </div>
+      <p role="status" className="visually-hidden">
+        {stepped ? `Figure ${index + 1} of ${figures.length}: ${figure.title}` : ""}
+      </p>
       <div className={s.lbStage}>
         {figures.length > 1 && (
           <IconButton className={s.prev} label="Previous figure (←)" icon={<ChevronLeft {...ICON_XL} />} onClick={() => go(-1)} />
