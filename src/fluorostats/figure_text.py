@@ -124,7 +124,9 @@ def _fallbacks() -> tuple[tuple[str, frozenset[int]], ...]:
     installed = {f.name: f.fname for f in font_manager.fontManager.ttflist}
     out = []
     for name in FALLBACK_FONTS:
-        if name not in installed:
+        # matplotlib's PDF writer names a Type 3 glyph after its font file, in ASCII
+        # only: a font in a non-ASCII file (macOS "ヒラギノ角ゴシック W3.ttc") breaks it
+        if name not in installed or not installed[name].isascii():
             continue
         try:
             FT2Font(installed[name]).set_size(12, 72)

@@ -380,6 +380,13 @@ def scalebar(
 # ---- export ----
 
 
+def tight_layout(fig: plt.Figure, **kwargs) -> None:
+    """``fig.tight_layout(**kwargs)`` once its text is drawable (`figure_text`), so
+    the layout is measured on the glyphs that will be drawn."""
+    figure_text.make_drawable(fig)
+    fig.tight_layout(**kwargs)
+
+
 def save_figure(fig: plt.Figure, outputs: dict, bbox_inches: str | None = None) -> None:
     """Write ``fig`` to each path of ``outputs`` (``{path: dpi}``; dpi None = the
     ``savefig.dpi`` rcParam), creating parent folders, then close it.
@@ -408,7 +415,7 @@ def save(
     engine = fig.get_layout_engine()
     is_constrained = engine is not None and type(engine).__name__.lower().startswith("constrained")
     if tight and not is_constrained:
-        fig.tight_layout(pad=pad)
+        tight_layout(fig, pad=pad)
     stem = Path(folder) / name
     # vector PDF at the exact figsize (uniform column width) + 600-dpi raster fallback
     save_figure(fig, {f"{stem}.pdf": None, f"{stem}.png": 600})
