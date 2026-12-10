@@ -114,6 +114,7 @@ def write_auc_csv(
     # appended last so existing column positions hold
     header += ["voxel_size_source"] + [f"window_complete_{lab}" for lab in labels]
     header += ["surface_mode", "surface_offset_um", "surface_censored_fraction"]
+    header += ["lambda_censored", "lambda_bound_um"]
     header += [retention_column(d) for d in retention]
     with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
@@ -149,8 +150,9 @@ def write_auc_csv(
                     for k in ("surface_offset_um", "surface_censored_fraction")
                 ),
             ]
+            censor = [fit.censored, "" if not fit.censored else f"{fit.bound_um:.4g}"]
             kept = [f"{res['retention'][d]:.6g}" for d in retention]
-            w.writerow(row + [res["voxel_size_source"], *complete, *surf, *kept])
+            w.writerow(row + [res["voxel_size_source"], *complete, *surf, *censor, *kept])
 
 
 def write_group_summary_csv(out: Path, aggregates: dict) -> None:

@@ -155,3 +155,16 @@
   display: contents;
   font: inherit;
 }
+
+/* Phone-wide (300 % and 400 % zoom): a strip of tabs wider than the window scrolls sideways */
+@media (max-width: 480px) {
+  .tabs {
+    overflow-x: auto;
+  }
+  .tab {
+    flex: none;
+  }
+  .tabOn::after {
+    bottom: 0;
+  }
+}

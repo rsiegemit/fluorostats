@@ -110,6 +110,26 @@ LIVE_DYES = re.compile(r"calcein|fitc|gfp|alexa.*488|af\s*488", re.IGNORECASE)
 DEAD_DYES = re.compile(r"propidium|\bpi\b|ethd|ethidium", re.IGNORECASE)
 
 
+def channel_note(channel_names: list[str], live: int | None = None, dead: int | None = None) -> str:
+    """Why a stack's live and dead channels may be wrong, or ``""`` when each is
+    either given (``live`` / ``dead``) or found by a dye name (`LIVE_DYES` /
+    `DEAD_DYES`). A stack whose names show neither dye (a DAPI and far-red stack
+    among Live/Dead stacks) gets its channels by position in `live_dead_channels`,
+    so its readouts measure the wrong stains."""
+    missing = [
+        role
+        for role, given, dyes in (("live", live, LIVE_DYES), ("dead", dead, DEAD_DYES))
+        if given is None and not any(dyes.search(n) for n in channel_names)
+    ]
+    if not missing:
+        return ""
+    names = ", ".join(channel_names) or "none"
+    return (
+        f"no channel name shows a {' or '.join(missing)} dye (channels: {names}); "
+        "taken by position, so it may be the wrong stain"
+    )
+
+
 def live_dead_channels(
     channel_names: list[str], live: int | None = None, dead: int | None = None
 ) -> tuple[int, int]:
@@ -589,6 +609,7 @@ def attenuation_correct(
 __all__ = [
     "ATTENUATION_REFERENCES",
     "live_dead_channels",
+    "channel_note",
     "live_ratio",
     "live_dead_fractions",
     "live_dead_by_count",

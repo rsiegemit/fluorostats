@@ -13,6 +13,8 @@ export interface Entry {
   reader_missing: string | null;
   /** An image beside a raw stack in its folder: a preview, which no analysis reads. */
   derived?: boolean;
+  /** A label image or mask: ground truth to score a segmentation against, never a sample. */
+  labels?: boolean;
 }
 
 /** A readable file format (`io.FORMATS`); `name` is what `Entry.format` names. */
@@ -59,6 +61,8 @@ export interface StackMeta {
   voxel_size_source: string;
   channels: ChannelInfo[];
   warnings: string[];
+  /** Why a Live/Dead run would take this stack's live or dead channel by position (no dye name shows it); empty when both are named. */
+  live_dead_note?: string;
 }
 
 export interface Histogram {
@@ -281,6 +285,39 @@ export interface Job {
   flagged?: string[];
   /** Stacks the user left out of the experiment (by path). */
   left_out?: string[];
+  /** A run repeated at another value of one setting: which, the value, and the repeated run's output folder. */
+  sweep?: SweepNote | null;
+}
+
+export interface SweepNote {
+  setting: string;
+  value: number;
+  parent: string;
+}
+
+/** One run of a sweep: its value, folder and state (the repeated run is `parent`). */
+export interface SweepRun {
+  value: number;
+  path: string;
+  job: string | null;
+  status: string;
+  parent: boolean;
+}
+
+/** A sweep read back from its runs' own tables (`gui/sweeps.py`). */
+export interface Sweep {
+  tool: string;
+  setting: string;
+  label: string;
+  unit: string | null;
+  parent: string;
+  conditions: string[];
+  /** The runs' main measures, as per-sample columns. */
+  measures: string[];
+  runs: SweepRun[];
+  means: { value: number; measure: string; condition: string; mean: number | null; sem: number | null; n: number }[];
+  contrasts: { value: number; measure: string; group_a: string; group_b: string; cliffs_delta: number | null; p: number | null; q: number | null }[];
+  trends: { value: number; measure: string; rho: number | null; p: number | null; n: number }[];
 }
 
 export interface JobIn {

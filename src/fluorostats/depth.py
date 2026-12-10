@@ -251,6 +251,14 @@ class PenetrationFit:
         A single-exponential is not guaranteed to describe a real profile —
         always check this before quoting λ. When λ is out of range the fit is
         degenerate: ``lambda_um`` / ``I0`` (and ``offset``, if fitted) are ``nan``.
+    censored:
+        Why λ is out of range: ``"above"`` when the fitted λ is longer than the
+        stack is deep (right-censored: the true λ exceeds ``bound_um``, the
+        profile barely falls over the stack; not a missing value), ``"below"``
+        when it is shorter than the smallest z-step (``bound_um``), else ``""``.
+    bound_um:
+        The bound λ is censored at (the acquired depth range or the smallest
+        z-step); None when it is not censored (None, not NaN, keeps fits comparable).
     """
 
     lambda_um: float
@@ -260,6 +268,8 @@ class PenetrationFit:
     rmse: float
     n_points: int
     fit_ok: bool
+    censored: str = ""
+    bound_um: float | None = None
 
 
 def _exp_decay(z, I0, lam):
@@ -416,6 +426,11 @@ def fit_penetration_depth(
     min_step_um = float(steps[steps > 0].min(initial=np.inf))
     lambda_in_range = bool(np.isfinite(lam_fit) and min_step_um <= lam_fit <= depth_range_um)
     fit_ok = bool(lambda_in_range and r_squared >= r2_threshold)
+    censored, bound = "", None  # bound: the censoring depth, a float when censored
+    if np.isfinite(lam_fit) and lam_fit > depth_range_um:
+        censored, bound = "above", depth_range_um
+    elif np.isfinite(lam_fit) and lam_fit < min_step_um:
+        censored, bound = "below", min_step_um
     if not lambda_in_range:
         lam_fit = float("nan")
         i0_fit = float("nan")
@@ -430,6 +445,8 @@ def fit_penetration_depth(
         rmse=rmse,
         n_points=n,
         fit_ok=fit_ok,
+        censored=censored,
+        bound_um=bound,
     )
 
 

@@ -197,18 +197,31 @@ describe("trend", () => {
 });
 
 describe("several methods against one reference, and ratios", () => {
-  const RANK = table("method reference n mae mean_bias residual_sd bias_p bonferroni_alpha unbiased ccc spearman".split(" "), [
-    ["REAVER", "manual_GT", 36, 0.0165, 0.0043, 0.0232, 0.27, 0.0083, "True", 0.98, 0.97],
-    ["fluorostats", "manual_GT", 36, 0.0758, -0.0758, 0.055, 1e-9, 0.0083, "False", 0.7, 0.9],
+  const RANK = table("method reference n mae mean_bias residual_sd bias_p bonferroni_alpha unbiased ccc spearman bias_ci_low bias_ci_high".split(" "), [
+    ["REAVER", "manual_GT", 36, 0.0165, 0.0043, 0.0232, 0.27, 0.0083, "True", 0.98, 0.97, -0.0035, 0.0121],
+    ["fluorostats", "manual_GT", 36, 0.0758, -0.0758, 0.055, 1e-9, 0.0083, "False", 0.7, 0.9, -0.0944, -0.0572],
   ]);
 
-  it("ranks the methods by their error, each with its spread, and says which are unbiased", () => {
+  it("ranks the methods by their error, each with its spread, and says which show a significant bias, never 'unbiased'", () => {
     expect(rankingRows(RANK).map((r) => [r.label, r.value, r.low, r.high, r.mark, r.note])).toEqual([
-      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, unbiased (p = 0.27)"],
-      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, biased (bias −0.0758, p = 1×10⁻⁹)"],
+      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, bias 0.004, 95% CI −0.004 to 0.012: no significant bias (p = 0.27 against the Bonferroni level 0.008)"],
+      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.076, 95% CI −0.094 to −0.057: significant bias (p = 1×10⁻⁹ against the Bonferroni level 0.008)"],
     ]);
-    expect(rankingVerdict(RANK)).toBe("Closest to Manual GT: REAVER (mean absolute error 0.0165). Unbiased (mean error not significantly different from 0, one-sample t, Bonferroni): REAVER; biased: Fluorostats.");
+    expect(rankingVerdict(RANK)).toBe(
+      "Closest to manual GT: REAVER (mean absolute error 0.0165). No significant bias (mean error not significantly different from 0, one-sample t, Bonferroni; not proof of no bias): REAVER. Significant bias: Fluorostats.",
+    );
     expect(rankingVerdict(table(RANK.columns, []))).toBe("");
+  });
+
+  it("names the methods in words and says when the reference is a consensus of the methods ranked", () => {
+    const counts = table(RANK.columns, [["viability_cc", "viability_count_consensus", 6, 0.017, 0.017, 0.01, 0.034, 0.0125, "True", 0.9, 0.9, 0.006, 0.028]]);
+    const [row] = rankingRows(counts);
+    expect(row!.label).not.toMatch(/_/);
+    expect(row!.note).toContain("no significant bias (p = 0.034");
+    expect(row!.note).not.toMatch(/unbiased/);
+    const verdict = rankingVerdict(counts);
+    expect(verdict).not.toMatch(/viability_/);
+    expect(verdict).toContain("so this ranking is partly circular");
   });
 
   it("shows the ranking's table with each method by the same name, without the columns its title and help state", () => {

@@ -278,9 +278,19 @@ VALIDATE_TEXT = {
     "truth": Text(
         "Ground truth",
         "A label image or stack of the true objects, the same size as the segmentation; "
-        "for a whole run, the folder of them, each named as its stack.",
+        "for a whole run, the folder of them, each named as its stack, or the data folder "
+        "itself when its label images are named apart (image-labels_7 for image-final_7).",
         kind="file",
         folder_when="batch=true",
+    ),
+    "pair_by": Text(
+        "Pair each image with its truth",
+        "How a saved label image finds its ground truth in the folder.",
+        labels={
+            "name": "By name (a tag such as _mask dropped)",
+            "stem": "By the part of the names they share (image-final_7 with image-labels_7)",
+        },
+        needs="batch=true",
     ),
     "batch": Text("Score a whole folder", "Set by where scoring starts.", fixed=True),
     "against": Text(

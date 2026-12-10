@@ -67,11 +67,20 @@ Manifest schema (all fields except groups/stacks optional)::
       ]
     }
 
-Validation is strict, as for depth manifests: any field not shown above (``role``
-apart, whose only value is "primary") is refused, a group ``background`` included
-(viability runs subtract none), and stack labels must be unique within a group.
+Validation is strict, as for depth manifests: any field not shown above (a stack's
+``role`` apart: "primary", the default, or "aux") is refused, a group ``background``
+included (viability runs subtract none), and stack labels must be unique within a group.
+An ``aux`` stack is measured and written to the per-stack table but left out of the
+group summary, the contrasts and the box plots.
 
-Outputs: ``viability_per_stack.csv``, ``viability_group_summary.csv`` (mean and SEM
+Channels: a stack whose channel names show no live or dead dye (`viability.channel_note`,
+e.g. a DAPI and far-red stack among Live/Dead stacks) has its channels taken by
+position, so it may measure the wrong stains. Its ``channel_note`` column says why,
+the run prints it under "Channels to check" and records it under ``channel_flags`` in
+run_config.json. It stays in the statistics unless its role is ``aux``.
+
+Outputs: ``viability_per_stack.csv`` (``group``, ``stack``, ``role``, then the
+readouts), ``viability_group_summary.csv`` (mean and SEM of the primary stacks
 per group), ``contrasts.csv`` (the printed statistics of every pair of groups, in
 the columns of `depth_batch`'s contrasts.csv; BH-FDR across the metrics, or with
 more than two groups across the metric × pair grid) and, written last,
@@ -139,6 +148,7 @@ from .manifest import (
     not_strings,
     require_groups,
     resolve_paths,
+    sweep_problems,
     unknown_keys,
 )
 from . import parallel, report
@@ -160,12 +170,14 @@ MIP_COLUMNS = {
     "(viability.viability_2d_vs_3d; overestimate_mip = live_frac_mip "
     "/ live_frac_3d)",
 }
-# Viability runs analyse every stack; there is no auxiliary stack role.
-_ROLES = ("primary",)
+# A stack's role: "primary" (the default) or "aux", measured and written to the
+# per-stack table but kept out of the group summary, the contrasts and the box plots
+# (as in `domains_batch`), e.g. a stack whose channels are not the live and dead stains.
+_ROLES = ("primary", "aux")
 # Every field a manifest, group, stack and seg block may have (anything else is refused).
 FIELDS = (
     "title", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
-    "attenuation_correction", "figures", "shortcuts_2d", "output_dir", "groups",
+    "attenuation_correction", "figures", "shortcuts_2d", "output_dir", "groups", "sweep",
 )  # fmt: skip
 # The opt-in switches (each off by default: the tables are then unchanged).
 SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
@@ -211,6 +223,7 @@ def load_manifest(path: Path) -> dict:
 def _validate(m: dict) -> None:
     """Check a viability manifest before any image is loaded; raise listing every problem."""
     problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
+    problems += sweep_problems(m)
     for key in ("live_channel", "dead_channel"):
         v = m[key]
         if v is not None and (not is_int(v) or v < 0):
@@ -320,6 +333,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     row = {
         "live_channel_name": names[li],
         "dead_channel_name": names[di],
+        "channel_note": viab.channel_note(names, cfg["live_channel"], cfg["dead_channel"]),
         "px_um": px,
         "voxel_size_source": meta.get("voxel_size_source", ""),
         "n_z": nz,
@@ -434,9 +448,15 @@ def run(
         lambda i: report.print_stack_line(jobs[i][0], jobs[i][1]["label"]),
     )
     rows = [
-        {"group": g, "stack": st["label"], **{k: v for k, v in r.items() if k != DEPTH_PROFILE}}
+        {
+            "group": g,
+            "stack": st["label"],
+            "role": st.get("role", "primary"),
+            **{k: v for k, v in r.items() if k != DEPTH_PROFILE},
+        }
         for (g, st), r in zip(jobs, results)
     ]
+    primary = [r for r in rows if r["role"] == "primary"]
     report.mark_output_dir(out, "viability")  # only now: a failed run leaves no new folder
 
     # per-stack CSV (load_manifest guarantees every group has stacks)
@@ -448,24 +468,32 @@ def run(
 
     groups = [g["name"] for g in m["groups"]]
     report.write_group_mean_sem_csv(
-        out / "viability_group_summary.csv", rows, groups, ("group", "stack")
+        out / "viability_group_summary.csv", primary, groups, ("group", "stack", "role")
     )
-    tests = contrasts(rows, groups)
+    tests = contrasts(primary, groups)
     write_contrasts_csv(out / "contrasts.csv", tests)
     if cfg["depth_profile"]:
-        profiles = [(g, st["label"], r[DEPTH_PROFILE]) for (g, st), r in zip(jobs, results)]
+        profiles = [
+            (g, st["label"], r[DEPTH_PROFILE])
+            for (g, st), r in zip(jobs, results)
+            if st.get("role", "primary") == "primary"
+        ]
         write_depth_tables(out, profiles, groups)
 
     drawn = [Path(f[1]) for f in figures if f] + (
-        _box_figures(out, rows, groups) if m.get("figures") else []
+        _box_figures(out, primary, groups) if m.get("figures") else []
     )
 
-    _print_summary(rows, groups, tests)
+    _print_summary(primary, groups, tests)
+    flags = channel_flags(rows)
+    _print_channel_flags(flags)
     count_seg = m["seg"].get("method", viab.DEFAULT_SEG_METHOD)  # counts use seg.method too
     params = {"manifest": Path(manifest_path), "count_seg_method": count_seg, "workers": n_workers}
     nested: dict = {"resolved": m, "mip_columns": MIP_COLUMNS, "files_read": _files_read(m, out)}
     if drawn:  # only a run asked for figures records them, so other records are unchanged
         nested["figures"] = [str(p.relative_to(out)) for p in drawn]
+    if flags:  # only a run with such stacks records them
+        nested["channel_flags"] = flags
     report.write_run_config(
         out,
         params,
@@ -492,6 +520,8 @@ def write_depth_tables(out: Path, profiles: list[tuple[str, str, dict]], groups:
         w.writerow(["group", "n_stacks", "depth_um", *stat_cols])
         for g in groups:
             mine = [p for pg, _, p in profiles if pg == g]
+            if not mine:  # every stack of the group is aux
+                continue
             grid = common_grid([{**p, "max_depth_um": float(p["depth_um"][-1])} for p in mine])
             d = {
                 c: stats.describe([np.interp(grid, p["depth_um"], p[c]) for p in mine], axis=0)
@@ -509,6 +539,27 @@ def _files_read(m: dict, out: Path) -> dict:
         "stacks": [str(Path(st["path"]).resolve()) for g in m["groups"] for st in g["stacks"]],
         "output_dir": str(out.resolve()),
     }
+
+
+def channel_flags(rows: list[dict]) -> list[dict]:
+    """The stacks of a run whose live or dead channel no channel name identifies
+    (`viability.channel_note` non-empty): ``group``, ``stack``, ``role`` and ``note``
+    each. A primary one is in the means and tests; an aux one is not."""
+    return [
+        {"group": r["group"], "stack": r["stack"], "role": r["role"], "note": r["channel_note"]}
+        for r in rows
+        if r["channel_note"]
+    ]
+
+
+def _print_channel_flags(flags: list[dict]) -> None:
+    """Say which stacks' channels may be wrong, and whether they entered the statistics."""
+    if not flags:
+        return
+    print("\n=== Channels to check ===")
+    for f in flags:
+        kept = "in the means and tests" if f["role"] == "primary" else "left out (aux)"
+        print(f"  WARNING {f['group']} / {f['stack']}: {f['note']} ({kept})")
 
 
 def _describe(rows: list[dict], group: str, metrics: list[str]) -> dict:
@@ -537,7 +588,8 @@ def _print_summary(rows: list[dict], groups: list[str], tests: list[dict]) -> No
         "live_density_permm2",
         "overestimate_mip",
     ]
-    by_group = {g: _describe(rows, g, key_metrics) for g in groups}
+    measured = {r["group"] for r in rows}  # a group of aux stacks only has no mean
+    by_group = {g: _describe(rows, g, key_metrics) for g in groups if g in measured}
     for i, mk in enumerate(key_metrics):
         parts = [
             f"{g}: {d['mean'][i]:.3g}±{d['sem'][i]:.2g} (n={int(d['n'][i])})"

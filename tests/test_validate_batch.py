@@ -206,3 +206,64 @@ def test_batch_errors_name_files_relative_to_the_chosen_folder(tmp_path):
     res = _run("validate", worse, truth, "--batch", "--output", tmp_path / "o")
     assert "no label image in worse has a ground truth" in res.output
     assert str(tmp_path) not in res.output
+
+
+def _labels(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img = np.zeros((16, 16), np.uint16)
+    img[2:8, 2:8] = 1
+    tifffile.imwrite(path, img)
+    return path
+
+
+def _flat_run(root: Path, rows: list[tuple[str, str]]) -> Path:
+    """A quant run of one folder of images: its labels saved straight into labels/."""
+    run = root / "run"
+    (run / "labels").mkdir(parents=True)
+    (run / "run_config.json").write_text("{}")
+    pd.DataFrame(rows, columns=["file", "condition"]).to_csv(run / "per_file.csv", index=False)
+    return run
+
+
+def test_a_flat_runs_images_take_their_condition_from_the_run_not_the_labels_folder(tmp_path):
+    run = _flat_run(tmp_path, [("img_1.tif", "Gel A"), ("img_2.tif", "Gel A")])
+    for n in (1, 2):
+        _labels(run / "labels" / f"img_{n}.tif")
+        _labels(tmp_path / "truth" / f"img_{n}_mask.tif")
+    pairs, _, _ = validate_batch.match_pairs(
+        validate_batch.prediction_root(run), tmp_path / "truth"
+    )
+    assert [c for c, _, _ in pairs] == ["Gel A", "Gel A"]
+    # paired by the names' shared part too
+    _labels(tmp_path / "data" / "image-labels_1.tif")
+    (run / "labels" / "img_2.tif").unlink()
+    (run / "labels" / "img_1.tif").rename(run / "labels" / "image-final_1.tif")
+    (run / "per_file.csv").write_text("file,condition\nimage-final_1.tif,Gel B\n")
+    pairs, _, _ = validate_batch.match_pairs(run / "labels", tmp_path / "data", by="stem")
+    assert [c for c, _, _ in pairs] == ["Gel B"]
+
+
+def test_a_condition_named_labels_keeps_its_name(tmp_path):
+    # a run whose condition folder is called "labels": labels/labels/img_1.tif
+    run = _flat_run(tmp_path, [("img_1.tif", "labels")])
+    _labels(run / "labels" / "labels" / "img_1.tif")
+    _labels(tmp_path / "truth" / "labels" / "img_1_mask.tif")
+    pairs, _, _ = validate_batch.match_pairs(run / "labels", tmp_path / "truth")
+    assert [c for c, _, _ in pairs] == ["labels"]
+    # a plain folder of segmentations called "labels", not a run's: its own name
+    plain = tmp_path / "mine" / "labels"
+    _labels(plain / "img_1.tif")
+    pairs, _, _ = validate_batch.match_pairs(plain, tmp_path / "truth")
+    assert [c for c, _, _ in pairs] == ["labels"]
+
+
+def test_a_runs_table_that_cannot_say_leaves_the_folder_name(tmp_path):
+    run = _flat_run(
+        tmp_path, [("img_1.tif", "A"), ("sub/img_1.tif", "B")]
+    )  # one name, two conditions
+    _labels(run / "labels" / "img_1.tif")
+    _labels(tmp_path / "truth" / "img_1_mask.tif")
+    assert validate_batch.run_conditions(run / "labels") == {}
+    (run / "per_file.csv").write_text("no,columns\n")
+    pairs, _, _ = validate_batch.match_pairs(run / "labels", tmp_path / "truth")
+    assert [c for c, _, _ in pairs] == ["labels"]

@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
 
-from . import report, stats, table_stats, validate
+from . import ground_truth, report, stats, table_stats, validate
 
 LABEL_SUFFIXES = (".tif", ".tiff", ".png")
 # Trailing tags a label image's name may carry beside its image's name.
@@ -107,15 +107,80 @@ def _truth_for(key: tuple[str, str], preds: dict, truths: dict, truth_root: Path
     )
 
 
-def match_pairs(
+# How --batch pairs images: "name" (the default, as above) or "stem" (`ground_truth`).
+PAIR_BY = ("name", "stem")
+
+
+def match_stems(
     pred_root: Path, truth_root: Path
+) -> tuple[list[tuple[str, Path, Path]], list[Path], list[Path]]:
+    """`match_pairs` by the part of the names an image and its truth share
+    (`ground_truth.propose_pairs`: ``image-final_7`` with ``image-labels_7``, else by
+    order in the folder); only the label images of ``truth_root`` are truths, so it may
+    be the data folder itself. ValueError when no pair is found."""
+    truths = [t for t in label_files(truth_root) if ground_truth.holds_labels(t)]
+    pairs, lone_p, lone_t = ground_truth.propose_pairs(
+        label_files(pred_root), pred_root, truths, truth_root
+    )
+    if not pairs:
+        raise ValueError(
+            f"no label image in {pred_root.name} could be paired with a ground truth in "
+            f"{truth_root.name}"
+        )
+    return [(c, p, t) for c, p, t, _ in pairs], lone_p, lone_t
+
+
+def match_pairs(
+    pred_root: Path, truth_root: Path, by: str = "name"
 ) -> tuple[list[tuple[str, Path, Path]], list[Path], list[Path]]:
     """``(pairs, predictions without a truth, truths without a prediction)``; each
     pair is ``(condition, prediction, truth)``. A prediction matches the truth at the
     same path inside the truth folder (``crowded/img_1.tif`` with
     ``truth/crowded/img_1_mask.tif``), else the only truth of its name. ValueError when
     two images of one folder share a name, a name is ambiguous, or no pair matches;
-    errors name files inside the chosen folders, never by absolute path."""
+    errors name files inside the chosen folders, never by absolute path. ``by="stem"``
+    pairs by `match_stems` instead. Each image's condition is its sub-folder, or for an
+    image straight in the folder that folder's name, except in a run's ``labels/``,
+    where the run's per-file table names it (`run_conditions`)."""
+    pairs, lone_p, lone_t = (
+        match_stems(pred_root, truth_root) if by == "stem" else _match_names(pred_root, truth_root)
+    )
+    return _run_conditions(pairs, pred_root), lone_p, lone_t
+
+
+def run_conditions(pred_root: Path) -> dict[str, str]:
+    """Each image's condition by its name without extension, from the per-file table of
+    the quant run whose ``labels/`` folder ``pred_root`` is (names the table gives two
+    conditions are left out); empty for any other folder."""
+    from .cli import QUANT_OUTPUTS  # the run's table (cli imports this module)
+
+    table = pred_root.parent / QUANT_OUTPUTS["per_sample"]
+    if pred_root.name != RUN_LABELS or not (pred_root.parent / report.RUN_RECORD).is_file():
+        return {}
+    try:
+        rows = pd.read_csv(table, usecols=["file", "condition"], dtype=str, keep_default_na=False)
+    except (OSError, ValueError):
+        return {}
+    by_name: dict[str, set[str]] = {}
+    for f, c in zip(rows["file"], rows["condition"]):
+        by_name.setdefault(Path(f).stem, set()).add(c)
+    return {name: next(iter(cs)) for name, cs in by_name.items() if len(cs) == 1}
+
+
+def _run_conditions(
+    pairs: list[tuple[str, Path, Path]], pred_root: Path
+) -> list[tuple[str, Path, Path]]:
+    """``pairs`` with each image saved straight into a run's ``labels/`` (a run of one
+    folder of images) given its condition from the run's per-file table
+    (`run_conditions`), not the folder's name; images in a sub-folder keep it."""
+    conditions = run_conditions(pred_root)
+    return [(conditions.get(p.stem, c) if p.parent == pred_root else c, p, t) for c, p, t in pairs]
+
+
+def _match_names(
+    pred_root: Path, truth_root: Path
+) -> tuple[list[tuple[str, Path, Path]], list[Path], list[Path]]:
+    """`match_pairs` by name (its docstring)."""
     preds = _index(label_files(pred_root), pred_root)
     truths = _index(label_files(truth_root), truth_root)
     pairs, used, unmatched_p = [], set(), []
@@ -201,7 +266,10 @@ __all__ = [
     "MEASURES",
     "TRUTH_PATH",
     "label_files",
+    "PAIR_BY",
     "match_pairs",
+    "match_stems",
+    "run_conditions",
     "name_key",
     "paired",
     "prediction_root",

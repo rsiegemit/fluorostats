@@ -89,3 +89,11 @@
 .displayPanel {
   width: var(--popover-w);
 }
+
+/* Phone-wide (300 % and 400 % zoom): the tools wrap onto as many lines as they need */
+@media (max-width: 480px) {
+  .tools {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+}
