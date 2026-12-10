@@ -9,10 +9,33 @@
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric } from "@/lib/metrics";
+import { distinctNames } from "@/lib/distinctNames";
 import { deltaSize, minimumP } from "../summaryModel";
 import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, runTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
+
+/** The longest a condition's name runs in a panel's sentences before it is cut, so a long name never turns a finding into a paragraph. */
+export const SENTENCE_NAME_CHARS = 32;
+
+/**
+ * The groups and tests with their names as a panel's sentences say them: whole when short,
+ * else cut to stay apart (distinctNames), with `full` the cut names in whole for the
+ * sentence's tooltip (null when none was cut) and `name` the same renaming for other lists.
+ */
+export function inSentence(groups: readonly StripGroup[], tests: readonly Contrast[]) {
+  const names = groups.map((g) => g.name);
+  const short = distinctNames(names, SENTENCE_NAME_CHARS);
+  const of = new Map(names.map((n, i) => [n, short[i]!]));
+  const name = (n: string) => of.get(n) ?? n;
+  const cut = names.filter((n) => name(n) !== n);
+  return {
+    groups: groups.map((g) => ({ ...g, name: name(g.name) })),
+    tests: tests.map((t) => ({ ...t, a: name(t.a), b: name(t.b) })),
+    name,
+    full: cut.length ? cut.join("; ") : null,
+  };
+}
 
 /** The conditions with samples but no value for the measure (no accepted fit, no domains). */
 const unmeasured = (groups: readonly StripGroup[]) => groups.filter((g) => g.n === 0 && g.nPrimary > 0).map((g) => g.name);

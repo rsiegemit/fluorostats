@@ -9,7 +9,7 @@ import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
-import { captionLine, findingSentence } from "./findings";
+import { captionLine, findingSentence, inSentence } from "./findings";
 import { JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
@@ -192,19 +192,23 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
   const ctx: PanelContext = { board, metric, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null), index };
   if (open === "compare") return <ComparePanel ctx={ctx} />;
   if (open === "plan") return <PlanPanel ctx={ctx} />;
-  const caption = captionLine(tests, groups, board.testedNames);
+  // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
+  const said = inSentence(groups, tests);
+  const caption = captionLine(said.tests, said.groups, board.testedNames.map(said.name));
   return (
     // with its samples shown it takes the whole row, rather than leaving a hole beside it
     <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index)} aria-labelledby={headId}>
       <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
-      <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
+      <p className={s.finding} title={said.full ?? undefined}>
+        {findingSentence(metric, said.groups, said.tests)}
+      </p>
       {metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       )}
-      <p className={`${s.caption} ${s.whole}`}>
+      <p className={`${s.caption} ${s.whole}`} title={said.full ?? undefined}>
         {caption}
       </p>
       {shownSamples}
