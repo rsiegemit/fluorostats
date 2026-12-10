@@ -45,13 +45,25 @@ class Stack:
 
     def channel8(self, c: int) -> np.ndarray:
         """Channel ``c`` as uint8 over its display range (computed once, cached;
-        concurrent requests for it wait for the one computing it)."""
+        concurrent requests for it wait for the one computing it). Mapped one z-slice at
+        a time, so a full-resolution stack never needs a float copy of a whole channel."""
         with self._lock:
             if c not in self._bytes:
-                lo, hi = self.display[c]
-                scaled = (self.data[c].astype(np.float32) - lo) * (255.0 / max(hi - lo, 1e-12))
-                self._bytes[c] = np.clip(scaled, 0, 255).astype(np.uint8)
+                out = np.empty(self.data.shape[1:], np.uint8)
+                for z in range(self.data.shape[1]):
+                    out[z] = self.slice8(c, z)
+                self._bytes[c] = out
             return self._bytes[c]
+
+    def slice8(self, c: int, z: int) -> np.ndarray:
+        """One z-slice of `channel8`, from its copy when made, else mapped on its own: the
+        first plane of a large stack is shown without waiting for the whole channel."""
+        made = self._bytes.get(c)
+        if made is not None:
+            return made[z]
+        lo, hi = self.display[c]
+        scaled = (self.data[c, z].astype(np.float32) - lo) * (255.0 / max(hi - lo, 1e-12))
+        return np.clip(scaled, 0, 255).astype(np.uint8)
 
     @property
     def nbytes(self) -> int:
@@ -219,7 +231,11 @@ def get_meta(request: Request, path: str) -> StackMeta:
 @router.get("/plane")
 def get_plane(request: Request, path: str, channel: int = 0, axis: Axis = "z", index: int = 0):
     st = request_stack(request, path)
-    return png(take_plane(st.channel8(_channel(st, channel)), axis, index))
+    c = _channel(st, channel)
+    if axis == "z":  # one slice: no need to map the whole channel first
+        take_plane(st.data[c], axis, index)  # HTTP 400 when out of range
+        return png(st.slice8(c, index))
+    return png(take_plane(st.channel8(c), axis, index))
 
 
 @router.get("/mip")
@@ -283,7 +299,10 @@ class Histogram(BaseModel):
 def get_histogram(request: Request, path: str, channel: int = 0) -> Histogram:
     st = request_stack(request, path)
     c = _channel(st, channel)
-    counts = np.bincount(st.channel8(c).ravel(), minlength=256)
+    # slice by slice: bincount widens its input to 8-byte integers, 8x a whole channel
+    counts = np.zeros(256, np.int64)
+    for plane in st.channel8(c):
+        counts += np.bincount(plane.ravel(), minlength=256)
     return Histogram(
         counts=counts.tolist(), display_min=st.display[c][0], display_max=st.display[c][1]
     )

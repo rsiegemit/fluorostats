@@ -178,7 +178,7 @@ def binarize(
         Binary mask, same shape as input. A NaN or infinite pixel raises
         ValueError (the thresholds are undefined on non-finite data).
     """
-    arr_float = arr.astype(np.float64)
+    arr_float = np.asarray(arr, dtype=np.float64)  # no copy of an already float64 image
     if not np.isfinite(arr_float).all():
         raise ValueError(
             "binarize: the image has NaN or infinite pixels; thresholds need finite data"
