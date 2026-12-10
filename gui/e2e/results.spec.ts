@@ -235,7 +235,7 @@ test.describe("a finished domains run", () => {
   test("Tables › Make a figure keeps the run's condition colours and waits for a measure", async ({ page }) => {
     await tab(page, /^Tables/).click();
     await tabPanel(page).getByRole("navigation", { name: "Tables" }).locator('[title="domains_per_stack.csv"]').click();
-    await tabPanel(page).getByRole("button", { name: "Analyse" }).click();
+    await tabPanel(page).getByRole("button", { name: "Analyse", exact: true }).click();
     await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Make a figure…" }).click();
     const dialog = page.getByRole("dialog", { name: "Make a figure" });
     const run = dialog.getByRole("button", { name: "Run" });
@@ -243,9 +243,16 @@ test.describe("a finished domains run", () => {
     await expect(run).toBeDisabled();
     await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("checkbox").first().check();
     await expect(run).toBeEnabled();
-    const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+    // the request is what is checked: it is not sent on, so no figure job runs beside the other tests
+    const submitted = new Promise<Record<string, unknown>>((resolve) =>
+      void page.route("**/api/jobs", (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        resolve(route.request().postDataJSON() as Record<string, unknown>);
+        return route.abort();
+      }),
+    );
     await run.click();
-    const body = (await submitted).postDataJSON() as { kind: string; params: Record<string, unknown> };
+    const body = (await submitted) as { kind: string; params: Record<string, unknown> };
     expect(body.kind).toBe("figure");
     expect(body.params.order).toBe("Control, Treated");
     expect(body.params.colors).toMatch(/^Control=#[0-9a-f]{6}, Treated=#[0-9a-f]{6}$/);
