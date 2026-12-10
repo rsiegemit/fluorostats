@@ -236,3 +236,13 @@
 .done {
   color: var(--accent);
 }
+/* how a run that did not finish ended, by its status tone */
+.endError {
+  color: var(--err);
+}
+.endWarn {
+  color: var(--warn);
+}
+.endNeutral {
+  color: var(--ink-2);
+}
