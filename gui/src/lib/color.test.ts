@@ -45,7 +45,7 @@ describe("colors", () => {
     // a thirteenth condition shares the first one's colour, never its shape
     expect(colours[12]).toBe(colours[0]);
     expect(seriesName(series[12]!)).toBe("Sky blue, square");
-    expect(seriesName(series[6]!)).toBe("Dark green");
+    expect(seriesName(series[6]!)).toBe("Coral");
     expect(seriesShape(CONTROL_SERIES)).toBe("circle");
     // with a control, the twelve others still have twelve colours
     const withControl = conditionSeries(names.slice(0, 13), "C1");
@@ -133,6 +133,21 @@ describe("the figure palette", () => {
       expect(ratio(screen[i]!, token("--paper")!), `screen slot ${slot} on --paper`).toBeGreaterThanOrEqual(4.5);
       expect(ratio(paper[i]!, "#ffffff"), `figure slot ${slot} on white`).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it("gives every condition colour a hue family of its own, so twelve conditions never read as pairs of one", () => {
+    const labHue = (hex: string) => {
+      const [, a, b] = simulated(hex, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+      return { chroma: Math.hypot(a!, b!), hue: ((Math.atan2(b!, a!) * 180) / Math.PI + 360) % 360 };
+    };
+    const chromatic = SLOTS.map((slot) => [slot, labHue(token(`--c-${slot}`)!)] as const).filter(([, c]) => c.chroma >= 15);
+    expect(chromatic).toHaveLength(12);
+    chromatic.forEach(([a, p], i) =>
+      chromatic.slice(i + 1).forEach(([b, q]) => {
+        const gap = Math.abs(p.hue - q.hue) % 360;
+        expect(Math.min(gap, 360 - gap), `slots ${a} and ${b}`).toBeGreaterThanOrEqual(18);
+      }),
+    );
   });
 
   it("draws the violet at 3:1 or more on white paper, and edges exported dots in ink while any colour is under 3:1", () => {
