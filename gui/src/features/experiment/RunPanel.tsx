@@ -14,7 +14,7 @@ import { unreadableIds } from "./runReadiness";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
-import { ChannelsQuestion, NoBlankQuestion } from "./RunQuestions";
+import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import s from "./RunPanel.module.css";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
@@ -188,6 +188,30 @@ function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: s
   );
 }
 
+/** The question Run shows before it starts (`useRunQuestions`), if any. */
+function RunQuestion({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useRunQuestions>; onJump: (conditionId: string) => void }) {
+  return (
+    <>
+      {q.shown === "labels" && <LabelsQuestion {...q.labels} />}
+      {q.shown === "extras" && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
+      {q.shown === "blanks" && q.blanks && (
+        <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
+      )}
+      {q.shown === "channels" && <ChannelsQuestion {...q.channels} />}
+      {q.shown === "noBlank" && (
+        <NoBlankQuestion
+          conditions={q.noBlank.conditions}
+          onRun={q.noBlank.onRun}
+          onShow={(id) => {
+            q.noBlank.onClose();
+            onJump(id);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 /** One sentence on what will run (or why it cannot yet), and Run. */
 function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
   const disabled = !!ex.blocked || ex.checking;
@@ -218,21 +242,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !q.channels.odd.some((o) => o.sentence === line)).map((line) => (
           <Notice key={line}>{line}</Notice>
         ))}
-        {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
-        {q.shown === "blanks" && q.blanks && !ex.blocked && (
-          <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
-        )}
-        {q.shown === "channels" && !ex.blocked && <ChannelsQuestion {...q.channels} />}
-        {q.shown === "noBlank" && !ex.blocked && (
-          <NoBlankQuestion
-            conditions={q.noBlank.conditions}
-            onRun={q.noBlank.onRun}
-            onShow={(id) => {
-              q.noBlank.onClose();
-              onJump(id);
-            }}
-          />
-        )}
+        {q.shown && !ex.blocked && <RunQuestion ex={ex} q={q} onJump={onJump} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}

@@ -104,7 +104,7 @@ describe("finding sentences", () => {
     expect(captionLine(tests)).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094.");
     expect(captionLine([test("A", "B", 0.5, 0)])).toBe("Cliff's δ of A against B 0.00 (no tendency), q = 0.5.");
     expect(captionLine([], [gel, high])).toBe(""); // the results list already says "Not tested"
-    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: too few samples in GelMA.");
+    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: GelMA has one sample, and a test needs at least two in each condition.");
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
     // a very long name is shortened in its middle in the sentences (the panel's tooltip has it whole), so it never runs on for lines
     const long = "A very long condition name that keeps going well past any reasonable chart label width – 10 % GelMA, 37 °C, day 14";
@@ -283,6 +283,9 @@ describe("conditions with no value", () => {
     const text = findingSentence(lambda, [group("4 h", 0, [90, 95, 100]), group("12 h", 1, [200, 210, 220]), flat("24 h"), flat("72 h")], []);
     expect(text).toContain("24 h and 72 h have no accepted fit, so they are left out.");
     expect(text).not.toMatch(/;/);
+    const density: MetricSpec = { column: "density_per_mm3", label: "Domains per mm³", format: "number", unit: "/mm³", help: "" };
+    const empty = { ...group("All zero", 2, []), nPrimary: 2, noVolume: 2 };
+    expect(findingSentence(density, [group("Normal", 0, [10, 12]), group("More", 1, [20, 22]), empty], [])).toContain("All zero has no usable volume, so it is left out.");
   });
 });
 
@@ -301,6 +304,14 @@ describe("a right-censored measure (λ longer than the stack)", () => {
     expect(s).toContain("right-censored, not missing");
     expect(s).not.toContain("left out"); // Cond 7 is censored, not unmeasured
     expect(gist(groups, [test("Cond 1", "Cond 5", 0.01, -1)])).toBe("Beyond the depths sampled in Cond 5 and Cond 7");
+  });
+
+  it("with one condition measured and the other beyond the stack, says the other's bound and points to the AUC", () => {
+    const cmcma: StripGroup = { ...group("GelMA-CMCMA", 1, []), nPrimary: 2, missing: 2, censoredAbove: 2, censorBound: 475 };
+    const s = findingSentence(lambda, [group("GelMA", 0, [80, 82, 84]), cmcma], []);
+    expect(s).toMatch(/^Mean 82\.0\sµm in GelMA, from 3 samples\. GelMA-CMCMA has no measured value to compare it with\. The value lies beyond the depths sampled in 2 of 2 GelMA-CMCMA samples \(> 475\sµm\)/);
+    expect(s).toContain("Compare the AUC");
+    expect(s).not.toContain("Nothing to compare it with");
   });
 
   it("says so even when no condition has a measured value", () => {

@@ -421,6 +421,12 @@ export function metricInfo(column: string, analysis?: AnalysisId | null): Metric
   return shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" };
 }
 
+/** Whether the dictionary names `column` as a measure (or a measure's window), not a record of how it was made. */
+export const isKnownMeasure = (column: string): boolean => {
+  const info = METRICS[column] ?? (windowBase(column) ? METRICS[windowBase(column)!] : undefined);
+  return !!info && !info.bookkeeping;
+};
+
 /** A per-sample column's metric; a per-window column ("auc_absolute_0_100um") is read as its metric and window label. */
 export function columnMetric(column: string, analysis?: AnalysisId | null): { info: MetricInfo; window: string | null } {
   if ((analysis && METRICS[`${analysis}:${column}`]) || METRICS[column]) return { info: metricInfo(column, analysis), window: null };

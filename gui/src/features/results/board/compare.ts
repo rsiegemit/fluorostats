@@ -50,7 +50,7 @@ export function verdict(metric: Metric, fullA: StripGroup, fullB: StripGroup, fu
 function deltaLabel(t: Contrast): string {
   if (t.delta === null) return `${deltaOf(t)}, not computed`;
   if (Math.abs(t.delta) === 1) return `${deltaOf(t)}, the largest it can be: ${higherOf(t)} higher, no sample overlaps`;
-  return `${deltaOf(t)}: ${deltaWords(t.delta, t.a, t.b)}`;
+  return `${deltaOf(t)}: ${deltaWords(t.delta, t.a, t.b, t.q)}`;
 }
 
 /** The three facts: the means, Cliff's δ and q (with p before correcting across the measure's `family`). */

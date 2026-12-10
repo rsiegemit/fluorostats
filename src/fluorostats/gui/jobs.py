@@ -203,12 +203,19 @@ def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
     (`cli.quant_inputs`); None for a command or a folder that cannot be read."""
     if kind in MANIFEST_KINDS:
         return sum(len(g.get("stacks", [])) for g in spec["manifest"].get("groups", []))
+    if kind == "validate" and spec.get("params", {}).get("batch"):
+        from ..validate_batch import label_files, prediction_root
+
+        # the images it scores, each a line as it is scored: at most these
+        return len(label_files(prediction_root(Path(spec["input"]))))
     if kind in ("quant3d", "quant2d"):
         from ..cli import quant_inputs
 
         try:
-            gone = spec.get("params", {}).get("leave_out") or []
-            return len(quant_inputs(kind, Path(spec["input_dir"]), gone))
+            params = spec.get("params", {})
+            gone = params.get("leave_out") or []
+            mode = params.get("label_images") or "beside"
+            return len(quant_inputs(kind, Path(spec["input_dir"]), gone, mode))
         except OSError:  # the run itself says what is wrong with the folder
             return None
     return None

@@ -80,7 +80,7 @@ function ContrastRow({ test: t, metrics, pairs, first }: { test: Contrast; metri
       <td className={s.r}>{fmtP(t.p)}</td>
       <td className={s.r}>{fmtP(t.q)}</td>
       <td className={s.r}>{deltaText(t.delta)}</td>
-      <td className={s.words}>{t.p === null ? notTested(t) : deltaWords(t.delta, t.a, t.b)}</td>
+      <td className={s.words}>{t.p === null ? notTested(t) : deltaWords(t.delta, t.a, t.b, t.q)}</td>
     </tr>
   );
 }

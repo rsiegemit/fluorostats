@@ -150,6 +150,12 @@ describe("depth labels", () => {
 
   it("explains λ or why it is missing", () => {
     expect(lambdaText(depthOut.fit, 0.8).value).toBe("19.6");
+    const beyond = lambdaText({ lambda_um: null, I0: null, r_squared: 1, fit_ok: false, censored: "above", bound_um: 475 }, 0.8);
+    expect(beyond).toEqual({ value: null, explanation: expect.stringMatching(/^λ lies beyond the depths sampled \(> 475 µm, right-censored\)/) });
+    expect(beyond.explanation).not.toMatch(/single exponential/);
+    expect(lambdaText({ lambda_um: null, I0: null, r_squared: 1, fit_ok: false, censored: "above", bound_um: null }, 0.8).explanation).toContain("> the stack's depth");
+    expect(lambdaText({ lambda_um: null, I0: null, r_squared: 1, fit_ok: false, censored: "below", bound_um: 2 }, 0.8).explanation).toMatch(/^λ is shorter than a z-step \(< 2 µm\)/);
+    expect(lambdaText({ lambda_um: null, I0: null, r_squared: 1, fit_ok: false, censored: "below", bound_um: null }, 0.8).explanation).toContain("(< a z-step)");
     const poor = lambdaText({ lambda_um: 40, I0: 1, r_squared: 0.42, fit_ok: false }, 0.8);
     expect(poor.value).toBeNull();
     expect(poor.explanation).toMatch(/R² = 0.42; at least 0.8 is needed/);
