@@ -14,6 +14,7 @@ import { useModKey } from "@/lib/useModKey";
 import { isAnalysisId } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
 import { LivePanel, StoppedPanel } from "./JobPanels";
+import { partialRun } from "@/features/experiment/runProgress";
 import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
@@ -74,7 +75,8 @@ function RunLayout({ runs, header, list, footer, children }: LayoutProps) {
 
 /** One run: live progress, the failure, or its results. */
 export function RunView({ job, path, runs }: { job: Job | null; path: string; runs: ReactNode }) {
-  const finished = !job || job.status === "succeeded";
+  // a run that measured all but some files wrote its tables: its results show, with the Incomplete notice (M2)
+  const finished = !job || job.status === "succeeded" || partialRun(job) !== null;
   const run = useRun(finished ? path : null);
   const tool = (run.data?.tool ?? job?.kind ?? null) as string | null;
 

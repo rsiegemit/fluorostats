@@ -73,7 +73,11 @@ export type BoardTables = Pick<Board, "run" | "tool" | "spec" | "table" | "perSa
 /** The board's measures and open tools, over its loaded tables (a hook: call once the tables are in). */
 export function useBoardState(args: BoardTables): Board {
   const { run, tool, spec, table, tests } = args;
-  const order = conditionOrder(run.config);
+  const gi = table.columns.indexOf(spec.groupColumn);
+  const order = conditionOrder(
+    run.config,
+    gi < 0 ? [] : table.rows.map((r) => String(r[gi] ?? "")),
+  );
   const control = controlOf(run.config);
   const all = chartableMetrics(tool, table);
   const { shown, choose, toggle } = useChosenMetrics(tool, all, metricsFor(tool, table.columns));

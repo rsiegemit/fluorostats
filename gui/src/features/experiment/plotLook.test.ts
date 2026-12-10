@@ -14,7 +14,8 @@ describe("a folder run's own plots", () => {
     });
   });
   it("leave out a name that cannot be listed, and only scale when the conditions are not known yet", () => {
-    expect(plotLook(["A, B", "C"], "parent", paper)).toMatchObject({ plot_order: "C", plot_colors: "C=#100001" });
+    // the unlistable name still holds its colour, so C keeps the board's second colour
+    expect(plotLook(["A, B", "C"], "parent", paper)).toMatchObject({ plot_order: "C", plot_colors: "C=#100002" });
     expect(plotLook(["A"], "filename", paper)).toEqual({ plot_percent: true });
     expect(plotLook([], "parent", paper)).toEqual({ plot_percent: true });
   });

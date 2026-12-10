@@ -9,6 +9,8 @@ describe("a folder analysis's conditions", () => {
     expect(conditionOrder({ files_read: { files: ["/d/s10.ome.tif", "/d/s2.oib"] }, condition_from: "filename" })).toEqual(["s2", "s10"]);
     expect(conditionOrder({ files_read: { files: [3] } })).toEqual([]);
     expect(conditionOrder({})).toEqual([]);
+    // a file read through a link is recorded at its target: the table's names still sort naturally
+    expect(conditionOrder({ files_read: { files: ["/real/x/a.oib"] } }, ["Day 14", "Day 2"])).toEqual(["Day 2", "Day 14"]);
   });
 
   it("keep a manifest's own order", () => {
