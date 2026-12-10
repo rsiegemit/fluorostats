@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api } from "@/api/client";
+import { plainMessage } from "@/lib/plainMessage";
 
 /** Longest side of a thumbnail, in image pixels (a 96 px tile on a 2x screen, rounded up). */
 export const THUMB_PX = 192;
@@ -49,7 +50,7 @@ async function fetchThumb(path: string, url: string): Promise<string | null> {
     const res = await fetch(url, { credentials: "same-origin" });
     // 204: the server could not read the stack, and its header says why (never a broken picture)
     const why = res.status === 204 ? (res.headers.get(UNREADABLE_HEADER) ?? "") : null;
-    noteUnreadable(path, why === null ? null : decodeURIComponent(why) || NO_REASON);
+    noteUnreadable(path, why === null ? null : plainMessage(decodeURIComponent(why)) || NO_REASON);
     if (res.status === 200 && !readable.has(path)) {
       readable = new Set([...readable, path]);
       listeners.forEach((l) => l());

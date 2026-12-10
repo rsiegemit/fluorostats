@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent,
 import { ChartColumn, File, FileJson, Folder, Image, Layers } from "lucide-react";
 import { ICON, type IconSize } from "@/components/icon";
 import type { Entry, EntryKind } from "@/api/types";
-import { Badge } from "@/components";
+import { Badge, Popover } from "@/components";
 import { useFormats } from "@/api/hooks";
 import { fmtBytes } from "@/lib/format";
 import { DRAG_TYPE, isStack, readerHint } from "./libraryModel";
@@ -142,10 +142,13 @@ interface FileRowProps {
 
 function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, action, mark, singleClickFolders, draggable }: FileRowProps) {
   const folderish = e.kind === "folder";
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState(false);
   const { data: formats } = useFormats();
   const hint = e.reader_missing ? readerHint(e, formats) : e.path;
   return (
     <div
+      ref={rowRef}
       id={id}
       data-index={index}
       role="option"
@@ -161,6 +164,12 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
         dragImage(ev, e);
       }}
       onMouseDown={() => onCursor(index)}
+      onContextMenu={(ev) => {
+        // the row's actions in a menu at the row, as a Finder row's are: never an icon repeated down the list
+        ev.preventDefault();
+        onCursor(index);
+        setMenu(true);
+      }}
       onClick={() => {
         if (!folderish || singleClickFolders) onOpen(e);
       }}
@@ -177,6 +186,17 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
       )}
       <span className={s.meta}>{e.size != null ? fmtBytes(e.size) : <span className="visually-hidden">{KIND_LABEL[e.kind]}</span>}</span>
       {mark}
+      {menu && (
+        <Popover anchor={rowRef} onClose={() => setMenu(false)} label={e.name} role="menu" className={s.menu}>
+          <RowMenu
+            items={[
+              { key: "open", label: folderish ? "Open" : isStack(e) ? "Open in Explore" : "Open", run: () => onOpen(e) },
+              ...(action ? [{ key: "action", label: action.label, run: action.run }] : []),
+            ]}
+            onDone={() => setMenu(false)}
+          />
+        </Popover>
+      )}
       {action && (
         <>
           <span id={`${id}-action`} className="visually-hidden">
@@ -184,7 +204,7 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
           </span>
           {/* the pointer's way to the action; the keyboard's is Shift+Enter on the row */}
           <span
-            className={s.action}
+            className={clsx(s.action, !(isCursor || selected) && s.actionAway)}
             aria-hidden="true"
             title={action.label}
             onClick={(ev) => {
@@ -197,6 +217,28 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
           </span>
         </>
       )}
+    </div>
+  );
+}
+
+/** A row's right-click menu: its words, the first item focused, Escape or a pick closes it. */
+function RowMenu({ items, onDone }: { items: { key: string; label: string; run: () => void }[]; onDone: () => void }) {
+  return (
+    <div>
+      {items.map((i) => (
+        <button
+          key={i.key}
+          type="button"
+          role="menuitem"
+          className={s.menuItem}
+          onClick={() => {
+            onDone();
+            i.run();
+          }}
+        >
+          {i.label}
+        </button>
+      ))}
     </div>
   );
 }

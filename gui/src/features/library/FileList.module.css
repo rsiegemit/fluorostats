@@ -80,7 +80,34 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-/* a row's action: always shown (never hover-only), in the secondary ink */
+/* a row's action: shown on the current row (never hover-only, never one icon repeated down the
+   list); on every row it is in the right-click menu, and Shift+Enter runs it */
+.actionAway {
+  visibility: hidden;
+}
+/* a row's right-click menu: the app's menu items */
+.menu {
+  padding: var(--space-1);
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--row);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-md);
+  text-align: left;
+  white-space: nowrap;
+}
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--raise);
+  box-shadow: none;
+}
 .action {
   flex: none;
   display: grid;
