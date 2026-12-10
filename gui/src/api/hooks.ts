@@ -2,6 +2,7 @@
 // features that call them.
 
 import { useQuery } from "@tanstack/react-query";
+import { host } from "@/lib/host";
 import { api } from "./client";
 import type { AnalysisId, CommandId } from "./types";
 
@@ -11,6 +12,7 @@ export const keys = {
   /** A folder and the folders under it, as a fill reads them. */
   fillTree: (path: string) => ["fillTree", path] as const,
   meta: (path: string) => ["meta", path] as const,
+  duplicates: (paths: readonly string[]) => ["duplicates", ...paths] as const,
   histogram: (path: string, ch: number) => ["histogram", path, ch] as const,
   analyses: ["analyses"] as const,
   commands: ["commands"] as const,
@@ -64,7 +66,8 @@ export const useFormats = () => useQuery({ queryKey: keys.formats, queryFn: api.
 /** How often the list of runs is asked for again, so progress and finishes show. */
 export const JOBS_POLL_MS = 2000;
 
-export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, refetchInterval: JOBS_POLL_MS });
+/** Asked for in the background too in the desktop app: a run left running behind a hidden window still says when it ends (Dock and notification). */
+export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, refetchInterval: JOBS_POLL_MS, refetchIntervalInBackground: host.desktop });
 
 export const useRun = (path: string | null) =>
   useQuery({ queryKey: keys.run(path ?? ""), queryFn: () => api.run(path!), enabled: !!path });

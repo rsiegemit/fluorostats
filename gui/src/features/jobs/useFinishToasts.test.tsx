@@ -1,0 +1,28 @@
+import { renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import type { Job } from "@/api/types";
+import { host } from "@/lib/host";
+import { finishBody, useFinishToasts } from "./useFinishToasts";
+
+vi.mock("./runLabel", () => ({ useRunLabel: () => (job: Job) => ({ title: job.label, detail: "" }) }));
+vi.mock("@/lib/host", () => ({ host: { runFinished: vi.fn() } }));
+
+const job = (status: string, extra: Partial<Job> = {}) => ({ id: "j1", kind: "domains", status, label: "Gel dextran", total: 3, done: 3, ...extra }) as unknown as Job;
+
+describe("a run that ends", () => {
+  it("is told to the host, which says so outside the window, even while its results are on screen", () => {
+    const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={["/results?job=j1"]}>{children}</MemoryRouter>;
+    const { rerender, result } = renderHook(({ jobs }) => useFinishToasts(jobs), { wrapper, initialProps: { jobs: [job("running")] } });
+    rerender({ jobs: [job("succeeded")] });
+    expect(host.runFinished).toHaveBeenCalledWith("j1", "Gel dextran finished", "Open FluoroStats to see its results.");
+    // on screen: the page says so itself, no toast
+    expect(result.current.toasts).toEqual([]);
+  });
+
+  it("says why it failed, or where to look", () => {
+    expect(finishBody(job("failed", { error: "No stacks could be read." }))).toBe("No stacks could be read.");
+    expect(finishBody(job("cancelled"))).toBe("Open FluoroStats to see what it wrote.");
+  });
+});

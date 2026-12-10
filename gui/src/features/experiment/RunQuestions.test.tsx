@@ -4,11 +4,11 @@ import { vi } from "vitest";
 import { RunPanel } from "./RunPanel";
 import type { Experiment } from "./useExperiment";
 import { unblanked } from "./useRunQuestions";
-import { oddChannels } from "./useChannelCheck";
+import { groupedNotes, oddChannels } from "./useChannelCheck";
 
 const stack = (id: string) => ({ id, path: `/d/${id}.tif`, label: null, role: "primary", suggestion: null });
 const cond = (id: string, blanks: string[], ids: string[]) => ({ id, name: id, color: 0, blanks, stacks: ids.map(stack) });
-const ODD = { stackId: "d5", label: "Day 5 (1)", sentence: "Day 5 (1): no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain." };
+const ODD = { stackId: "d5", label: "Day 5 (1)", sentence: "Day 5 (1): no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain.", condition: "Day 5", note: "no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647); taken by position, so it may be the wrong stain" };
 
 // only what the panel reads
 const experiment = (over: Partial<Record<string, unknown>>) =>
@@ -27,6 +27,7 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
     blocked: null,
     checking: false,
     manifestKind: "viability",
+    sheetKind: "viability",
     blanksUsed: false,
     counts: { conditions: 2, suggestions: 0 },
     summary: "",
@@ -42,6 +43,8 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
     oddChannels: [],
     channelNotes: [],
     out: { leaveOut: vi.fn() },
+    duplicates: [],
+    leaveOutPaths: vi.fn(),
     ...over,
   }) as unknown as Experiment;
 
@@ -83,7 +86,7 @@ describe("Run's question about a condition without a blank", () => {
 
   it("shows the condition first, and runs anyway on request", async () => {
     const onJump = vi.fn();
-    const ex = experiment({ draft, blanksUsed: true, manifestKind: "depth", kind: "depth" });
+    const ex = experiment({ draft, blanksUsed: true, manifestKind: "depth", sheetKind: "depth", kind: "depth" });
     render(<RunPanel ex={ex} onJump={onJump} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(screen.getByText(/12 h has no blank, while the other conditions have one/)).toBeInTheDocument();
@@ -106,7 +109,15 @@ describe("stacks whose channel names show no live or dead dye", () => {
       ["/d/c.tif", { live_dead_note: "" }],
       ["/d/x.tif", { live_dead_note: note }],
     ]);
-    expect(oddChannels(draft as never, meta)).toEqual([{ stackId: "d5", label: "d5", sentence: `d5: ${note}.` }]);
+    expect(oddChannels(draft as never, meta)).toEqual([{ stackId: "d5", label: "d5", sentence: `d5: ${note}.`, condition: "Day 5", note }]);
     expect(oddChannels(draft as never, meta, true)).toEqual([]);
+  });
+
+  it("say one line per distinct note, the stacks named by condition, three at most and the rest counted", () => {
+    const note = "no channel name shows a dead dye (channels: Alexa Fluor 488); taken by position, so it may be the wrong stain";
+    const odd = (condition: string, label: string, n = note) => ({ stackId: `${condition}/${label}`, label, sentence: `${label}: ${n}.`, condition, note: n });
+    const many = [odd("GelMA", "dextran 1"), odd("ALMA 1%", "dextran 1"), odd("ALMA 1%", "dextran 2"), odd("ALMA 2%", "dextran 1"), odd("Day 5", "Day 5 (1)", "other")];
+    expect(groupedNotes(many)).toEqual([`4 stacks (GelMA dextran 1, ALMA 1% dextran 1, ALMA 1% dextran 2 and 1 more): ${note}.`, "Day 5 (1): other."]);
+    expect(groupedNotes(many.slice(0, 2))).toEqual([`2 stacks (GelMA dextran 1, ALMA 1% dextran 1): ${note}.`]);
   });
 });

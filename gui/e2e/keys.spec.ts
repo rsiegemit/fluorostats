@@ -69,7 +69,7 @@ test("Z, Y and X pick the plane, M the maximum projection, and the zoom is shown
   await expect(page.getByRole("menuitemcheckbox", { name: "Side view along X (XZ)" })).toHaveAttribute("aria-checked", "true");
   // the menu writes each shortcut at the right, as native menus do
   await expect(page.getByRole("menuitemcheckbox", { name: "Slice (XY)" })).toContainText(/Slice \(XY\)\s*Z$/);
-  await expect(page.getByRole("menuitem", { name: "Zoom in" })).toContainText(/Zoom in\s*\+$/);
+  await expect(page.getByRole("menuitem", { name: "Zoom the image in" })).toContainText(/Zoom the image in\s*\+$/);
   await page.keyboard.press("Escape");
   await image(page).press("z");
   await image(page).press("m");

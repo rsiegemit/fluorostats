@@ -93,7 +93,8 @@ def plot_depth_curves(
     ax.set_xlabel("Depth (µm)")
     ax.set_ylabel(ylabel)
     ax.set_title(title)
-    ax.legend()
+    if ax.get_legend_handles_labels()[1]:  # no legend for a plot with no named curve
+        ax.legend()
     ax.margins(x=0)
     _save(fig, out_base, legend_on=ax)
 
@@ -224,7 +225,8 @@ def plot_retention_multiwindow(
     ax.set_ylabel("Mean retained fraction (surface = 1)")
     ax.set_title(title)
     ax.set_ylim(0, 1.05)
-    ax.legend()
+    if ax.get_legend_handles_labels()[1]:  # no legend for a plot with no named curve
+        ax.legend()
     _save(fig, out_base, legend_on=ax)
 
 

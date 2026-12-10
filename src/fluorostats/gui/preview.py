@@ -37,9 +37,10 @@ from ..depth import parse_window, window_label, window_title
 from ..io import READ_ERRORS
 from ..manifest import depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
+from ..report import OBJECT_DIAMETERS
 from .catalog import GUI_AUC_WINDOWS, click_defaults
 from .security import confine
-from .stacks import Axis, png, request_stack, take_plane, user_notes
+from .stacks import Axis, Stack, png, request_stack, take_plane, user_notes
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 
@@ -187,6 +188,17 @@ def found_per_slice(found: np.ndarray) -> list[int]:
     return [int(np.unique(plane[plane > 0]).size) for plane in found]
 
 
+def _z_stack(st: Stack, analysis: str) -> Stack:
+    """``st`` when it has more than one z slice; HTTP 422 for a single 2D image, which an
+    analysis of depth measures as nonsense (one slice has no depth), as 2D coverage refuses
+    a z-stack."""
+    if st.data.shape[1] == 1:
+        raise HTTPException(
+            422, f"{st.path.name} is a single 2D image; {analysis} measures z-stacks"
+        )
+    return st
+
+
 # A region of a stack, (y0, y1, x0, x1) in its pixels.
 Region = tuple[int, int, int, int]
 
@@ -220,6 +232,26 @@ class Quant3DIn(BaseModel):
     min_branch_length: float = Field(_Q3["min_branch_length"], ge=0)
     downsample_xy: int = Field(_Q3["downsample_xy"], ge=1, le=budget.MAX_DOWNSAMPLE)
     region: Region | None = None  # a central region of the stack only (`budget.central_region`)
+    count_objects: bool = _Q3["count_objects"]
+    split_min_distance_um: float = Field(_Q3["split_min_distance_um"], ge=0)
+    exclude_border_objects: bool = _Q3["exclude_border_objects"]
+    tile_grid: str = _Q3["tile_grid"]
+    tile_reducer: Literal["mean", "median"] = _Q3["tile_reducer"]
+    densities: bool = _Q3["densities"]
+
+
+def _counted(mask: np.ndarray, meta: dict, body: Quant3DIn) -> dict[str, Any]:
+    """quant3d's object count of the previewed mask (`cli_measure.object_metrics`), as
+    the run counts it (a split distance counts objects too); {} when it is not asked for.
+    The per-object list (objects.csv) is the run's alone."""
+    if not (body.count_objects or body.split_min_distance_um > 0 or body.exclude_border_objects):
+        return {}
+    found = cli_measure.object_labels(
+        mask, meta, body.split_min_distance_um, body.min_size, body.exclude_border_objects
+    )
+    counted = cli_measure.object_metrics(mask, meta, *found)
+    counted.pop(OBJECT_DIAMETERS)
+    return counted
 
 
 def _region(data: np.ndarray, region: Region | None, factor: int):
@@ -257,6 +289,9 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         no_skeleton=not body.measure_skeleton,
         prune=body.prune,
         min_branch_length=body.min_branch_length,
+        tile_grid=_run(cli_options.parse_tile_grid, body.tile_grid),
+        tile_reducer=body.tile_reducer,
+        densities=body.densities,
         sigma=body.sigma,
         bg_radius=body.bg_radius,
         threshold=body.threshold,
@@ -265,6 +300,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         opening=body.opening,
         notes=notes,
     )
+    metrics = {**metrics, **_run(_counted, mask, meta, body)}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     grid = None if region is None else _grid(st.data, f)
     key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), f, origin, grid))
@@ -357,7 +393,7 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
     problems = domains_batch.param_problems(body.params)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = request_stack(request, body.path)
+    st = _z_stack(request_stack(request, body.path), "rounded structures in 3D")
     notes = list(st.warnings)
     blank_path = _path(request, body.blank)
     blank = 0.0
@@ -422,6 +458,9 @@ _DEPTH = depth_batch.DEFAULTS
 class DepthIn(BaseModel):
     path: str
     blank: str | None = None
+    # a run's replicate blanks (one condition's), averaged slice by slice as the run does;
+    # given, they replace ``blank``, so a stack opened from a run previews as it was measured
+    blanks: list[str] = []
     channel: int = Field(_DEPTH["channel"], ge=0)
     surface: Literal["detect", "first_slice"] = _DEPTH["surface"]
     n_surface: int = Field(_DEPTH["n_surface"], ge=1)
@@ -452,7 +491,7 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
     problems = depth_reducer_problems(body.surface, body.reducer) + window_problems(body.windows)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = request_stack(request, body.path)
+    st = _z_stack(request_stack(request, body.path), "dye penetration with depth")
     windows = [parse_window(w) for w in body.windows]
     cfg = {
         **body.model_dump(
@@ -460,16 +499,20 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         ),
         "windows": windows,
     }
-    blank_path = _path(request, body.blank)
+    given: list[str | None] = [*body.blanks] or [body.blank]
+    paths = [p for p in (_path(request, b) for b in given) if p is not None]
     t0 = time.perf_counter()
     notes = list(st.warnings)
     blank = None
-    if blank_path is not None:
+    if paths:
+        bg: str | list[str] = [str(p) for p in paths] if len(paths) > 1 else str(paths[0])
+        # the replicates after the first, with their times, keep one mean apart from another
+        others = tuple((str(p), p.stat().st_mtime_ns) for p in paths[1:])
         blank, blank_notes = _blank(
             request,
-            blank_path,
-            ("depth", body.channel, body.reducer),
-            lambda n: _run(depth_batch.load_blank, str(blank_path), cfg, notes=n),
+            paths[0],
+            ("depth", body.channel, body.reducer, *others),
+            lambda n: _run(depth_batch.load_blank, bg, cfg, notes=n),
         )
         notes += blank_notes
     r = _run(depth_batch.analyse_volume, st.data, st.meta, blank, cfg, st.path.name, notes=notes)
@@ -618,7 +661,7 @@ PREVIEW_MODELS: dict[str, type[BaseModel]] = {
     "viability": ViabilityIn,
 }
 # The request's own fields, which are not settings: the stack, its blank and the region of it.
-_NOT_SETTINGS = ("path", "blank", "region")
+_NOT_SETTINGS = ("path", "blank", "blanks", "region")
 
 
 def preview_fields(kind: str) -> list[str]:

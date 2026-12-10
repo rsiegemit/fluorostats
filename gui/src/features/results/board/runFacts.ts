@@ -118,6 +118,13 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
  * When some conditions had a blank stack subtracted and others had none: a warning naming
  * those without, whose values are not background-subtracted. Empty otherwise.
  */
+/** Which conditions the run subtracted a blank from: all, some or none (a group's `background`). */
+export function blankUse(config: Config): "all" | "some" | "none" {
+  const groups = groupsOf(config);
+  const blanked = groups.filter((g) => (Array.isArray(g.background) ? g.background.length > 0 : !!g.background)).length;
+  return blanked === 0 ? "none" : blanked === groups.length ? "all" : "some";
+}
+
 export function blankWarnings(config: Config): { summary: string; detail: string }[] {
   const groups = groupsOf(config);
   const has = (g: Record<string, unknown>) => (Array.isArray(g.background) ? g.background.length > 0 : typeof g.background === "string" && g.background !== "");
@@ -144,14 +151,14 @@ export function channelFlagWarnings(config: Config): { summary: string; detail: 
   ];
 }
 
-/** A condition's first blank (its background is a path or a list of them); null when it has none. */
-const firstBlank = (background: unknown): string | null => (Array.isArray(background) ? background : [background]).find((b): b is string => typeof b === "string" && b !== "") ?? null;
+/** A condition's blanks (its background is a path or a list of them). */
+const blanksOf = (background: unknown): string[] => (Array.isArray(background) ? background : [background]).filter((b): b is string => typeof b === "string" && b !== "");
 
 /**
  * How the run measured one of its stacks, as Explore's settings, for "Open in Explore": the
  * form values the run recorded (a manifest run's `resolved`, a folder run's own switches with
  * an inverted one turned back), the stack's blank (its condition's first; undefined for an
- * analysis that takes none) and the run's name.
+ * analysis that takes none), all its condition's blanks when there are several, and the run's name.
  */
 export function runSettingsFor(analysis: Analysis, run: Pick<Run, "path" | "config">, stack: string) {
   const config = run.config;
@@ -163,7 +170,9 @@ export function runSettingsFor(analysis: Analysis, run: Pick<Run, "path" | "conf
   const values: Record<string, unknown> = analysis.input === "manifest" ? loadSettings(analysis, resolved) : Object.fromEntries(analysis.params.flatMap(flat));
   const group = groupsOf(config).find((g) => Array.isArray(g.stacks) && g.stacks.some((st) => isObj(st) && st.path === stack));
   const name = typeof resolved.title === "string" && resolved.title ? resolved.title : basename(run.path);
-  return { values, blank: analysis.uses_blank ? firstBlank(group?.background) : undefined, name };
+  const blanks = blanksOf(group?.background);
+  // several blanks: the run subtracted their mean, which the preview takes as `blanks`; the first stands for them in the picker
+  return { values, blank: analysis.uses_blank ? (blanks[0] ?? null) : undefined, blanks: analysis.uses_blank && blanks.length > 1 ? blanks : undefined, name };
 }
 
 /** Each sample's stack file by its label, for "Open in Explore". */
