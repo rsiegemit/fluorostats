@@ -121,6 +121,14 @@ DEAD_DYES = re.compile(
 )
 
 
+# Channels that are never live or dead stains: nuclear counterstains and transmitted light.
+# A positional guess skips them.
+NOT_VIABILITY = re.compile(
+    r"dapi|hoechst|draq\s*5|\bbf\b|brightfield|bright[\s_-]?field|\bdic\b|phase|transmitted|\btl\b",
+    re.IGNORECASE,
+)
+
+
 def channel_note(channel_names: list[str], live: int | None = None, dead: int | None = None) -> str:
     """Why a stack's live and dead channels may be wrong, or ``""`` when each is
     either given (``live`` / ``dead``) or found by a dye name (`LIVE_DYES` /
@@ -148,8 +156,8 @@ def live_dead_channels(
 
     An index given explicitly is used as is. Otherwise the first channel whose name
     matches `LIVE_DYES` / `DEAD_DYES` is chosen; with no match the channel is a guess
-    by position (live 0, dead 1; the other of the two when that one is already the
-    other role's channel), announced with a RuntimeWarning. Raises ValueError if both resolve to one channel or an
+    by position (live 0, dead 1, else the next channel that is neither the other role's nor
+    a nuclear stain or transmitted light, `NOT_VIABILITY`), announced with a RuntimeWarning. Raises ValueError if both resolve to one channel or an
     index is negative or past the channel count.
     """
 
@@ -159,7 +167,15 @@ def live_dead_channels(
         return next((i for i, name in enumerate(channel_names) if pattern.search(name)), None)
 
     def guess(role, preferred, taken):
-        default = preferred if preferred != taken else 1 - preferred
+        # the preferred position, else the next channel, never the other role's nor a nuclear
+        # stain or transmitted light (DAPI, Hoechst, brightfield); with none left, 0 or 1
+        order = [preferred] + [i for i in range(len(channel_names)) if i != preferred]
+        fits = [
+            i
+            for i in order
+            if i < len(channel_names) and i != taken and not NOT_VIABILITY.search(channel_names[i])
+        ]
+        default = fits[0] if fits else (preferred if preferred != taken else 1 - preferred)
         warnings.warn(
             f"no channel name identifies the {role} channel among "
             f"{channel_names}; using channel {default} by position. Set "

@@ -1,7 +1,7 @@
 import { api } from "@/api/client";
 import type { Listing } from "@/api/types";
 import { type Imaging, imagedLike } from "@/lib/blankMatch";
-import { conditionsFromFolders, type Filled, keepBlanksImagedLike, NEST_LEVELS, type NestMode } from "./fill";
+import { conditionsFromFolders, controlQuestion, type Filled, keepBlanksImagedLike, NEST_LEVELS, type NestMode } from "./fill";
 import { conditionsFromSheet, readSheet, type SheetReading, sheetsIn } from "./sampleSheet";
 import { basename } from "@/lib/format";
 
@@ -57,6 +57,13 @@ async function sheetFor(root: Listing, subs: readonly Listing[]): Promise<{ name
  * (`keepBlanksImagedLike`): the blanks are read first, and the stacks only when they differ.
  */
 export async function fillFromFolder(path: string, mode: NestMode = "auto", usesBlanks = true): Promise<Filled> {
+  const filled = await fillOnce(path, mode, usesBlanks);
+  // no condition says it is the control: the fill asks, never picks one
+  const ask = controlQuestion(filled.draft);
+  return ask ? { ...filled, notes: [...filled.notes, ask] } : filled;
+}
+
+async function fillOnce(path: string, mode: NestMode, usesBlanks: boolean): Promise<Filled> {
   const { root, subs, truncated } = await listTree(path);
   const sheet = await sheetFor(root, subs);
   if (mode === "sheet" && sheet) return conditionsFromSheet(root.path, sheet.stacks, sheet.reading, sheet.name, usesBlanks);
