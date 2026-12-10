@@ -293,4 +293,4 @@ def test_stack_roles_are_one_vocabulary():
 
     assert STACK_ROLES == (ROLE_PRIMARY, ROLE_AUX) == ("primary", "aux")
     assert domains_batch.ROLES == STACK_ROLES
-    assert viability_batch.STACK_ROLES == (ROLE_PRIMARY,)
+    assert viability_batch.STACK_ROLES == STACK_ROLES

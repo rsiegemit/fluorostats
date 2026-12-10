@@ -10,6 +10,7 @@ mod opened;
 mod save;
 #[cfg(all(feature = "snapshot", target_os = "macos"))]
 mod snapshot;
+mod zoom;
 
 use tauri::{RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
@@ -79,16 +80,19 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(engine::Engine::default())
         .manage(opened::Opened::default())
+        .manage(zoom::Zoom::default())
         .invoke_handler(tauri::generate_handler![
             save::save_file,
             close::set_busy,
             engine::restart_engine,
-            opened::take_opened
+            opened::take_opened,
+            zoom::zoom_window
         ])
         .setup(|app| {
             #[cfg(unix)]
             engine::forward_termination();
             build_window(app.handle())?;
+            zoom::restore(app.handle());
             #[cfg(target_os = "macos")]
             close::route_quit(app.handle());
             engine::start(app.handle());

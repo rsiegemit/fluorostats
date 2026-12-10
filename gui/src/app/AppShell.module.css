@@ -110,6 +110,14 @@
   color: var(--ink);
 }
 
+/* Search and "?" beside the jobs; at 300 % zoom and past it they fold into the menu (.narrow) */
+.wide {
+  display: inline-flex;
+}
+.narrow {
+  display: none;
+}
+
 /* Narrow (a 1280 px window at 200 %): the date gives way, the name keeps what room is left */
 @media (max-width: 999px) {
   .topbar {
@@ -122,5 +130,20 @@
   }
   .mode {
     padding: 0 var(--space-2);
+  }
+}
+
+/* Phone-wide (a 1280 px window at 300 % and 400 %): the name, the jobs and one menu holding the
+   workspaces, Search and "?" (NarrowMenu) */
+@media (max-width: 480px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .modes,
+  .wide {
+    display: none;
+  }
+  .narrow {
+    display: inline-flex;
   }
 }

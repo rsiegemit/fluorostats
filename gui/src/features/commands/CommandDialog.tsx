@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needs
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { colourColumnOf, defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { censoredNote, colourColumnOf, defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
@@ -117,7 +117,8 @@ function leftOutGroups(cmd: Command, table: Table | null, values: SettingValues,
   const empty = table && (cmd.id === "stats" || cmd.id === "power") ? emptyGroups(table, { ...values, group: groupColumnOf(cmd, values, table.columns) }) : [];
   const sent = withoutGroups(values, empty);
   const left = typeof sent.order === "string" ? sent.order.split(",").filter((g) => g.trim()).length : groups - empty.length;
-  return { sent, leftOut: emptyGroupsNote(empty, values, left) };
+  const censored = table && (cmd.id === "stats" || cmd.id === "power") ? censoredNote(table, { ...values, group: groupColumnOf(cmd, values, table.columns) }) : null;
+  return { sent, leftOut: emptyGroupsNote(empty, values, left), censored };
 }
 
 function CommandForm({ cmd, table, input, onClose, given, channels, run: parent, variant: startVariant, browseFrom }: CommandDialogProps & { cmd: Command; table: Table | null }) {
@@ -134,7 +135,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
   const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette };
   const groups = context.table?.groups.length ?? 0;
-  const { sent, leftOut } = leftOutGroups(cmd, table, values, groups);
+  const { sent, leftOut, censored } = leftOutGroups(cmd, table, values, groups);
   const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values, { groups }), ...(leftOut.problem ? [leftOut.problem] : [])];
   const chooseVariant = (id: string) => {
     setVariantId(id);
@@ -160,7 +161,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
           <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} />
         ))}
       {leavesExtraOut(values) && <p className={s.note}>Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.</p>}
-      {leftOut.note && <p className={s.note}>{leftOut.note}</p>}
+      {[leftOut.note, censored].flatMap((n) => (n ? [<p key={n} className={s.note}>{n}</p>] : []))}
       {rejectedOut(values).map((line) => (
         <p key={line} className={s.note}>
           {line}

@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { dataRoot, expect, image, login, openStack, runExperimentJob, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
@@ -139,3 +139,168 @@ test.describe("at 200 % zoom", () => {
     expect(await page.evaluate(() => document.querySelector("main")!.scrollWidth)).toBeLessThanOrEqual(640);
   });
 });
+
+/** Whether focusing `target` by the keyboard visibly changes the pixels around it. */
+async function focusShows(page: Page, target: Locator, pad = 6): Promise<boolean> {
+  // WebKit, like Safari, tabs to every control only with Option held
+  const tab = page.context().browser()?.browserType().name() === "webkit" ? "Alt+Tab" : "Tab";
+  await target.evaluate((el) => (el as HTMLElement).blur());
+  const box = (await target.boundingBox())!;
+  const clip = { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + 2 * pad, height: box.height + 2 * pad };
+  const before = await page.screenshot({ clip, animations: "disabled" });
+  // there by the keyboard (Tab off it and back), so it is keyboard focus (:focus-visible) in every engine
+  await target.focus();
+  await page.keyboard.press(tab);
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(target).toBeFocused();
+  expect(await target.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  const after = await page.screenshot({ clip, animations: "disabled" });
+  return !before.equals(after);
+}
+
+test.describe("focus shows", () => {
+  test("on the image stage, drawn over the picture", async ({ page }) => {
+    await login(page);
+    await openStack(page, ["B"], "b1.tif");
+    await expect(page.getByRole("complementary", { name: "Inspector" }).getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+    expect(await focusShows(page, image(page), 0)).toBe(true);
+  });
+
+  test("on the chosen segment under forced colours, apart from its selected edge", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await login(page);
+    await openStack(page, ["B"], "b1.tif");
+    const slice = page.getByRole("region", { name: "Viewer" }).getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: "Slice" });
+    await expect(slice).toHaveAttribute("aria-checked", "true");
+    expect(await focusShows(page, slice)).toBe(true);
+  });
+
+  test("on native checkboxes, in WebKit too: the Tables tab's Columns list", async ({ page }) => {
+    test.setTimeout(JOB_TIMEOUT + 60_000);
+    const id = await runExperimentJob(`E2E checkbox focus ${Date.now()}`, JOB_TIMEOUT);
+    await login(page, `/results?job=${id}`);
+    await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Tables/ }).click();
+    await page.getByRole("button", { name: /^Columns/ }).click();
+    const box = page.getByRole("dialog", { name: "Choose columns" }).getByRole("checkbox").first();
+    await expect(box).toBeVisible();
+    expect(await focusShows(page, box)).toBe(true);
+    // an outline, which WebKit paints on a native control where it ignores a shadow
+    expect(await box.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+  });
+});
+
+test.describe("tooltips (WCAG 1.4.13)", () => {
+  test("stay while the pointer rests on them, go with Escape, and describe their trigger", async ({ page }) => {
+    await login(page);
+    const help = page.getByRole("banner").getByRole("button", { name: "Keyboard shortcuts" });
+    await expect(help).toHaveAccessibleDescription(/^Shortcut /);
+    await help.hover();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toBeVisible();
+    // across the gap and onto the tooltip: it stays
+    const box = (await tip.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+    await page.waitForTimeout(800);
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tip).toHaveCount(0);
+
+    await openStack(page, ["B"], "b1.tif");
+    const slice = page.getByRole("region", { name: "Viewer" }).getByRole("radiogroup", { name: "View mode" }).getByRole("radio", { name: "Slice" });
+    await expect(slice).toHaveAccessibleDescription("One slice at a time, shortcut Q");
+  });
+});
+
+/**
+ * Every control and line of text that cannot be reached: clipped by a box that does not scroll, or
+ * past the window's edge (the page itself never scrolls), or a line cut with no ellipsis. What lies
+ * inside a box that scrolls counts as reachable, so that box is what must fit.
+ */
+const unreachable = (page: Page) =>
+  page.evaluate(() => {
+    const { innerWidth: W, innerHeight: H } = window;
+    const out: string[] = [];
+    const name = (el: Element) => `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}"`;
+    const scrolls = (v: string) => v === "auto" || v === "scroll";
+    const controls = "button, a[href], input, select, textarea, [role=tab], [role=radio], [role=slider], [tabindex]:not([tabindex='-1'])";
+    const texty = (el: Element) => Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
+    for (const el of Array.from(document.querySelectorAll("body *"))) {
+      // scrolling sideways as well as down (1.4.10 allows it for tables, images and strips of tabs or tools only)
+      const sideways = ["auto", "scroll"].includes(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1;
+      const strip = el.matches("[role=tablist], [role=toolbar]") || !!el.querySelector(":scope > :is(table, canvas, img, svg)");
+      if (sideways && !strip) out.push(`scrolls sideways: ${el.tagName.toLowerCase()}.${el.className}`);
+      if (!(el.matches(controls) || texty(el)) || el.closest("[aria-hidden='true'], .visually-hidden, [role=tooltip]")) continue;
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1 || cs.visibility === "hidden") continue;
+      if (texty(el) && !scrolls(cs.overflowX) && cs.overflowX !== "visible" && cs.textOverflow !== "ellipsis" && el.scrollWidth > el.clientWidth + 1) out.push(`cut: ${name(el)}`);
+      let box = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      let bad = "";
+      for (let a = el.parentElement; a && a !== document.body && !bad; a = a.parentElement) {
+        const s = getComputedStyle(a);
+        const ar = a.getBoundingClientRect();
+        if (scrolls(s.overflowX)) box = { ...box, left: Math.max(box.left, ar.left), right: Math.min(box.right, ar.right) };
+        else if (s.overflowX !== "visible" && (box.left < ar.left - 1 || box.right > ar.right + 1)) bad = `clipped across by ${a.tagName.toLowerCase()}.${a.className}`;
+        if (scrolls(s.overflowY)) box = { ...box, top: Math.max(box.top, ar.top), bottom: Math.min(box.bottom, ar.bottom) };
+        else if (s.overflowY !== "visible" && (box.top < ar.top - 1 || box.bottom > ar.bottom + 1)) bad = `clipped down by ${a.tagName.toLowerCase()}.${a.className}`;
+      }
+      if (!bad && (box.left < -1 || box.right > W + 1 || box.top < -1 || box.bottom > H + 1)) bad = "off the window";
+      if (bad) out.push(`${bad}: ${name(el)}`);
+    }
+    return [...new Set(out)];
+  });
+
+// A 1280 × 800 window at 300 % and at 400 % (427 × 267 and 320 × 200 CSS px): nothing is lost.
+for (const [zoom, viewport] of [
+  ["300 %", { width: 427, height: 267 }],
+  ["400 %", { width: 320, height: 200 }],
+] as const) {
+  test.describe(`reflow at ${zoom} zoom (WCAG 1.4.10)`, () => {
+    test.use({ viewport });
+
+    test("Home, Explore and Experiment lose nothing", async ({ page }) => {
+      await login(page);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await unreachable(page), "Home").toEqual([]);
+      await openStack(page, ["B"], "b1.tif");
+      await expect(page.getByRole("complementary", { name: "Inspector" }).getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+      expect(await unreachable(page), "Explore").toEqual([]);
+      await page.goto(`/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
+      await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
+      expect(await unreachable(page), "Experiment").toEqual([]);
+    });
+
+    test("the top bar's menu holds the workspaces, Search and the shortcuts", async ({ page }) => {
+      await login(page);
+      const bar = page.getByRole("banner");
+      await expect(bar.getByRole("navigation", { name: "Workspaces" })).toBeHidden();
+      const menuButton = bar.getByRole("button", { name: "Workspaces and tools" });
+      await menuButton.click();
+      const menu = page.getByRole("menu", { name: "Workspaces and tools" });
+      await expect(menu.getByRole("menuitemcheckbox", { name: "Explore" })).toHaveAttribute("aria-checked", "true");
+      await menu.getByRole("menuitemcheckbox", { name: "Experiment" }).click();
+      await expect(page).toHaveURL(/\/experiment$/);
+      await menuButton.click();
+      await menu.getByRole("menuitem", { name: /^Keyboard shortcuts/ }).click();
+      await expect(page.getByRole("dialog", { name: "Keyboard" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menuButton).toBeFocused();
+      await menuButton.click();
+      await menu.getByRole("menuitem", { name: /^Search/ }).click();
+      await expect(page.getByRole("dialog", { name: /search|command|stack/i })).toBeVisible();
+    });
+
+    test("Results and its Record lose nothing", async ({ page }) => {
+      test.setTimeout(JOB_TIMEOUT + 60_000);
+      const id = await runExperimentJob(`E2E reflow ${zoom} ${Date.now()}`, JOB_TIMEOUT);
+      await login(page, `/results?job=${id}`);
+      await expect(page.getByRole("region", { name: "Run" }).locator("header")).toHaveAttribute("data-status", "succeeded", { timeout: JOB_TIMEOUT });
+      await expect(page.getByRole("tab", { name: "Summary" })).toBeVisible();
+      expect(await unreachable(page), "Results").toEqual([]);
+      const record = page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Record/ });
+      await record.click();
+      await expect(record).toHaveAttribute("aria-selected", "true");
+      expect(await unreachable(page), "Record").toEqual([]);
+    });
+  });
+}

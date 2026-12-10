@@ -204,8 +204,7 @@ def test_add_pvalue_annotations_skips_a_pair_whose_p_is_nan():
     x = np.arange(2)
     conditions = ["a", "b"]
     fig, ax = _make_ax_with_ylim()
-    # stats.mann_whitney calls scipy.stats.mannwhitneyu, so that is the patch target.
-    with patch("scipy.stats.mannwhitneyu", return_value=(0.0, float("nan"))):
+    with patch("fluorostats.stats.mann_whitney", return_value={"p": float("nan")}):
         _add_pvalue_annotations(ax, data, x, conditions)
     assert len(ax.texts) == 0
     plt.close(fig)

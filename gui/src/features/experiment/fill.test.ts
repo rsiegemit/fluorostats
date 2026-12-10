@@ -163,6 +163,24 @@ describe("conditionsFromFolders", () => {
     ]);
     expect(out.draft.conditions[0]!.stacks.map((s) => s.path)).toEqual(["/d/A/a.tif"]);
   });
+
+  it("never takes a label image for a sample, so images beside their ground truth stay one condition", () => {
+    const n = [0, 1, 2];
+    const flat: Listing = {
+      path: "/d/Series c75",
+      parent: "/d",
+      entries: [...n.map((i) => e("/d/Series c75", `image-final_000${i}.tif`)), ...n.map((i) => ({ ...e("/d/Series c75", `image-labels_000${i}.tif`), labels: true }))],
+    };
+    const out = conditionsFromFolders(flat, []);
+    expect(out.draft.conditions.map((c) => [c.name, names(c.stacks)])).toEqual([["Series c75", ["image-final_0000.tif", "image-final_0001.tif", "image-final_0002.tif"]]]);
+  });
+
+  it("sorts a folder series by its varying number (c00 … c75)", () => {
+    const series = ["Series_c75", "Series", "Series_c25", "Series_c50"];
+    const r: Listing = { path: "/d", parent: null, entries: series.map((f) => e("/d", f, "folder")) };
+    const out = conditionsFromFolders(r, series.map((f) => listing(`/d/${f}`, ["image-final_0000.tif"])));
+    expect(out.draft.conditions.map((c) => c.name)).toEqual(["Series", "Series_c25", "Series_c50", "Series_c75"]);
+  });
 });
 
 describe("the control from folder names", () => {

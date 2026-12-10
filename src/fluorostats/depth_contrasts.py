@@ -255,6 +255,10 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
     for r in rows:
         fit = r["result"]["fit"]
         flag = "" if fit.fit_ok else "  [fit_ok=False]"
+        if fit.censored == "above":  # right-censored, not missing: the true λ is longer
+            flag += f"  [λ > {fit.bound_um:.4g} µm, the stack's depth: right-censored]"
+        elif fit.censored == "below":
+            flag += f"  [λ < {fit.bound_um:.4g} µm, the z-step: not resolved]"
         print(
             f"  [{r['group']}/{r['role']}] {r['stack']}: "
             f"λ={fit.lambda_um:7.2f} µm  R²={fit.r_squared:.4f}{flag}"
@@ -265,6 +269,19 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
         print(
             f"  {g:8s} n={d['n']}  λ mean={d['mean']:7.2f} µm  SEM={d['sem']:5.2f}  "
             f"values={[round(v, 1) for v in vals]}"
+        )
+    above = sorted(
+        {
+            r["group"]
+            for r in rows
+            if r["role"] == ROLE_PRIMARY and r["result"]["fit"].censored == "above"
+        }
+    )
+    if above:
+        print(
+            f"  WARNING λ is longer than the stack in some stacks of {', '.join(above)}: "
+            "right-censored, so their λ means (accepted fits only) are biased low and a "
+            "λ ranking or trend is not reliable; compare the AUC, which is not censored."
         )
     lam = [c for c in tests if c["metric"] == LAMBDA_METRIC]
     if not lam:

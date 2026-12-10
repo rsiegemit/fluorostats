@@ -403,8 +403,12 @@ test.describe("a finished domains run", () => {
     await expect(lightbox).toBeVisible();
     await expect(lightbox.getByRole("img", { name: title })).toBeVisible();
     await expect(lightbox).toContainText("1 of 8");
+    // it opens on Close, as every sheet does, and says aloud where each step lands
+    await expect(lightbox.getByRole("button", { name: "Close (Esc)" })).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("dialog")).toContainText("2 of 8");
+    const second = (await thumbs.nth(1).getAttribute("aria-label"))!.replace(/^Enlarge /, "");
+    await expect(page.getByRole("dialog").getByRole("status")).toHaveText(`Figure 2 of 8: ${second}`);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });

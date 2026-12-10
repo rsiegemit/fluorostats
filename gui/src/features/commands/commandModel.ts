@@ -32,22 +32,33 @@ function columnStart(cmd: Command, variant: Variant | null, name: string, column
   return firstPresent([variant?.defaults[name], ...(cmd.column_defaults[name] ?? [])], columns);
 }
 
-/** The first number in a group's name ("ALMA 1.5%" → 1.5); none for a name without one (a base gel, a blank). */
-const numberIn = (name: string): number | null => {
-  const m = /\d+(?:\.\d+)?/.exec(name);
-  return m ? Number(m[0]) : null;
-};
+/** The numbers in a group's name, in order ("ALMA 1.5%" → [1.5], "Run024_c25" → [24, 25]). */
+const numbersIn = (name: string): number[] => (name.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+
+/**
+ * Each group's number in the series: the first place in their names where the numbers
+ * differ ("ALMA 1.5%" → 1.5; "Run024", "Run024_c25" → none, 25, where every name shares
+ * 024); none for a name without one there (a base gel, a blank).
+ */
+export function seriesNumbers(groups: readonly string[]): (number | null)[] {
+  const all = groups.map(numbersIn);
+  const at = (i: number) => all.map((ns) => ns[i] ?? null);
+  const longest = Math.max(0, ...all.map((ns) => ns.length));
+  const place = Array.from({ length: longest }, (_, i) => i).find((i) => new Set(at(i)).size > 1);
+  return place === undefined ? at(0) : at(place);
+}
 
 /**
  * The order a trend starts in, for the user to check: the control first, then the groups
  * named without a number (a base gel, at zero), then by the number in their names
- * ("Day 2" before "Day 14"); groups that tie keep the table's order.
+ * ("Day 2" before "Day 14", `seriesNumbers`); groups that tie keep the table's order.
  */
 export function trendOrder(groups: readonly string[], control: string | null): string[] {
-  const rank = (g: string) => (g === control ? -Infinity : (numberIn(g) ?? -Number.MAX_VALUE));
+  const numbers = seriesNumbers(groups);
+  const rank = (i: number) => (groups[i] === control ? -Infinity : (numbers[i] ?? -Number.MAX_VALUE));
   return groups
     .map((g, i) => ({ g, i }))
-    .sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i)
+    .sort((a, b) => rank(a.i) - rank(b.i) || a.i - b.i)
     .map(({ g }) => g);
 }
 
@@ -59,7 +70,7 @@ const SERIES_MIN = 3;
  * at most one (a base gel, or the control) without a number, the rest numbered apart. Null otherwise.
  */
 export function orderedSeries(groups: readonly string[], control: string | null): string[] | null {
-  const numbers = groups.map(numberIn);
+  const numbers = seriesNumbers(groups);
   const unnumbered = numbers.filter((n) => n === null).length;
   const numbered = numbers.filter((n): n is number => n !== null);
   if (groups.length < SERIES_MIN || unnumbered > 1 || numbered.length < SERIES_MIN - 1 || new Set(numbered).size < numbered.length) return null;
@@ -212,6 +223,27 @@ export function emptyGroupsNote(empty: readonly string[], values: SettingValues,
   const why = info ? `${info.missingWhy ?? "no value"} of ${inProse(info.label)}` : "no rows";
   const one = empty.length === 1;
   return { note: `${andList(empty)} ${one ? "has" : "have"} ${why} and ${one ? "is" : "are"} left out of the ${trend ? "trend" : "tests"}.`, problem };
+}
+
+/**
+ * The warning for a measure whose missing values are right-censored, not absent (λ longer than
+ * the stack): the groups with such samples, which the tests and trend leave out so those groups'
+ * values are biased low. Null when no chosen measure is censored in the table's primary rows.
+ */
+export function censoredNote(table: Table, values: SettingValues): string | null {
+  const gi = typeof values.group === "string" ? table.columns.indexOf(values.group) : -1;
+  const ri = table.columns.indexOf("role");
+  const hit = chosenMeasures(values).flatMap((m) => {
+    const c = columnMetric(m).info.censored;
+    const ci = c ? table.columns.indexOf(c.above) : -1;
+    return ci < 0 ? [] : [{ m, rows: table.rows.filter((r) => r[ci] === "above" && (ri < 0 || r[ri] !== "aux")) }];
+  });
+  const rows = hit.flatMap((h) => h.rows);
+  if (!rows.length) return null;
+  const groups = gi < 0 ? [] : [...new Set(rows.map((r) => String(r[gi])))];
+  const label = inProse(columnMetric(hit[0]!.m).info.label);
+  const where = groups.length ? ` (${andList(groups)})` : "";
+  return `In ${rows.length} ${rows.length === 1 ? "sample" : "samples"}${where} the ${label} lies beyond the depths sampled: right-censored, not missing. Left out here, they bias their groups low, so a test or trend of it is not reliable; the AUC is not censored.`;
 }
 
 /** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups, then `starts` (e.g. `rowFilterStart`) and what the caller gives. */

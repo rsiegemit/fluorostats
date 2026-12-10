@@ -13,7 +13,8 @@
    "large_diameter_um",
    "figures",
    "output_dir",
-   "groups"
+   "groups",
+   "sweep"
   ],
   "group_fields": [
    "name",
@@ -125,7 +126,8 @@
    "parametric",
    "auc_windows_um",
    "output_dir",
-   "groups"
+   "groups",
+   "sweep"
   ],
   "group_fields": [
    "name",
@@ -222,7 +224,8 @@
    "figures",
    "shortcuts_2d",
    "output_dir",
-   "groups"
+   "groups",
+   "sweep"
   ],
   "group_fields": [
    "name",

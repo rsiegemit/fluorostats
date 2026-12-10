@@ -121,7 +121,7 @@ const COLUMN_WORDS: Record<string, string> = {
   residual_sd: "SD of the errors",
   bias_p: "p of no bias (one-sample t)",
   bonferroni_alpha: "Level (Bonferroni)",
-  unbiased: "Unbiased",
+  unbiased: "No significant bias",
   n_left_out: "Samples left out",
   ratio: "Ratio",
   ratio_ci_low: "Ratio, 95% CI from",

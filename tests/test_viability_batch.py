@@ -161,13 +161,45 @@ def _one_stack_manifest(tmp_path, **over):
     return mp
 
 
-def test_manifest_rejects_aux_role(tmp_path):
+def test_manifest_rejects_an_unknown_role(tmp_path):
     mp = _one_stack_manifest(tmp_path)
     man = json.loads(mp.read_text())
-    man["groups"][0]["stacks"][0]["role"] = "aux"
+    man["groups"][0]["stacks"][0]["role"] = "extra"
     mp.write_text(json.dumps(man))
     with pytest.raises(ValueError, match="role must be one of"):
         viability_batch.load_manifest(mp)
+
+
+def test_an_aux_stack_is_measured_but_kept_out_of_the_statistics(tmp_path):
+    # H2: a stack the run should not count (e.g. the wrong stains) is written, as aux,
+    # and left out of the group summary and the contrasts.
+    mp = _manifest(tmp_path)
+    man = json.loads(mp.read_text())
+    man["groups"][1]["stacks"][2]["role"] = "aux"
+    man["depth_profile"] = True
+    mp.write_text(json.dumps(man))
+    out = viability_batch.run(mp)
+    per = pd.read_csv(out / "viability_per_stack.csv")
+    assert list(per.columns[:3]) == ["group", "stack", "role"]
+    assert per["role"].tolist() == ["primary"] * 5 + ["aux"]
+    summary = pd.read_csv(out / "viability_group_summary.csv")
+    assert summary.loc[summary.group == "dense", "n"].max() == 2
+    contrasts = pd.read_csv(out / "contrasts.csv")
+    assert set(contrasts["n_b"]) == {2} and set(contrasts["n_a"]) == {3}
+    depth = pd.read_csv(out / "viability_depth_group.csv")
+    assert set(depth.loc[depth.group == "dense", "n_stacks"]) == {2}
+
+
+def test_every_stack_of_a_group_aux_leaves_the_group_out(tmp_path):
+    mp = _manifest(tmp_path)
+    man = json.loads(mp.read_text())
+    for st in man["groups"][1]["stacks"]:
+        st["role"] = "aux"
+    man["depth_profile"] = True
+    mp.write_text(json.dumps(man))
+    out = viability_batch.run(mp)
+    assert set(pd.read_csv(out / "viability_group_summary.csv")["group"]) == {"sparse"}
+    assert set(pd.read_csv(out / "viability_depth_group.csv")["group"]) == {"sparse"}
 
 
 @pytest.mark.parametrize(
@@ -321,7 +353,7 @@ def test_channels_resolved_from_names_and_recorded(tmp_path, monkeypatch):
     assert row["live_cov_frac"] == ref["live_cov_frac"]  # the same live signal measured
 
 
-def test_unnamed_channels_fall_back_to_0_1_with_a_warning(tmp_path):
+def test_unnamed_channels_fall_back_to_0_1_with_a_warning(tmp_path, capsys):
     import csv
 
     mp = _one_stack_manifest(tmp_path)
@@ -332,6 +364,17 @@ def test_unnamed_channels_fall_back_to_0_1_with_a_warning(tmp_path):
         out = viability_batch.run(mp)
     row = next(csv.DictReader(open(out / "viability_per_stack.csv")))
     assert (row["live_channel_name"], row["dead_channel_name"]) == ("Ch1", "Ch2")
+    # H2: never silent: the table, the log and the record each say so
+    assert row["channel_note"].startswith("no channel name shows a live or dead dye")
+    assert "=== Channels to check ===" in capsys.readouterr().out
+    flags = json.loads((out / "run_config.json").read_text())["channel_flags"]
+    assert flags == [{"group": "g", "stack": "s", "role": "primary", "note": row["channel_note"]}]
+
+
+def test_named_or_given_channels_raise_no_flag(tmp_path):
+    out = viability_batch.run(_one_stack_manifest(tmp_path))  # indices given
+    assert pd.read_csv(out / "viability_per_stack.csv")["channel_note"].isna().all()
+    assert "channel_flags" not in json.loads((out / "run_config.json").read_text())
 
 
 def test_manifest_rejects_duplicate_labels_and_unknown_fields(tmp_path):
