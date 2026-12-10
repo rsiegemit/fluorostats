@@ -210,6 +210,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
   if (open === "plan") return <PlanPanel ctx={ctx} />;
   // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
   const caption = captionLine(tests, groups, board.testedNames);
+  const plotted = groups.some((g) => g.points.length > 0);
   return (
     // with its samples shown it takes the whole row; the last panel takes what its row leaves, so no hole is beside it
     <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index, span)} aria-labelledby={headId}>
@@ -220,16 +221,19 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
       <p className={s.finding} title={longNames(groups)}>
         {findingSentence(metric, groups, tests)}
       </p>
-      {metric.circular ? (
+      {/* no sample has a value: the finding says so once, with no empty chart or caption repeating it */}
+      {!plotted ? null : metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       )}
       {/* the statistics on one line, as a results sheet lists them, whole on hover; why there are none, a sentence read whole */}
-      <p className={clsx(s.caption, !tested && s.whole)} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>
-        {caption}
-      </p>
+      {plotted && (
+        <p className={clsx(s.caption, !tested && s.whole)} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>
+          {caption}
+        </p>
+      )}
       {shownSamples}
     </section>
   );
