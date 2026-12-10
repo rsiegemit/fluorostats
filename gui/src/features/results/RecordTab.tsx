@@ -1,3 +1,4 @@
+import { dataNoteWarnings } from "@/lib/dataNotes";
 import { Fragment, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -46,6 +47,8 @@ export function RecordTab({ run }: { run: Run }) {
   const record = readRecord(config, catalog);
   const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run));
   const notes = job ? stackNotes(job) : [];
+  // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
+  const dataNotes = dataNoteWarnings(config);
   const { copy, copied, failed } = useCopy();
 
   const warning = (run as Run & { warning?: unknown }).warning;
@@ -72,6 +75,15 @@ export function RecordTab({ run }: { run: Run }) {
           {notes.map((n) => (
             <p key={n} className={s.note}>
               {n}
+            </p>
+          ))}
+        </section>
+      )}
+      {dataNotes.length > 0 && (
+        <section aria-label="Notes on the data">
+          {dataNotes.map((n) => (
+            <p key={n.summary} className={s.note}>
+              {`${n.summary}. ${n.detail}`}
             </p>
           ))}
         </section>

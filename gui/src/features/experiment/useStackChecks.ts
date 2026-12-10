@@ -3,6 +3,7 @@ import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { SettingValues } from "@/components";
 import { imagingNotes, unmeasurable } from "./imagingChecks";
+import { imagingAsks } from "./ImagingQuestions";
 import { useImaging, useStackReads } from "./thumbs";
 import { useFolderLeaveOut } from "./folderLeaveOut";
 import type { Draft } from "./model";
@@ -49,7 +50,9 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const notes = useMemo(() => imagingNotes(new Map([...imaging].filter(([p]) => !unfit.has(p)))), [imaging, unfit]);
   // stacks in the run twice (a linked folder, a copied file): Run asks before counting them again
   const duplicates = useDuplicates(stackPaths);
-  return { readable: reads.readable, unreadable, unfitPaths, notes, duplicates };
+  // time-lapses and files without a pixel size: Run asks what to measure, never assumes it
+  const asks = useMemo(() => imagingAsks(new Map([...imaging].filter(([p]) => !unfit.has(p)))), [imaging, unfit]);
+  return { readable: reads.readable, unreadable, unfitPaths, notes, duplicates, asks };
 }
 
 /**

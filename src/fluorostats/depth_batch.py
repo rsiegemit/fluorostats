@@ -102,9 +102,10 @@ from typing import Any
 import numpy as np
 from matplotlib.colors import is_color_like
 
-from . import depth, depth_blanks, depth_figures, parallel, stats, surface
-from .io import READ_ERRORS, load_volume
-from .manifest import check_depth, require_groups, resolve_paths, retention_depths
+from . import depth, depth_blanks, depth_figures, notes, parallel, stats, surface
+from .io import READ_ERRORS, frame_of, load_volume
+from .manifest import check_depth, note_repeated_samples, require_groups, resolve_paths
+from .manifest import retention_depths
 from . import pubfig, report
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
 from .depth_tables import (
@@ -168,6 +169,7 @@ def load_manifest(path: Path) -> dict:
     require_groups(m)
     m.setdefault("output_dir", "depth_output")
     m = resolve_paths(m, path)
+    note_repeated_samples(m)
     for k, v in DEFAULTS.items():
         m.setdefault(k, copy.deepcopy(v))
     _validate(m)
@@ -203,9 +205,26 @@ def _calibration(vol: np.ndarray, meta: dict, cfg: dict, name: str) -> tuple[flo
     return vz, meta.get("voxel_size_source", "")
 
 
+def _non_negative(vol: np.ndarray, name: str) -> np.ndarray:
+    """``vol`` with values below zero (signed data, e.g. already background-subtracted)
+    set to 0, said in the run's notes: a depth profile is an intensity, and a surface
+    below zero cannot be normalised to. Unsigned data are returned as they are."""
+    if vol.dtype.kind == "u" or not (vol < 0).any():
+        return vol
+    share = np.count_nonzero(vol < 0) / vol.size
+    notes.note(
+        f"{name}: {share:.1%} of the voxels are below zero (signed data); they were set to 0 "
+        "for the depth profile.",
+        "negative",
+    )
+    return np.clip(vol, 0, None)
+
+
 def _load_profile(path: Path, cfg: dict) -> tuple[depth.DepthProfile, float, str]:
     """Load a stack: raw depth profile, z-step (µm) and where the calibration came from."""
-    vol, meta = load_volume(path)
+    with notes.about(Path(path)):
+        vol, meta = load_volume(path)
+        vol = _non_negative(vol, Path(path).name)
     vz, source = _calibration(vol, meta, cfg, Path(path).name)
     prof = depth.intensity_depth_profile(vol, vz, channel=cfg["channel"], reducer=cfg["reducer"])
     return prof, vz, source
@@ -234,8 +253,9 @@ def _registered_profile(
 
 def analyse_stack(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> dict:
     """Load one stack and compute raw/subtracted/normalised profiles + AUC + penetration (λ) fit."""
-    vol, meta = load_volume(path)
-    return analyse_volume(vol, meta, blank, cfg, Path(path).name)
+    with notes.about(path):  # its notes on the data name the file (and its time point)
+        vol, meta = load_volume(path)
+        return analyse_volume(vol, meta, blank, cfg, Path(path).name)
 
 
 def _window_aucs(
@@ -269,7 +289,9 @@ def analyse_volume(
     vol: np.ndarray, meta: dict, blank: depth.DepthProfile | None, cfg: dict, name: str
 ) -> dict:
     """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
-    (``name`` labels errors and warnings); ``vol`` is not modified."""
+    (``name`` labels errors and warnings); ``vol`` is not modified (values below zero
+    are taken as 0, `_non_negative`)."""
+    vol = _non_negative(vol, name)
     vz, vz_source = _calibration(vol, meta, cfg, name)
     blank_yx = depth_blanks.blank_size(blank, vol)
     mode = cfg.get("surface", "first_slice")
@@ -471,7 +493,7 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
         grp, st, _ = jobs[i]
         report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
 
-    args = [(Path(st["path"]), blank, cfg) for _, st, blank in jobs]
+    args = [(frame_of(st["path"], st.get("time_point")), blank, cfg) for _, st, blank in jobs]
     results = parallel.map_stacks(analyse_or_failure, args, n_workers, announce)
     failed = [(grp, st, res) for (grp, st, _), res in zip(jobs, results) if "error" in res]
     if failed and len(failed) == len(jobs):

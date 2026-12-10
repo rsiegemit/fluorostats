@@ -132,10 +132,14 @@ const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seven
 /** A channel by its place when it has no name: "first channel" for index 0 (the files count from 0, people from 1). */
 export const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} channel` : `channel ${ch + 1}`);
 
-/** " (FITC)" by the channel's recorded name; " (first channel)" only when no name was recorded; "" when the channel is not recorded. */
+/** A recorded channel name that names no dye, only a number ("Ch1", "C2", "Channel 3", "ch01"): never written as a dye. */
+const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;
+const isPlaceholder = (name: string) => PLACEHOLDER.test(name.trim());
+
+/** " (FITC)" by the channel's recorded name; " (first channel)" when no name, or only a placeholder, was recorded; "" when the channel is not recorded. */
 function channelPhrase(ch: number | null, name: string | null | undefined): string {
   if (ch === null) return "";
-  return name ? ` (${name})` : ` (${channelOrdinal(ch)})`;
+  return name && !isPlaceholder(name) ? ` (${name})` : ` (${channelOrdinal(ch)})`;
 }
 
 /** The depth run's dye name for figures when the user gave one: the analysis's own default ("Signal") names nothing. */
@@ -271,8 +275,6 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
 };
 
 /** A channel as the interface names it: its recorded name, else its number counted from 1. */
-/** A recorded channel name that names no dye, only a number ("Ch1", "C2", "Channel 3", "ch01"): never written as a dye. */
-const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;
 const channelWord = (r: RecordView, i: number) => {
   const name = (r.channelNames[i] ?? "").trim();
   return name && !PLACEHOLDER.test(name) ? name : String(i + 1);

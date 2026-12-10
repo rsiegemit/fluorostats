@@ -156,7 +156,7 @@ describe("RunPanel: files that look like blanks", () => {
       expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("3 files look like blanks (Control 1.tif, Control 2.tif, …). Blanks or samples? Nothing is assumed from a name.");
 
     await userEvent.click(screen.getByRole("button", { name: "Keep them as samples" }));
-    expect(run).toHaveBeenCalledWith([], null);
+    expect(run).toHaveBeenCalledWith([], null, {});
     // answered: the next run asks nothing
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).toHaveBeenCalledTimes(2);
@@ -170,7 +170,7 @@ describe("RunPanel: files that look like blanks", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Use them as blanks (left out of the samples)" }));
-    expect(run).toHaveBeenCalledWith(["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/Treated/blank.tif"], null);
+    expect(run).toHaveBeenCalledWith(["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/Treated/blank.tif"], null, {});
   });
 
   it("suggests blanks for a file named just control beside other stacks, says why, and the menu's Run asks too", async () => {
@@ -209,7 +209,7 @@ describe("RunPanel: files that look like blanks", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run anyway" }));
     expect(run).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Keep it as a sample" }));
-    expect(run).toHaveBeenCalledWith([], null);
+    expect(run).toHaveBeenCalledWith([], null, {});
   });
 });
 
@@ -229,11 +229,11 @@ describe("RunPanel: files named like label images or masks", () => {
     expect(screen.getByText(/2 files look like label images or masks: ground truth to score a segmentation against, not samples. 1 of them is beside the image it labels./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Leave them out" })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Leave them out" }));
-    expect(run).toHaveBeenLastCalledWith([], "all");
+    expect(run).toHaveBeenLastCalledWith([], "all", {});
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole("button", { name: "Measure them as samples" }));
-    expect(run).toHaveBeenLastCalledWith([], "none");
+    expect(run).toHaveBeenLastCalledWith([], "none", {});
   });
 
   it("in an experiment, takes the marked stacks out of the run, or runs them as samples", async () => {
@@ -249,6 +249,6 @@ describe("RunPanel: files named like label images or masks", () => {
     expect(run).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await userEvent.click(screen.getByRole("button", { name: "Measure it as a sample" }));
-    expect(run).toHaveBeenCalledWith([], null);
+    expect(run).toHaveBeenCalledWith([], null, {});
   });
 });

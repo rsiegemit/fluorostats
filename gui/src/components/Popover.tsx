@@ -43,6 +43,8 @@ export function Popover({ anchor, onClose, label, role = "dialog", children, cla
 export interface MenuItem<T extends string> {
   value: T;
   label: string;
+  /** Shown but not choosable (its label says why). */
+  disabled?: boolean;
 }
 
 interface MenuProps<T extends string> {
@@ -79,6 +81,7 @@ export function Menu<T extends string>({ label, value, items, onChange, children
                 type="button"
                 role="menuitemradio"
                 aria-checked={i.value === value}
+                disabled={i.disabled}
                 className={s.item}
                 onClick={() => {
                   onChange(i.value);

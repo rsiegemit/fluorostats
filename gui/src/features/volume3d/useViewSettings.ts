@@ -29,6 +29,7 @@ export function useViewSettings(slices: number) {
     depth: [0, slices - 1],
     surface: "surface",
     surfaceOpacity: 0.9,
+    zStretch: 1,
   });
   const change = useCallback((patch: Partial<Settings>) => setSettings((cur) => ({ ...cur, ...patch })), []);
   const [panelOpen, setPanelOpenState] = useState(readPanelOpen);

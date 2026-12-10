@@ -4,6 +4,7 @@
 // tests come from the catalog (`GET /api/analyses`). This holds only how the
 // interface shows things; what it sends is built from the catalog (lib/settingsRequest).
 
+import { dataNoteSentences } from "./dataNotes";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber } from "./format";
 import { blankNamedSentence, depthSentences, domainsSentences, fallbackSentence, quantSentences, viabilitySentences, type SentenceFn, type Tested } from "./methods";
@@ -200,7 +201,7 @@ export function methodsParagraph(config: Record<string, unknown> | null | undefi
   if (!r || !isObj(measured)) return "";
   const m = isObj(measured.resolved) ? measured.resolved : measured;
   const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : [fallbackSentence(r)];
-  sentences.push(blankNamedSentence(r));
+  sentences.push(...dataNoteSentences(config), blankNamedSentence(r));
   if (r.commit) sentences.push(`Library source revision ${r.commit}.`);
   return sentences.filter(Boolean).join(" ");
 }

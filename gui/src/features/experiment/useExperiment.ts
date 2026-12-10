@@ -52,8 +52,9 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // a folder analysis on the experiment's conditions reads their stacks, not a folder by itself
   const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(windowed.condition_from ?? "parent"));
   // stacks the server cannot read or the analysis cannot measure (the sheet's or the folder's): never counted, the run waits until they are left out
-  const stackPaths = sheetKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : folderInputs.paths;
-  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates } = useStackChecks(stackPaths, windowed, analysis?.id, sheetKind ? draft : null);
+  // each file once: a time-lapse measured time point by time point is one file
+  const stackPaths = sheetKind ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : folderInputs.paths;
+  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates, asks: imagingAsks } = useStackChecks(stackPaths, windowed, analysis?.id, sheetKind ? draft : null);
   // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
   const { settings: fitted, notes: sized } = useFieldScale(windowed, draft, readable, kind === "domains", overrides, choice.params);
   // the first stack's channels, asked for once the server has read it: never of a file it cannot read
@@ -100,8 +101,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths, labelFiles: sheetKind ? [] : folderInputs.labelFiles,
-    analyses, fill, nesting, apply, meta, settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths, labelFiles: sheetKind ? [] : folderInputs.labelFiles, imagingAsks,
+    analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,

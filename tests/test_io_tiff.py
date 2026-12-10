@@ -7,6 +7,8 @@ import numpy as np
 import pytest
 import tifffile
 
+from fluorostats.notes import DataNote
+
 from fluorostats import io, io_tiff
 
 
@@ -137,6 +139,9 @@ def test_2d_ome_tiff_reads_calibration_and_channel_names(tmp_path):
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # fully calibrated in y/x: no warning
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         arr, meta = io.load_image(p)
     assert meta["voxel_size_um"] == (0.25, 0.25)
     assert meta["voxel_size_source"] == "y:file,x:file"
@@ -174,6 +179,9 @@ def test_imagej_inch_unit_is_converted(tmp_path):
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         _, meta = io.load_image(p)
     assert meta["voxel_size_um"] == pytest.approx((25400 / 72, 25400 / 72))
     assert meta["voxel_size_source"] == "y:file,x:file"
@@ -225,6 +233,9 @@ def test_imagej_negative_spacing_gives_its_magnitude(tmp_path):
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         _, meta = io.load_volume(p)
     assert meta["voxel_size_um"] == (2.0, 0.5, 0.5)
     assert meta["voxel_size_source"] == "z:file,y:file,x:file"

@@ -3,7 +3,7 @@ import { seriesVar } from "@/lib/color";
 import { basename } from "@/lib/format";
 import type { useFolderInputs } from "./FolderInput";
 import { isManifestKind, usesExtras } from "./manifest";
-import { type Counts, countDraft, type Draft, readiness } from "./model";
+import { count, type Counts, countDraft, type Draft, readiness } from "./model";
 import type { MappedProblem } from "./problems";
 import { unusable } from "./unreadable";
 import type { Validation } from "./useValidation";
@@ -72,7 +72,9 @@ function readinessOf({ analysis, sheetKind, blanksUsed, draft, validation, mappe
       // problems found before asking the server (files it cannot read, stacks without the channels asked for)
       blocked = mapped.every((p) => p.unreadable) ? unreadableSentence(mapped) : fixSentence(mapped.length);
   } else {
-    summary = folderInputs.pending ? "Counting stacks…" : `${plural(folderInputs.stacks, "stack")} in ${plural(folderInputs.conditions, "condition")}`;
+    // as the condition sheet says it ("4 stacks in two conditions"); 2D coverage reads pictures, not stacks
+    const unit = analysis?.id === "quant2d" ? "image" : "stack";
+    summary = folderInputs.pending ? "Counting stacks…" : `${plural(folderInputs.stacks, unit)} in ${count(folderInputs.conditions, "condition", undefined, true)}`;
     if (!effectiveInput) blocked = "Choose the folder to analyse.";
     // until the files are listed, what Run would ask about them (files named like blanks) is unknown
     else if (folderInputs.pending) blocked = "Counting stacks…";

@@ -242,7 +242,7 @@ def test_concurrent_requests_load_a_stack_once(env, monkeypatch):
 
     real, calls = stacks.load_stack, []
 
-    def slow(path):
+    def slow(path, time_points="first"):
         calls.append(path)
         time.sleep(0.3)
         if path.name == "garbage.tif":
