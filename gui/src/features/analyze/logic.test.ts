@@ -141,9 +141,16 @@ describe("blank choice", () => {
 
 describe("previewErrorText", () => {
   it("keeps the server's message and adds a fix", () => {
-    const e = previewErrorText(new ApiError(422, "blank b.tif: channel 2 is out of range"));
+    const e = previewErrorText(new ApiError(422, "blank b.tif: channel 2 is out of range"), [], ["/d/a.tif", "/d/b.tif"]);
     expect(e.message).toBe("Blank b.tif: channel 2 is out of range.");
     expect(e.fix).toMatch(/settings or the blank/);
+    // without a blank, the fix names only the settings
+    expect(previewErrorText(new ApiError(422, "threshold too high"), [], ["/d/a.tif", ""]).fix).toBe("Change the settings, then update the preview.");
+    // a message that starts with the file's name keeps it as it is spelt
+    expect(previewErrorText(new ApiError(422, "dextran 3.oib has 13 slices; 2D coverage measures 2D images"), [], ["/d/dextran 3.oib", ""])).toEqual({
+      message: "dextran 3.oib has 13 slices; 2D coverage measures 2D images.",
+      fix: "Choose 3D network and coverage for a z-stack, or open a single-slice image, such as a projection saved as a 2D file.",
+    });
     expect(previewErrorText(new ApiError(404, "gone")).fix).toMatch(/library/);
     expect(previewErrorText(new TypeError("Failed to fetch")).message).toMatch(/did not answer/);
   });

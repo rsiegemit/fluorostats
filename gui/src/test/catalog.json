@@ -227,6 +227,7 @@
   ],
   "group_fields": [
    "name",
+   "color",
    "control",
    "stacks"
   ],
@@ -335,7 +336,13 @@
    "measure_skeleton",
    "prune",
    "min_branch_length",
-   "downsample_xy"
+   "downsample_xy",
+   "count_objects",
+   "split_min_distance_um",
+   "exclude_border_objects",
+   "tile_grid",
+   "tile_reducer",
+   "densities"
   ],
   "params": [
    {

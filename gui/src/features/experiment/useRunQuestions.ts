@@ -13,9 +13,9 @@ export interface LabelFile {
   beside: boolean;
 }
 
-/** The files of the run named like label images or masks: an experiment's stacks so marked, or a folder run's files. */
+/** The files of the run named like label images or masks: the stacks so marked of an experiment (a manifest or a grouped folder run), or a folder run's files. */
 function labelFiles(ex: Experiment): LabelFile[] {
-  if (ex.manifestKind) return flatStacks(ex.draft).flatMap(({ stack }) => (stack.labels ? [{ path: stack.path, beside: false }] : []));
+  if (ex.sheetKind) return flatStacks(ex.draft).flatMap(({ stack }) => (stack.labels ? [{ path: stack.path, beside: false }] : []));
   return ex.labelFiles.map((e) => ({ path: e.path, beside: !!e.label_of }));
 }
 import { useFirstSliceAsk } from "./SurfaceQuestion";
@@ -48,11 +48,11 @@ function stackIdsAt(draft: Draft, paths: readonly string[]): string[] {
     run only. */
 function labelAnswerer(ex: Experiment, labels: readonly LabelFile[], answer: { current: LabelImages | null }, next: (from: Step) => void, close: () => void) {
   return (out: boolean) => {
-    if (ex.manifestKind && out) {
+    if (ex.sheetKind && out) {
       ex.dispatch({ type: "removeStacks", stackIds: stackIdsAt(ex.draft, labels.map((l) => l.path)) });
       return close();
     }
-    answer.current = ex.manifestKind ? null : out ? "all" : "none";
+    answer.current = ex.sheetKind ? null : out ? "all" : "none";
     return next("labels");
   };
 }
@@ -105,6 +105,7 @@ export function useRunQuestions(ex: Experiment) {
   const answerBlanks = (choice: BlankAnswer) => {
     if (!blanks) return;
     setAnswer({ key: blanks.key, choice });
+    // a folder analysis (on a folder, or on the experiment's conditions) leaves them out as blanks (`--leave-out`) and runs
     if (!ex.manifestKind) return go(choice);
     if (choice === "samples") return next("blanks");
     // an experiment's stacks become their condition's blanks, or leave the run when the analysis takes none; Run then runs what is left

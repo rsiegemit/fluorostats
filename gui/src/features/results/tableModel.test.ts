@@ -35,7 +35,9 @@ describe("formatCell", () => {
   });
 
   it("keeps integers whole and small values readable", () => {
-    expect(formatCell(1234, n!)).toBe("1,234");
+    // grouped from 10,000 up, as every other number
+    expect(formatCell(1234, n!)).toBe("1234");
+    expect(formatCell(12345, n!)).toBe("12,345");
     expect(formatCell(0.0306, frac!)).toBe("0.0306");
     expect(formatCell(0.0000669, frac!)).toBe("6.69×10⁻⁵");
   });

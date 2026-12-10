@@ -69,6 +69,9 @@ export const isLabelName = (path: string) => LABEL_NAME.test(fileStem(basename(p
 /** Stacks open in the viewer; everything else does something else. */
 export const isStack = (e: Entry) => e.kind === "volume" || e.kind === "image";
 
+/** The one rule every count and stack list follows: a stack or image, never a preview snapshot beside a raw stack nor a label image or mask (as the analyses read a folder, `cli_paths.find_samples`). Such a file still opens. */
+export const countsAsStack = (e: Entry) => isStack(e) && !e.derived && !e.labels;
+
 export interface Crumb {
   name: string;
   path: string;
