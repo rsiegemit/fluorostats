@@ -178,7 +178,8 @@ const METRICS: Record<string, MetricInfo> = {
   mean_domain: { label: "Inside structures", format: "number", help: "Mean blank-subtracted intensity inside structures at this depth." },
   mean_matrix: { label: "Surrounding gel", format: "number", help: "Mean blank-subtracted intensity of the gel outside structures at this depth." },
   mean_depleted: { label: "Darker than around it", format: "number", help: "Mean blank-subtracted intensity of gel darker than its surroundings at this depth." },
-  density_per_mm3: { label: "Structures per mm³", format: "number", help: "Structures counted per cubic millimetre of usable gel." },
+  // the domains analysis's own word: another table's density_per_mm3 is not of structures
+  "domains:density_per_mm3": { label: "Structures per mm³", format: "number", help: "Structures counted per cubic millimetre of usable gel." },
   "domains:volume_fraction": { label: "Share of gel volume", format: "percent", help: "Volume inside structures, as a share of the analysed gel volume." },
   median_eq_diameter_um: {
     label: "Typical diameter",
@@ -356,15 +357,45 @@ const METRICS: Record<string, MetricInfo> = {
   replicate: record("Replicate", "The file's number within its condition."),
 };
 
-/** "mean_cluster_area_px" → "Mean cluster area (px)": the words of a column the dictionary does not know. */
+/** Units a column name ends a word with, as written. */
+const UNITS: Record<string, string> = { um: "µm", um2: "µm²", um3: "µm³", mm2: "mm²", mm3: "mm³", px: "px", pct: "%" };
+/** Words a column name abbreviates or should not lower-case: dyes, acronyms, short forms. */
+const WORDS: Record<string, string> = {
+  nn: "NN",
+  gfp: "GFP",
+  rfp: "RFP",
+  yfp: "YFP",
+  cfp: "CFP",
+  dapi: "DAPI",
+  fitc: "FITC",
+  pi: "PI",
+  dna: "DNA",
+  cv: "CV",
+  auc: "AUC",
+  mip: "MIP",
+  roi: "ROI",
+  id: "ID",
+  "2d": "2D",
+  "3d": "3D",
+  dist: "distance",
+  vol: "volume",
+};
+
+/**
+ * The words of a column the dictionary does not know: "mean_cluster_area_px" → "Mean cluster
+ * area (px)", "nucleus_vol_um3_median" → "Nucleus volume median (µm³)", "nn_dist" → "NN
+ * distance", "density_per_mm3" → "Density per mm³" (a unit after "per" stays in place).
+ */
 export function humanise(key: string): string {
-  const units: Record<string, string> = { um: "µm", um2: "µm²", um3: "µm³", mm3: "mm³", px: "px", pct: "%" };
-  const parts = key.split("_");
-  const last = parts[parts.length - 1] ?? "";
-  const unit = units[last];
-  const words = (unit ? parts.slice(0, -1) : parts).join(" ");
+  const parts = key.split("_").filter(Boolean);
+  const at = parts.findIndex((w, i) => UNITS[w.toLowerCase()] !== undefined && parts[i - 1]?.toLowerCase() !== "per");
+  const unit = at < 0 ? undefined : UNITS[parts[at]!.toLowerCase()];
+  const words = parts
+    .filter((_, i) => i !== at)
+    .map((w) => WORDS[w.toLowerCase()] ?? UNITS[w.toLowerCase()] ?? w)
+    .join(" ");
   const text = words.charAt(0).toUpperCase() + words.slice(1);
-  return unit ? `${text} (${unit})` : text;
+  return unit ? (text ? `${text} (${unit})` : unit) : text;
 }
 
 /** The per-window metric a column such as "auc_absolute_0_100um" belongs to, if any. */

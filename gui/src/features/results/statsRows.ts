@@ -2,7 +2,7 @@
 // pair, Stouffer's pooled Z, Scheirer-Ray-Hare H per source, bootstrap intervals and
 // the samples a power plan needs. Every value is the table's own.
 
-import type { Scalar, Table } from "@/api/types";
+import type { AnalysisId, Scalar, Table } from "@/api/types";
 import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
@@ -93,13 +93,13 @@ const SOURCE_WORDS = (source: string) => (source.includes(":") ? `${source.split
  * stouffer.csv (Z per measure and pair) or scheirer_ray_hare.csv (H per measure and
  * source) as rows: a diamond where q < 0.05, an open dot otherwise, p and q in words.
  */
-export function statisticRows(t: Table, kind: "stouffer" | "srh"): DotRow[] {
+export function statisticRows(t: Table, kind: "stouffer" | "srh", tool: AnalysisId | null = null): DotRow[] {
   return t.rows.map((r, i) => {
     const q = at(t, r, "q");
     const sub = kind === "srh" ? SOURCE_WORDS(str(t, r, "source")) : `${str(t, r, "group_a")} vs ${str(t, r, "group_b")}`;
     return {
       key: `${str(t, r, "metric")}-${i}`,
-      label: metricInfo(str(t, r, "metric")).label,
+      label: metricInfo(str(t, r, "metric"), tool).label,
       sub,
       value: at(t, r, kind === "srh" ? "H" : "z"),
       mark: significant(q) ? "filled" : "hollow",
@@ -114,13 +114,13 @@ const level = (t: Table) => {
 };
 
 /** bootstrap_fold_change.csv: median(B) ÷ median(A) per measure and pair, with its bootstrap interval. */
-export function foldRows(t: Table): DotRow[] {
+export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
   const ci = level(t);
   return t.rows.map((r, i) => {
     const [lo, hi] = [at(t, r, "ci_low"), at(t, r, "ci_high")];
     return {
       key: `${str(t, r, "metric")}-${i}`,
-      label: metricInfo(str(t, r, "metric")).label,
+      label: metricInfo(str(t, r, "metric"), tool).label,
       sub: `${str(t, r, "group_b")} ÷ ${str(t, r, "group_a")}`,
       value: at(t, r, "fold_change_median"),
       low: lo,
@@ -219,12 +219,12 @@ export function welchForests(effects: readonly WelchEffect[]): { metric: string;
 }
 
 /** The Welch tests answered first: each clear difference of the means (q < 0.05) with its interval, else that none is. */
-export function welchVerdict(effects: readonly WelchEffect[]): string {
+export function welchVerdict(effects: readonly WelchEffect[], tool: AnalysisId | null = null): string {
   const ran = effects.filter((e) => e.q !== null).sort((x, y) => x.q! - y.q!);
   if (ran.length === 0) return "No pair could be tested.";
   const clear = ran.filter((e) => significant(e.q));
   const words = (e: WelchEffect) => {
-    const info = metricInfo(e.metric);
+    const info = metricInfo(e.metric, tool);
     // a share's difference in percentage points
     const percent = info.format === "percent";
     return `${info.label}: means differ by ${welchText(e, percent ? "percentage points" : (info.unit ?? ""), percent ? 100 : 1)}`;

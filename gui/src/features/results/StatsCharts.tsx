@@ -1,4 +1,4 @@
-import type { Table } from "@/api/types";
+import type { AnalysisId, Table } from "@/api/types";
 import { metricInfo, labelWithUnit } from "@/lib/metrics";
 import { ChartFrame, type ChartData } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
@@ -41,8 +41,8 @@ const STATISTIC = {
 } as const;
 
 /** stouffer.csv or scheirer_ray_hare.csv: the test statistic per row, significance (q < 0.05) as a diamond. */
-export function StatisticChart({ table, kind }: { table: Table; kind: "stouffer" | "srh" }) {
-  const rows = statisticRows(table, kind);
+export function StatisticChart({ table, kind, tool = null }: { table: Table; kind: "stouffer" | "srh"; tool?: AnalysisId | null }) {
+  const rows = statisticRows(table, kind, tool);
   const w = STATISTIC[kind];
   return (
     <>
@@ -55,8 +55,8 @@ export function StatisticChart({ table, kind }: { table: Table; kind: "stouffer"
 }
 
 /** bootstrap_fold_change.csv: each fold change of the medians with its bootstrap interval, the line at 1× meaning no change. */
-export function FoldChart({ table }: { table: Table }) {
-  const rows = foldRows(table);
+export function FoldChart({ table, tool = null }: { table: Table; tool?: AnalysisId | null }) {
+  const rows = foldRows(table, tool);
   const title = "Fold change of the medians";
   return (
     <>
@@ -79,11 +79,11 @@ export function FoldChart({ table }: { table: Table }) {
 }
 
 /** bootstrap_mean.csv: per measure, each group's mean with its bootstrap interval. */
-export function MeanForests({ table }: { table: Table }) {
+export function MeanForests({ table, tool = null }: { table: Table; tool?: AnalysisId | null }) {
   return (
     <>
       {meanForests(table).map(({ metric, rows }) => {
-        const info = metricInfo(metric);
+        const info = metricInfo(metric, tool);
         const title = `${info.label}: group means`;
         return (
           <ChartFrame key={metric} title={title} help="Each group's mean; the line through it is its bootstrap interval." data={tableData({ ...table, rows: table.rows.filter((r) => r[table.columns.indexOf("metric")] === metric) })}>
@@ -116,13 +116,13 @@ export function NeededChart({ rows: needed, target }: { rows: SamplesNeeded[]; t
 }
 
 /** welch.csv: per measure, each pair's difference of the means (treated − control) with its 95% interval, t and df; Cliff's δ is the rank tests'. */
-export function WelchChart({ table, order, control }: { table: Table; order: readonly string[]; control: string | null }) {
+export function WelchChart({ table, order, control, tool }: { table: Table; order: readonly string[]; control: string | null; tool: AnalysisId | null }) {
   const effects = welchEffects(table, order, control);
   return (
     <>
-      <p className={st.verdict}>{welchVerdict(effects)}</p>
+      <p className={st.verdict}>{welchVerdict(effects, tool)}</p>
       {welchForests(effects).map(({ metric, rows }) => {
-        const info = metricInfo(metric);
+        const info = metricInfo(metric, tool);
         const title = `${info.label}: difference of the means`;
         return (
           <ChartFrame

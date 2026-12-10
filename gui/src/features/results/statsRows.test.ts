@@ -43,7 +43,7 @@ describe("effect-size rows", () => {
     const rows = effectRows(parseContrasts(contrasts), []);
     expect(rows.map((r) => [r.label, r.value, r.mark])).toEqual([
       ["Volume fraction", -1, "filled"],
-      ["Structures per mm³", 0.25, "hollow"],
+      ["Density per mm³", 0.25, "hollow"], // no analysis: not the domains word
       ["Structures found", null, "hollow"],
     ]);
     expect(rows[0]!.note).toBe("Treated tends higher (large), q = 0.04");
