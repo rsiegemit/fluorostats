@@ -15,11 +15,8 @@ import { useChannelCheck } from "./useChannelCheck";
 import { useMemoryNote } from "./useMemoryNote";
 import { blankQuestion, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
-import { thumbChannel, useImaging, useStackReads } from "./thumbs";
-import { imagingNotes, unmeasurable } from "./imagingChecks";
-import { useDuplicates } from "./Duplicates";
+import { useLeaveOutFiles, useStackChecks } from "./useStackChecks";
 import { folderUnreadableProblems, onlyRead, readableDraft, unreadableProblems } from "./unreadable";
-import { useFolderLeaveOut } from "./folderLeaveOut";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
@@ -39,17 +36,9 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
 
   const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
-  // stacks the server cannot read, known from their thumbnails: never counted, and the run waits until they are left out
-  // (a folder analysis's too: its files are each asked for, as the condition sheet's stacks are)
+  // stacks the server cannot read or the analysis cannot measure (a sheet's or a folder's): never counted, the run waits until they are left out
   const stackPaths = manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : folderInputs.paths;
-  const reads = useStackReads(stackPaths, thumbChannel(settings));
-  const { readable } = reads;
-  // and those read that the analysis cannot measure (a 2D image for an analysis of depth, an all-zero stack): the same way out
-  const imaging = useImaging(stackPaths);
-  const unfit = useMemo(() => unmeasurable(imaging, analysis?.id), [imaging, analysis?.id]);
-  const unreadable = useMemo(() => (unfit.size ? new Map([...reads.unreadable, ...unfit]) : reads.unreadable), [reads.unreadable, unfit]);
-  const unfitPaths = useMemo(() => new Set(unfit.keys()), [unfit]);
-  const leaveOutOfFolder = useFolderLeaveOut((st) => st.leaveOut);
+  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates } = useStackChecks(stackPaths, settings, analysis?.id);
   // the channels the settings list: the first stack's, of the experiment or of the folder a folder analysis reads,
   // asked for once the server has read it for its thumbnail, so never of a file it cannot read
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
@@ -68,19 +57,13 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     [manifestKind, check.mapped, draft, unreadable, unfitPaths, liveDead.problems],
   );
   const out = useLeaveOut(draft, setup.dispatch);
-  /** Leave files that cannot be read out of the run: the sheet's stacks by id, a folder analysis's files by path (each with an Undo). */
-  const leaveOutUnreadable = (ids: string[]) => (manifestKind ? out.leaveOut(ids) : effectiveInput && leaveOutOfFolder(effectiveInput, ids));
-  // stacks in the experiment twice (a linked folder, a copied file): Run asks before counting them again
-  const duplicates = useDuplicates(stackPaths);
-  const leaveOutPaths = (paths: string[]) =>
-    leaveOutUnreadable(manifestKind ? draft.conditions.flatMap((c) => c.stacks.filter((st) => paths.includes(st.path)).map((st) => st.id)) : paths);
+  const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(manifestKind ? draft : null, out.leaveOut, effectiveInput);
 
   const plan = describeRun({
     analysis, manifestKind, blanksUsed, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, folderInputs, effectiveInput,
     settingProblems: [...settingProblems(choice.params, settings), ...(liveDead.setting ? [liveDead.setting] : [])],
     firstPlanes: firstMeta?.data?.shape[1] ?? null,
   });
-  const channels = meta.data?.channels ?? [];
   // each stack's metadata is asked for once the server has read it for its thumbnail: never one it cannot read
   const { notes: stackNotes, odd: oddChannels } = useChannelCheck(
     onlyRead(draft, readable),
@@ -88,15 +71,13 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     blanksUsed,
     Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel),
   );
-  // stacks imaged at other pixel sizes or with other channels than the rest, said before the run (never of one left out as unfit)
-  const measured = useMemo(() => new Map([...imaging].filter(([p]) => !unfit.has(p))), [imaging, unfit]);
-  const channelNotes = useMemo(() => [...stackNotes, ...imagingNotes(measured)], [stackNotes, measured]);
+  const channelNotes = useMemo(() => [...stackNotes, ...imagingSaid], [stackNotes, imagingSaid]); // and other pixel sizes or channels
   // a stack too large for this computer at these settings: Run says so, and how to fit it
   const memoryNote = useMemoryNote(analysis, meta.data?.path ?? null, settings);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
   const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
   const submit = useSubmitRun({
-    kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels,
+    kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels: meta.data?.channels ?? [],
     conditions: folderInputs.names, leftOut: manifestKind ? [] : folderInputs.leftOut,
   });
 
