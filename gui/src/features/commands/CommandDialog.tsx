@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, setti
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { defaultOutput, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName } from "./commandModel";
+import { defaultOutput, emptyGroups, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
@@ -56,9 +56,16 @@ export function CommandDialog(props: CommandDialogProps) {
 /** A form's values: they start at the catalog's defaults, and an order follows the groups of the group column chosen. */
 function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, given?: SettingValues, control: string | null = null) {
   const columns = table?.columns ?? [];
-  const groupsOf = (v: SettingValues) => (table ? tableContext(table, groupColumnOf(cmd, v, columns)).groups : []);
+  // the groups the filters leave with a value: a group with none (no accepted fit) is never in the order
+  const groupsOf = (v: SettingValues) => {
+    if (!table) return [];
+    const group = groupColumnOf(cmd, v, columns);
+    const empty = emptyGroups(table, { ...v, group });
+    return tableContext(table, group).groups.filter((g) => !empty.includes(g));
+  };
   // the control first in a trend; extra fields and rejected values left out of the tests, as the run's own tests do
-  const starts = { ...orderStart(cmd, groupsOf(given ?? {}), control), ...(table ? rowFilterStart(cmd, table, given) : {}) };
+  const filters = table ? rowFilterStart(cmd, table, given) : {};
+  const starts = { ...orderStart(cmd, groupsOf({ ...given, ...filters }), control), ...filters };
   const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>
@@ -99,7 +106,12 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
   const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
   const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette };
-  const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values)];
+  // groups the filters leave with no value are dropped from what is sent, and the dialog says so
+  const empty = table && (cmd.id === "stats" || cmd.id === "power") ? emptyGroups(table, { ...values, group: groupColumnOf(cmd, values, columns) }) : [];
+  const sent = withoutGroups(values, empty);
+  const left = typeof sent.order === "string" ? sent.order.split(",").filter((g) => g.trim()).length : (context.table?.groups.length ?? 0) - empty.length;
+  const leftOut = emptyGroupsNote(empty, values, left);
+  const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values), ...(leftOut.problem ? [leftOut.problem] : [])];
   const chooseVariant = (id: string) => {
     setVariantId(id);
     reset(cmd.variants.find((v) => v.id === id) ?? null);
@@ -108,10 +120,10 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const run = () =>
     void submit({
       kind: cmd.id,
-      label: jobLabel(cmd, input, variant, valuesToSend(params, values), columnLabels),
+      label: jobLabel(cmd, input, variant, valuesToSend(params, sent), columnLabels),
       input_file: input,
       variant: variantId,
-      params: valuesToSend(params, values),
+      params: valuesToSend(params, sent),
       output_dir: output.trim() || null,
     });
   const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} />;
@@ -124,6 +136,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
           <FileSetting key={p.name} param={p} value={values[p.name]} onChange={(v) => change(p.name, v)} start={dirname(input)} />
         ))}
       {leavesExtraOut(values) && <p className={s.note}>Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.</p>}
+      {leftOut.note && <p className={s.note}>{leftOut.note}</p>}
       {rejectedOut(values).map((line) => (
         <p key={line} className={s.note}>
           {line}

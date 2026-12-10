@@ -61,7 +61,7 @@ interface ActionsProps {
   samples: boolean;
   onTool: (t: PanelTool) => void;
   onFigure: () => void;
-  /** Set up a trend across the conditions; absent with fewer than three. */
+  /** Set up a trend across the conditions; absent with fewer than three that have a value. */
   onTrend?: () => void;
   /** Set up the agreement of this measure with another; absent when the run has no other. */
   onAgree?: () => void;
@@ -115,7 +115,7 @@ export interface PanelContext {
 /** A panel's place on the board as the CSS its grid orders by (Board.module.css, .panel and .expansion). */
 const atStyle = (index: number) => ({ "--at": index }) as CSSProperties;
 
-/** The fewest conditions a trend needs (a trend of two is their comparison). */
+/** The fewest conditions with a value a trend needs (a trend of two is their comparison). */
 const TREND_MIN = 3;
 
 /** A trend of one measure across the conditions: Compare groups with its trend test, set up on this run's per-sample table. */
@@ -157,7 +157,7 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
         samples={samples}
         onTool={setTool}
         onFigure={() => board.setFigure(metric.column)}
-        onTrend={groups.length >= TREND_MIN ? () => board.setTrend(metric.column) : undefined}
+        onTrend={groups.filter((g) => g.n > 0).length >= TREND_MIN ? () => board.setTrend(metric.column) : undefined}
         onAgree={board.all.length >= 2 ? () => setAgreeing(true) : undefined}
         onSamples={() => setSamples(!samples)}
       />
