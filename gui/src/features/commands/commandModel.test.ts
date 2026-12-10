@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { defaultOutput, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { defaultOutput, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -176,5 +176,44 @@ describe("join columns", () => {
     expect(joinKeys(["group", "sample"])).toEqual(["sample"]);
     expect(joinKeys(["day", "file"])).toEqual(["file"]);
     expect(joinKeys(["day"])).toEqual([]);
+  });
+});
+
+describe("groups a side run's filters leave empty", () => {
+  // a saturated time course: 24 h and 72 h have no accepted λ fit, 4 h one rejected fit
+  const lambda: Table = {
+    columns: ["condition", "role", "lambda_um", "lambda_fit_ok"],
+    rows: [
+      ["4 h", "primary", 90, 1],
+      ["4 h", "primary", 138, 0],
+      ["12 h", "primary", 200, 1],
+      ["24 h", "primary", 900, 0],
+      ["24 h", "primary", null, 0],
+      ["72 h", "primary", null, 0],
+      ["72 h", "aux", 300, 1],
+      ["Lab Gel", "primary", 50, 1],
+    ],
+    truncated: false,
+  };
+  const values = { group: "condition", metrics: ["lambda_um"], where: ["role=primary", "lambda_fit_ok=1"], analyses: ["trend"], order: "4 h, 12 h, 24 h, 72 h" };
+
+  it("are the groups with no value left after the filters, never averaged from rejected rows", () => {
+    expect(emptyGroups(lambda, values)).toEqual(["24 h", "72 h"]);
+    expect(emptyGroups(lambda, { ...values, where: ["role!=aux"] })).toEqual(["72 h"]);
+    expect(emptyGroups(lambda, { ...values, group: "missing" })).toEqual([]);
+  });
+
+  it("are dropped from the order sent", () => {
+    expect(withoutGroups(values, ["24 h", "72 h"])).toEqual({ ...values, order: "4 h, 12 h" });
+    expect(withoutGroups({ metrics: ["x"] }, ["24 h"])).toEqual({ metrics: ["x"] });
+  });
+
+  it("are said plainly, with the measure's reason, and a trend of fewer than three is not offered", () => {
+    expect(emptyGroupsNote(["24 h", "72 h"], values, 2)).toEqual({
+      note: "24 h and 72 h have no accepted fit of penetration constant λ and are left out of the trend.",
+      problem: "A trend needs three or more groups with values; only 2 are left. Compare them on the board instead.",
+    });
+    expect(emptyGroupsNote(["72 h"], { ...values, analyses: ["kruskal"] }, 4)).toEqual({ note: "72 h has no accepted fit of penetration constant λ and is left out of the tests.", problem: null });
+    expect(emptyGroupsNote([], values, 4)).toEqual({ note: null, problem: null });
   });
 });
