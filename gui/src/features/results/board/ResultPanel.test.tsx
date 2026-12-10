@@ -7,6 +7,8 @@ import type { Board } from "./useBoard";
 
 // The dots need a laid-out width (jsdom has none): stand in for them.
 vi.mock("./JournalDots", () => ({ JournalDots: () => <svg role="img" aria-label="Dots per condition" /> }));
+// Open in Explore reads the catalog for the run's settings: none is served here.
+vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useAnalyses: () => ({ data: undefined }) }));
 
 const group = (name: string, series: number, values: number[]): StripGroup =>
   ({ name, series, n: values.length, points: values.map((value, i) => ({ label: `${name}${i}`, value, aux: false })), missing: 0 }) as unknown as StripGroup;

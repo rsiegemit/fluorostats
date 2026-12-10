@@ -31,7 +31,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const names = groups.map((g) => g.name);
   const [pair, setPair] = useState<Pair | null>(() => defaultPair(tests, names, board.control));
   const { copy, label } = useCopy();
-  const onOpen = useOpenInExplore();
+  const onOpen = useOpenInExplore(board);
   const a = groups.find((g) => g.name === pair?.a);
   const b = groups.find((g) => g.name === pair?.b);
   const t = pair ? runTest(tests, pair.a, pair.b) : null;
