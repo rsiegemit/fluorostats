@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -230,6 +230,13 @@ describe("an ordered series of conditions", () => {
     expect(orderedSeries(["Control", "Treated", "Other"], "Control")).toBeNull(); // no numbers
     expect(orderedSeries(["A 1", "B 1", "C 2"], null)).toBeNull(); // two share a number
     expect(orderedSeries(["Gel", "Base", "x 3"], null)).toBeNull(); // only one numbered
+  });
+
+  it("orders a folder series by the number that varies, past the numbers every name shares", () => {
+    expect(orderedSeries(["Run024_c50", "Run024", "Run024_c75", "Run024_c25"], null)).toEqual(["Run024", "Run024_c25", "Run024_c50", "Run024_c75"]);
+    expect(orderedSeries(["set c50", "set c00", "set c25", "set c75"], null)).toEqual(["set c00", "set c25", "set c50", "set c75"]);
+    expect(seriesNumbers(["Day 1", "Day 12", "Day 2"])).toEqual([1, 12, 2]);
+    expect(seriesNumbers(["A 7", "B 7"])).toEqual([7, 7]); // no number differs: the first
   });
 });
 

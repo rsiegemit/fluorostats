@@ -263,10 +263,33 @@ DEPTH_FIELDS = (
     "auc_windows_um",
     "output_dir",
     "groups",
+    "sweep",
 )
 SURFACE_MODES = ("first_slice", "detect")
 DEPTH_GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
 _DEPTH_STACK_FIELDS = ("label", "path", "role")
+
+
+# A run repeated at another value of one setting records it (`sweep_problems`).
+SWEEP_FIELDS = ("setting", "value", "parent")
+
+
+def sweep_problems(m: dict) -> list[str]:
+    """Problems with a manifest's optional ``sweep`` record: a run repeated at another
+    value of one setting says which setting, the value, and the run it repeats (its
+    output folder), ``{"setting": "enrich", "value": 1.3, "parent": "/runs/a"}``. It
+    changes nothing the run computes; `report.write_run_config` records it."""
+    if "sweep" not in m:
+        return []
+    sw = m["sweep"]
+    if not isinstance(sw, dict):
+        return [f"sweep must be an object with {', '.join(SWEEP_FIELDS)}, got {sw!r}"]
+    problems = unknown_keys("sweep", sw, SWEEP_FIELDS)
+    problems += [f"sweep.{k} is missing" for k in SWEEP_FIELDS if k not in sw]
+    problems += not_strings(sw, ("setting", "parent"))
+    if "value" in sw and not is_number(sw["value"]):
+        problems.append(f"sweep.value must be a number, got {sw['value']!r}")
+    return problems
 
 
 def channel_problems(channel) -> list[str]:
@@ -299,7 +322,7 @@ def check_depth(m: dict) -> list[str]:
     problems = unknown_keys("manifest", known, DEPTH_FIELDS)
     if "auc_window_um" in m:
         problems.append("'auc_window_um' was removed; use 'auc_windows_um': [[z0, z1]]")
-    problems += channel_problems(m["channel"])
+    problems += channel_problems(m["channel"]) + sweep_problems(m)
     reducers = tuple(REDUCERS)
     if m["reducer"] not in reducers:
         problems.append(f"reducer must be one of {reducers}, got {m['reducer']!r}")
