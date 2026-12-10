@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download, TriangleAlert } from "lucide-react";
 import { ICON_SM } from "@/components/icon";
@@ -115,8 +115,9 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
 }
 
 /** The one export menu: the run's main tables and record to download, and its folder's path to copy. */
-export function ExportMenu({ run, path }: { run: Run | null; path: string }) {
-  const [open, setOpen] = useState(false);
+export function ExportMenu({ run, path, state }: { run: Run | null; path: string; state: [boolean, Dispatch<SetStateAction<boolean>>] }) {
+  // held by the run's view, so a board that arrives while the menu is open does not shut it
+  const [open, setOpen] = state;
   const anchor = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const { copy, copied } = useCopy();
