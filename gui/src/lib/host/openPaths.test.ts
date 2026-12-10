@@ -83,8 +83,11 @@ describe("chooseTarget", () => {
 
 describe("refusal", () => {
   it("says why a path cannot be opened, in the app's words", () => {
-    expect(refusal({ kind: "outside", path: "/Volumes/usb/saved" }, ["/Users/me"])).toBe("‘saved’ is outside me; FluoroStats can open files and folders only inside it.");
-    expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/Users/me", "/data"])).toBe("‘a.oib’ is outside me, data; FluoroStats can open files and folders only inside those.");
+    expect(refusal({ kind: "outside", path: "/Volumes/usb/saved" }, ["/Users/me"])).toBe("‘saved’ is outside your home folder; FluoroStats can open files and folders only inside it.");
+    expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/Users/me", "/data"])).toBe("‘a.oib’ is outside your home folder and ‘data’; FluoroStats can open files and folders only inside those.");
+    expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/home/me/"])).toContain("outside your home folder;");
+    expect(refusal({ kind: "outside", path: "D:\\a.oib" }, ["C:\\Users\\me"])).toContain("outside your home folder;");
+    expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/srv/lab", "/data", "/scratch"])).toContain("outside ‘lab’, ‘data’ and ‘scratch’;");
     expect(refusal({ kind: "unsupported", path: "/Users/me/n.pdf" }, ["/Users/me"])).toBe("n.pdf is not a stack or a folder FluoroStats can open.");
     expect(refusal({ kind: "unreadable", path: "/Users/me/gone" }, ["/Users/me"])).toBe("‘gone’ could not be read. Check that it is still there, then open it again.");
     expect(refusal({ kind: "denied", path: "/Users/me/Downloads/Gels" }, ["/Users/me"])).toContain("Gels");

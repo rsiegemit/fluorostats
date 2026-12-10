@@ -235,6 +235,12 @@ To leave files out, such as blanks (no-dye controls) beside the samples, name ea
 `--leave-out FILE` (repeatable); they are named on the console and recorded under
 `blanks_left_out` in `run_config.json`. The interface asks before a run whose files look
 like blanks, and passes the answer this way.
+To name the conditions yourself, for example in a flat folder, give `--conditions FILE`,
+a JSON file with a manifest's `groups` (each a `name`, its `stacks` as `[{"path": ...}]`,
+and optionally `control` and `color`) in place of `--condition-from`: only the files it
+names are measured, the plots follow its order and colours, and the groups are recorded
+under `resolved.groups` in `run_config.json`. The interface writes this file when a
+folder analysis runs on an experiment's conditions.
 
 Watch the console too: fluorostats warns, rather than guessing silently, when a
 file lacks calibration, when the channel is chosen by position because no name

@@ -120,7 +120,8 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
         {threshold !== null && (
           <g>
             <line className={x.threshold} x1={xs(threshold)} x2={xs(threshold)} y1={M.top - GRID} y2={h - M.bottom} />
-            <text className={s.axisLabel} x={xs(threshold) + GRID} y={M.top - AXIS.titleInset}>
+            {/* past the middle the label reads leftward from the line, so it never runs off the chart's edge */}
+            <text className={s.axisLabel} x={xs(threshold) + (xs(threshold) > (M.left + w - M.right) / 2 ? -GRID : GRID)} y={M.top - AXIS.titleInset} textAnchor={xs(threshold) > (M.left + w - M.right) / 2 ? "end" : "start"}>
               Large: ≥ {fmtNumber(threshold)} {unit}
             </text>
           </g>

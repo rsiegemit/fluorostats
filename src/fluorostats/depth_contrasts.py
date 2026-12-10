@@ -50,11 +50,15 @@ def _n_partial(rows, w, groups: tuple[str, str]) -> int:
 
 
 def _lambda_by_group(rows) -> dict[str, list[float]]:
-    """Accepted (``fit_ok``) λ of primary stacks, by group (in manifest order)."""
+    """Accepted (``fit_ok``) λ of primary stacks, by group (in manifest order); a group
+    with primary stacks but no accepted fit is there, empty, so its pairs are listed as
+    not tested rather than left out."""
     by_group: dict[str, list[float]] = {}
     for r in rows:
-        if r["role"] == ROLE_PRIMARY and r["result"]["fit"].fit_ok:
-            by_group.setdefault(r["group"], []).append(r["result"]["fit"].lambda_um)
+        if r["role"] == ROLE_PRIMARY:
+            values = by_group.setdefault(r["group"], [])
+            if r["result"]["fit"].fit_ok:
+                values.append(r["result"]["fit"].lambda_um)
     return by_group
 
 

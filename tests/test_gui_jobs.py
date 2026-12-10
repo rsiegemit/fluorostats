@@ -162,6 +162,15 @@ def test_option_args_maps_gui_switches_to_cli_flags():
     assert count_stacks("stats", {"input": "t.csv"}) is None
 
 
+def test_scoring_a_folder_counts_its_label_images(tmp_path):
+    # a long scoring run shows its progress: each image is a line as it is scored
+    for name in ("a.tif", "b.png", "notes.txt"):
+        (tmp_path / name).write_bytes(b"")
+    spec = {"input": str(tmp_path), "params": {"batch": True}}
+    assert count_stacks("validate", spec) == 2
+    assert count_stacks("validate", {"input": str(tmp_path / "a.tif"), "params": {}}) is None
+
+
 def test_a_folder_run_counts_the_files_its_command_reads(tmp_path):
     # Regression (M3): folder runs showed "0 of 0 stacks" for the whole run.
     (tmp_path / "A").mkdir()
@@ -296,6 +305,34 @@ def test_manifest_validate_save_load(env):
     )  # resolved beside the manifest
     (root / "bad.json").write_text("{")
     assert c.get("/api/manifests/load", params={"path": str(root / "bad.json")}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("files", "tool"),
+    [
+        ({"per_file.csv": "file,condition,volume_fraction\n"}, "quant3d"),
+        ({"per_file.csv": "file,condition,area_fraction\n"}, "quant2d"),
+        ({"auc_per_stack.csv": "stack\n"}, "depth"),
+        ({"per_file.csv": "file,condition\n"}, None),
+        ({}, None),
+    ],
+)
+def test_an_older_record_without_its_analysis_is_read_from_its_tables(env, files, tool):
+    """A v0.9.1 run_config.json names no tool: the analysis is read from the tables in
+    its folder, and said to be inferred; the record on disk is untouched."""
+    c, root = env["client"], env["root"]
+    run = root / "older"
+    run.mkdir()
+    (run / "run_config.json").write_text(json.dumps({"input_dir": "/d", "no_skeleton": True}))
+    for name, text in files.items():
+        (run / name).write_text(text)
+    info = c.get("/api/run", params={"path": str(run)}).json()
+    assert info["tool"] == tool and info["tool_inferred"] is (tool is not None)
+    assert info["config"].get("tool") == tool and info["config"]["no_skeleton"] is True
+    assert "tool" not in json.loads((run / "run_config.json").read_text())
+    (run / "per_file.csv").write_bytes(b"\xff\xfe")  # unreadable as text: nothing inferred
+    if "per_file.csv" in files:
+        assert c.get("/api/run", params={"path": str(run)}).json()["tool"] is None
 
 
 def test_results_tables_and_raw_files(env):

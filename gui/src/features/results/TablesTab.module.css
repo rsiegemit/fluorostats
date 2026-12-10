@@ -1,46 +1,35 @@
-.layout {
-  display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
-  height: 100%;
-  min-height: 0;
-}
-.files {
-  display: grid;
-  align-content: start;
-  gap: 1px;
-  padding: var(--space-3) var(--space-2);
-  overflow-y: auto;
-  border-right: 1px solid var(--line-soft);
-}
-.file {
-  display: grid;
-  gap: 1px;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ink-2);
-  text-align: left;
-}
-.file:hover {
-  background: var(--raise);
-  color: var(--ink);
-}
-.fileOn,
-.fileOn:hover {
-  background: var(--accent-subtle);
-  color: var(--ink);
-}
-.fileName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* One table at a time, chosen in the toolbar (as Numbers chooses a sheet): no column of table names
+   beside the run index, so the table keeps the width */
 .main {
   display: flex;
   flex-direction: column;
+  height: 100%;
   min-width: 0;
   min-height: 0;
+  background: var(--bg);
+}
+.tableSelect {
+  max-width: 100%;
+}
+/* The parameters every row shares, said once (as Prism heads a results sheet), and the table's shape */
+.caption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-shrink: 0;
+  height: var(--row-dense);
+  margin: 0;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.method {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .toolbar {
   display: flex;
@@ -65,8 +54,7 @@
   white-space: nowrap;
 }
 .dims {
-  color: var(--ink-2);
-  font-size: var(--text-sm);
+  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -97,6 +85,12 @@
 .notice {
   padding: var(--space-3) var(--space-4) 0;
 }
+.orientNote {
+  margin: 0;
+  padding: var(--space-2) var(--space-4) 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
 .chart {
   flex-shrink: 0;
   max-height: 62%;
@@ -122,28 +116,51 @@
   border-spacing: 0;
   font-size: var(--text-sm);
 }
+/* Every row one line at the dense height (Prism and Numbers run 20–24 px): long text is cut at a
+   readable measure with its whole text on hover, never wrapped into a taller row (the table scrolls sideways) */
 .table th,
 .table td {
+  max-width: 48ch;
   padding: 0 var(--space-3);
-  height: var(--control);
+  height: var(--row-dense);
+  overflow: hidden;
   border-bottom: 1px solid var(--line-soft);
   text-align: left;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Long text (a test's full name) wraps in a readable measure rather than running off the edge. */
-.table td.text {
-  min-width: 16ch;
-  max-width: 48ch;
-  padding-block: var(--space-1);
-  white-space: normal;
+.table td {
+  background: var(--bg);
 }
 .table thead th {
   position: sticky;
   top: 0;
-  z-index: var(--z-raised);
+  z-index: calc(var(--z-raised) + 1); /* over the frozen first column's cells */
   padding: 0;
   background: var(--paper);
   box-shadow: inset 0 -1px 0 var(--line);
+}
+/* The first column (the measure, the stack) stays in view while the table scrolls sideways,
+   edged by a hairline as a frozen column in Numbers */
+.table th:first-child,
+.table td:first-child {
+  position: sticky;
+  left: 0;
+  box-shadow: inset -1px 0 0 var(--line-soft);
+}
+.table td:first-child {
+  z-index: var(--z-raised);
+}
+/* the first column's text starts on the toolbar's and the caption's edge */
+.table td:first-child,
+.table th:first-child .sortButton {
+  padding-left: var(--space-4);
+}
+.table thead th:first-child {
+  z-index: calc(var(--z-raised) + 2); /* the corner, over both */
+  box-shadow:
+    inset 0 -1px 0 var(--line),
+    inset -1px 0 0 var(--line-soft);
 }
 .table tbody tr:hover td {
   background: var(--raise);
@@ -161,13 +178,20 @@
   justify-content: inherit;
   gap: var(--space-1);
   width: 100%;
-  height: var(--control-lg);
+  max-width: 100%;
+  height: var(--control);
   padding: 0 var(--space-3);
   border: 0;
   background: transparent;
   color: var(--ink-2);
   font-weight: var(--weight-medium);
   white-space: nowrap;
+}
+/* A heading longer than its column is cut with an ellipsis (its file name on hover), never clipped mid-letter */
+.headText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .num .sortButton {
   justify-content: flex-end;

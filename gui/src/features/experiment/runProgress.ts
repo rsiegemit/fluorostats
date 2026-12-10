@@ -5,6 +5,7 @@
 import { type Job, ROLE } from "@/api/types";
 import { isIncomplete, PARTIAL_ERROR, progress } from "@/features/jobs/jobModel";
 import type { PlannedStack } from "./runPlan";
+import { plainWarning } from "@/features/analyze/labels";
 
 export type StackState = "measured" | "measuring" | "waiting" | "failed" | "notMeasured";
 
@@ -22,24 +23,41 @@ export function announced(log: string): { tag: string; label: string }[] {
 /** A warning Python's multiprocessing writes as its worker processes are torn down (a stopped run's leaked semaphores, say). */
 const TEARDOWN_WARNING = /[\\/]multiprocessing[\\/][\w.]+\.py:\d+: \w*Warning: /;
 
-/** A filter dropping each teardown warning and the source line Python prints under it. */
-function notTeardown(): (line: string) => boolean {
+/** A Python warning as the interpreter prints it: "/…/cli_methods.py:211: RuntimeWarning: <message>". */
+const PY_WARNING = /^\S*\.py:\d+: \w*Warning: (.*)$/;
+
+/**
+ * The lines written for people: a teardown warning dropped, every other Python warning as its
+ * message alone in the app's words (`plainWarning`), without the code location and the source
+ * line printed under it, and a message said once however often it repeats. The raw log keeps all.
+ */
+function forPeople(lines: readonly string[]): string[] {
+  const out: string[] = [];
+  const said = new Set<string>();
   let after = false;
-  return (line) => {
-    const drop = TEARDOWN_WARNING.test(line) || (after && /^\s+\S/.test(line));
-    after = TEARDOWN_WARNING.test(line);
-    return !drop;
-  };
+  for (const line of lines) {
+    const warning = PY_WARNING.exec(line.replace(/\r$/, ""));
+    const source = after && /^\s+\S/.test(line);
+    after = !!warning;
+    if (source || TEARDOWN_WARNING.test(line)) continue;
+    if (!warning) {
+      out.push(line);
+      continue;
+    }
+    const text = `Warning: ${plainWarning(warning[1]!)}`;
+    if (!said.has(text)) out.push(text);
+    said.add(text);
+  }
+  return out;
 }
 
 /**
  * The log for reading: each stack line ("  [Gel B/primary] Gel B d1") as "Measured Gel B d1
- * (Gel B)", an extra field said so; every other line as written. The raw log is copied whole.
+ * (Gel B)", an extra field said so; a Python warning as its message (`forPeople`); every other
+ * line as written. The raw log is copied whole.
  */
 export function readableLog(log: string): string {
-  return log
-    .split("\n")
-    .filter(notTeardown())
+  return forPeople(log.split("\n"))
     .map((line) => {
       const m = STACK_LINE.exec(line.replace(/\r$/, ""));
       if (!m) return line;

@@ -62,6 +62,7 @@ Manifest schema (all fields except groups/stacks optional)::
       "output_dir": "viability_out",
       "groups": [
         {"name": "Day 1", "control": true,  # optional; the reference condition (recorded only)
+         "color": "#5E5A54",               # optional; its box plots' colour, else the theme's
          "stacks": [{"label": "Day1 #1", "path": "/abs/f.oib"}, ...]},
         {"name": "Day 5", "color": "#E25C5C",  # optional; its colour in the box plots
          "stacks": [...]}
@@ -185,8 +186,6 @@ SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
 # The measures `figures` draws a box plot of, by condition.
 FIGURE_METRICS = (*("live_cov_frac", "live_density_permm2", "viability_area"), "live_frac_3d")
 FIGURES_DIR = "figures"
-# ``color`` (optional): the condition's colour in the box plots (`figures`); left out,
-# the theme's colours in turn.
 GROUP_FIELDS = ("name", "color", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
@@ -424,7 +423,7 @@ def _box_figures(
     out: Path, rows: list[dict], groups: list[str], palette: dict[str, str] | None = None
 ) -> list[Path]:
     """A box plot of each `FIGURE_METRICS` measure by condition (`plots.boxplot_by_condition`),
-    each condition in its ``palette`` colour when the manifest gives one."""
+    each condition in its ``palette`` colour (the groups' ``color``), else the theme's."""
     import matplotlib.pyplot as plt
 
     from . import plots, pubfig
@@ -434,10 +433,11 @@ def _box_figures(
     paths = []
     for metric in FIGURE_METRICS:
         path = out / FIGURES_DIR / f"{metric}_box.png"
-        box = plots.boxplot_by_condition(
-            df, metric, path, group_col="group", order=groups, palette=palette
+        plt.close(
+            plots.boxplot_by_condition(
+                df, metric, path, group_col="group", order=groups, palette=palette
+            )
         )
-        plt.close(box)
         paths.append(path)
     return paths
 

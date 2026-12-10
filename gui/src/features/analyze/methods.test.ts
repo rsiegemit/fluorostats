@@ -57,7 +57,8 @@ describe("the Analyze panel's methods", () => {
     const out = { r2_threshold: 0.8, windows: [{ label: "0_100um", title: "0–100 µm" }, { label: "full", title: "full depth" }], profile: {} } as unknown as DepthOut;
     const after = methods(a, values, { ...ctx, blank: null, result: { kind: "depth", out } });
     expect(after).toContain("integrated over 0–100 µm and full depth");
-    expect(after).toContain("fits with R² below 0.8 were not accepted");
+    expect(after).toContain("fits with R² below 0.8 were rejected");
+    expect(after).toContain("was treated as right-censored (λ beyond the depths sampled, not missing)");
   });
 
   it("describes quant3d steps in the form's words, the skeleton only when measured", () => {
@@ -89,13 +90,21 @@ describe("the Analyze panel's methods", () => {
     expect(text).not.toMatch(/reference slice|every z slice/);
   });
 
-  it("states viability's attenuation correction and per-depth measurement when they are on", () => {
+  it("states viability's attenuation correction when it is on, and never a per-depth measurement the preview does not make", () => {
     const params = [
       param({ name: "depth_profile", kind: "boolean", default: false }),
       param({ name: "attenuation_correction", kind: "choice", default: "off", choice_labels: { off: "Off", first: "To the first slice" } }),
     ];
     const text = methods(analysis("viability", params), { depth_profile: true, attenuation_correction: "first" });
     expect(text).toContain("matched a reference slice (to the first slice), to correct for signal lost with depth.");
-    expect(text).toContain("also measured in every z slice of the thresholded stack");
+    // the per-slice profile is the run's alone (the preview does not take depth_profile)
+    expect(text).not.toContain("also measured in every z slice");
+  });
+
+  it("describes only what a quant3d preview ran: a run-only measure is left out, a counted object kept", () => {
+    const a = analysis("quant3d", [param({ name: "count_objects", kind: "boolean", default: false }), param({ name: "texture", kind: "boolean", default: false })], "folder");
+    const text = methods(a, { count_objects: true, texture: true });
+    expect(text).toMatch(/object/i);
+    expect(text).not.toMatch(/texture/i);
   });
 });

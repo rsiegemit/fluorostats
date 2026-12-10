@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingSentence, gist, longNames, runCaveat, shortName } from "./findings";
+import { captionLine, findingSentence, gist, longNames, runCaveat, runCaveatParts, shortName } from "./findings";
 import { findingPair } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
@@ -44,19 +44,29 @@ const overlap = group("ALMA 1%", 1, [20, 200, 380]);
 const CLAIM = /significan|differs|is higher than|clear difference|difference is clear|clearly/i;
 // The house style: short sentences, numbers in parentheses, no semicolons.
 const STYLE = /;/;
+// A caption as read: the Unicode isolates that keep a right-to-left name in place are invisible.
+const plain = (s: string) => s.replace(/[\u2068\u2069]/g, "");
 
 describe("finding sentences", () => {
-  it("says a clear result plainly, with the means in parentheses and q", () => {
+  it("says a clear result plainly, with the means in parentheses; its q is the caption's, said once", () => {
     const s = findingSentence(metric, [gel, high], [test("ALMA 1.5%", "GelMA", 0.012, 1)]);
-    expect(s).toBe("Higher mean in ALMA 1.5% (309) than in GelMA (18.0). Every ALMA 1.5% sample is above every GelMA sample, a clear difference (q = 0.012).");
+    expect(s).toBe("Higher mean in ALMA 1.5% (309) than in GelMA (18.0). Every ALMA 1.5% sample is above every GelMA sample, a clear difference.");
     const mixed = findingSentence(metric, [gel, low, overlap], [test("ALMA 1%", "GelMA", 0.03, 0.6)]);
-    expect(mixed).toBe("Highest in ALMA 1% (200), lowest in GelMA (18.0). The difference is clear (q = 0.03).");
+    expect(mixed).toBe("Highest in ALMA 1% (200), lowest in GelMA (18.0). The difference is clear.");
+    expect(plain(captionLine([test("ALMA 1.5%", "GelMA", 0.012, 1)], [gel, high]))).toContain("q 0.012");
   });
 
   it("writes a bracketed name's value after a colon, never two pairs of brackets", () => {
     // Regression (L4): "Highest in immuno 14D (100%) (33.0 %)"
     const bracketed = group("immuno 14D (100%)", 1, [300, 310, 320]);
     expect(findingSentence(metric, [gel, low, bracketed], [])).toMatch(/^Highest in immuno 14D \(100%\): 310, lowest in GelMA \(18\.0\)\./);
+  });
+
+  it("sets a right-to-left name apart, so its value in brackets stays after it", () => {
+    // Regression (OOD naming/multilingual): "Highest in (9042) مجموعة المعالجة" — the bracket ran into the Arabic name
+    const arabic = group("مجموعة المعالجة", 1, [9000, 9084]);
+    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9042) than in GelMA (18.0).");
+    expect(findingSentence(metric, [gel, low], [])).not.toMatch(/[⁨⁩]/); // a left-to-right name is left as it is
   });
 
   it("never claims a difference when q is not below 0.05, and says the difference isn't clear", () => {
@@ -99,12 +109,14 @@ describe("finding sentences", () => {
     expect(findingSentence(metric, [gel, withLowExtra], [test("ALMA 1.5%", "GelMA", 0.01, 1)])).toMatch(/Every ALMA 1.5% sample is above/);
   });
 
-  it("captions the strongest test as the run wrote it, the higher condition in words, and gives a gist for the list", () => {
+  it("captions the strongest test as the run wrote it, on one results-sheet line, and gives a gist for the list", () => {
     const tests = [test("GelMA", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1%", 0.45, -0.4)];
-    expect(captionLine(tests)).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094.");
-    expect(captionLine([test("A", "B", 0.5, 0)])).toBe("Cliff's δ of A against B 0.00 (no tendency), q = 0.5.");
+    expect(plain(captionLine(tests))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · q 0.094");
+    expect(plain(captionLine([test("A", "B", 0.5, 0)]))).toBe("A vs B · δ 0.00 · q 0.5");
+    // a right-to-left name is set apart, so "vs" and the numbers keep their places beside it
+    expect(captionLine([test("ג׳ל א", "B", 0.5, 0)])).toBe("\u2068ג׳ל א\u2069 vs B · δ 0.00 · q 0.5");
     expect(captionLine([], [gel, high])).toBe(""); // the results list already says "Not tested"
-    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: too few samples in GelMA.");
+    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: GelMA has one sample, and a test needs at least two in each condition.");
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
     // a very long name is shortened in its middle in the sentences (the panel's tooltip has it whole), so it never runs on for lines
     const long = "A very long condition name that keeps going well past any reasonable chart label width – 10 % GelMA, 37 °C, day 14";
@@ -112,7 +124,7 @@ describe("finding sentences", () => {
     expect(shown).toBe("A very long condition name…37 °C, day 14");
     expect(shortName("GelMA")).toBe("GelMA");
     const caption = captionLine([test(long, "GelMA", 0.01, 1)]);
-    expect(caption).toBe(`Cliff's δ of ${shown} against GelMA +1.00 (${shown} higher), q = 0.01.`);
+    expect(plain(caption)).toBe(`${shown} vs GelMA · δ +1.00 · q 0.01`);
     expect(longNames([group(long, 0, [1]), gel])).toBe(long);
     expect(longNames([gel])).toBeUndefined();
     // samples there, but none with a value (a fit that failed on each): said as it is
@@ -131,13 +143,13 @@ describe("finding sentences", () => {
   it("captions the pair the finding names, highest against lowest, even when another pair ties on q", () => {
     // the sentence says "Highest in ALMA 1.5%, lowest in GelMA": the caption is that pair, its δ as the run's tables give it
     const ties = [test("ALMA 0.5%", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1.5%", 0.094, -1)];
-    expect(captionLine(ties, [gel, low, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094; ALMA 1.5% averages 17.2× GelMA.");
+    expect(plain(captionLine(ties, [gel, low, high]))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · q 0.094 · means ×17.2");
     // with the run's U, and no fold change across a sign
     const withU = [{ ...test("GelMA", "ALMA 1.5%", 0.0012, -1), u: 0 }];
-    expect(captionLine(withU, [gel, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), U = 0, q = 0.0012; ALMA 1.5% averages 17.2× GelMA.");
-    expect(captionLine(withU, [{ ...gel, mean: -1 }, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), U = 0, q = 0.0012.");
+    expect(plain(captionLine(withU, [gel, high]))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · U 0 · q 0.0012 · means ×17.2");
+    expect(plain(captionLine(withU, [{ ...gel, mean: -1 }, high]))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · U 0 · q 0.0012");
     // the finding's pair was not tested: the strongest pair, named as such
-    expect(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high])).toBe("Strongest pair: Cliff's δ of ALMA 0.5% against ALMA 1.5% −0.50 (ALMA 1.5% higher), q = 0.2.");
+    expect(plain(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high]))).toBe("Strongest pair: ALMA 0.5% vs ALMA 1.5% · δ −0.50 · q 0.2");
   });
 
   it("says why a measure has no test: it is not one of the main measures the run compares", () => {
@@ -156,6 +168,9 @@ describe("the run's caveat", () => {
     expect(runCaveat([t(6, 6, 0.3)])).toBe("No difference in this run is clear (every q ≥ 0.05).");
     expect(runCaveat([])).toBeNull();
     expect(runCaveat([test("A", "B", null, null)])).toBeNull();
+    // the board says the headline and gives the reason on request
+    expect(runCaveatParts([t(3, 5, 0.094)])).toEqual({ head: "No difference in this run is clear (every q ≥ 0.05).", why: "The tests compare 3–5 samples per condition, so none can reach p below 0.036 before correction." });
+    expect(runCaveatParts([t(6, 6, 0.3)])).toEqual({ head: "No difference in this run is clear (every q ≥ 0.05).", why: "" });
   });
 });
 
@@ -196,7 +211,7 @@ describe("Compare conditions", () => {
     ]);
     // the same pair chosen the other way round: the same test with the same δ, as the tables and the δ chart give it
     expect(compareFacts(metric, high, gel, tests, { n: 18, ofRun: true })[1]).toEqual(facts[1]);
-    expect(captionLine(tests.slice(0, 1))).toBe("Cliff's δ of ALMA 1.5% against GelMA +1.00 (ALMA 1.5% higher), q = 0.094.");
+    expect(plain(captionLine(tests.slice(0, 1)))).toBe("ALMA 1.5% vs GelMA · δ +1.00 · q 0.094");
     expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[1]!.label).toBe("Cliff's δ of ALMA 1% against GelMA: no clear tendency");
     expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[2]!.label).toBe("p = 0.6 from a single test");
   });
@@ -283,6 +298,9 @@ describe("conditions with no value", () => {
     const text = findingSentence(lambda, [group("4 h", 0, [90, 95, 100]), group("12 h", 1, [200, 210, 220]), flat("24 h"), flat("72 h")], []);
     expect(text).toContain("24 h and 72 h have no accepted fit, so they are left out.");
     expect(text).not.toMatch(/;/);
+    const density: MetricSpec = { column: "density_per_mm3", label: "Domains per mm³", format: "number", unit: "/mm³", help: "" };
+    const empty = { ...group("All zero", 2, []), nPrimary: 2, noVolume: 2 };
+    expect(findingSentence(density, [group("Normal", 0, [10, 12]), group("More", 1, [20, 22]), empty], [])).toContain("All zero has no usable volume, so it is left out.");
   });
 });
 
@@ -303,7 +321,36 @@ describe("a right-censored measure (λ longer than the stack)", () => {
     expect(gist(groups, [test("Cond 1", "Cond 5", 0.01, -1)])).toBe("Beyond the depths sampled in Cond 5 and Cond 7");
   });
 
+  it("with one condition measured and the other beyond the stack, says the other's bound and points to the AUC", () => {
+    const cmcma: StripGroup = { ...group("GelMA-CMCMA", 1, []), nPrimary: 2, missing: 2, censoredAbove: 2, censorBound: 475 };
+    const s = findingSentence(lambda, [group("GelMA", 0, [80, 82, 84]), cmcma], []);
+    expect(s).toMatch(/^Mean 82\.0\sµm in GelMA, from 3 samples\. GelMA-CMCMA has no measured value to compare it with\. The value lies beyond the depths sampled in 2 of 2 GelMA-CMCMA samples \(> 475\sµm\)/);
+    expect(s).toContain("Compare the AUC");
+    expect(s).not.toContain("Nothing to compare it with");
+  });
+
   it("says so even when no condition has a measured value", () => {
     expect(findingSentence(lambda, [c7], [])).toContain("No sample has a value for this measure. The value lies beyond the depths sampled in 3 of 3 Cond 7 samples");
+  });
+});
+
+describe("conditions named by a number", () => {
+  const one = group("1", 6, [10, 18, 26]);
+  const two = group("2", 2, [250, 309, 368]);
+
+  it("are said as conditions, in every generated sentence, never as bare numbers", () => {
+    expect(verdict(metric, one, two, [test("2", "1", 0.01, 1)])).toBe("Every condition 2 sample is above every condition 1 sample.");
+    expect(verdict(metric, one, two, [test("2", "1", 0.3, 1)])).toBe("Every condition 2 sample is above every condition 1 sample, but with 3 samples each the difference isn't clear.");
+    expect(verdict(metric, one, two, [])).toBe("Condition 2 has the higher mean (309 against 18.0). Not tested.");
+    expect(gist([one, two], [test("2", "1", 0.01, 1)])).toBe("Highest in condition 2");
+    expect(findingSentence(metric, [one, two], [test("2", "1", 0.01, 1)])).toContain("Higher mean in condition 2 (309) than in condition 1 (18.0)");
+  });
+
+  it("keep a name with letters as written, in any script, and read digits of any script as a number", () => {
+    expect(verdict(metric, gel, overlap, [test("ALMA 1%", "GelMA", 0.01, 0.6)])).toBe("ALMA 1% is higher than GelMA (200 against 18.0).");
+    const ja = group("対照", 6, [10, 18, 26]);
+    const ar = group("٢", 2, [250, 309, 368]);
+    expect(verdict(metric, ja, ar, [test("٢", "対照", 0.01, 1)])).toBe("Every condition ٢ sample is above every 対照 sample.");
+    expect(verdict(metric, ja, group("ｄ", 2, [250, 309, 368]), [])).toMatch(/^ｄ has the higher mean/);
   });
 });

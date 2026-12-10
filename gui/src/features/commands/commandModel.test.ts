@@ -51,11 +51,21 @@ describe("command forms", () => {
     expect(initialValues(figure, box, table.columns)).toEqual({ group: "group", metric: [], style: "house" });
     expect(initialValues(figure, figure.variants[1]!, ["metric", "x"], { style: "compact" })).toEqual({ rows: "metric", style: "compact" });
     expect(firstPresent([undefined, 3, "x"], ["x"])).toBe("x");
+    // a table that spells its condition column another way still has its groups found, as the table spells it
+    expect(firstPresent(["condition", "group"], ["Stack", "Condition", "Area"])).toBe("Condition");
+    expect(firstPresent(["condition", "group"], ["condition", "Group"])).toBe("condition"); // an exact match first
+    expect(firstPresent(["condition"], ["Stack"])).toBeNull();
   });
 
   it("offers a table's columns, numeric columns and groups", () => {
     expect(tableContext(table, "group")).toMatchObject({ columns: table.columns, numeric: ["area", "count"], groups: ["B", "A"] });
     expect(tableContext(table, null).groups).toEqual([]);
+    // a column empty in every row (a note no stack needed, a counting method not used) is never offered as a measure
+    const notes = { ...table, columns: [...table.columns, "channel_note"], rows: table.rows.map((r) => [...r, null]) };
+    expect(tableContext(notes, "group").numeric).toEqual(["area", "count"]);
+    // a measure the dictionary knows stays offered even with no value (it says why it has none)
+    const lam = { ...table, columns: [...table.columns, "lambda_um"], rows: table.rows.map((r) => [...r, null]) };
+    expect(tableContext(lam, "group").numeric).toEqual(["area", "count", "lambda_um"]);
     // row filters keep text columns only (area and count are numbers; a true/false column would be left out too)
     expect(tableContext(table, "group").values).toEqual({ group: ["B", "A"], file: ["b1", "a1", "b2"], flag: ["yes", "no"] });
     expect(tableContext({ ...table, rows: [[...table.rows[0]!.slice(0, 4), "true"]] }, null).values).not.toHaveProperty("flag");
@@ -161,7 +171,7 @@ describe("command forms", () => {
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, commaEnds, labels)).toBe("Trend: Structures per mm³ across Gel, 10 % w／v → Gel, 20 %");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv", null, { analyses: ["pairs"], metrics: ["density_per_mm3"] }, labels)).toBe("Compare groups: Structures per mm³");
     const stats = { id: "stats" as const, title: "Compare groups", summary: "Tests between groups." };
-    expect(commandHeading(stats, { analyses: ["trend"] }).title).toBe("Trend across conditions");
+    expect(commandHeading(stats, { analyses: ["trend"] }).title).toBe("Test a trend");
     expect(commandHeading(stats, { analyses: ["pairs", "trend"] })).toEqual({ title: "Compare groups", summary: "Tests between groups." });
     const every = { analyses: ["trend"], metrics: ["density_per_mm3", "a", "b", "c"], order: "4 h, 12 h, 24 h, 72 h" };
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/auc_per_stack.csv", null, every, labels)).toBe("Trend: 4 measures across 4 h → 72 h");

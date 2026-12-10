@@ -132,7 +132,7 @@ export function menuShortcuts(mac: boolean): MenuShortcut[] {
   const listed = (title: string, entries: readonly (MenuEntry | { label: string; accelerator?: string })[]) =>
     entries.flatMap((e) => (e === "separator" || !e.accelerator ? [] : [{ label: `${title} › ${e.label}`, keys: e.accelerator.split(/\+(?=.)/).map((k) => (k === "CmdOrCtrl" ? "mod" : k)) }]));
   return [
-    ...(mac ? listed("FluoroStats", menu.app) : []),
+    ...(mac ? listed(APP_NAME, menu.app) : []),
     ...listed("File", [...menu.file, ...(mac ? [CLOSE_WINDOW] : menu.app)]),
     ...listed("View", [...menu.view, ...ZOOM_KEYS]),
     ...listed("Help", menu.help),

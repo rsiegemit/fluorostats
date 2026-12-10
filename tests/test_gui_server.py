@@ -151,6 +151,27 @@ def test_confine_refuses_paths_outside_roots(env, tmp_path):
     assert env["client"].get("/api/files", params={"path": str(tmp_path)}).status_code == 403
 
 
+def test_files_flags_label_images_and_the_image_each_labels(env):
+    import numpy as np
+    import tifffile
+
+    c, root = env["client"], env["root"]
+    folder = root / "masks"
+    folder.mkdir()
+    mask = np.zeros((4, 32, 32), np.uint8)
+    mask[:, 4:20, 4:20] = 255
+    tifffile.imwrite(folder / "X 1 mask.tif", mask)  # beside the image it labels
+    tifffile.imwrite(folder / "X 1.tif", np.full((4, 32, 32), 9, np.uint16))
+    tifffile.imwrite(folder / "X 2 mask.tif", mask)  # alone: a sample unless the run says
+    listing = c.get("/api/files", params={"path": str(folder)}).json()
+    by = {e["name"]: (e["labels"], e["label_of"]) for e in listing["entries"]}
+    assert by == {
+        "X 1 mask.tif": (True, str(folder / "X 1.tif")),
+        "X 1.tif": (False, None),
+        "X 2 mask.tif": (True, None),
+    }
+
+
 def test_files_lists_and_classifies(env, monkeypatch):
     c, root = env["client"], env["root"]
     (root / ".hidden").write_text("x")
@@ -356,6 +377,7 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert by_id["viability"].manifest_fields == list(viability_batch.FIELDS)
     assert {"auc_windows_um", "reducer"} <= set(by_id["depth"].manifest_fields)
     assert by_id["quant3d"].manifest_fields == []
+    # a viability group takes a colour for its box plots, never a blank
     assert by_id["viability"].group_fields == ["name", "color", "control", "stacks"]
     assert "background" in by_id["depth"].group_fields and "color" in by_id["domains"].group_fields
     assert "area_fraction" in by_id["quant2d"].tested_metrics

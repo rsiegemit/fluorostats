@@ -2,8 +2,10 @@
 // real size, so the PNG scale that reaches EXPORT_DPI follows from it.
 
 import { figureHexOf, figureSeriesHex } from "@/lib/color";
+import type { Variant } from "@/api/types";
 import { joinItems, listItem } from "@/lib/listItems";
-import { crowded } from "./labelLayout";
+import { axisTitle } from "@/lib/metrics";
+import { crowded, MOST_COLUMNS } from "./labelLayout";
 import { columnBand, journalSides } from "./dotScales";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
@@ -28,17 +30,26 @@ export interface FigureOptions {
   values: boolean;
   counts: boolean;
   pair: Pair | null;
-  format: "png" | "svg";
+  /** Gridlines behind the data: off by default, as journals print. */
+  grid: boolean;
+  format: "png" | "svg" | "pdf";
 }
+
+/** Whether the figure command can draw a kind from a table of `columns`, its group and measure given: every
+    column the kind reads by default is there (a per-sample table has no effect sizes for a forest plot). */
+export const kindApplies = (variant: Pick<Variant, "required" | "defaults">, columns: readonly string[], given: readonly string[]) =>
+  (variant.required ?? []).every((name) => given.includes(name) || (typeof variant.defaults[name] === "string" && columns.includes(variant.defaults[name] as string)));
 
 /** The width a figure of `n` conditions starts at: one column holds five, 1.5 columns eight, more take two. */
 export const startWidth = (n: number): FigureOptions["width"] => (n <= HOLDS.one ? "one" : n <= HOLDS.wide ? "wide" : "two");
 
 /**
  * A wider figure to suggest when the names of `groups` would be angled or cut at this
- * size (`labelLayout`), with its label; null when they fit, or at the widest already.
+ * size (`labelLayout`), with its label; null when they fit, at the widest already, or
+ * when there are too many conditions for columns (the figure is drawn in rows, names whole).
  */
 export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "width" | "pt">): { width: FigureOptions["width"]; label: string } | null {
+  if (names.length > MOST_COLUMNS) return null;
   const order = Object.keys(FIGURE_WIDTHS) as FigureOptions["width"][];
   const fits = (width: FigureOptions["width"]) => {
     const size = figureSize({ ...o, width });
@@ -62,12 +73,12 @@ export const EXPORT_DPI = 600;
 /** A figure's height as a share of its width. */
 const FIGURE_ASPECT = 0.72;
 
-/** The preview's size in px, its text size in px, and the PNG scale that gives EXPORT_DPI. */
-export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number; h: number; fontPx: number; pngScale: number } {
+/** The preview's size in px, its text size in px, the PNG scale that gives EXPORT_DPI, and the PDF's points per px (its page the real width). */
+export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number; h: number; fontPx: number; pngScale: number; ptScale: number } {
   const mm = FIGURE_WIDTHS[o.width].mm;
   const k = Math.min(PX_PER_MM, PREVIEW_MAX_W / mm);
   const w = Math.round(mm * k);
-  return { w, h: Math.round(w * FIGURE_ASPECT), fontPx: o.pt * MM_PER_PT * k, pngScale: EXPORT_DPI / MM_PER_INCH / k };
+  return { w, h: Math.round(w * FIGURE_ASPECT), fontPx: o.pt * MM_PER_PT * k, pngScale: EXPORT_DPI / MM_PER_INCH / k, ptScale: mm / MM_PER_PT / w };
 }
 
 /** The caption saved beside the figure: what is drawn, the sizes, and the marked test as the run reported it. */
@@ -77,8 +88,7 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
     const counted = lacking > 0 ? `${g.n} of ${samplesText(g.nPrimary)} (${lacking} without a value)` : samplesText(g.n);
     return `${g.name}, ${counted}${g.nAux ? `, and ${g.nAux} extra field${g.nAux === 1 ? "" : "s"}` : ""}`;
   };
-  const unit = metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit;
-  const title = unit && !metric.label.includes(unit) ? `${metric.label} (${unit})` : metric.label;
+  const title = axisTitle(metric);
   const hollow = groups.some((g) => g.nAux > 0) ? "; hollow dots are extra fields, drawn but not in the means or tests" : "";
   const lines = [`${title}. Each dot is one sample (one stack); bars are the condition means${hollow}. ${groups.map(size).join("; ")}.`];
   if (test) {

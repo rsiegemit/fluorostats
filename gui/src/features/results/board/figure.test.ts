@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { figureCaption } from "./figure";
+import { figureCaption, kindApplies } from "./figure";
 
 const diameter: MetricSpec = { column: "median_eq_diameter_um", label: "Typical diameter", unit: "µm", format: "number", help: "" };
 const g = (name: string, n: number, nPrimary = n, nAux = 0): StripGroup => ({ name, series: 0, points: [], mean: 1, n, nPrimary, nAux, missing: nPrimary - n });
@@ -18,5 +18,19 @@ describe("the caption saved beside a figure", () => {
     expect(figureCaption(diameter, [g("ALMA 1.5%", 4), g("GelMA", 2)], test, { n: 18, ofRun: true })).toMatch(
       /ALMA 1\.5% against GelMA: Mann-Whitney U, two-sided, Cliff's δ \+1\.00, p = 0\.13, q = 0\.4 \(Benjamini–Hochberg FDR across 18 tests\)\.\n$/,
     );
+  });
+});
+
+describe("the kinds the figure sheet offers", () => {
+  const forest = { required: ["label", "value", "low", "high"], defaults: { label: "label", value: "fold_change_median", low: "ci_low", high: "ci_high" } };
+  const modality = { required: ["group", "modality", "metric"], defaults: { modality: "modality" } };
+  const dots = { required: ["group", "metric"], defaults: {} };
+  it("are those whose columns the table has, its group and measure given", () => {
+    const perSample = ["condition", "stack", "role", "viability_area"];
+    expect(kindApplies(dots, perSample, ["group", "metric"])).toBe(true);
+    expect(kindApplies(forest, perSample, ["group", "metric"])).toBe(false);
+    expect(kindApplies(modality, perSample, ["group", "metric"])).toBe(false);
+    expect(kindApplies(modality, [...perSample, "modality"], ["group", "metric"])).toBe(true);
+    expect(kindApplies(forest, ["label", "fold_change_median", "ci_low", "ci_high"], [])).toBe(true);
   });
 });

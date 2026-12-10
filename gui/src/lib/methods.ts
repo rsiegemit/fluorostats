@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { asFinite, basename, fmtNumber } from "./format";
 import { inProse, metricInfo } from "./metrics";
-import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView, type ShortBlank, type SizedBlank } from "./record";
+import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type ShortBlank, type SizedBlank } from "./record";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
@@ -205,6 +205,13 @@ function blanksLeftOutSentence(paths: readonly string[]): string {
   return `${countWord(n)} ${n === 1 ? "file" : "files"}${fileNames(paths)} ${n === 1 ? "was" : "were"} chosen as ${n === 1 ? "a blank" : "blanks"} (no-dye control) and left out of the samples.`;
 }
 
+/** Files a folder run left out of its samples as label images or masks (ground truth), or "". */
+function labelsLeftOutSentence(paths: readonly string[]): string {
+  if (paths.length === 0) return "";
+  const n = paths.length;
+  return `${countWord(n)} ${n === 1 ? "file" : "files"}${fileNames(paths)} named as ${n === 1 ? "a label image or mask" : "label images or masks"} ${n === 1 ? "was" : "were"} left out of the samples.`;
+}
+
 /** Files measured as samples although their names look like blanks (no-dye controls), or "". */
 export function blankNamedSentence(r: RecordView): string {
   const n = r.blankNamedSamples.length;
@@ -217,7 +224,9 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
   // the surface is always said: the first slice is the depth analysis's default
   const surface = m.surface === "detect" ? ", with depth measured below the sample surface detected locally across the field" : ", taking the first slice as the sample surface";
-  const blank = r.blanked ? `, and the condition's blank (no-fluorophore) stack was subtracted as background${blankExcept(r)}` : ", without blank subtraction";
+  // several conditions with blanks of their own: each subtracted its own, never one blank for all
+  const own = new Set(r.conditions.flatMap((c) => c.background)).size > 1 ? "each condition's own" : "the condition's";
+  const blank = r.blanked ? `, and ${own} blank (no-fluorophore) stack was subtracted as background${blankExcept(r)}` : ", without blank subtraction";
   const reducer = str(m.reducer);
   const nSurf = asFinite(m.n_surface);
   const r2 = asFinite(m.fit_r2_threshold);
@@ -225,7 +234,9 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `Probe penetration was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
     `For each z-stack${channelPhrase(ch, name || str(m.signal_label))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
-    `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
+    `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}.`,
+    r.blanked ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
+    "A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): those stacks have no λ value and are left out of the λ means and tests, which therefore rest on the measured stacks alone; the AUC, which is not censored, compares them.",
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
@@ -253,7 +264,35 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
 };
 
 /** A channel as the interface names it: its recorded name, else its number counted from 1. */
-const channelWord = (r: RecordView, i: number) => r.channelNames[i] || String(i + 1);
+/** A recorded channel name that names no dye, only a number ("Ch1", "C2", "Channel 3", "ch01"): never written as a dye. */
+const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;
+const channelWord = (r: RecordView, i: number) => {
+  const name = (r.channelNames[i] ?? "").trim();
+  return name && !PLACEHOLDER.test(name) ? name : String(i + 1);
+};
+
+/** How the live and dead channels were chosen, for the Methods' first sentence: as set, by a dye name in the channel
+    names, or by position where no name showed a dye (`flagged` of the run's `total` stacks; run_config's channel_flags). */
+function liveDeadChoice(r: RecordView, live: number | null, dead: number | null): string {
+  if (live !== null && dead !== null) return `live channel ${channelWord(r, live)}, dead channel ${channelWord(r, dead)}`;
+  const set = live !== null ? `live channel ${channelWord(r, live)}, ` : dead !== null ? `dead channel ${channelWord(r, dead)}, ` : "";
+  const what = live !== null ? "dead channel" : dead !== null ? "live channel" : "live and dead channels";
+  const flagged = r.channelFlags.length;
+  const total = r.conditions.reduce((a, c) => a + c.primary + c.aux, 0);
+  if (!flagged) return `${set}${what} identified by ${live !== null || dead !== null ? "its dye name" : "their dye names"}`;
+  if (flagged >= total) return `${set}${what} taken by position, as no channel name showed a live or dead dye`;
+  return `${set}${what} identified by ${live !== null || dead !== null ? "its dye name" : "their dye names"} except in the stacks named below, taken by position`;
+}
+
+/** Live/Dead stacks whose channels no dye name identified, so were taken by position, and whether they entered the statistics; or "". */
+function byPositionSentence(flags: readonly ChannelFlag[]): string {
+  if (flags.length === 0) return "";
+  const n = flags.length;
+  const names = n <= 3 ? ` (${list(flags.map((f) => f.stack))})` : "";
+  const out = flags.filter((f) => !f.kept).length;
+  const fate = out === n ? (n === 1 ? "it was kept out of the condition means and tests" : "they were kept out of the condition means and tests") : out === 0 ? (n === 1 ? "it was counted in the condition means and tests" : "they were counted in the condition means and tests") : `${countWord(out).toLowerCase()} of them ${out === 1 ? "was" : "were"} kept out of the condition means and tests`;
+  return `For ${n === 1 ? "one stack" : `${countWord(n).toLowerCase()} stacks`}${names}, no channel name identified the live or dead dye, so the channels were taken by position; ${fate}.`;
+}
 
 const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const seg = isObj(m.seg) ? m.seg : {};
@@ -272,7 +311,8 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   ].join("");
   const attenuation = str(m.attenuation_correction);
   return [
-    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${live !== null && dead !== null ? `live channel ${channelWord(r, live)}, dead channel ${channelWord(r, dead)}` : "live and dead channels identified by their dye names"}).`,
+    `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${liveDeadChoice(r, live, dead)}).`,
+    live !== null && dead !== null ? "" : byPositionSentence(r.channelFlags),
     attenuation
       ? `Before any measurement, every z slice of both channels was scaled so that its mean intensity matched a reference slice (${inProse(choiceWord(analysis, "attenuation_correction", attenuation))}), to correct for signal lost with depth.`
       : "",
@@ -314,26 +354,51 @@ function objectSentence(m: Obj, is3d: boolean): string {
 
 /** quant3d and quant2d: one folder of images, conditions from the folders. */
 function quantSentences(is3d: boolean): SentenceFn {
-  return (r, m, analysis) => {
-    const files = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
+  return (r, m, analysis, tested) => {
+    const found = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
+    const skipped = r.skipped ?? [];
+    const files = found === null ? null : found - skipped.length;
+    const unit = is3d ? "z-stacks" : "images";
     const skeleton = is3d && m.no_skeleton !== true;
     const branch = asFinite(m.min_branch_length);
     const prune = skeleton && m.prune === true && branch !== null ? ` (spurs shorter than ${pyG(branch)} µm pruned)` : "";
     const by = m.condition_from === "parent" ? "their parent folder" : (str(m.condition_from) ?? "folder");
     return [
-      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${is3d ? "z-stacks" : "images"}` : ""}${channelPhrase(asFinite(m.channel), null)}, grouped into conditions by ${by}.`,
+      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${unit}` : ""}${channelPhrase(asFinite(m.channel), null)}, grouped into conditions by ${by}.`,
+      skippedSentence(skipped),
       blanksLeftOutSentence(r.blanksLeftOut),
+      labelsLeftOutSentence(r.labelsLeftOut),
       segmentationSentence(m, analysis, is3d),
       is3d
         ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity were measured per stack.`
         : "Area fraction, cluster size and coverage uniformity were measured per image.",
       objectSentence(m, is3d),
       "Values are reported per file and summarised per condition.",
+      quantTestSentence(analysis, tested),
     ];
   };
+}
+
+/** Files a run found and could not measure, by name (up to three), or "". */
+function skippedSentence(names: readonly string[]): string {
+  const n = names.length;
+  if (n === 0) return "";
+  return `${countWord(n)} further ${n === 1 ? "file" : "files"}${fileNames(names)} could not be read and ${n === 1 ? "was" : "were"} not measured.`;
+}
+
+/** A folder run's comparisons, as its comparisons table records them (pvalues.csv), or "" when it records none. */
+function quantTestSentence(analysis: Analysis | undefined, tested?: Tested | null): string {
+  if (!tested || tested.families.length === 0) return "";
+  const measures = testedMetrics(analysis, tested);
+  const on = measures ? ` on ${measures}` : "";
+  const fix = correctionWords(tested.families, analysis);
+  const test = testWords(tested.test);
+  const note = /mann.?whitney/i.test(test) ? " Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to 50 samples per comparison." : "";
+  return `Every pair of conditions was compared with ${fix ? `${test} tests${on} (${fix})` : `a ${test} test${on} (a single test, not corrected)`}; effect sizes are given as Cliff's δ.${note}`;
 }
 
 export { depthSentences, domainsSentences, quantSentences, viabilitySentences };
 
 /** For a record of an analysis this interface does not know. */
-export const fallbackSentence = (r: RecordView) => `Images were analysed with ${versionPhrase(r)} (${r.toolLabel}).`;
+export const fallbackSentence = (r: RecordView) =>
+  r.tool ? `Images were analysed with ${versionPhrase(r)} (${r.toolLabel}).` : `Images were analysed with ${versionPhrase(r)}; the run's record does not name the analysis.`;

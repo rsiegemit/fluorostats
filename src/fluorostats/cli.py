@@ -62,12 +62,14 @@ _leave_out_option = click.option(
 QUANT3D_TESTED = tuple(m for m in report.METRICS_3D if m != "n_branches")
 
 
-def quant_inputs(kind: str, root: Path, leave_out: Iterable[str] = ()) -> list[Path]:
+def quant_inputs(
+    kind: str, root: Path, leave_out: Iterable[str] = (), label_mode: str = "beside"
+) -> list[Path]:
     """The samples quant3d or quant2d (``kind``) measures under ``root``
-    (`cli_paths.find_samples`, said nothing about), less the files ``leave_out`` names
-    (``--leave-out``): the GUI counts these too."""
+    (`cli_paths.find_samples` with ``label_mode``, said nothing about), less the files
+    ``leave_out`` names (``--leave-out``): the GUI counts these too."""
     gone = {Path(p).resolve() for p in leave_out}
-    found = cli_paths.find_samples(root, kind == "quant3d", echo=False)
+    found, _ = cli_paths.find_samples(root, kind == "quant3d", echo=False, label_mode=label_mode)
     return [f for f in found if f.resolve() not in gone]
 
 
@@ -237,7 +239,9 @@ def _run_driver(run, manifest: str, *args) -> Path:
 )
 @_quant_output_option
 @_condition_option
+@cli_options.conditions_option
 @_leave_out_option
+@cli_options.label_images_option
 @cli_options.segmentation_options
 @cli_options.downsample_xy_option
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
@@ -274,7 +278,9 @@ def quant3d(
     input_dir,
     output_dir,
     condition_from,
+    conditions,
     leave_out,
+    label_images,
     channel,
     threshold,
     threshold_scale,
@@ -320,8 +326,12 @@ def quant3d(
     ch_override = _parse_channel(channel)
 
     # Find volume files
-    found = cli_paths.find_samples(input_path, volumes=True)
+    # --conditions names every file it measures: a label image it names is measured, one it
+    # does not is named as not measured (`cli_paths.condition_groups`)
+    label_images = "none" if conditions else label_images
+    found, labels_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
+    files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
@@ -356,7 +366,7 @@ def quant3d(
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
-        files, condition_from, "Processing volumes", measure, workers
+        files, condition_of, "Processing volumes", measure, workers
     )
 
     report.mark_output_dir(output_path, "quant3d")  # before the first table
@@ -368,7 +378,7 @@ def quant3d(
             list(QUANT3D_TESTED),
             no_plots,
             "3D Confocal Quantification Summary",
-            cli_quant.plot_look(config),
+            cli_quant.plot_look(config, groups),
         )
     cli_quant.finish(output_path, config, previous, "quant3d", failures, len(files))
 
@@ -388,7 +398,9 @@ def quant3d(
 )
 @_quant_output_option
 @_condition_option
+@cli_options.conditions_option
 @_leave_out_option
+@cli_options.label_images_option
 @_channel_option
 @click.option(
     "--threshold",
@@ -445,7 +457,9 @@ def quant2d(
     input_dir,
     output_dir,
     condition_from,
+    conditions,
     leave_out,
+    label_images,
     channel,
     threshold,
     threshold_scale,
@@ -482,8 +496,12 @@ def quant2d(
 
     ch_override = _parse_channel(channel)
 
-    found = cli_paths.find_samples(input_path, volumes=False)
+    # --conditions names every file it measures: a label image it names is measured, one it
+    # does not is named as not measured (`cli_paths.condition_groups`)
+    label_images = "none" if conditions else label_images
+    found, labels_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
+    files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
@@ -516,7 +534,7 @@ def quant2d(
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
-        files, condition_from, "Processing images", measure, workers
+        files, condition_of, "Processing images", measure, workers
     )
     report.mark_output_dir(output_path, "quant2d")  # before the first table
     if rows:  # no file measured: no tables, and the marker stays (cli_quant.finish)
@@ -527,7 +545,7 @@ def quant2d(
             list(report.METRICS_2D),
             no_plots,
             "2D Coverage Summary",
-            cli_quant.plot_look(config),
+            cli_quant.plot_look(config, groups),
         )
     cli_quant.finish(output_path, config, previous, "quant2d", failures, len(files))
 

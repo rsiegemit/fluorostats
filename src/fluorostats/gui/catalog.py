@@ -194,6 +194,17 @@ QUANT_TEXT: dict[str, Text] = {
     "workers": WORKERS_TEXT,
 }
 
+# 2D coverage reads single-slice images: its specks and signal are pixels, not voxels.
+QUANT2D_TEXT: dict[str, Text] = {
+    **QUANT_TEXT,
+    "threshold_scale": QUANT_TEXT["threshold_scale"]._replace(
+        help="Multiplies the automatic threshold: below 1 counts fainter pixels as signal."
+    ),
+    "min_size": QUANT_TEXT["min_size"]._replace(
+        help="Objects with fewer pixels are removed as noise.", unit="px"
+    ),
+}
+
 
 def _workers(command: str) -> list[Param]:
     """A manifest analysis's ``--workers`` setting: a job option, not a manifest key."""
@@ -740,7 +751,7 @@ def catalog() -> list[Analysis]:
             summary="Area fraction, clusters and coverage uniformity for every 2D image in a folder.",
             input="folder",
             needs="A folder of images, one sub-folder per condition.",
-            params=click_params(_cli.commands["quant2d"], QUANT_TEXT),
+            params=click_params(_cli.commands["quant2d"], QUANT2D_TEXT),
             previewable=True,
             tested_metrics=list(METRICS_2D),
             outputs=QUANT_OUTPUTS,

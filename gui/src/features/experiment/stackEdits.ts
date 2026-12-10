@@ -108,8 +108,9 @@ export function editStacks(d: Draft, a: StackAction): Draft {
       return mapStacks(d, a.stackIds, (s) => ({ ...s, role: a.role, suggestion: null }));
     case "removeStacks": {
       // the run records what was left out (`runNotes`)
-      const gone = flatStacks(d).flatMap(({ stack }) => (a.stackIds.includes(stack.id) ? [stack.path] : []));
-      return { ...mapStacks(d, a.stackIds, () => null), leftOut: [...(d.leftOut ?? []), ...gone] };
+      const gone = flatStacks(d).filter(({ stack }) => a.stackIds.includes(stack.id));
+      const kept = gone.map(({ stack, condition }) => ({ stack, from: condition.id }));
+      return { ...mapStacks(d, a.stackIds, () => null), leftOut: [...(d.leftOut ?? []), ...gone.map(({ stack }) => stack.path)], leftOutStacks: [...(d.leftOutStacks ?? []), ...kept] };
     }
     case "setControl":
       return setControl(d, a.id);

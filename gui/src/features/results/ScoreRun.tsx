@@ -1,8 +1,9 @@
 import { useSearchParams } from "react-router-dom";
+import { useRoots } from "@/api/hooks";
 import type { Run } from "@/api/types";
+import { dirname } from "@/lib/format";
 import { Button, Dialog, Notice } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
-import { dirname } from "@/lib/format";
 import { parentRunOf } from "./board/runFacts";
 import s from "./RunView.module.css";
 
@@ -10,6 +11,39 @@ import s from "./RunView.module.css";
 export const SCORABLE: readonly string[] = ["quant2d", "quant3d"];
 
 const TITLE = "Score against ground truth…";
+
+/** Asked to score a run whose analysis saves no label images (domains, depth, Live/Dead): why it cannot be, never
+    advice to turn on a setting it does not have. */
+function NotScorable({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog
+      title="Score against ground truth"
+      onClose={onClose}
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          OK
+        </Button>
+      }
+    >
+      <Notice title="Scoring is not available for this analysis">
+        Scoring compares a run&apos;s objects, saved as label images, with true label images. Only 3D network and coverage and 2D coverage can save their objects that way, so this
+        analysis cannot be scored. To score a segmentation, run one of those on the same data with “Save the objects as label images” on (under More settings).
+      </Notice>
+    </Dialog>
+  );
+}
+
+/** Whether `path` is `root` or lies inside it. */
+const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${root.replace(/[\\/]+$/, "")}\\`);
+
+/** Where the ground-truth chooser opens: the folder holding the data folder the run read, so a truth folder beside it
+    and the data folder itself (truths named apart from their images) both show; the data folder itself when the folder
+    above it cannot be browsed (a data folder at the top of an allowed folder); else the picker's own start. */
+export function truthStart(read: string | null, roots: readonly string[]): string | undefined {
+  if (!read) return undefined;
+  const up = dirname(read);
+  return roots.some((r) => within(up, r)) ? up : read;
+}
 
 /**
  * A 2D or 3D run's "Score against ground truth…", above its results when it saved its objects:
@@ -19,9 +53,11 @@ const TITLE = "Score against ground truth…";
  */
 export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const [params, setParams] = useSearchParams();
+  const roots = useRoots().data?.roots ?? [];
   // kept in the URL, not in this component: the board's views remount it when the run's tables reload
   const open = params.get("score") === "1";
-  if (!run.tool || !SCORABLE.includes(run.tool)) return null;
+  const scorable = !!run.tool && SCORABLE.includes(run.tool);
+  if (!scorable && !open) return null;
   const setOpen = (on: boolean) =>
     setParams(
       (p) => {
@@ -33,8 +69,9 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
       { replace: true },
     );
   const close = () => setOpen(false);
+  if (!scorable) return <NotScorable onClose={close} />;
   const saved = run.config?.save_labels === true;
-  // the truth is looked for beside the data the run read
+  // the truth is looked for beside, or in, the data folder the run read (`truthStart`)
   const read = typeof run.config?.input_dir === "string" ? run.config.input_dir : null;
   return (
     <>
@@ -46,7 +83,7 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
           </Button>
         </p>
       )}
-      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true }} run={parentRunOf(run)} browseFrom={read ? dirname(read) : undefined} onClose={close} />}
+      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true, pair_by: "stem" }} run={parentRunOf(run)} browseFrom={truthStart(read, roots)} onClose={close} />}
       {open && !saved && (
         <Dialog
           title="Score against ground truth"

@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import functools
 import re
+from pathlib import Path
 
 import click
 
-from . import pubfig, segment, stats
+from . import ground_truth, pubfig, segment, stats
 from .items import split_items, split_pairs
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1).
@@ -258,3 +259,27 @@ def parse_channel(channel: str | None) -> int | str | None:
         return int(channel)
     except ValueError:
         return channel
+
+conditions_option = click.option(
+    "--conditions",
+    "conditions",
+    default=None,
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="A JSON file naming each condition's files (a manifest's groups: name, stacks "
+    "[{path}], control, color) in place of --condition-from: only the files it names are "
+    "measured, and the plots follow its order and colours. Recorded under resolved.groups "
+    "in run_config.json",
+)
+
+label_images_option = click.option(
+    "--label-images",
+    "label_images",
+    type=click.Choice(ground_truth.LABEL_MODES),
+    default="beside",
+    show_default=True,
+    help="Which files named like a label image or mask (labels, mask, gt, truth) are left "
+    "out of the samples: 'beside' those with the image they label beside them, 'all' every "
+    "one, 'none' none (all measured). Those left out are recorded under "
+    "label_images_left_out in run_config.json. With --conditions the groups decide: a label "
+    "image they name is measured",
+)

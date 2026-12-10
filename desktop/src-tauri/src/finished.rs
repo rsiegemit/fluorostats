@@ -75,7 +75,8 @@ fn notify(id: &str, title: &str, body: &str) {
             // SAFETY: the error, when there is one, is a live NSError for the handler's duration.
             if let Some(error) = unsafe { error.as_ref() } {
                 eprintln!(
-                    "FluoroStats: no notification: {}",
+                    "{}: no notification: {}",
+                    env!("APP_NAME"),
                     error.localizedDescription()
                 );
             }

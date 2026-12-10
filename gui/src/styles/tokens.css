@@ -87,22 +87,24 @@
   --c-4: #e3743c;
   --c-5: #d58cb8;
   --c-6: #e8dc5a;
-  /* Conditions 7 to 12, past the six above (named in lib/color.ts SERIES),
-     each ≥ 4.5:1 on --paper and CIELAB ΔE ≥ 10 from every other slot, the grey included, as
-     seen and under simulated deuteranopia, protanopia and tritanopia (Machado 2009). Past 12
-     the colours repeat and the marks change shape (lib/color.ts). */
-  --c-7: #92e099;
-  --c-8: #c2ae00;
-  --c-9: #d15eba;
-  --c-10: #a870e0;
-  --c-11: #f7bae5;
-  --c-12: #f04859;
+  /* Conditions 7 to 12, past the six above (named in lib/color.ts SERIES), each a hue family of its own: coral, amber, green,
+     aqua, blue, orchid, set in the gaps between the first six (CIELAB hue ≥ 18° from every other
+     slot, so no two read as one family). Each is ≥ 4.5:1 on --paper and CIELAB ΔE ≥ 10 from every
+     other slot, the grey included, as seen and under simulated deuteranopia, protanopia and
+     tritanopia (Machado 2009). Past 12 the colours repeat and the marks change shape (lib/color.ts). */
+  --c-7: #f7635e;
+  --c-8: #dea138;
+  --c-9: #61b569;
+  --c-10: #3ad8d8;
+  --c-11: #4d97fd;
+  --c-12: #b072ca;
 
   /* Exported figures: light paper. Dots, then text labels per condition. Each slot keeps its screen
      hue, so a condition is the same colour on the board and in print: Okabe–Ito where it matches,
-     a print violet in the third slot, and a deeper sky blue so it stays apart from the bluish green
-     under tritanopia. Every pair, the grey included, is CIELAB ΔE ≥ 12 apart under simulated
-     deuteranopia, protanopia and tritanopia (Machado 2009); the violet is ≥ 3:1 on white. */
+     a print violet in the third slot, a deeper sky blue so it stays apart from the bluish green
+     under tritanopia, and a mustard yellow and deeper orange so every slot is ≥ 3:1 on white.
+     Every pair, the grey included, is CIELAB ΔE ≥ 12 apart under simulated deuteranopia,
+     protanopia and tritanopia (Machado 2009). */
   --fig-paper: #ffffff;
   --fig-ink: #111111;
   --fig-grid: #e3e1dc;
@@ -111,17 +113,17 @@
   --fig-c-1: #3584c9;
   --fig-c-2: #009e73;
   --fig-c-3: #5a52d5;
-  --fig-c-4: #d55e00;
+  --fig-c-4: #bc4f00;
   --fig-c-5: #cc79a7;
-  --fig-c-6: #f0e442;
+  --fig-c-6: #9c9900;
   /* conditions 7 to 12 in print: the screen slot's hue, ≥ 3:1 on white, ΔE ≥ 10 from every other
      slot as seen and under the three simulated deficiencies */
-  --fig-c-7: #24662a;
-  --fig-c-8: #99914c;
-  --fig-c-9: #804073;
-  --fig-c-10: #673699;
-  --fig-c-11: #cc299b;
-  --fig-c-12: #b2091a;
+  --fig-c-7: #f54c43;
+  --fig-c-8: #937a37;
+  --fig-c-9: #075e1e;
+  --fig-c-10: #03747b;
+  --fig-c-11: #1b4995;
+  --fig-c-12: #925ba1;
 
   /* Channel look-up colours: what each channel of a stack is painted in, on the image ground */
   --lut-green: #3fdc6a;

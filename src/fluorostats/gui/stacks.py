@@ -10,8 +10,10 @@ applies contrast, gamma and colour maps to those bytes without asking again.
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
+import re
 import threading
 import warnings
 from collections import OrderedDict
@@ -241,6 +243,19 @@ def _channel(stack: Stack, c: int) -> int:
     return c
 
 
+_PLACEHOLDER = re.compile(r"(?i)^(ch|c)\s*\d+$")
+
+
+def channel_label(names: list[str], c: int) -> str:
+    """Channel ``c`` by its dye when the file names one, else "Channel 1", "Channel 2"…
+
+    A reader's stand-in ("Ch1", "CH0") is not a dye; its number may count from 0 or 1,
+    so the label counts from 1 by place.
+    """
+    name = names[c].strip() if c < len(names) else ""
+    return f"Channel {c + 1}" if not name or _PLACEHOLDER.match(name) else name
+
+
 @router.get("/meta", response_model=StackMeta)
 def get_meta(request: Request, path: str) -> StackMeta:
     st = request_stack(request, path)
@@ -256,7 +271,7 @@ def get_meta(request: Request, path: str) -> StackMeta:
         channels=[
             ChannelInfo(
                 index=c,
-                name=names[c] if c < len(names) else f"Channel {c}",
+                name=channel_label(names, c),
                 display_min=st.display[c][0],
                 display_max=st.display[c][1],
             )
@@ -264,8 +279,13 @@ def get_meta(request: Request, path: str) -> StackMeta:
         ],
         warnings=st.warnings,
         # a one-channel stack has no live and dead pair to take by position: the run says
-        # it has one channel, so no note on the wrong stain
-        live_dead_note=channel_note(names) if st.data.shape[0] >= 2 else "",
+        # it has one channel, so no note on the wrong stain; the channels as the GUI names
+        # them ("Channel 1", not the reader's "Ch1")
+        live_dead_note=(
+            channel_note([channel_label(names, c) for c in range(st.data.shape[0])])
+            if st.data.shape[0] >= 2
+            else ""
+        ),
     )
 
 
@@ -302,18 +322,42 @@ def get_thumb(
     side exceeds ``max_dim``. A maximum projection of a deep stack is near white
     wherever any slice is bright, so it makes a poor picture. A stack that cannot be
     read has no picture: 204, so a list showing it logs no error, with why in its
-    ``X-Unreadable`` header (percent-encoded: "the file is empty (0 bytes)")."""
+    ``X-Unreadable`` header (percent-encoded: "the file is empty (0 bytes)"). A picture
+    carries how the stack was imaged in its ``X-Imaging`` header (`imaging`), so a list
+    of stacks is checked before a run without reading each again."""
     try:
         st = request_stack(request, path)
     except HTTPException as e:
         if e.status_code != 422:
             raise
         return Response(status_code=204, headers={UNREADABLE_HEADER: quote(unreadable_reason(e))})
-    vol = st.channel8(_channel(st, channel))
+    c = _channel(st, channel)
+    vol = st.channel8(c)
     z = int(np.argmax([float(plane.std()) for plane in vol]))  # one slice at a time
     plane = vol[z]
     step = max(1, -(-max(plane.shape) // max_dim))
-    return png(plane[::step, ::step])
+    out = png(plane[::step, ::step])
+    out.headers[IMAGING_HEADER] = quote(json.dumps(imaging(st)))
+    return out
+
+
+IMAGING_HEADER = "X-Imaging"
+
+
+def imaging(st: Stack) -> dict:
+    """How a stack was imaged, for checks across an experiment's stacks: its (C, Z, Y, X)
+    shape, voxel size (µm, Z Y X) and whether that was read from the file, its channel
+    names, and the single value every voxel of every channel holds in an all-zero or
+    flat stack (no analysis can measure one), else None."""
+    lo, hi = st.data.min(), st.data.max()
+    vz, vy, vx = (float(v) for v in st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:])
+    return {
+        "shape": list(st.data.shape),
+        "voxel_um": [vz, vy, vx],
+        "calibrated": "default" not in str(st.meta.get("voxel_size_source", "default")),
+        "channels": [str(n) for n in st.meta.get("channel_names") or []],
+        "constant": float(lo) if lo == hi else None,
+    }
 
 
 @router.get("/volume")

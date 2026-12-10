@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useAnalyses, useCommandCatalog, useJobs, usePalette, useTable } from "@/api/hooks";
 import type { AnalysisId, ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
@@ -47,6 +48,9 @@ export interface CommandDialogProps {
   run?: ParentRun;
   /** Where a second input's browser starts (default: the input's folder), e.g. the data a run read. */
   browseFrom?: string;
+  /** Drawn inside another dialog (the Make a figure sheet, which picks the kind): the form without its own
+      dialog or kind control, its Cancel and Run in `footer` (null until that place is drawn). */
+  embed?: { footer: HTMLElement | null; run?: string };
 }
 
 /** Set up one table or stack command and run it as a job; its results open in Results. */
@@ -56,15 +60,17 @@ export function CommandDialog(props: CommandDialogProps) {
   const table = useTable(cmd?.input === "table" ? props.input : null);
   if (cmd && (cmd.input !== "table" || table.data)) return <CommandForm {...props} cmd={cmd} table={table.data ?? null} />;
   const failed = catalog.error ?? table.error;
+  const body = failed ? (
+    <Notice tone="error" title={`${basename(props.input)} could not be read`}>
+      {failed.message}
+    </Notice>
+  ) : (
+    <Skeleton height={160} />
+  );
+  if (props.embed) return body;
   return (
     <Dialog title={cmd?.title ?? "Loading…"} onClose={props.onClose}>
-      {failed ? (
-        <Notice tone="error" title={`${basename(props.input)} could not be read`}>
-          {failed.message}
-        </Notice>
-      ) : (
-        <Skeleton height={160} />
-      )}
+      {body}
     </Dialog>
   );
 }
@@ -135,7 +141,7 @@ function leftOutGroups(cmd: Command, table: Table | null, values: SettingValues,
   return { sent, leftOut: emptyGroupsNote(empty, values, left), censored };
 }
 
-function CommandForm({ cmd, table, input, onClose, given, channels, run: parent, variant: startVariant, browseFrom }: CommandDialogProps & { cmd: Command; table: Table | null }) {
+function CommandForm({ cmd, table, input, onClose, given, channels, run: parent, variant: startVariant, browseFrom, embed }: CommandDialogProps & { cmd: Command; table: Table | null }) {
   const columns = table?.columns ?? [];
   const [variantId, setVariantId] = useState<string | null>(cmd.variants.find((v) => v.id === startVariant)?.id ?? cmd.variants[0]?.id ?? null);
   const variant = cmd.variants.find((v) => v.id === variantId) ?? null;
@@ -165,39 +171,66 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
       params: valuesToSend(params, sent),
       output_dir: output.trim() || null,
     });
-  const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} />;
-  return (
-    <Dialog wide {...headingOf(commandHeading(cmd, values), inputName ?? tableName(input))} onClose={onClose} footer={footer}>
-      {variant && <VariantPicker variants={cmd.variants} value={variant.id} onChange={chooseVariant} />}
+  const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} runLabel={embed?.run} />;
+  const body = (
+    <>
+      {variant && !embed && <VariantPicker variants={cmd.variants} value={variant.id} onChange={chooseVariant} />}
       {shownParams(params, values)
         .filter((p) => isPath(p) && !p.fixed)
         .map((p) => (
           <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} exclude={input} />
         ))}
-      {leavesExtraOut(values) && <p className={s.note}>Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.</p>}
-      {[leftOut.note, censored].flatMap((n) => (n ? [<p key={n} className={s.note}>{n}</p>] : []))}
-      {rejectedOut(values).map((line) => (
-        <p key={line} className={s.note}>
-          {line}
-        </p>
-      ))}
+      <FormNotes values={values} notes={[leftOut.note, censored]} />
       <SettingsForm params={params.filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
-      <div className={s.output}>
-        <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, FluoroStats keeps the files with its other runs, never in a data folder." htmlFor="command-output" inline={false}>
-          <TextInput id="command-output" value={output} onChange={setOutput} placeholder="With FluoroStats's runs" />
-        </Field>
-      </div>
+      <OutputField value={output} onChange={setOutput} />
       {error && (
         <Notice tone="error" title="The run did not start">
           {errorInWords(error, cmd.params)}
         </Notice>
       )}
+    </>
+  );
+  if (embed) return <Embedded body={body} footer={footer} slot={embed.footer} />;
+  return (
+    <Dialog wide {...headingOf(commandHeading(cmd, values), inputName ?? tableName(input))} onClose={onClose} footer={footer}>
+      {body}
     </Dialog>
   );
 }
 
+/** A form drawn inside another dialog: its settings in place, its buttons in that dialog's footer `slot`. */
+function Embedded({ body, footer, slot }: { body: ReactNode; footer: ReactNode; slot: HTMLElement | null }) {
+  return (
+    <>
+      {body}
+      {slot && createPortal(footer, slot)}
+    </>
+  );
+}
+
+/** What the dialog does unasked, one line each: extra fields, groups with no value, censored or rejected values left out. */
+function FormNotes({ values, notes }: { values: SettingValues; notes: (string | null | undefined)[] }) {
+  const lines = [...(leavesExtraOut(values) ? ["Extra fields are left out, as in the run’s own tests (see “Only rows where”)."] : []), ...notes.flatMap((n) => (n ? [n] : [])), ...rejectedOut(values)];
+  return lines.map((line) => (
+    <p key={line} className={s.note}>
+      {line}
+    </p>
+  ));
+}
+
+/** Where the run's files go: a new folder, or with FluoroStats's other runs. */
+function OutputField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className={s.output}>
+      <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, FluoroStats keeps the files with its other runs, never in a data folder." htmlFor="command-output" inline={false}>
+        <TextInput id="command-output" value={value} onChange={onChange} placeholder="With FluoroStats's runs" />
+      </Field>
+    </div>
+  );
+}
+
 /** Cancel and Run, and beside them what to fix before Run can start. */
-function RunFooter({ problems, submitting, onClose, onRun }: { problems: string[]; submitting: boolean; onClose: () => void; onRun: () => void }) {
+function RunFooter({ problems, submitting, onClose, onRun, runLabel = "Run" }: { problems: string[]; submitting: boolean; onClose: () => void; onRun: () => void; runLabel?: string }) {
   return (
     <>
       {problems.length > 0 && (
@@ -209,7 +242,7 @@ function RunFooter({ problems, submitting, onClose, onRun }: { problems: string[
         Cancel
       </Button>
       <Button variant="primary" loading={submitting} disabled={problems.length > 0} onClick={onRun}>
-        Run
+        {runLabel}
       </Button>
     </>
   );

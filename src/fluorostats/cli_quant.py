@@ -9,7 +9,7 @@ from pathlib import Path
 import click
 import pandas as pd
 
-from . import cli_options, plots, pubfig, report, stats
+from . import cli_options, cli_paths, plots, pubfig, report, stats
 
 # The tables quant3d and quant2d write, by what each holds (the GUI reads them by role).
 QUANT_OUTPUTS = {
@@ -49,18 +49,37 @@ def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, 
         draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title, look)
 
 
-def plot_look(config: dict) -> dict:
-    """The --plot-order, --plot-colors and --plot-percent of a quant run."""
-    return {k: config[k] for k in ("plot_order", "plot_colors", "plot_percent")}
+def grouped(files: list[Path], conditions: Path | None, condition_from: str):
+    """The files to measure and how each one's condition is named: by --condition-from,
+    or by the groups of --conditions (`cli_paths.condition_groups`), then also returned."""
+    if conditions is None:
+        return files, condition_from, []
+    source = click.get_current_context().get_parameter_source("condition_from")
+    if source == click.core.ParameterSource.COMMANDLINE:
+        raise click.UsageError(
+            "--condition-from and --conditions both name the conditions; give one"
+        )
+    return cli_paths.condition_groups(conditions, files)
 
 
-def _plot_order(df: pd.DataFrame, given: str | None) -> list[str] | None:
-    """The conditions in --plot-order's order, any it does not name after them,
-    sorted; None (sorted) when it is unset."""
+def plot_look(config: dict, groups: list[dict] | None = None) -> dict:
+    """The --plot-order, --plot-colors and --plot-percent of a quant run; the groups of
+    --conditions give the order and colours those options leave unset."""
+    look = {k: config[k] for k in ("plot_order", "plot_colors", "plot_percent")}
+    if groups:
+        look["plot_order"] = look["plot_order"] or [g["name"] for g in groups]
+        look["group_colors"] = {g["name"]: g["color"] for g in groups if "color" in g}
+    return look
+
+
+def _plot_order(df: pd.DataFrame, given: str | list[str] | None) -> list[str] | None:
+    """The conditions in --plot-order's order (or the groups' list, names as written),
+    any it does not name after them, sorted; None (sorted) when it is unset."""
     if not given:
         return None
     present = sorted(df["condition"].unique())
-    named = [c for c in dict.fromkeys(cli_options.split_items(given)) if c in present]
+    names = cli_options.split_items(given) if isinstance(given, str) else given
+    named = [c for c in dict.fromkeys(names) if c in present]
     return named + [c for c in present if c not in named]
 
 
@@ -79,7 +98,14 @@ def finish(output_path: Path, config: dict, previous: list[Path], tool: str, fai
             "output_dir": str(output_path.resolve()),
         }
         left_out = [str(f.resolve()) for f in config["blanks"]]
-        nested = {"files_read": read, **({"blanks_left_out": left_out} if left_out else {})}
+        labels = [str(f.resolve()) for f in config["labels_out"]]
+        nested = {
+            "files_read": read,
+            **({"blanks_left_out": left_out} if left_out else {}),
+            **({"label_images_left_out": labels} if labels else {}),
+        }
+        if config.get("groups"):  # --conditions: the conditions as the run resolved them
+            nested["resolved"] = {"groups": config["groups"]}
         report.write_run_config(output_path, config, nested, tool=tool)
     for line in report.stale_notices(previous):
         click.echo(line)
@@ -104,7 +130,8 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
     # plotted nor listed as untestable pairs in pvalues.csv
     metrics = [m for m in metrics if m in df.columns and df[m].notna().any()]
     order = _plot_order(df, look["plot_order"])
-    palette = cli_options.parse_colors(look["plot_colors"], "--plot-colors") or None
+    given = cli_options.parse_colors(look["plot_colors"], "--plot-colors")
+    palette = {**look.get("group_colors", {}), **given} or None
     shown, labels = plots.as_percent(df, metrics) if look["plot_percent"] else (df, {})
     for metric in metrics:
         label = labels.get(metric)

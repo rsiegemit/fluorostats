@@ -122,7 +122,8 @@ const COLUMN_WORDS: Record<string, string> = {
   residual_sd: "SD of the errors",
   bias_p: "p of no bias (one-sample t)",
   bonferroni_alpha: "Level (Bonferroni)",
-  unbiased: "No significant bias",
+  unbiased: "Not significant after Bonferroni",
+  bias_finding: "Bias",
   n_left_out: "Samples left out",
   ratio: "Ratio",
   ratio_ci_low: "Ratio, 95% CI from",
@@ -134,6 +135,8 @@ const COLUMN_WORDS: Record<string, string> = {
   truth: "Ground truth",
   measure: "Score",
   iou_threshold: "Overlap needed (IoU)",
+  paired_by: "Paired by",
+  ci_note: "Why no interval",
   dice: "Dice (foreground overlap)",
   f1: "F1 (objects found)",
   precision: "Precision",
@@ -192,15 +195,22 @@ export function bootstrapPhrase(facts: Record<string, Scalar | undefined>): stri
 
 /** A correction as the commands write it, in words: the en dash in Benjamini–Hochberg, "1 measure" not "1 metrics". */
 export const correctionText = (v: string) =>
-  v.replace("Benjamini-Hochberg", "Benjamini–Hochberg").replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`);
+  v
+    .replace("Benjamini-Hochberg", "Benjamini–Hochberg")
+    .replace(/across (\d+) metric x group-pair tests/, (_, n: string) => `across ${n} tests (measure × condition pair)`)
+    .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`);
+
+/** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
+export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
 
 /** A cell for display: p and q to two significant figures, δ signed, a measure's name in words, true minus signs. */
 export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId | null): string {
   const n = typeof v === "number" && Number.isFinite(v) ? v : null;
   if (n !== null && ["p", "q", "p_value", "q_value"].includes(column.name)) return statText(n);
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
-  if (column.name === "metric" && typeof v === "string" && v) return metricInfo(v, tool).label;
+  if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
+  if (column.name === "test" && typeof v === "string") return testText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
   if (column.name === "source" && typeof v === "string") return sourceText(v);
   if (column.name === "measure" && typeof v === "string" && v) return COLUMN_WORDS[v] ?? v;

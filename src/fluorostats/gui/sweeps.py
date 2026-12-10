@@ -7,7 +7,9 @@ parent}`` (`manifest.sweep_problems`; ``parent`` is the parent run's output
 folder). `sweep_summary` only reads what those runs wrote: each main measure's
 mean per condition (the run's tested metrics, from its per-sample table), the
 contrasts it already computed (Cliff's δ and q), and Spearman's ρ along the
-conditions' order (`stats_trend.spearman_trend`), per value.
+conditions' order (`stats_trend.spearman_trend`), its p corrected over the measures
+(Benjamini–Hochberg), per value. A λ beyond the depths sampled (right-censored) is
+counted apart, never in a mean.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ import pandas as pd
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from .. import report
+from .. import report, stats
 from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
 from ..manifest import ROLE_PRIMARY
 from ..stats_trend import spearman_trend
@@ -56,6 +58,7 @@ class Mean(BaseModel):
     mean: float | None
     sem: float | None
     n: int
+    censored: int = 0  # samples whose value lies beyond the depths sampled (right-censored λ)
 
 
 class SweepContrast(BaseModel):
@@ -73,6 +76,7 @@ class Trend(BaseModel):
     measure: str
     rho: float | None
     p: float | None
+    q: float | None = None  # p corrected over the run's measures at this value (BH)
     n: int
 
 
@@ -213,12 +217,24 @@ def measures_of(tool: str, columns: list[str]) -> list[str]:
     return out
 
 
+def _primary(per_sample: pd.DataFrame) -> pd.DataFrame:
+    return per_sample[per_sample["role"] == ROLE_PRIMARY] if "role" in per_sample else per_sample
+
+
 def _samples(per_sample: pd.DataFrame, measure: str) -> pd.DataFrame:
     """The rows a measure is summarised over: primary stacks, accepted λ fits only."""
-    rows = per_sample[per_sample["role"] == ROLE_PRIMARY] if "role" in per_sample else per_sample
+    rows = _primary(per_sample)
     if measure == LAMBDA_METRIC and "lambda_fit_ok" in rows:
         rows = rows[rows["lambda_fit_ok"] == 1]
     return rows
+
+
+def _censored(per_sample: pd.DataFrame, measure: str, condition: str) -> int:
+    """The primary samples of ``condition`` whose λ lies beyond the depths sampled."""
+    if measure != LAMBDA_METRIC or "lambda_censored" not in per_sample:
+        return 0
+    rows = _primary(per_sample)
+    return int((rows.loc[rows["group"] == condition, "lambda_censored"] == "above").sum())
 
 
 def _read_run(folder: Path, value: float, order: list[str], measures: list[str]) -> dict:
@@ -234,10 +250,20 @@ def _read_run(folder: Path, value: float, order: list[str], measures: list[str])
         for c, v in zip(order, by):
             sem = float(v.std(ddof=1) / math.sqrt(len(v))) if len(v) > 1 else None
             means.append(
-                Mean(value=value, measure=m, condition=c, mean=_num(v.mean()), sem=sem, n=len(v))
+                Mean(
+                    value=value,
+                    measure=m,
+                    condition=c,
+                    mean=_num(v.mean()),
+                    sem=sem,
+                    n=len(v),
+                    censored=_censored(per_sample, m, c),
+                )  # fmt: skip
             )
         t = spearman_trend([v.to_numpy() for v in by])
         trends.append(Trend(value=value, measure=m, rho=_num(t["rho"]), p=_num(t["p"]), n=t["n"]))
+    qs = stats.bh_fdr([math.nan if t.p is None else t.p for t in trends])
+    trends = [t.model_copy(update={"q": _num(q)}) for t, q in zip(trends, qs)]
     tests = pd.read_csv(folder / outputs["comparisons"], keep_default_na=False)
     contrasts = []
     for r in tests.to_dict("records"):
