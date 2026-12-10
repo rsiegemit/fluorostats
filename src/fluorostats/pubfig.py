@@ -57,6 +57,15 @@ FS = dict(title=7, label=7, tick=6, legend=6, annot=6, value=5.6, small=5, panel
 TEXT_WIDTH_IN = 5.147
 
 
+# Bundled with matplotlib, so present on every machine.
+BUNDLED_FONT = "DejaVu Sans"
+# The figures' typeface, most preferred first: the one list the house theme draws with,
+# the compact theme reorders, and the interface's exported figures name (`--fig-font` in
+# gui/src/styles/tokens.css, followed by `figure_text.FALLBACK_FONTS`; a test holds them
+# together).
+FIGURE_FONTS = ("Helvetica Neue", "Helvetica", "Arial", BUNDLED_FONT)
+
+
 def _compact_rc(font_scale: float) -> dict:
     """The "compact" theme: small sans-serif type on white, despined, no grid.
 
@@ -64,7 +73,6 @@ def _compact_rc(font_scale: float) -> dict:
     on figures (arrows, checkmarks, ±, µ, Greek, minus), so no text renders as a
     missing-glyph box whatever fonts the host machine has.
     """
-    fam = "DejaVu Sans"
     fs = {k: v * font_scale for k, v in FS.items()}
     return {
         # dpi: preview at 200, export raster fallback at 600 (safe for small insets)
@@ -74,7 +82,8 @@ def _compact_rc(font_scale: float) -> dict:
         "ps.fonttype": 42,  # embed TrueType, no Type-3, text stays selectable
         "svg.fonttype": "none",
         "font.family": "sans-serif",
-        "font.sans-serif": [fam, "Arial", "Helvetica"],
+        # the bundled face first, then the common system faces of `FIGURE_FONTS`
+        "font.sans-serif": [BUNDLED_FONT, *sorted(set(FIGURE_FONTS[1:-1]))],
         # a real U+2212 minus on negative tick labels, matching body text
         "axes.unicode_minus": True,
         # 5-7 pt window: ticks 6, axis/panel titles 7, legend/annot 6
@@ -159,7 +168,7 @@ _HOUSE_RC = {
     "ytick.major.width": 0.8,
     # Typography (sizes come from the font scale)
     "font.family": "sans-serif",
-    "font.sans-serif": ["Helvetica Neue", "Helvetica", "Arial", "DejaVu Sans"],
+    "font.sans-serif": list(FIGURE_FONTS),
     "figure.titleweight": "semibold",
     # Legend
     "legend.frameon": False,

@@ -134,8 +134,10 @@
   /* Type: the platform's own UI face (SF Pro on macOS, Segoe UI Variable on Windows).
      Nothing to download: works offline. No serif, no monospace. */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  /* Exported figures: the face journals expect, the same list the figure code draws with */
-  --fig-font: Helvetica, Arial, sans-serif;
+  /* Exported figures: the face journals expect, the list the figure code draws with
+     (pubfig.FIGURE_FONTS), then its fallbacks for CJK and emoji (figure_text.FALLBACK_FONTS);
+     tests/test_pubfig.py holds them equal */
+  --fig-font: "Helvetica Neue", Helvetica, Arial, "DejaVu Sans", "Hiragino Sans", "Hiragino Sans GB", "PingFang SC", "Noto Sans CJK SC", "Noto Sans CJK JP", "Source Han Sans SC", "Microsoft YaHei", "Arial Unicode MS", "Apple Color Emoji", "Noto Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Apple Symbols", sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   /* The only sizes. Pair each with its line height. */
   --text-xs: 11px; /* axis ticks and chart annotations only */
