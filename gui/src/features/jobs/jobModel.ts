@@ -202,7 +202,7 @@ const SIDE_RUNS: readonly string[] = ["stats", "power", "figure", "project", "re
 export function stoppedSummary(job: Pick<Job, "status" | "done" | "total"> & { kind?: string }): string {
   if (job.kind && !isAnalysisKind(job.kind)) return "Stopped before it finished, so nothing was written.";
   const { done, total } = progress(job);
-  const far = total === null ? (done ? `after ${done} ${done === 1 ? "stack" : "stacks"}` : "before any stack was measured") : `after ${done} of ${total} ${total === 1 ? "stack" : "stacks"}`;
+  const far = !done ? "before any stack was measured" : total === null ? `after ${done} ${done === 1 ? "stack" : "stacks"}` : `after ${done} of ${total} ${total === 1 ? "stack" : "stacks"}`;
   return `Stopped ${far}; no tables were written.`;
 }
 
