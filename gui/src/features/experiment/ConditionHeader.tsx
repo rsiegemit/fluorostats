@@ -6,6 +6,7 @@ import { BlankLine } from "./BlankLine";
 import { ColorDot } from "./ColorDot";
 import { type Action, type Condition, conditionSummary } from "./model";
 import type { MappedProblem } from "./problems";
+import { recheck } from "./thumbs";
 import s from "./ConditionRow.module.css";
 
 export interface HeaderProps {
@@ -21,11 +22,17 @@ export interface HeaderProps {
   blankOver: boolean;
   blankDrop: object;
   onChooseBlank: () => void;
+  /** Leave stacks out of the run (with an Undo): the answer to stacks that cannot be read. */
+  onLeaveOut: (stackIds: string[]) => void;
+  /** Remove the condition (with an Undo). */
+  onRemove: () => void;
 }
 
 /** The condition's colour dot, its name and how many stacks it has, its blank, and what is wrong with it. */
 export function ConditionHeader(p: HeaderProps) {
   const { condition: c, dispatch } = p;
+  const unreadable = p.problems.filter((x) => x.unreadable).flatMap((x) => x.stackIds);
+  const readable = c.stacks.filter((st) => !unreadable.includes(st.id));
   return (
     <div className={s.header}>
       <div className={s.nameLine}>
@@ -44,10 +51,13 @@ export function ConditionHeader(p: HeaderProps) {
           className={s.remove}
           label={`Remove ${c.name || "this condition"}`}
           icon={<Trash2 {...ICON} />}
-          onClick={() => dispatch({ type: "removeCondition", id: c.id })}
+          onClick={p.onRemove}
         />
       </div>
-      <p className={s.summary}>{conditionSummary(c, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras })}</p>
+      {/* the stacks that cannot be read are not counted: the problem below names them */}
+      <p className={s.summary}>
+        {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: readable }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras }) : "No stack that can be read"}
+      </p>
       {p.usesBlanks && <BlankLine condition={c} dispatch={dispatch} channel={p.channel} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
       <Problems {...p} />
     </div>
@@ -55,7 +65,7 @@ export function ConditionHeader(p: HeaderProps) {
 }
 
 /** Each problem as one sentence after a warning mark, with its one action. */
-function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlank }: HeaderProps) {
+function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlank, onLeaveOut }: HeaderProps) {
   const suggested = usesExtras ? c.stacks.filter((st) => st.suggestion) : [];
   return (
     <>
@@ -70,9 +80,26 @@ function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlan
       {problems.map((p) => (
         <Notice key={p.text}>
           <span title={p.missing?.join("\n")}>{p.text}</span>
+          {p.unreadable && <UnreadableActions condition={c} stackIds={p.stackIds} onLeaveOut={onLeaveOut} />}
         </Notice>
       ))}
       {suggested.length > 0 && <Notice>{extrasLine(suggested.length)}</Notice>}
+    </>
+  );
+}
+
+/** What to do about stacks that cannot be read: leave them out (with an Undo), or ask again once fixed in place. */
+function UnreadableActions({ condition: c, stackIds, onLeaveOut }: { condition: Condition; stackIds: string[]; onLeaveOut: (ids: string[]) => void }) {
+  const paths = c.stacks.filter((st) => stackIds.includes(st.id)).map((st) => st.path);
+  return (
+    <>
+      {" "}
+      <button type="button" className={s.link} onClick={() => onLeaveOut(stackIds)}>
+        {stackIds.length === 1 ? "Leave it out" : "Leave them out"}
+      </button>{" "}
+      <button type="button" className={s.link} onClick={() => recheck(paths)}>
+        Check again
+      </button>
     </>
   );
 }

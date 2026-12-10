@@ -93,6 +93,13 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     # a list's picture of it is quietly absent: no error in the browser's console (M7)
     thumb = c.get("/api/stack/thumb", params={"path": str(root / "garbage.tif")})
     assert thumb.status_code == 204 and not thumb.content
+    # its reason rides along, so Experiment can name it before a run would die on it
+    from urllib.parse import unquote
+
+    assert unquote(thumb.headers["X-Unreadable"]) == "not a TIFF file (it has no TIFF header)"
+    (root / "empty µ.tif").write_bytes(b"")
+    empty = c.get("/api/stack/thumb", params={"path": str(root / "empty µ.tif")})
+    assert unquote(empty.headers["X-Unreadable"]) == "the file is empty (0 bytes)"
     assert c.get("/api/stack/thumb", params={"path": str(root / "nope.tif")}).status_code == 404
 
 

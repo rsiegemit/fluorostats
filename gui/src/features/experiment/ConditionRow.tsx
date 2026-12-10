@@ -2,7 +2,10 @@ import clsx from "clsx";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { GripVertical, Plus } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
+import { useNavigate } from "react-router-dom";
+import { useApp } from "@/app/store";
 import { dirname } from "@/lib/format";
+import { viewWillChange } from "@/lib/focusRescue";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionHeader } from "./ConditionHeader";
 import type { Action, Condition, Draft } from "./model";
@@ -35,6 +38,10 @@ export interface ConditionRowProps {
   announce: (text: string) => void;
   /** Leave stacks out of the run (with an Undo). */
   onLeaveOut: (stackIds: string[]) => void;
+  /** Remove this condition and its stacks (with an Undo). */
+  onRemove: () => void;
+  /** Why the server cannot read a stack, by path. */
+  unreadable: ReadonlyMap<string, string>;
 }
 
 /** The line showing where a dragged condition would land: above this row, or below the last. */
@@ -89,6 +96,8 @@ export function ConditionRow(p: ConditionRowProps) {
         blankOver={drag.blankOver === c.id}
         blankDrop={drag.blank(c)}
         onChooseBlank={() => setPicker("blank")}
+        onLeaveOut={p.onLeaveOut}
+        onRemove={p.onRemove}
       />
       <Tiles {...p} onAdd={() => setPicker(picker === "stacks" ? null : "stacks")} adding={picker === "stacks"} />
       {picker && (
@@ -100,11 +109,12 @@ export function ConditionRow(p: ConditionRowProps) {
   );
 }
 
-function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
+function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
+  const openInExplore = useOpenInExplore();
   const move = (stackId: string, key: string) => {
     const action = keyboardMove(draft, stackId, key);
     if (!action || action.type !== "moveStacks") return;
@@ -126,6 +136,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
             slotBefore={slot === i}
             usesExtras={usesExtras}
             missing={missing.has(st.id)}
+            unreadable={unreadable.get(st.path)}
             drag={drag}
             onSelect={(mods) => selection.click(st.id, mods)}
             onMove={(key) => move(st.id, key)}
@@ -133,6 +144,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
             onKeep={() => dispatch({ type: "dismissSuggestion", id: c.id, stackId: st.id })}
             onLabel={(label) => dispatch({ type: "setLabel", id: c.id, stackId: st.id, label })}
             onLeaveOut={() => onLeaveOut([st.id])}
+            onOpen={() => openInExplore(st.path)}
           />
         </div>
       ))}
@@ -144,6 +156,17 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
       </div>
     </div>
   );
+}
+
+/** Open a stack in Explore (a tile's double-click), as Finder opens a file. */
+function useOpenInExplore() {
+  const navigate = useNavigate();
+  const openStack = useApp((st) => st.openStack);
+  return (path: string) => {
+    openStack(path);
+    viewWillChange();
+    navigate("/");
+  };
 }
 
 /**

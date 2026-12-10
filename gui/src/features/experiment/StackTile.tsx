@@ -27,6 +27,8 @@ interface StackTileProps {
   usesExtras: boolean;
   /** The file is gone: the tile says so instead of showing an empty square. */
   missing?: boolean;
+  /** Why the server cannot read the file: the tile says so instead of showing a picture. */
+  unreadable?: string;
   drag: TileDrag;
   onSelect: (mods: Modifiers) => void;
   /** Alt + an arrow: move the stack (left / right within its condition, up / down to the next one). */
@@ -37,15 +39,19 @@ interface StackTileProps {
   onLabel: (label: string) => void;
   /** Leave this stack out of the run, in one click (the sheet offers Undo). */
   onLeaveOut: () => void;
+  /** Double-click: open the stack in Explore. */
+  onOpen: () => void;
 }
 
 /** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
     with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
     tile is pointed at, focused or selected (the bulk bar marks a selection too). */
-export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, missing = false, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut }: StackTileProps) {
+export function StackTile({ stack, channel, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const extra = usesExtras && stack.role === "aux";
+  const mark = missing ? "missing" : unreadable !== undefined ? "unreadable" : null;
+  const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} cannot be read: ${unreadable}` : `${file}. Double-click to open it in Explore.`;
   const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
     if (ev.altKey && MOVE_KEYS.includes(ev.key)) {
       ev.preventDefault();
@@ -61,15 +67,16 @@ export function StackTile({ stack, channel, selected, lifted, slotBefore, usesEx
         role="button"
         tabIndex={0}
         aria-pressed={selected}
-        aria-label={`${name}${extra ? ", extra field" : ""}${missing ? ", missing" : ""}`}
+        aria-label={`${name}${extra ? ", extra field" : ""}${mark ? `, ${mark}` : ""}`}
         aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
-        title={missing ? `${file} is missing: ${stack.path}` : file}
+        title={title}
         className={clsx(s.pick, selected && s.selected, lifted && s.lifted)}
         onClick={(ev) => onSelect(modifiers(ev))}
+        onDoubleClick={mark ? undefined : onOpen}
         onKeyDown={onKeyDown}
         {...drag.tile(stack.id)}
       >
-        <Thumb path={missing ? null : stack.path} channel={channel} size="tile" missing={missing} />
+        <Thumb key={mark ?? ""} path={stack.path} channel={channel} size="tile" mark={mark} />
         {selected && (
           <span className={s.check} aria-hidden="true">
             <Check {...ICON_SM_STRONG} />

@@ -13,6 +13,8 @@ export interface Entry {
   reader_missing: string | null;
   /** An image beside a raw stack in its folder: a preview, which no analysis reads. */
   derived?: boolean;
+  /** A network volume mounted here, listed by name only: read only when the user opens it. */
+  network?: boolean;
 }
 
 /** A readable file format (`io.FORMATS`); `name` is what `Entry.format` names. */

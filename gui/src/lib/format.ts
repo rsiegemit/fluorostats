@@ -100,5 +100,8 @@ export const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\
     Any folder part is kept: "figures/a.png" → "figures/a". */
 export const fileStem = (name: string) => name.replace(/(\.ome)?\.[A-Za-z0-9]+$/, "");
 
+/** Words in a list: "a", "a and b", "a, b and c". */
+export const listed = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
 /** The folder holding a path. */
 export const dirname = (path: string) => path.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "") || "/";

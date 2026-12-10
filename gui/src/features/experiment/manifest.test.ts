@@ -46,6 +46,13 @@ const DOMAIN_SETTINGS = {
 };
 
 describe("buildManifest", () => {
+  it("names each condition without spaces around it; its stacks' paths keep the folder's own", () => {
+    let d = reducer(emptyDraft(), { type: "addCondition", name: "   leading spaces" });
+    d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/   leading spaces/s 1.tif"] });
+    const m = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: d, settings: DOMAIN_SETTINGS, title: "T", colors: COLORS });
+    expect(m.groups).toEqual([expect.objectContaining({ name: "leading spaces", stacks: [{ label: "leading spaces s 1", path: "/d/   leading spaces/s 1.tif", role: "primary" }] })]);
+  });
+
   it("writes exactly the domains keys, with hex colours and blanks", () => {
     const m = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: draft(), settings: DOMAIN_SETTINGS, title: "T", colors: COLORS });
     // the driver's own defaults (downsample, large diameter, figures) are left to it, not copied

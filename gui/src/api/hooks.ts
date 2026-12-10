@@ -8,6 +8,8 @@ import type { CommandId } from "./types";
 export const keys = {
   roots: ["roots"] as const,
   files: (path: string) => ["files", path] as const,
+  /** A folder and the folders under it, as a fill reads them. */
+  fillTree: (path: string) => ["fillTree", path] as const,
   meta: (path: string) => ["meta", path] as const,
   histogram: (path: string, ch: number) => ["histogram", path, ch] as const,
   analyses: ["analyses"] as const,

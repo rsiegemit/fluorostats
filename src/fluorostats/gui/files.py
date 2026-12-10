@@ -57,6 +57,8 @@ class Entry(BaseModel):
     # an image beside a raw stack in its folder: a preview, which no analysis reads
     # (`cli_paths.find_inputs`)
     derived: bool = False
+    # a network volume mounted here, listed by name only: opened only when the user opens it
+    network: bool = False
 
 
 class Listing(BaseModel):
@@ -212,7 +214,9 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
         if p.name.startswith("."):
             continue
         if str(p) in remote:
-            entries.append(Entry(name=p.name, path=str(p), kind="folder", modified=0.0))
+            entries.append(
+                Entry(name=p.name, path=str(p), kind="folder", modified=0.0, network=True)
+            )
             continue
         if p.is_dir() and is_companion_folder(p):
             continue

@@ -59,6 +59,11 @@ all zero, and a folder of stacks holding a blank, a truncated stack and a 2D ima
 and a folder whose names look like blanks: a Control condition's samples and a blank::
 
     named/Control/{Control 1,Control 2}.tif, named/Treated/{t1,t2,blank}.tif
+
+and layouts a fill must read honestly (`make_layouts`): files that cannot be read, stacks two
+levels down, and the same condition names under two batches::
+
+    corrupt/{Good,Mixed}/…, nested/{Control,Treated}/{day 1,day 7}/…, batches/{batch A,batch B}/…
 """
 
 from __future__ import annotations
@@ -361,13 +366,55 @@ def make_named_like_blanks(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_layouts(root: Path) -> dict[str, str]:
+    """Layouts a fill must read honestly: files that cannot be read beside good stacks, stacks
+    two levels down under each condition (a blank at the condition level), and a second level
+    repeating the same condition names under two batches::
+
+        corrupt/Good/{g1,g2}.tif, corrupt/Mixed/{m1,m2,zero bytes,not a tiff,truncated}.tif
+        nested/{Control,Treated}/blank.tif, nested/{Control,Treated}/{day 1,day 7}/{s1,s2}.tif
+        batches/{batch A,batch B}/{Control,Treated}/{blank,s1,s2}.tif
+    """
+    paths: dict[str, str] = {}
+    corrupt = root / "corrupt"
+    for i, (condition, stems) in enumerate((("Good", ("g1", "g2")), ("Mixed", ("m1", "m2")))):
+        (corrupt / condition).mkdir(parents=True)
+        for j, stem in enumerate(stems):
+            write_stack(corrupt / condition / f"{stem}.tif", droplets(seed=130 + 10 * i + j))
+    mixed = corrupt / "Mixed"
+    (mixed / "zero bytes.tif").write_bytes(b"")
+    (mixed / "not a tiff.tif").write_text("not a TIFF", encoding="utf-8")
+    whole = (mixed / "m1.tif").read_bytes()
+    (mixed / "truncated.tif").write_bytes(whole[: len(whole) // 3])
+    paths["corrupt"] = str(corrupt)
+    for i, condition in enumerate(("Control", "Treated")):
+        folder = root / "nested" / condition
+        for j, day in enumerate(("day 1", "day 7")):
+            (folder / day).mkdir(parents=True)
+            for k in (1, 2):
+                vol = droplets(seed=150 + 10 * i + 3 * j + k, factor=1.5 + i)
+                write_stack(folder / day / f"s{k}.tif", vol)
+        write_stack(folder / "blank.tif", np.full(SHAPE, 100.0))
+    paths["nested"] = str(root / "nested")
+    for i, batch in enumerate(("batch A", "batch B")):
+        for j, condition in enumerate(("Control", "Treated")):
+            folder = root / "batches" / batch / condition
+            folder.mkdir(parents=True)
+            write_stack(folder / "blank.tif", np.full(SHAPE, 100.0))
+            for k in (1, 2):
+                vol = droplets(seed=170 + 10 * i + 3 * j + k, factor=1.5 + j)
+                write_stack(folder / f"s{k}.tif", vol)
+    paths["batches"] = str(root / "batches")
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_timecourse, make_edge, make_many)
-    parts += (make_named_like_blanks,)
+    parts += (make_named_like_blanks, make_layouts)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 
