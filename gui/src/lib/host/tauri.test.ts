@@ -5,6 +5,7 @@ const calls = vi.hoisted(() => ({
   invoke: vi.fn(),
   open: vi.fn(),
   message: vi.fn(),
+  ask: vi.fn(),
   openPath: vi.fn(),
   openUrl: vi.fn(),
   reveal: vi.fn(),
@@ -27,7 +28,7 @@ vi.mock("@tauri-apps/api/app", () => ({ getVersion: calls.version }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ setTitle: calls.setTitle, setFocus: calls.windowFocus }) }));
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: calls.dragDrop, setFocus: calls.webviewFocus }) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: calls.listen }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: calls.open, message: calls.message }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: calls.open, message: calls.message, ask: calls.ask }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openPath: calls.openPath, openUrl: calls.openUrl, revealItemInDir: calls.reveal }));
 vi.mock("@tauri-apps/api/menu", () => ({
   Menu: { new: calls.menuNew },
@@ -202,6 +203,14 @@ describe("the desktop host", () => {
     expect(host.storage()?.getItem("k")).toBe("v");
     await host.notify("Saved");
     expect(calls.message).toHaveBeenCalledWith("Saved", { title: "FluoroStats", kind: "info" });
+  });
+
+  it("asks a question in the system's own sheet, then gives the page the keyboard back", async () => {
+    calls.ask.mockResolvedValueOnce(true);
+    const question = { title: "Stop the run?", message: "No tables are written.", ok: "Stop the run", cancel: "Keep running" };
+    expect(await tauriHost().confirm(question)).toBe(true);
+    expect(calls.ask).toHaveBeenCalledWith("No tables are written.", { title: "Stop the run?", kind: "warning", okLabel: "Stop the run", cancelLabel: "Keep running" });
+    expect(calls.webviewFocus).toHaveBeenCalled();
   });
 });
 

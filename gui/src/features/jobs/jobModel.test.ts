@@ -6,6 +6,7 @@ import {
   emptyStream,
   errorInWords,
   failureAdvice,
+  stoppedSummary,
   fmtWhen,
   isActive,
   isFinal,
@@ -208,6 +209,17 @@ describe("failure advice", () => {
     }
     expect(failureAdvice({ status: "failed", error: "boom", kind: "stats" })).toMatch(/where you set it up/);
     expect(failureAdvice({ status: "failed", error: "boom", kind: "depth" })).toMatch(/Experiment/);
+  });
+});
+
+describe("a stopped run, in one plain sentence", () => {
+  it("says how far it got and that no tables were written; a side run says it did not finish", () => {
+    expect(stoppedSummary({ status: "cancelled", done: 6, total: 15, kind: "depth" })).toBe("Stopped after 6 of 15 stacks; no tables were written.");
+    expect(stoppedSummary({ status: "cancelled", done: 1, total: 1, kind: "domains" })).toBe("Stopped after 1 of 1 stack; no tables were written.");
+    expect(stoppedSummary({ status: "cancelled", done: 0, total: null, kind: "quant3d" })).toBe("Stopped before any stack was measured; no tables were written.");
+    expect(stoppedSummary({ status: "cancelled", done: 0, total: null, kind: "stats" })).toBe("Stopped before it finished, so nothing was written.");
+    // the advice never says otherwise
+    expect(failureAdvice({ status: "cancelled", error: null, kind: "depth" })).toBe("You stopped this run. Run it again from Experiment.");
   });
 });
 

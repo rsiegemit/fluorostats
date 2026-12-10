@@ -13,6 +13,7 @@ const fake = vi.hoisted(() => ({
   saveFile: vi.fn(),
   reveal: vi.fn(),
   notify: vi.fn(async () => {}),
+  confirm: vi.fn(async () => null),
 }));
 vi.mock("./index", () => ({ host: fake }));
 vi.mock("@/api/hooks", () => ({

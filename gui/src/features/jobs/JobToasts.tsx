@@ -56,7 +56,7 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
 
   const Icon = failed ? CircleAlert : CircleCheck;
   const title = useRunLabel()(job).title;
-  const verb = ok ? "finished" : failed ? "failed" : job.status === "cancelled" ? "was cancelled" : "stopped";
+  const verb = ok ? "finished" : failed ? "failed" : job.status === "cancelled" ? "was stopped" : "stopped part-way";
   return (
     <div
       className={clsx(s.toast, failed && s.failed)}
