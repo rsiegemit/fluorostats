@@ -9,6 +9,7 @@ import { useModKey } from "@/lib/useModKey";
 import { count, type Draft, stacksSentence, type Uses } from "./model";
 import { usesExtras } from "./manifest";
 import { DatasetSwitch } from "./DatasetSwitch";
+import type { MappedProblem } from "./problems";
 import { SaveForm } from "./SaveForm";
 import { SheetBody } from "./SheetBody";
 import type { Experiment } from "./useExperiment";
@@ -40,21 +41,26 @@ export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experime
 
 
 /** Where the conditions came from, in one sentence: "16 stacks from Dextran 19.11, in four conditions." */
-export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }): string {
-  const stacks = stacksSentence(
+export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }, missing = 0): string {
+  const counted = stacksSentence(
     draft.conditions.flatMap((c) => c.stacks),
     uses,
   );
+  // the files gone are said at once, so the count is not read as what the run will read
+  const stacks = missing ? `${counted} (${missing} missing)` : counted;
   const from = draft.folder ? ` from ${datasetName(draft.folder)}` : "";
   const control = draft.conditions.find((c) => c.id === draft.control);
   const lead = `${stacks.charAt(0).toUpperCase()}${stacks.slice(1)}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
   return control ? `${lead} ${control.name || "The first"} is the control.` : lead;
 }
 
+/** How many of the draft's stacks the engine says are missing (a missing blank is not a stack). */
+export const missingStacks = (problems: readonly MappedProblem[]): number => new Set(problems.filter((p) => p.missing && !p.blank).flatMap((p) => p.stackIds)).size;
+
 const subtitleOf = (ex: Experiment) =>
   ex.manifestKind
     ? ex.showSheet
-      ? sheetSentence(ex.draft, { blanks: ex.blanksUsed, extras: usesExtras(ex.manifestKind) })
+      ? sheetSentence(ex.draft, { blanks: ex.blanksUsed, extras: usesExtras(ex.manifestKind) }, missingStacks(ex.mapped))
       : null
     : ex.effectiveInput
       ? `The analysis reads ${basename(ex.effectiveInput)}, one sub-folder per condition.`

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { conditionSummary, countDraft, type Draft, emptyDraft, readiness, reducer, stackLabel } from "./model";
+import { missingStacks, sheetSentence } from "./ExperimentSheet";
 
 const withTwo = (): Draft => {
   const d = reducer(emptyDraft(), { type: "addCondition", name: "GelMA" });
@@ -124,6 +125,24 @@ describe("summaries", () => {
     expect(readiness(two, depth)).toBe("2 stacks and two extra fields in two conditions");
     const onlyExtra = reducer(d, { type: "setRole", id: b!.id, stackId: d.conditions[1]!.stacks[0]!.id, role: "aux" });
     expect(conditionSummary(onlyExtra.conditions[1]!, false, depth)).toBe("Only an extra field");
+  });
+
+  it("say how many of the stacks are missing, so the count is not read as runnable", () => {
+    let d: Draft = { ...withTwo(), folder: "/data/Lab Gel Dextran" };
+    const [a, b] = d.conditions;
+    d = reducer(d, { type: "addStacks", id: a!.id, paths: ["/x/1.oib", "/x/2.oib", "/x/3.oib"] });
+    d = reducer(d, { type: "addStacks", id: b!.id, paths: ["/y/1.oib", "/y/2.oib", "/y/3.oib"] });
+    const uses = { blanks: false, extras: false };
+    expect(sheetSentence(d, uses)).toBe("6 stacks from Lab Gel Dextran, in two conditions.");
+    expect(sheetSentence(d, uses, 2)).toBe("6 stacks (2 missing) from Lab Gel Dextran, in two conditions.");
+    const gone = d.conditions[0]!.stacks.slice(0, 2).map((s) => s.id);
+    const problems = [
+      { text: "", conditionId: a!.id, conditionIds: [a!.id], stackIds: gone, blank: false, missing: ["/x/1.oib", "/x/2.oib"] },
+      { text: "", conditionId: a!.id, conditionIds: [a!.id], stackIds: [], blank: true, missing: ["/x/blank.oib"] },
+      { text: "", conditionId: b!.id, conditionIds: [b!.id], stackIds: [d.conditions[1]!.stacks[0]!.id], blank: false },
+    ];
+    // a missing blank is not a stack; a problem that is not about a missing file is not counted
+    expect(missingStacks(problems)).toBe(2);
   });
 });
 
