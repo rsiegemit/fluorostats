@@ -24,7 +24,7 @@ from pydantic import BaseModel
 
 from .. import io as fio
 from ..cli_paths import LOSSY_SUFFIXES, holds_raw_stack, is_companion_folder, same_picture
-from ..ground_truth import is_label_image
+from ..ground_truth import is_label_image, label_partners
 from ..io_vendors import install_hint
 from . import prefs
 from .prefs import PREFS_FILE, read_prefs, write_prefs
@@ -63,8 +63,12 @@ class Entry(BaseModel):
     derived: bool = False
     # a lossily compressed picture (JPEG): its pixels are not the ones imaged
     lossy: bool = False
-    # a label image or mask (`ground_truth.is_label_image`): ground truth, never a sample
+    # named like a label image or mask (`ground_truth.is_label_image`): ground truth, so a
+    # run asks before measuring it as a sample
     labels: bool = False
+    # the image beside it that it labels (`ground_truth.label_partners`): a quant run leaves
+    # it out of its samples by default (``--label-images beside``)
+    label_of: str | None = None
     # a network volume mounted here, listed by name only: opened only when the user opens it
     network: bool = False
 
@@ -248,6 +252,14 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
                 labels=kind in ("volume", "image") and p.is_file() and is_label_image(p),
             )
         )
+    files = [Path(e.path) for e in entries if e.kind in ("volume", "image")]
+    partners = label_partners(files) if any(e.labels for e in entries) else {}
+    entries = [
+        e.model_copy(update={"label_of": str(partners[Path(e.path)])})
+        if Path(e.path) in partners
+        else e
+        for e in entries
+    ]
     entries.sort(key=lambda e: (e.kind not in ("folder", "run"), e.name.lower()))
     parent = None if folder in roots else str(folder.parent)
     return Listing(path=str(folder), parent=parent, entries=entries, in_run=in_run(folder, roots))

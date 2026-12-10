@@ -80,7 +80,7 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     await userEvent.type(screen.getByRole("textbox", { name: "Z-step (µm)" }), "2");
     await userEvent.click(screen.getByRole("button", { name: "Use this size" }));
     expect(ex.setSetting).toHaveBeenCalledWith("pixel_size_um", "0.5");
-    expect(ex.run).toHaveBeenCalledWith([], { pixel_size_um: "0.5", z_step_um: "2" });
+    expect(ex.run).toHaveBeenCalledWith([], null, { pixel_size_um: "0.5", z_step_um: "2" });
   });
 
   it("measures in pixels when asked", async () => {
@@ -88,7 +88,7 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await userEvent.click(screen.getByRole("button", { name: "Measure in pixels" }));
-    expect(ex.run).toHaveBeenCalledWith([], {});
+    expect(ex.run).toHaveBeenCalledWith([], null, {});
   });
 
   it("does not ask for a pixel size the settings already give", async () => {

@@ -72,8 +72,16 @@ export function plotLook(names: readonly string[], conditionFrom: unknown, paper
 export const folderOptions = (params: readonly Param[], settings: SettingValues): SettingValues =>
   Object.fromEntries(Object.entries(settings).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(params.find((p) => p.name === k)?.default)));
 
-/** A folder run's settings with the files the user chose as blanks, left out of its samples (`--leave-out`). */
-export const withLeftOut = (options: SettingValues, leaveOut: readonly string[]): SettingValues => (leaveOut.length ? { ...options, leave_out: [...leaveOut] } : options);
+/** A folder run's settings with the files the user chose as blanks, left out of its samples (`--leave-out`), and
+    what Run was told about the files named like label images (`--label-images`: "all" left out, "none" measured). */
+export const withLeftOut = (options: SettingValues, leaveOut: readonly string[], labelImages: LabelImages | null = null): SettingValues => ({
+  ...options,
+  ...(leaveOut.length ? { leave_out: [...leaveOut] } : {}),
+  ...(labelImages ? { label_images: labelImages } : {}),
+});
+
+/** Run's answer about the files named like label images: leave them all out, or measure them all. */
+export type LabelImages = "all" | "none";
 
 /** A folder analysis run on the experiment's conditions: the folder holding every stack, and the
     conditions as groups in run order, each in its paper colour, the control marked (`--conditions`),
@@ -96,7 +104,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, grouped = false, man
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string[]>([]);
 
-  const run = async (leaveOut: readonly string[] = [], answered: SettingValues = {}) => {
+  const run = async (leaveOut: readonly string[] = [], labelImages: LabelImages | null = null, answered: SettingValues = {}) => {
     // settings a question before the run just set (a time-lapse, a pixel size): this render has not seen them yet
     const settings = { ...given, ...answered };
     if (!kind || blocked) return;
@@ -112,7 +120,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, grouped = false, man
           ? await api.submitJob(groupedJob(kind, label, draft, folderOptions(analysis?.params ?? [], settings), leaveOut, output_dir))
           : await api.submitJob({
               kind, label, input_dir: input, output_dir,
-              params: withLeftOut({ ...folderOptions(analysis?.params ?? [], settings), ...plotLook(conditions, settings.condition_from ?? "parent") }, [...leftOut, ...leaveOut]),
+              params: withLeftOut({ ...folderOptions(analysis?.params ?? [], settings), ...plotLook(conditions, settings.condition_from ?? "parent") }, [...leftOut, ...leaveOut], labelImages),
               // the files left out of a folder run by the user (one that could not be read): recorded as left out, not as blanks
               ...(leftOut.length ? { left_out: [...leftOut] } : {}),
             });

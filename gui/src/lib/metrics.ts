@@ -430,6 +430,12 @@ export function metricInfo(column: string, analysis?: AnalysisId | null): Metric
   return shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" };
 }
 
+/** Whether the dictionary names `column` as a measure (or a measure's window), not a record of how it was made. */
+export const isKnownMeasure = (column: string): boolean => {
+  const info = METRICS[column] ?? (windowBase(column) ? METRICS[windowBase(column)!] : undefined);
+  return !!info && !info.bookkeeping;
+};
+
 /** A per-sample column's metric; a per-window column ("auc_absolute_0_100um") is read as its metric and window label. */
 export function columnMetric(column: string, analysis?: AnalysisId | null): { info: MetricInfo; window: string | null } {
   if ((analysis && METRICS[`${analysis}:${column}`]) || METRICS[column]) return { info: metricInfo(column, analysis), window: null };
@@ -453,12 +459,16 @@ export const measureValidityFilters = (metrics: readonly string[], columns: read
   });
 
 /** A label with its unit in brackets, once: "Network length (µm)", but "Normalised AUC, 0–200 µm" as it is. */
-export const labelWithUnit = (label: string, unit: string | null | undefined): string => (unit && !label.includes(unit) ? `${label} (${unit})` : label);
+/** A label and its unit in brackets, "Network length (µm)"; a label that already ends in brackets takes the unit
+    inside them, "Viability (by area, %)", never a second pair ("Viability (by area) (%)"). */
+export function labelWithUnit(label: string, unit: string | null | undefined): string {
+  if (!unit || label.includes(unit)) return label;
+  return label.endsWith(")") ? `${label.slice(0, -1)}, ${unit})` : `${label} (${unit})`;
+}
 
 /** A value axis's title: the measure and its unit, "Volume fraction (%)", "Network length (µm)"; never the unit twice ("Normalised AUC, 0–200 µm"). */
 export function axisTitle(info: Pick<MetricInfo, "label" | "format" | "unit">): string {
-  const unit = info.format === "percent" ? "%" : info.format === "fold" ? "×" : info.unit;
-  return unit && !info.label.includes(unit) ? `${info.label} (${unit})` : info.label;
+  return labelWithUnit(info.label, info.format === "percent" ? "%" : info.format === "fold" ? "×" : info.unit);
 }
 
 /** A value in its metric's format: the number, and the unit to show beside it ("%" for a share). */
