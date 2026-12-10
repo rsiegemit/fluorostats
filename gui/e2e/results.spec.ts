@@ -232,6 +232,25 @@ test.describe("a finished domains run", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("Tables › Make a figure keeps the run's condition colours and waits for a measure", async ({ page }) => {
+    await tab(page, /^Tables/).click();
+    await tabPanel(page).getByRole("navigation", { name: "Tables" }).locator('[title="domains_per_stack.csv"]').click();
+    await tabPanel(page).getByRole("button", { name: "Analyse" }).click();
+    await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Make a figure…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Make a figure" });
+    const run = dialog.getByRole("button", { name: "Run" });
+    await expect(dialog.getByText("Choose Measures to plot.")).toBeVisible();
+    await expect(run).toBeDisabled();
+    await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("checkbox").first().check();
+    await expect(run).toBeEnabled();
+    const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+    await run.click();
+    const body = (await submitted).postDataJSON() as { kind: string; params: Record<string, unknown> };
+    expect(body.kind).toBe("figure");
+    expect(body.params.order).toBe("Control, Treated");
+    expect(body.params.colors).toMatch(/^Control=#[0-9a-f]{6}, Treated=#[0-9a-f]{6}$/);
+  });
+
   test("a dot opens its stack in Explore", async ({ page }) => {
     const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
     await share.getByRole("button", { name: /^c1, Control: / }).click();

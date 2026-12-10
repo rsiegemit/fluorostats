@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { defaultOutput, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { defaultOutput, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -165,6 +165,35 @@ describe("figure columns", () => {
     expect(missingColumns(params, { label: "metric", value: "gone" }, lollipop, pairwise)).toEqual(["Choose Value: this table has no column “gone”."]);
     expect(missingColumns(params, { label: "metric", value: null }, { ...lollipop, defaults: {} }, pairwise)).toEqual(["Choose Value."]);
     expect(missingColumns(params, {}, null, pairwise)).toEqual([]);
+  });
+
+  it("holds a figure until it has a measure to plot, and names a measure the table lacks", () => {
+    const strip = { id: "strip", label: "Strip", help: "", takes: ["group", "metric"], defaults: { group: "condition" }, required: ["group", "metric"] };
+    const params = [param("group", "column"), { ...param("metric", "metrics", []), label: "Measures to plot" }];
+    const columns = ["group", "area"];
+    expect(missingColumns(params, { group: "group", metric: [] }, strip, columns)).toEqual(["Choose Measures to plot."]);
+    expect(missingColumns(params, { group: "group", metric: ["area", "gone"] }, strip, columns)).toEqual(["Choose Measures to plot: this table has no column “gone”."]);
+    expect(missingColumns(params, { group: "group", metric: ["area"] }, strip, columns)).toEqual([]);
+  });
+});
+
+describe("a figure's colours from its run", () => {
+  const paper = ["#111111", "#222222", "#333333", "#444444", "#555555", "#666666", "#777777"];
+  const run = { order: ["Lab Gel", "Gel A", "Gel B"], control: "Lab Gel", recolour: null };
+
+  it("lists the table's groups in the run's order, each in its condition colour, the control in grey", () => {
+    expect(runColorsStart(figure, ["Gel B", "Lab Gel", "Gel A"], run, paper)).toEqual({
+      order: "Lab Gel, Gel A, Gel B",
+      colors: "Lab Gel=#777777, Gel A=#111111, Gel B=#222222",
+    });
+    // a control the user recoloured keeps that colour
+    expect(runColorsStart(figure, ["Gel A", "Lab Gel"], { ...run, recolour: "#cc79a7" }, paper).colors).toBe("Lab Gel=#cc79a7, Gel A=#111111");
+  });
+
+  it("leaves the command's own colours outside a run, for groups that are not the run's conditions, and for other commands", () => {
+    expect(runColorsStart(figure, ["Gel A"], undefined, paper)).toEqual({});
+    expect(runColorsStart(figure, ["s1", "s2"], run, paper)).toEqual({});
+    expect(runColorsStart({ ...figure, id: "stats" }, ["Gel A"], run, paper)).toEqual({});
   });
 });
 

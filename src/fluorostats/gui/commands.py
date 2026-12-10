@@ -314,12 +314,12 @@ FIGURE_KINDS = {
 # The column settings each figure kind reads from every row (`cli_figures`' `_need` and
 # `_groups`); the others it draws without (a lollipop's interval, a heatmap's stars).
 FIGURE_REQUIRED = {
-    "strip": ["group"],
-    "box": ["group"],
+    "strip": ["group", "metric"],
+    "box": ["group", "metric"],
     "heatmap": ["rows", "value"],
     "forest": ["label", "value", "low", "high"],
     "lollipop": ["label", "value"],
-    "modality": ["group", "modality"],
+    "modality": ["group", "modality", "metric"],
 }
 
 PANEL_LABELS = {

@@ -17,6 +17,7 @@ import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { PANEL_CHART_H, TOOLS } from "./tools";
+import { parentRunOf } from "./runFacts";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
@@ -124,7 +125,7 @@ function TrendSetup({ board, metric }: { board: Board; metric: MetricSpec }) {
     <CommandDialog
       command="stats"
       input={board.perSamplePath}
-      run={{ path: board.run.path, control: board.control }}
+      run={parentRunOf(board.run)}
       given={{ group: board.spec.groupColumn, metrics: [metric.column], analyses: ["trend"] }}
       onClose={() => board.setTrend(null)}
     />
@@ -133,7 +134,7 @@ function TrendSetup({ board, metric }: { board: Board; metric: MetricSpec }) {
 
 /** The agreement of this measure with another the run measured on the same samples: the second is the user's to choose. */
 function AgreementSetup({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
-  return <CommandDialog command="agreement" input={board.perSamplePath} run={{ path: board.run.path, control: board.control }} given={{ method_a: metric.column }} onClose={onClose} />;
+  return <CommandDialog command="agreement" input={board.perSamplePath} run={parentRunOf(board.run)} given={{ method_a: metric.column }} onClose={onClose} />;
 }
 
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
