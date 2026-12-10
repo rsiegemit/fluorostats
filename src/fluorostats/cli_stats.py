@@ -15,6 +15,7 @@ import click
 import pandas as pd
 
 from . import cli_options, plots, pubfig, report, table_power, table_stats
+from .table_io import read_table
 
 STATS_OUTPUTS = tuple(f for _, files in table_stats.ANALYSES.values() for f in files) + (
     "run_config.json",
@@ -76,7 +77,7 @@ def _emptied(table: Path, group_col: str, groups: list[str], order: str | None) 
     """The groups of ``order`` the table has but --where left without a row, said to be
     left out of the order."""
     named = [g.strip() for g in (order or "").split(",") if g.strip()]
-    present = set(pd.read_csv(table)[group_col].dropna().astype(str))
+    present = set(read_table(table)[group_col].dropna().astype(str))
     emptied = [g for g in named if g not in groups and g in present]
     if emptied:
         verb = "has" if len(emptied) == 1 else "have"

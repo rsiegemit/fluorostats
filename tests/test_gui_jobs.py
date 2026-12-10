@@ -483,9 +483,16 @@ def test_run_listing_is_bounded_and_survives_a_bad_record(env, monkeypatch):
 def test_bad_input_is_a_client_error_not_a_crash(env):
     c, run, root = env["client"], env["paths"]["run"], env["root"]
     assert c.get("/api/run/table", params={"path": f"{run}/missing.csv"}).status_code == 404
+    # a spreadsheet's Windows encoding is read, not refused (`table_io`)
     (root / "latin1.csv").write_bytes("name\ncaf\xe9\n".encode("latin-1"))
     r = c.get("/api/run/table", params={"path": str(root / "latin1.csv")})
-    assert r.status_code == 422 and "latin1.csv" in r.json()["detail"]
+    assert r.status_code == 200 and r.json()["rows"] == [["café"]]
+    locked = root / "locked.csv"
+    locked.write_text("a\n1\n")
+    locked.chmod(0)
+    r = c.get("/api/run/table", params={"path": str(locked)})
+    locked.chmod(0o644)
+    assert r.status_code == 422 and "locked.csv" in r.json()["detail"]
     job = c.app.state.jobs
     j = job.submit("quant3d", {"input_dir": str(root)}, None, "x")
     job.wait(j.id, timeout=120)

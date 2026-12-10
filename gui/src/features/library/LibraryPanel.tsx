@@ -10,12 +10,12 @@ import { useApp } from "@/app/store";
 import { basename } from "@/lib/format";
 import { TableDialog } from "@/features/commands/TableActions";
 import { FileList, type RowAction } from "./FileList";
-import { FOLDER_UNLISTED, formatsText, isStack, readerHint } from "./libraryModel";
+import { FOLDER_UNLISTED, formatsText, isStack, isTableName, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
 
 /** A results table (CSV): statistics, sample-size planning and figures run on it. */
-const isTable = (e: Entry) => e.kind !== "folder" && e.name.toLowerCase().endsWith(".csv");
+const isTable = (e: Entry) => e.kind !== "folder" && isTableName(e.name);
 
 /** The row's action: a folder becomes an experiment, results and experiments open, a table offers its commands. */
 function entryAction(e: Entry, navigate: NavigateFunction, open: (e: Entry) => void): RowAction | null {
