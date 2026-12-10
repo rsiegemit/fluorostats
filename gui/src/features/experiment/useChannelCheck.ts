@@ -3,25 +3,35 @@ import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { basename } from "@/lib/format";
-import { channelOutliers, outlierSentence } from "@/lib/channels";
 import type { ManifestKind } from "./manifest";
 import { type Draft, stackName } from "./model";
-import { blankNotes, unblankedNote, type BlankNote, type Imaged } from "./stackChecks";
+import { blankNotes, type BlankNote, type Imaged } from "./stackChecks";
 
 /** The analyses that read a live and a dead channel from every stack. */
 const TWO_CHANNEL: readonly ManifestKind[] = ["viability"];
 
 type Metas = Map<string, StackMeta>;
 
-/** The stacks whose channel names are not the ones most stacks have, a sentence each. */
-function channelNotes(draft: Draft, meta: Metas): string[] {
-  const read = draft.conditions.flatMap((c) =>
+/** A stack whose channel names show no live or dead dye, with the sentence that says so. */
+export interface OddChannels {
+  stackId: string;
+  label: string;
+  sentence: string;
+}
+
+/**
+ * The stacks still counted whose channel names show no live or dead dye (a DAPI and far-red stack among
+ * Live/Dead stacks), from the server's `live_dead_note` (`viability.channel_note`): their channels would be
+ * taken by position. None when the settings name both channels, which the run then uses as given.
+ */
+export function oddChannels(draft: Draft, meta: ReadonlyMap<string, Pick<StackMeta, "live_dead_note">>, explicit = false): OddChannels[] {
+  if (explicit) return [];
+  return draft.conditions.flatMap((c) =>
     c.stacks.flatMap((st) => {
-      const m = meta.get(st.path);
-      return m ? [{ label: stackName(st), names: m.channels.map((ch) => ch.name) }] : [];
+      const note = st.role === "primary" ? meta.get(st.path)?.live_dead_note : undefined;
+      return note ? [{ stackId: st.id, label: stackName(st), sentence: `${stackName(st)}: ${note}.` }] : [];
     }),
   );
-  return channelOutliers(read).map(outlierSentence);
 }
 
 /** A stack or blank as its metadata images it, or null before it is read. */
@@ -51,22 +61,20 @@ function useMetas(paths: readonly string[]): Metas {
 }
 
 /**
- * What each stack's metadata says before the run, a sentence each: a stack whose channel
- * names are not the ones most stacks have (a DAPI stack among Live/Dead stacks).
+ * What each stack's metadata says before the run, a sentence each (`notes`): a stack whose channel
+ * names show no live or dead dye (a DAPI stack among Live/Dead stacks, unless `explicitChannels`;
+ * those stacks are also `odd`, for Run to ask about).
  */
-export function useChannelCheck(draft: Draft, kind: ManifestKind | null): string[] {
+export function useChannelCheck(draft: Draft, kind: ManifestKind | null, explicitChannels = false): { notes: string[]; odd: OddChannels[] } {
   const channels = !!kind && TWO_CHANNEL.includes(kind);
   const meta = useMetas(channels ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : []);
-  return channels ? channelNotes(draft, meta) : [];
+  const odd = channels ? oddChannels(draft, meta, explicitChannels) : [];
+  return { notes: odd.map((o) => o.sentence), odd };
 }
 
-/**
- * For an experiment whose analysis takes blanks: a condition without one among conditions with
- * one, and, for a depth run, a blank that ends above its condition's stacks or was imaged at
- * another size, a note per kind.
- */
+/** For a depth run with blanks: blanks that end above their condition's stacks or were imaged at another size, a note per kind. */
 export function useBlankCheck(draft: Draft, kind: ManifestKind | null, blanksUsed: boolean): BlankNote[] {
   const blanks = blanksUsed && kind === "depth";
   const meta = useMetas(blanks ? [...new Set(draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...c.blanks]))] : []);
-  return [...(kind && blanksUsed ? unblankedNote(draft.conditions) : []), ...(blanks ? depthBlankNotes(draft, meta) : [])];
+  return blanks ? depthBlankNotes(draft, meta) : [];
 }

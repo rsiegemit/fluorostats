@@ -15,12 +15,16 @@ export function pyG(x: number): string {
 }
 
 const LABEL = /^(-?[\d.]+(?:e[+-]?\d+)?)_(-?[\d.]+(?:e[+-]?\d+)?)um$/;
+/** One depth, as `depth_tables.retention_column` names it: "240um", "12p5um". */
+const DEPTH = /^(\d+)(?:p(\d+))?um$/;
 
 /** A window label in words: "full" → "full depth", "0_100um" → "0–100 µm"; any other text as it is. */
 export function windowTitle(label: string): string {
   if (label === "full") return "full depth";
   const m = LABEL.exec(label);
-  return m ? `${pyG(Number(m[1]))}–${pyG(Number(m[2]))} µm` : label;
+  if (m) return `${pyG(Number(m[1]))}–${pyG(Number(m[2]))} µm`;
+  const d = DEPTH.exec(label);
+  return d ? `${d[1]}${d[2] ? `.${d[2]}` : ""} µm` : label;
 }
 
 /** The label of a recorded window spec: [0, 100] → "0_100um", "full" or ["full"] → "full"; a label as it is. */

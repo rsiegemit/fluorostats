@@ -74,5 +74,6 @@ export function browserHost(): Host {
     notify: async (message) => {
       window.alert(message);
     },
+    confirm: async () => null,
   };
 }

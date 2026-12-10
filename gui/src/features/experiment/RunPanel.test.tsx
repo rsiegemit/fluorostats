@@ -37,6 +37,8 @@ const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
     runLabel: "Run",
     run,
     dispatch: () => {},
+    mapped: [],
+    out: { leaveOut: () => {} },
   }) as unknown as Experiment;
 
 describe("RunPanel", () => {
@@ -102,6 +104,20 @@ describe("RunPanel", () => {
     expect(screen.getAllByText(/blank ends above/)).toHaveLength(1);
     expect(screen.getByText("Each blank (2)")).toBeInTheDocument();
     expect(screen.getByText(items[1]!)).toBeInTheDocument();
+  });
+});
+
+describe("RunPanel: files that cannot be read", () => {
+  it("holds the run, and leaves them out in one click", async () => {
+    const leaveOut = vi.fn();
+    const bad = { text: "", conditionId: "c1", conditionIds: ["c1"], stackIds: ["b", "c"], blank: false, unreadable: true };
+    const blocked = "2 files cannot be read. Leave them out to run the rest.";
+    const ex = { ...experiment(vi.fn(() => Promise.resolve())), blocked, mapped: [bad], out: { leaveOut } } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+    expect(screen.getByText(blocked)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Leave them out" }));
+    expect(leaveOut).toHaveBeenCalledWith(["b", "c"]);
   });
 });
 

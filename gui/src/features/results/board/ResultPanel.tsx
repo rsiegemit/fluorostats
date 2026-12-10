@@ -12,7 +12,7 @@ import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
-import { captionLine, findingSentence } from "./findings";
+import { captionLine, findingSentence, longNames } from "./findings";
 import { JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
@@ -133,13 +133,13 @@ const atStyle = (index: number) => ({ "--at": index }) as CSSProperties;
 const TREND_MIN = 3;
 
 /** A trend of one measure across the conditions: Compare groups with its trend test, set up on this run's per-sample table. */
-function TrendSetup({ board, metric }: { board: Board; metric: MetricSpec }) {
+export function TrendSetup({ board, metrics }: { board: Board; metrics: readonly string[] }) {
   return (
     <CommandDialog
       command="stats"
       input={board.perSamplePath}
       run={parentRunOf(board.run)}
-      given={{ group: board.spec.groupColumn, metrics: [metric.column], analyses: ["trend"] }}
+      given={{ group: board.spec.groupColumn, metrics: [...metrics], analyses: ["trend"] }}
       onClose={() => board.setTrend(null)}
     />
   );
@@ -164,7 +164,7 @@ function AgreementSetup({ board, metric, onClose }: { board: Board; metric: Metr
 }
 
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
-export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric: MetricSpec; index?: number }) {
+export function ResultPanel({ board, metric, index = 0, alone = false }: { board: Board; metric: MetricSpec; index?: number; alone?: boolean }) {
   const headId = useId();
   const [samples, setSamples] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
@@ -192,7 +192,7 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
         onAgree={board.all.length >= 2 ? () => setAgreeing(true) : undefined}
         onSamples={() => setSamples(!samples)}
       />
-      {board.trend === metric.column && <TrendSetup board={board} metric={metric} />}
+      {board.trend === metric.column && <TrendSetup board={board} metrics={[metric.column]} />}
       {agreeing && <AgreementSetup board={board} metric={metric} onClose={() => setAgreeing(false)} />}
       {testing && <TestSetup board={board} metric={metric} onClose={() => setTesting(false)} />}
     </>
@@ -204,16 +204,18 @@ export function ResultPanel({ board, metric, index = 0 }: { board: Board; metric
   const caption = captionLine(tests, groups, board.testedNames);
   return (
     // with its samples shown it takes the whole row, rather than leaving a hole beside it
-    <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index)} aria-labelledby={headId}>
+    <section id={panelId(metric.column)} className={clsx(s.panel, (samples || alone) && s.spanning)} style={atStyle(index)} aria-labelledby={headId}>
       <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
-      <p className={s.finding}>{findingSentence(metric, groups, tests)}</p>
+      <p className={s.finding} title={longNames(groups)}>
+        {findingSentence(metric, groups, tests)}
+      </p>
       {metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       )}
-      <p className={`${s.caption} ${s.whole}`}>
+      <p className={`${s.caption} ${s.whole}`} title={longNames(groups)}>
         {caption}
       </p>
       {shownSamples}

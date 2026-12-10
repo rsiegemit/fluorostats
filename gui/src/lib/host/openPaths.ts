@@ -6,8 +6,9 @@
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
-import { useFormats, useRoots } from "@/api/hooks";
-import type { FileFormat, Listing } from "@/api/types";
+import { useQueryClient } from "@tanstack/react-query";
+import { keys, useFormats, useRoots } from "@/api/hooks";
+import type { FileFormat, Listing, Roots } from "@/api/types";
 import { useApp } from "@/app/store";
 import { isBlankName, naturalCompare, rootOf } from "@/features/library/libraryModel";
 import { folderStacks } from "@/features/library/stackModel";
@@ -19,6 +20,34 @@ import { host } from "./index";
 export type OpenTarget =
   | { kind: "stack" | "folder" | "run"; path: string }
   | { kind: "outside" | "unreadable"; path: string };
+
+/**
+ * The folders that may be read once `paths`, chosen by the user in the system's dialog or dropped on
+ * the window, are opened: in the desktop app the engine makes each one's folder readable (an external
+ * drive, say) and remembers it; a browser keeps `roots`. A path the engine refuses stays outside.
+ */
+export async function rootsFor(paths: string[], desktop: boolean, roots: string[], grant: (paths: string[]) => Promise<Roots>): Promise<string[]> {
+  if (!desktop) return roots;
+  try {
+    return (await grant(paths)).roots;
+  } catch {
+    return roots;
+  }
+}
+
+/** Make chosen paths readable (`rootsFor`), keeping the app's list of folders current. */
+export function useGrantChosen() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (paths: string[], roots: string[]) =>
+      rootsFor(paths, host.desktop, roots, async (chosen) => {
+        const granted = await api.grantRoots(chosen);
+        queryClient.setQueryData(keys.roots, granted);
+        return granted;
+      }),
+    [queryClient],
+  );
+}
 
 /** What `path` is, as the engine lists it in its folder. */
 export async function targetOf(path: string, roots: string[], list: (folder: string) => Promise<Listing>): Promise<OpenTarget> {
@@ -78,10 +107,12 @@ export function useOpenPaths() {
   const navigate = useNavigate();
   const openStack = useApp((st) => st.openStack);
   const roots = useRoots().data?.roots;
+  const grant = useGrantChosen();
 
   return useCallback(
     async (paths: string[]) => {
-      const rootList = roots ?? (await api.roots()).roots;
+      // what the user chose here is theirs to open, wherever it is: the app makes it readable first
+      const rootList = await grant(paths, roots ?? (await api.roots()).roots);
       const target = chooseTarget(await Promise.all(paths.map((p) => targetOf(p, rootList, api.files))));
       if (!target) return;
       const refused = refusal(target, rootList);
@@ -101,7 +132,7 @@ export function useOpenPaths() {
         } else navigate("/", { state: { library: target.path } });
       }
     },
-    [roots, openStack, navigate],
+    [roots, grant, openStack, navigate],
   );
 }
 

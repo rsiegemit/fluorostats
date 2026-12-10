@@ -10,9 +10,11 @@ import {
   groupOrder,
   jitter,
   meanSem,
+  boardMetrics,
   metricsFor,
   minimumP,
   nearestPoints,
+  orientContrasts,
   parseContrasts,
   profileSeries,
   smallestN,
@@ -54,6 +56,16 @@ describe("summary specs", () => {
     ]);
   });
 
+  it("puts the signal left at each chosen depth on a depth run's board, as a share of the surface", () => {
+    const cols = ["auc_normalized_0_100um", "lambda_um", "retention_240um", "retention_12p5um"];
+    expect(metricsFor("depth", cols).map((m) => [m.column, m.label, m.format])).toEqual([
+      ["auc_normalized_0_100um", "Normalised AUC, 0–100 µm", "number"],
+      ["lambda_um", "Penetration constant λ", "number"],
+      ["retention_240um", "Signal left at 240 µm", "percent"],
+      ["retention_12p5um", "Signal left at 12.5 µm", "percent"],
+    ]);
+  });
+
   it("labels a column by what it means in that analysis", () => {
     const cols = ["volume_fraction"];
     expect(metricsFor("domains", cols)[0]!.label).toBe("Share of gel volume");
@@ -83,6 +95,19 @@ describe("chartable metrics", () => {
   it("names each from the dictionary, a per-window column with its window, an unknown one readably", () => {
     expect(chartableMetrics("depth", table).map((m) => m.label)).toEqual(["Penetration constant λ", "Absolute AUC, 0–100 µm", "Mystery score"]);
     expect(columnSpec("viability", "viability_count_consensus")).toMatchObject({ label: "Viability (by count)", format: "percent" });
+  });
+});
+
+describe("opt-in measures", () => {
+  const optional = { object_homogeneity: ["object_centroid_gini", "object_centroid_cv"], point_pattern: ["morisita_index", "quadrat_vmr"], radial_centre: ["angular_gini"] };
+  const columns = ["condition", "area_fraction", "object_centroid_gini", "object_centroid_cv", "morisita_index", "quadrat_vmr", "angular_gini"];
+
+  it("puts the measures of every setting the run turned on first on the board, in the dictionary's words", () => {
+    const config = { object_homogeneity: true, point_pattern: true, radial_centre: "off" };
+    expect(boardMetrics("quant2d", columns, config, optional).map((m) => m.column)).toEqual(["object_centroid_gini", "object_centroid_cv", "morisita_index", "quadrat_vmr", "area_fraction"]);
+    expect(boardMetrics("quant2d", columns, { point_pattern: false }, optional).map((m) => m.column)).toEqual(["area_fraction"]);
+    expect(boardMetrics("quant2d", ["area_fraction"], config, optional).map((m) => m.column)).toEqual(["area_fraction"]);
+    expect(boardMetrics("quant2d", columns, null, undefined).map((m) => m.column)).toEqual(["area_fraction"]);
   });
 });
 
@@ -279,6 +304,20 @@ describe("contrasts", () => {
     const [ab, ac] = parseContrasts(pv);
     expect(ab).toMatchObject({ metric: "area_fraction", window: "", a: "A", b: "B", nA: 3, nB: 3, p: 0.1, q: 0.15, delta: -1, correction: "BH" });
     expect(ac).toMatchObject({ a: "A", b: "C", p: null, q: null, reason: "all values tied" });
+  });
+
+  it("reads each test treated against control: the control, else the earlier condition, second", () => {
+    const [auc, untested] = parseContrasts(table);
+    // GelMA is the control: the pair reads ALMA against GelMA, δ and the sample sizes swapped with it
+    const [flipped] = orientContrasts([auc!], ["GelMA", "ALMA"], "GelMA");
+    expect(flipped).toMatchObject({ a: "ALMA", b: "GelMA", nA: 3, nB: 3, delta: 0.5556, u: 2 });
+    // without a control, the later condition of the run's order comes first
+    expect(orientContrasts([auc!], ["ALMA", "GelMA"])[0]).toMatchObject({ a: "GelMA", b: "ALMA", delta: -0.5556 });
+    // conditions the order does not name fall back to natural order (day 5 after day 1); an untested δ stays null
+    const days = { ...untested!, a: "day 1", b: "day 5", nA: 6, nB: 6, delta: -1, u: 0 };
+    expect(orientContrasts([days])[0]).toMatchObject({ a: "day 5", b: "day 1", delta: 1, u: 0 });
+    expect(orientContrasts([{ ...days, u: 36 }])[0]!.u).toBe(0);
+    expect(orientContrasts([untested!])[0]).toMatchObject({ a: "GelMA", b: "ALMA", delta: null });
   });
 });
 

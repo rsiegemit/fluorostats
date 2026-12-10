@@ -7,7 +7,7 @@ import type { AnalysisId, Scalar, Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
 import { asFinite, fmtValue } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
-import { deltaText, isClear, qText } from "./board/words";
+import { deltaText, isClear, qText, sigText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
@@ -307,6 +307,30 @@ export function trendVerdict(tr: Trend, label: string): string {
   return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
+const trendTested = (tr: Trend) => tr.rhoP !== null || tr.jtP !== null;
+/** The q a trend is called by (the ordered-trend test's; Spearman's when it alone ran) and its direction. */
+const trendQ = (tr: Trend) => (tr.jtQ !== null ? tr.jtQ : tr.rhoQ);
+const trendSign = (tr: Trend) => Math.sign((tr.jtQ !== null ? tr.z : tr.rho) ?? 0);
+const isClearTrend = (tr: Trend) => isClear(trendQ(tr)) && trendSign(tr) !== 0;
+const rhoText = (rho: number | null) => (rho === null ? "—" : rho.toFixed(3).replace(/^-/, "−"));
+
+/**
+ * Several measures' trends in one line, the strongest first (smallest q, then largest |ρ|): "Clear rising trend
+ * in AUC 0–200 (ρ 0.913, q = 7.6×10⁻¹¹); also clear in …; not clear in …". Null for a single measure tested,
+ * whose own verdict says it all.
+ */
+export function trendHeadline(found: readonly Trend[], labelOf: (metric: string) => string): string | null {
+  const tested = found.filter(trendTested).sort((a, b) => (trendQ(a) ?? 1) - (trendQ(b) ?? 1) || Math.abs(b.rho ?? 0) - Math.abs(a.rho ?? 0));
+  const best = tested[0];
+  if (!best || found.length < 2) return null;
+  const facts = `ρ ${rhoText(best.rho)}, ${qText(trendQ(best))}`;
+  if (!isClearTrend(best)) return `No clear trend in any of the ${tested.length} measures; the strongest is ${labelOf(best.metric)} (${facts}).`;
+  const list = (trs: Trend[]) => trs.map((tr) => `${labelOf(tr.metric)} (${qText(trendQ(tr))})`).join(", ");
+  const also = tested.slice(1).filter(isClearTrend);
+  const not = tested.filter((tr) => !isClearTrend(tr));
+  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.`;
+}
+
 /**
  * trend_means.csv: per measure, each group's mean ± SEM in its order, each in its colour
  * in the run the table came from (its conditions' `order` and `control`), not its place here.
@@ -343,8 +367,14 @@ export const metricAxis = (metric: string, tool: AnalysisId | null = null) => {
 /** A yes/no cell as pandas writes it ("True") or the table reads it back (true). */
 const isTrue = (v: string) => v.toLowerCase() === "true";
 
+/** A method (a column of the table agreed on) by the one name every view gives it: its measure's label. */
+export const methodName = (column: string, tool: AnalysisId | null = null) => metricInfo(column, tool).label;
+
+/** A ranking's number, as its table shows it: three significant figures, the real minus. */
+const rankNumber = (v: number | null) => (v === null ? "—" : sigText(v));
+
 /** agreement_ranking.csv: each method's mean absolute error, the whisker ± its residual SD; filled when unbiased. */
-export function rankingRows(t: Table): DotRow[] {
+export function rankingRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
   return t.rows.map((r) => {
     const [mae, sd, bias] = [num(t, r, "mae"), num(t, r, "residual_sd"), num(t, r, "mean_bias")];
     const unbiased = isTrue(str(t, r, "unbiased"));
@@ -355,30 +385,35 @@ export function rankingRows(t: Table): DotRow[] {
     const against = level !== null ? ` against the Bonferroni level ${fmtValue(level)}` : "";
     return {
       key: `rank-${str(t, r, "method")}`,
-      label: methodLabel(str(t, r, "method")),
+      label: methodName(str(t, r, "method"), tool),
       value: mae,
       low: mae !== null && sd !== null ? mae - sd : null,
       high: mae !== null && sd !== null ? mae + sd : null,
       mark: unbiased ? "filled" : "hollow",
-      note: `MAE ${fmtValue(mae)}, bias ${signed(bias)}${ci}: ${unbiased ? "no significant bias" : "significant bias"} (${p}${against})`,
+      note: `MAE ${rankNumber(mae)}, bias ${signed(bias)}${ci}: ${unbiased ? "no significant bias" : "significant bias"} (${p}${against})`,
     };
   });
 }
 
-/** A method's column in words ("Viability, cell count consensus"), never its raw name. */
-const methodLabel = (column: string) => metricInfo(column).label;
-
 /** The ranking's answer: the method closest to the reference, then which show a significant bias and which do not. */
-export function rankingVerdict(t: Table): string {
+export function rankingVerdict(t: Table, tool: AnalysisId | null = null): string {
   const r = t.rows[0];
   if (!r) return "";
-  const reference = str(t, r, "reference");
-  const names = (want: boolean) => t.rows.filter((x) => isTrue(str(t, x, "unbiased")) === want).map((x) => methodLabel(str(t, x, "method")));
+  const reference = methodName(str(t, r, "reference"), tool);
+  const names = (want: boolean) => t.rows.filter((x) => isTrue(str(t, x, "unbiased")) === want).map((x) => methodName(str(t, x, "method"), tool));
   const [good, bad] = [names(true), names(false)];
   const split = `No significant bias (mean error not significantly different from 0, one-sample t, Bonferroni; not proof of no bias): ${good.join(", ") || "none"}. Significant bias: ${bad.join(", ") || "none"}.`;
   // a reference built from the methods ranked (a consensus of counts) favours them: the ranking is partly circular
-  const circular = /consensus/i.test(reference) ? ` The reference, ${inProse(methodLabel(reference))}, combines methods ranked here, so this ranking is partly circular.` : "";
-  return `Closest to ${inProse(methodLabel(reference))}: ${methodLabel(str(t, r, "method"))} (mean absolute error ${fmtValue(num(t, r, "mae"))}). ${split}${circular}`;
+  const circular = /consensus/i.test(str(t, r, "reference")) ? ` The reference, ${inProse(reference)}, combines methods ranked here, so this ranking is partly circular.` : "";
+  return `Closest to ${inProse(reference)}: ${methodName(str(t, r, "method"), tool)} (mean absolute error ${rankNumber(num(t, r, "mae"))}). ${split}${circular}`;
+}
+
+/** The ranking's columns a table shows (the reference is in its title, the Bonferroni level in its help), each method by its name. */
+const RANKING_SHOWN = ["method", "n", "mae", "mean_bias", "residual_sd", "bias_p", "unbiased", "ccc", "spearman"];
+export function rankingTable(t: Table, tool: AnalysisId | null = null): Table {
+  const keep = RANKING_SHOWN.filter((c) => col(t, c) >= 0);
+  const mi = col(t, "method");
+  return { ...t, columns: keep, rows: t.rows.map((r) => keep.map((c) => (c === "method" && mi >= 0 ? methodName(str(t, r, "method"), tool) : r[col(t, c)]!))) };
 }
 
 /** agreement_ratio.csv's answer for every sample together: the ratio of the two methods, its interval and limits. */

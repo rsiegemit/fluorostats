@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAnalyses, useTable } from "@/api/hooks";
 import { summarySpec } from "@/lib/analyses";
 import type { AnalysisId, Run, Table } from "@/api/types";
-import { chartableMetrics, contrastLabel, fileNamed, metricsFor, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
+import { boardMetrics, chartableMetrics, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
 import { familyOf, testsOf, type TestFamily } from "./words";
@@ -44,9 +44,18 @@ export interface Board {
   setOpen: (o: OpenTool | null) => void;
   figure: string | null;
   setFigure: (column: string | null) => void;
-  /** The measure whose trend across the conditions is being set up (the stats command's trend), or null. */
+  /** The measure whose trend across the conditions is being set up (the stats command's trend), `EVERY_MEASURE`, or null. */
   trend: string | null;
   setTrend: (column: string | null) => void;
+}
+
+/** `Board.trend` for a trend of every measure on the board the run tested at once. */
+export const EVERY_MEASURE = "*";
+
+/** The measures a trend of the whole board tests: those on it the run tested, else every one on it. */
+export function trendMetrics(shown: readonly MetricSpec[], tested: (column: string) => boolean): string[] {
+  const own = shown.filter((m) => tested(m.column));
+  return (own.length ? own : shown).map((m) => m.column);
 }
 
 export type BoardState = { status: "none" } | { status: "loading" } | { status: "error"; message: string; file: string } | { status: "ready"; args: BoardTables };
@@ -72,25 +81,29 @@ export type BoardTables = Pick<Board, "run" | "tool" | "spec" | "table" | "perSa
 
 /** The board's measures and open tools, over its loaded tables (a hook: call once the tables are in). */
 export function useBoardState(args: BoardTables): Board {
-  const { run, tool, spec, table, tests } = args;
+  const { run, tool, spec, table } = args;
   const gi = table.columns.indexOf(spec.groupColumn);
   const order = conditionOrder(
     run.config,
     gi < 0 ? [] : table.rows.map((r) => String(r[gi] ?? "")),
   );
   const control = controlOf(run.config);
+  // every view reads a test treated against control
+  const tests = orientContrasts(args.tests, order, control);
   const all = chartableMetrics(tool, table);
-  const { shown, choose, toggle } = useChosenMetrics(tool, all, metricsFor(tool, table.columns));
+  const optional = useAnalyses().data?.find((a) => a.id === tool)?.optional_metrics;
+  const { shown, choose, toggle } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, optional));
   const [open, setOpen] = useState<OpenTool | null>(null);
   const [figure, setFigure] = useState<string | null>(null);
-  // ?trend=1 (the palette's "Trend across conditions") opens it on the first measure the run tested
+  // ?trend=1 (the palette's "Trend across conditions") opens it on every measure the run tested
   const [params] = useSearchParams();
-  const [trend, setTrend] = useState<string | null>(() => (params.get("trend") ? (shown.find((m) => testsOf(tests, m.column).length)?.column ?? shown[0]?.column ?? null) : null));
+  const [trend, setTrend] = useState<string | null>(() => (params.get("trend") ? EVERY_MEASURE : null));
   const recolour = controlColor(run.config);
   const groupsOf = (column: string) => stripGroups(table, spec, column, order, control).map((g) => (recolour && g.name === control ? { ...g, color: recolour } : g));
   const labelGroups = groupsOf(spec.labelColumn);
   return {
     ...args,
+    tests,
     order,
     control,
     stacks: stackPaths(run.config),

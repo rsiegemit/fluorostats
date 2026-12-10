@@ -37,7 +37,7 @@ describe("formatCell", () => {
   it("keeps integers whole and small values readable", () => {
     expect(formatCell(1234, n!)).toBe("1,234");
     expect(formatCell(0.0306, frac!)).toBe("0.0306");
-    expect(formatCell(0.0000669, frac!)).toBe("6.69e−5");
+    expect(formatCell(0.0000669, frac!)).toBe("6.69×10⁻⁵");
   });
 
   it("writes booleans as Yes / No", () => {
@@ -57,8 +57,8 @@ describe("formatNumber", () => {
     expect(formatNumber(1.23456)).toBe("1.23");
     expect(formatNumber(0.012345)).toBe("0.0123");
     expect(formatNumber(-0.55556)).toBe("−0.556");
-    expect(formatNumber(2.5e8)).toBe("2.50e8");
-    expect(formatNumber(-6.69e-5)).toBe("−6.69e−5");
+    expect(formatNumber(2.5e8)).toBe("2.50×10⁸");
+    expect(formatNumber(-6.69e-5)).toBe("−6.69×10⁻⁵");
   });
 });
 

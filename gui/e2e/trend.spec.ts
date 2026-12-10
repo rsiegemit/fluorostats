@@ -1,0 +1,50 @@
+// A time course's board offers a trend over every measure it tested, each measure filtered
+// by its own validity column alone, and the result heads them with the strongest.
+
+import path from "node:path";
+import { dataRoot, expect, login, runJob, test } from "./fixtures";
+
+const JOB_TIMEOUT = 180_000;
+const TIMES: [string, string[]][] = [
+  ["4h", ["4h_1", "4h_2"]],
+  ["12 h", ["12 h (1)", "12 h (2)"]],
+  ["24 h", ["24 h (1)", "24 h (2)"]],
+  ["72 h", ["72 h (1)", "72 h (2)"]],
+];
+
+function timecourseManifest(): Record<string, unknown> {
+  const dir = path.join(dataRoot(), "timecourse");
+  return {
+    groups: TIMES.map(([name, stacks]) => ({
+      name,
+      background: path.join(dir, "Lab Gel no fluoro (1).tif"),
+      stacks: stacks.map((label) => ({ label, path: path.join(dir, `${label}.tif`), role: "primary" })),
+    })),
+  };
+}
+
+test("the board's trend tests every measure it tested, each with its own filter, and heads them with the strongest", async ({ page }) => {
+  test.setTimeout(2 * JOB_TIMEOUT);
+  const run = await runJob({ kind: "depth", label: `E2E trend ${Date.now()}`, manifest: timecourseManifest() }, JOB_TIMEOUT);
+  expect(run.status).toBe("succeeded");
+  await login(page, `/results?job=${encodeURIComponent(run.id)}`);
+  const summary = page.getByRole("tabpanel", { name: "summary" });
+  // the run tested one measure here, so the trend starts on it; λ is added in the dialog
+  const offer = summary.getByRole("button", { name: /^Test a trend( in all \d+ measures)?$/ });
+  await expect(offer).toBeVisible({ timeout: JOB_TIMEOUT });
+  await offer.click();
+  const dialog = page.getByRole("dialog", { name: "Compare groups" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("checkbox", { name: /^Penetration constant λ/ }).check();
+  const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+  await dialog.getByRole("button", { name: "Run" }).click();
+  const body = (await submitted).postDataJSON() as { params: Record<string, unknown> };
+  expect(body.params.metrics).toEqual(["auc_normalized_0_100um", "lambda_um"]);
+  expect(body.params.analyses).toContain("trend");
+  // a validity filter never narrows the whole table: it goes with its own measure
+  expect((body.params.where as string[] | undefined) ?? []).not.toContainEqual(expect.stringMatching(/fit_ok/));
+  expect(body.params.measure_where).toEqual(["lambda_um:lambda_fit_ok=1"]);
+  await expect(page).toHaveURL(/\/results\?job=[^&]+/);
+  const trend = summary.getByRole("region", { name: "Trend across the ordered groups" });
+  await expect(trend.getByText(/^(Clear (rising|falling) trend in .+ \(ρ −?\d\.\d{3}, q [=<] |No clear trend in any of the \d+ measures; the strongest is )/)).toBeVisible({ timeout: JOB_TIMEOUT });
+});
