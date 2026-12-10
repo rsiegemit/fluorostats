@@ -20,7 +20,7 @@ export interface ParentRun {
   order?: readonly string[];
   /** The colour the user chose for the control, when not the default grey (`controlColor`). */
   recolour?: string | null;
-  /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of gel volume"). */
+  /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of material volume"). */
   tool?: AnalysisId | null;
 }
 

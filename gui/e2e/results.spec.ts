@@ -415,7 +415,7 @@ test.describe("a finished domains run", () => {
     const version = panel.getByText("FluoroStats version", { exact: true }).locator("xpath=..");
     await expect(version).toHaveText(new RegExp(`^FluoroStats version\\s*${VERSION.replace(/\./g, "\\.")}$`));
     await expect(panel.getByRole("heading", { name: "Methods paragraph" })).toBeVisible();
-    const methods = panel.getByText(/^Tracer-enriched domains were segmented with fluorostats /i);
+    const methods = panel.getByText(/^Domains brighter than their surroundings were segmented with fluorostats /i);
     await expect(methods).toContainText(VERSION);
     await expect(methods).toContainText("Conditions: Control (n = 2) and Treated (n = 2).");
     const conditions = panel.getByRole("table");

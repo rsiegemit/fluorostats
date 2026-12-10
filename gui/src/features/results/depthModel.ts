@@ -102,7 +102,7 @@ export function fitVerdict(row: FitRow, threshold: number | null): string {
 /**
  * A depth run measured from the first slice whose stacks (primaries) seem to start above the
  * gel, by their own raw profile (depth_profiles_long.csv): a caveat naming them, since their
- * area under the curve also measures what is above the gel. Empty otherwise.
+ * area under the curve also measures what is above the sample. Empty otherwise.
  */
 export function firstSliceWarnings(surface: unknown, profiles: Table | null): { summary: string; detail: string }[] {
   if (surface !== "first_slice" || !profiles) return [];
@@ -115,8 +115,8 @@ export function firstSliceWarnings(surface: unknown, profiles: Table | null): { 
   const one = above.length === 1;
   return [
     {
-      summary: `${above.length} ${one ? "stack seems" : "stacks seem"} to start above the gel, measured from the first slice`,
-      detail: `${above.join(", ")}: ${one ? "its" : "their"} brightest slice lies well below the first, so ${one ? "its" : "their"} area under the curve also measures what is above the gel. Run again with the gel surface detected automatically to measure from the gel.`,
+      summary: `${above.length} ${one ? "stack seems" : "stacks seem"} to start above the sample, measured from the first slice`,
+      detail: `${above.join(", ")}: ${one ? "its" : "their"} brightest slice lies well below the first, so ${one ? "its" : "their"} area under the curve also measures what is above the sample. Run again with the sample surface detected automatically to measure from the surface.`,
     },
   ];
 }
