@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { defaultOutput, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -205,6 +205,20 @@ describe("join columns", () => {
     expect(joinKeys(["group", "sample"])).toEqual(["sample"]);
     expect(joinKeys(["day", "file"])).toEqual(["file"]);
     expect(joinKeys(["day"])).toEqual([]);
+  });
+
+  it("draws a figure of measures as the board does: primaries, the mean, shares in %, the measure's name on the axis", () => {
+    const fig: Command = { ...figure, params: [...figure.params, param("where", "filters", [])] };
+    const depth: Table = { columns: ["group", "role", "volume_fraction", "lambda_um", "lambda_fit_ok"], rows: [["A", "primary", 0.1, 80, 1], ["A", "aux", 0.2, null, 0]], truncated: false };
+    expect(rowFilterStart(fig, depth, { metric: ["lambda_um"] })).toEqual({ where: ["role=primary", "lambda_fit_ok=1"] });
+    expect(figureLook(fig, { metric: ["volume_fraction"] })).toEqual({ center: "mean", percent: true, xlabel: "Condition", ylabel: "Volume fraction (%)" });
+    expect(figureLook(fig, { metric: ["total_length_um"] })).toMatchObject({ percent: false, ylabel: "Network length (µm)" });
+    expect(figureLook(fig, { metric: ["volume_fraction", "total_length_um"] })).toMatchObject({ percent: false, ylabel: "" });
+    expect(figureLook(fig, { metric: [] })).toEqual({});
+    expect(figureLook({ ...fig, id: "stats" }, { metric: ["volume_fraction"] })).toEqual({});
+    // choosing another measure moves the look and the validity filter with it
+    const before = { metric: ["lambda_um"], where: ["role=primary", "lambda_fit_ok=1"] };
+    expect(followMeasures(fig, depth, before, { ...before, metric: ["volume_fraction"] })).toMatchObject({ where: ["role=primary"], percent: true, ylabel: "Volume fraction (%)" });
   });
 });
 

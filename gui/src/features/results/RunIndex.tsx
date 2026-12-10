@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download, TriangleAlert } from "lucide-react";
 import { ICON_SM } from "@/components/icon";
@@ -22,7 +22,7 @@ import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import { land } from "@/lib/focusRescue";
-import { conditionOrder, stackPaths, stackWarnings } from "./board/runFacts";
+import { blankWarnings, conditionOrder, stackPaths, stackWarnings } from "./board/runFacts";
 import { fileLabel } from "./columnNames";
 import s from "./RunView.module.css";
 
@@ -84,7 +84,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // the stacks a run measured on other channels than the rest are said here, never only in the log
   const perSample = usePerSample(run, tool);
   const odd = perSample ? channelTableWarning(perSample) : null;
-  const notes = [...(job ? stackWarnings(job) : []), ...(odd ? [odd] : [])];
+  const notes = [...(job ? stackWarnings(job) : []), ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.
@@ -129,8 +129,9 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
 }
 
 /** The one export menu: the run's main tables and record to download, and its folder's path to copy. */
-export function ExportMenu({ run, path }: { run: Run | null; path: string }) {
-  const [open, setOpen] = useState(false);
+export function ExportMenu({ run, path, state }: { run: Run | null; path: string; state: [boolean, Dispatch<SetStateAction<boolean>>] }) {
+  // held by the run's view, so a board that arrives while the menu is open does not shut it
+  const [open, setOpen] = state;
   const anchor = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const { copy, copied } = useCopy();

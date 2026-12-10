@@ -11,6 +11,8 @@ export interface Entry {
   modified: number;
   format: string | null;
   reader_missing: string | null;
+  /** An image beside a raw stack in its folder: a preview, which no analysis reads. */
+  derived?: boolean;
 }
 
 /** A readable file format (`io.FORMATS`); `name` is what `Entry.format` names. */
@@ -85,6 +87,8 @@ export type ParamKind =
   | "numbers"
   /** one column of the input table */
   | "column"
+  /** one numeric column of the input table: a measure */
+  | "metric"
   /** several columns of the input table */
   | "columns"
   /** several numeric columns of the input table */
@@ -121,6 +125,8 @@ export interface Param {
   unit: string | null;
   choices: string[] | null;
   choice_labels: Record<string, string> | null;
+  /** The command cannot run without it (Agreement's two methods). */
+  required?: boolean;
   advanced: boolean;
   invert: boolean;
   /** "numbers": how many. */

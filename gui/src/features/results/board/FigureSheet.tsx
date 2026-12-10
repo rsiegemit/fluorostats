@@ -5,7 +5,8 @@ import { chartFileName, savePng, saveSvg } from "@/lib/chartExport";
 import { downloadBlob } from "@/lib/download";
 import type { MetricSpec } from "../summaryModel";
 import type { Pair } from "./compare";
-import { figureCaption, FIGURE_WIDTHS, figureSize, type FigureOptions } from "./figure";
+import { axisTitle } from "@/lib/metrics";
+import { figureCaption, FIGURE_WIDTHS, figureSize, startWidth, widerFigure, type FigureOptions } from "./figure";
 import { parentRunOf } from "./runFacts";
 import { JournalDots } from "./JournalDots";
 import type { Board } from "./useBoard";
@@ -30,12 +31,17 @@ async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOpt
 export function FigureSheet({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
   const tests = board.testsOf(metric.column);
   const groups = board.groupsOf(metric.column);
-  const [o, setO] = useState<FigureOptions>({ kind: "dots", width: "one", pt: 7, dots: true, values: true, counts: true, pair: null, format: "png" });
+  // many conditions start wider, so their names fit under their columns
+  const [o, setO] = useState<FigureOptions>({ kind: "dots", width: startWidth(groups.length), pt: 7, dots: true, values: true, counts: true, pair: null, format: "png" });
   const [error, setError] = useState<string | null>(null);
   const [pdf, setPdf] = useState(false);
   const art = useRef<HTMLDivElement>(null);
   const set = <K extends keyof FigureOptions>(k: K, v: FigureOptions[K]) => setO((x) => ({ ...x, [k]: v }));
   const size = figureSize(o);
+  const wider = widerFigure(
+    groups.map((g) => g.name),
+    o,
+  );
   const marked = o.pair ? runTest(tests, o.pair.a, o.pair.b) : null;
   const title = `${metric.label} figure`;
 
@@ -48,21 +54,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
     );
   };
 
-  const footer = (
-    <>
-      <Tooltip content="A vector PDF, drawn by the figure command">
-        <Button variant="quiet" onClick={() => setPdf(true)}>
-          PDF…
-        </Button>
-      </Tooltip>
-      <Segmented label="Format" value={o.format} onChange={(v) => set("format", v)} options={[{ value: "png", label: "PNG" }, { value: "svg", label: "SVG" }]} />
-      <Tooltip content="A caption with the statistics is saved beside it">
-        <Button variant="primary" onClick={save}>
-          Export figure
-        </Button>
-      </Tooltip>
-    </>
-  );
+  const footer = <FigureFooter format={o.format} onFormat={(v) => set("format", v)} onPdf={() => setPdf(true)} onSave={save} />;
   if (pdf) return <CommandDialog command="figure" input={board.perSamplePath} run={parentRunOf(board.run)} given={{ group: board.spec.groupColumn, metric: [metric.column] }} onClose={onClose} />;
   return (
     <Dialog sheet title={TOOLS.figure.name} subtitle={`from ${metric.label}`} onClose={onClose} footer={footer}>
@@ -78,13 +70,45 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
             pair={o.pair}
             bracket={marked ? qText(marked.q) : null}
             options={o}
-            figure={{ axisTitle: `${metric.label}${metric.format === "percent" ? " (%)" : metric.format === "fold" ? " (×)" : metric.unit && !metric.label.includes(metric.unit) ? ` (${metric.unit})` : ""}`, fontPx: size.fontPx }}
+            figure={{ axisTitle: axisTitle(metric), fontPx: size.fontPx }}
           />
         </div>
       </div>
+      {wider && <CrowdedNotice label={wider.label} onWiden={() => set("width", wider.width)} />}
       {error && <Notice tone="error">{error}</Notice>}
       <FigureOptionsForm o={o} set={set} tests={tests} />
     </Dialog>
+  );
+}
+
+/** The sheet's footer: the command's vector PDF, the format, and the export. */
+function FigureFooter({ format, onFormat, onPdf, onSave }: { format: FigureOptions["format"]; onFormat: (v: FigureOptions["format"]) => void; onPdf: () => void; onSave: () => void }) {
+  return (
+    <>
+      <Tooltip content="A vector PDF, drawn by the figure command">
+        <Button variant="quiet" onClick={onPdf}>
+          PDF…
+        </Button>
+      </Tooltip>
+      <Segmented label="Format" value={format} onChange={onFormat} options={[{ value: "png", label: "PNG" }, { value: "svg", label: "SVG" }]} />
+      <Tooltip content="A caption with the statistics is saved beside it">
+        <Button variant="primary" onClick={onSave}>
+          Export figure
+        </Button>
+      </Tooltip>
+    </>
+  );
+}
+
+/** The figure's names are angled or cut at this width: the wider figure where they fit, one click away. */
+function CrowdedNotice({ label, onWiden }: { label: string; onWiden: () => void }) {
+  return (
+    <Notice tone="warn" title="The names are crowded at this width">
+      They are angled or cut short.{" "}
+      <Button variant="quiet" size="sm" onClick={onWiden}>
+        Use {label}
+      </Button>
+    </Notice>
   );
 }
 

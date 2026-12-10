@@ -213,12 +213,12 @@ POWER_TEXT = {
 }
 
 AGREEMENT_TEXT = {
-    "method_a": Text("First method", "The column of one method's value per sample.", kind="column"),
+    "method_a": Text("First method", "The column of one method's value per sample.", kind="metric"),
     "method_b": Text(
         "Second method",
         "The column of the other method's value, often the reference; differences are first "
         "minus second.",
-        kind="column",
+        kind="metric",
     ),
     "by": Text(
         "Also within each",
@@ -286,6 +286,15 @@ FIGURE_TEXT = {
         True,
         kind="text",
     ),
+    "percent": Text("As percentages", "Draws the measures ×100, for shares stored as 0–1."),
+    "center": Text(
+        "Bar across each group",
+        "The groups' middle value or their mean.",
+        labels={"median": "Median", "mean": "Mean"},
+    ),
+    "xlabel": Text("Groups axis title", "Empty: the group column's name.", True, kind="text"),
+    "ylabel": Text("Value axis title", "Empty: the measure's name.", True, kind="text"),
+    "where": _WHERE,
     "modality": _col("Staining", "The column naming the staining; one panel row each."),
     "rows": _col("Rows", "The column whose values are the heatmap rows."),
     "columns": _col("Columns", "The column whose values are the heatmap columns."),
@@ -303,7 +312,7 @@ FIGURE_TEXT = {
 }
 
 FIGURE_KINDS = {
-    "strip": ("Dot plot", "Every sample as a dot, by group, with the median."),
+    "strip": ("Dot plot", "Every sample as a dot, by group, with the median or mean."),
     "box": ("Box plot", "Each group's spread, with every sample shown."),
     "heatmap": ("Effect-size heatmap", "Effect sizes by measure and stratum, e.g. stratified.csv."),
     "forest": ("Forest plot", "Estimates with their intervals, e.g. bootstrap fold changes."),
@@ -402,7 +411,7 @@ RENDER_TEXT = {
 
 
 def _figure_variants() -> list[Variant]:
-    common = ["title", "width", "height", "style", "font_scale"]
+    common = ["where", "title", "width", "height", "style", "font_scale"]
     out = []
     for kind, (label, help_) in FIGURE_KINDS.items():
         takes = cli_figures.KINDS[kind][1]

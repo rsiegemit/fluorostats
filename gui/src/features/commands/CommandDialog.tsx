@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, setti
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { defaultOutput, emptyGroups, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { defaultOutput, emptyGroups, figureLook, requiredMissing, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
@@ -71,7 +71,7 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
   // the control first in a trend; a figure in the run's colours; extra fields and rejected values left out of the tests, as the run's own tests do
   const filters = table ? rowFilterStart(cmd, table, given) : {};
   const startGroups = groupsOf({ ...given, ...filters });
-  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters };
+  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters, ...figureLook(cmd, given ?? {}) };
   const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>
@@ -121,7 +121,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
   const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette };
   const { sent, leftOut } = leftOutGroups(cmd, table, values, context.table?.groups.length ?? 0);
-  const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values), ...(leftOut.problem ? [leftOut.problem] : [])];
+  const problems = [...requiredMissing(params, values), ...missingColumns(params, values, variant, columns), ...settingProblems(params, values), ...(leftOut.problem ? [leftOut.problem] : [])];
   const chooseVariant = (id: string) => {
     setVariantId(id);
     reset(cmd.variants.find((v) => v.id === id) ?? null);

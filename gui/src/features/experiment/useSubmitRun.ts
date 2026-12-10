@@ -11,6 +11,7 @@ import { joinPath, outputFolderName } from "./naming";
 import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
 import { makePlan, useRunPlans } from "./runPlan";
+import { conditionSeries, figureHexOf, figureSeriesHex } from "@/lib/color";
 
 /** The Running screen of a job (Experiment, while it runs). */
 export const runningHref = (jobId: string) => `/experiment?job=${encodeURIComponent(jobId)}`;
@@ -30,6 +31,8 @@ interface RunRequest {
   analysis: Analysis | undefined;
   /** The first stack's channels, to name a channel setting on the Running screen. */
   channels: readonly ChannelInfo[];
+  /** A folder run's conditions, by folder in natural order, for its plots' order and colours. */
+  conditions?: readonly string[];
 }
 
 // The settings of a manifest analysis that are options of its command, not manifest keys.
@@ -38,6 +41,24 @@ const JOB_OPTIONS = ["workers"];
 /** A manifest run's command options: those of its settings that are set. */
 export const jobOptions = (settings: SettingValues): SettingValues =>
   Object.fromEntries(JOB_OPTIONS.flatMap((k) => (settings[k] === undefined || settings[k] === null || settings[k] === "" ? [] : [[k, settings[k]]])));
+
+/**
+ * A folder run's plots drawn as its board will draw them (quant --plot-order, --plot-colors,
+ * --plot-percent): its conditions (by folder) in natural order, each in its paper colour,
+ * and fractions in %. Grouped another way, only the percentages: the conditions are not
+ * known before the run. A name holding a comma or an equals sign cannot be listed.
+ */
+export function plotLook(names: readonly string[], conditionFrom: unknown, paper: readonly string[] = figureSeriesHex()): SettingValues {
+  // every condition keeps its board colour, the ones that cannot be listed included
+  const series = conditionSeries(names);
+  const listable = names.map((n, i) => ({ n, colour: figureHexOf(paper, series[i]!) })).filter(({ n }) => !/[,=]/.test(n));
+  if (conditionFrom !== "parent" || !listable.length) return { plot_percent: true };
+  return {
+    plot_order: listable.map(({ n }) => n).join(", "),
+    plot_colors: listable.map(({ n, colour }) => `${n}=${colour}`).join(", "),
+    plot_percent: true,
+  };
+}
 
 /** A folder run's settings: those changed from the catalog's default (the command's own). A default
     the command is not given stays untyped, as on the command line: quant3d refuses a typed
@@ -50,7 +71,7 @@ export const withLeftOut = (options: SettingValues, leaveOut: readonly string[])
 
 /** Submit the run and show it running; a refused run reports the server's problems as text.
     `leaveOut`: the files of a folder run to leave out of its samples, as blanks. */
-export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels }: RunRequest) {
+export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels, conditions = [] }: RunRequest) {
   const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -65,7 +86,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     try {
       const job = manifestKind
         ? await api.submitJob({ kind, label: title, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft) })
-        : await api.submitJob({ kind, label: title, input_dir: input, params: withLeftOut(folderOptions(analysis?.params ?? [], settings), leaveOut), output_dir });
+        : await api.submitJob({ kind, label: title, input_dir: input, params: withLeftOut({ ...folderOptions(analysis?.params ?? [], settings), ...plotLook(conditions, settings.condition_from ?? "parent") }, leaveOut), output_dir });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title, draft, settings, channels }));
       viewWillChange();

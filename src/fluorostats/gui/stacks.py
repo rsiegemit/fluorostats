@@ -278,8 +278,14 @@ def get_thumb(
     """A stack's small picture (lists, rails, experiment tiles): its z-plane with the
     most contrast, at the display range Explore draws planes with, strided so neither
     side exceeds ``max_dim``. A maximum projection of a deep stack is near white
-    wherever any slice is bright, so it makes a poor picture."""
-    st = request_stack(request, path)
+    wherever any slice is bright, so it makes a poor picture. A stack that cannot be
+    read has no picture: 204, so a list showing it logs no error (its meta says why)."""
+    try:
+        st = request_stack(request, path)
+    except HTTPException as e:
+        if e.status_code != 422:
+            raise
+        return Response(status_code=204)
     vol = st.channel8(_channel(st, channel))
     z = int(np.argmax([float(plane.std()) for plane in vol]))  # one slice at a time
     plane = vol[z]

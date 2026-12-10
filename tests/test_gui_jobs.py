@@ -146,7 +146,32 @@ def test_option_args_maps_gui_switches_to_cli_flags():
         "--no-prune",
     ]
     assert option_args("quant2d", {"auto_crop": False}) == ["--no-auto-crop"]
-    assert count_stacks("quant3d", {}) is None
+    assert count_stacks("stats", {"input": "t.csv"}) is None
+
+
+def test_a_folder_run_counts_the_files_its_command_reads(tmp_path):
+    # Regression (M3): folder runs showed "0 of 0 stacks" for the whole run.
+    (tmp_path / "A").mkdir()
+    for name in ("s1.tif", "s1.png", "s2.tif"):  # the PNG is a preview of s1.tif
+        (tmp_path / "A" / name).write_bytes(b"")
+    assert count_stacks("quant3d", {"input_dir": str(tmp_path)}) == 2
+    assert count_stacks("quant2d", {"input_dir": str(tmp_path)}) == 2
+    assert count_stacks("quant2d", {"input_dir": str(tmp_path / "gone")}) == 0
+    # a file named like a blank counts unless the run leaves it out
+    (tmp_path / "A" / "blank.tif").write_bytes(b"")
+    assert count_stacks("quant3d", {"input_dir": str(tmp_path)}) == 3
+    blank = str(tmp_path / "A" / "blank.tif")
+    assert count_stacks("quant3d", {"input_dir": str(tmp_path), "params": {"leave_out": [blank]}}) == 2
+
+
+def test_a_folder_that_cannot_be_listed_has_no_count(tmp_path, monkeypatch):
+    from fluorostats import cli_paths
+
+    def refuse(*a):
+        raise PermissionError("not allowed")
+
+    monkeypatch.setattr(cli_paths, "find_files", refuse)
+    assert count_stacks("quant3d", {"input_dir": str(tmp_path)}) is None
 
 
 def test_count_workers_follows_the_runs_own_choice(tmp_path, monkeypatch):
@@ -610,6 +635,27 @@ def test_a_run_that_exited_cleanly_as_it_was_cancelled_succeeded(tmp_path, monke
     jm._pump(job.id, proc, open(jm.dir(job.id) / "log.txt", "wb"))
     final = jm.get(job.id)
     assert final.status == "succeeded" and final.returncode == 0 and final.error is None
+
+
+def test_a_failed_run_keeps_every_file_its_error_names(tmp_path):
+    # Regression (M2): the reason was cut at "(failures.csv):", so no file was named.
+    import subprocess
+
+    jm = JobManager(tmp_path / "w", max_jobs=0)
+    job = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "x")
+    script = (
+        "print('Error: 1 of 17 file(s) could not be measured (failures.csv):');"
+        "print('  A/b.oib: ValueError: bad planes'); print(''); raise SystemExit(1)"
+    )
+    proc = subprocess.Popen(
+        [sys.executable, "-c", script], stdout=subprocess.PIPE, start_new_session=True
+    )
+    jm._procs[job.id] = proc
+    jm._save(job.model_copy(update={"status": "running"}))
+    jm._pump(job.id, proc, open(jm.dir(job.id) / "log.txt", "wb"))
+    assert jm.get(job.id).error == (
+        "1 of 17 file(s) could not be measured (failures.csv):\nA/b.oib: ValueError: bad planes"
+    )
 
 
 def test_a_process_that_cannot_start_fails_the_job(tmp_path):

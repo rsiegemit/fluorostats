@@ -83,6 +83,23 @@ def _condition_colors(n: int) -> list:
     return list(matplotlib.colormaps["hsv"](np.linspace(0, 1, n, endpoint=False)))
 
 
+def _colors_for(conditions: list, palette: dict | None) -> list:
+    """Each condition's colour: its ``palette`` entry, else the theme's in turn."""
+    default = _condition_colors(len(conditions))
+    return [(palette or {}).get(c, d) for c, d in zip(conditions, default)]
+
+
+# The metrics that are fractions in [0, 1], drawn as 0-100 by `as_percent`.
+FRACTIONS = ("volume_fraction", "area_fraction", "largest_component_fraction")
+
+
+def as_percent(df: pd.DataFrame, metrics: list[str]) -> tuple[pd.DataFrame, dict[str, str]]:
+    """``df`` with each fraction among ``metrics`` (`FRACTIONS`) as a percentage, and
+    those metrics' axis labels, which say "(%)"."""
+    shown = [m for m in metrics if m in FRACTIONS and m in df.columns]
+    return df.assign(**{m: df[m] * 100 for m in shown}), {m: f"{_label_for(m)} (%)" for m in shown}
+
+
 # ---------------------------------------------------------------------------
 # Single-metric plots
 # ---------------------------------------------------------------------------
@@ -99,11 +116,13 @@ def boxplot_by_condition(
     palette: dict | None = None,
     title: str | None = None,
     figsize: tuple[float, float] | None = None,
+    angled: bool = False,
 ) -> plt.Figure:
     """Boxplot of *metric* grouped by ``group_col``, with individual data points.
 
     ``order`` lists the groups drawn, left to right (default: every group, sorted);
-    ``palette`` maps each group to its colour (default: the theme's colour cycle).
+    ``palette`` maps groups to their colours (any other group: the theme's colour cycle).
+    ``angled`` leans the group names, so long ones do not run into each other.
     Saved to ``out_path`` when given; returns the figure.
     """
     conditions = list(order) if order is not None else sorted(df[group_col].unique())
@@ -113,9 +132,10 @@ def boxplot_by_condition(
 
     bp = ax.boxplot(data, patch_artist=True, widths=0.5, showfliers=False)
     ax.set_xticks(range(1, len(conditions) + 1))
-    ax.set_xticklabels(conditions)  # avoids the deprecated boxplot(labels=) kwarg
+    # set_xticklabels avoids the deprecated boxplot(labels=) kwarg
+    ax.set_xticklabels(conditions, rotation=30 if angled else 0, ha="right" if angled else "center")
 
-    colors = [palette[c] for c in conditions] if palette else _condition_colors(len(conditions))
+    colors = _colors_for(conditions, palette)
     for patch, color in zip(bp["boxes"], colors):
         patch.set_facecolor(color)
         patch.set_alpha(0.6)
@@ -138,6 +158,9 @@ def bar_mean_sem(
     ylabel: str | None = None,
     show_pvalues: bool = False,
     pvalues: pd.DataFrame | None = None,
+    *,
+    order: list | None = None,
+    palette: dict | None = None,
 ) -> None:
     """Bar chart with mean +/- SEM and individual replicate points.
 
@@ -145,13 +168,14 @@ def bar_mean_sem(
     P-value brackets are off by default; set show_pvalues=True to draw them.
     Their stars use Benjamini-Hochberg q-values: from ``pvalues`` (the table
     `compute_pvalues` returns, so the figure matches it) when given, else
-    corrected across the pairs drawn in this panel.
+    corrected across the pairs drawn in this panel. ``order`` and ``palette`` as in
+    `boxplot_by_condition`.
     """
-    conditions = sorted(df["condition"].unique())
+    conditions = list(order) if order is not None else sorted(df["condition"].unique())
     data, means, sems = _group_stats(df, metric, conditions)
 
     x = np.arange(len(conditions))
-    colors = _condition_colors(len(conditions))
+    colors = _colors_for(conditions, palette)
 
     fig, ax = plt.subplots(figsize=(max(4, len(conditions) * 1.8), 5))
 
@@ -183,12 +207,18 @@ def summary_panel(
     ncols: int = 4,
     show_pvalues: bool = False,
     pvalues: pd.DataFrame | None = None,
+    *,
+    order: list | None = None,
+    palette: dict | None = None,
+    labels: dict | None = None,
 ) -> None:
     """Multi-panel figure: one bar+SEM subplot per metric.
 
     Generates a publication-ready composite figure with all metrics.
     P-value brackets are off by default; set show_pvalues=True to draw them.
     Stars use BH q-values, from ``pvalues`` when given (see `bar_mean_sem`).
+    ``order`` and ``palette`` as in `boxplot_by_condition`; ``labels`` names a metric's
+    axis in place of its default label.
     """
     available = [m for m in metrics if m in df.columns and df[m].notna().any()]
     n = len(available)
@@ -201,8 +231,8 @@ def summary_panel(
         axes = np.array([axes])
     axes = axes.flat
 
-    conditions = sorted(df["condition"].unique())
-    colors = _condition_colors(len(conditions))
+    conditions = list(order) if order is not None else sorted(df["condition"].unique())
+    colors = _colors_for(conditions, palette)
     x = np.arange(len(conditions))
 
     for idx, metric in enumerate(available):
@@ -216,7 +246,7 @@ def summary_panel(
 
         ax.set_xticks(x)
         ax.set_xticklabels(conditions, rotation=20 if len(conditions) > 3 else 0)
-        ax.set_ylabel(_label_for(metric))
+        ax.set_ylabel((labels or {}).get(metric) or _label_for(metric))
 
     # Hide unused axes
     for idx in range(n, nrows * ncols):
@@ -457,13 +487,15 @@ def condition_strip(
     markers: dict | None = None,
     show_median: bool = True,
     order: list | None = None,
+    center: str = "median",
 ) -> plt.Axes:
     """Strip plot with optional hue and per-point marker differentiation.
 
     `marker_col` is handy to distinguish e.g. "original" vs "new" batches
     in the same condition strip (▲/○) without duplicating the x ticks.
     ``order`` lists the x levels drawn, left to right (default: all, sorted).
-    Without ``hue_col``, a ``palette`` keyed by x level colours each level.
+    Without ``hue_col``, a ``palette`` keyed by x level colours each level. The bar
+    across each strip (``show_median``) is its ``center``: "median" or "mean".
     """
     if ax is None:
         fig, ax = plt.subplots(figsize=(max(4, df[x_col].nunique() * 0.8), 4))
@@ -503,7 +535,7 @@ def condition_strip(
                 if show_median:
                     ax.plot(
                         [xi + offset - 0.13, xi + offset + 0.13],
-                        [np.median(vals)] * 2,
+                        [np.mean(vals) if center == "mean" else np.median(vals)] * 2,
                         color=color,
                         linewidth=3,
                     )

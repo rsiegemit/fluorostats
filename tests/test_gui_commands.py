@@ -3,6 +3,7 @@ settings read from the click commands, and jobs that run them."""
 
 from __future__ import annotations
 
+import json
 import os
 
 import click
@@ -124,7 +125,8 @@ def test_command_settings_come_from_the_click_options():
     assert project["clip"].count == 2 and project["clip"].default is None
     assert project["threshold"].needs == "overlay=true" and project["threshold"].advanced
     strip = {v.id: v for v in by_id["figure"].variants}["strip"]
-    assert strip.defaults == {"group": "condition"} and "metric" in strip.takes
+    assert strip.defaults == {"group": "condition", "center": "median"} and "metric" in strip.takes
+    assert "where" in strip.takes and "percent" in strip.takes
     assert "style" in strip.takes and by_id["figure"].input == "table"
 
 
@@ -276,7 +278,13 @@ def test_command_jobs_refuse_bad_input(env, tmp_path):
 def test_agreement_validate_and_trend_settings():
     by_id = {c.id: c for c in commands()}
     agreement = {p.name: p for p in by_id["agreement"].params}
-    assert [agreement[n].kind for n in ("method_a", "method_b", "by")] == ["column"] * 3
+    assert [agreement[n].kind for n in ("method_a", "method_b", "by")] == [
+        "metric",
+        "metric",
+        "column",
+    ]
+    # Run waits for both methods (M5): the command cannot run without them
+    assert agreement["method_b"].required and not agreement["by"].required
     assert agreement["where"].kind == "filters" and by_id["agreement"].input == "table"
     validate = {p.name: p for p in by_id["validate"].params}
     assert validate["truth"].kind == "file" and by_id["validate"].input == "labels"
@@ -292,6 +300,9 @@ def test_cli_args_put_the_second_input_after_the_first(tmp_path):
     assert args == ["validate", "/p.tif", "/t.tif", "--output", str(tmp_path / "o"), "--iou", "0.7"]  # fmt: skip
     spec = {"manifest": {"groups": []}, "params": {"workers": "2"}}
     assert cli_args("depth", tmp_path, tmp_path / "o", spec)[-2:] == ["--workers", "2"]
+    # the manifest names the folder the run writes, so its record does too (L5)
+    kept = json.loads((tmp_path / "manifest.json").read_text())
+    assert kept == {"groups": [], "output_dir": str(tmp_path / "o")}
 
 
 def test_join_job_adds_a_second_tables_columns_for_agreement(env, tmp_path):

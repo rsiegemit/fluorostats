@@ -191,6 +191,9 @@ describe("failure advice", () => {
   it("explains common failures in plain words", () => {
     expect(failureAdvice({ status: "failed", error: "No volume files found in /x" })).toMatch(/folder that holds the stacks/);
     expect(failureAdvice({ status: "failed", error: "File not found: a.oib" })).toMatch(/moved, renamed/);
+    // a command's failure is fixed in its dialog, not in Experiment (M5)
+    expect(failureAdvice({ status: "failed", error: "Missing option '--b'.", kind: "agreement" })).toMatch(/Change it where you set it up/);
+    expect(failureAdvice({ status: "failed", error: "x", kind: "depth" })).toMatch(/in Experiment/);
     expect(failureAdvice({ status: "failed", error: "MemoryError" })).toMatch(/out of memory/);
     expect(failureAdvice({ status: "failed", error: "boom" })).toMatch(/last lines of the log/);
     expect(failureAdvice({ status: "cancelled", error: null })).toMatch(/You stopped/);

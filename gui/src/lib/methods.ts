@@ -168,6 +168,10 @@ function settingsWords(params: unknown, analysis: Analysis | undefined): string 
   );
 }
 
+/** The conditions a run had no blank for, when others had one: ", except in Hybrid, which had no blank stack and was not background-subtracted". */
+const blankExcept = (r: RecordView) =>
+  r.unblanked.length ? `, except in ${list(r.unblanked)}, which had no blank stack and ${r.unblanked.length === 1 ? "was" : "were"} not background-subtracted` : "";
+
 /** Stacks deeper than their blank: past its last slice, that slice's level was subtracted (held), or "". */
 function shortBlankSentence(short: readonly ShortBlank[]): string {
   if (short.length === 0) return "";
@@ -197,9 +201,9 @@ export function blankNamedSentence(r: RecordView): string {
 const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const { ch, name } = channelOf(r, m);
   const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
-  const surface =
-    m.surface === "detect" ? ", with depth measured below the sample surface detected locally across the field" : m.surface === "first_slice" ? ", taking the first slice as the sample surface" : "";
-  const blank = r.blanked ? ", and the condition's blank (no-fluorophore) stack was subtracted as background" : ", without blank subtraction";
+  // the surface is always said: the first slice is the depth analysis's default
+  const surface = m.surface === "detect" ? ", with depth measured below the sample surface detected locally across the field" : ", taking the first slice as the sample surface";
+  const blank = r.blanked ? `, and the condition's blank (no-fluorophore) stack was subtracted as background${blankExcept(r)}` : ", without blank subtraction";
   const reducer = str(m.reducer);
   const nSurf = asFinite(m.n_surface);
   const r2 = asFinite(m.fit_r2_threshold);
@@ -218,7 +222,7 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
   const { ch, name } = channelOf(r, m);
   const surface =
     m.surface === "detect" ? ", its surface detected per column so that depth is measured below the local surface" : m.surface === "first_slice" ? ", with the first slice taken as the surface" : "";
-  const blank = r.blanked ? "had the mean intensity of its condition's blank stack subtracted" : "was analysed without blank subtraction";
+  const blank = r.blanked ? `had the mean intensity of its condition's blank stack subtracted${blankExcept(r)}` : "was analysed without blank subtraction";
   const pool = asFinite(m.downsample_xy);
   const large = asFinite(m.large_diameter_um);
   const settings = settingsWords(m.params, analysis);

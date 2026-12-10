@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { isMac, typingIn } from "./shortcuts";
 
 /** The platform's command key is down: ⌘ on a Mac (where Ctrl+letter edits text), Ctrl elsewhere. */
@@ -8,7 +8,8 @@ export const modKey = (e: Pick<KeyboardEvent, "metaKey" | "ctrlKey">, mac: boole
 export function useModKey(letter: string, action: () => void) {
   const latest = useRef(action);
   latest.current = action;
-  useEffect(() => {
+  // before paint, not after: the shortcut works as soon as its control is on screen, however busy the page
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!modKey(e) || e.altKey || e.shiftKey || e.key.toLowerCase() !== letter || typingIn(e.target)) return;
       e.preventDefault();

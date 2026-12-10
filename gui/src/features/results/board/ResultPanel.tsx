@@ -46,7 +46,8 @@ export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricS
       ) : (
         title
       )}
-      {metric.unit && metric.format === "number" && !metric.label.includes(metric.unit) && <span className={s.unit}>{metric.unit}</span>}
+      {/* every window of a measure has its unit chip, the window's own "µm" in the name notwithstanding (L2) */}
+      {metric.unit && metric.format === "number" && !metric.label.includes(`(${metric.unit})`) && <span className={s.unit}>{metric.unit}</span>}
       {metric.format === "percent" && <span className={s.unit}>%</span>}
       {metric.format === "fold" && <span className={s.unit}>×</span>}
     </h2>
@@ -141,7 +142,7 @@ function TestSetup({ board, metric, onClose }: { board: Board; metric: MetricSpe
     <CommandDialog
       command="stats"
       input={board.perSamplePath}
-      run={{ path: board.run.path, control: board.control }}
+      run={parentRunOf(board.run)}
       given={{ group: board.spec.groupColumn, metrics: [metric.column] }}
       onClose={onClose}
     />

@@ -4,7 +4,7 @@ using cli_paths end to end are tested in test_cli.py and test_cli_outputs.py).""
 import click
 import pytest
 
-from fluorostats.cli_paths import find_files, get_condition, leave_out
+from fluorostats.cli_paths import find_files, find_inputs, get_condition, leave_out
 
 
 def test_get_condition_grandparent(tmp_path):
@@ -42,6 +42,29 @@ def test_find_files_skips_the_planes_of_an_oif_companion_folder(tmp_path):
     (orphan / "a.tif").write_bytes(b"")
     found = find_files(tmp_path, {".oif", ".tif"})
     assert found == [tmp_path / "Z-03.oif", orphan / "a.tif"]
+
+
+def test_find_inputs_leaves_out_previews_beside_raw_stacks_and_earlier_outputs(tmp_path):
+    # Regression (M4): a PNG render beside its .oib was measured as a sample of its own,
+    # and an earlier run's overlays inside the input folder were read as images.
+    mixed, pngs, old = tmp_path / "A", tmp_path / "B", tmp_path / "A" / "results"
+    for d in (mixed, pngs, old / "overlays"):
+        d.mkdir(parents=True)
+    for f in (mixed / "s1.oib", mixed / "s1.png", mixed / "s2 render.JPG", pngs / "p.png"):
+        f.write_bytes(b"")
+    (old / "run_config.json").write_text("{}")
+    (old / "overlays" / "s1_overlay.png").write_bytes(b"")
+    found, left_out = find_inputs(tmp_path, {".oib", ".png", ".jpg"})
+    assert found == [mixed / "s1.oib", pngs / "p.png"]  # a folder of images only keeps them
+    assert left_out == [
+        old / "overlays" / "s1_overlay.png",
+        mixed / "s1.png",
+        mixed / "s2 render.JPG",
+    ]
+    # the input folder itself may be a run folder: only folders below it are earlier outputs
+    (pngs / "run_config.json").write_text("{}")
+    assert find_inputs(pngs, {".png"}) == ([pngs / "p.png"], [])
+    assert find_inputs(tmp_path, {".oib"}) == ([mixed / "s1.oib"], [])
 
 
 def _touch(path):
