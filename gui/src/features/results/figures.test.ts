@@ -91,6 +91,12 @@ describe("figure titles and navigation", () => {
     expect(figureTitle("figures/GelMA-ALMA_1_2_qc")).toBe("GelMA-ALMA 1 2 qc");
   });
 
+  it("captions a segmentation overlay with its condition and sample, each once", () => {
+    expect(figureCaption("overlays/Tube A/1_overlay", "overlay", new Map())).toBe("Tube A · 1");
+    expect(figureCaption("overlays/GelMA/GelMA_2_overlay", "overlay", new Map())).toBe("GelMA 2");
+    expect(figureCaption("overlays/b1_overlay", "overlay", new Map())).toBe("b1");
+  });
+
   it("names a per-stack live/dead figure by condition and sample once", () => {
     // the run names it <condition>_<label>_livedead, and the label may start with the condition again
     expect(figureTitle("figures/Day_1_Day_1_GelMA_1_day_1_livedead")).toBe("Day 1 GelMA 1 day 1, live/dead");

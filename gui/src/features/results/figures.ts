@@ -116,11 +116,22 @@ const SUFFIX: Record<string, { re: RegExp; what: string }> = {
 /** A per-stack figure's caption: the sample's name and what it shows ("GelMA S1, quality check"). */
 export function figureCaption(stem: string, groupId: string, names: ReadonlyMap<string, string>): string {
   const base = stem.split("/").pop() ?? stem;
+  if (groupId === "overlay") return overlayCaption(stem);
   const suffix = SUFFIX[groupId];
   const key = suffix ? base.replace(suffix.re, "") : base;
   const name = names.get(key);
   if (!name) return figureTitle(stem);
   return suffix ? `${name}, ${suffix.what}` : name;
+}
+
+/** A segmentation overlay (`overlays/<condition>/<file>_overlay`, the run's input folders mirrored) by its condition and
+    sample, the condition once: "Tube A · 1", "GelMA 2"; an overlay outside a condition folder by its sample. */
+function overlayCaption(stem: string): string {
+  const parts = stem.split("/");
+  const sample = (parts.pop() ?? stem).replace(/[_-]overlay$/i, "").replace(/_/g, " ");
+  const condition = parts.length > 1 ? parts[parts.length - 1]! : null;
+  if (!condition || sample.toLowerCase().startsWith(condition.toLowerCase())) return sample;
+  return `${condition} · ${sample}`;
 }
 
 /** A caption on the contact sheet, under its group's title: without the ", quality check" the title already says. */
