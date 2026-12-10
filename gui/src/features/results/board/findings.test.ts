@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { captionLine, findingSentence, gist, runCaveat } from "./findings";
+import { findingPair } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
 import { deltaText, qText, statText, testsOf, valueText } from "./words";
@@ -50,6 +51,12 @@ describe("finding sentences", () => {
     expect(s).toBe("Higher mean in ALMA 1.5% (309) than in GelMA (18.0). Every ALMA 1.5% sample is above every GelMA sample, a clear difference (q = 0.012).");
     const mixed = findingSentence(metric, [gel, low, overlap], [test("ALMA 1%", "GelMA", 0.03, 0.6)]);
     expect(mixed).toBe("Highest in ALMA 1% (200), lowest in GelMA (18.0). The difference is clear (q = 0.03).");
+  });
+
+  it("writes a bracketed name's value after a colon, never two pairs of brackets", () => {
+    // Regression (L4): "Highest in immuno 14D (100%) (33.0 %)"
+    const bracketed = group("immuno 14D (100%)", 1, [300, 310, 320]);
+    expect(findingSentence(metric, [gel, low, bracketed], [])).toMatch(/^Highest in immuno 14D \(100%\): 310, lowest in GelMA \(18\.0\)\./);
   });
 
   it("never claims a difference when q is not below 0.05, and says the difference isn't clear", () => {
@@ -131,6 +138,9 @@ describe("Compare conditions", () => {
     expect(defaultPair([test("GelMA", "ALMA 1%", 0.2, -0.5)], [], "GelMA")).toEqual({ a: "ALMA 1%", b: "GelMA" });
     expect(defaultPair([], ["X", "Y"], null)).toEqual({ a: "X", b: "Y" });
     expect(defaultPair([], ["X"], null)).toBeNull();
+    // Plan opens on the pair the finding names: the highest mean against the lowest (A5)
+    expect(findingPair([gel, low, high])).toEqual({ a: "ALMA 1.5%", b: "GelMA" });
+    expect(findingPair([gel])).toBeNull();
   });
 
   it("gives an honest verdict either way", () => {

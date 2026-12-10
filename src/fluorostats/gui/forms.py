@@ -24,6 +24,7 @@ ParamKind = Literal[
     "choices",  # several of the choices
     "numbers",  # a fixed count of numbers (``count``), e.g. a display range
     "column",  # one column of the input table
+    "metric",  # one numeric column of the input table (a measure)
     "columns",  # several columns of the input table
     "metrics",  # several numeric columns of the input table
     "group",  # one value of the group column
@@ -63,6 +64,7 @@ class Param(BaseModel):
     needs: str | None = None
     # the manifest object this setting is written under ("params", "seg"); None: the top level
     group: str | None = None
+    required: bool = False  # the command cannot run without it (a required click option)
 
 
 class Text(NamedTuple):
@@ -175,6 +177,7 @@ def click_param(p: click.Parameter, t: Text) -> Param:
         "advanced": t.advanced,
         "unit": t.unit,
         "needs": t.needs,
+        "required": bool(p.required),
     }
     if t.kind is not None:
         return Param(kind=t.kind, default=option_default(p), **common)

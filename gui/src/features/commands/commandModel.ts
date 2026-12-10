@@ -178,6 +178,10 @@ export function missingColumns(params: readonly Param[], values: SettingValues, 
   });
 }
 
+/** The settings a command cannot run without that are not set yet: "Choose the second method." each. */
+export const requiredMissing = (params: readonly Param[], values: SettingValues): string[] =>
+  params.filter((p) => p.required && [undefined, null, ""].includes(values[p.name] as string | null | undefined)).map((p) => `Choose ${p.label.charAt(0).toLowerCase()}${p.label.slice(1)}.`);
+
 /** The columns of the first table that the second has too, in the first's order. */
 export const sharedColumns = (first: readonly string[], second: readonly string[]): string[] => first.filter((c) => second.includes(c));
 

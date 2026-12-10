@@ -87,6 +87,8 @@ export type ParamKind =
   | "numbers"
   /** one column of the input table */
   | "column"
+  /** one numeric column of the input table: a measure */
+  | "metric"
   /** several columns of the input table */
   | "columns"
   /** several numeric columns of the input table */
@@ -123,6 +125,8 @@ export interface Param {
   unit: string | null;
   choices: string[] | null;
   choice_labels: Record<string, string> | null;
+  /** The command cannot run without it (Agreement's two methods). */
+  required?: boolean;
   advanced: boolean;
   invert: boolean;
   /** "numbers": how many. */

@@ -213,12 +213,12 @@ POWER_TEXT = {
 }
 
 AGREEMENT_TEXT = {
-    "method_a": Text("First method", "The column of one method's value per sample.", kind="column"),
+    "method_a": Text("First method", "The column of one method's value per sample.", kind="metric"),
     "method_b": Text(
         "Second method",
         "The column of the other method's value, often the reference; differences are first "
         "minus second.",
-        kind="column",
+        kind="metric",
     ),
     "by": Text(
         "Also within each",

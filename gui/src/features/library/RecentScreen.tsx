@@ -9,7 +9,7 @@ import { readRecent } from "@/features/jobs/paletteModel";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
-import { THUMB_SIZE, requestThumb, useThumbs } from "@/lib/thumbs";
+import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbs } from "@/lib/thumbs";
 import { datasetName } from "@/lib/runName";
 import { isBlankName } from "./libraryModel";
 import { contentsText, folderStacks } from "./stackModel";
@@ -24,6 +24,18 @@ const STACKS_SHOWN = 6;
 function useThumbsOf(paths: readonly string[]) {
   const wanted = paths.join("\n");
   useEffect(() => wanted.split("\n").filter(Boolean).forEach((p) => requestThumb(p, api.thumbUrl(p, 0, 2 * THUMB_SIZE))), [wanted]);
+}
+
+/** A stack opened recently: its picture, name and folder; one that could not be read says so. */
+function RecentStack({ path, thumb, onOpen }: { path: string; thumb: string | undefined; onOpen: () => void }) {
+  const unreadable = useThumbFailed(path);
+  return (
+    <button type="button" className={s.stack} title={path} onClick={onOpen}>
+      <span className={s.stackThumb}>{thumb && <img src={thumb} alt="" draggable={false} />}</span>
+      <span className={s.stackName}>{fileStem(basename(path))}</span>
+      <span className={s.stackFolder}>{unreadable ? "Could not be read" : `${datasetName(dirname(dirname(path)))} › ${basename(dirname(path))}`}</span>
+    </button>
+  );
 }
 
 /** Four pictures of a folder's stacks, or the newest alone when fewer; a plain tile before any is drawn. */
@@ -125,11 +137,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
           <ul className={s.stacks} aria-label="Stacks opened recently">
             {stacks.map((p) => (
               <li key={p}>
-                <button type="button" className={s.stack} title={p} onClick={() => openStack(p)}>
-                  <span className={s.stackThumb}>{thumbs[p] && <img src={thumbs[p]} alt="" draggable={false} />}</span>
-                  <span className={s.stackName}>{fileStem(basename(p))}</span>
-                  <span className={s.stackFolder}>{`${datasetName(dirname(dirname(p)))} › ${basename(dirname(p))}`}</span>
-                </button>
+                <RecentStack path={p} thumb={thumbs[p]} onOpen={() => openStack(p)} />
               </li>
             ))}
           </ul>

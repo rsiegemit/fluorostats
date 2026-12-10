@@ -6,6 +6,7 @@ import { Button, Field, Menu, Notice, Segmented, SettingsForm, TextInput } from 
 import { basename } from "@/lib/format";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
+import { SurfaceHint } from "@/features/analyze/SurfaceHint";
 import { extrasLine } from "./ConditionHeader";
 import { usesExtras } from "./manifest";
 import { runEstimate, runTime } from "./runEstimate";
@@ -30,6 +31,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             )}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.meta.data?.channels ?? []} onReset={ex.resetSettings} />
             {ex.manifestKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
+            {ex.aboveGel && ex.firstStack && <SurfaceHint stack={ex.firstStack} onDetect={() => ex.setSetting("surface", "detect")} />}
           </section>
         )}
         <ResultsLocation ex={ex} />

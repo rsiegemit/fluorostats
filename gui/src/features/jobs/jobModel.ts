@@ -196,7 +196,7 @@ export function viewedJob(pathname: string, search: string): string | null {
 }
 
 /** What to try after a run stopped, in plain words. */
-export function failureAdvice(job: Pick<Job, "status" | "error">): string {
+export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: string }): string {
   if (job.status === "cancelled") {
     return "You stopped this run. Outputs it had written may be incomplete; run it again from Experiment to get the full results.";
   }
@@ -209,5 +209,7 @@ export function failureAdvice(job: Pick<Job, "status" | "error">): string {
     return "A file the run needs was moved, renamed or is on a drive that is not connected. Check the paths in Experiment and run again.";
   }
   if (/memory/i.test(error)) return "The computer ran out of memory. Close other programs, or run fewer stacks at a time.";
+  // a table or stack command is set up in its dialog, not in Experiment
+  if (job.kind && !isAnalysisKind(job.kind)) return "The last lines of the log below usually name the setting at fault. Open the same command again from the table, fix it and run again.";
   return "The last lines of the log below usually name the file or setting at fault. Fix it in Experiment and run again.";
 }
