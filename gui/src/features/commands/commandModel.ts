@@ -18,9 +18,21 @@ const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "
 
 export const isCommandId = (t: unknown): t is CommandId => typeof t === "string" && COMMAND_IDS.includes(t);
 
-/** The first of `candidates` that `columns` has. */
-export const firstPresent = (candidates: readonly unknown[], columns: readonly string[]): string | null =>
-  (candidates.find((c) => typeof c === "string" && columns.includes(c)) as string | undefined) ?? null;
+/**
+ * The first of `candidates` that `columns` has, spelt as the table spells it: an exact match
+ * first, else one that differs only in case ("Condition" for "condition"), as a table written
+ * by hand or another program may name it.
+ */
+export function firstPresent(candidates: readonly unknown[], columns: readonly string[]): string | null {
+  const names = candidates.filter((c): c is string => typeof c === "string");
+  const exact = names.find((c) => columns.includes(c));
+  if (exact !== undefined) return exact;
+  for (const c of names) {
+    const found = columns.find((col) => col.toLowerCase() === c.toLowerCase());
+    if (found !== undefined) return found;
+  }
+  return null;
+}
 
 /** The settings a command (or one of its figure kinds) shows. */
 export const formParams = (cmd: Command, variant: Variant | null): Param[] =>
@@ -345,10 +357,10 @@ export const leavesExtraOut = (values: SettingValues): boolean => Object.values(
 /** Whether a stats form runs the trend alone. */
 const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";
 
-/** A command's dialog heading: a Compare groups set to the trend alone is titled as the trend it runs, not as Compare groups. */
+/** A command's dialog heading: a Compare groups set to the trend alone is titled as the action it runs ("Test a trend"), not as Compare groups. */
 export function commandHeading(cmd: Pick<Command, "id" | "title" | "summary">, values: SettingValues): { title: string; summary: string } {
   if (cmd.id === "stats" && trendOnly(values)) {
-    return { title: "Trend across conditions", summary: "Whether each measure rises or falls along the conditions' order: Spearman's ρ and the Jonckheere–Terpstra test." };
+    return { title: "Test a trend", summary: "Spearman’s ρ and the Jonckheere–Terpstra test along the conditions’ order." };
   }
   return { title: cmd.title, summary: cmd.summary };
 }

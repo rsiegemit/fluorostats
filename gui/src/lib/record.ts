@@ -210,8 +210,8 @@ const channelText = (v: Json, names: readonly string[]): string => {
   if (typeof v === "string" && /^\d+$/.test(v)) return channelText(Number(v), names);
   if (typeof v !== "number") return v === null ? "Chosen automatically" : settingValue("channel", v);
   const name = names[v];
-  // as the settings form names it: the dye, else its place counted from 1
-  return name || `Channel ${v + 1}`;
+  // as the settings form names it: the dye, else its place counted from 1 (a reader's "Ch2" is no dye)
+  return name && !/^(ch|c)\s*\d+$/i.test(name.trim()) ? name : `Channel ${v + 1}`;
 };
 
 /** One recorded setting, labelled as the analysis form labels it (catalog `Param`), else humanised. */

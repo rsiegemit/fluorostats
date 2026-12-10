@@ -1,0 +1,298 @@
+// The journal dot chart turned on its side, for many conditions: one row per condition,
+// its name on the left (never angled), its samples as dots along a value axis, the mean a
+// tick across the row, and every mean's value in one column on the right, like a table.
+
+import { useRef, useState } from "react";
+import clsx from "clsx";
+import { scaleLinear, type ScaleLinear } from "d3-scale";
+
+import { useWidth } from "../hooks";
+import { seriesGlyph } from "../SeriesMark";
+import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
+import type { Pair } from "./compare";
+import { Dot, Key } from "./chartMarks";
+import { bareValue, boxOf, colorOf, countLines, NO_VALUE, tickText } from "./dotScales";
+import { DotTip, type Tip } from "./DotTip";
+import { CHAR_EM, countCaption, ellipsis } from "./labelLayout";
+import { DOT_R } from "./meanLabels";
+import { samplesText, valueText, valueWithUnit } from "./words";
+import type { DotOptions } from "./JournalDots";
+import s from "./JournalDots.module.css";
+
+/** In ems of the chart's text: a row's height, the room between the names and the plot, and between the plot and the means. */
+const ROW_EM = 2.4;
+const NAME_GAP_EM = 1;
+const MEAN_GAP_EM = 1.2;
+/** In ems: the room under the plot for the tick values, then for the counts' line and the key. */
+const TICKS_EM = 2;
+const LINE_EM = 1.4;
+const KEY_EM = 1.6;
+/** The names take at most this share of the width; a longer name is cut, whole on hover. */
+const NAME_SHARE = 0.36;
+/** A mean's tick reaches this share of the row above and below its centre. */
+const TICK_REACH = 0.34;
+/** Dots of one row spread up and down at most this share of the row. */
+const SPREAD = 0.26;
+/** On screen, room under the last line so it does not sit on the panel's edge (px, the 8-pt grid's step). */
+const FOOT_PAD = 8;
+/** On screen, the widest the rows grow (px): a panel across a wide board keeps its chart at a graph's size, the dots not spread a window apart. */
+const MOST_WIDTH = 720;
+/** In ems: the edge kept between the text and the chart's sides. */
+const EDGE_EM = 0.5;
+
+interface Props {
+  metric: MetricSpec;
+  groups: StripGroup[];
+  control: string | null;
+  width?: number;
+  pair?: Pair | null;
+  bracket?: string | null;
+  options: DotOptions;
+  figure?: { axisTitle: string; fontPx: number; grid?: boolean } | null;
+  stackOf?: (label: string) => string | undefined;
+  onOpen?: (path: string) => void;
+}
+
+
+/** The chart's frame at width `w`: its text sizes, the name, plot and mean columns, and its height. */
+function rowsLayout({ metric, groups, pair = null, bracket = null, options, figure = null }: Props, w: number) {
+  const em = figure ? figure.fontPx : 11;
+  const namePx = figure ? figure.fontPx * 1.08 : 12;
+  // a glyph may overhang its advance by a little (one engine's fonts more than another's): the text keeps an edge inside the chart
+  const edge = EDGE_EM * em;
+  const markW = edge + (figure ? 0 : 1.2 * em);
+  const longest = Math.max(...groups.map((g) => g.name.length));
+  const nameChars = Math.max(4, Math.min(longest, Math.floor((w * NAME_SHARE - markW) / (CHAR_EM * namePx))));
+  const nameW = markW + nameChars * CHAR_EM * namePx;
+  // a condition with samples but no mean says why in the mean column, in the muted count style
+  const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? (metric.missingWhy ?? NO_VALUE) : "") : bareValue(g.mean, metric.format))) : [];
+  const meanW = values.length ? Math.max(4, ...values.map((v) => v.length)) * CHAR_EM * em : 0;
+  const bracketW = pair && bracket !== null ? (bracket.length * CHAR_EM + 1.8) * em : 0;
+  const row = ROW_EM * em;
+  const top = values.length ? 1.6 * em : 0.6 * em;
+  const plot = {
+    left: nameW + NAME_GAP_EM * em,
+    right: w - meanW - (meanW ? MEAN_GAP_EM * em : 0.5 * em) - bracketW - edge,
+  };
+  const caption = options.counts ? countCaption(groups, metric.missingWhy) : null;
+  // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
+  const keyed = !!figure && groups.some((g) => g.nAux > 0);
+  const titled = figure ? LINE_EM * em : 0;
+  const bottom = TICKS_EM * em + titled + (caption ? LINE_EM * em : 0) + (keyed ? KEY_EM * em : 0) + (figure ? 0 : FOOT_PAD);
+  const height = top + groups.length * row + bottom;
+  return {
+    em,
+    namePx,
+    nameChars,
+    markW,
+    values,
+    row,
+    top,
+    plot,
+    caption,
+    keyed,
+    height,
+    base: top + groups.length * row,
+    meanRight: w - bracketW - edge,
+  };
+}
+
+/** The value scale along the rows, over every drawn value; zero is kept when nothing is negative. */
+function valueScale(groups: readonly StripGroup[], format: MetricSpec["format"], from: number, to: number) {
+  const all = groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean])]);
+  const [lo, hi] = [Math.min(...all), Math.max(...all)];
+  const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
+  const x = scaleLinear()
+    .domain([lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad])
+    .range([from, to])
+    .nice(4);
+  // a share never passes 100 %: its axis stops there (as the columns' does, dotScales)
+  const [d0, d1] = x.domain() as [number, number];
+  if (format === "percent" && lo >= 0 && hi <= 1 && d1 > 1) x.domain([d0, 1]);
+  return x;
+}
+
+/** The journal dot chart in rows: chosen by JournalDots when there are too many conditions for columns. */
+export function JournalRows(props: Props) {
+  const { metric, groups, pair = null, bracket = null, figure = null } = props;
+  const [ref, measured] = useWidth<HTMLDivElement>();
+  const svg = useRef<SVGSVGElement>(null);
+  const [tip, setTip] = useState<Tip | null>(null);
+  const [focus, setFocus] = useState(0);
+  const w = props.width ?? Math.min(MOST_WIDTH, Math.max(measured, 260));
+  const L = rowsLayout(props, w);
+  const all = groups.flatMap((g) => g.points);
+  if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
+  const x = valueScale(groups, metric.format, L.plot.left, L.plot.right);
+  const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, ${samplesText(g.n)}`).join("; ");
+  const starts = groups.map((_, i) => groups.slice(0, i).reduce((a, g) => a + g.points.length, 0));
+  const move = (to: number) => {
+    const next = Math.max(0, Math.min(all.length - 1, to));
+    setFocus(next);
+    svg.current?.querySelector<SVGElement>(`[data-dot="${next}"]`)?.focus();
+  };
+  const yOf = (i: number) => L.top + (i + 0.5) * L.row;
+  const faded = (name: string) => !!pair && name !== pair.a && name !== pair.b;
+  return (
+    <div ref={ref} className={clsx(s.wrap, figure && s.figure)} style={figure ? { fontSize: figure.fontPx } : undefined} onMouseLeave={() => setTip((t) => (t?.pinned ? t : null))}>
+      <svg
+        ref={svg}
+        width={w}
+        height={L.height}
+        viewBox={figure ? `0 0 ${w} ${L.height}` : undefined}
+        role={figure ? "img" : "group"}
+        aria-label={`${metric.label}. ${describe}`}
+        onClick={(e) => e.target === e.currentTarget && setTip(null)}
+      >
+        <RowAxis x={x} L={L} format={metric.format} figure={figure} />
+        {L.values.length > 0 && (
+          <text className={s.count} x={L.meanRight} y={L.top - 0.6 * L.em} textAnchor="end">
+            mean
+          </text>
+        )}
+        {groups.map((g, i) => (
+          <Row key={g.name} g={g} i={i} y={yOf(i)} x={x} L={L} props={props} faded={faded(g.name)} focus={focus} move={move} start={starts[i]!} onTip={setTip} />
+        ))}
+        {L.caption && (
+          <text className={s.count} x={L.plot.left} y={L.base + (TICKS_EM + 0.9) * L.em + (figure ? LINE_EM * L.em : 0)}>
+            {L.caption}
+          </text>
+        )}
+        {L.keyed && <Key x={L.plot.left} y={L.height - (figure ? 0.6 * L.em : FOOT_PAD + 0.2 * L.em)} />}
+        {pair && bracket !== null && <RowBracket a={groups.findIndex((g) => g.name === pair.a)} b={groups.findIndex((g) => g.name === pair.b)} yOf={yOf} x={L.meanRight + 0.4 * L.em} label={bracket} em={L.em} />}
+      </svg>
+      {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
+    </div>
+  );
+}
+
+/** The value axis under the rows: gridlines and tick values; on a figure also the axis line and its title, and gridlines only when asked. */
+function RowAxis({ x, L, format, figure }: { x: ScaleLinear<number, number>; L: ReturnType<typeof rowsLayout>; format: MetricSpec["format"]; figure: Props["figure"] }) {
+  const ticks = x.ticks(4);
+  const decimals = tickDecimals(ticks, format === "percent" ? 100 : 1);
+  return (
+    <g>
+      {ticks.map((t) => (
+        <g key={t}>
+          {(!figure || figure.grid) && <line className={s.grid} x1={x(t)} x2={x(t)} y1={L.top} y2={L.base} />}
+          <text className={s.tick} x={x(t)} y={L.base + 1.2 * L.em} dy="0.32em" textAnchor="middle">
+            {tickText(t, format, decimals)}
+          </text>
+        </g>
+      ))}
+      {/* the value axis's line, as a graph draws it: in a figure's ink, on screen a hairline */}
+      <line className={figure ? s.axis : s.axisLine} x1={L.plot.left} x2={L.plot.right} y1={L.base} y2={L.base} />
+      {figure && (
+        <>
+          <text className={s.axisTitle} x={(L.plot.left + L.plot.right) / 2} y={L.base + (TICKS_EM + 0.9) * L.em} textAnchor="middle">
+            {figure.axisTitle}
+          </text>
+        </>
+      )}
+    </g>
+  );
+}
+
+interface RowProps {
+  g: StripGroup;
+  i: number;
+  y: number;
+  x: ScaleLinear<number, number>;
+  L: ReturnType<typeof rowsLayout>;
+  props: Props;
+  faded: boolean;
+  focus: number;
+  move: (to: number) => void;
+  start: number;
+  onTip: (t: Tip | null) => void;
+}
+
+/** One condition's row: its name, its dots (or box and dots), its mean's tick and value. */
+function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProps) {
+  const { metric, options, figure = null, control } = props;
+  const color = colorOf(g);
+  const counts = countLines(g, g.name === control, metric.missingWhy);
+  const summary = `${g.mean === null ? "No mean" : `Mean ${valueWithUnit(g.mean, metric)}`}, ${counts.join(", ")}`;
+  const name = ellipsis(g.name, L.nameChars);
+  const offsets = jitter(
+    g.points.map((p) => x(p.value)),
+    DOT_R,
+    L.row * SPREAD,
+  );
+  return (
+    <g data-row={i}>
+      <g className={clsx(faded && s.faded)}>
+        {options.kind === "box" && <RowBox g={g} y={y} x={x} color={color} half={L.row * TICK_REACH} />}
+        {options.dots &&
+          g.points.map((p, j) => (
+            <Dot
+              key={`${p.label}-${j}`}
+              p={p}
+              x={x(p.value)}
+              y={y + (offsets[j] ?? 0)}
+              color={color}
+              series={g.series}
+              group={g.name}
+              summary={summary}
+              metric={metric}
+              pointer={!figure}
+              onTip={onTip}
+              index={start + j}
+              roving={{ start, focus, move }}
+            />
+          ))}
+        {options.kind === "dots" && g.mean !== null && (
+          <line className={s.mean} x1={x(g.mean)} x2={x(g.mean)} y1={y - L.row * TICK_REACH} y2={y + L.row * TICK_REACH}>
+            {!L.values[i] && <title>{`Mean ${bareValue(g.mean, metric.format)}`}</title>}
+          </line>
+        )}
+        {L.values[i] && (
+          <text className={g.mean === null ? s.count : s.meanValue} x={L.meanRight} y={y} dy="0.32em" textAnchor="end">
+            {L.values[i]}
+          </text>
+        )}
+      </g>
+      <g className={clsx(faded && s.fadedLabel)}>
+        {!figure && (
+          <text className={s.nameMark} x={L.markW - 0.8 * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
+            <tspan className={s.nameDot} style={{ fill: color }}>
+              {seriesGlyph(g.series)}
+            </tspan>
+          </text>
+        )}
+        <text className={s.name} x={L.markW} y={y} dy="0.32em">
+          <title>{`${g.name}: ${summary}`}</title>
+          {name}
+        </text>
+      </g>
+    </g>
+  );
+}
+
+/** A box-and-dots row: the box from the first to the third quartile, the median, the whiskers. */
+function RowBox({ g, y, x, color, half }: { g: StripGroup; y: number; x: ScaleLinear<number, number>; color: string; half: number }) {
+  const b = boxOf(g.points.filter((p) => !p.aux).map((p) => p.value));
+  if (!b) return null;
+  return (
+    <g className={s.box} style={{ stroke: color }}>
+      <line x1={x(b.low)} x2={x(b.q1)} y1={y} y2={y} />
+      <line x1={x(b.q3)} x2={x(b.high)} y1={y} y2={y} />
+      <rect y={y - half} height={2 * half} x={x(b.q1)} width={Math.max(1, x(b.q3) - x(b.q1))} />
+      <line className={s.median} y1={y - half} y2={y + half} x1={x(b.median)} x2={x(b.median)} />
+    </g>
+  );
+}
+
+/** The bracket joining the compared pair's rows, at the chart's right edge, its label beside it. */
+function RowBracket({ a, b, yOf, x, label, em }: { a: number; b: number; yOf: (i: number) => number; x: number; label: string; em: number }) {
+  if (a < 0 || b < 0) return null;
+  const [y1, y2] = [yOf(a), yOf(b)].sort((p, q) => p - q) as [number, number];
+  return (
+    <g className={s.bracket}>
+      <path d={`M${x} ${y1}H${x + 0.6 * em}V${y2}H${x}`} />
+      <text x={x + 1 * em} y={(y1 + y2) / 2} dy="0.32em">
+        {label}
+      </text>
+    </g>
+  );
+}
