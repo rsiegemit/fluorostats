@@ -61,7 +61,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   });
   const channels = meta.data?.channels ?? [];
   // each stack's metadata is asked for once the server has read it for its thumbnail: never one it cannot read
-  const channelNotes = useChannelCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
+  const { notes: channelNotes, odd: oddChannels } = useChannelCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
   const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
   const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });
@@ -69,7 +69,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
     mapped, unreadable, out,
-    analyses, fill, nesting, apply, meta, channelNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, nesting, apply, meta, channelNotes, oddChannels, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,

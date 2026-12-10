@@ -13,15 +13,27 @@ const TWO_CHANNEL: readonly ManifestKind[] = ["viability"];
 
 type Metas = Map<string, StackMeta>;
 
-/** The stacks whose channel names are not the ones most stacks have, a sentence each. */
-function channelNotes(draft: Draft, meta: Metas): string[] {
+/** A stack whose channel names are not the ones most stacks have, with the sentence that says so. */
+export interface OddChannels {
+  stackId: string;
+  label: string;
+  sentence: string;
+}
+
+/** The stacks whose channel names are not the ones most stacks have. */
+function oddChannels(draft: Draft, meta: Metas): OddChannels[] {
   const read = draft.conditions.flatMap((c) =>
     c.stacks.flatMap((st) => {
       const m = meta.get(st.path);
-      return m ? [{ label: stackName(st), names: m.channels.map((ch) => ch.name) }] : [];
+      return m ? [{ id: st.id, label: stackName(st), names: m.channels.map((ch) => ch.name) }] : [];
     }),
   );
-  return channelOutliers(read).map(outlierSentence);
+  const out = channelOutliers(read);
+  if (!out.length) return [];
+  // the outliers, in the order read: the stacks without the usual names (labels may repeat across conditions)
+  const usual = JSON.stringify(out[0]!.usual);
+  const ids = read.filter((r) => JSON.stringify(r.names) !== usual).map((r) => r.id);
+  return out.map((o, i) => ({ stackId: ids[i]!, label: o.label, sentence: outlierSentence(o) }));
 }
 
 /** A stack or blank as its metadata images it, or null before it is read. */
@@ -45,16 +57,18 @@ function depthBlankNotes(draft: Draft, meta: Metas): string[] {
 }
 
 /**
- * What each stack's metadata says before the run, a sentence each: a stack whose channel
- * names are not the ones most stacks have (a DAPI stack among Live/Dead stacks), and, for a
- * depth run, a blank that ends above its condition's stacks or was imaged at another size.
+ * What each stack's metadata says before the run, a sentence each (`notes`): a stack whose channel
+ * names are not the ones most stacks have (a DAPI stack among Live/Dead stacks; those stacks are
+ * also `odd`, for Run to ask about), and, for a depth run, a blank that ends above its condition's
+ * stacks or was imaged at another size.
  */
-export function useChannelCheck(draft: Draft, kind: ManifestKind | null, blanksUsed = false): string[] {
+export function useChannelCheck(draft: Draft, kind: ManifestKind | null, blanksUsed = false): { notes: string[]; odd: OddChannels[] } {
   const channels = !!kind && TWO_CHANNEL.includes(kind);
   const blanks = blanksUsed && kind === "depth";
   const wanted = kind && (channels || blanks) ? draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...(blanks ? c.blanks : [])]) : [];
   const paths = [...new Set(wanted)];
   const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
   const meta: Metas = new Map(paths.flatMap((p, i) => (metas[i]?.data ? [[p, metas[i].data] as const] : [])));
-  return [...(channels ? channelNotes(draft, meta) : []), ...(blanks ? depthBlankNotes(draft, meta) : [])];
+  const odd = channels ? oddChannels(draft, meta) : [];
+  return { notes: [...odd.map((o) => o.sentence), ...(blanks ? depthBlankNotes(draft, meta) : [])], odd };
 }
