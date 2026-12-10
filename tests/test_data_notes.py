@@ -171,6 +171,8 @@ def test_one_picture_in_two_formats_is_measured_once_from_its_lossless_copy(tmp_
     img.save(root / "A" / "a1.png")
     img.save(root / "A" / "a1.jpg")
     img.save(root / "A" / "a2.jpg")  # a JPEG alone: measured, and said to be lossy
+    with pytest.warns(DataNote, match="a JPEG, compressed lossily"):
+        io.load_image(root / "A" / "a2.jpg")
     found = cli_paths.find_samples(root, volumes=False, echo=False)
     assert [f.name for f in found] == ["a1.png", "a2.jpg"]
     assert cli_paths.same_picture([root / "A" / "x.ome.tif", root / "A" / "x.npy"]) == {
