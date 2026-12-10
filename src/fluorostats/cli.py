@@ -576,7 +576,11 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
         )
 
 
-def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look) -> None:
+# The plots as before the --plot-* options: sorted, the theme's colours, fractions as 0-1.
+_PLAIN_LOOK = {"plot_order": None, "plot_colors": None, "plot_percent": False}
+
+
+def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOOK) -> None:
     """Draw the per-metric plots, the summary panel and pvalues.csv into ``plot_dir``,
     in the house figure theme, in the order, colours and scale ``look`` asks for (the
     tests use the measured values)."""
