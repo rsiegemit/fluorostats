@@ -659,6 +659,15 @@ align = orientation_order(shape["orientation_deg"], reference_deg=net_angle)  # 
 
 ### Multi-group statistics
 
+Every Mann-Whitney p (the CLI's tables, the GUI's and `stats.mann_whitney`) is exact
+by default: the exact permutation distribution of the rank sum, ties included, whenever
+the two groups hold 50 values or fewer together, and the tie-corrected normal
+approximation above that. With ties and few samples the normal approximation can give a
+p below the smallest the sample sizes allow (0.1 for 3 vs 3). To reproduce results made
+before this default (scipy's own choice: exact only without ties and with 8 or fewer per
+group), set `FLUOROSTATS_MWU_METHOD=scipy` in the environment, or pass
+`method="scipy"` to `stats.mann_whitney`.
+
 ```python
 from fluorostats.stats import (
     stratified_mann_whitney, bootstrap_fold_change_ci,
