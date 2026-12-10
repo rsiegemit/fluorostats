@@ -47,8 +47,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* clipped to the word: WebKit sizes the select inside to its longest option whatever its width */
 .change {
   position: relative;
+  overflow: clip;
   display: inline-flex;
   align-items: center;
   gap: var(--space-half);
@@ -72,6 +74,8 @@
   position: absolute;
   inset: 0;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   opacity: 0;
   cursor: default;
 }

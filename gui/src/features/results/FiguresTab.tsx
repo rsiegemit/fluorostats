@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, Download, FileText, ImageOff, X } from "lucide-react";
 import { ICON_LG, ICON_SM, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
@@ -122,20 +122,30 @@ function DownloadLink({ file, label }: { file: RunFile; label: string }) {
   );
 }
 
-/** A full-size figure in a modal dialog: ← / → step through (each step said aloud), Esc closes. */
-function Lightbox({ figures, groupOf, index, onIndex, onClose }: { figures: Figure[]; groupOf: (f: Figure) => string; index: number; onIndex: (i: number) => void; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const figure = figures[index]!;
-  // the dialog's name changes silently as it steps: a live line says where it went
-  const [stepped, setStepped] = useState(false);
+/** The lightbox's live line: where a step landed (its name changes silently otherwise). */
+const StepSaid = ({ said }: { said: string | false }) => (
+  <p role="status" className="visually-hidden">
+    {said || ""}
+  </p>
+);
 
+/** Open `dialog` as a modal once, on its Close: showModal alone focuses its first control (PNG), and every sheet opens on Close. */
+function useModalOnClose(dialog: RefObject<HTMLDialogElement>) {
   useEffect(() => {
     const d = dialog.current;
     if (!d || d.open) return;
     d.showModal();
-    // showModal focuses the first control (PNG); the dialog opens on Close, as every sheet does
     d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-  }, []);
+  }, [dialog]);
+}
+
+/** A full-size figure in a modal dialog: ← / → step through (each step said aloud), Esc closes. */
+function Lightbox({ figures, groupOf, index, onIndex, onClose }: { figures: Figure[]; groupOf: (f: Figure) => string; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const figure = figures[index]!;
+  const [stepped, setStepped] = useState(false);
+
+  useModalOnClose(dialog);
 
   const go = (delta: 1 | -1) => {
     setStepped(true);
@@ -167,9 +177,7 @@ function Lightbox({ figures, groupOf, index, onIndex, onClose }: { figures: Figu
           <IconButton data-autofocus label="Close (Esc)" icon={<X {...ICON_LG} />} onClick={() => dialog.current?.close()} />
         </span>
       </div>
-      <p role="status" className="visually-hidden">
-        {stepped ? `Figure ${index + 1} of ${figures.length}: ${figure.title}` : ""}
-      </p>
+      <StepSaid said={stepped && `Figure ${index + 1} of ${figures.length}: ${figure.title}`} />
       <div className={s.lbStage}>
         {figures.length > 1 && (
           <IconButton className={s.prev} label="Previous figure (←)" icon={<ChevronLeft {...ICON_XL} />} onClick={() => go(-1)} />

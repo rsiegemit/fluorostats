@@ -450,3 +450,14 @@
     border: 1px dashed CanvasText;
   }
 }
+
+/* Phone-wide (300 % and 400 % zoom): the tiles go under the header, beside the grip */
+@media (max-width: 480px) {
+  .row {
+    grid-template-columns: var(--hit-min) minmax(0, 1fr);
+    row-gap: var(--space-3);
+  }
+  .tiles {
+    grid-column: 2;
+  }
+}
