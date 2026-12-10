@@ -319,13 +319,14 @@ def test_live_dead_by_count_auto_fills_the_chosen_methods_columns():
         (["Calcein AM", "PI"], (0, 1)),
         (["Propidium iodide", "Alexa Fluor 488"], (1, 0)),
         (["DAPI", "FITC", "EthD-1"], (1, 2)),
-        (["GFP", "ethidium homodimer"], (0, 1)),
+        (["Ethidium homodimer", "Calcein"], (1, 0)),
         # how microscopes name channels by default: laser line, colour, the role itself
         (["488 nm", "561 nm"], (0, 1)),
         (["Ex561/Em610", "Ex488/Em520"], (1, 0)),
         (["Green", "Red"], (0, 1)),
         (["Live", "Dead"], (0, 1)),
-        (["EGFP", "mCherry"], (0, 1)),
+        (["SYTOX Green", "DRAQ7", "Calcein-AM"], (2, 0)),  # a dye's name outranks its colour
+        (["Calcein Red-Orange", "SYTOX Blue"], (0, 1)),
         (["FITC", "TRITC"], (0, 1)),
         (["Fluorescein", "Ethidium homodimer"], (0, 1)),
         (["Calcein", "SYTOX Orange"], (0, 1)),
@@ -356,12 +357,36 @@ def test_live_dead_channels_explicit_and_fallback():
         viability.live_dead_channels(["a", "b"], live=0, dead=2)
 
 
-@pytest.mark.parametrize("names", [["DAPI", "FITC"], ["Ch1", "GFP"], ["PI", "Ch2"]])
+@pytest.mark.parametrize("names", [["DAPI", "FITC"], ["Ch1", "FITC"], ["PI", "Ch2"]])
 def test_live_dead_channels_guess_takes_the_channel_left_over(names):
     """One dye recognised: the other role takes the remaining channel (with the
     positional-guess warning) instead of colliding with the recognised one."""
     with pytest.warns(RuntimeWarning, match="by position"):
         assert viability.live_dead_channels(names) == (1, 0)
+
+
+@pytest.mark.parametrize(
+    "names, expected",
+    [
+        # reporters mark cells whatever their state: by position, with a note
+        (["GFP", "Ethidium homodimer"], (0, 1)),
+        (["EGFP", "mCherry"], (0, 1)),
+        # a nuclear stain or transmitted light is never guessed while a stain is free
+        (["DAPI", "Alexa Fluor 488", "Cy3", "Cy5", "SiR-actin", "Brightfield"], (1, 2)),
+        (["Hoechst 33342", "mCherry"], (1, 0)),
+        (["Brightfield", "Ch2", "Ch3"], (1, 2)),
+        (["DAPI", "Alexa Fluor 647"], (1, 0)),  # nothing else: the channel left over
+    ],
+)
+def test_live_dead_channels_guess_by_role(names, expected):
+    with pytest.warns(RuntimeWarning, match="by position"):
+        assert viability.live_dead_channels(names) == expected
+    assert viability.channel_note(names).startswith("no channel name shows a")
+
+
+def test_live_dead_channels_one_channel_has_no_dead_channel():
+    with pytest.warns(RuntimeWarning), pytest.raises(ValueError, match="has 1 channels"):
+        viability.live_dead_channels(["Calcein"])
 
 
 def test_live_dead_channels_rejects_negative_indices():
