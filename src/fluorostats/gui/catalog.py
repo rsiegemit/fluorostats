@@ -540,8 +540,9 @@ def _viability_depth_params() -> list[Param]:
         Param(
             name="shortcuts_2d",
             label="Compare 2D shortcuts with 3D",
-            help="Also reads each stack's live fraction from its middle slice and its "
-            "brightest slice, to set beside the flattened (MIP) and the true 3D values.",
+            help="Also reads each stack's viability and live fraction from its middle "
+            "slice, its brightest slice and the mean of its slices, to set beside the "
+            "flattened (MIP) and the true 3D values.",
             kind="boolean",
             default=False,
         ),

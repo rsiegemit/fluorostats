@@ -506,6 +506,47 @@ def shortcut_fractions(
     }
 
 
+def _viability(n_live: float, n_dead: float) -> float:
+    total = n_live + n_dead
+    return float(n_live / total) if total > 0 else float("nan")
+
+
+def shortcut_viability(
+    live: np.ndarray,
+    dead: np.ndarray | None = None,
+    z_axis: int = 0,
+    *,
+    live_mask: np.ndarray | None = None,
+    dead_mask: np.ndarray | None = None,
+    **seg,
+) -> dict:
+    """Viability, live / (live + dead), as the full 3D masks and each 2D reduction of
+    them read it: the voxelwise 3D value (``viability_3d``), the masks' maximum
+    projections (``viability_mip``), their middle slice (``viability_midplane``),
+    the slice where the live channel is brightest overall (``viability_brightest``,
+    as `shortcut_fractions`) and the mean of every slice's own viability
+    (``viability_mean_slices``, over the slices with a live or dead pixel). NaN where
+    nothing is live or dead. The masks are ``live_mask`` / ``dead_mask``, else
+    ``live`` / ``dead`` segmented with ``seg``."""
+    lm = _mask(live, live_mask, **seg)
+    dm = _mask(dead, dead_mask, **seg)
+    nz = lm.shape[z_axis]
+    sums = np.asarray(live, float).sum(axis=tuple(a for a in range(live.ndim) if a != z_axis))
+
+    def plane(i: int) -> float:
+        return _viability(np.take(lm, i, axis=z_axis).sum(), np.take(dm, i, axis=z_axis).sum())
+
+    per_slice = [plane(i) for i in range(nz)]
+    counted = [v for v in per_slice if v == v]
+    return {
+        "viability_3d": _viability(lm.sum(), dm.sum()),
+        "viability_mip": _viability(lm.max(axis=z_axis).sum(), dm.max(axis=z_axis).sum()),
+        "viability_midplane": per_slice[nz // 2],
+        "viability_brightest": per_slice[int(np.argmax(sums))],
+        "viability_mean_slices": float(np.mean(counted)) if counted else float("nan"),
+    }
+
+
 # The reference slices `attenuation_correct` can scale every slice to.
 ATTENUATION_REFERENCES = ("max", "first", "mean")
 
@@ -552,5 +593,6 @@ __all__ = [
     "choose_count_method",
     "viability_depth_profile",
     "viability_2d_vs_3d",
+    "shortcut_viability",
     "attenuation_correct",
 ]

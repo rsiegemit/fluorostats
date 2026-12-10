@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { meanDifference, methodWords, pairedRows, regimeRows, shortcutRows, shortcutVerdict } from "./viabilityModel";
+import { meanDifference, methodWords, pairedRows, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, VIABILITY_SHORTCUTS } from "./viabilityModel";
 
 const perStack: Table = {
   columns: ["group", "stack", "viability_area", "viability_count_consensus", "regime_snr", "regime_crowding", "regime_method", "viability_count_spread"],
@@ -80,5 +80,30 @@ describe("2D shortcuts against 3D", () => {
   it("says how far the flattened readout overstates the 3D one", () => {
     expect(shortcutVerdict(table)).toBe("Flattening overstates live coverage: the projection reads 2.67× the 3D live fraction on average (3 stacks).");
     expect(shortcutVerdict({ ...table, rows: [] })).toBe("");
+  });
+
+  const viab: Table = {
+    columns: ["group", "stack", "viability_3d", "viability_mip", "viability_midplane", "viability_brightest", "viability_mean_slices"],
+    rows: [
+      ["Day 1", "a", 0.5, 0.6, 0.45, 0.55, 0.5],
+      ["Day 1", "b", 0.6, 0.6, 0.65, null, 0.62],
+    ],
+    truncated: false,
+  };
+
+  it("charts viability, live / (live + dead), by each reduction against 3D, the mean of slices included", () => {
+    const rows = shortcutRows(viab, ["Day 1"], null, VIABILITY_SHORTCUTS);
+    expect(rows.map((r) => [r.label, r.value])).toEqual([
+      ["Viability (3D, voxelwise)", 0.55],
+      ["Viability, projection", 0.6],
+      ["Viability, middle slice", 0.55],
+      ["Viability, brightest slice", 0.55],
+      ["Viability, mean of slices", 0.56],
+    ]);
+  });
+
+  it("gives each reduction's bias against 3D in points, over the stacks with both", () => {
+    expect(shortcutBias(viab, VIABILITY_SHORTCUTS)).toBe("Against 3D viability (55.0 %, 2 stacks): projection +5.0 points, middle slice 0.0 points, brightest slice +5.0 points (1 stack), mean of slices +1.0 points.");
+    expect(shortcutBias({ ...viab, rows: [] }, VIABILITY_SHORTCUTS)).toBe("");
   });
 });
