@@ -150,7 +150,7 @@ def run_conditions(pred_root: Path) -> dict[str, str]:
     """Each image's condition by its name without extension, from the per-file table of
     the quant run whose ``labels/`` folder ``pred_root`` is (names the table gives two
     conditions are left out); empty for any other folder."""
-    from .cli import QUANT_OUTPUTS  # the run's table (cli imports this module)
+    from .cli_quant import QUANT_OUTPUTS  # the run's table (cli imports this module)
 
     table = pred_root.parent / QUANT_OUTPUTS["per_sample"]
     if pred_root.name != report.LABELS_DIR or not (pred_root.parent / report.RUN_RECORD).is_file():
