@@ -24,6 +24,7 @@ from pydantic import BaseModel
 
 from .. import io as fio
 from ..cli_paths import holds_raw_stack, is_companion_folder
+from ..ground_truth import is_label_image
 from ..io_vendors import install_hint
 from .security import confine
 
@@ -57,6 +58,8 @@ class Entry(BaseModel):
     # an image beside a raw stack in its folder: a preview, which no analysis reads
     # (`cli_paths.find_inputs`)
     derived: bool = False
+    # a label image or mask (`ground_truth.is_label_image`): ground truth, never a sample
+    labels: bool = False
 
 
 class Listing(BaseModel):
@@ -231,6 +234,7 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
                 format=fmt,
                 reader_missing=missing,
                 derived=previews and p.suffix.lower() in fio.IMAGE_ONLY_SUFFIXES,
+                labels=kind in ("volume", "image") and p.is_file() and is_label_image(p),
             )
         )
     entries.sort(key=lambda e: (e.kind not in ("folder", "run"), e.name.lower()))
