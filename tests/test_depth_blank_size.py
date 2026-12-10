@@ -96,9 +96,13 @@ def _run(path, out):
 
 def test_a_blank_of_another_xy_size_is_used_and_disclosed(tmp_path):
     out, said = _run(extrusion_layout(tmp_path), tmp_path / "run")
-    sized = [s for s in said if "pixels but its blank is" in s]
+    sized = [s for s in said if "pixels but its blank" in s]
     assert len(sized) == 4  # one per extra field, none for a primary
-    assert "GelMA short 0.tif: is 16 × 16 pixels but its blank is 8 × 8" in sized[0]
+    # named by condition, stack label and file, and the blank's file: never a bare file name
+    assert sized[0].startswith(
+        "condition 'GelMA': stack 'GelMA short 0' (GelMA short 0.tif) is 16 × 16 pixels "
+        "but its blank GelMA blank.tif is 8 × 8;"
+    )
     record = json.loads((out / "run_config.json").read_text())
     assert record["blank_size_differs"] == [
         {"group": g, "stack": f"{g} short {i}", "stack_yx": [16, 16], "blank_yx": [8, 8]}
@@ -134,5 +138,24 @@ def test_a_blank_of_its_stacks_size_is_not_listed(tmp_path):
     ]
     (tmp_path / "m.json").write_text(json.dumps(m))
     out, said = _run(tmp_path / "m.json", tmp_path / "run")
-    assert not [s for s in said if "pixels but its blank is" in s]
+    assert not [s for s in said if "pixels but its blank" in s]
     assert json.loads((out / "run_config.json").read_text())["blank_size_differs"] == []
+
+
+def test_replicate_blanks_of_another_size_are_all_named(tmp_path):
+    for name in ("b1", "b2"):
+        flat_stack(tmp_path / f"{name}.tif", value=5.0, yx=6)
+    decay_stack(tmp_path / "s0.tif")
+    blanks = [str(tmp_path / "b1.tif"), str(tmp_path / "b2.tif")]
+    m = {"n_surface": 2, "auc_windows_um": ["full"], "output_dir": str(tmp_path / "out")}
+    m["groups"] = [
+        {
+            "name": "A",
+            "background": blanks,
+            "stacks": [{"label": "s0", "path": str(tmp_path / "s0.tif")}],
+        }
+    ]
+    (tmp_path / "m.json").write_text(json.dumps(m))
+    _, said = _run(tmp_path / "m.json", tmp_path / "run")
+    (sized,) = [s for s in said if "pixels but its blank" in s]
+    assert "stack 's0' (s0.tif) is 8 × 8 pixels but its blank b1.tif, b2.tif is 6 × 6" in sized

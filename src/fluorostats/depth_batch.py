@@ -258,7 +258,7 @@ def analyse_volume(
     """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
     (``name`` labels errors and warnings); ``vol`` is not modified."""
     vz, vz_source = _calibration(vol, meta, cfg, name)
-    blank_yx = depth_blanks.blank_size(blank, vol, name)
+    blank_yx = depth_blanks.blank_size(blank, vol)
     mode = cfg.get("surface", "first_slice")
     if mode == "detect":
         raw, blank, qc = _registered_profile(vol, vz, name, blank, cfg)
@@ -432,6 +432,7 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
         rows.append({"group": grp["name"], "stack": st["label"], "role": role, "result": res})
         if role == "primary":
             per_group_primary[grp["name"]].append(res)
+    depth_blanks.warn_sizes(rows, groups)
     return rows, colors, per_group_primary, n_workers
 
 
