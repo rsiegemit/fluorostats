@@ -13,6 +13,7 @@ import type {
   Listing,
   Manifest,
   Mesh,
+  PreviewEstimate,
   PreviewOut,
   Problems,
   Roots,
@@ -31,6 +32,8 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly problems: string[] = [],
+    /** Why, when the engine names a reason of its own ("permission": the system would not let it read the folder). */
+    readonly reason: string | null = null,
   ) {
     super(message);
   }
@@ -53,18 +56,22 @@ async function fail(res: Response): Promise<never> {
   }
   let message = `${res.status} ${res.statusText}`;
   let problems: string[] = [];
+  let reason: string | null = null;
   try {
     const body = await res.json();
     const detail = body?.detail;
     if (typeof detail === "string") message = detail;
-    else if (detail?.problems) {
+    else if (typeof detail?.reason === "string") {
+      reason = detail.reason;
+      message = String(detail.message ?? message);
+    } else if (detail?.problems) {
       problems = detail.problems;
       message = problems.join("\n");
     } else if (Array.isArray(detail)) message = detail.map((d) => d.msg).join("\n");
   } catch {
     /* not JSON */
   }
-  throw new ApiError(res.status, message, problems);
+  throw new ApiError(res.status, message, problems, reason);
 }
 
 async function get<T>(path: string, params: Record<string, string | number | boolean | undefined | null> = {}): Promise<T> {
@@ -145,6 +152,9 @@ export const api = {
   palette: () => get<Swatch[]>("/palette"),
   /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */
   preview: (id: AnalysisId, body: Record<string, unknown>) => post<PreviewOut | DepthOut>(`/preview/${id}`, body),
+  /** What a preview of `kind` on the stack would need; null for an analysis whose previews are light. */
+  previewEstimate: (kind: AnalysisId, path: string, downsampleXy?: number) =>
+    post<PreviewEstimate | null>("/preview/estimate", { kind, path, ...(downsampleXy !== undefined && { downsample_xy: downsampleXy }) }),
   overlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/overlay`, { axis, index }),
   async mesh(id: string, maxVertices = 400_000): Promise<Mesh> {
     const res = await fetch(`/api/preview/${id}/mesh?${q({ max_vertices: maxVertices })}`, { credentials: "same-origin" });

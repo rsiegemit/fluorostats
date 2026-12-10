@@ -18,6 +18,7 @@ function labelFiles(ex: Experiment): LabelFile[] {
   if (ex.manifestKind) return flatStacks(ex.draft).flatMap(({ stack }) => (stack.labels ? [{ path: stack.path, beside: false }] : []));
   return ex.labelFiles.map((e) => ({ path: e.path, beside: !!e.label_of }));
 }
+import { useFirstSliceAsk } from "./SurfaceQuestion";
 
 /** Stacks that may be extra fields, still unanswered: Run asks once before counting them as samples. */
 const openSuggestions = (ex: Experiment) => (ex.manifestKind && usesExtras(ex.manifestKind) ? ex.counts.suggestions : 0);
@@ -56,14 +57,15 @@ function labelAnswerer(ex: Experiment, labels: readonly LabelFile[], answer: { c
   };
 }
 
-type Step = "labels" | "extras" | "blanks" | "channels" | "noBlank";
-const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "noBlank"];
+type Step = "labels" | "extras" | "blanks" | "channels" | "noBlank" | "surface";
+const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "noBlank", "surface"];
 
 /**
  * The questions Run asks before it starts, one at a time: files named like label images or masks
  * (left out, or measured as samples: asked at every run, never decided silently), possible extra fields, files that
  * look like blanks, stacks whose channel names show no live or dead dye (kept out of the
- * statistics as extra fields unless the user runs them anyway), then conditions without a blank beside conditions with one. Run (and ⌘R, which
+ * statistics as extra fields unless the user runs them anyway), conditions without a blank beside conditions with one, then
+ * depth taken from the first slice of stacks that seem to start above the gel (asked once for those stacks). Run (and ⌘R, which
  * presses it) goes through the same questions. Files that look like blanks are never taken for
  * blanks or samples without an answer, and that answer holds for those files until they change;
  * the other questions are asked at every run.
@@ -79,8 +81,9 @@ export function useRunQuestions(ex: Experiment) {
   // this run's answer about the label images, taken by the run (a folder run's --label-images)
   const labelAnswer = useRef<LabelImages | null>(null);
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
+  const firstSlice = useFirstSliceAsk(ex);
 
-  const due: Record<Step, boolean> = { labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, noBlank: noBlank.length > 0 };
+  const due: Record<Step, boolean> = { labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null) => {
     setStep(null);
     // a folder run leaves the files chosen as blanks out of its samples (--leave-out), and the label images as answered
@@ -110,16 +113,12 @@ export function useRunQuestions(ex: Experiment) {
   };
 
   const answerLabels = labelAnswerer(ex, labels, labelAnswer, next, () => setStep(null));
-  const markExtras = () => {
-    ex.dispatch({ type: "acceptSuggestions" });
-    setStep(null);
-  };
-
+  const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), setStep(null));
   // kept out of the statistics as extra fields: still measured and listed, so the run says what was set aside
-  const keepOutOdd = () => {
-    ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: "aux" });
-    setStep(null);
-  };
+  const keepOutOdd = () => (ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: "aux" }), setStep(null));
+
+  // detecting closes the question (Run then runs with the surface detected); running from the first slice is not asked again
+  const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => setStep(null)), onRun: () => firstSlice.accept(() => next("surface")) };
 
   const shown = step && due[step] ? step : null;
   return {
@@ -130,5 +129,6 @@ export function useRunQuestions(ex: Experiment) {
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
     channels: { odd, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
+    surface,
   };
 }

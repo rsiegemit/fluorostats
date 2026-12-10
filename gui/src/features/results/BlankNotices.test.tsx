@@ -21,7 +21,7 @@ describe("BlankNotices", () => {
   });
 
   it("names each stack deeper than its blank, with both depths", () => {
-    const short = [{ group: "Short blank", stack: "sample 1", blank_depth_um: 36, stack_depth_um: 92 }];
+    const short = [{ group: "Short blank", stack: "sample 1", blank_depth_um: 36, stack_depth_um: 91.99999999999999 }];
     render(<BlankNotices run={run({ tool: "depth", blank_shorter_than_stacks: short })} />);
     expect(screen.getByText("The blank is shorter than 1 stack")).toBeInTheDocument();
     const item = within(screen.getByRole("list", { name: "Stacks deeper than their blank" })).getByRole("listitem");

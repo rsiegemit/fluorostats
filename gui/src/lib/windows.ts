@@ -3,8 +3,9 @@
 // applied to the window `depth.window_label` made; keep the two in step. A live
 // preview gets these titles from the server (`DepthOut.windows`) instead.
 
-/** Python's `%g`: six significant digits, trailing zeros dropped, exponent outside 1e-4…1e6. */
-function pyG(x: number): string {
+/** Python's `%g`: six significant digits, trailing zeros dropped, exponent outside 1e-4…1e6. A recorded
+    setting reads this way too, without binary float noise ("0.00277778", not "0.002777777777777778"). */
+export function pyG(x: number): string {
   if (x === 0) return "0";
   const [mantissa, exp] = x.toExponential(5).split("e") as [string, string];
   const e = Number(exp);

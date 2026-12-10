@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { readBytes } from "./client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api, ApiError, readBytes } from "./client";
 
 function streamed(parts: number[][], length: boolean): Response {
   const body = new ReadableStream<Uint8Array>({
@@ -28,5 +28,16 @@ describe("readBytes", () => {
     await readBytes(streamed([[1], [2]], false), (_, t) => seen.push(t));
     expect(seen).toEqual([null, null]);
     expect([...(await readBytes(streamed([[7, 8]], true)))]).toEqual([7, 8]);
+  });
+});
+
+describe("a refusal with a reason", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("keeps the engine's reason beside its message", async () => {
+    const detail = { reason: "permission", message: "/Users/me/Downloads could not be read: Operation not permitted" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail }), { status: 403 })));
+    const err = await api.files("/Users/me/Downloads").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 403, reason: "permission", message: detail.message });
   });
 });

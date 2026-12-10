@@ -28,7 +28,7 @@ vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ setQueryData:
 
 import { downloadBlob, SAVED_EVENT } from "../download";
 import { NativePicker } from "./NativePicker";
-import { middleTruncate, SavedNotice, savedName } from "./SavedNotice";
+import { middleTruncate, SavedNotice, savedFolder, savedName } from "./SavedNotice";
 import { SaveLink } from "./SaveLink";
 
 beforeEach(() => {
@@ -120,7 +120,7 @@ describe("saving in the desktop app", () => {
     render(<SavedNotice />);
     fake.saveFile.mockResolvedValueOnce("/home/me/figs/Fig 1.svg").mockResolvedValueOnce(null);
     await act(() => downloadBlob(new Blob(["x"]), "Fig 1.svg"));
-    expect(screen.getByRole("status").textContent).toContain("Saved Fig 1");
+    expect(screen.getByRole("status").textContent).toContain("Saved Fig 1.svg in figs");
     expect(screen.getByTitle("/home/me/figs/Fig 1.svg")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Show in Finder"));
     expect(fake.reveal).toHaveBeenCalledWith("/home/me/figs/Fig 1.svg");
@@ -133,12 +133,13 @@ describe("saving in the desktop app", () => {
     expect(screen.getByRole("status").textContent).toBe("");
   });
 
-  it("names a saved file in words, its middle left out when long", () => {
-    expect(savedName("/r/ALMA_0.5_dextran_1_qc.png")).toBe("ALMA 0.5 dextran 1 qc");
+  it("names a saved file and its folder as Finder does, the middle left out when long", () => {
+    expect(savedName("/r/Structures per mm³.png")).toBe("Structures per mm³.png");
     expect(savedName("/r/.png")).toBe(".png");
+    expect(savedFolder("/home/me/figures/Fig 1.png")).toBe("figures");
     const long = savedName("/r/Lab_Gel_Dextran_Series_rounded_structures_2026-12-09_all_tables.zip");
     expect(long).toHaveLength(36);
-    expect(long).toBe("Lab Gel Dextran Se…-12-09 all tables");
+    expect(long).toBe("Lab_Gel_Dextran_Se…09_all_tables.zip");
     expect(middleTruncate("short", 10)).toBe("short");
   });
 });

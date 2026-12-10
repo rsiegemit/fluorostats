@@ -63,8 +63,8 @@ describe("suggestExtras", () => {
 describe("conditionsFromFolders", () => {
   const { draft, notes } = conditionsFromFolders(root, subs);
 
-  it("makes one condition per sub-folder in natural order, colours in order", () => {
-    expect(draft.conditions.map((c) => c.name)).toEqual(["ALMA 0.5%", "ALMA 1%", "ALMA 1.5%", "GelMA"]);
+  it("makes one condition per sub-folder, a dose series in its order (the base gel first), colours in order", () => {
+    expect(draft.conditions.map((c) => c.name)).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"]);
     expect(draft.conditions.map((c) => c.color)).toEqual([0, 1, 2, 3]);
     expect(draft.folder).toBe(ROOT);
     expect(notes).toEqual([]);
@@ -78,12 +78,12 @@ describe("conditionsFromFolders", () => {
   });
 
   it("sorts samples naturally and only suggests extras (all stay primary)", () => {
-    const a15 = draft.conditions[2]!;
+    const a15 = draft.conditions[3]!;
     expect(names(a15.stacks)).toEqual(["dextran 1.oib", "dextran 1_2.oib", "dextran 2.oib", "dextran 2_2.oib", "dextran 3.oib"]);
     expect(a15.stacks.every((s) => s.role === "primary")).toBe(true);
     expect(names(a15.stacks.filter((s) => s.suggestion))).toEqual(["dextran 1_2.oib", "dextran 2_2.oib"]);
-    expect(names(draft.conditions[1]!.stacks.filter((s) => s.suggestion))).toEqual(["dextran 3.oib"]);
-    expect(draft.conditions[0]!.stacks.some((s) => s.suggestion)).toBe(false);
+    expect(names(draft.conditions[2]!.stacks.filter((s) => s.suggestion))).toEqual(["dextran 3.oib"]);
+    expect(draft.conditions[1]!.stacks.some((s) => s.suggestion)).toBe(false);
   });
 
   it("shares a top-level blank, skips empty folders and notes loose stacks", () => {

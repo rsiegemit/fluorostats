@@ -2,8 +2,9 @@
 // features that call them.
 
 import { useQuery } from "@tanstack/react-query";
+import { host } from "@/lib/host";
 import { api } from "./client";
-import type { CommandId } from "./types";
+import type { AnalysisId, CommandId } from "./types";
 
 export const keys = {
   roots: ["roots"] as const,
@@ -19,6 +20,7 @@ export const keys = {
   jobs: ["jobs"] as const,
   run: (path: string) => ["run", path] as const,
   table: (path: string) => ["table", path] as const,
+  estimate: (kind: string, path: string, downsampleXy: number | undefined) => ["estimate", kind, path, downsampleXy ?? null] as const,
 };
 
 export const useHealth = () => useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: Infinity });
@@ -39,6 +41,15 @@ export const useHistogram = (path: string | null, channel: number) =>
     staleTime: Infinity,
   });
 
+/** What a preview of `kind` on the stack at `path` would need, pooled `downsampleXy` (the analysis's default when undefined). */
+export const usePreviewEstimate = (kind: AnalysisId | null, path: string | null, downsampleXy: number | undefined) =>
+  useQuery({
+    queryKey: keys.estimate(kind ?? "", path ?? "", downsampleXy),
+    queryFn: () => api.previewEstimate(kind!, path!, downsampleXy),
+    enabled: !!kind && !!path,
+    staleTime: Infinity,
+  });
+
 export const useAnalyses = () => useQuery({ queryKey: keys.analyses, queryFn: api.analyses, staleTime: Infinity });
 
 /** The table and stack commands (stats, power, figure, project, render). */
@@ -54,7 +65,8 @@ export const useFormats = () => useQuery({ queryKey: keys.formats, queryFn: api.
 /** How often the list of runs is asked for again, so progress and finishes show. */
 export const JOBS_POLL_MS = 2000;
 
-export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, refetchInterval: JOBS_POLL_MS });
+/** Asked for in the background too in the desktop app: a run left running behind a hidden window still says when it ends (Dock and notification). */
+export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, refetchInterval: JOBS_POLL_MS, refetchIntervalInBackground: host.desktop });
 
 export const useRun = (path: string | null) =>
   useQuery({ queryKey: keys.run(path ?? ""), queryFn: () => api.run(path!), enabled: !!path });

@@ -33,18 +33,20 @@ libc = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKPreferences", "WKWebView", "WKWebViewConfiguration"] }
-# only for the `snapshot` feature (src/snapshot.rs)
-block2 = { version = "0.6", optional = true }
+# finished.rs: the notification when a run ends unseen (and the snapshot feature)
+block2 = "0.6"
 # close.rs: route Quit through the app delegate's applicationShouldTerminate:
 objc2 = "0.6"
 # engine.rs: end a sheet left over the window when the engine stops (and the snapshot feature); close.rs: the app's delegate
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSWindow"] }
-objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSString"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSString"] }
+# finished.rs: macOS's notifications
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNNotificationContent", "UNNotificationRequest", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 
 [features]
 # Debug builds only: write PNGs of the whole window on request (src/snapshot.rs), for
 # checking the app's screens without the system's Screen Recording permission.
-snapshot = ["dep:block2", "dep:objc2-foundation", "objc2-app-kit/NSBezierPath", "objc2-app-kit/NSBitmapImageRep", "objc2-app-kit/NSButton", "objc2-app-kit/NSControl", "objc2-app-kit/NSGraphicsContext", "objc2-app-kit/NSImage", "objc2-app-kit/NSImageRep", "objc2-app-kit/NSView", "objc2-web-kit/WKSnapshotConfiguration", "objc2-web-kit/block2", "objc2-web-kit/objc2-app-kit"]
+snapshot = ["objc2-app-kit/NSBezierPath", "objc2-app-kit/NSBitmapImageRep", "objc2-app-kit/NSButton", "objc2-app-kit/NSControl", "objc2-app-kit/NSGraphicsContext", "objc2-app-kit/NSImage", "objc2-app-kit/NSImageRep", "objc2-app-kit/NSView", "objc2-web-kit/WKSnapshotConfiguration", "objc2-web-kit/block2", "objc2-web-kit/objc2-app-kit"]
 
 [profile.release]
 codegen-units = 1

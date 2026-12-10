@@ -88,7 +88,10 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     assert any("calibration" in w for w in meta["warnings"])  # shown to the user, not just logged
     a1 = env["paths"]["a1"]
     assert c.get("/api/stack/plane", params={"path": a1, "index": 999}).status_code == 400
-    assert c.get("/api/stack/plane", params={"path": a1, "channel": 5}).status_code == 400
+    no_channel = c.get("/api/stack/plane", params={"path": a1, "channel": 5})
+    assert no_channel.status_code == 400
+    # counted from 1, as the interface counts channels
+    assert no_channel.json()["detail"].startswith("there is no channel 6: this stack has ")
     assert c.get("/api/stack/meta", params={"path": str(root / "nope.tif")}).status_code == 404
     (root / "garbage.tif").write_bytes(b"not a tiff")
     r = c.get("/api/stack/meta", params={"path": str(root / "garbage.tif")})

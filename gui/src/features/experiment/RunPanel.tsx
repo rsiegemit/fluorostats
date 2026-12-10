@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
-import { Button, Field, Menu, Notice, Segmented, SettingsForm, TextInput } from "@/components";
+import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename } from "@/lib/format";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
@@ -15,6 +15,8 @@ import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
+import { SurfaceQuestion } from "./SurfaceQuestion";
+import { BlankNoteList } from "./BlankNoteList";
 import s from "./RunPanel.module.css";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
@@ -33,7 +35,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
                 {ex.tuneHolds ? `As tuned on ${basename(ex.tunedOn)} in Explore` : `Tuned on ${basename(ex.tunedOn)} in Explore, then changed here`}
               </p>
             )}
-            <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.meta.data?.channels ?? []} onReset={ex.resetSettings} />
+            <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} />
             {ex.manifestKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
             {ex.aboveGel.length > 0 && <SurfaceHint stacks={ex.aboveGel} onDetect={() => ex.setSetting("surface", "detect")} />}
           </section>
@@ -147,20 +149,20 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
   // each answer carries the question, so a screen reader reads it with the focused button
   const question = left.length > 0 ? "run-extras run-extras-left" : "run-extras";
   const mark = (
-    <button key="mark" ref={thin ? undefined : firstAnswer} type="button" className={s.link} onClick={onMark} aria-describedby={question}>
+    <Button key="mark" size="sm" ref={thin ? undefined : firstAnswer} onClick={onMark} aria-describedby={question}>
       {n === 1 ? "Mark it as an extra field" : "Mark them as extra fields"}
-    </button>
+    </Button>
   );
   const runAnyway = (
-    <button key="run" ref={thin ? firstAnswer : undefined} type="button" className={s.link} onClick={onRun} aria-describedby={question}>
+    <Button key="run" size="sm" ref={thin ? firstAnswer : undefined} onClick={onRun} aria-describedby={question}>
       Run anyway
-    </button>
+    </Button>
   );
   return (
     <Notice>
       <span id="run-extras">{`${extrasLine(n)} would be counted as samples.`}</span>{" "}
       {left.length > 0 && <span id="run-extras-left">{`Marking ${n === 1 ? "it" : "them"} would leave ${left.join(", ")}.`} </span>}
-      {thin ? [runAnyway, " ", mark] : [mark, " ", runAnyway]}
+      <NoticeActions>{thin ? [runAnyway, mark] : [mark, runAnyway]}</NoticeActions>
     </Notice>
   );
 }
@@ -171,43 +173,34 @@ function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: s
   const unreadable = unreadableIds(ex.mapped);
   return (
     <Notice>
-      <span id="run-blocked">{ex.blocked}</span>{" "}
-      {unreadable.length > 0 && (
-        <>
-          <button type="button" className={s.link} onClick={() => ex.out.leaveOut(unreadable)}>
-            {unreadable.length === 1 ? "Leave it out" : "Leave them out"}
-          </button>{" "}
-        </>
-      )}
-      {first && (
-        <button type="button" className={s.link} onClick={() => onJump(first.id)}>
-          Show {first.name || "it"}
-        </button>
+      <span id="run-blocked">{ex.blocked}</span>
+      {(unreadable.length > 0 || first) && (
+        <NoticeActions>
+          {unreadable.length > 0 && (
+            <Button size="sm" onClick={() => ex.out.leaveOut(unreadable)}>
+              {unreadable.length === 1 ? "Leave it out" : "Leave them out"}
+            </Button>
+          )}
+          {first && (
+            <Button size="sm" onClick={() => onJump(first.id)}>
+              Show {first.name || "it"}
+            </Button>
+          )}
+        </NoticeActions>
       )}
     </Notice>
   );
 }
 
-/** The question Run shows before it starts (`useRunQuestions`), if any. */
-function RunQuestion({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useRunQuestions>; onJump: (conditionId: string) => void }) {
+/** The footer's standing notes: a warning, memory, and channel sentences the channel question doesn't already say. */
+function FooterNotes({ ex, q }: { ex: Experiment; q: ReturnType<typeof useRunQuestions> }) {
   return (
     <>
-      {q.shown === "labels" && <LabelsQuestion {...q.labels} />}
-      {q.shown === "extras" && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
-      {q.shown === "blanks" && q.blanks && (
-        <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
-      )}
-      {q.shown === "channels" && <ChannelsQuestion {...q.channels} />}
-      {q.shown === "noBlank" && (
-        <NoBlankQuestion
-          conditions={q.noBlank.conditions}
-          onRun={q.noBlank.onRun}
-          onShow={(id) => {
-            q.noBlank.onClose();
-            onJump(id);
-          }}
-        />
-      )}
+      {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
+      {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
+      {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !q.channels.odd.some((o) => o.sentence === line)).map((line) => (
+        <Notice key={line}>{line}</Notice>
+      ))}
     </>
   );
 }
@@ -218,6 +211,10 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const q = useRunQuestions(ex);
+  const showCondition = (id: string) => {
+    q.noBlank.onClose();
+    onJump(id);
+  };
   return (
     <footer className={s.foot}>
       <div className={s.scope} aria-live="polite">
@@ -237,12 +234,16 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           // with conditions, the sheet's header already says what runs: the footer gives only the time
           <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
-        {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
-        {/* the question about stacks on other channels says their sentences itself */}
-        {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !q.channels.odd.some((o) => o.sentence === line)).map((line) => (
-          <Notice key={line}>{line}</Notice>
-        ))}
-        {q.shown && !ex.blocked && <RunQuestion ex={ex} q={q} onJump={onJump} />}
+        <FooterNotes ex={ex} q={q} />
+        <BlankNoteList notes={ex.blankNotes ?? []} />
+        {q.shown === "labels" && !ex.blocked && <LabelsQuestion {...q.labels} />}
+        {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
+        {q.shown === "blanks" && q.blanks && !ex.blocked && (
+          <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
+        )}
+        {q.shown === "channels" && !ex.blocked && <ChannelsQuestion {...q.channels} />}
+        {q.shown === "noBlank" && !ex.blocked && <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />}
+        {q.shown === "surface" && !ex.blocked && <SurfaceQuestion {...q.surface} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}

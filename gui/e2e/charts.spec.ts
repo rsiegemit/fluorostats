@@ -43,10 +43,10 @@ test.describe("a 2D run that measured every object's shape", () => {
     const card = summary(page).locator("figure").filter({ hasText: "Two measures per sample" });
     const svg = page.waitForEvent("download");
     await card.getByRole("button", { name: "Save Two measures per sample as SVG" }).click();
-    expect((await svg).suggestedFilename()).toBe("two-measures-per-sample.svg");
+    expect((await svg).suggestedFilename()).toBe("Two measures per sample.svg");
     const png = page.waitForEvent("download");
     await card.getByRole("button", { name: "Save Two measures per sample as PNG" }).click();
-    expect((await png).suggestedFilename()).toBe("two-measures-per-sample.png");
+    expect((await png).suggestedFilename()).toBe("Two measures per sample.png");
   });
 
   test("charts any table from the Tables tab, the kind of chart following the data", async ({ page }) => {
