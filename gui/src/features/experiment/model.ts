@@ -2,7 +2,7 @@
 // reducer that edits it. Everything here is immutable and free of React.
 
 import { basename, fileStem } from "@/lib/format";
-import { editStacks, nextColor, STACK_ACTIONS, type StackAction } from "./stackEdits";
+import { colorAt, editStacks, nextColor, STACK_ACTIONS, type StackAction } from "./stackEdits";
 
 export { nextColor };
 
@@ -38,6 +38,14 @@ export interface Draft {
   control: string | null;
   /** The stacks the user left out of the run, by path, for the run's record. */
   leftOut?: string[];
+  /** Each left-out stack as it was and the condition it came from, so Experiment keeps showing it and can put it back. */
+  leftOutStacks?: LeftOutStack[];
+}
+
+export interface LeftOutStack {
+  stack: DraftStack;
+  /** The id of the condition it was in. */
+  from: string;
 }
 
 export const emptyDraft = (): Draft => ({ conditions: [], folder: null, control: null });
@@ -90,6 +98,8 @@ export const makeStack = (path: string, suggestion: string | null = null): Draft
 
 type DraftAction =
   | { type: "load"; draft: Draft }
+  /** Put a left-out stack back in the condition it came from (the first condition when that one is gone). */
+  | { type: "restoreStack"; path: string }
   | { type: "addCondition"; name?: string }
   | { type: "renameCondition"; id: string; name: string }
   | { type: "setColor"; id: string; color: number }
@@ -170,10 +180,21 @@ export function afterMarking(d: Draft): { left: string[]; thin: boolean } {
   return { left: affected.map((c, i) => `${c.name} with ${count(kept[i]!, "sample")}`), thin: kept.some((n) => n < 3) };
 }
 
+/** A left-out stack back where it was (`restoreStack`), no longer recorded as left out. */
+function restoreStack(d: Draft, path: string): Draft {
+  const kept = (d.leftOutStacks ?? []).find((x) => x.stack.path === path);
+  const into = d.conditions.find((c) => c.id === kept?.from) ?? d.conditions[0];
+  if (!kept || !into) return d;
+  const rest = { leftOut: (d.leftOut ?? []).filter((p) => p !== path), leftOutStacks: (d.leftOutStacks ?? []).filter((x) => x !== kept) };
+  return { ...mapCondition(d, into.id, (c) => ({ ...c, stacks: [...c.stacks, kept.stack] })), ...rest };
+}
+
 function conditionEdit(d: Draft, a: DraftAction): Draft {
   switch (a.type) {
     case "load":
       return a.draft;
+    case "restoreStack":
+      return restoreStack(d, a.path);
     case "addCondition": {
       const c = { id: newId("c"), name: a.name ?? freshName(d.conditions), color: nextColor(d.conditions), blanks: sharedBlanks(d), stacks: [] };
       return { ...d, conditions: [...d.conditions, c] };
@@ -220,7 +241,20 @@ function stackEdit(d: Draft, a: Extract<DraftAction, { stackId: string }>): Draf
   }
 }
 
-export const reducer = (d: Draft, a: Action): Draft => (isStackAction(a) ? editStacks(d, a) : conditionEdit(d, a));
+/** The draft with each condition in its colour slot by run order, as Results and the run's figures
+    draw it: the control keeps its own (the grey, or the colour chosen for it), every other condition
+    takes the next colour in turn. Unchanged conditions keep their identity. */
+export function inRunOrder(d: Draft): Draft {
+  let rank = 0;
+  const conditions = d.conditions.map((c) => {
+    if (c.id === d.control) return c;
+    const color = colorAt(rank++);
+    return c.color === color ? c : { ...c, color };
+  });
+  return conditions.every((c, i) => c === d.conditions[i]) ? d : { ...d, conditions };
+}
+
+export const reducer = (d: Draft, a: Action): Draft => inRunOrder(isStackAction(a) ? editStacks(d, a) : conditionEdit(d, a));
 
 export interface Counts {
   conditions: number;

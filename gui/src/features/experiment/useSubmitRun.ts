@@ -3,11 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { keys } from "@/api/hooks";
-import type { Analysis, AnalysisId, ChannelInfo, Manifest, Param } from "@/api/types";
+import type { Analysis, AnalysisId, ChannelInfo, Job, JobIn, Manifest, Param } from "@/api/types";
+import { uniqueTitle } from "@/lib/runName";
 import type { SettingValues } from "@/components";
-import type { ManifestKind } from "./manifest";
+import { folderGroups, type ManifestKind } from "./manifest";
 import { runNotes, type Draft } from "./model";
-import { joinPath, outputFolderName } from "./naming";
+import { commonFolder, joinPath, outputFolderName } from "./naming";
 import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
 import { makePlan, useRunPlans } from "./runPlan";
@@ -21,6 +22,8 @@ interface RunRequest {
   /** Why the run cannot start; a blocked run does nothing. */
   blocked: string | null;
   manifestKind: ManifestKind | null;
+  /** A folder analysis run on the experiment's conditions (`--conditions`), not on a folder's own layout. */
+  grouped?: boolean;
   manifest: Manifest | null;
   title: string;
   outputBase: string | null;
@@ -33,6 +36,8 @@ interface RunRequest {
   channels: readonly ChannelInfo[];
   /** A folder run's conditions, by folder in natural order, for its plots' order and colours. */
   conditions?: readonly string[];
+  /** A folder run's files left out by the user (a file that cannot be read): passed as --leave-out and recorded as left out, not as blanks. */
+  leftOut?: readonly string[];
 }
 
 // The settings of a manifest analysis that are options of its command, not manifest keys.
@@ -69,9 +74,21 @@ export const folderOptions = (params: readonly Param[], settings: SettingValues)
 /** A folder run's settings with the files the user chose as blanks, left out of its samples (`--leave-out`). */
 export const withLeftOut = (options: SettingValues, leaveOut: readonly string[]): SettingValues => (leaveOut.length ? { ...options, leave_out: [...leaveOut] } : options);
 
+/** A folder analysis run on the experiment's conditions: the folder holding every stack, and the
+    conditions as groups in run order, each in its paper colour, the control marked (`--conditions`),
+    so its plots draw them as Experiment and Results do. Extra fields and the files chosen as blanks
+    (`leaveOut`) are not measured; the left-out stacks are recorded as for any experiment. */
+export function groupedJob(kind: AnalysisId, title: string, draft: Draft, options: SettingValues, leaveOut: readonly string[], output_dir: string | null, paper: string[] = figureSeriesHex()): JobIn {
+  const groups = folderGroups(draft, paper, leaveOut);
+  // the folder holds the files left out as blanks too: --leave-out names files under it
+  const input_dir = commonFolder([...groups.flatMap((g) => g.stacks.map((st) => st.path)), ...leaveOut]);
+  // the blanks also go as --leave-out, so the run records them as blanks (blanks_left_out)
+  return { kind, label: title, input_dir, groups, params: withLeftOut({ ...options, plot_percent: true }, leaveOut), output_dir, ...runNotes(draft) };
+}
+
 /** Submit the run and show it running; a refused run reports the server's problems as text.
     `leaveOut`: the files of a folder run to leave out of its samples, as blanks. */
-export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, input, settings, draft, analysis, channels, conditions = [] }: RunRequest) {
+export function useSubmitRun({ kind, blocked, manifestKind, grouped = false, manifest, title, outputBase, input, settings, draft, analysis, channels, conditions = [], leftOut = [] }: RunRequest) {
   const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -83,12 +100,21 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     setSubmitting(true);
     setSubmitError([]);
     const output_dir = outputBase ? joinPath(outputBase, outputFolderName(kind, new Date())) : null;
+    // never two runs of one name in Runs: a repeat gets "… 2"
+    const label = uniqueTitle(title, (queryClient.getQueryData<Job[]>(keys.jobs) ?? []).map((j) => j.label));
     try {
       const job = manifestKind
-        ? await api.submitJob({ kind, label: title, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft) })
-        : await api.submitJob({ kind, label: title, input_dir: input, params: withLeftOut({ ...folderOptions(analysis?.params ?? [], settings), ...plotLook(conditions, settings.condition_from ?? "parent") }, leaveOut), output_dir });
+        ? await api.submitJob({ kind, label, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft) })
+        : grouped
+          ? await api.submitJob(groupedJob(kind, label, draft, folderOptions(analysis?.params ?? [], settings), leaveOut, output_dir))
+          : await api.submitJob({
+              kind, label, input_dir: input, output_dir,
+              params: withLeftOut({ ...folderOptions(analysis?.params ?? [], settings), ...plotLook(conditions, settings.condition_from ?? "parent") }, [...leftOut, ...leaveOut]),
+              // the files left out of a folder run by the user (one that could not be read): recorded as left out, not as blanks
+              ...(leftOut.length ? { left_out: [...leftOut] } : {}),
+            });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
-      if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title, draft, settings, channels }));
+      if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title: label, draft, settings, channels }));
       viewWillChange();
       navigate(runningHref(job.id));
     } catch (e) {

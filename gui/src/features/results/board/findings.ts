@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { SIGNIFICANT, above, deltaText, isClear, runTest, samplesText, sigText, statText, strongestFirst, valueText } from "./words";
+import { SIGNIFICANT, above, deltaText, isClear, runTest, capitalFirst, said, samplesText, sigText, statText, strongestFirst, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -28,7 +28,7 @@ function censoredSentence(metric: Metric, groups: readonly StripGroup[]): string
   const c = censoredGroups(groups);
   if (!c.length) return "";
   const bound = (g: StripGroup) => (g.censorBound != null ? ` (> ${valueText(g.censorBound, metric)})` : "");
-  const parts = c.map((g) => `${g.censoredAbove} of ${g.nPrimary} ${g.name} samples${bound(g)}`);
+  const parts = c.map((g) => `${g.censoredAbove} of ${g.nPrimary} ${said(g.name)} samples${bound(g)}`);
   return `The value lies beyond the depths sampled in ${listText(parts)}: right-censored, not missing, so the means of the measured samples are biased low. Compare the AUC, which is not censored.`;
 }
 
@@ -37,7 +37,7 @@ function unmeasuredSentence(metric: Metric, groups: readonly StripGroup[]): stri
   const none = unmeasured(groups);
   if (!none.length) return "";
   const why = metric.column ? (columnMetric(metric.column).info.missingWhy ?? "no value") : "no value";
-  return `${listText(none)} ${none.length === 1 ? "has" : "have"} ${why}, so ${none.length === 1 ? "it is" : "they are"} left out.`;
+  return `${capitalFirst(listText(none.map(said)))} ${none.length === 1 ? "has" : "have"} ${why}, so ${none.length === 1 ? "it is" : "they are"} left out.`;
 }
 
 /** The conditions with a mean, highest first. */
@@ -64,8 +64,8 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   const few = groups.find((g) => g.n < 2 && (!test || g.name === test.a || g.name === test.b));
   // samples with no value (a fit that failed, nothing found) are not too few samples: said as they are
   if (few && few.nPrimary > few.n)
-    return few.n ? `only ${few.n} of the ${few.nPrimary} samples of ${few.name} has a value for this measure` : `no sample of ${few.name} has a value for this measure`;
-  if (few) return `too few samples in ${few.name}`;
+    return few.n ? `only ${few.n} of the ${few.nPrimary} samples of ${said(few.name)} has a value for this measure` : `no sample of ${said(few.name)} has a value for this measure`;
+  if (few) return `too few samples in ${said(few.name)}`;
   if (test?.reason) return test.reason.startsWith("n<") ? "too few samples" : test.reason;
   return test ? "the test could not be run" : null;
 }
@@ -81,7 +81,7 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
   const every = above(hi, lo);
   if (!t || t.q === null) return ""; // the caption says why it was not tested
   // its q is the caption's, one line under the chart: said once
-  if (isClear(t.q)) return every ? `Every ${hi.name} sample is above every ${lo.name} sample, a clear difference.` : "The difference is clear.";
+  if (isClear(t.q)) return every ? `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample, a clear difference.` : "The difference is clear.";
   return every ? "Their samples don't overlap." : "Their samples overlap.";
 }
 
@@ -113,15 +113,15 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
   if (order.length === 0) return ["No sample has a value for this measure.", censored].filter(Boolean).join(" ");
   const top = order[0]!;
   const v = (g: StripGroup) => valueText(g.mean, metric);
-  if (order.length === 1) return [`Mean ${v(top)} in ${top.name}, from ${samplesText(top.n)}. Nothing to compare it with.`, censored].filter(Boolean).join(" ");
+  if (order.length === 1) return [`Mean ${v(top)} in ${said(top.name)}, from ${samplesText(top.n)}. Nothing to compare it with.`, censored].filter(Boolean).join(" ");
   const bottom = order[order.length - 1]!;
   // means equal as shown: no condition is higher, whatever the last digits say
   if (v(top) === v(bottom)) {
-    const same = order.length > 2 ? `The same mean in every condition (${v(top)}).` : `The same mean in ${top.name} and ${bottom.name} (${v(top)}).`;
+    const same = order.length > 2 ? `The same mean in every condition (${v(top)}).` : `The same mean in ${said(top.name)} and ${said(bottom.name)} (${v(top)}).`;
     return [same, claritySentence(top, bottom, runTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
   }
   // a name that ends in brackets takes its value after a colon, never a second pair of brackets (L4)
-  const at = (g: StripGroup) => (/\)\s*$/.test(g.name) ? `${g.name}: ${v(g)}` : `${g.name} (${v(g)})`);
+  const at = (g: StripGroup) => (/\)\s*$/.test(g.name) ? `${said(g.name)}: ${v(g)}` : `${said(g.name)} (${v(g)})`);
   // a censored condition may lie above any measured mean: never name a highest one then
   const lead = censored
     ? `Of the measured samples, the mean is ${order.length > 2 ? `highest in ${at(top)} and lowest in ${at(bottom)}` : `higher in ${at(top)} than in ${at(bottom)}`}, but which condition is highest is not known.`
@@ -137,8 +137,8 @@ const listText = (items: readonly string[]) => (items.length < 2 ? items.join(""
 /** Between the statistics of a caption, listed on one line as a results sheet lists them. */
 const SEP = " · ";
 
-/** Hebrew, Arabic, Syriac, Thaana and their presentation forms: the scripts written right to left. */
-const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+/** A letter of Hebrew, Arabic, Syriac or Thaana, the scripts written right to left (their digits alone do not turn a name round). */
+const RTL = /(?=[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}])\p{L}/u;
 
 /**
  * A right-to-left name set apart from the sentence around it (Unicode first-strong isolate),
@@ -236,10 +236,10 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[]):
   if (!isClear(ran[0]!.q)) return "No clear difference";
   const top = ranked(groups)[0];
   const censored = censoredGroups(groups);
-  if (censored.length) return `Beyond the depths sampled in ${listText(censored.map((g) => g.name))}`;
+  if (censored.length) return `Beyond the depths sampled in ${listText(censored.map((g) => said(g.name)))}`;
   const none = unmeasured(groups);
-  if (top && none.length) return `Highest measured in ${top.name}, none in ${none.join(", ")}`;
-  return top ? `Highest in ${top.name}` : "A clear difference";
+  if (top && none.length) return `Highest measured in ${said(top.name)}, none in ${none.map(said).join(", ")}`;
+  return top ? `Highest in ${said(top.name)}` : "A clear difference";
 }
 
 

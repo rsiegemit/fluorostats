@@ -8,13 +8,14 @@ import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
 import { keys, useAnalyses, useJobs, useTable } from "@/api/hooks";
 import type { Analysis, Job, Run } from "@/api/types";
-import { Badge, Button, Disclosure, EmptyState } from "@/components";
+import { Badge, Button, Disclosure, EmptyState, type Tone } from "@/components";
+import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { testedOf, type Tested } from "@/lib/methods";
-import { readRecord, type RecordView } from "@/lib/record";
-import { fileNamed, parseContrasts } from "./summaryModel";
+import { readRecord, withoutLeftOut, type RecordView } from "@/lib/record";
+import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
 import { SWEEP_TITLE, SweepDialog } from "./sweep/SweepDialog";
@@ -28,12 +29,22 @@ function useRecordedTest(run: Run): Tested | null {
   return testedOf(parseContrasts(useTable(file?.path ?? null).data ?? { columns: [], rows: [], truncated: false }));
 }
 
+/** The files the run found and could not measure (its failures.csv), by name. */
+function useSkipped(run: Run): string[] {
+  const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
+  const file = spec?.failures ? fileNamed(run.files, spec.failures) : null;
+  const table = useTable(file?.path ?? null).data;
+  return table ? parseFailures(table).map((f) => f.file) : [];
+}
+
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
 export function RecordTab({ run }: { run: Run }) {
   const { data: catalog } = useAnalyses();
-  const record = readRecord(run.config, catalog);
-  const methods = methodsParagraph(run.config, catalog, useRecordedTest(run));
   const job = useJobs().data?.find((j) => j.output_dir === run.path);
+  // files the user left out (one that could not be read) are said as left out (`stackNotes`), never as blanks
+  const config = withoutLeftOut(run.config, job?.left_out);
+  const record = readRecord(config, catalog);
+  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run));
   const notes = job ? stackNotes(job) : [];
   const { copy, copied, failed } = useCopy();
 
@@ -68,7 +79,7 @@ export function RecordTab({ run }: { run: Run }) {
       <MethodsSection methods={methods} copied={copied} failed={failed} onCopy={() => void copy(methods)} />
 
       <div className={s.columns}>
-        <RunSection run={run} record={record} />
+        <RunSection run={run} record={record} job={job} />
         <SettingsSection settings={record.settings} repeat={job && !job.sweep ? <RepeatButton job={job} run={run} analysis={catalog?.find((a) => a.id === run.tool)} /> : null} />
       </div>
 
@@ -105,8 +116,17 @@ function MethodsSection({ methods, copied, failed, onCopy }: { methods: string; 
   );
 }
 
-function RunSection({ run, record }: { run: Run; record: RecordView }) {
+/** The run's status in the one word every screen uses (`jobStatusLabel`): a run that wrote its tables but skipped files is Incomplete, here as in the run list. */
+function runStatus(record: RecordView, job: Job | undefined, skipped: boolean): { label: string; tone: Tone } {
+  if (job) return { label: jobStatusLabel(job), tone: jobStatusTone(job) };
+  if (!record.complete) return { label: "Did not finish", tone: "warn" };
+  return skipped ? { label: "Incomplete", tone: "warn" } : { label: statusLabel("succeeded"), tone: "ok" };
+}
+
+function RunSection({ run, record, job }: { run: Run; record: RecordView; job: Job | undefined }) {
   const recordFile = fileNamed(run.files, RUN_RECORD);
+  const failures = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null)?.failures;
+  const status = runStatus(record, job, !!failures && !!fileNamed(run.files, failures));
   return (
     <section aria-labelledby="run-title" className={s.block}>
       <h2 id="run-title" className={s.h2}>
@@ -115,8 +135,11 @@ function RunSection({ run, record }: { run: Run; record: RecordView }) {
       <dl className={s.facts}>
         <Fact label="Analysis">
           <span title={record.tool ? `The command line's fluorostats ${record.tool}` : undefined}>{record.toolLabel}</span>
+          {run.tool_inferred && <span className={s.muted}> (read from its tables: this older record does not name it)</span>}
         </Fact>
-        <Fact label="Status">{record.complete ? <Badge tone="ok">Finished</Badge> : <Badge tone="warn">Did not finish</Badge>}</Fact>
+        <Fact label="Status">
+          <Badge tone={status.tone}>{status.label}</Badge>
+        </Fact>
         {record.title && <Fact label="Title">{record.title}</Fact>}
         <Fact label="FluoroStats version">{record.version ?? "not recorded"}</Fact>
         {record.commit && <Fact label="Source revision">{record.commit}</Fact>}

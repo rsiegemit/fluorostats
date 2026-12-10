@@ -8,7 +8,7 @@ import { SAVE_VERB } from "@/lib/download";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
-import { commandTarget, liftedColumns, nextSort, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
+import { commandTarget, liftedColumns, nextSort, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
@@ -64,23 +64,29 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
   const [chosenHidden, setHidden] = useState<Set<number> | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [charting, setCharting] = useState(false);
-  const columns = useMemo(() => (table.data ? typeColumns(table.data) : []), [table.data]);
-  const rows = useMemo(() => (table.data ? sortRows(table.data.rows, sort) : []), [table.data, sort]);
-  const lifted = useMemo(() => liftedColumns(columns, table.data?.rows ?? []), [columns, table.data]);
-  const hidden = useMemo(
-    () => chosenHidden ?? new Set([...emptyColumns(columns, table.data?.rows ?? []), ...lifted.map((c) => c.index)]),
-    [chosenHidden, columns, lifted, table.data],
-  );
+  // tests between conditions read treated against control, as on the board; the file keeps its own order
+  const oriented = useMemo(() => (table.data ? orientTable(table.data, run?.order ?? [], run?.control ?? null) : null), [table.data, run?.order, run?.control]);
+  const data = oriented?.table;
+  const columns = useMemo(() => (data ? typeColumns(data) : []), [data]);
+  const rows = useMemo(() => (data ? sortRows(data.rows, sort) : []), [data, sort]);
+  const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
+  const hidden = useMemo(() => chosenHidden ?? new Set([...emptyColumns(columns, data?.rows ?? []), ...lifted.map((c) => c.index)]), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
-  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(table.data?.rows[0]?.[c.index], c, tool));
+  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool));
 
   return (
     <div className={s.main}>
       <TableToolbar picker={picker} file={file} tool={tool} perSample={perSample} run={run} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
-      {table.data && columns.length > 0 && <TableCaption said={said} rows={table.data.rows.length} columns={columns.length} />}
-      {charting && table.data && (
+      {data && columns.length > 0 && <TableCaption said={said} rows={data.rows.length} columns={columns.length} />}
+      {oriented && oriented.swapped > 0 && (
+        <p className={s.orientNote}>
+          Each pair reads as on Summary: the control (or the earlier condition) second, so δ above 0 means the first condition tends higher. {file.name} lists{" "}
+          {oriented.swapped === 1 ? "one pair" : `${oriented.swapped} pairs`} the other way round, with the opposite sign.
+        </p>
+      )}
+      {charting && data && (
         <div className={s.chart} role="region" aria-label={`Chart of ${file.name}`}>
-          <TableChart table={table.data} tool={tool} conditions={run} />
+          <TableChart table={data} tool={tool} conditions={run} />
         </div>
       )}
       {table.isPending ? (
