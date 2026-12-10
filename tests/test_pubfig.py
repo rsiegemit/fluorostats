@@ -24,6 +24,24 @@ def test_apply_style_sets_compact_rcparams():
     plt.rcdefaults()
 
 
+def test_the_figure_typeface_is_one_list():
+    """The themes draw with `FIGURE_FONTS` (the compact one bundled-first), and the
+    interface's exported figures (`--fig-font`) name the same list, then the CJK and
+    emoji fallbacks a figure's text gets here (`figure_text.FALLBACK_FONTS`)."""
+    import re
+    from pathlib import Path
+
+    from fluorostats import figure_text
+
+    assert pubfig._HOUSE_RC["font.sans-serif"] == list(pubfig.FIGURE_FONTS)
+    assert pubfig._compact_rc(1.0)["font.sans-serif"] == ["DejaVu Sans", "Arial", "Helvetica"]
+    names = dict.fromkeys([*pubfig.FIGURE_FONTS, *figure_text.FALLBACK_FONTS])
+    stack = ", ".join(f'"{n}"' if " " in n else n for n in names) + ", sans-serif"
+    tokens = Path(__file__).parents[1] / "gui" / "src" / "styles" / "tokens.css"
+    css = re.search(r"--fig-font:\s*([^;]+);", tokens.read_text(encoding="utf-8"))
+    assert css is not None and css.group(1) == stack
+
+
 def test_unknown_theme_is_refused():
     with pytest.raises(ValueError, match="theme must be one of \\('compact', 'house'\\)"):
         pubfig.apply_style("poster")
