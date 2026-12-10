@@ -85,9 +85,12 @@ function ContrastRow({ test: t, metrics, pairs, first }: { test: Contrast; metri
   );
 }
 
-/** The smallest p the sample sizes allow, when it cannot reach 0.05; what each column means, folded away. */
+/** Whether a test is a rank test (Mann–Whitney), whose smallest possible p is set by the sample sizes alone. */
+const isRankTest = (t: Contrast) => /mann.?whitney/i.test(t.test);
+
+/** The smallest p the sample sizes allow a rank test, when it cannot reach 0.05; what each column means, folded away. */
 function ContrastNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) {
-  const sizes = tests.filter((t) => t.nA !== null && t.nB !== null && t.p !== null);
+  const sizes = tests.filter((t) => t.nA !== null && t.nB !== null && t.p !== null && isRankTest(t));
   const floor = sizes.length ? Math.min(...sizes.map((t) => minimumP(t.nA!, t.nB!))) : null;
   return (
     <>

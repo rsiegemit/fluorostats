@@ -100,7 +100,9 @@ export type ParamKind =
   /** a second input file (an image or stack), chosen in the library */
   | "file"
   /** a second input table (a CSV), chosen in the library */
-  | "table";
+  | "table"
+  /** a second input folder, chosen in the library */
+  | "folder";
 
 export interface Param {
   name: string;
@@ -129,6 +131,16 @@ export interface Param {
   needs?: string | null;
   /** The manifest object this setting is written under ("params", "seg"); null: the top level. */
   group?: string | null;
+  /** The command cannot run while this setting, when shown, is unset. */
+  required?: boolean;
+  /** Set by where the form is opened, never shown. */
+  fixed?: boolean;
+  /** A second input that is a folder when another setting holds a value: "<setting>=<value>". */
+  folder_when?: string | null;
+  /** Needed when the input table has more groups than this. */
+  needed_above_groups?: number | null;
+  /** The command-line option it sets ("--stratum"), for refusals that name it. */
+  flag?: string | null;
 }
 
 export type AnalysisId = "domains" | "depth" | "viability" | "quant3d" | "quant2d";

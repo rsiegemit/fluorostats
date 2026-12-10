@@ -7,7 +7,7 @@ import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { ScatterChart, type ReferenceLine } from "./ScatterChart";
-import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, scoreRows, signed, type Agreement } from "./methodsModel";
+import { agreementRows, agreementVerdict, apByCondition, apRows, batchVerdict, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, isBatch, objectCounts, pairedRows, pairedVerdict, scoreRows, signed, summaryScoreRows, validationVerdict, type Agreement } from "./methodsModel";
 import { fileNamed } from "./summaryModel";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
@@ -162,25 +162,83 @@ function ApChart({ table }: { table: Table }) {
   );
 }
 
-/** The Summary of a validate run: its scores and the average precision at each overlap. */
+/** A whole folder's scores: each score's mean and interval, over every image and per condition. */
+function MeanScores({ summary }: { summary: Table }) {
+  const rows = summaryScoreRows(summary);
+  const title = "Mean scores, with 95% intervals";
+  return (
+    <ChartFrame title={title} help="Each score's mean over the images, the line through it its 95% bootstrap interval; over every image, then per condition." data={tableData(summary)} legend={<IntervalKey value="Mean" />}>
+      <DotChart rows={rows} axis={{ title: "Score", format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
+    </ChartFrame>
+  );
+}
+
+/** A whole folder's average precision at each overlap, averaged per condition. */
+function ApByCondition({ table }: { table: Table }) {
+  const rows = apByCondition(table);
+  const title = "Average precision by overlap";
+  return (
+    <ChartFrame title={title} help="Found objects over found, missed and extra ones when a match needs at least this overlap (IoU), averaged over each condition's images." data={tableData(table)}>
+      <DotChart rows={rows} axis={{ title: "Average precision", format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
+    </ChartFrame>
+  );
+}
+
+/** Two segmentations of the same images: each score's paired difference and its interval. */
+function PairedScores({ table }: { table: Table }) {
+  const rows = pairedRows(table);
+  const title = "Difference from the other segmentation";
+  return (
+    <>
+      <p className={st.verdict}>{pairedVerdict(table)}</p>
+      <ChartFrame title={title} help="Each score's mean difference, image by image (this segmentation minus the other); the line through it is its 95% bootstrap interval, and 0 is no difference." data={tableData(table)} legend={<IntervalKey value="Mean difference" />}>
+        <DotChart rows={rows} axis={{ title: "Difference in score", format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
+      </ChartFrame>
+    </>
+  );
+}
+
+/** The Summary of a validate run: the answer first, then its scores and the average precision at each overlap; a whole folder's means, per condition, and its comparison with another segmentation. */
 export function ValidateSummary({ run }: { run: Run }) {
-  const [scoresName, apName] = useCommandOutputs("validate");
-  const scores = scoresName ? fileNamed(run.files, scoresName) : null;
-  const ap = apName ? fileNamed(run.files, apName) : null;
+  const [scoresName, apName, summaryName, , pairedName] = useCommandOutputs("validate");
+  const file = (name: string | undefined) => (name ? fileNamed(run.files, name) : null);
+  const [scores, ap, summary, paired] = [file(scoresName), file(apName), file(summaryName), file(pairedName)];
   if (!scores) return <EmptyState title="No scores here">This run wrote no table of scores.</EmptyState>;
+  const iou = typeof run.config?.iou === "number" ? run.config.iou : null;
   return (
     <div className={st.page}>
       <section className={st.section} aria-label="Segmentation against the ground truth">
         <h2 className={st.h2}>Segmentation against the ground truth</h2>
-        <WithTable file={scores}>
-          {(t) => (
-            <>
-              <Scores table={t} />
-              <PlainTable table={t} />
-            </>
-          )}
-        </WithTable>
-        {ap && <WithTable file={ap}>{(t) => <ApChart table={t} />}</WithTable>}
+        {summary ? (
+          <WithTable file={summary}>
+            {(t) => (
+              <>
+                <p className={st.verdict}>{batchVerdict(t, iou)}</p>
+                <MeanScores summary={t} />
+              </>
+            )}
+          </WithTable>
+        ) : (
+          <WithTable file={scores}>
+            {(t) => (
+              <>
+                <p className={st.verdict}>{validationVerdict(t)}</p>
+                <Scores table={t} />
+              </>
+            )}
+          </WithTable>
+        )}
+        {ap && <WithTable file={ap}>{(t) => (isBatch(t) ? <ApByCondition table={t} /> : <ApChart table={t} />)}</WithTable>}
+      </section>
+      {paired && (
+        <section className={st.section} aria-label="Compared with another segmentation">
+          <h2 className={st.h2}>Compared with another segmentation</h2>
+          <WithTable file={paired}>{(t) => <PairedScores table={t} />}</WithTable>
+        </section>
+      )}
+      <section className={st.section} aria-label="Scores of each image">
+        <h2 className={st.h2}>{summary ? "Scores of each image" : "Scores"}</h2>
+        <WithTable file={scores}>{(t) => <PlainTable table={t} />}</WithTable>
       </section>
     </div>
   );

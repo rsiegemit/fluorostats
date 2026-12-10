@@ -5,8 +5,8 @@ import { FolderPicker } from "@/features/library/FolderPicker";
 import { basename, dirname } from "@/lib/format";
 import s from "./Commands.module.css";
 
-/** A command's second input file (a ground truth image, another table), chosen in the library's browser. */
-export function FileSetting({ param: p, value, onChange, start }: { param: Param; value: unknown; onChange: (v: string) => void; start: string }) {
+/** A command's second input (a ground truth image or folder, another table), chosen in the library's browser. */
+export function FileSetting({ param: p, folder = false, value, onChange, start }: { param: Param; folder?: boolean; value: unknown; onChange: (v: string) => void; start: string }) {
   const [picking, setPicking] = useState(false);
   const chosen = typeof value === "string" && value ? value : null;
   return (
@@ -26,7 +26,7 @@ export function FileSetting({ param: p, value, onChange, start }: { param: Param
           title={p.label}
           start={chosen ? dirname(chosen) : start}
           mode={{
-            kind: p.kind === "table" ? "table" : "file",
+            kind: folder ? "folder" : p.kind === "table" ? "table" : "file",
             onPick: (path: string) => {
               onChange(path);
               setPicking(false);

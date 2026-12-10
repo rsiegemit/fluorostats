@@ -9,6 +9,7 @@ import { readRecent, withRecent, writeRecent } from "@/features/jobs/paletteMode
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
 import { RunsRail } from "./RunsRail";
+import { SCORABLE } from "./ScoreRun";
 import { RunView } from "./RunView";
 import { RunsToggle } from "./RunIndex";
 import s from "./ResultsWorkspace.module.css";
@@ -32,11 +33,12 @@ export function ResultsWorkspace() {
   const job = jobId ? (sorted.find((j) => j.id === jobId) ?? null) : null;
 
   // Nothing chosen: show the newest analysis run (never a side run such as a plan).
-  const fallback = !jobId && !path ? defaultRun(sorted) : undefined;
+  const scoring = params.get("score") === "1";
+  const fallback = !jobId && !path ? defaultRun(sorted, scoring ? SCORABLE : undefined) : undefined;
   useEffect(() => {
-    // a request to set up a trend (the palette's) carries on to the run opened
-    if (fallback) setParams({ job: fallback.id, ...(params.get("trend") && { trend: "1" }) }, { replace: true });
-  }, [fallback, setParams, params]);
+    // a request to set up a trend or a score (the palette's) carries on to the run opened
+    if (fallback) setParams({ job: fallback.id, ...(params.get("trend") && { trend: "1" }), ...(scoring && { score: "1" }) }, { replace: true });
+  }, [fallback, setParams, params, scoring]);
 
   const { folders, forgetFolder } = useRecentFolders(path, jobId);
 

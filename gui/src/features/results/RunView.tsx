@@ -19,6 +19,7 @@ import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
 import { sampleNames } from "./figures";
 import { RecordTab } from "./RecordTab";
+import { ScoreRun } from "./ScoreRun";
 import { FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
@@ -203,6 +204,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list }: Layout
   const footer = (
     <>
       <ExportMenu run={run} path={path} />
+      <ScoreRun run={run} path={path} />
       <Button variant="quiet" onClick={() => setTab("record")}>
         Run record
       </Button>

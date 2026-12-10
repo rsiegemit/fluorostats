@@ -97,9 +97,9 @@ describe("finding sentences", () => {
   });
 
   it("captions the pair the finding names, highest against lowest, even when another pair ties on q", () => {
-    // the sentence says "Highest in ALMA 1.5%, lowest in GelMA": the caption is that pair, turned to read the same way
+    // the sentence says "Highest in ALMA 1.5%, lowest in GelMA": the caption is that pair, its δ as the run's tables give it
     const ties = [test("ALMA 0.5%", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1.5%", 0.094, -1)];
-    expect(captionLine(ties, [gel, low, high])).toBe("Cliff's δ of ALMA 1.5% against GelMA +1.00 (ALMA 1.5% higher), q = 0.094.");
+    expect(captionLine(ties, [gel, low, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094.");
     // the finding's pair was not tested: the strongest pair, named as such
     expect(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high])).toBe("Strongest pair: Cliff's δ of ALMA 0.5% against ALMA 1.5% −0.50 (ALMA 1.5% higher), q = 0.2.");
   });
@@ -145,15 +145,15 @@ describe("Compare conditions", () => {
     }
   });
 
-  it("states the three facts, δ read the way the pair is chosen, p before correction", () => {
+  it("states the three facts, δ with one sign whichever way the pair is chosen, p before correction", () => {
     const facts = compareFacts(metric, gel, high, tests, { n: 18, ofRun: true });
     expect(facts).toEqual([
       { value: "18.0", label: "mean in GelMA, against 309 in ALMA 1.5%" },
-      { value: "−1.00", label: "Cliff's δ of GelMA against ALMA 1.5%, the largest it can be: ALMA 1.5% higher, no sample overlaps" },
+      { value: "+1.00", label: "Cliff's δ of ALMA 1.5% against GelMA, the largest it can be: ALMA 1.5% higher, no sample overlaps" },
       { value: "q = 0.094", label: "p = 0.036 before correcting for the 18 tests in this run" },
     ]);
-    // the same pair chosen the other way round: the same test, its δ turned to read that way
-    expect(compareFacts(metric, high, gel, tests, { n: 18, ofRun: true })[1]).toEqual({ value: "+1.00", label: "Cliff's δ of ALMA 1.5% against GelMA, the largest it can be: ALMA 1.5% higher, no sample overlaps" });
+    // the same pair chosen the other way round: the same test with the same δ, as the tables and the δ chart give it
+    expect(compareFacts(metric, high, gel, tests, { n: 18, ofRun: true })[1]).toEqual(facts[1]);
     expect(captionLine(tests.slice(0, 1))).toBe("Cliff's δ of ALMA 1.5% against GelMA +1.00 (ALMA 1.5% higher), q = 0.094.");
     expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[1]!.label).toBe("Cliff's δ of ALMA 1% against GelMA: no clear tendency");
     expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[2]!.label).toBe("p = 0.6 from a single test");

@@ -58,6 +58,9 @@ describe("runs and their side runs", () => {
   it("opens Results on the newest analysis run, never on a side run", () => {
     expect(defaultRun([plan, run, old])?.id).toBe("run");
     expect(defaultRun([plan])).toBeUndefined();
+    // a request for one kind of run (scoring needs a 2D or 3D run) opens the newest of that kind
+    expect(defaultRun([plan, run, old], ["domains"])?.id).toBe("run");
+    expect(defaultRun([plan, run, old], ["quant3d"])).toBeUndefined();
   });
 
   it("names a run by its dataset with one detail line, and a side run by what it planned", () => {

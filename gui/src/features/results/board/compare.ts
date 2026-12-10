@@ -4,7 +4,7 @@
 
 import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
 import { eachText, notTestedText, whyUntested } from "./findings";
-import { above, deltaOf, deltaText, higherOf, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText, type TestFamily } from "./words";
+import { above, deltaOf, deltaText, higherOf, isClear, runTest, qText, samplesText, statText, strongestFirst, valueText, type TestFamily } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
 
@@ -29,7 +29,7 @@ export function defaultPair(tests: readonly Contrast[], names: readonly string[]
 /** The serif verdict: which condition is higher, and whether that is a clear result. */
 export function verdict(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[]): string {
   if (a.mean === null || b.mean === null) return `${a.mean === null ? a.name : b.name} has no sample with a value.`;
-  const t = pairTest(tests, a.name, b.name);
+  const t = runTest(tests, a.name, b.name);
   const [hi, lo] = a.mean >= b.mean ? [a, b] : [b, a];
   const every = above(hi, lo);
   const means = `(${valueText(hi.mean, metric)} against ${valueText(lo.mean, metric)})`;
@@ -48,7 +48,7 @@ function deltaLabel(t: Contrast): string {
 
 /** The three facts: the means, Cliff's δ and q (with p before correcting across the measure's `family`). */
 export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[], family: TestFamily): Fact[] {
-  const t = pairTest(tests, a.name, b.name);
+  const t = runTest(tests, a.name, b.name);
   const facts: Fact[] = [{ value: valueText(a.mean, metric), label: `mean in ${a.name}, against ${valueText(b.mean, metric)} in ${b.name}` }];
   if (!t) return facts;
   facts.push({ value: deltaText(t.delta), label: deltaLabel(t) });

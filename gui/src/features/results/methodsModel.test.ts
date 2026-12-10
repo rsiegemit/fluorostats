@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, scoreRows, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
+import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, validationVerdict, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -80,6 +80,60 @@ describe("validation", () => {
     expect(objectCounts(scores)).toEqual({ tp: 2, fp: 0, fn: 1, iou: 0.5 });
     expect(scoreRows(table(scores.columns, []))).toEqual([]);
     expect(objectCounts(table(scores.columns, []))).toEqual({ tp: null, fp: null, fn: null, iou: null });
+  });
+
+  it("says what was found first, in words", () => {
+    expect(validationVerdict(scores)).toBe("Found 2 of 3 true objects, with 0 extra (F1 0.800, Dice 0.950 at an overlap of 0.5).");
+    expect(validationVerdict(table(scores.columns, []))).toBe("");
+    expect(isBatch(scores)).toBe(false);
+  });
+
+  const SUMMARY = table("condition measure n_images mean ci_low ci_high ci n_boot seed".split(" "), [
+    ["all", "dice", 4, 0.9, 0.85, 0.95, 0.95, 5000, 0],
+    ["all", "f1", 4, 0.896, 0.872, 0.915, 0.95, 5000, 0],
+    ["A", "f1", 2, 0.8, 0.7, 0.9, 0.95, 5000, 0],
+    ["B", "f1", 2, 1, 1, 1, 0.95, 5000, 0],
+  ]);
+
+  it("gives a whole folder's mean scores with their intervals, overall and by condition", () => {
+    expect(batchVerdict(SUMMARY, 0.5)).toBe("F1 0.896 (95% CI 0.872 to 0.915) over 4 images at an overlap of 0.5; Dice 0.900 (0.850 to 0.950).");
+    expect(batchVerdict(table(SUMMARY.columns, []), 0.5)).toBe("");
+    const rows = summaryScoreRows(SUMMARY);
+    expect(rows.map((r) => [r.label, r.sub ?? null, r.value, r.low, r.high])).toEqual([
+      ["Dice (foreground overlap)", "All images", 0.9, 0.85, 0.95],
+      ["F1 (objects found)", "All images", 0.896, 0.872, 0.915],
+      ["F1 (objects found)", "A", 0.8, 0.7, 0.9],
+      ["F1 (objects found)", "B", 1, 1, 1],
+    ]);
+    expect(isBatch(table(["condition", "pred", "f1"], []))).toBe(true);
+  });
+
+  it("averages each condition's average precision at each overlap", () => {
+    const ap = table("condition pred truth iou_threshold ap".split(" "), [
+      ["A", "a", "a", 0.5, 1],
+      ["A", "b", "b", 0.5, 0.5],
+      ["B", "c", "c", 0.5, 0.2],
+      ["A", "a", "a", 0.9, 0],
+    ]);
+    expect(apByCondition(ap).map((r) => [r.label, r.sub, r.value])).toEqual([
+      ["IoU 0.50", "A", 0.75],
+      ["IoU 0.50", "B", 0.2],
+      ["IoU 0.90", "A", 0],
+    ]);
+  });
+
+  it("compares two segmentations image by image, calling a difference clear only when its interval leaves out 0", () => {
+    const paired = table("measure n_images mean mean_other mean_difference ci_low ci_high p_value test".split(" "), [
+      ["f1", 4, 1, 0.8, 0.2, 0.1, 0.3, 0.125, "Wilcoxon signed-rank"],
+      ["dice", 4, 0.9, 0.9, 0, -0.01, 0.01, 1, "Wilcoxon signed-rank"],
+    ]);
+    expect(pairedRows(paired).map((r) => [r.label, r.value, r.low, r.high])).toEqual([
+      ["F1 (objects found)", 0.2, 0.1, 0.3],
+      ["Dice (foreground overlap)", 0, -0.01, 0.01],
+    ]);
+    expect(pairedVerdict(paired)).toBe("F1 is higher than the other segmentation's by 0.200 (95% CI 0.100 to 0.300; Wilcoxon p = 0.13, n = 4 images).");
+    expect(pairedVerdict({ ...paired, rows: [paired.rows[1]!] })).toBe("No clear difference in Dice from the other segmentation (0, 95% CI −0.010 to 0.010; Wilcoxon p = 1, n = 4 images).");
+    expect(pairedVerdict(table(paired.columns, []))).toBe("");
   });
 
   it("charts average precision at each overlap", () => {

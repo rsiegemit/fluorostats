@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RunFile, Table } from "@/api/types";
 import { figureGroups, formatName, powerSeries, samplesNeeded, stratifiedContrasts } from "./commandModel";
+import { effectRows } from "./statsRows";
+import { contrastLabel, type MetricSpec } from "./summaryModel";
 
 const t = (columns: string[], rows: Table["rows"]): Table => ({ columns, rows, truncated: false });
 const file = (name: string, kind: RunFile["kind"] = "image"): RunFile => ({ name, path: `/out/${name}`, kind, size: 1 });
@@ -9,7 +11,13 @@ describe("stats and power results", () => {
   it("names each stratified test by its stratum", () => {
     const table = t(["day", "metric", "group_a", "group_b", "n_a", "n_b", "p", "q", "cliffs_delta"], [[1, "area", "A", "B", 3, 3, 0.1, 0.2, 0.5]]);
     const [c] = stratifiedContrasts(table);
-    expect(c).toMatchObject({ metric: "area", window: "day=1", a: "A", b: "B", p: 0.1, delta: 0.5 });
+    expect(c).toMatchObject({ metric: "area", window: "", stratum: "day 1", a: "A", b: "B", p: 0.1, delta: 0.5 });
+    // every row says its stratum in words, even where the measure has its own label
+    const area: MetricSpec = { column: "area", label: "Area", format: "number" } as MetricSpec;
+    expect(contrastLabel(c!, [area])).toBe("Area · day 1");
+    const two = t(["day", "site", "metric", "group_a", "group_b", "p"], [[14, "top", "area", "A", "B", 0.1]]);
+    expect(stratifiedContrasts(two)[0]!.stratum).toBe("day 14, site top");
+    expect(effectRows(stratifiedContrasts(two), [area])[0]!.label).toBe("Area · day 14, site top");
   });
 
   it("draws one power line per measure and pair, by planned n", () => {

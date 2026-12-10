@@ -31,3 +31,19 @@ describe("ContrastsTable with more than two conditions", () => {
     expect(screen.getByText("not tested: a condition has fewer than two samples with a value")).toBeInTheDocument();
   });
 });
+
+describe("the smallest-p limit", () => {
+  const small = (test: string): Table => ({
+    columns: ["metric", "group_a", "group_b", "n_a", "n_b", "p", "q", "cliffs_delta", "test"],
+    rows: [["viability_area", "Day 1", "Day 5", 2, 2, 0.0004, 0.0004, 1, test]],
+    truncated: false,
+  });
+
+  it("belongs to the rank test, which has it: never under a Welch t-test's own p", () => {
+    const { unmount } = render(<ContrastsTable tests={parseContrasts(small("Mann-Whitney U, two-sided"))} metrics={[]} />);
+    expect(screen.getByText(/smallest p this test can give is 0.33/)).toBeInTheDocument();
+    unmount();
+    render(<ContrastsTable tests={parseContrasts(small("Welch t-test, two-sided (parametric, requested)"))} metrics={[]} />);
+    expect(screen.queryByText(/smallest p this test can give/)).not.toBeInTheDocument();
+  });
+});

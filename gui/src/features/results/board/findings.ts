@@ -9,7 +9,7 @@
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { deltaSize, minimumP } from "../summaryModel";
-import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, pairTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
+import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, runTest, qText, samplesText, statText, strongestFirst, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
 
@@ -57,7 +57,7 @@ export function findingSentence(metric: Metric, groups: readonly StripGroup[], t
   if (order.length === 1) return `Mean ${v(top)} in ${top.name}, from ${samplesText(top.n)}. Nothing to compare it with.`;
   const bottom = order[order.length - 1]!;
   const lead = order.length > 2 ? `Highest in ${top.name} (${v(top)}), lowest in ${bottom.name} (${v(bottom)}).` : `Higher mean in ${top.name} (${v(top)}) than in ${bottom.name} (${v(bottom)}).`;
-  return [lead, claritySentence(top, bottom, pairTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
+  return [lead, claritySentence(top, bottom, runTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
 }
 
 /** "A, B and C". */
@@ -81,7 +81,7 @@ const notInFamily = (tested: readonly string[]) =>
  */
 export function captionLine(tests: readonly Contrast[], groups: readonly StripGroup[] = [], tested: readonly string[] = []): string {
   const order = ranked(groups);
-  const headline = order.length > 1 ? pairTest(tests, order[0]!.name, order[order.length - 1]!.name) : null;
+  const headline = order.length > 1 ? runTest(tests, order[0]!.name, order[order.length - 1]!.name) : null;
   if (headline && headline.q !== null) return `${testText(headline)}.`;
   const best = strongestFirst(tests)[0];
   if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}.`;

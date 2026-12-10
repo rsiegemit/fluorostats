@@ -73,6 +73,9 @@ class Param(BaseModel):
     folder_when: str | None = None
     # needed when the input table has more groups than this (e.g. power's reference)
     needed_above_groups: int | None = None
+    # the command-line option it sets ("--stratum"), so that a refusal naming it can be
+    # shown with the setting's label instead; None for an argument
+    flag: str | None = None
 
 
 class Text(NamedTuple):
@@ -194,6 +197,9 @@ def click_param(p: click.Parameter, t: Text) -> Param:
         "fixed": t.fixed,
         "folder_when": t.folder_when,
         "needed_above_groups": t.needed_above_groups,
+        "flag": next((o for o in p.opts if o.startswith("--")), None)
+        if isinstance(p, click.Option)
+        else None,
     }
     if t.kind is not None:
         return Param(kind=t.kind, default=option_default(p), **common)
