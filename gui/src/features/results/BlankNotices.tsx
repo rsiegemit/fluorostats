@@ -6,6 +6,9 @@ import x from "./extras.module.css";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
+/** Up to this many stacks deeper than their blank are listed in place; more open on request. */
+const FEW = 3;
+
 /** A file by its folder and name, as a condition names it. */
 const shortPath = (path: string) => `${basename(dirname(path))}/${basename(path)}`;
 
@@ -50,6 +53,16 @@ export function BlankNotices({ run, className }: { run: Run; className?: string 
   const record = readRecord(run.config);
   const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short, sizedBlanks: sized } = record ?? { blanksLeftOut: [], blankNamedSamples: [], shortBlanks: [], sizedBlanks: [] };
   if (left.length + kept.length + short.length + sized.length === 0) return null;
+  const shortList = (
+    <ul className={x.failures} aria-label="Stacks deeper than their blank">
+      {short.map((b) => (
+        <li key={`${b.group}/${b.stack}`}>
+          <span className={x.file}>{`${b.group}/${b.stack}`}</span>
+          <span>{`blank to ${fmtNumber(b.blankDepth, 1)} µm of ${fmtNumber(b.stackDepth, 1)} µm`}</span>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div className={className}>
       {left.length > 0 && (
@@ -67,14 +80,15 @@ export function BlankNotices({ run, className }: { run: Run; className?: string 
       {short.length > 0 && (
         <Notice tone="warn" title={`The blank is shorter than ${plural(short.length, "stack", "stacks")}`}>
           <p>Below the blank&rsquo;s last slice, that slice&rsquo;s level is subtracted. Image the blank as deep as its samples to measure the background there.</p>
-          <ul className={x.failures} aria-label="Stacks deeper than their blank">
-            {short.map((b) => (
-              <li key={`${b.group}/${b.stack}`}>
-                <span className={x.file}>{`${b.group}/${b.stack}`}</span>
-                <span>{`blank to ${fmtNumber(b.blankDepth, 1)} µm of ${fmtNumber(b.stackDepth, 1)} µm`}</span>
-              </li>
-            ))}
-          </ul>
+          {short.length > FEW ? (
+            // a time course's many stacks: each on request, so the run's tabs stay in view
+            <details>
+              <summary>{`Each stack (${short.length})`}</summary>
+              {shortList}
+            </details>
+          ) : (
+            shortList
+          )}
         </Notice>
       )}
       {sized.length > 0 && <SizedBlanks sized={sized} />}

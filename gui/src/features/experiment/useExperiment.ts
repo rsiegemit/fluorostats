@@ -11,7 +11,7 @@ import { useExperimentManifest } from "./useExperimentManifest";
 import { tuneHolds, useExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
-import { useChannelCheck } from "./useChannelCheck";
+import { useBlankCheck, useChannelCheck } from "./useChannelCheck";
 import { unreadableSentence, useUnreadable } from "./unreadable";
 import { blankQuestion, runStacks } from "./blankQuestion";
 
@@ -50,14 +50,16 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const channels = meta.data?.channels ?? [];
   // files the server cannot read: the footer says so beside "Ready", not only each condition
   const cantRead = unreadableSentence(useUnreadable(manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : []));
-  const channelNotes = [...useChannelCheck(draft, manifestKind, blanksUsed), ...(cantRead ? [cantRead] : [])];
+  const channelNotes = [...useChannelCheck(draft, manifestKind), ...(cantRead ? [cantRead] : [])];
+  // several blanks short of their stacks, or of another size: one note per kind, each blank on request
+  const blankNotes = useBlankCheck(draft, manifestKind, blanksUsed);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
   const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
   const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    analyses, fill, apply, meta, channelNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, apply, meta, channelNotes, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,
