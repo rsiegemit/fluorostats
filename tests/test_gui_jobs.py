@@ -161,7 +161,9 @@ def test_a_folder_run_counts_the_files_its_command_reads(tmp_path):
     (tmp_path / "A" / "blank.tif").write_bytes(b"")
     assert count_stacks("quant3d", {"input_dir": str(tmp_path)}) == 3
     blank = str(tmp_path / "A" / "blank.tif")
-    assert count_stacks("quant3d", {"input_dir": str(tmp_path), "params": {"leave_out": [blank]}}) == 2
+    assert (
+        count_stacks("quant3d", {"input_dir": str(tmp_path), "params": {"leave_out": [blank]}}) == 2
+    )
 
 
 def test_a_folder_that_cannot_be_listed_has_no_count(tmp_path, monkeypatch):
