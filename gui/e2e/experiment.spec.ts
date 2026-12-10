@@ -280,8 +280,8 @@ test("a folder analysis lists the channels of the folder's stacks and runs the o
   const channel = side(page).getByRole("combobox", { name: "Channel to measure" });
   await expect(channel).toHaveValue("1");
   // The folder the run reads: its stacks' channels are listed, by the names Explore gave them.
+  // the picker opens on the tuned stack's dataset (its folder of condition folders), never inside one condition
   const picker = page.getByRole("group", { name: "Folder to analyse" });
-  await picker.getByRole("button", { name: "livedead", exact: true }).click();
   await picker.getByRole("button", { name: "Analyse “livedead”" }).click();
   await expect(channel.locator("option")).toHaveText(names);
   // the channel the run sends is the one shown, and the one tuned

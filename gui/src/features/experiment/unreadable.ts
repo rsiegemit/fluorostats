@@ -12,11 +12,14 @@ const flat = (reason: string) => reason.replace(/ \(([^()]*)\)$/, ", $1");
 const sentence = (reason: string) => reason.replace(/^[A-Za-z]*Error: /, "").replace(/[.\s]+$/, "");
 
 
+/** Why `n` files cannot run, of which `unfit` were read but cannot be measured: "cannot be read", "cannot be measured", or "cannot be used" for both. */
+export const unusable = (n: number, unfit: number) => (unfit === 0 ? "cannot be read" : unfit === n ? "cannot be measured" : "cannot be used");
+
 /** The files that cannot be used, each by name with why, and the one way on: "cannot be read" (the server could
     not read it), "cannot be measured" when every one was read but is `unfit` (a 2D image, a flat stack). */
 function problemText(paths: readonly string[], reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string>): string {
   const named = paths.map((p) => ({ name: basename(p), why: sentence(reasons.get(p)!) }));
-  const verb = paths.every((p) => unfit.has(p)) ? "cannot be measured" : "cannot be read";
+  const verb = unusable(paths.length, paths.filter((p) => unfit.has(p)).length);
   return named.length === 1
     ? `${named[0]!.name} ${verb}: ${named[0]!.why}. Leave it out to run the rest.`
     : `${named.length} files ${verb}: ${listed(named.map((f) => `${f.name} (${flat(f.why)})`))}. Leave them out to run the rest.`;
@@ -29,7 +32,7 @@ export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, st
     const bad = c.stacks.filter((s) => reasons.has(s.path));
     if (!bad.length) return [];
     const text = problemText(bad.map((s) => s.path), reasons, unfit);
-    return [{ text, conditionId: c.id, conditionIds: [c.id], stackIds: bad.map((s) => s.id), blank: false, unreadable: true }];
+    return [{ text, conditionId: c.id, conditionIds: [c.id], stackIds: bad.map((s) => s.id), blank: false, unreadable: true, unfit: bad.filter((s) => unfit.has(s.path)).length }];
   });
 }
 
@@ -37,7 +40,7 @@ export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, st
 export function folderUnreadableProblems(reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string> = new Set()): MappedProblem[] {
   if (!reasons.size) return [];
   const paths = [...reasons.keys()];
-  return [{ text: problemText(paths, reasons, unfit), conditionId: null, conditionIds: [], stackIds: paths, blank: false, unreadable: true }];
+  return [{ text: problemText(paths, reasons, unfit), conditionId: null, conditionIds: [], stackIds: paths, blank: false, unreadable: true, unfit: paths.filter((p) => unfit.has(p)).length }];
 }
 
 /** The draft without the stacks that cannot be read: what a run would measure, and so what is counted. */

@@ -4,6 +4,7 @@
 // the run would compare without a word.
 
 import { basename, listed } from "@/lib/format";
+import { isBlankName } from "@/features/library/libraryModel";
 import type { Imaging } from "./thumbs";
 
 /** The analyses that measure through depth: a single 2D image has none. */
@@ -17,7 +18,8 @@ export function unmeasurable(imaging: ReadonlyMap<string, Imaging>, analysis: st
   const out = new Map<string, string>();
   for (const [path, im] of imaging) {
     if (analysis && NEEDS_Z.includes(analysis) && im.shape[1] === 1) out.set(path, "it is a single 2D image, and this analysis measures z-stacks");
-    else if (im.constant !== null) out.set(path, `every voxel holds ${im.constant}, so there is no signal to measure`);
+    // a file named like a blank may well be flat (no dye): Run asks whether it is a blank, never this
+    else if (im.constant !== null && !isBlankName(path)) out.set(path, `every voxel holds ${im.constant}, so there is no signal to measure`);
   }
   return out;
 }
