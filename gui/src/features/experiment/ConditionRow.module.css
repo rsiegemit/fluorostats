@@ -536,8 +536,10 @@
     display: none;
   }
   .extraOn > button {
-    padding: var(--space-1);
-    font-size: 0;
+    width: var(--hit-min);
+    padding: 0 var(--space-2);
+    overflow: hidden;
+    white-space: nowrap;
   }
 }
 
