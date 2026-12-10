@@ -1,11 +1,13 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Download } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
-import { useAnalyses, useCommandCatalog, useJobs, useTable } from "@/api/hooks";
-import type { Run } from "@/api/types";
+import { keys, useAnalyses, useCommandCatalog, useJobs, useTable } from "@/api/hooks";
+import type { Analysis, Job, Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState } from "@/components";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
@@ -15,6 +17,8 @@ import { readRecord, type RecordView } from "@/lib/record";
 import { fileNamed, parseContrasts } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
+import { SWEEP_TITLE, SweepDialog } from "./sweep/SweepDialog";
+import { sweepable } from "./sweep/sweepModel";
 import s from "./RecordTab.module.css";
 
 /** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without one. */
@@ -66,7 +70,7 @@ export function RecordTab({ run }: { run: Run }) {
 
       <div className={s.columns}>
         <RunSection run={run} record={record} />
-        <SettingsSection settings={record.settings} />
+        <SettingsSection settings={record.settings} repeat={job && !job.sweep ? <RepeatButton job={job} run={run} analysis={catalog?.find((a) => a.id === run.tool)} /> : null} />
       </div>
 
       {record.conditions.length > 0 && <ConditionsSection conditions={record.conditions} />}
@@ -139,12 +143,43 @@ function RunSection({ run, record }: { run: Run; record: RecordView }) {
   );
 }
 
-function SettingsSection({ settings }: { settings: RecordView["settings"] }) {
+/** "Repeat at other values…": the run again at other values of one number setting, then its Sweep tab. */
+function RepeatButton({ job, run, analysis }: { job: Job; run: Run; analysis: Analysis | undefined }) {
+  const [open, setOpen] = useState(false);
+  const [, setParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  if (job.status !== "succeeded" || sweepable(analysis).length === 0) return null;
+  const start = async (setting: string, values: number[]) => {
+    await api.startSweep(job.id, setting, values);
+    await queryClient.invalidateQueries({ queryKey: keys.jobs });
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.set("tab", "sweep");
+        return next;
+      },
+      { replace: true },
+    );
+  };
+  return (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+        {SWEEP_TITLE}
+      </Button>
+      {open && <SweepDialog analysis={analysis} resolved={run.config?.resolved} of="this run" onClose={() => setOpen(false)} onStart={start} />}
+    </>
+  );
+}
+
+function SettingsSection({ settings, repeat }: { settings: RecordView["settings"]; repeat: ReactNode }) {
   return (
     <section aria-labelledby="settings-title" className={s.block}>
-      <h2 id="settings-title" className={s.h2}>
-        Settings
-      </h2>
+      <div className={s.head}>
+        <h2 id="settings-title" className={s.h2}>
+          Settings
+        </h2>
+        {repeat}
+      </div>
       {settings.length === 0 ? (
         <p className={s.muted}>No settings were changed from the defaults.</p>
       ) : (

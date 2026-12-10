@@ -77,7 +77,8 @@ def options(dims: int):
             "image plane: per_file.csv gains Morisita's index and the variance-to-mean ratio "
             f"of their counts in a {point_patterns.QUADRATS}x{point_patterns.QUADRATS} grid, "
             "the gliding-box lacunarity, Ripley's L(r) - r (µm, r a tenth of the shorter side) "
-            "and the Clark-Evans ratio over the field's area (point_patterns); implies "
+            "and the Clark-Evans ratio over the field's area (point_patterns), each NaN "
+            f"below {point_patterns.MIN_POINTS} objects (too few for a pattern); implies "
             "--count-objects (adds columns only)",
         )(f)
         f = click.option(

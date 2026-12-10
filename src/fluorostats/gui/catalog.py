@@ -131,7 +131,8 @@ QUANT_TEXT: dict[str, Text] = {
         "Measure clustering of objects",
         "The classical statistics of how the objects' centres lie, clustered, random or "
         "regular: Morisita's index, quadrat variance, lacunarity, Ripley's L and "
-        "Clark-Evans. Counts objects.",
+        "Clark-Evans; none for a field of fewer than 10 objects, too few for a pattern. "
+        "Counts objects.",
     ),
     "radial_centre": Text(
         "Position around a centre",

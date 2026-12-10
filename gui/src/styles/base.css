@@ -119,6 +119,13 @@ a {
   outline: var(--focus-outline);
   outline-offset: 2px;
 }
+/* A native checkbox or radio: WebKit (the macOS app's engine) draws no box-shadow on one, but
+   does draw an outline, so its ring is an outline in every engine. */
+input:is([type="checkbox"], [type="radio"]):focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 /* A heading focus is landed on (a new view's title after ⌘2 or Run, lib/focusRescue) is a
    place to read on from, not a control: it draws no ring, though a key moved focus there. */
 :is(h1, h2, h3, h4)[tabindex="-1"]:focus-visible {

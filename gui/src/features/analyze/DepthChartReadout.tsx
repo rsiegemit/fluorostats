@@ -16,11 +16,15 @@ export function DepthChartCrosshair({ m, box, point }: { m: DepthChartModel; box
   );
 }
 
-/** Beside the chart: the values at a sample, on whichever side of it has room. */
+/** The values at a sample in words, as the chart's slider value and its spoken readout give them. */
+export const readoutText = (point: Point) =>
+  [`${fmtNumber(point.depth)} µm deep`, `${fmtNumber(point.measured, 3)} measured`, ...(point.fit !== null ? [`${fmtNumber(point.fit, 3)} fit`] : [])].join(", ");
+
+/** Beside the chart (for the eye; the chart's value and readout say it in words): the values at a sample, on whichever side of it has room. */
 export function DepthChartTip({ m, box, point }: { m: DepthChartModel; box: ChartBox; point: Point }) {
   const tipLeft = m.x(point.depth) > box.width / 2;
   return (
-    <div className={s.tip} style={{ left: `${(m.x(point.depth) / box.width) * 100}%`, transform: tipLeft ? "translateX(calc(-100% - var(--space-3)))" : "translateX(var(--space-3))" }} role="status">
+    <div className={s.tip} style={{ left: `${(m.x(point.depth) / box.width) * 100}%`, transform: tipLeft ? "translateX(calc(-100% - var(--space-3)))" : "translateX(var(--space-3))" }} aria-hidden>
       <div className={s.tipHead}>{fmtNumber(point.depth)} µm deep</div>
       <div className={s.tipRow}>
         <LineSwatch width={12} series="measured" hidden />

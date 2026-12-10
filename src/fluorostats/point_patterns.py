@@ -14,7 +14,9 @@ the tile Gini (`objects.centroid_homogeneity`) against.
 - ``clark_evans_field``: the Clark-Evans ratio with the field's own area (unlike
   `objects.nearest_neighbor_stats`, which uses the points' bounding box).
 
-Fewer than two points give NaN throughout.
+Fewer than `MIN_POINTS` points give NaN throughout: with a handful of centres every
+statistic is noise (three points give a Ripley deviation of exactly −r, no pairs within
+r, and Morisita 0), not a pattern.
 """
 
 from __future__ import annotations
@@ -27,6 +29,8 @@ from .spatial import DEFAULT_TILES
 
 QUADRATS = DEFAULT_TILES  # per side, as the homogeneity analysis's tiles
 RIPLEY_FRACTION = 0.1  # Ripley's r, as a share of the field's shorter side
+# The fewest object centres the statistics are reported for; below it they are NaN.
+MIN_POINTS = 10
 COLUMNS = (
     "morisita_index",
     "quadrat_vmr",
@@ -59,10 +63,11 @@ def pattern_statistics(
     ripley_fraction: float = RIPLEY_FRACTION,
 ) -> dict:
     """The `COLUMNS` statistics of ``points`` ((N, 2) as (y, x) pixels) in a field of
-    ``shape`` pixels, with ``pixel_um`` the (y, x) pixel size for the distances."""
+    ``shape`` pixels, with ``pixel_um`` the (y, x) pixel size for the distances; all NaN
+    below `MIN_POINTS` points."""
     points = np.asarray(points, float).reshape(-1, 2)
     n = len(points)
-    if n < 2:
+    if n < MIN_POINTS:
         return dict.fromkeys(COLUMNS, float("nan"))
     um = points * np.asarray(pixel_um, float)
     side = np.asarray(shape, float) * np.asarray(pixel_um, float)
@@ -81,4 +86,4 @@ def pattern_statistics(
     }
 
 
-__all__ = ["COLUMNS", "QUADRATS", "RIPLEY_FRACTION", "pattern_statistics"]
+__all__ = ["COLUMNS", "MIN_POINTS", "QUADRATS", "RIPLEY_FRACTION", "pattern_statistics"]

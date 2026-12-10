@@ -113,7 +113,8 @@ def test_compute_pvalues_skips_missing_metric():
     assert result.empty
 
 
-def test_compute_pvalues_reports_a_nan_p_as_not_computable():
+def test_compute_pvalues_reports_a_nan_p_as_not_computable(monkeypatch):
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")  # scipy computes p, so it can say NaN
     df = pd.DataFrame({"condition": ["a", "a", "b", "b"], "metric": [1.0, 2.0, 3.0, 4.0]})
     with patch("scipy.stats.mannwhitneyu", return_value=(1.0, float("nan"))):
         result = stats.compute_pvalues(df, ["metric"])

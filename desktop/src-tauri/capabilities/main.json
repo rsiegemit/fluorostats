@@ -30,6 +30,7 @@
     "allow-save-file",
     "allow-set-busy",
     "allow-restart-engine",
-    "allow-take-opened"
+    "allow-take-opened",
+    "allow-zoom-window"
   ]
 }

@@ -3,7 +3,7 @@
 // and the job carries its status. Pure, so the Running screen only draws it.
 
 import { type Job, ROLE } from "@/api/types";
-import { progress } from "@/features/jobs/jobModel";
+import { isIncomplete, PARTIAL_ERROR, progress } from "@/features/jobs/jobModel";
 import type { PlannedStack } from "./runPlan";
 
 export type StackState = "measured" | "measuring" | "waiting" | "failed" | "notMeasured";
@@ -72,7 +72,7 @@ export interface PartialRun {
 
 /** A run that stopped because some files could not be measured but wrote its tables for the rest (it recorded itself); null for any other run. */
 export function partialRun(job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>): PartialRun | null {
-  const m = job.status === "failed" && job.record && job.error ? /^(\d+) of (\d+) file\(s\) could not be measured/.exec(job.error) : null;
+  const m = isIncomplete(job) ? PARTIAL_ERROR.exec(job.error!) : null;
   if (!m) return null;
   return { failed: Number(m[1]), of: Number(m[2]), files: job.error!.split("\n").slice(1).filter(Boolean) };
 }

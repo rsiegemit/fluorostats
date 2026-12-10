@@ -25,6 +25,8 @@ export interface XAxis {
   read: (x: number) => string;
   /** Tick positions to label (default: about six round numbers). */
   ticks?: number[];
+  /** The axis's range (default: from 0 to the largest position). */
+  domain?: [number, number];
 }
 
 const DEPTH_AXIS: XAxis = { title: "Depth below the surface (µm)", noun: "depth", read: (d) => `${fmtNumber(d)} µm deep` };
@@ -126,7 +128,8 @@ export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, form
   const pts = series.flatMap((sr) => sr.points);
   if (pts.length === 0) return <p className={s.noData}>The profiles have no values to draw.</p>;
 
-  const geo = profileGeometry(series, w, format, domains ?? profileDomains(series));
+  const own = domains ?? profileDomains(series);
+  const geo = profileGeometry(series, w, format, xAxis.domain ? { ...own, x: xAxis.domain } : own);
   const { x, right } = geo;
   const onMove = (e: PointerEvent<SVGRectElement>) => {
     const box = e.currentTarget.getBoundingClientRect();

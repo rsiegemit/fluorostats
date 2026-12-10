@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
-from . import files, prefs, preview, routes, stacks
+from . import files, prefs, preview, routes, stacks, sweeps
 from .jobs import JobManager
 from .security import LocalOnlyMiddleware
 from .settings import LOOPBACK, GuiSettings
@@ -63,7 +63,7 @@ def create_app(settings: GuiSettings) -> FastAPI:
     app.state.blanks = preview.Memo()
     app.state.jobs = JobManager(settings.workdir, settings.max_jobs)
     app.add_middleware(LocalOnlyMiddleware, token=settings.token)
-    for module in (files, stacks, preview, prefs, routes):
+    for module in (files, stacks, preview, prefs, routes, sweeps):
         app.include_router(module.router)
 
     @app.get("/api/health")

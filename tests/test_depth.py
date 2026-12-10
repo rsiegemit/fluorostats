@@ -188,6 +188,16 @@ def test_fit_rejects_lambda_beyond_acquired_range():
     assert np.isnan(fit.lambda_um)  # unreliable lambda is NaN'd
     assert np.isnan(fit.I0)
     assert np.isfinite(fit.r_squared)  # r_squared kept (fit was attempted)
+    # M1: right-censored, not missing: lambda lies beyond the 96 um the stack spans
+    assert (fit.censored, fit.bound_um) == ("above", pytest.approx(96.0))
+
+
+def test_a_lambda_shorter_than_a_step_is_censored_below_and_a_good_fit_not_at_all():
+    z = np.arange(0, 100.0, 10.0)
+    short = fit_penetration_depth(z, np.where(z == 0, 100.0, 0.0) + 1e-3 * z)
+    assert (short.censored, short.bound_um) == ("below", pytest.approx(10.0))
+    good = fit_penetration_depth(z, 100.0 * np.exp(-z / 30.0))
+    assert good.fit_ok and good.censored == "" and good.bound_um is None
 
 
 def test_fit_accepts_lambda_at_edge_of_range():

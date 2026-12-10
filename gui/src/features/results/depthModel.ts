@@ -50,6 +50,8 @@ export interface FitRow {
   ok: boolean | null;
   surfaceOffset: number | null;
   censored: number | null;
+  /** Which side of the depths sampled λ fell (lambda_censored: "above" the stack's depth, "below" a z-step) and that bound in µm; absent when the table does not say. */
+  lambdaBeyond?: { side: "above" | "below"; bound: number | null };
 }
 
 /** Each stack's λ fit and surface detection from auc_per_stack.csv, conditions in manifest order. */
@@ -61,7 +63,9 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
   const rows = table.rows.map((r) => {
     const ok = asFinite(at(r, "lambda_fit_ok"));
     const lambda = asFinite(at(r, "lambda_um"));
+    const side = at(r, "lambda_censored");
     return {
+      ...(side === "above" || side === "below" ? { lambdaBeyond: { side: side as "above" | "below", bound: asFinite(at(r, "lambda_bound_um")) } } : {}),
       group: text(at(r, "group")),
       stack: text(at(r, "stack")),
       aux: at(r, "role") === ROLE.aux,
@@ -87,6 +91,9 @@ export function fitVerdict(row: FitRow, threshold: number | null): string {
   if (row.ok === null) return "—";
   if (row.ok) return "Yes";
   if (row.r2 === null) return "No: the fit did not converge";
+  const bound = (sign: string) => (row.lambdaBeyond?.bound != null ? ` (${sign} ${fmtNumber(row.lambdaBeyond.bound)} µm)` : "");
+  if (row.lambdaBeyond?.side === "above") return `No: λ is longer than the stack is deep${bound(">")}, right-censored: the signal falls too little to measure λ`;
+  if (row.lambdaBeyond?.side === "below") return `No: λ is shorter than one z-step${bound("<")}, not resolved`;
   if (row.lambdaOutOfRange) return "No: λ outside the depths sampled (longer than the stack, or shorter than a step)";
   return threshold === null ? "No: R² too low" : `No: R² ${fmtNumber(row.r2)} below ${fmtNumber(threshold)}`;
 }

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Param } from "@/api/types";
 import { Field } from "./Field";
 import { Select } from "./Form";
-import { hintDelayMs } from "./Tooltip";
+import { hintDelayMs, TIP_LEAVE_MS } from "./Tooltip";
 import { IconButton } from "./Button";
 import { moreText } from "./SettingsForm";
 import { Slider } from "./Slider";
@@ -40,7 +40,7 @@ describe("a setting's help", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("shows after a rest when the pointer is on the label, and goes when it leaves", () => {
+  it("shows after a rest when the pointer is on the label, and goes once it has left", () => {
     vi.useFakeTimers();
     render(<Row />);
     const label = screen.getByText("Background from");
@@ -49,6 +49,7 @@ describe("a setting's help", () => {
     act(() => vi.advanceTimersByTime(hintDelayMs()));
     expect(screen.getByRole("tooltip")).toHaveTextContent(HELP);
     fireEvent.pointerLeave(label.parentElement!);
+    act(() => vi.advanceTimersByTime(TIP_LEAVE_MS));
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 

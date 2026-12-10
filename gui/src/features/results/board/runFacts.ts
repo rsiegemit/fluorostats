@@ -1,7 +1,7 @@
 // Facts a run records about its conditions (run_config.json): their order, which one
 // is the control, and where each sample's stack lives.
 
-import type { Run } from "@/api/types";
+import { ROLE, type Run } from "@/api/types";
 import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { CONTROL_SERIES, figureSeriesHex, seriesHex } from "@/lib/color";
@@ -118,6 +118,23 @@ export function blankWarnings(config: Config): { summary: string; detail: string
   if (!without.length || without.length === groups.length) return [];
   const one = without.length === 1;
   return [{ summary: `${without.length} condition${one ? "" : "s"} without a blank`, detail: `${without.join(", ")}: not background-subtracted, unlike the others` }];
+}
+
+/**
+ * The Live/Dead stacks whose live or dead channel no dye name showed (run_config's
+ * `channel_flags`, from `viability.channel_note`), split by whether they entered the means and
+ * tests (primary) or were kept out (aux). Empty when the run had none.
+ */
+export function channelFlagWarnings(config: Config): { summary: string; detail: string }[] {
+  const flags = Array.isArray(config?.channel_flags) ? config.channel_flags.filter(isObj) : [];
+  const line = (f: Record<string, unknown>) => `${String(f.group ?? "")} ${String(f.stack ?? "")}: ${String(f.note ?? "")}`;
+  const counted = flags.filter((f) => f.role !== ROLE.aux);
+  const kept = flags.filter((f) => f.role === ROLE.aux);
+  const one = (n: number) => (n === 1 ? "stack" : "stacks");
+  return [
+    ...(counted.length ? [{ summary: `${counted.length} ${one(counted.length)} with no live or dead stain named counted in the statistics`, detail: counted.map(line).join("; ") }] : []),
+    ...(kept.length ? [{ summary: `${kept.length} ${one(kept.length)} with no live or dead stain named left out of the statistics`, detail: kept.map(line).join("; ") }] : []),
+  ];
 }
 
 /** Each sample's stack file by its label, for "Open in Explore". */
