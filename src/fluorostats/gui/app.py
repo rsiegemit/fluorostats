@@ -58,6 +58,7 @@ def create_app(settings: GuiSettings) -> FastAPI:
     local-only middleware, the API routers and the built interface."""
     app = FastAPI(title="FluoroStats", version=__version__, docs_url=None, redoc_url=None)
     app.state.settings = settings
+    files.load_granted(settings)  # the desktop app's folders chosen at earlier launches
     app.state.stacks = stacks.StackCache()
     app.state.previews = preview.PreviewStore(settings.previews)
     app.state.blanks = preview.Memo()

@@ -17,16 +17,24 @@ const fake = vi.hoisted(() => ({
 }));
 vi.mock("./index", () => ({ host: fake }));
 vi.mock("@/api/hooks", () => ({
+  keys: { roots: ["roots"] },
   useFormats: () => ({ data: [{ name: "OIB", extensions: [".oib"] }] }),
   useRoots: () => ({ data: { roots: ["/home/me"], workdir: "/work" } }),
 }));
+// the engine makes what the user chose readable (an external drive), unless it refuses it (a whole disk)
+const grantRoots = vi.hoisted(() => vi.fn());
+vi.mock("@/api/client", () => ({ api: { grantRoots } }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ setQueryData: vi.fn() }) }));
 
 import { downloadBlob, SAVED_EVENT } from "../download";
 import { NativePicker } from "./NativePicker";
 import { middleTruncate, SavedNotice, savedName } from "./SavedNotice";
 import { SaveLink } from "./SaveLink";
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  grantRoots.mockImplementation(async (paths: string[]) => ({ roots: ["/home/me", ...paths.filter((p) => !p.startsWith("/home/me"))], workdir: "/work", start: "/home/me" }));
+});
 afterEach(() => vi.useRealTimers());
 
 const settle = () => act(async () => {});
@@ -60,7 +68,17 @@ describe("NativePicker", () => {
     await settle();
     expect(cancelled).toHaveBeenCalled();
 
+    // a folder chosen outside the home folder (an external drive) is made readable and handed over
+    const onDrive = vi.fn();
+    fake.pickFolder.mockResolvedValueOnce("/Volumes/Lab drive");
+    picker({ kind: "folder", onPick: onDrive });
+    await settle();
+    expect(grantRoots).toHaveBeenCalledWith(["/Volumes/Lab drive"]);
+    expect(onDrive).toHaveBeenCalledWith("/Volumes/Lab drive");
+
+    // one the engine refuses stays outside, and is said so
     const onPick = vi.fn();
+    grantRoots.mockRejectedValueOnce(new Error("a whole disk"));
     fake.pickFolder.mockResolvedValueOnce("/Volumes/usb");
     const refused = picker({ kind: "folder", onPick });
     await settle();

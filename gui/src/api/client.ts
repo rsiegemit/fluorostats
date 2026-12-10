@@ -116,6 +116,8 @@ export async function readBytes(res: Response, onProgress?: OnBytes): Promise<Ui
 export const api = {
   health: () => get<{ status: string; version: string; help: string }>("/health"),
   roots: () => get<Roots>("/roots"),
+  /** The desktop app: make the folders the user chose (its Open dialog, a drop) readable; the roots after. */
+  grantRoots: (paths: string[]) => post<Roots>("/roots/grant", { paths }),
   files: (path: string) => get<Listing>("/files", { path }),
   formats: () => get<FileFormat[]>("/formats"),
 
