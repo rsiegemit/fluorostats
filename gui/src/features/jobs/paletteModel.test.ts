@@ -1,6 +1,14 @@
-import { fuzzyMatch, groupRanked, highlight, rank, readRecent, step, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
+import { SCORE, fuzzyMatch, groupRanked, highlight, rank, readRecent, step, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
 
 describe("fuzzyMatch", () => {
+  it("scores from the named weights alone", () => {
+    const s = SCORE.substring;
+    expect(fuzzyMatch("rec", "Recent")!.score).toBe(s.base + 3 * s.perChar + s.wordStart);
+    expect(fuzzyMatch("cen", "Recent")!.score).toBe(s.base + 3 * s.perChar - 2);
+    const sc = SCORE.scattered;
+    // "rr" in "Recent runs": two word starts, a gap of six, so initials
+    expect(fuzzyMatch("rr", "Recent runs")!.score).toBe(2 * (sc.perChar + sc.wordStart) - sc.gapCap * sc.gapPenalty + sc.initials);
+  });
   it("matches subsequences in order and rejects the rest", () => {
     expect(fuzzyMatch("gtr", "Go to Results")).not.toBeNull();
     expect(fuzzyMatch("rtg", "Go to Results")).toBeNull();
