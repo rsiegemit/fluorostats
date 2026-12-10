@@ -1,12 +1,16 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Button, Dialog, Field, Notice, Segmented, Select, Switch, Tooltip } from "@/components";
+import { useCommandCatalog, useTable } from "@/api/hooks";
+import type { Variant } from "@/api/types";
 import { CommandDialog } from "@/features/commands/CommandDialog";
-import { chartFileName, savePng, saveSvg } from "@/lib/chartExport";
+import { VariantPicker } from "@/features/commands/VariantPicker";
+import { chartFileName, savePdf, savePng, saveSvg } from "@/lib/chartExport";
 import { downloadBlob } from "@/lib/download";
 import type { MetricSpec } from "../summaryModel";
 import type { Pair } from "./compare";
 import { axisTitle } from "@/lib/metrics";
-import { figureCaption, FIGURE_WIDTHS, figureSize, startWidth, widerFigure, type FigureOptions } from "./figure";
+import { figureCaption, FIGURE_WIDTHS, figureSize, kindApplies, startWidth, widerFigure, type FigureOptions } from "./figure";
 import { parentRunOf } from "./runFacts";
 import { useWidth } from "../hooks";
 import { JournalDots } from "./JournalDots";
@@ -20,9 +24,10 @@ const pairKey = (p: Pair | null) => (p ? `${p.a}\u0000${p.b}` : "");
 const CAPTION_AFTER_MS = 400;
 
 /** Save the figure as drawn, then its caption beside it a moment later (Safari drops a second download started in the same instant). */
-async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOptions["format"], pngScale: number, caption: string): Promise<void> {
+async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOptions["format"], size: ReturnType<typeof figureSize>, caption: string): Promise<void> {
   if (format === "svg") await saveSvg(svg, title);
-  else await savePng(svg, title, pngScale);
+  else if (format === "pdf") await savePdf(svg, title, size.ptScale);
+  else await savePng(svg, title, size.pngScale);
   // a moment apart: a browser may refuse a second download that follows at once
   await new Promise((resolve) => window.setTimeout(resolve, CAPTION_AFTER_MS));
   await downloadBlob(new Blob([caption], { type: "text/plain" }), `${chartFileName(title)} caption.txt`);
@@ -59,17 +64,63 @@ function Scaled({ scale, children }: { scale: number; children: ReactNode }) {
   );
 }
 
-/** Make a figure: the exported figure, live, at its real proportions; export it as it looks, with a caption beside it. */
+/** The figure command's kinds the sheet draws itself, live, as the kind its preview draws. */
+const DRAWN: Record<string, FigureOptions["kind"]> = { strip: "dots", box: "box" };
+/** The settings the sheet gives the figure command: the run's group column and this measure. */
+const GIVEN = ["group", "metric"];
+/** The kinds before the catalog is read: the two the sheet draws. */
+const DRAWN_KINDS: Variant[] = [
+  { id: "strip", label: "Dot plot", help: "", takes: [], defaults: {}, required: [] },
+  { id: "box", label: "Box plot", help: "", takes: [], defaults: {}, required: [] },
+];
+
+/** Make a figure: every kind in one sheet. A dot or box plot is drawn live at its real proportions and saved as it
+    looks (PNG, SVG or PDF) with a caption beside it; the other kinds are set up here and drawn by the figure command.
+    One dialog throughout: each kind draws its own buttons into the sheet's footer. */
 export function FigureSheet({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
+  // the kinds this run's table can be drawn as: the two drawn here, and any other whose columns it has
+  const columns = useTable(board.perSamplePath).data?.columns ?? [];
+  const catalog = useCommandCatalog().data?.find((c) => c.id === "figure")?.variants ?? DRAWN_KINDS;
+  const kinds = catalog.filter((v) => DRAWN[v.id] || kindApplies(v, columns, GIVEN));
+  const [kind, setKind] = useState("strip");
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const drawn = DRAWN[kind];
+  const variant = kinds.find((v) => v.id === kind);
+  return (
+    <Dialog sheet title={TOOLS.figure.name} subtitle={`from ${metric.label}`} onClose={onClose} footer={<div ref={setSlot} className={s.slot} />}>
+      <VariantPicker variants={kinds} value={kind} onChange={setKind} />
+      {drawn ? (
+        <DrawnFigure board={board} metric={metric} kind={drawn} footer={slot} />
+      ) : (
+        <>
+          <p className={s.kindNote}>{variant?.help ? `${variant.help} ` : ""}Drawn by the figure command as PNG, SVG and PDF; it opens with the run’s figures.</p>
+          <CommandDialog
+            key={kind}
+            command="figure"
+            variant={kind}
+            input={board.perSamplePath}
+            run={parentRunOf(board.run)}
+            given={{ group: board.spec.groupColumn, metric: [metric.column] }}
+            onClose={onClose}
+            embed={{ footer: slot, run: "Make figure" }}
+          />
+        </>
+      )}
+    </Dialog>
+  );
+}
+
+/** A dot or box plot, drawn live as it will be saved; its format and Export in the sheet's `footer`. */
+function DrawnFigure({ board, metric, kind, footer }: { board: Board; metric: MetricSpec; kind: FigureOptions["kind"]; footer: HTMLElement | null }) {
   const tests = board.testsOf(metric.column);
   const groups = board.groupsOf(metric.column);
-  // many conditions start wider, so their names fit under their columns
-  const [o, setO] = useState<FigureOptions>({ kind: "dots", width: startWidth(groups.length), pt: 7, dots: true, values: true, counts: true, pair: null, format: "png" });
+  // many conditions start wider, so their names fit under their columns; no gridlines, as a journal prints
+  const [chosen, setO] = useState<Omit<FigureOptions, "kind">>({ width: startWidth(groups.length), pt: 7, dots: true, values: true, counts: true, pair: null, grid: false, format: "png" });
+  const o: FigureOptions = { ...chosen, kind };
   const [error, setError] = useState<string | null>(null);
-  const [pdf, setPdf] = useState(false);
   const art = useRef<HTMLDivElement>(null);
   const [artboard, room] = useWidth<HTMLDivElement>();
-  const set = <K extends keyof FigureOptions>(k: K, v: FigureOptions[K]) => setO((x) => ({ ...x, [k]: v }));
+  const set: SetOption = (k, v) => setO((x) => ({ ...x, [k]: v }));
   const size = figureSize(o);
   const wider = widerFigure(
     groups.map((g) => g.name),
@@ -82,51 +133,56 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
     const svg = art.current?.querySelector<SVGSVGElement>("svg[role='img']");
     if (!svg) return setError("Nothing to export yet.");
     setError(null);
-    exportFigure(svg, metric.label, o.format, size.pngScale, figureCaption(metric, groups, marked, board.familyOf(metric.column))).catch((e: unknown) =>
+    exportFigure(svg, metric.label, o.format, size, figureCaption(metric, groups, marked, board.familyOf(metric.column))).catch((e: unknown) =>
       setError(`Could not export: ${e instanceof Error ? e.message : String(e)}.`),
     );
   };
 
-  const footer = <FigureFooter format={o.format} onFormat={(v) => set("format", v)} onPdf={() => setPdf(true)} onSave={save} />;
-  if (pdf) return <CommandDialog command="figure" input={board.perSamplePath} run={parentRunOf(board.run)} given={{ group: board.spec.groupColumn, metric: [metric.column] }} onClose={onClose} />;
   return (
-    <Dialog sheet title={TOOLS.figure.name} subtitle={`from ${metric.label}`} onClose={onClose} footer={footer}>
-      <Segmented label="Kind of figure" value={o.kind} onChange={(v) => set("kind", v)} options={[{ value: "dots", label: "Dots and means" }, { value: "box", label: "Box and dots" }]} />
+    <>
       <div ref={artboard} className={s.artboard} data-artboard="">
         {/* the figure keeps its real proportions; the preview shrinks to the sheet so no column is cut off */}
         <Scaled scale={previewZoom(size.w, room)}>
           <div ref={art} className={s.paper} aria-label={title}>
-          <JournalDots
-            metric={metric}
-            groups={groups}
-            control={board.control}
-            width={size.w}
-            height={size.h}
-            pair={o.pair}
-            bracket={marked ? qText(marked.q) : null}
-            options={o}
-            figure={{ axisTitle: axisTitle(metric), fontPx: size.fontPx }}
-          />
+            <JournalDots
+              metric={metric}
+              groups={groups}
+              control={board.control}
+              width={size.w}
+              height={size.h}
+              pair={o.pair}
+              bracket={marked ? qText(marked.q) : null}
+              options={o}
+              figure={{ axisTitle: axisTitle(metric), fontPx: size.fontPx, grid: o.grid }}
+            />
           </div>
         </Scaled>
       </div>
       {wider && <CrowdedNotice label={wider.label} onWiden={() => set("width", wider.width)} />}
       {error && <Notice tone="error">{error}</Notice>}
       <FigureOptionsForm o={o} set={set} tests={tests} />
-    </Dialog>
+      {footer && createPortal(<FigureFooter format={o.format} onFormat={(v) => set("format", v)} onSave={save} />, footer)}
+    </>
   );
 }
 
-/** The sheet's footer: the command's vector PDF, the format, and the export. */
-function FigureFooter({ format, onFormat, onPdf, onSave }: { format: FigureOptions["format"]; onFormat: (v: FigureOptions["format"]) => void; onPdf: () => void; onSave: () => void }) {
+/** Set one of the figure's options (its kind is the sheet's). */
+type SetOption = <K extends Exclude<keyof FigureOptions, "kind">>(k: K, v: FigureOptions[K]) => void;
+
+/** The sheet's footer: the format (a 600 dpi image, or vector SVG or PDF at the printed size) and the export. */
+function FigureFooter({ format, onFormat, onSave }: { format: FigureOptions["format"]; onFormat: (v: FigureOptions["format"]) => void; onSave: () => void }) {
   return (
     <>
-      <Tooltip content="A vector PDF, drawn by the figure command">
-        <Button variant="quiet" onClick={onPdf}>
-          PDF…
-        </Button>
-      </Tooltip>
-      <Segmented label="Format" value={format} onChange={onFormat} options={[{ value: "png", label: "PNG" }, { value: "svg", label: "SVG" }]} />
+      <Segmented
+        label="Format"
+        value={format}
+        onChange={onFormat}
+        options={[
+          { value: "png", label: "PNG", title: "An image at 600 dpi" },
+          { value: "svg", label: "SVG", title: "Vector, for editing in Illustrator or Inkscape" },
+          { value: "pdf", label: "PDF", title: "Vector, at the printed size" },
+        ]}
+      />
       <Tooltip content="A caption with the statistics is saved beside it">
         <Button variant="primary" onClick={onSave}>
           Export figure
@@ -150,7 +206,7 @@ function CrowdedNotice({ label, onWiden }: { label: string; onWiden: () => void 
 
 interface FormProps {
   o: FigureOptions;
-  set: <K extends keyof FigureOptions>(k: K, v: FigureOptions[K]) => void;
+  set: SetOption;
   tests: ReturnType<Board["testsOf"]>;
 }
 
@@ -193,6 +249,7 @@ function FigureOptionsForm({ o, set, tests }: FormProps) {
         <Switch label="Every sample as a dot" showLabel checked={o.dots} onChange={(v) => set("dots", v)} />
         <Switch label="Mean values written" showLabel checked={o.values} onChange={(v) => set("values", v)} />
         <Switch label="Sample counts under names" showLabel checked={o.counts} onChange={(v) => set("counts", v)} />
+        <Switch label="Gridlines" showLabel checked={o.grid} onChange={(v) => set("grid", v)} />
       </div>
     </div>
   );

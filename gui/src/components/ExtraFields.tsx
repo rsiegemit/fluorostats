@@ -3,6 +3,7 @@
 // may be left to the command ("Automatic"). Rendered by SettingsForm.
 
 import clsx from "clsx";
+import { useState } from "react";
 import { X } from "lucide-react";
 import { ICON } from "./icon";
 import type { Param, Swatch } from "@/api/types";
@@ -32,19 +33,42 @@ interface FieldProps {
 
 const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
-/** Ticked items of a list, e.g. the measures to compare. */
+/** A list longer than this gets a filter field above it. */
+const FILTER_FROM = 7;
+
+/** Whether an option's name (or its column id) holds every word typed, in any case. */
+const matches = (o: { label: string; title?: string }, query: string) => {
+  const text = `${o.label} ${o.title ?? ""}`.toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((w) => text.includes(w));
+};
+
+/** The chosen items of a list, e.g. the measures to compare: one row and switch each, as a settings list
+    draws them; a long list has a filter, and the count chosen sits beside its name. */
 function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "context"> & { options: { value: string; label: string; title?: string }[] }) {
   const ticked = asList(value);
+  const [query, setQuery] = useState("");
   const toggle = (v: string) => onChange(ticked.includes(v) ? ticked.filter((t) => t !== v) : [...ticked, v]);
+  const shown = query.trim() ? options.filter((o) => matches(o, query.trim())) : options;
+  const chosen = ticked.filter((t) => options.some((o) => o.value === t)).length;
   return (
-    <HintedSet label={p.label} help={p.help}>
+    <HintedSet label={p.label} help={p.help} aside={options.length > 0 && chosen > 0 ? `${chosen} chosen` : undefined}>
       {options.length === 0 && <p className={s.none}>Nothing to choose from.</p>}
-      {options.map((o) => (
-        <label key={o.value} className={s.check} title={o.title}>
-          <input type="checkbox" checked={ticked.includes(o.value)} onChange={() => toggle(o.value)} />
-          <span>{o.label}</span>
-        </label>
-      ))}
+      {options.length >= FILTER_FROM && (
+        <input type="search" className={s.filterField} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter" aria-label={`Filter ${p.label.toLowerCase()}`} />
+      )}
+      {options.length > 0 && (
+        <div className={s.switchList}>
+          {shown.length === 0 && <p className={s.none}>No {p.label.toLowerCase()} match “{query.trim()}”.</p>}
+          {shown.map((o) => (
+            <div key={o.value} className={s.switchRow} title={o.title && o.title !== o.label ? o.title : undefined}>
+              <Switch label={o.label} showLabel checked={ticked.includes(o.value)} onChange={() => toggle(o.value)} />
+            </div>
+          ))}
+        </div>
+      )}
     </HintedSet>
   );
 }

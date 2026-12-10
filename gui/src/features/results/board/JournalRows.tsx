@@ -46,7 +46,7 @@ interface Props {
   pair?: Pair | null;
   bracket?: string | null;
   options: DotOptions;
-  figure?: { axisTitle: string; fontPx: number } | null;
+  figure?: { axisTitle: string; fontPx: number; grid?: boolean } | null;
   stackOf?: (label: string) => string | undefined;
   onOpen?: (path: string) => void;
 }
@@ -163,7 +163,7 @@ export function JournalRows(props: Props) {
   );
 }
 
-/** The value axis under the rows: gridlines and tick values; on a figure also the axis line and its title. */
+/** The value axis under the rows: gridlines and tick values; on a figure also the axis line and its title, and gridlines only when asked. */
 function RowAxis({ x, L, format, figure }: { x: ScaleLinear<number, number>; L: ReturnType<typeof rowsLayout>; format: MetricSpec["format"]; figure: Props["figure"] }) {
   const ticks = x.ticks(4);
   const decimals = tickDecimals(ticks, format === "percent" ? 100 : 1);
@@ -171,7 +171,7 @@ function RowAxis({ x, L, format, figure }: { x: ScaleLinear<number, number>; L: 
     <g>
       {ticks.map((t) => (
         <g key={t}>
-          <line className={s.grid} x1={x(t)} x2={x(t)} y1={L.top} y2={L.base} />
+          {(!figure || figure.grid) && <line className={s.grid} x1={x(t)} x2={x(t)} y1={L.top} y2={L.base} />}
           <text className={s.tick} x={x(t)} y={L.base + 1.2 * L.em} dy="0.32em" textAnchor="middle">
             {tickText(t, format, decimals)}
           </text>
