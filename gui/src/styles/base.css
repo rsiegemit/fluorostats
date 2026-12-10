@@ -105,6 +105,95 @@ a {
   text-underline-offset: 3px;
 }
 
+/* A disclosure: never the browser's triangle (WebKit draws its own before the words); the app's
+   chevron, pointing right when shut and down when open, as Finder's and Xcode's do. */
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 0.4em;
+  height: 0.4em;
+  margin: 0 0.55em 0.12em 0.1em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  vertical-align: middle;
+  transform: rotate(-45deg);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+/* A checkbox in the app's own drawing: a 14 px box on the input boundary, brass when ticked,
+   the same in every engine (no browser-blue tick in Chromium, no aqua box in WebKit). */
+input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-xs);
+  background: var(--sunk);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+input[type="checkbox"]::after {
+  content: "";
+  width: 0.3em;
+  height: 0.55em;
+  margin-top: -0.12em;
+  border-right: 2px solid var(--accent-ink);
+  border-bottom: 2px solid var(--accent-ink);
+  transform: rotate(45deg) scale(0);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--ink-2);
+}
+input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+input[type="checkbox"]:checked::after {
+  transform: rotate(45deg) scale(1);
+}
+input[type="checkbox"]:indeterminate {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+input[type="checkbox"]:indeterminate::after {
+  width: 0.55em;
+  height: 0;
+  margin-top: 0;
+  border-right: 0;
+  transform: none;
+}
+input[type="checkbox"]:disabled {
+  border-color: var(--ink-off);
+  background: transparent;
+}
+input[type="checkbox"]:checked:disabled {
+  background: var(--ink-off);
+}
+@media (forced-colors: active) {
+  input[type="checkbox"] {
+    appearance: auto;
+  }
+  input[type="checkbox"]::after {
+    content: none;
+  }
+}
+
 ::selection {
   background: var(--accent-subtle);
   color: var(--ink);

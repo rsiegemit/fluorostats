@@ -43,7 +43,7 @@ describe("RecentScreen", () => {
     localStorage.setItem(RECENT_KEY, JSON.stringify(["/data/Gels/b.oib", "/data/Gels/a.oib"]));
     wrap(<RecentScreen onBrowse={() => {}} />);
     expect(screen.getByRole("heading", { name: "Datasets" })).toBeInTheDocument();
-    const folders = screen.getByRole("list", { name: "Folders" });
+    const folders = screen.getByRole("list", { name: "Recent" });
     expect(await within(folders).findByText("data · 3 stacks, 2 opened before")).toBeInTheDocument();
     fireEvent.click(within(folders).getByRole("button", { name: /Gels/ }));
     expect(useApp.getState().stackPath).toBe("/data/Gels/b.oib");
@@ -69,7 +69,7 @@ describe("RecentScreen", () => {
     api.jobs.mockResolvedValue([{ id: "r", kind: "domains", label: "", status: "succeeded", created: 0, started: 0, finished: 1, returncode: 0, output_dir: "/o", total: 3, done: 3, error: null, source: "/data/Gels" }]);
     const onBrowse = vi.fn();
     wrap(<RecentScreen onBrowse={onBrowse} />);
-    const folders = await screen.findByRole("list", { name: "Folders" });
+    const folders = await screen.findByRole("list", { name: "Recent" });
     // nothing was opened here: the run's dataset is listed, but not called recent
     expect(screen.getByRole("heading", { name: "Datasets" })).toBeInTheDocument();
     expect(await within(folders).findByText("3 stacks")).toBeInTheDocument();

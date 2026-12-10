@@ -70,7 +70,8 @@ export function Notice({ tone = "warn", title, live = false, children }: NoticeP
     <div className={s.notice} role={tone === "error" ? "alert" : live ? "status" : "note"}>
       {tone === "warn" ? <WarnMark className={s.warnMark} /> : <DotMark tone={tone} />}
       <div className={s.noticeBody}>
-        {title && <strong className={s.noticeTitle}>{title}</strong>} {children}
+        {/* the lead is a sentence of its own: it ends in a full stop, so it never runs into the body */}
+        {title && <strong className={s.noticeTitle}>{/[.?!:…]$/.test(title) ? title : `${title}.`}</strong>} {children}
       </div>
     </div>
   );

@@ -17,8 +17,9 @@ export function SurfaceHint({
   onDetect: () => void;
 }) {
   const one = stacks.length === 1;
+  // the stacks by condition and name, never a path; one stack is the one open, named already
   const names = stacks
-    .map((p) => `${basename(dirname(p))}/${fileStem(basename(p))}`)
+    .map((p) => `${basename(dirname(p))} › ${fileStem(basename(p))}`)
     .join(", ");
   return (
     <Notice
@@ -31,7 +32,7 @@ export function SurfaceHint({
     >
       {one ? "Its" : "Their"} brightest slice lies well below the first, so
       taking the first slice as the surface also measures what is above the gel
-      and inflates the area under the curve ({names}).{" "}
+      and inflates the area under the curve{one ? "" : ` (${names})`}.{" "}
       <Button size="sm" onClick={onDetect}>
         Detect automatically
       </Button>

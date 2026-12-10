@@ -7,14 +7,16 @@
   gap: var(--space-2);
   min-width: 0;
 }
+/* a fixed label column and one 28 px line per row, as an inspector keeps it (Figma's properties,
+   Final Cut's inspector): a long label is cut with an ellipsis and read whole in its tooltip */
 .inline {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(var(--label-col-min), 40%) minmax(0, 1fr);
   align-items: center;
   column-gap: var(--space-3);
   min-height: var(--row);
 }
 .inline .select {
-  max-width: 200px;
+  max-width: 100%;
 }
 .labelBox {
   min-width: 0;
@@ -23,6 +25,13 @@
   color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
+}
+.inline .labelBox,
+.inline .label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .control {
   display: flex;
@@ -142,8 +151,21 @@
   padding: 0 var(--space-6) 0 var(--space-2);
   border: 0;
   background: transparent;
+  /* the choice is drawn by .shown, cut with an ellipsis: WebKit cuts a select's own text mid-word */
+  color: transparent;
+}
+.shown {
+  position: absolute;
+  inset: 0 var(--space-6) 0 var(--space-2);
+  overflow: hidden;
   color: var(--ink);
+  line-height: var(--control);
   text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.select select:disabled + .shown {
+  color: var(--ink-off);
 }
 .select select:focus-visible {
   box-shadow: none;
@@ -165,6 +187,9 @@
 .quiet select {
   text-align: right;
   text-align-last: right;
+}
+.quiet .shown {
+  text-align: right;
 }
 .quiet:hover {
   background: var(--raise);
@@ -195,6 +220,9 @@
 }
 .sliderLabel {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ink);
   font-size: var(--text-md);
   line-height: var(--leading-md);

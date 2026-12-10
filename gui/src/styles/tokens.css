@@ -17,8 +17,7 @@
   --press: #34302b; /* pressed control, slider and switch track, key caps */
   --tooltip: #22201d; /* tooltips and floating bars */
   --scrim: rgb(8 7 6 / 0.58); /* behind a sheet */
-  --scrim-drawer: rgb(8 7 6 / 0.8); /* beside the library drawer: the page behind it dims whole, no half line reads through */
-  --scrim-blur: blur(6px); /* and blurs, so cut words do not read */
+  --scrim-drawer: rgb(8 7 6 / 0.8); /* beside the library drawer: the page behind it dims whole (a sheet dims, never blurs), so no half line reads through */
   --knob: #f3efe7; /* a slider's knob */
   --knob-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
   --on-image: #ffffff; /* scale bars and labels drawn over the image */
@@ -218,6 +217,8 @@
   --panel-head-h: 40px; /* a docked panel's title bar */
   --tab-h: 32px; /* a tab strip: its items at the call-to-action height */
   --tile: 96px; /* a stack's thumbnail tile */
+  --tile-short: 72px; /* a dense tile: Experiment's stacks, a Home folder's preview */
+  --home-max-w: 1200px; /* Home's content at its widest: three columns of folders */
   --popover-w: 320px; /* the widest a popover, a tooltip or the library sheet gets */
   --hit-min: 24px; /* the smallest pointer target (WCAG 2.5.8) */
   --card-w: 320px; /* the narrowest a card in a grid of cards gets */
@@ -232,6 +233,7 @@
   --phone-stage-min: 440px; /* the same at 300 % and 400 % zoom, where the stage's tools wrap over the image */
   /* Breakpoints. A media query cannot read a variable, so these are written in the
      queries themselves; styles/literals.test.ts allows no other widths:
+       1440px  wide: Home's folders go to three columns
        1279px  laptop: the Results board and Experiment rows go to one column
        999px   narrow, also a 1280 px window at 200 % zoom: docks stack under the stage and scroll
        480px   phone-wide, a 1280 px window at 300 % and 400 % zoom (427 and 320 CSS px): the top bar's

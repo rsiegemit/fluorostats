@@ -7,6 +7,7 @@ import { describeCalibration } from "./maths";
 import { useKindLabel } from "@/lib/kindLabel";
 import { overlayName, overlayOpacity } from "./overlayDisplay";
 import s from "./DisplayPanel.module.css";
+import { plainMessage } from "@/lib/plainMessage";
 
 /** The inspector's Display tab: facts about the open stack and how each channel is shown. */
 export function DisplayPanel() {
@@ -54,7 +55,7 @@ function Loaded({ meta }: { meta: StackMeta }) {
           {!cal.calibrated && <Stat label="Calibration" value={<span className={s.uncal}>{cal.text}</span>} />}
           {meta.warnings.map((w) => (
             <Notice key={w} tone="warn" live>
-              {w}
+              {plainMessage(w)}
             </Notice>
           ))}
         </Section>
