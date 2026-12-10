@@ -260,6 +260,7 @@ def parse_channel(channel: str | None) -> int | str | None:
     except ValueError:
         return channel
 
+
 conditions_option = click.option(
     "--conditions",
     "conditions",
