@@ -309,6 +309,37 @@ def test_shell_commands_are_one_set_wherever_named():
     assert 'starts_with("CMD_")' in build and 'name("CMD_RESTART")' in build
 
 
+def _shell_env() -> dict[str, str]:
+    text = (REPO / "desktop" / "shell.env").read_text()
+    return dict(line.split("=", 1) for line in text.splitlines() if line.strip() and line[0] != "#")
+
+
+def test_the_engine_contract_is_shell_env_wherever_named():
+    """The stop line, the cache and data-folder variables, the splash's ?why= and the app's
+    name are defined in shell.env: Rust reads each with env!, the splash through shell.js,
+    and the Python copies (which cannot read it once installed) equal it."""
+    env = _shell_env()
+    assert desktop.STOP_LINE == env["STOP_LINE"]
+    assert desktop.DATA_DIR_ENV == env["DATA_DIR_ENV"]
+    assert desktop.APP_NAME == env["APP_NAME"]
+    tauri = REPO / "desktop" / "src-tauri"
+    assert json.loads((tauri / "tauri.conf.json").read_text())["productName"] == env["APP_NAME"]
+    sidecar = (REPO / "desktop" / "sidecar" / "fluorostats_server.py").read_text()
+    assert f'os.environ.get("{env["CACHE_ENV"]}")' in sidecar
+    rust = "".join(p.read_text() for p in (tauri / "src").glob("*.rs"))
+    for key in ("STOP_LINE", "CACHE_ENV", "DATA_DIR_ENV", "SPLASH_WHY", "APP_NAME"):
+        assert f'env!("{key}")' in rust, key
+    # and no second copy of a value in a Rust string (comments may name the app)
+    strings = re.findall(r'"(?:[^"\\\n]|\\.)*"', re.sub(r"//[^\n]*", "", rust))
+    for key in ("CACHE_ENV", "DATA_DIR_ENV", "APP_NAME"):
+        assert not [s for s in strings if env[key] in s], key
+    # the stop line and the query name are common words: only a string of their own is a copy
+    for key in ("STOP_LINE", "SPLASH_WHY"):
+        assert not [s for s in strings if s.strip('"') in (env[key], env[key] + "\\n")], key
+    assert 'name("SPLASH_WHY")' in (tauri / "build.rs").read_text()
+    assert ".get(SPLASH.why)" in (REPO / "desktop" / "splash" / "splash.js").read_text()
+
+
 def test_debug_builds_have_their_own_identity():
     shell = REPO / "desktop"
     conf = json.loads((shell / "src-tauri" / "tauri.conf.json").read_text())
@@ -318,4 +349,4 @@ def test_debug_builds_have_their_own_identity():
     scripts = json.loads((shell / "package.json").read_text())["scripts"]
     assert "tauri.dev.conf.json" in scripts["dev"] and "--debug" in scripts["build:debug"]
     engine = (shell / "src-tauri" / "src" / "engine.rs").read_text()
-    assert f'"{desktop.DATA_DIR_ENV}"' in engine and "cfg!(debug_assertions)" in engine
+    assert 'env!("DATA_DIR_ENV")' in engine and "cfg!(debug_assertions)" in engine

@@ -45,10 +45,18 @@ fn ask(app: &AppHandle) {
     let next = app.clone();
     let mut dialog = app
         .dialog()
-        .message("An analysis is still running. Keep it running in the background, or stop it and quit FluoroStats?")
+        .message(concat!(
+            "An analysis is still running. Keep it running in the background, or stop it and quit ",
+            env!("APP_NAME"),
+            "?"
+        ))
         .title("An analysis is running")
         .kind(MessageDialogKind::Warning)
-        .buttons(MessageDialogButtons::YesNoCancelCustom(KEEP.into(), STOP.into(), CANCEL.into()));
+        .buttons(MessageDialogButtons::YesNoCancelCustom(
+            KEEP.into(),
+            STOP.into(),
+            CANCEL.into(),
+        ));
     if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
         dialog = dialog.parent(&window);
     }
