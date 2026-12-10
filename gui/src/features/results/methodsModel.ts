@@ -7,7 +7,7 @@ import type { AnalysisId, Scalar, Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
 import { asFinite, fmtValue } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
-import { deltaText, isClear, qText } from "./board/words";
+import { deltaText, isClear, qText, sigText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
@@ -367,33 +367,47 @@ export const metricAxis = (metric: string, tool: AnalysisId | null = null) => {
 /** A yes/no cell as pandas writes it ("True") or the table reads it back (true). */
 const isTrue = (v: string) => v.toLowerCase() === "true";
 
+/** A method (a column of the table agreed on) by the one name every view gives it: its measure's label. */
+export const methodName = (column: string, tool: AnalysisId | null = null) => metricInfo(column, tool).label;
+
+/** A ranking's number, as its table shows it: three significant figures, the real minus. */
+const rankNumber = (v: number | null) => (v === null ? "—" : sigText(v));
+
 /** agreement_ranking.csv: each method's mean absolute error, the whisker ± its residual SD; filled when unbiased. */
-export function rankingRows(t: Table): DotRow[] {
+export function rankingRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
   return t.rows.map((r) => {
     const [mae, sd, bias] = [num(t, r, "mae"), num(t, r, "residual_sd"), num(t, r, "mean_bias")];
     const unbiased = isTrue(str(t, r, "unbiased"));
     const p = qText(num(t, r, "bias_p"), "p");
     return {
       key: `rank-${str(t, r, "method")}`,
-      label: str(t, r, "method"),
+      label: methodName(str(t, r, "method"), tool),
       value: mae,
       low: mae !== null && sd !== null ? mae - sd : null,
       high: mae !== null && sd !== null ? mae + sd : null,
       mark: unbiased ? "filled" : "hollow",
-      note: `MAE ${fmtValue(mae)}, ${unbiased ? `unbiased (${p})` : `biased (bias ${signed(bias)}, ${p})`}`,
+      note: `MAE ${rankNumber(mae)}, ${unbiased ? `unbiased (${p})` : `biased (bias ${rankNumber(bias)}, ${p})`}`,
     };
   });
 }
 
 /** The ranking's answer: the method closest to the reference, then which are unbiased and which are not. */
-export function rankingVerdict(t: Table): string {
+export function rankingVerdict(t: Table, tool: AnalysisId | null = null): string {
   const r = t.rows[0];
   if (!r) return "";
-  const ref = str(t, r, "reference").replaceAll("_", " ");
-  const names = (want: boolean) => t.rows.filter((x) => isTrue(str(t, x, "unbiased")) === want).map((x) => str(t, x, "method"));
+  const name = (x: Scalar[], c: string) => methodName(str(t, x, c), tool);
+  const names = (want: boolean) => t.rows.filter((x) => isTrue(str(t, x, "unbiased")) === want).map((x) => name(x, "method"));
   const [good, bad] = [names(true), names(false)];
   const split = `Unbiased (mean error not significantly different from 0, one-sample t, Bonferroni): ${good.join(", ") || "none"}; biased: ${bad.join(", ") || "none"}.`;
-  return `Closest to ${ref}: ${str(t, r, "method")} (mean absolute error ${fmtValue(num(t, r, "mae"))}). ${split}`;
+  return `Closest to ${name(r, "reference")}: ${name(r, "method")} (mean absolute error ${rankNumber(num(t, r, "mae"))}). ${split}`;
+}
+
+/** The ranking's columns a table shows (the reference is in its title, the Bonferroni level in its help), each method by its name. */
+const RANKING_SHOWN = ["method", "n", "mae", "mean_bias", "residual_sd", "bias_p", "unbiased", "ccc", "spearman"];
+export function rankingTable(t: Table, tool: AnalysisId | null = null): Table {
+  const keep = RANKING_SHOWN.filter((c) => col(t, c) >= 0);
+  const mi = col(t, "method");
+  return { ...t, columns: keep, rows: t.rows.map((r) => keep.map((c) => (c === "method" && mi >= 0 ? methodName(str(t, r, "method"), tool) : r[col(t, c)]!))) };
 }
 
 /** agreement_ratio.csv's answer for every sample together: the ratio of the two methods, its interval and limits. */

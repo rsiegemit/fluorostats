@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
+import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -204,11 +204,17 @@ describe("several methods against one reference, and ratios", () => {
 
   it("ranks the methods by their error, each with its spread, and says which are unbiased", () => {
     expect(rankingRows(RANK).map((r) => [r.label, r.value, r.low, r.high, r.mark, r.note])).toEqual([
-      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.017, unbiased (p = 0.27)"],
-      ["fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.076, biased (bias −0.076, p = 1×10⁻⁹)"],
+      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, unbiased (p = 0.27)"],
+      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, biased (bias −0.0758, p = 1×10⁻⁹)"],
     ]);
-    expect(rankingVerdict(RANK)).toBe("Closest to manual GT: REAVER (mean absolute error 0.017). Unbiased (mean error not significantly different from 0, one-sample t, Bonferroni): REAVER; biased: fluorostats.");
+    expect(rankingVerdict(RANK)).toBe("Closest to Manual GT: REAVER (mean absolute error 0.0165). Unbiased (mean error not significantly different from 0, one-sample t, Bonferroni): REAVER; biased: Fluorostats.");
     expect(rankingVerdict(table(RANK.columns, []))).toBe("");
+  });
+
+  it("shows the ranking's table with each method by the same name, without the columns its title and help state", () => {
+    const shown = rankingTable(RANK);
+    expect(shown.columns).toEqual(["method", "n", "mae", "mean_bias", "residual_sd", "bias_p", "unbiased", "ccc", "spearman"]);
+    expect(shown.rows.map((r) => r[0])).toEqual(["REAVER", "Fluorostats"]);
   });
 
   it("says a proportional offset as a ratio, with its interval and limits", () => {
