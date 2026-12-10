@@ -114,7 +114,8 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     "--order",
     default=None,
     help="The groups in their order, comma-separated (e.g. 4h,12h,24h,72h), for "
-    "--analysis trend; groups left out are not used by it",
+    "--analysis trend, a name holding a comma in double quotes; groups left out are not "
+    "used by it",
 )
 @click.option(
     "--n-boot",

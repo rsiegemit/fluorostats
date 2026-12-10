@@ -322,6 +322,10 @@ def test_resolve_order_refusals(order, analyses, message):
 def test_resolve_order():
     assert table_stats.resolve_order(" C, A ,", ["trend"], ["A", "B", "C"]) == ["C", "A"]
     assert table_stats.resolve_order(None, ["pairs"], ["A", "B"]) == []
+    # Regression (N1): a group named with a comma was split in two and refused
+    groups = ["4 h, early", "12 h", "24 h"]
+    given = '"4 h, early", 12 h, 24 h'
+    assert table_stats.resolve_order(given, ["trend"], groups) == groups
 
 
 def test_every_analysis_writes_the_files_it_registers():

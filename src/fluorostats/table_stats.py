@@ -43,6 +43,7 @@ import numpy as np
 import pandas as pd
 
 from . import stats, stats_trend
+from .items import split_items
 from .depth_contrasts import mann_whitney_contrasts
 
 # Columns that identify a row rather than measure it, so a default metric list leaves
@@ -364,11 +365,12 @@ ANALYSES: dict[str, tuple[Callable[[Design], dict[str, pd.DataFrame]], tuple[str
 
 
 def resolve_order(order: str | None, analyses: Sequence[str], groups: Sequence[str]) -> list[str]:
-    """``order`` (comma-separated groups, e.g. ``"4h,12h,24h"``) as a list, checked
+    """``order`` (comma-separated groups, e.g. ``"4h,12h,24h"``; a name holding a comma
+    quoted, `items.split_items`) as a list, checked
     against ``groups``; [] when it is not given. ValueError when trend has no order,
     an order is given without trend, or it names an unknown or repeated group or
     fewer than `stats_trend.MIN_GROUPS` groups."""
-    names = [g.strip() for g in (order or "").split(",") if g.strip()]
+    names = split_items(order)
     if "trend" in analyses and not names:
         raise ValueError("--analysis trend needs --order, the groups in order, e.g. 4h,12h,24h")
     if names and "trend" not in analyses:
