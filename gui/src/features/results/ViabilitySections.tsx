@@ -84,7 +84,7 @@ function Shortcuts({ table, order, control }: { table: Table; order: string[]; c
   return (
     <div className={x.pair}>
       {viability.length > 0 && <Segmented label="2D shortcuts compare" size="sm" value={shown} onChange={setView} options={SHORTCUT_VIEWS} />}
-      <p className={s.verdict}>{shown === "viability" ? shortcutBias(table, readouts) : shortcutVerdict(table)}</p>
+      <p className={s.verdict}>{shown === "viability" ? shortcutBias(table, readouts) : shortcutVerdict(table, order)}</p>
       <ChartFrame title={title} help={help} data={{ columns: ["Readout", "Condition", "Mean"], rows: rows.map((r) => [r.label, r.sub ?? "", r.note ?? ""]) }}>
         <DotChart rows={rows} axis={{ title: what, format: "percent", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
       </ChartFrame>

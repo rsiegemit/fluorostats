@@ -78,7 +78,9 @@ describe("2D shortcuts against 3D", () => {
   });
 
   it("says how far the flattened readout overstates the 3D one", () => {
-    expect(shortcutVerdict(table)).toBe("Flattening overstates live coverage: the projection reads 2.67× the 3D live fraction on average (3 stacks).");
+    // and in each condition, in the run's order: Day 5 (4×, 2×) and Day 1 (2×)
+    expect(shortcutVerdict(table, ["Day 1", "Day 5"])).toBe("Flattening overstates live coverage: the projection reads 2.67× the 3D live fraction on average (3 stacks): 2× in Day 1, 3× in Day 5.");
+    expect(shortcutVerdict({ ...table, rows: table.rows.slice(0, 2) })).toBe("Flattening overstates live coverage: the projection reads 3× the 3D live fraction on average (2 stacks).");
     expect(shortcutVerdict({ ...table, rows: [] })).toBe("");
   });
 
