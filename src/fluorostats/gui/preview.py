@@ -40,7 +40,7 @@ from ..qc import FOUND_RGB
 from ..report import OBJECT_DIAMETERS
 from .catalog import GUI_AUC_WINDOWS, click_defaults
 from .security import confine
-from .stacks import Axis, png, request_stack, take_plane, user_notes
+from .stacks import Axis, Stack, png, request_stack, take_plane, user_notes
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 
@@ -186,6 +186,17 @@ def found_per_slice(found: np.ndarray) -> list[int]:
     if found.dtype == bool:
         return [int(ndi.label(plane)[1]) for plane in found]
     return [int(np.unique(plane[plane > 0]).size) for plane in found]
+
+
+def _z_stack(st: Stack, analysis: str) -> Stack:
+    """``st`` when it has more than one z slice; HTTP 422 for a single 2D image, which an
+    analysis of depth measures as nonsense (one slice has no depth), as 2D coverage refuses
+    a z-stack."""
+    if st.data.shape[1] == 1:
+        raise HTTPException(
+            422, f"{st.path.name} is a single 2D image; {analysis} measures z-stacks"
+        )
+    return st
 
 
 # A region of a stack, (y0, y1, x0, x1) in its pixels.
@@ -382,7 +393,7 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
     problems = domains_batch.param_problems(body.params)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = request_stack(request, body.path)
+    st = _z_stack(request_stack(request, body.path), "rounded structures in 3D")
     notes = list(st.warnings)
     blank_path = _path(request, body.blank)
     blank = 0.0
@@ -477,7 +488,7 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
     problems = depth_reducer_problems(body.surface, body.reducer) + window_problems(body.windows)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = request_stack(request, body.path)
+    st = _z_stack(request_stack(request, body.path), "dye penetration with depth")
     windows = [parse_window(w) for w in body.windows]
     cfg = {
         **body.model_dump(

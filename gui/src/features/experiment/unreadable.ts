@@ -12,30 +12,32 @@ const flat = (reason: string) => reason.replace(/ \(([^()]*)\)$/, ", $1");
 const sentence = (reason: string) => reason.replace(/^[A-Za-z]*Error: /, "").replace(/[.\s]+$/, "");
 
 
-/** One problem per condition with stacks that cannot be read: each file by name with why, and the one way on. */
-export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, string>): MappedProblem[] {
+/** The files that cannot be used, each by name with why, and the one way on: "cannot be read" (the server could
+    not read it), "cannot be measured" when every one was read but is `unfit` (a 2D image, a flat stack). */
+function problemText(paths: readonly string[], reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string>): string {
+  const named = paths.map((p) => ({ name: basename(p), why: sentence(reasons.get(p)!) }));
+  const verb = paths.every((p) => unfit.has(p)) ? "cannot be measured" : "cannot be read";
+  return named.length === 1
+    ? `${named[0]!.name} ${verb}: ${named[0]!.why}. Leave it out to run the rest.`
+    : `${named.length} files ${verb}: ${listed(named.map((f) => `${f.name} (${flat(f.why)})`))}. Leave them out to run the rest.`;
+}
+
+/** One problem per condition with stacks that cannot be read or measured (`unfit`): each file by name with why, and the one way on. */
+export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string> = new Set()): MappedProblem[] {
   if (!reasons.size) return [];
   return draft.conditions.flatMap((c) => {
     const bad = c.stacks.filter((s) => reasons.has(s.path));
     if (!bad.length) return [];
-    const named = bad.map((s) => ({ name: basename(s.path), why: sentence(reasons.get(s.path)!) }));
-    const text =
-      named.length === 1
-        ? `${named[0]!.name} cannot be read: ${named[0]!.why}. Leave it out to run the rest.`
-        : `${named.length} files cannot be read: ${listed(named.map((f) => `${f.name} (${flat(f.why)})`))}. Leave them out to run the rest.`;
+    const text = problemText(bad.map((s) => s.path), reasons, unfit);
     return [{ text, conditionId: c.id, conditionIds: [c.id], stackIds: bad.map((s) => s.id), blank: false, unreadable: true }];
   });
 }
 
-/** A folder analysis's files that cannot be read, as one problem (by path, so Leave them out takes them out of the run). */
-export function folderUnreadableProblems(reasons: ReadonlyMap<string, string>): MappedProblem[] {
+/** A folder analysis's files that cannot be read or measured, as one problem (by path, so Leave them out takes them out of the run). */
+export function folderUnreadableProblems(reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string> = new Set()): MappedProblem[] {
   if (!reasons.size) return [];
-  const named = [...reasons].map(([path, why]) => ({ path, name: basename(path), why: sentence(why) }));
-  const text =
-    named.length === 1
-      ? `${named[0]!.name} cannot be read: ${named[0]!.why}. Leave it out to run the rest.`
-      : `${named.length} files cannot be read: ${listed(named.map((f) => `${f.name} (${flat(f.why)})`))}. Leave them out to run the rest.`;
-  return [{ text, conditionId: null, conditionIds: [], stackIds: named.map((f) => f.path), blank: false, unreadable: true }];
+  const paths = [...reasons.keys()];
+  return [{ text: problemText(paths, reasons, unfit), conditionId: null, conditionIds: [], stackIds: paths, blank: false, unreadable: true }];
 }
 
 /** The draft without the stacks that cannot be read: what a run would measure, and so what is counted. */

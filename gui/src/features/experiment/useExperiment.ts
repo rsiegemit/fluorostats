@@ -15,7 +15,8 @@ import { useChannelCheck } from "./useChannelCheck";
 import { useMemoryNote } from "./useMemoryNote";
 import { blankQuestion, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
-import { thumbChannel, useStackReads } from "./thumbs";
+import { thumbChannel, useImaging, useStackReads } from "./thumbs";
+import { imagingNotes, unmeasurable } from "./imagingChecks";
 import { folderUnreadableProblems, onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useFolderLeaveOut } from "./folderLeaveOut";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
@@ -40,7 +41,13 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // stacks the server cannot read, known from their thumbnails: never counted, and the run waits until they are left out
   // (a folder analysis's too: its files are each asked for, as the condition sheet's stacks are)
   const stackPaths = manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : folderInputs.paths;
-  const { unreadable, readable } = useStackReads(stackPaths, thumbChannel(settings));
+  const reads = useStackReads(stackPaths, thumbChannel(settings));
+  const { readable } = reads;
+  // and those read that the analysis cannot measure (a 2D image for an analysis of depth, an all-zero stack): the same way out
+  const imaging = useImaging(stackPaths);
+  const unfit = useMemo(() => unmeasurable(imaging, analysis?.id), [imaging, analysis?.id]);
+  const unreadable = useMemo(() => (unfit.size ? new Map([...reads.unreadable, ...unfit]) : reads.unreadable), [reads.unreadable, unfit]);
+  const unfitPaths = useMemo(() => new Set(unfit.keys()), [unfit]);
   const leaveOutOfFolder = useFolderLeaveOut((st) => st.leaveOut);
   // the channels the settings list: the first stack's, of the experiment or of the folder a folder analysis reads,
   // asked for once the server has read it for its thumbnail, so never of a file it cannot read
@@ -56,8 +63,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
   const mapped = useMemo(
-    () => (manifestKind ? [...check.mapped, ...unreadableProblems(draft, unreadable), ...liveDead.problems] : folderUnreadableProblems(unreadable)),
-    [manifestKind, check.mapped, draft, unreadable, liveDead.problems],
+    () => (manifestKind ? [...check.mapped, ...unreadableProblems(draft, unreadable, unfitPaths), ...liveDead.problems] : folderUnreadableProblems(unreadable, unfitPaths)),
+    [manifestKind, check.mapped, draft, unreadable, unfitPaths, liveDead.problems],
   );
   const out = useLeaveOut(draft, setup.dispatch);
   /** Leave files that cannot be read out of the run: the sheet's stacks by id, a folder analysis's files by path (each with an Undo). */
@@ -70,12 +77,15 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   });
   const channels = meta.data?.channels ?? [];
   // each stack's metadata is asked for once the server has read it for its thumbnail: never one it cannot read
-  const { notes: channelNotes, odd: oddChannels } = useChannelCheck(
+  const { notes: stackNotes, odd: oddChannels } = useChannelCheck(
     onlyRead(draft, readable),
     manifestKind,
     blanksUsed,
     Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel),
   );
+  // stacks imaged at other pixel sizes or with other channels than the rest, said before the run (never of one left out as unfit)
+  const measured = useMemo(() => new Map([...imaging].filter(([p]) => !unfit.has(p))), [imaging, unfit]);
+  const channelNotes = useMemo(() => [...stackNotes, ...imagingNotes(measured)], [stackNotes, measured]);
   // a stack too large for this computer at these settings: Run says so, and how to fit it
   const memoryNote = useMemoryNote(analysis, meta.data?.path ?? null, settings);
   // files the run would measure as samples whose names look like blanks: Run asks about them first

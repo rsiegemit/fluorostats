@@ -14,6 +14,21 @@ const AT_ONCE = 2;
 const UNREADABLE_HEADER = "X-Unreadable";
 /** Said when the server gives no reason. */
 const NO_REASON = "it cannot be read";
+/** Header of a thumbnail saying how its stack was imaged (`stacks.imaging`), percent-encoded JSON. */
+const IMAGING_HEADER = "X-Imaging";
+
+/** How a stack was imaged, as its thumbnail says (`stacks.imaging`). */
+export interface Imaging {
+  /** (C, Z, Y, X). */
+  shape: [number, number, number, number];
+  /** µm, (Z, Y, X). */
+  voxel_um: [number, number, number];
+  /** The voxel size was read from the file on every axis. */
+  calibrated: boolean;
+  channels: string[];
+  /** The one value of the drawn channel when every voxel holds it (an all-zero stack), else null. */
+  constant: number | null;
+}
 
 /** The channel thumbnails are drawn in: the analysis's tracer channel (0 when the setting is not a channel index). */
 export const thumbChannel = (settings: Record<string, unknown>) => (typeof settings.channel === "number" ? settings.channel : 0);
@@ -44,12 +59,26 @@ function noteUnreadable(path: string, reason: string | null) {
   listeners.forEach((l) => l());
 }
 
+/** How each stack drawn was imaged (its thumbnail's `X-Imaging`, `stacks.imaging`), by path: the latest channel drawn. */
+let imaged: ReadonlyMap<string, Imaging> = new Map();
+
+function noteImaging(path: string, header: string | null) {
+  if (!header) return;
+  try {
+    imaged = new Map([...imaged, [path, JSON.parse(decodeURIComponent(header)) as Imaging]]);
+  } catch {
+    return; // a header this page cannot read: the checks it feeds stay silent
+  }
+  listeners.forEach((l) => l());
+}
+
 async function fetchThumb(path: string, url: string): Promise<string | null> {
   try {
     const res = await fetch(url, { credentials: "same-origin" });
     // 204: the server could not read the stack, and its header says why (never a broken picture)
     const why = res.status === 204 ? (res.headers.get(UNREADABLE_HEADER) ?? "") : null;
     noteUnreadable(path, why === null ? null : decodeURIComponent(why) || NO_REASON);
+    if (res.status === 200) noteImaging(path, res.headers.get(IMAGING_HEADER));
     if (res.status === 200 && !readable.has(path)) {
       readable = new Set([...readable, path]);
       listeners.forEach((l) => l());
@@ -113,6 +142,13 @@ export function useStackReads(paths: readonly string[], channel: number): { unre
     const mine = key ? key.split("\n") : [];
     return { unreadable: new Map(mine.flatMap((p) => (all.has(p) ? [[p, all.get(p)!] as const] : []))), readable: new Set(mine.filter((p) => read.has(p))) };
   }, [key, all, read]);
+}
+
+/** How each of `paths` was imaged, as far as drawn (by `useStackReads`): asks for nothing itself. */
+export function useImaging(paths: readonly string[]): ReadonlyMap<string, Imaging> {
+  const all = useSyncExternalStore(subscribe, () => imaged);
+  const key = paths.join("\n");
+  return useMemo(() => new Map((key ? key.split("\n") : []).flatMap((p) => (all.has(p) ? [[p, all.get(p)!] as const] : []))), [key, all]);
 }
 
 /** Why each of `paths` the server could not read, as far as asked (by `useStackReads`): asks for nothing itself. */
