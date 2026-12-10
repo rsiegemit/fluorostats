@@ -240,10 +240,13 @@ const INPUT_LABELS: Record<string, string> = { stacks: "Stacks", backgrounds: "B
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : []);
 
-/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples. */
+/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples;
+    and the stacks of a depth run deeper than, or of another size than, their blank. */
 const blankChoices = (config: Obj, filesRead: Obj) => ({
   blanksLeftOut: strings(config.blanks_left_out),
   blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter(isBlankName),
+  shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
+  sizedBlanks: sizedBlanksOf(config.blank_size_differs),
 });
 
 function shortBlanksOf(v: unknown): ShortBlank[] {
@@ -327,7 +330,5 @@ export function readRecord(
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
     unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
     ...blankChoices(config, filesRead),
-    shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
-    sizedBlanks: sizedBlanksOf(config.blank_size_differs),
   };
 }
