@@ -40,8 +40,9 @@ interface RunRequest {
   leftOut?: readonly string[];
 }
 
-// The settings of a manifest analysis that are options of its command, not manifest keys.
-const JOB_OPTIONS = ["workers"];
+// The settings of a manifest analysis that are options of its command, not manifest keys:
+// its workers, and how it reads its files (a time-lapse, a pixel size the files lack).
+const JOB_OPTIONS = ["workers", "time_points", "pixel_size_um", "z_step_um"];
 
 /** A manifest run's command options: those of its settings that are set. */
 export const jobOptions = (settings: SettingValues): SettingValues =>
@@ -88,14 +89,16 @@ export function groupedJob(kind: AnalysisId, title: string, draft: Draft, option
 
 /** Submit the run and show it running; a refused run reports the server's problems as text.
     `leaveOut`: the files of a folder run to leave out of its samples, as blanks. */
-export function useSubmitRun({ kind, blocked, manifestKind, grouped = false, manifest, title, outputBase, input, settings, draft, analysis, channels, conditions = [], leftOut = [] }: RunRequest) {
+export function useSubmitRun({ kind, blocked, manifestKind, grouped = false, manifest, title, outputBase, input, settings: given, draft, analysis, channels, conditions = [], leftOut = [] }: RunRequest) {
   const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string[]>([]);
 
-  const run = async (leaveOut: readonly string[] = []) => {
+  const run = async (leaveOut: readonly string[] = [], answered: SettingValues = {}) => {
+    // settings a question before the run just set (a time-lapse, a pixel size): this render has not seen them yet
+    const settings = { ...given, ...answered };
     if (!kind || blocked) return;
     setSubmitting(true);
     setSubmitError([]);

@@ -63,7 +63,7 @@ from typing import Any
 
 import numpy as np
 
-from . import domains, objects, parallel, report, surface
+from . import domains, notes, objects, parallel, report, surface
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import load_volume
 from .manifest import (
@@ -163,8 +163,9 @@ def param_problems(params) -> list[str]:
 
 def analyse_stack(path: Path, blank: float, cfg: dict) -> dict:
     """Segment one stack; return its summary row, domain table, partition and arrays."""
-    vol, meta = load_volume(Path(path))
-    return analyse_volume(vol, meta, blank, cfg, Path(path).name)
+    with notes.about(Path(path)):  # its notes on the data name the file
+        vol, meta = load_volume(Path(path))
+        return analyse_volume(vol, meta, blank, cfg, Path(path).name)
 
 
 def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: str) -> dict:
@@ -174,6 +175,12 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
     if ch >= vol.shape[0]:
         raise ValueError(f"{name}: channel {ch} is out of range ({vol.shape[0]})")
     plane = vol[ch].astype(np.float32)  # one float copy, blank-subtracted in place
+    if vol.dtype.kind == "f" and not (finite := np.isfinite(plane)).all():
+        raise ValueError(
+            f"{name}: {np.count_nonzero(~finite) / finite.size:.1%} of its voxels are not a "
+            "number (NaN, a masked or registered field); finding domains needs a value at "
+            "every voxel: crop the masked part, or fill it, and save the stack again"
+        )
     plane -= np.float32(blank)
     vz, vy, vx = (float(v) for v in meta["voxel_size_um"])
     f = cfg["downsample_xy"]

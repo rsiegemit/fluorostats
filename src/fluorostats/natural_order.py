@@ -17,7 +17,9 @@ __all__ = ["natural_key", "natural_sorted"]
 
 # A number: its sign only where it cannot be a hyphen inside a word ("KO-1" is not -1),
 # an exponent only where no letter follows ("1e-3", not the "e" of "1exp").
-_NUMBER = re.compile(r"(?<![^\s=(_:;,])[-−]?\d+(?:\.\d+)?(?:[eE][-+]?\d+(?![A-Za-z]))?|\d+(?:\.\d+)?")
+_NUMBER = re.compile(
+    r"(?<![^\s=(_:;,])[-−]?\d+(?:\.\d+)?(?:[eE][-+]?\d+(?![A-Za-z]))?|\d+(?:\.\d+)?"
+)
 
 # Units by family, each as its size in the family's base unit.
 _UNITS: dict[str, dict[str, float]] = {

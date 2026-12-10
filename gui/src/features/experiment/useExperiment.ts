@@ -56,7 +56,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
   // stacks the server cannot read or the analysis cannot measure (the sheet's or the folder's): never counted, the run waits until they are left out
   const stackPaths = sheetKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : folderInputs.paths;
-  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates } = useStackChecks(stackPaths, settings, analysis?.id);
+  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates, asks: imagingAsks } = useStackChecks(stackPaths, settings, analysis?.id);
   // the first stack's channels, asked for once the server has read it: never of a file it cannot read
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
@@ -100,8 +100,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths,
-    analyses, fill, nesting, apply, meta, settingsChannels: settingsMeta.data?.channels ?? [], channelNotes, oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths, imagingAsks,
+    analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes, oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,

@@ -150,7 +150,9 @@ def test_nd2_time_and_position_keep_first_index(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "nd2", fake)
     path = tmp_path / "tp.nd2"
     path.write_bytes(b"")
-    with pytest.warns(RuntimeWarning, match="time point 0 of 2") as rec:
+    with pytest.warns(
+        RuntimeWarning, match="a time-lapse of 2 time points: only the first is measured"
+    ) as rec:
         out, _ = io.load_volume(path)
     assert any("position 0 of 3" in str(w.message) for w in rec)
     assert out.shape == (2, 5, 8, 8)

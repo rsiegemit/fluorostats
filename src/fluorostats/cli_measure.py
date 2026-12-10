@@ -12,6 +12,7 @@ output folder, reports) are in `cli`.
 
 from __future__ import annotations
 
+import functools
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ import click
 import numpy as np
 import tifffile
 
-from . import cli_field, cli_objects, cli_paths, parallel
+from . import cli_field, cli_objects, cli_paths, notes, parallel
 from . import io as iq_io
 from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
 from . import skeleton, spatial
@@ -44,6 +45,50 @@ workers_option = click.option(
     "count, the number of stacks and the memory decide); 1 = one after another. "
     "Results do not depend on it",
 )
+
+# How a time-lapse is read (`io_canonical.time_points_mode`).
+TIME_POINTS = ("first", "max")
+
+
+def reading_options(f):
+    """--time-points, --pixel-size-um and --z-step-um, which every analysis command
+    shares: how its files are read (`io.reading`), for the whole run and its worker
+    processes. The run's notes (`notes.DataNote`) say what they changed."""
+
+    @functools.wraps(f)
+    def run(*args, time_points, pixel_size_um, z_step_um, **kwargs):
+        with iq_io.reading(time_points, pixel_size_um, z_step_um):
+            return f(*args, **kwargs)
+
+    size = click.FloatRange(min=0, min_open=True)
+    options = [
+        click.option(
+            "--time-points",
+            type=click.Choice(TIME_POINTS),
+            default="first",
+            show_default=True,
+            help="A time-lapse file: measure its first time point, or the maximum over its "
+            "time points, voxel by voxel (CAN AFFECT RESULTS; the run's notes say which)",
+        ),
+        click.option(
+            "--pixel-size-um",
+            type=size,
+            default=None,
+            help="Pixel size (y and x, µm) for files that do not record one; files that "
+            "do keep theirs. Unset: 1 µm per pixel, said in the run's notes (CAN AFFECT "
+            "RESULTS)",
+        ),
+        click.option(
+            "--z-step-um",
+            type=size,
+            default=None,
+            help="Z-step (µm) for stacks that do not record one; stacks that do keep "
+            "theirs. Unset: 1 µm, said in the run's notes (CAN AFFECT RESULTS)",
+        ),
+    ]
+    for option in reversed(options):
+        run = option(run)
+    return run
 
 
 def quantify_files(
@@ -86,7 +131,8 @@ def quantify_files(
 def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
     """``(measure(fpath), None)``, or ``(None, "<type>: <message>")`` when it raises."""
     try:
-        return measure(fpath), None
+        with notes.about(Path(fpath)):  # its notes on the data name the file
+            return measure(fpath), None
     # exception ERR-1: one unreadable file must not abort the batch; every
     # failure is named on the console and in failures.csv, and the command
     # exits 1 (cli._finish).
@@ -99,7 +145,22 @@ def segment_with_options(
 ):
     """The CLI's options mapped onto `segment.segment_channel`: the segmentation
     quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
-    disk(1) for every choice but "none")."""
+    disk(1) for every choice but "none"). A channel with one value everywhere is
+    refused (nothing to segment); voxels that are not a number count as background
+    (the lowest value of the channel), and the run's notes say so."""
+    if img.dtype.kind == "f" and not (finite := np.isfinite(img)).all():
+        if not finite.any():
+            raise ValueError("no contrast: no voxel holds a number, so there is nothing to segment")
+        img = np.where(finite, img, img[finite].min())
+        notes.note(
+            f"{np.count_nonzero(~finite) / img.size:.2%} of the voxels are not a number; "
+            "they were counted as background (no signal), so fractions are of the whole field.",
+            "nan",
+        )
+    if img.min() == img.max():
+        raise ValueError(
+            f"no contrast: every voxel holds {img.flat[0]:g}, so there is nothing to segment"
+        )
     return segment.segment_channel(
         img,
         method=threshold,

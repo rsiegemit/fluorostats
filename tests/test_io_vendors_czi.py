@@ -146,7 +146,7 @@ def test_czi_legacy_axes_with_time_and_scene(monkeypatch, tmp_path):
     path.write_bytes(b"")
     with pytest.warns(RuntimeWarning, match="scene 0 of 2") as rec:
         out, _ = io.load_volume(path)
-    assert any("time point 0 of 2" in str(w.message) for w in rec)
+    assert any("a time-lapse of 2 time points" in str(w.message) for w in rec)
     assert out.shape == (2, 5, 8, 8)
     assert (out[0].mean(), out[1].mean()) == (1, 2)
 

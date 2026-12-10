@@ -59,6 +59,34 @@ CONDITION_LABELS = {
     "filename": "File name",
 }
 
+# How an analysis reads its files (`cli_measure.reading_options`): job options of every
+# analysis, never manifest keys.
+READING_TEXT: dict[str, Text] = {
+    "time_points": Text(
+        "Time-lapse files",
+        "Which time of a time-lapse is measured: its first time point, or the brightest "
+        "value over time at every voxel. Files that are not time-lapses are not affected.",
+        True,
+        labels={"first": "First time point", "max": "Maximum over time"},
+    ),
+    "pixel_size_um": Text(
+        "Pixel size, for files without one",
+        "Used only for files that record no pixel size; files that record one keep it. "
+        "Empty: such files are measured in pixels.",
+        True,
+        unit="µm",
+        kind="text",
+    ),
+    "z_step_um": Text(
+        "Z-step, for stacks without one",
+        "Used only for stacks that record no z-step; stacks that record one keep it. "
+        "Empty: such stacks are measured in slices.",
+        True,
+        unit="µm",
+        kind="text",
+    ),
+}
+
 # The words of every quant command option the GUI shows (`forms.click_params`).
 QUANT_TEXT: dict[str, Text] = {
     "condition_from": Text(
@@ -181,11 +209,12 @@ QUANT_TEXT: dict[str, Text] = {
         range=(1.0, 8.0, 1.0),
     ),
     "workers": WORKERS_TEXT,
+    **READING_TEXT,
 }
 
 # 2D coverage reads single-slice images: its specks and signal are pixels, not voxels.
 QUANT2D_TEXT: dict[str, Text] = {
-    **QUANT_TEXT,
+    **{k: t for k, t in QUANT_TEXT.items() if k != "z_step_um"},  # a 2D image has no z
     "threshold_scale": QUANT_TEXT["threshold_scale"]._replace(
         help="Multiplies the automatic threshold: below 1 counts fainter pixels as signal."
     ),
@@ -196,8 +225,9 @@ QUANT2D_TEXT: dict[str, Text] = {
 
 
 def _workers(command: str) -> list[Param]:
-    """A manifest analysis's ``--workers`` setting: a job option, not a manifest key."""
-    return click_params(_cli.commands[command], {"workers": WORKERS_TEXT})
+    """A manifest analysis's ``--workers`` and reading settings (`READING_TEXT`): job
+    options, not manifest keys."""
+    return click_params(_cli.commands[command], {"workers": WORKERS_TEXT, **READING_TEXT})
 
 
 def click_defaults(command: str) -> dict[str, Any]:

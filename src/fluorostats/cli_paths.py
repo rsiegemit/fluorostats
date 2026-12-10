@@ -134,11 +134,27 @@ def find_samples(root: Path, volumes: bool, echo: bool = True) -> list[Path]:
         if volumes
         else find_inputs(root, IMAGE_SUFFIXES)
     )
+    # a picture beside a raw stack is its preview (said above); elsewhere, a lossier copy
+    copies = {
+        f: kept
+        for f, kept in same_picture(found + derived).items()
+        if f in derived
+        and not (f.suffix.lower() in IMAGE_ONLY_SUFFIXES and holds_raw_stack(f.parent))
+    }
+    derived = [f for f in derived if f not in copies]
     if derived and echo:
         names = ", ".join(f.relative_to(root).as_posix() for f in derived)
         click.echo(
             f"Left out {len(derived)} image(s) derived from raw data (previews beside a raw "
             f"stack, or an earlier run's outputs): {names}"
+        )
+    if copies and echo:
+        pairs = ", ".join(
+            f"{f.relative_to(root).as_posix()} ({kept.name} measured)" for f, kept in copies.items()
+        )
+        click.echo(
+            f"Left out {len(copies)} picture(s) saved again under the same name in another "
+            f"format, so each is measured once, from its lossless file: {pairs}"
         )
     found, labels = ground_truth.split_labels(found)
     if labels and echo:
@@ -179,6 +195,38 @@ def holds_raw_stack(folder: Path) -> bool:
     return any(p.is_file() and p.suffix.lower() in VOLUME_SUFFIXES for p in folder.iterdir())
 
 
+# Lossily compressed formats: their pixels are not the ones imaged.
+LOSSY_SUFFIXES = frozenset({".jpg", ".jpeg"})
+
+
+def _picture_rank(f: Path) -> int:
+    """Which copy of one picture is measured, lowest first: a microscope or TIFF file,
+    a NumPy array, a lossless picture (PNG, BMP), then a lossy one (JPEG)."""
+    suffix = f.suffix.lower()
+    if suffix in LOSSY_SUFFIXES:
+        return 3
+    return 2 if suffix in IMAGE_ONLY_SUFFIXES else 1 if suffix == ".npy" else 0
+
+
+def _stem(f: Path) -> str:
+    """A file's name without its format ("a.ome.tif" -> "a")."""
+    return f.name[: -len(f.suffix)].removesuffix(".ome").casefold() if f.suffix else f.name
+
+
+def same_picture(files: Iterable[Path]) -> dict[Path, Path]:
+    """The files that repeat another of ``files`` in the same folder under the same
+    name in another format (a.png beside a.jpg), each mapped to the copy measured in
+    its place (`_picture_rank`: lossless before lossy)."""
+    by_name: dict[tuple[Path, str], list[Path]] = {}
+    for f in files:
+        by_name.setdefault((f.parent, _stem(f)), []).append(f)
+    copies = {}
+    for group in (g for g in by_name.values() if len(g) > 1):
+        kept = min(group, key=lambda f: (_picture_rank(f), f.suffix.lower()))
+        copies.update({f: kept for f in group if f != kept})
+    return copies
+
+
 def find_inputs(
     root: Path, suffixes: set[str], directory_formats: Iterable[DirectoryFormat] = ()
 ) -> tuple[list[Path], list[Path]]:
@@ -187,7 +235,9 @@ def find_inputs(
     Left out are the files inside an earlier output folder under ``root`` (one that
     holds a ``run_config.json``: its overlays and plots) and the PNG, JPEG or BMP
     images in a folder that also holds a raw stack (a microscope's preview or an
-    exported render of it), so a preview is never measured beside its own stack.
+    exported render of it), so a preview is never measured beside its own stack, and
+    a picture saved again under its name in another format (`same_picture`), so it is
+    measured once, from its lossless copy.
     """
     found = find_files(root, suffixes, directory_formats)
     raw_beside: dict[Path, bool] = {}
@@ -203,6 +253,7 @@ def find_inputs(
         return raw_beside[f.parent]
 
     left_out = [f for f in found if derived(f)]
+    left_out += same_picture(f for f in found if f not in set(left_out))
     return [f for f in found if f not in set(left_out)], left_out
 
 

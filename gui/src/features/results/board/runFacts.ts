@@ -145,10 +145,17 @@ export function channelFlagWarnings(config: Config): { summary: string; detail: 
   const counted = flags.filter((f) => f.role !== "aux");
   const kept = flags.filter((f) => f.role === "aux");
   const one = (n: number) => (n === 1 ? "stack" : "stacks");
+  const stain = (of: Record<string, unknown>[]) => `no ${missingStains(of)} stain named`;
   return [
-    ...(counted.length ? [{ summary: `${counted.length} ${one(counted.length)} with no live or dead stain named counted in the statistics`, detail: counted.map(line).join("; ") }] : []),
-    ...(kept.length ? [{ summary: `${kept.length} ${one(kept.length)} with no live or dead stain named left out of the statistics`, detail: kept.map(line).join("; ") }] : []),
+    ...(counted.length ? [{ summary: `${counted.length} ${one(counted.length)} with ${stain(counted)} counted in the statistics`, detail: counted.map(line).join("; ") }] : []),
+    ...(kept.length ? [{ summary: `${kept.length} ${one(kept.length)} with ${stain(kept)} left out of the statistics`, detail: kept.map(line).join("; ") }] : []),
   ];
+}
+
+/** Which stains the flags' notes say no channel name shows ("a dead dye", "a live or dead dye", `viability.channel_note`): "dead", "live", or both. */
+function missingStains(flags: readonly Record<string, unknown>[]): string {
+  const roles = new Set(flags.flatMap((f) => /shows an? (live or dead|live|dead) dye/.exec(String(f.note ?? ""))?.[1]?.split(" or ") ?? ["live", "dead"]));
+  return roles.size === 1 ? [...roles][0]! : "live or dead";
 }
 
 /** A condition's blanks (its background is a path or a list of them). */
