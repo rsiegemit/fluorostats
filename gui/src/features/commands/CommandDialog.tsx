@@ -93,6 +93,14 @@ function useJoinColumns(cmd: Command, table: Table | null, values: SettingValues
   return cmd.id === "join" ? shared : undefined;
 }
 
+/** The form's values as sent, without the groups its filters leave with no value, and what the dialog says about them. */
+function leftOutGroups(cmd: Command, table: Table | null, values: SettingValues, groups: number) {
+  const empty = table && (cmd.id === "stats" || cmd.id === "power") ? emptyGroups(table, { ...values, group: groupColumnOf(cmd, values, table.columns) }) : [];
+  const sent = withoutGroups(values, empty);
+  const left = typeof sent.order === "string" ? sent.order.split(",").filter((g) => g.trim()).length : groups - empty.length;
+  return { sent, leftOut: emptyGroupsNote(empty, values, left) };
+}
+
 function CommandForm({ cmd, table, input, onClose, given, channels, run: parent, variant: startVariant }: CommandDialogProps & { cmd: Command; table: Table | null }) {
   const columns = table?.columns ?? [];
   const [variantId, setVariantId] = useState<string | null>(cmd.variants.find((v) => v.id === startVariant)?.id ?? cmd.variants[0]?.id ?? null);
@@ -106,11 +114,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
   const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
   const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette };
-  // groups the filters leave with no value are dropped from what is sent, and the dialog says so
-  const empty = table && (cmd.id === "stats" || cmd.id === "power") ? emptyGroups(table, { ...values, group: groupColumnOf(cmd, values, columns) }) : [];
-  const sent = withoutGroups(values, empty);
-  const left = typeof sent.order === "string" ? sent.order.split(",").filter((g) => g.trim()).length : (context.table?.groups.length ?? 0) - empty.length;
-  const leftOut = emptyGroupsNote(empty, values, left);
+  const { sent, leftOut } = leftOutGroups(cmd, table, values, context.table?.groups.length ?? 0);
   const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values), ...(leftOut.problem ? [leftOut.problem] : [])];
   const chooseVariant = (id: string) => {
     setVariantId(id);

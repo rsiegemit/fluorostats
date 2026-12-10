@@ -8,19 +8,26 @@ import { keys, useFiles, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
 import { folderStacks } from "@/features/library/stackModel";
 import { dirname } from "@/lib/format";
+import { datasetOf } from "@/lib/dataset";
 
 const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`);
 
 /** Condition folders listed at most. */
 const FOLDERS = 16;
 
+/** The dataset folder of a stack (`datasetOf`), from the library roots and the stacks beside it. */
+export function useDatasetOf(stack: string | null): string | null {
+  const allowed = useRoots().data?.roots ?? [];
+  const beside = useFiles(stack ? dirname(stack) : null).data;
+  return stack ? datasetOf(stack, allowed, beside ? folderStacks(beside.entries).map((e) => e.path) : null) : null;
+}
+
 export function useTreeStacks(): { root: string | null; paths: string[] } {
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
-  const allowed = useRoots().data?.roots ?? [];
-  // the experiment folder, unless it lies above every folder FluoroStats may read: then the stack's own
-  const dataset = stack ? dirname(dirname(stack)) : null;
-  const root = stack ? (allowed.some((r) => within(dataset!, r)) ? dataset : dirname(stack)) : folder;
+  // the stack's dataset (`datasetOf`): never a library root's unrelated stacks
+  const dataset = useDatasetOf(stack);
+  const root = stack ? dataset : folder;
   return useStacksUnder(root);
 }
 

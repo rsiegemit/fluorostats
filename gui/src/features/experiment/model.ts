@@ -145,12 +145,11 @@ const acceptSuggestions = (d: Draft): Draft => ({
   })),
 });
 
-/** Conditions that marking every suggested extra field would leave with fewer than three samples: "4 h with 1 sample". */
-export function thinAfterMarking(d: Draft): string[] {
-  return d.conditions.flatMap((c) => {
-    const left = c.stacks.filter((s) => s.role === "primary" && !s.suggestion).length;
-    return c.stacks.some((s) => s.suggestion) && left < 3 ? [`${c.name} with ${count(left, "sample")}`] : [];
-  });
+/** What marking every suggested extra field leaves each condition that has one: "4 h with 1 sample", and whether any keeps fewer than three. */
+export function afterMarking(d: Draft): { left: string[]; thin: boolean } {
+  const affected = d.conditions.filter((c) => c.stacks.some((s) => s.suggestion));
+  const kept = affected.map((c) => c.stacks.filter((s) => s.role === "primary" && !s.suggestion).length);
+  return { left: affected.map((c, i) => `${c.name} with ${count(kept[i]!, "sample")}`), thin: kept.some((n) => n < 3) };
 }
 
 function conditionEdit(d: Draft, a: DraftAction): Draft {
