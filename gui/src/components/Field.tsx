@@ -32,7 +32,7 @@ export function Hint({ help, anchor, children }: HintProps) {
   return (
     <DescribedBy.Provider value={descId}>
       <div className={s.hintScope} onFocus={(e) => t.focus(e.target)} onBlur={t.hide} onPointerDown={t.hide}>
-        {children({ onPointerEnter: t.hover, onPointerLeave: t.hide })}
+        {children({ onPointerEnter: t.hover, onPointerLeave: t.leave })}
         <span id={descId} className="visually-hidden">
           {help}
         </span>
