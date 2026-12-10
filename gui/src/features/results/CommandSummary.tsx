@@ -62,14 +62,14 @@ function StatsView({ table: t, view, tool, conditions }: { table: Table; view: E
   if (view === "welch") {
     return (
       <>
-        <WelchChart table={t} order={conditions.order} control={conditions.control} />
+        <WelchChart table={t} order={conditions.order} control={conditions.control} tool={tool} />
         <PlainTable table={t} />
       </>
     );
   }
   return (
     <>
-      {view === "fold" ? <FoldChart table={t} /> : view === "mean" ? <MeanForests table={t} /> : <StatisticChart table={t} kind={view} />}
+      {view === "fold" ? <FoldChart table={t} tool={tool} /> : view === "mean" ? <MeanForests table={t} tool={tool} /> : <StatisticChart table={t} kind={view} tool={tool} />}
       <PlainTable table={t} />
     </>
   );
