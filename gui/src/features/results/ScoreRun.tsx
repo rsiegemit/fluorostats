@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Run } from "@/api/types";
 import { Button, Dialog, Notice } from "@/components";
@@ -19,20 +18,20 @@ const TITLE = "Score against ground truth…";
  */
 export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const [params, setParams] = useSearchParams();
-  const [open, setOpen] = useState(params.get("score") === "1");
+  // kept in the URL, not in this component: the board's views remount it when the run's tables reload
+  const open = params.get("score") === "1";
   if (!run.tool || !SCORABLE.includes(run.tool)) return null;
-  const close = () => {
-    setOpen(false);
-    if (params.has("score"))
-      setParams(
-        (p) => {
-          const next = new URLSearchParams(p);
-          next.delete("score");
-          return next;
-        },
-        { replace: true },
-      );
-  };
+  const setOpen = (on: boolean) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (on) next.set("score", "1");
+        else next.delete("score");
+        return next;
+      },
+      { replace: true },
+    );
+  const close = () => setOpen(false);
   const saved = run.config?.save_labels === true;
   // the truth is looked for beside the data the run read
   const read = typeof run.config?.input_dir === "string" ? run.config.input_dir : null;
