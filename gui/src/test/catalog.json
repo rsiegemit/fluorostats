@@ -414,6 +414,11 @@
     "invert": false
    },
    {
+    "name": "point_pattern",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "object_homogeneity",
     "group": null,
     "invert": false
@@ -563,6 +568,11 @@
    },
    {
     "name": "object_spacing",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "point_pattern",
     "group": null,
     "invert": false
    },

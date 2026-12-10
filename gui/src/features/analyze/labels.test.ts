@@ -104,7 +104,7 @@ describe("quant3dView", () => {
 
   it("labels known metrics and leaves out the skeleton when it was not measured", () => {
     const v = quant3dView({ ...base, ...unmeasured });
-    expect(v.rows.map((r) => r.label)).toEqual(["Volume fraction", "Separate pieces", "In the largest piece", "Euler number", "Coverage unevenness", "Coverage clustering"]);
+    expect(v.rows.map((r) => r.label)).toEqual(["Volume fraction", "Separate pieces", "In the largest piece", "Euler number", "Coverage unevenness (CV)", "Coverage clustering"]);
     expect(v.rows[0]).toMatchObject({ value: "3.6", unit: "%" });
     expect(v.skeleton).toEqual([]);
     expect(v.other).toEqual([]);

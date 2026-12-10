@@ -117,6 +117,13 @@ OPTIONAL_METRICS = {
     ],
     "object_spacing": ["nn_mean_distance_um", "nn_median_distance_um", "clark_evans_r"],
     "object_homogeneity": ["object_centroid_gini", "object_centroid_cv"],
+    "point_pattern": [
+        "morisita_index",
+        "quadrat_vmr",
+        "lacunarity",
+        "ripley_l_minus_r_um",
+        "clark_evans_field",
+    ],
     "radial_centre": [
         "radial_mean_norm_radius",
         "radial_r_max_um",

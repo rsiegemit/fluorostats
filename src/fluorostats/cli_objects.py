@@ -14,7 +14,7 @@ import inspect
 import click
 import numpy as np
 
-from . import objects, report, texture
+from . import objects, point_patterns, report, texture
 
 RADIAL_CENTRES = ("off", "image", "objects")
 # --object-homogeneity's tiles per side: `objects.centroid_homogeneity`'s default, as
@@ -25,6 +25,7 @@ OPTION_NAMES = (
     "object_shape",
     "object_spacing",
     "object_homogeneity",
+    "point_pattern",
     "radial_centre",
     "exclude_border_objects",
     "associate_channel",
@@ -71,6 +72,16 @@ def options(dims: int):
             "columns only)",
         )(f)
         f = click.option(
+            "--point-pattern",
+            is_flag=True,
+            help="Classical point-pattern statistics of the counted objects' centres in the "
+            "image plane: per_file.csv gains Morisita's index and the variance-to-mean ratio "
+            f"of their counts in a {point_patterns.QUADRATS}x{point_patterns.QUADRATS} grid, "
+            "the gliding-box lacunarity, Ripley's L(r) - r (µm, r a tenth of the shorter side) "
+            "and the Clark-Evans ratio over the field's area (point_patterns); implies "
+            "--count-objects (adds columns only)",
+        )(f)
+        f = click.option(
             "--object-spacing",
             is_flag=True,
             help="Nearest-neighbour spacing of the counted objects: per_file.csv gains "
@@ -105,6 +116,7 @@ def counts_objects(config: dict) -> bool:
         opts.get("object_shape")
         or opts["object_spacing"]
         or opts.get("object_homogeneity")
+        or opts.get("point_pattern")
         or opts["radial_centre"] != "off"
         or opts["exclude_border_objects"]
         or opts["associate_channel"] is not None
@@ -129,6 +141,10 @@ def object_analyses(labels: np.ndarray, meta: dict, assoc_mask, opts: dict) -> d
         h = objects.centroid_homogeneity(centroids, labels.shape, HOMOGENEITY_TILES)
         spread = (h["centroid_gini"], h["centroid_cv"])
         out |= dict(zip(report.OPTIONAL_METRICS["object_homogeneity"], spread))
+    if opts.get("point_pattern"):
+        yx = centroids[:, -2:]
+        stats = point_patterns.pattern_statistics(yx, labels.shape[-2:], vs[-2:])
+        out |= {c: stats[c] for c in report.OPTIONAL_METRICS["point_pattern"]}
     if opts.get("radial_centre", "off") != "off":
         out |= _radial(centroids, labels.shape, vs, opts["radial_centre"])
     if assoc_mask is not None:

@@ -1,0 +1,82 @@
+"""Classical point-pattern statistics of object centres in the image plane: how
+clustered, random or regular the objects lie, the reference statistics the paper sets
+the tile Gini (`objects.centroid_homogeneity`) against.
+
+`pattern_statistics` gives, for points (y, x) in pixels in a field of ``shape``:
+
+- ``morisita_index``: Morisita's index of dispersion over a ``quadrats`` × ``quadrats``
+  grid, q² Σ nᵢ(nᵢ − 1) / (N(N − 1)): 1 random, above 1 clustered, below 1 regular;
+- ``quadrat_vmr``: the variance-to-mean ratio of those quadrat counts (1 random);
+- ``lacunarity``: gliding-box lacunarity of the points' pixels, 1 + var/mean² of the
+  occupied pixels in every box of side shape/``quadrats`` (reflected at the edges);
+- ``ripley_l_minus_r_um``: Ripley's L(r) − r at r = ``ripley_fraction`` of the shorter
+  side (µm; no edge correction): above 0 clustered at that scale, below 0 regular;
+- ``clark_evans_field``: the Clark-Evans ratio with the field's own area (unlike
+  `objects.nearest_neighbor_stats`, which uses the points' bounding box).
+
+Fewer than two points give NaN throughout.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from scipy import ndimage as ndi
+from scipy.spatial import cKDTree
+
+QUADRATS = 8  # per side, as the homogeneity analysis's tiles (cli_objects.HOMOGENEITY_TILES)
+RIPLEY_FRACTION = 0.1  # Ripley's r, as a share of the field's shorter side
+COLUMNS = (
+    "morisita_index",
+    "quadrat_vmr",
+    "lacunarity",
+    "ripley_l_minus_r_um",
+    "clark_evans_field",
+)
+
+
+def _quadrat_counts(points: np.ndarray, shape: tuple[int, ...], q: int) -> np.ndarray:
+    edges = [np.linspace(0, shape[0], q + 1), np.linspace(0, shape[1], q + 1)]
+    return np.histogram2d(points[:, 0], points[:, 1], bins=edges)[0]
+
+
+def _lacunarity(points: np.ndarray, shape: tuple[int, ...], q: int) -> float:
+    img = np.zeros(shape)
+    idx = np.clip(np.floor(points).astype(int), 0, np.array(shape) - 1)
+    img[idx[:, 0], idx[:, 1]] = 1  # occupancy: two centres in one pixel count once
+    box = (max(1, shape[0] // q), max(1, shape[1] // q))
+    s = ndi.uniform_filter(img, box) * box[0] * box[1]
+    m = s.mean()
+    return float(1 + s.var() / m**2)
+
+
+def pattern_statistics(
+    points: np.ndarray,
+    shape: tuple[int, ...],
+    pixel_um: tuple[float, ...] = (1.0, 1.0),
+    quadrats: int = QUADRATS,
+    ripley_fraction: float = RIPLEY_FRACTION,
+) -> dict:
+    """The `COLUMNS` statistics of ``points`` ((N, 2) as (y, x) pixels) in a field of
+    ``shape`` pixels, with ``pixel_um`` the (y, x) pixel size for the distances."""
+    points = np.asarray(points, float).reshape(-1, 2)
+    n = len(points)
+    if n < 2:
+        return dict.fromkeys(COLUMNS, float("nan"))
+    um = points * np.asarray(pixel_um, float)
+    side = np.asarray(shape, float) * np.asarray(pixel_um, float)
+    area = float(side[0] * side[1])
+    counts = _quadrat_counts(points, shape, quadrats)
+    r = ripley_fraction * float(side.min())
+    tree = cKDTree(um)
+    k = area * 2 * len(tree.query_pairs(r)) / (n * (n - 1))
+    nn = tree.query(um, k=2)[0][:, 1]
+    return {
+        "morisita_index": float(quadrats**2 * np.sum(counts * (counts - 1)) / (n * (n - 1))),
+        "quadrat_vmr": float(counts.var() / counts.mean()),
+        "lacunarity": _lacunarity(points, shape, quadrats),
+        "ripley_l_minus_r_um": float(np.sqrt(k / np.pi) - r),
+        "clark_evans_field": float(nn.mean() / (0.5 / np.sqrt(n / area))),
+    }
+
+
+__all__ = ["COLUMNS", "QUADRATS", "RIPLEY_FRACTION", "pattern_statistics"]
