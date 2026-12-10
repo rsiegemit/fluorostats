@@ -8,6 +8,7 @@ retention summary. Each writes ``<out_base>.png`` (300 dpi) and ``.pdf``.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -110,7 +111,7 @@ def plot_depth_curves(
             floor = _group_floor(rows, g) if fit_offset else 0.0
             lab += _plot_lambda_model(ax, agg, mean, c, n_surface, floor)
         k = _round(gi)
-        marks = (
+        marks: dict[str, Any] = (
             {}
             if k is None
             else {"marker": _MARKERS[k], "markevery": max(1, len(mean) // 6), "ms": 4}
@@ -242,6 +243,7 @@ def plot_retention_multiwindow(
             ptsy += list(fr)
         xcs = x + (gi - (len(groups) - 1) / 2) * width
         k = _round(gi)
+        hatch: dict[str, Any] = {} if k is None else {"hatch": _HATCHES[k]}
         ax.bar(
             xcs,
             means,
@@ -251,7 +253,7 @@ def plot_retention_multiwindow(
             lw=1.3,
             label=g,
             zorder=1,
-            **({} if k is None else {"hatch": _HATCHES[k]}),
+            **hatch,
         )
         ax.errorbar(xcs, means, yerr=sems, fmt="none", ecolor=c, capsize=3, lw=1.2, zorder=2)
         ax.scatter(ptsx, ptsy, color=c, edgecolor="white", s=30, lw=0.7, zorder=3)
