@@ -92,7 +92,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
 }
 
 /** The value scale along the rows, over every drawn value; zero is kept when nothing is negative. */
-function valueScale(groups: readonly StripGroup[], from: number, to: number) {
+function valueScale(groups: readonly StripGroup[], format: MetricSpec["format"], from: number, to: number) {
   const all = groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean])]);
   const [lo, hi] = [Math.min(...all), Math.max(...all)];
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
@@ -100,6 +100,9 @@ function valueScale(groups: readonly StripGroup[], from: number, to: number) {
     .domain([lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad])
     .range([from, to])
     .nice(4);
+  // a share never passes 100 %: its axis stops there (as the columns' does, dotScales)
+  const [d0, d1] = x.domain() as [number, number];
+  if (format === "percent" && lo >= 0 && hi <= 1 && d1 > 1) x.domain([d0, 1]);
   return x;
 }
 
@@ -114,7 +117,7 @@ export function JournalRows(props: Props) {
   const L = rowsLayout(props, w);
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
-  const x = valueScale(groups, L.plot.left, L.plot.right);
+  const x = valueScale(groups, metric.format, L.plot.left, L.plot.right);
   const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, ${samplesText(g.n)}`).join("; ");
   const starts = groups.map((_, i) => groups.slice(0, i).reduce((a, g) => a + g.points.length, 0));
   const move = (to: number) => {

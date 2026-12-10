@@ -387,6 +387,11 @@ def tight_layout(fig: plt.Figure, **kwargs) -> None:
     fig.tight_layout(**kwargs)
 
 
+# No creation date in a vector file: the same figure is then the same bytes from the GUI
+# and the CLI, and no file carries a time stamp in a time zone the machine is not in.
+UNDATED: dict[str, dict] = {".pdf": {"CreationDate": None}, ".svg": {"Date": None}}
+
+
 def save_figure(fig: plt.Figure, outputs: dict, bbox_inches: str | None = None) -> None:
     """Write ``fig`` to each path of ``outputs`` (``{path: dpi}``; dpi None = the
     ``savefig.dpi`` rcParam), creating parent folders, then close it.
@@ -398,7 +403,8 @@ def save_figure(fig: plt.Figure, outputs: dict, bbox_inches: str | None = None) 
     figure_text.make_drawable(fig)
     for path, dpi in outputs.items():
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        fig.savefig(str(path), dpi=dpi, bbox_inches=bbox_inches)
+        meta = UNDATED.get(Path(path).suffix.lower())
+        fig.savefig(str(path), dpi=dpi, bbox_inches=bbox_inches, metadata=meta)
     plt.close(fig)
 
 
