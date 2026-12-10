@@ -30,10 +30,12 @@ test.describe("a 3D network run with the per-object and texture measures", () =>
     const list = page.getByRole("navigation", { name: "Results" });
     await list.getByRole("button", { name: /^\d+ more measures$/ }).click();
     const names = ["Nearest-neighbour distance", "Spacing pattern (Clark–Evans R)", "Mesh size", "Signal alignment", "Network length per mm³", "Junctions per mm³"];
-    for (const name of names) await expect(list.getByRole("button", { name, exact: true })).toBeVisible();
+    // the opt-in measures the run turned on lead the board (named with their test), the rest are offered to add
+    const named = (name: string) => new RegExp(`^${name.replace(/[()]/g, "\\$&")}(?! \\()`); // not a variant ("… (median)")
+    for (const name of names) await expect(list.getByRole("button", { name: named(name) }).first()).toBeAttached();
     // a record of the run is not a measure
     await expect(list.getByRole("button", { name: /^Imaged volume/ })).toHaveCount(0);
-    await list.getByRole("button", { name: "Spacing pattern (Clark–Evans R)" }).click();
+    await list.getByRole("button", { name: named("Spacing pattern (Clark–Evans R)") }).first().click();
     await expect(panel.getByRole("group", { name: /^Spacing pattern \(Clark–Evans R\)\. Day1: mean .*; Day5: mean/ })).toBeVisible();
   });
 
