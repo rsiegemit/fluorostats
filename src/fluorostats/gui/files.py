@@ -19,13 +19,16 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import io as fio
 from ..cli_paths import holds_raw_stack, is_companion_folder
 from ..io_vendors import install_hint
+from . import prefs
+from .prefs import PREFS_FILE, read_prefs, write_prefs
 from .security import confine
+from .settings import GuiSettings
 
 Kind = Literal["folder", "volume", "image", "manifest", "run", "other"]
 router = APIRouter(prefix="/api", tags=["files"])
@@ -242,12 +245,74 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
     return Listing(path=str(folder), parent=parent, entries=entries, in_run=in_run(folder, roots))
 
 
+def roots_of(s: GuiSettings) -> Roots:
+    return Roots(
+        roots=[str(r) for r in s.browsable],
+        workdir=str(s.workdir),
+        start=str(start_folder(s.roots)),
+    )
+
+
 @router.get("/roots", response_model=Roots)
 def get_roots(request: Request) -> Roots:
-    s = request.app.state.settings
-    return Roots(
-        roots=[str(r) for r in s.roots], workdir=str(s.workdir), start=str(start_folder(s.roots))
-    )
+    return roots_of(request.app.state.settings)
+
+
+# The prefs key keeping the folders chosen in the desktop app, so the next launch reads them too.
+GRANTED_KEY = "engine.grantedRoots"
+
+
+def load_granted(settings: GuiSettings) -> None:
+    """The desktop app's folders chosen at earlier launches, those still there, readable again."""
+    if not settings.desktop:
+        return
+    try:
+        saved = json.loads(read_prefs(settings.workdir / PREFS_FILE).get(GRANTED_KEY, "[]"))
+    except ValueError:
+        saved = []
+    for p in saved if isinstance(saved, list) else []:
+        if isinstance(p, str) and Path(p).is_dir() and Path(p) not in settings.granted:
+            settings.granted.append(Path(p))
+
+
+def chosen_folder(path: str) -> Path:
+    """The folder a chosen path grants: itself, or a file's folder; HTTP 400 for a whole
+    disk (that is no choice of a dataset), 404 when it is not there."""
+    try:
+        p = Path(os.path.realpath(Path(path).expanduser()))
+    except (OSError, ValueError) as e:  # a NUL byte in the path
+        raise HTTPException(400, f"invalid path: {e}") from e
+    if not p.exists():
+        raise HTTPException(404, f"{p} does not exist")
+    folder = p if p.is_dir() else p.parent
+    if folder.parent == folder:
+        raise HTTPException(400, f"{folder} is a whole disk: choose the folder of a dataset in it")
+    return folder
+
+
+class Grant(BaseModel):
+    paths: list[str]
+
+
+@router.post("/roots/grant", response_model=Roots)
+def grant_roots(request: Request, body: Grant) -> Roots:
+    """Make the folders the user chose in the desktop app (its Open dialog, files or folders
+    dropped on its window) readable, and remember them. Only the app grants: it calls this
+    with what its system dialog or drop handed over, never a path typed into a page; the
+    browser build keeps to its roots."""
+    s: GuiSettings = request.app.state.settings
+    if not s.desktop:
+        raise HTTPException(403, "only the desktop app opens folders outside its roots")
+    folders = [chosen_folder(p) for p in body.paths]
+    for folder in folders:
+        if not any(folder == r or r in folder.parents for r in s.browsable):
+            s.granted.append(folder)
+    with prefs.LOCK:
+        path = s.workdir / PREFS_FILE
+        write_prefs(
+            path, {**read_prefs(path), GRANTED_KEY: json.dumps([str(g) for g in s.granted])}
+        )
+    return roots_of(s)
 
 
 @router.get("/formats", response_model=list[FileFormat])
@@ -272,8 +337,6 @@ def get_files(request: Request, path: str) -> Listing:
     s = request.app.state.settings
     folder = confine(path, s.readable)
     if not folder.is_dir():
-        from fastapi import HTTPException
-
         raise HTTPException(
             404, f"{folder} {'is not a folder' if folder.exists() else 'does not exist'}"
         )
@@ -281,13 +344,16 @@ def get_files(request: Request, path: str) -> Listing:
 
 
 __all__ = [
+    "GRANTED_KEY",
     "Entry",
     "FileFormat",
     "Listing",
     "Roots",
+    "chosen_folder",
     "classify",
     "in_run",
     "list_folder",
+    "load_granted",
     "mount_table",
     "network_mounts",
     "parse_bsd_mount",
