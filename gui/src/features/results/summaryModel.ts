@@ -98,6 +98,10 @@ export interface StripGroup {
   missing: number;
   /** Extra fields left out because they stop short of the depth window (window_complete = 0). */
   short?: number;
+  /** Primary samples whose value is right-censored, beyond the depths sampled (λ longer than the stack): missing from the mean, but not absent. */
+  censoredAbove?: number;
+  /** The smallest bound those samples lie beyond (the shallowest such stack's depth), or null. */
+  censorBound?: number | null;
 }
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
@@ -141,6 +145,8 @@ export function stripGroups(
   const ci = window === null ? -1 : col(table, `window_complete_${window}`);
   const isAux = (r: Scalar[]) => ri >= 0 && r[ri] === "aux";
   const isShort = (r: Scalar[]) => ci >= 0 && isAux(r) && asFinite(r[ci]) === 0;
+  const censor = columnMetric(metric).info.censored;
+  const [ai, bi] = censor ? [col(table, censor.above), col(table, censor.bound)] : [-1, -1];
   const names = groupOrder(
     table.rows.map((r) => String(r[gi] ?? "")),
     order,
@@ -158,6 +164,8 @@ export function stripGroups(
       else points.push({ label: String(li >= 0 ? (r[li] ?? "") : ""), value, aux: isAux(r) });
     }
     const primary = points.filter((p) => !p.aux);
+    const censored = ai < 0 ? [] : rows.filter((r) => !isAux(r) && valueOf(r) === null && r[ai] === "above");
+    const bounds = censored.map((r) => asFinite(r[bi])).filter((b): b is number => b !== null);
     return {
       name,
       series,
@@ -168,6 +176,7 @@ export function stripGroups(
       nAux: points.length - primary.length,
       missing,
       short: all.length - rows.length,
+      ...(censored.length ? { censoredAbove: censored.length, censorBound: bounds.length ? Math.min(...bounds) : null } : {}),
     };
   });
 }
