@@ -3,7 +3,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
-import type { CommandId } from "./types";
+import type { AnalysisId, CommandId } from "./types";
 
 export const keys = {
   roots: ["roots"] as const,
@@ -19,6 +19,7 @@ export const keys = {
   jobs: ["jobs"] as const,
   run: (path: string) => ["run", path] as const,
   table: (path: string) => ["table", path] as const,
+  estimate: (kind: string, path: string, downsampleXy: number | undefined) => ["estimate", kind, path, downsampleXy ?? null] as const,
 };
 
 export const useHealth = () => useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: Infinity });
@@ -36,6 +37,15 @@ export const useHistogram = (path: string | null, channel: number) =>
     queryKey: keys.histogram(path ?? "", channel),
     queryFn: () => api.histogram(path!, channel),
     enabled: !!path,
+    staleTime: Infinity,
+  });
+
+/** What a preview of `kind` on the stack at `path` would need, pooled `downsampleXy` (the analysis's default when undefined). */
+export const usePreviewEstimate = (kind: AnalysisId | null, path: string | null, downsampleXy: number | undefined) =>
+  useQuery({
+    queryKey: keys.estimate(kind ?? "", path ?? "", downsampleXy),
+    queryFn: () => api.previewEstimate(kind!, path!, downsampleXy),
+    enabled: !!kind && !!path,
     staleTime: Infinity,
   });
 

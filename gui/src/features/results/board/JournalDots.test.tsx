@@ -63,3 +63,19 @@ describe("the journal dot chart with many conditions", () => {
     expect(counts).toEqual(["n = 2", ...Array<string>(14).fill("2")]);
   });
 });
+
+describe("the journal dot chart's mean values", () => {
+  it("sit clear of the dots when written above a narrow column's bar", () => {
+    // twelve conditions, each two dots either side of its mean (20.5, 25.5, …)
+    const many = Array.from({ length: 12 }, (_, i) => group(`Group ${String(i + 1).padStart(2, "0")}`, i, [20 + 5 * i, 21 + 5 * i]));
+    const { container } = render(<JournalDots metric={metric} groups={many} control={null} height={300} width={400} />);
+    const dots = [...container.querySelectorAll<SVGElement>("[data-dot]")].map((d) => Number(d.getAttribute("cy")));
+    const values = [...container.querySelectorAll<SVGTextElement>("text[text-anchor=middle]")].filter((t) => /^\d+\.5$/.test(t.textContent ?? ""));
+    expect(values.length).toBeGreaterThan(0);
+    for (const v of values) {
+      const i = (Number(v.textContent) - 20.5) / 5;
+      // the value's baseline is above both of its column's dots
+      expect(Number(v.getAttribute("y"))).toBeLessThan(Math.min(dots[2 * i]!, dots[2 * i + 1]!) - 4.6);
+    }
+  });
+});

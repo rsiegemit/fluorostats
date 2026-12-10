@@ -1,17 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crowded, liftClear, meanPlace, nameLayout, shortCount, unclashed } from "./labelLayout";
-
-describe("a mean's value clear of the dots", () => {
-  const box = { x0: 90, x1: 110, y0: 40, y1: 50 };
-  it("stays where it is when no dot is under it", () => {
-    expect(liftClear(box, [{ x: 100, y: 80 }, { x: 140, y: 45 }], 4)).toBe(0);
-  });
-  it("rises past the dot it would cover, and past the next one that move puts it on", () => {
-    // the first dot is under the box; lifted above it, the box lands on the second
-    expect(liftClear(box, [{ x: 100, y: 48 }], 4)).toBe(50 - (48 - 4 - 1));
-    expect(liftClear(box, [{ x: 100, y: 48 }, { x: 104, y: 38 }], 4)).toBe(50 - (38 - 4 - 1));
-  });
-});
+import { crowded, meanPlace, nameLayout, shortCount, unclashed } from "./labelLayout";
 import { startWidth, widerFigure } from "./figure";
 
 const NINE = ["GelMA 1D", "GelMA 7D", "GelMA 14D", "Hybrid 1D", "Hybrid 7D", "Hybrid 14D", "Z-stacks µ 14D", "immuno 14D (100%)", "14 Days middle regions – new acquisition, 10 % w/v GelMA at 37 °C on µ-slide"];

@@ -16,6 +16,8 @@ import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { ChannelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import { groupedNotes } from "./useChannelCheck";
+import { SurfaceQuestion } from "./SurfaceQuestion";
+import { BlankNoteList } from "./BlankNoteList";
 import s from "./RunPanel.module.css";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
@@ -189,12 +191,30 @@ function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: s
   );
 }
 
+/** The footer's standing notes: a warning, memory, and channel sentences the channel question doesn't already say. */
+function FooterNotes({ ex, q }: { ex: Experiment; q: ReturnType<typeof useRunQuestions> }) {
+  return (
+    <>
+      {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
+      {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
+      {/* the question about stacks on other channels says their sentences itself */}
+      {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !groupedNotes(q.channels.odd).includes(line)).map((line) => (
+        <Notice key={line}>{line}</Notice>
+      ))}
+    </>
+  );
+}
+
 /** One sentence on what will run (or why it cannot yet), and Run. */
 function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
   const disabled = !!ex.blocked || ex.checking;
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const q = useRunQuestions(ex);
+  const showCondition = (id: string) => {
+    q.noBlank.onClose();
+    onJump(id);
+  };
   return (
     <footer className={s.foot}>
       <div className={s.scope} aria-live="polite">
@@ -214,26 +234,15 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           // with conditions, the sheet's header already says what runs: the footer gives only the time
           <span>{ex.manifestKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
         )}
-        {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
-        {/* the question about stacks on other channels says their sentences itself */}
-        {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !groupedNotes(q.channels.odd).includes(line)).map((line) => (
-          <Notice key={line}>{line}</Notice>
-        ))}
+        <FooterNotes ex={ex} q={q} />
+        <BlankNoteList notes={ex.blankNotes ?? []} />
         {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
         {q.shown === "blanks" && q.blanks && !ex.blocked && (
           <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
         )}
         {q.shown === "channels" && !ex.blocked && <ChannelsQuestion {...q.channels} />}
-        {q.shown === "noBlank" && !ex.blocked && (
-          <NoBlankQuestion
-            conditions={q.noBlank.conditions}
-            onRun={q.noBlank.onRun}
-            onShow={(id) => {
-              q.noBlank.onClose();
-              onJump(id);
-            }}
-          />
-        )}
+        {q.shown === "noBlank" && !ex.blocked && <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />}
+        {q.shown === "surface" && !ex.blocked && <SurfaceQuestion {...q.surface} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}

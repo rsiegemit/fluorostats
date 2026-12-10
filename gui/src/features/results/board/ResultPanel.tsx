@@ -3,8 +3,11 @@ import clsx from "clsx";
 import { useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
-import { IconButton } from "@/components";
+import { IconButton, defaultValues } from "@/components";
 import { useApp } from "@/app/store";
+import { useAnalyses } from "@/api/hooks";
+import { useAnalyze } from "@/features/analyze/analyzeStore";
+import { dirname } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { MetricSpec, StripGroup } from "../summaryModel";
@@ -17,18 +20,24 @@ import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { PANEL_CHART_H, TOOLS } from "./tools";
-import { parentRunOf } from "./runFacts";
+import { parentRunOf, runSettingsFor } from "./runFacts";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
 const angleGroups = (groups: StripGroup[]): AngleGroup[] =>
   groups.map((g) => ({ name: g.name, series: g.series, color: g.color, values: g.points.filter((p) => !p.aux).map((p) => p.value) }));
 
-/** Open a sample's stack in Explore. */
-export function useOpenInExplore() {
+/** Open a sample's stack in Explore under the run's own analysis and settings, so its numbers are the dot's (r7 H2). */
+export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
   const navigate = useNavigate();
   const openStack = useApp((st) => st.openStack);
+  const applyRun = useAnalyze((st) => st.applyRun);
+  const analysis = useAnalyses().data?.find((a) => a.id === board.tool);
   return (path: string) => {
+    if (analysis) {
+      const { values, blank, name } = runSettingsFor(analysis, board.run, path);
+      applyRun({ name, analysis: analysis.id, stack: path }, { ...defaultValues(analysis.params), ...values }, blank === undefined ? null : { folder: dirname(path), path: blank });
+    }
     openStack(path);
     navigate("/");
   };
@@ -46,9 +55,9 @@ export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricS
       ) : (
         title
       )}
-      {/* every window of a measure has its unit chip, the window's own "µm" in the name notwithstanding (L2) */}
-      {/* read as "Normalised AUC, 0–100 µm, in µm", never the window's µm run into the unit's */}
-      {metric.unit && metric.format === "number" && !metric.label.includes(`(${metric.unit})`) && (
+      {/* the unit once per head: a window's name that ends in "µm" ("Normalised AUC, 0–100 µm") already shows it (r7);
+          read as "Penetration constant λ, in µm", the unit never run into the name */}
+      {metric.unit && metric.format === "number" && !metric.label.includes(`(${metric.unit})`) && !metric.label.endsWith(` ${metric.unit}`) && (
         <>
           <span className="visually-hidden">{", in "}</span>
           <span className={s.unit}>{metric.unit}</span>
@@ -166,7 +175,7 @@ export function ResultPanel({ board, metric, index = 0, alone = false }: { board
   const [samples, setSamples] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
   const [testing, setTesting] = useState(false);
-  const onOpen = useOpenInExplore();
+  const onOpen = useOpenInExplore(board);
   const open = board.open?.column === metric.column ? board.open.tool : null;
   const groups = board.groupsOf(metric.column);
   const tests = board.testsOf(metric.column);

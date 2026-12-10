@@ -7,7 +7,7 @@ import { jitter, type MetricSpec, type StripGroup, type StripPoint } from "../su
 import type { Pair } from "./compare";
 import { bareValue, boxOf, colorOf, countLines, dotScales, tickText, type Margins } from "./dotScales";
 import { DotTip, type Tip } from "./DotTip";
-import { ANGLE, CHAR_EM, type DotAt, type LabelBox, liftClear, meanPlace, nameLayout, shortCount, unclashed, width as textWidth, type NameLayout } from "./labelLayout";
+import { ANGLE, CHAR_EM, type LabelBox, meanPlace, nameLayout, shortCount, unclashed, width as textWidth, type NameLayout } from "./labelLayout";
 import { SeriesMark, seriesGlyph } from "../SeriesMark";
 import { samplesText, sampleName, valueText, valueWithUnit } from "./words";
 import s from "./JournalDots.module.css";
@@ -94,7 +94,7 @@ export function JournalDots(props: Props) {
   const faded = (name: string) => !!pair && name !== pair.a && name !== pair.b;
   const starts = groups.map((_, i) => groups.slice(0, i).reduce((a, g) => a + g.points.length, 0));
   // many conditions: a mean's value that would run into another's is left out (it is in the dots' names and the table)
-  const means = groups.map((g) => (g.mean === null ? null : meanLabel(g.mean, columnX(sc, g.name), sc.y, metric.format, sc.x.bandwidth(), em, options.dots ? columnDots(g, sc) : [])));
+  const means = groups.map((g) => (g.mean === null ? null : meanLabel(g.mean, columnX(sc, g.name), sc.y, metric.format, sc.x.bandwidth(), em, dotYs(g, sc.y, options))));
   const written = unclashed(means.map((l) => l?.box ?? null));
   // one tab stop per chart: the arrows, Home and End move between its samples
   const move = (to: number) => {
@@ -199,16 +199,20 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
   const band = sc.x.bandwidth();
   const cx = columnX(sc, g.name);
   const color = colorOf(g);
-  const dots = columnDots(g, sc);
+  const offsets = jitter(
+    g.points.map((p) => sc.y(p.value)),
+    R,
+    Math.max(0, Math.min(14, band * 0.18)),
+  );
   return (
     <g>
       <g className={clsx(faded && s.faded)}>
         {options.kind === "box" && <Box g={g} cx={cx} y={sc.y} color={color} />}
         {options.dots &&
           g.points.map((p, i) => (
-            <Dot key={`${p.label}-${i}`} p={p} x={dots[i]!.x} y={dots[i]!.y} color={color} series={g.series} group={g.name} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
+            <Dot key={`${p.label}-${i}`} p={p} x={cx + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} series={g.series} group={g.name} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
           ))}
-        {options.kind === "dots" && g.mean !== null && <MeanBar label={meanLabel(g.mean, cx, sc.y, metric.format, band, em, options.dots ? dots : [])} written={valueShown} />}
+        {options.kind === "dots" && g.mean !== null && <MeanBar label={meanLabel(g.mean, cx, sc.y, metric.format, band, em, dotYs(g, sc.y, options))} written={valueShown} />}
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
         {/* the name in ink, on screen with its colour as a dot before it (coloured text is harder to read);
@@ -267,29 +271,28 @@ function Name({ g, cx, y, em, name, color }: { g: StripGroup; cx: number; y: num
 /** A column's centre line: where its dots, mean bar and name sit. */
 const columnX = (sc: ReturnType<typeof dotScales>, name: string) => (sc.x(name) ?? 0) + sc.x.bandwidth() * 0.45;
 
-/** A column's dots where they are drawn: on its centre line, each spread sideways just enough to clear the others. */
-function columnDots(g: StripGroup, sc: ReturnType<typeof dotScales>): DotAt[] {
-  const cx = columnX(sc, g.name);
-  const ys = g.points.map((p) => sc.y(p.value));
-  const offsets = jitter(ys, R, Math.max(0, Math.min(14, sc.x.bandwidth() * 0.18)));
-  return ys.map((y, i) => ({ x: cx + (offsets[i] ?? 0), y }));
+/** The foot of a value written above its bar: just above the bar, lifted clear of each of the column's dots (`dots`, their y) it would sit on. */
+function clearOfDots(foot: number, height: number, dots: readonly number[]): number {
+  let at = foot;
+  for (const d of [...dots].sort((a, b) => b - a)) if (d - R < at && d + R > at - height) at = d - R - 1;
+  return at;
 }
 
-/** A mean's bar and value: the value beside the bar when the column has room, else above it, lifted clear of
-    the column's `dots`; and the box the value takes. */
-function meanLabel(mean: number, cx: number, y: ScaleLinear<number, number>, format: MetricSpec["format"], band: number, px: number, dots: readonly DotAt[]) {
+/** A mean's bar and value: the value beside the bar when the column has room, else above it (and above the dots there), and the box the value takes. */
+function meanLabel(mean: number, cx: number, y: ScaleLinear<number, number>, format: MetricSpec["format"], band: number, px: number, dots: readonly number[] = []) {
   const half = Math.min(20, band * 0.3);
   const text = bareValue(mean, format);
   const beside = meanPlace(text, band, px, half) === "beside";
   const [at, wide] = [y(mean), textWidth(text, px)];
   const x = beside ? cx + half + 6 : cx;
-  const placed: LabelBox = beside ? { x0: x, x1: x + wide, y0: at - 0.6 * px, y1: at + 0.6 * px } : { x0: x - wide / 2, x1: x + wide / 2, y0: at - 1.5 * px, y1: at - 0.4 * px };
-  // never above the chart's top edge, where it would be cut off
-  const lift = Math.min(liftClear(placed, dots, R), Math.max(0, placed.y0));
-  const ty = (beside ? at : at - 0.5 * px) - lift;
-  const box: LabelBox = { ...placed, y0: placed.y0 - lift, y1: placed.y1 - lift };
+  const foot = beside ? at : clearOfDots(at - 0.4 * px, 1.1 * px, dots);
+  const ty = beside ? at : foot - 0.1 * px;
+  const box: LabelBox = beside ? { x0: x, x1: x + wide, y0: at - 0.6 * px, y1: at + 0.6 * px } : { x0: x - wide / 2, x1: x + wide / 2, y0: foot - 1.1 * px, y1: foot };
   return { text, beside, cx, half, at, x, ty, box };
 }
+
+/** The y of a column's dots, which a value written above its bar keeps clear of (none when the dots are not drawn). */
+const dotYs = (g: StripGroup, y: ScaleLinear<number, number>, options: DotOptions) => (options.dots ? g.points.map((p) => y(p.value)) : []);
 
 /** The mean as a bar across the column, its value (when `written`) beside it or above it. */
 function MeanBar({ label: l, written }: { label: ReturnType<typeof meanLabel>; written: boolean }) {
