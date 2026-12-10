@@ -33,6 +33,12 @@ objects pointing every way against long ones sharing a direction::
 
     cells2d/{Round,Long}/{round,long}{1,2,3}.tif
 
+and a flat time course, its conditions only in the file names (numbered replicates,
+two spellings) and one blank beside them::
+
+    timecourse/{4h_1,4h_2,12 h (1),12 h (2),24 h (1),24 h (2),72 h (1),72 h (2)}.tif
+    timecourse/Lab Gel no fluoro (1).tif
+
 and, for join, a run's per-stack table of 18 columns and manual counts of six of its
 eight stacks (sharing condition and stack)::
 
@@ -221,12 +227,25 @@ def make_cells2d(root: Path) -> dict[str, str]:
     return paths
 
 
+TIMECOURSE = ("4h_1", "4h_2", "12 h (1)", "12 h (2)", "24 h (1)", "24 h (2)", "72 h (1)", "72 h (2)")
+
+
+def make_timecourse(root: Path) -> dict[str, str]:
+    """A flat folder of four time points, two stacks each, and a blank."""
+    folder = root / "timecourse"
+    folder.mkdir(parents=True)
+    paths = {"timecourse/blank": write_stack(folder / "Lab Gel no fluoro (1).tif", np.full(SHAPE, 100.0))}
+    for i, name in enumerate(TIMECOURSE):
+        paths[f"timecourse/{name}"] = write_stack(folder / f"{name}.tif", droplets(seed=70 + i))
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
-    parts += (make_cells2d, make_join)
+    parts += (make_cells2d, make_join, make_timecourse)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 
