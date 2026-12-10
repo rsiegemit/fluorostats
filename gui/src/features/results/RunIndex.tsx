@@ -11,7 +11,7 @@ import { keys, useAnalyses, useTable } from "@/api/hooks";
 import { isAnalysisId, summarySpec } from "@/lib/analyses";
 import { channelTableWarning } from "@/lib/channels";
 import { fileNamed } from "./summaryModel";
-import type { Job, Run } from "@/api/types";
+import type { Job, Run, Table } from "@/api/types";
 import { Button, Tooltip, usePopoverDismissal } from "@/components";
 import { durationText, fmtWhen, isActive, jobStatusLabel, runStart, upsertJob } from "@/features/jobs/jobModel";
 import { useNow } from "@/features/jobs/useNow";
@@ -51,12 +51,16 @@ function useCancelRun(job: Job | null) {
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const counted = (n: number, noun: string) => `${NUMBER_WORDS[n] ?? n} ${noun}${n === 1 ? "" : "s"}`;
 
-/** "15 stacks in four conditions", "four conditions", or null when the record names none. */
-function runSize(run: Run | null): string | null {
-  const conditions = conditionOrder(run?.config ?? null).length;
+/** "15 stacks in four conditions", "four conditions", or null when the record names none; "three conditions, one with
+    nothing measured" when the per-sample table (`perSample`) holds no row of some of them. */
+export function runSize(run: Run | null, perSample: Table | null = null): string | null {
+  const order = conditionOrder(run?.config ?? null);
   const stacks = stackPaths(run?.config ?? null).size;
-  if (!conditions) return null;
-  return `${stacks ? `${stacks} stacks in ` : ""}${counted(conditions, "condition")}`;
+  if (!order.length) return null;
+  const ci = perSample ? ["condition", "group"].map((c) => perSample.columns.indexOf(c)).find((i) => i >= 0) ?? -1 : -1;
+  const measured = perSample && ci >= 0 ? new Set(perSample.rows.map((r) => String(r[ci] ?? ""))) : null;
+  const empty = measured ? order.filter((c) => !measured.has(c)).length : 0;
+  return `${stacks ? `${stacks} stacks in ` : ""}${counted(order.length, "condition")}${empty ? `, ${NUMBER_WORDS[empty] ?? empty} with nothing measured` : ""}`;
 }
 
 /** The run's per-sample table, when its analysis has one: its stacks' channels are checked from it. */
@@ -82,9 +86,9 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const status = job && job.status !== "succeeded" ? jobStatusLabel(job) : null;
   // one fact per line, so a narrow rail never leaves a separator dangling at a line end
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
-  const facts = [gist, runSize(run), status, timing].filter((f): f is string => !!f);
   // the stacks a run measured on other channels than the rest are said here, never only in the log
   const perSample = usePerSample(run, tool);
+  const facts = [gist, runSize(run, perSample), status, timing].filter((f): f is string => !!f);
   // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
   const unnamed = channelFlagWarnings(run?.config ?? null);
   const odd = perSample && !unnamed.length ? channelTableWarning(perSample) : null;

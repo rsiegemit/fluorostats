@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import imageio.v3 as iio
 import numpy as np
+import pandas as pd
 import pytest
 import tifffile
 from click.testing import CliRunner
@@ -107,7 +108,8 @@ def test_samples_leave_out_label_images_and_say_so(tmp_path, capsys):
         tifffile.imwrite(tmp_path / f"image-labels_{i}.tif", labels_stack(i))
         tifffile.imwrite(tmp_path / f"labels_{i}.tif", intensity_stack(i))  # a condition
         tifffile.imwrite(tmp_path / f"thresholded_{i}.tif", labels_stack(i))  # measured as asked
-    found = cli_paths.find_samples(tmp_path, volumes=True)
+    found, left = cli_paths.find_samples(tmp_path, volumes=True)
+    assert [p.name for p in left] == ["image-labels_0.tif", "image-labels_1.tif"]
     assert [p.name for p in found] == [
         "image-final_0.tif",
         "image-final_1.tif",
@@ -118,14 +120,41 @@ def test_samples_leave_out_label_images_and_say_so(tmp_path, capsys):
     ]
     out = capsys.readouterr().out
     assert "Left out 2 label image(s) or mask(s)" in out and "image-labels_1.tif" in out
+    # labels_0/1 hold intensity images (a condition named "labels"): measured, and said so
+    assert "Measured 2 file(s) named like a label image or mask" in out
     cli_paths.find_samples(tmp_path, volumes=True, echo=False)
     assert capsys.readouterr().out == ""
+
+
+def test_a_lone_mask_is_a_sample_unless_every_label_image_is_left_out(tmp_path, capsys):
+    """A binary mask with no image it labels beside it is measured by default, and said so;
+    --label-images all leaves it out, none measures even a mask beside its image."""
+    for cond in ("Control", "Treated"):
+        (tmp_path / cond).mkdir()
+        for i in (1, 2):
+            tifffile.imwrite(tmp_path / cond / f"{cond} {i} mask.tif", labels_stack(i) > 0)
+        tifffile.imwrite(tmp_path / cond / f"{cond} 3.tif", intensity_stack(3))
+    tifffile.imwrite(tmp_path / "Control" / "Control 3 mask.tif", labels_stack(3))
+    found, left = cli_paths.find_samples(tmp_path, volumes=True)
+    assert [p.name for p in left] == ["Control 3 mask.tif"]
+    assert len(found) == 6
+    out = capsys.readouterr().out
+    assert "each beside the image it labels" in out
+    assert "Measured 4 file(s) named like a label image or mask as samples" in out
+    assert "--label-images all leaves them out" in out
+    found, left = cli_paths.find_samples(tmp_path, volumes=True, label_mode="all")
+    assert len(left) == 5 and [p.name for p in found] == ["Control 3.tif", "Treated 3.tif"]
+    assert "(--label-images all)" in capsys.readouterr().out
+    found, left = cli_paths.find_samples(tmp_path, volumes=True, label_mode="none")
+    assert left == [] and len(found) == 7
+    assert "(--label-images none)" in capsys.readouterr().out
+    assert ground_truth.label_partners([tmp_path / "x.oib"]) == {}
 
 
 def test_samples_without_label_images_are_found_as_before(tmp_path, capsys):
     for i in range(2):
         tifffile.imwrite(tmp_path / f"s{i}.tif", intensity_stack(i))
-    assert len(cli_paths.find_samples(tmp_path, volumes=True)) == 2
+    assert len(cli_paths.find_samples(tmp_path, volumes=True)[0]) == 2
     assert "label" not in capsys.readouterr().out
 
 
@@ -159,9 +188,9 @@ def test_pairs_by_shared_name_within_a_folder_then_by_order(tmp_path):
     extra = touch(truth / "c75" / "y.tif")
     pairs, lone_p, lone_t = ground_truth.propose_pairs([*p, *q, lone], pred, [*t, *u, extra], truth)
     assert [(c, a.name, b.name, how) for c, a, b, how in pairs] == [
-        ("c00", "image-final_1.tif", "image-labels_1.tif", "name"),
-        ("c00", "image-final_2.tif", "image-labels_2.tif", "name"),
-        ("c00", "image-final_10.tif", "image-labels_10.tif", "name"),
+        ("c00", "image-final_1.tif", "image-labels_1.tif", "stem"),
+        ("c00", "image-final_2.tif", "image-labels_2.tif", "stem"),
+        ("c00", "image-final_10.tif", "image-labels_10.tif", "stem"),
         ("c25", "a.tif", "labels.tif", "position"),
         ("c25", "b.tif", "mask.tif", "position"),
     ]
@@ -172,7 +201,50 @@ def test_one_folder_each_pairs_whatever_the_folders_are_called(tmp_path):
     a = touch(tmp_path / "run" / "x_1.tif")
     b = touch(tmp_path / "data" / "labels" / "x_1_mask.tif")
     pairs, _, _ = ground_truth.propose_pairs([a], tmp_path / "run", [b], tmp_path / "data")
-    assert pairs == [("run", a, b, "name")]
+    assert pairs == [("run", a, b, "stem")]
+
+
+@pytest.mark.parametrize(
+    "preds, truths",
+    [
+        (("sample 1.tif", "sample 2.tif"), ("sample 2_labels.tif", "sample 3_labels.tif")),
+        (("1.tif", "2.tif"), ("2_mask.tif", "3_mask.tif")),
+    ],
+)
+def test_names_that_differ_are_never_paired_by_order(tmp_path, preds, truths):
+    p = [touch(tmp_path / "p" / n) for n in preds]
+    t = [touch(tmp_path / "t" / n) for n in truths]
+    pairs, lone_p, lone_t = ground_truth.propose_pairs(p, tmp_path / "p", t, tmp_path / "t")
+    assert [(a.name, b.name, how) for _, a, b, how in pairs] == [(preds[1], truths[0], "stem")]
+    assert lone_p == [p[0]] and lone_t == [t[1]]
+
+
+def test_validate_batch_names_how_each_pair_was_found(tmp_path):
+    pred, truth = tmp_path / "pred", tmp_path / "truth"
+    for d in (pred, truth):
+        d.mkdir()
+    tifffile.imwrite(pred / "sample 1.tif", labels_stack(0))
+    tifffile.imwrite(pred / "a.tif", labels_stack(1))
+    tifffile.imwrite(truth / "sample 1_labels.tif", labels_stack(0))
+    tifffile.imwrite(truth / "mask.tif", labels_stack(1))
+    out = tmp_path / "out"
+    args = ["validate", str(pred), str(truth), "--batch", "--pair-by", "stem", "--output", str(out)]
+    r = CliRunner().invoke(cli, args)
+    assert r.exit_code == 0, r.output
+    assert (
+        "Paired 1 by order in the folder, as their names say nothing: a.tif with mask.tif"
+        in r.output
+    )
+    table = pd.read_csv(out / "validation.csv")
+    assert list(table.columns)[-1] == "paired_by"
+    assert dict(zip(table["pred"], table["paired_by"])) == {
+        "a.tif": "position",
+        "sample 1.tif": "stem",
+    }
+    r = CliRunner().invoke(
+        cli, ["validate", str(pred), str(truth), "--batch", "--output", str(tmp_path / "o2")]
+    )
+    assert set(pd.read_csv(tmp_path / "o2" / "validation.csv")["paired_by"]) == {"name"}
 
 
 def test_unequal_leftovers_are_not_paired_by_order(tmp_path):
@@ -198,9 +270,9 @@ def test_validate_batch_pairs_by_stem_with_the_data_folder_as_truth(tmp_path):
     for i in range(2):  # a perfect segmentation of image i, under the image's own name
         tifffile.imwrite(pred / f"image-final_{i}.tif", labels_stack(i))
     pairs, _, lone_t = validate_batch.match_pairs(pred, data, by="stem")
-    assert [(c, p.name, t.name) for c, p, t in pairs] == [
-        ("pred", "image-final_0.tif", "image-labels_0.tif"),
-        ("pred", "image-final_1.tif", "image-labels_1.tif"),
+    assert [(c, p.name, t.name, how) for c, p, t, how in pairs] == [
+        ("pred", "image-final_0.tif", "image-labels_0.tif", "stem"),
+        ("pred", "image-final_1.tif", "image-labels_1.tif", "stem"),
     ]
     assert lone_t == []
     out = tmp_path / "out"
@@ -209,7 +281,7 @@ def test_validate_batch_pairs_by_stem_with_the_data_folder_as_truth(tmp_path):
         ["validate", str(pred), str(data), "--batch", "--pair-by", "stem", "--output", str(out)],
     )
     assert r.exit_code == 0, r.output
-    assert "f1: 1 (1-1) over 2 images" in r.output
+    assert "f1: 1 (no interval: fewer than 5 images) over 2 images" in r.output
     assert '"pair_by": "stem"' in (out / "run_config.json").read_text()
     # by name, each image would be scored against itself: refused, and the way out named
     r = CliRunner().invoke(cli, ["validate", str(pred), str(data), "--batch", "--output", str(out)])

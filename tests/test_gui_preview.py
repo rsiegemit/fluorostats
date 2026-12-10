@@ -88,6 +88,7 @@ def test_depth_preview(env):
     out = r.json()
     assert len(out["profile"]["depth_um"]) > 5 and "0_100um" in out["auc"]
     assert out["surface"]["surface_mode"] == "detect" and "lambda_um" in out["fit"]
+    assert {"censored", "bound_um"} <= set(out["fit"])  # why λ is missing, as the run says
     assert any("reaches past" in w for w in out["warnings"])  # the 0-200 µm window
     plain = c.post("/api/preview/depth", json={"path": p["b1"]}).json()
     assert plain["surface"]["surface_offset_um"] is None

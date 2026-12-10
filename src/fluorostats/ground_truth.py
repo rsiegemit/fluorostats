@@ -2,9 +2,11 @@
 the segmentations they score.
 
 A label image (each object its own whole number, 0 the background) or a mask is
-ground truth for scoring, never a sample to measure. `is_label_image` keeps one out
-of the samples by its name (a word such as ``labels``, ``mask``, ``gt`` or ``ground
-truth``) unless its pixels read as an intensity image's; `holds_labels` also knows a
+ground truth for scoring, never a sample to measure. `is_label_image` knows one by
+its name (a word such as ``labels``, ``mask``, ``gt`` or ``ground truth``) unless its
+pixels read as an intensity image's; `split_labels` keeps one out of the samples, by
+default only when the image it labels is beside it (`label_partners`: a lone binary
+``X mask.tif`` is a sample, measured as asked); `holds_labels` also knows a
 truth by its content alone (`reads_as_labels`): whole numbers on a 0 background, few
 values for the pixels they cover, and neighbouring object pixels that share their
 value (`validate.looks_like_intensity` is the opposite).
@@ -12,7 +14,8 @@ value (`validate.looks_like_intensity` is the opposite).
 `stem_key` is the part of a name an image and its ground truth share
 (``image-final_7`` and ``image-labels_7``: ``7``). `propose_pairs` pairs two
 folders of label images by it within each sub-folder, then by order in the folder
-for the ones whose names say nothing (``validate --batch --pair-by stem``).
+for the ones whose names say nothing (``validate --batch --pair-by stem``); names that
+differ (``sample 1`` and ``sample 3_labels``) are never paired by order.
 """
 
 from __future__ import annotations
@@ -41,8 +44,8 @@ CONTENT_SUFFIXES = (".tif", ".tiff", ".png")
 MIN_OBJECT_PIXELS = 4
 # The planes of a stack looked at, as fractions of its depth (the first one not empty decides).
 PROBE_AT = (0.5, 0.25, 0.75)
-# How a pair was found: by the names' shared part, or by order in the folder.
-BY_NAME, BY_POSITION = "name", "position"
+# How a pair was found: by the names' shared part (`stem_key`), or by order in the folder.
+BY_NAME, BY_POSITION = "stem", "position"
 
 
 def _stem(path: Path) -> str:
@@ -130,10 +133,44 @@ def holds_labels(path: Path) -> bool:
     return plane is not None and reads_as_labels(plane)
 
 
-def split_labels(files: Iterable[Path]) -> tuple[list[Path], list[Path]]:
-    """``files`` as ``(samples, label images)``, each in input order."""
+def _partner_key(path: Path) -> tuple[Path, str]:
+    """``path``'s folder and its `stem_key`: what an image and its label image share."""
+    return path.parent, stem_key(path)
+
+
+def label_partners(files: Iterable[Path]) -> dict[Path, Path]:
+    """The label images among ``files`` (`is_label_image`) that have the image they label
+    beside them, each to that image: a file in the same folder, not named as labels, whose
+    name shares the label image's `stem_key` (``X 1 mask.tif`` and ``X 1.czi``,
+    ``image-labels_7.tif`` and ``image-final_7.tif``)."""
     files = list(files)
-    labels = [f for f in files if is_label_image(f)]
+    named = [f for f in files if named_as_labels(f)]
+    if not named:
+        return {}
+    images = {_partner_key(f): f for f in files if f not in named and stem_key(f)}
+    return {
+        f: images[_partner_key(f)] for f in named if _partner_key(f) in images and is_label_image(f)
+    }
+
+
+# Which label images a quant run leaves out of its samples (``--label-images``): those
+# with the image they label beside them (the default), every one, or none.
+LABEL_MODES = ("beside", "all", "none")
+
+
+def split_labels(files: Iterable[Path], mode: str = "beside") -> tuple[list[Path], list[Path]]:
+    """``files`` as ``(samples, label images left out)``, each in input order. ``mode``
+    (`LABEL_MODES`): "beside" leaves out a label image only when the image it labels is
+    among ``files`` in its folder (`label_partners`), so a lone binary ``X mask.tif`` is
+    measured; "all" leaves out every one (`is_label_image`); "none" leaves out nothing."""
+    files = list(files)
+    if mode == "none":
+        labels: list[Path] = []
+    elif mode == "all":
+        labels = [f for f in files if is_label_image(f)]
+    else:
+        partners = label_partners(files)
+        labels = [f for f in files if f in partners]
     return [f for f in files if f not in labels], labels
 
 
@@ -160,15 +197,33 @@ def _unique_keys(files: list[Path]) -> dict[str, Path]:
     return {k: f for k, f in zip(keys, files) if k and keys.count(k) == 1}
 
 
+def _say_nothing(preds: list[Path], truths: list[Path]) -> bool:
+    """Whether the names of the predictions and truths left say nothing about which
+    pairs with which: no word of a `stem_key` on one side is on the other, and not both
+    sides are numbered (``sample 1`` with ``sample 3_labels``, or ``1`` with ``3``, are
+    named apart, not left unnamed)."""
+
+    def key_words(files: list[Path]) -> set[str]:
+        return {w for f in files for w in stem_key(f).split("_") if w}
+
+    p_words, t_words = key_words(preds), key_words(truths)
+
+    def numbered(ws: set[str]) -> bool:
+        return any(any(c.isdigit() for c in w) for w in ws)
+
+    return not (p_words & t_words) and not (numbered(p_words) and numbered(t_words))
+
+
 def _pair_folder(preds: list[Path], truths: list[Path]) -> list[tuple[Path, Path, str]]:
-    """One folder's pairs: by shared `stem_key`, then the rest by order when as many
-    predictions as truths are left."""
+    """One folder's pairs: by shared `stem_key`, then the rest by order only when as
+    many predictions as truths are left and their names say nothing (`_say_nothing`);
+    names that differ are never paired by order (they are reported as unpaired)."""
     p_keys, t_keys = _unique_keys(preds), _unique_keys(truths)
     pairs = [(p, t_keys[k], BY_NAME) for k, p in p_keys.items() if k in t_keys]
     used = {p for p, _, _ in pairs} | {t for _, t, _ in pairs}
     rest_p = [p for p in preds if p not in used]
     rest_t = [t for t in truths if t not in used]
-    if len(rest_p) == len(rest_t):
+    if len(rest_p) == len(rest_t) and _say_nothing(rest_p, rest_t):
         pairs += [(p, t, BY_POSITION) for p, t in zip(rest_p, rest_t)]
     return sorted(pairs, key=lambda x: _natural(x[0]))
 
@@ -197,9 +252,11 @@ def propose_pairs(
 __all__ = [
     "BY_NAME",
     "BY_POSITION",
+    "LABEL_MODES",
     "LABEL_WORDS",
     "holds_labels",
     "is_label_image",
+    "label_partners",
     "named_as_labels",
     "propose_pairs",
     "reads_as_labels",

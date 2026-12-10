@@ -8,7 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
-import { axisTitle, columnMetric, inProse, measureValidityFilters, metricInfo, validityFilters } from "@/lib/metrics";
+import { axisTitle, columnMetric, inProse, isKnownMeasure, measureValidityFilters, metricInfo, validityFilters } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
 import { figureCommandColors } from "@/features/results/board/figure";
@@ -276,7 +276,10 @@ export function tableContext(table: Table, groupColumn: string | null): TableCon
   const groups = distinct(table, groupColumn === null ? -1 : table.columns.indexOf(groupColumn));
   const text = typed.filter((c) => c.type === "text").map((c) => c.name);
   const values = Object.fromEntries(text.map((c) => [c, distinct(table, table.columns.indexOf(c))]).filter(([, vs]) => vs!.length > 0));
-  return { columns: table.columns, numeric: typed.filter((c) => c.type === "number").map((c) => c.name), groups, values };
+  // a measure has a number: a column empty in every row (a text note no stack needed, a method not used) is none,
+  // unless the dictionary names it a measure (λ with no accepted fit is still λ, and says why it has no value)
+  const measured = (c: { index: number; name: string }) => isKnownMeasure(c.name) || table.rows.some((r) => typeof r[c.index] === "number" && Number.isFinite(r[c.index]));
+  return { columns: table.columns, numeric: typed.filter((c) => c.type === "number" && measured(c)).map((c) => c.name), groups, values };
 }
 
 /** The group column a form's values name, or the one the command falls back on. */

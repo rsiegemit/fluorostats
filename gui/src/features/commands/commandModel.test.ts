@@ -56,6 +56,12 @@ describe("command forms", () => {
   it("offers a table's columns, numeric columns and groups", () => {
     expect(tableContext(table, "group")).toMatchObject({ columns: table.columns, numeric: ["area", "count"], groups: ["B", "A"] });
     expect(tableContext(table, null).groups).toEqual([]);
+    // a column empty in every row (a note no stack needed, a counting method not used) is never offered as a measure
+    const notes = { ...table, columns: [...table.columns, "channel_note"], rows: table.rows.map((r) => [...r, null]) };
+    expect(tableContext(notes, "group").numeric).toEqual(["area", "count"]);
+    // a measure the dictionary knows stays offered even with no value (it says why it has none)
+    const lam = { ...table, columns: [...table.columns, "lambda_um"], rows: table.rows.map((r) => [...r, null]) };
+    expect(tableContext(lam, "group").numeric).toEqual(["area", "count", "lambda_um"]);
     // row filters keep text columns only (area and count are numbers; a true/false column would be left out too)
     expect(tableContext(table, "group").values).toEqual({ group: ["B", "A"], file: ["b1", "a1", "b2"], flag: ["yes", "no"] });
     expect(tableContext({ ...table, rows: [[...table.rows[0]!.slice(0, 4), "true"]] }, null).values).not.toHaveProperty("flag");

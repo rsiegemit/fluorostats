@@ -78,11 +78,11 @@ test.describe("a statistics run", () => {
     await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
     const pairs = summary(page).getByRole("region", { name: "Every pair of groups" });
     // Treated always covers more than Control, read treated against control: δ = +1, large
-    await expect(pairs.getByRole("img", { name: /^Cliff's δ per measure\. Area fraction: δ \+1\.00, Treated tends higher \(large\), q = / })).toBeVisible();
+    await expect(pairs.getByRole("img", { name: /^Cliff's δ per measure\. Area fraction: δ \+1\.00, Treated (tends higher \(large\)|higher \(large\), a clear difference), q = / })).toBeVisible();
     await expect(pairs.getByRole("list", { name: "Key" })).toContainText("q < 0.05");
     await pairs.getByRole("button", { name: "Show data" }).click();
     await expect(pairs.locator("figure").getByRole("table")).toContainText("large");
-    await expect(pairs.getByRole("table").last()).toContainText("Treated tends higher (large)");
+    await expect(pairs.getByRole("table").last()).toContainText(/Treated (tends higher|higher) \(large\)/);
 
     const fold = summary(page).getByRole("region", { name: /^Fold change of the medians/ });
     await expect(fold.getByRole("img", { name: /^Fold change of the medians\. Area fraction \(Treated ÷ Control\): [\d.]+× \(95 % interval/ })).toBeVisible();

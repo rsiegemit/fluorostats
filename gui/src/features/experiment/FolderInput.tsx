@@ -15,11 +15,17 @@ import { listTree } from "./fillFromFolder";
 import { folderConditions, mixedConditions } from "./folderReads";
 import s from "./FolderInput.module.css";
 
+/** The files a folder analysis can read: 3D network only z-stacks, 2D coverage images too; never a preview beside a raw stack. */
+const readable = (analysis: string | undefined) => (e: Entry) => !e.derived && (e.kind === "volume" || (analysis !== "quant3d" && e.kind === "image"));
+
 /**
- * What a folder analysis reads, as its command finds it (`cli.quant_inputs`): 3D network
- * only z-stacks, 2D coverage images too; never a preview beside a raw stack, nor a label image or mask.
+ * What a folder analysis reads, as its command finds it by default (`cli.quant_inputs`): the readable files
+ * but a label image or mask beside the image it labels (`--label-images beside`).
  */
-export const readsEntry = (analysis: string | undefined) => (e: Entry) => !e.derived && !e.labels && (e.kind === "volume" || (analysis !== "quant3d" && e.kind === "image"));
+export const readsEntry = (analysis: string | undefined) => (e: Entry) => readable(analysis)(e) && !e.label_of;
+
+/** The readable files named like a label image or mask: Run asks whether to leave them out. */
+export const labelEntry = (analysis: string | undefined) => (e: Entry) => readable(analysis)(e) && !!e.labels;
 
 interface FolderInputProps {
   /** The folder analysis (quant3d or quant2d): what it reads. */
@@ -76,6 +82,7 @@ export function FolderInput({ analysis, folder, onFolder, conditionParam, condit
       )}
 
       {conditionFrom === "parent" && <MixedNotice mixed={inputs.mixed} onGroupAbove={() => onConditionFrom("grandparent")} />}
+      {inputs.labelFiles.length > 0 && <LabelFilesNotice files={inputs.labelFiles} />}
       {folder && <FolderTree folder={folder} conditionFrom={conditionFrom} inputs={inputs} />}
     </div>
   );
@@ -108,6 +115,24 @@ function MixedNotice({ mixed, onGroupAbove }: { mixed: ReturnType<typeof useFold
       <button type="button" className={s.link} onClick={onGroupAbove}>
         Group by the folder above instead
       </button>
+    </Notice>
+  );
+}
+
+/** Files named like a label image or mask: never left out or measured without a word; Run asks which. */
+function LabelFilesNotice({ files }: { files: readonly Entry[] }) {
+  const n = files.length;
+  const beside = files.filter((f) => f.label_of).length;
+  const one = n === 1;
+  const now =
+    beside === n
+      ? `${one ? "It is" : "They are"} left out, each beside the image it labels`
+      : beside === 0
+        ? `${one ? "It is" : "They are"} counted as ${one ? "a sample" : "samples"}: no image ${one ? "it labels" : "they label"} is beside ${one ? "it" : "them"}`
+        : `${beside} beside the image ${beside === 1 ? "it labels is" : "they label are"} left out; ${n - beside} counted as samples`;
+  return (
+    <Notice title={`${n} ${one ? "file looks" : "files look"} like ${one ? "a label image or mask" : "label images or masks"}`}>
+      {`${listed(files.slice(0, 3).map((f) => f.name))}${n > 3 ? ` and ${n - 3} more` : ""}: ground truth for scoring, not samples. ${now}. Run asks whether to leave ${one ? "it" : "them"} out.`}
     </Notice>
   );
 }
@@ -181,7 +206,10 @@ export function useFolderInputs(folder: string | null, analysis?: string, condit
     .flatMap((l) => l.entries.filter(readsEntry(analysis)).map((e) => e.path))
     .sort((a, b) => naturalCompare(a, b));
   const names = folderConditions(paths, conditionFrom);
+  const labelFiles = listings.flatMap((l) => l.entries.filter(labelEntry(analysis))).sort((a, b) => naturalCompare(a.path, b.path));
   return {
+    /** The files named like a label image or mask: those with `label_of` are left out unless Run is told otherwise. */
+    labelFiles,
     names,
     stacks: paths.length,
     conditions: names.length,

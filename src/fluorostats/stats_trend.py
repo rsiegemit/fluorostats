@@ -16,11 +16,14 @@ Both are two-sided: a rise and a fall are both a trend.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 
 import numpy as np
 from numpy.typing import ArrayLike
 from scipy import stats as _sps
+
+from . import stats
 
 MIN_GROUPS = 2
 
@@ -77,17 +80,71 @@ def _tie_sums(sizes: np.ndarray) -> tuple[float, float, float]:
     )
 
 
-def jonckheere_terpstra(samples: Sequence[ArrayLike]) -> dict:
+# Exact JT p (`_exact_jt_p`) while the arrangements of the group counts it walks,
+# the product of (nᵢ + 1), stay below this: small designs, as for the exact
+# Mann-Whitney (`stats.EXACT_MAX_N` values at most).
+EXACT_MAX_STATES = 20_000
+JT_EXACT, JT_NORMAL = "exact", "normal approximation"
+
+
+def _compositions(t: int, room: tuple[int, ...]):
+    """Every way of putting ``t`` items into groups with ``room`` places left."""
+    if not room:
+        if t == 0:
+            yield ()
+        return
+    for c in range(min(t, room[0]) + 1):
+        for rest in _compositions(t - c, room[1:]):
+            yield (c, *rest)
+
+
+def _exact_jt_p(groups: list[np.ndarray], j: float) -> float:
+    """The exact permutation p of the Jonckheere-Terpstra ``J`` of ``groups``, ties
+    included: over every assignment of the pooled values to groups of these sizes,
+    each equally likely. Values are placed one tie level at a time, lowest first;
+    a group's new values outrank every earlier value of the groups before it (and tie
+    with this level's values of those groups, one half each). Two-sided: twice the
+    smaller one-sided p, capped at 1, as the exact Mann-Whitney."""
+    sizes = tuple(g.size for g in groups)
+    k = len(sizes)
+    levels, ties = np.unique(np.concatenate(groups), return_counts=True)
+    # state: (values placed per group, doubled J so far) -> number of assignments
+    dist: dict[tuple[tuple[int, ...], int], int] = {((0,) * k, 0): 1}
+    for t in ties:
+        nxt: dict[tuple[tuple[int, ...], int], int] = {}
+        for (placed, jj), ways in dist.items():
+            room = tuple(s - p for s, p in zip(sizes, placed))
+            for c in _compositions(int(t), room):
+                gain = sum(
+                    c[b] * (2 * placed[a] + c[a]) for b in range(k) for a in range(b) if c[b]
+                )
+                mult = math.factorial(int(t))
+                for x in c:
+                    mult //= math.factorial(x)
+                key = (tuple(p + x for p, x in zip(placed, c)), jj + gain)
+                nxt[key] = nxt.get(key, 0) + ways * mult
+        dist = nxt
+    total = sum(dist.values())
+    observed = round(2 * j)
+    greater = sum(w for (_, jj), w in dist.items() if jj >= observed) / total
+    less = sum(w for (_, jj), w in dist.items() if jj <= observed) / total
+    return min(1.0, 2 * min(greater, less))
+
+
+def jonckheere_terpstra(samples: Sequence[ArrayLike], method: str | None = None) -> dict:
     """The Jonckheere-Terpstra statistic of ``samples`` in their hypothesised order.
 
     ``J`` counts, over every pair of conditions i < j, the pairs of values with the
     later condition's larger (a tie counts one half). Under no trend its mean is
-    (N² - Σnᵢ²)/4; its variance is the tie-corrected one, and ``z`` = (J - mean)/sd
-    gives the two-sided normal p.
+    (N² - Σnᵢ²)/4; its variance is the tie-corrected one, and ``z`` = (J - mean)/sd.
+    The two-sided p is exact (`_exact_jt_p`, ties included) for a small design, under
+    the exact Mann-Whitney's policy (``method``, as `stats.mwu_method`: "exact", the
+    default, up to `stats.EXACT_MAX_N` values and `EXACT_MAX_STATES`), else the normal
+    one from ``z``; ``p_method`` says which.
 
-    Returns ``{"J", "mean", "var", "z", "p", "n", "n_groups", "reason"}``; z and p
-    are NaN, with the reason, when fewer than two conditions have a value or every
-    value is equal.
+    Returns ``{"J", "mean", "var", "z", "p", "p_method", "n", "n_groups", "reason"}``;
+    z and p are NaN, with the reason, when fewer than two conditions have a value or
+    every value is equal.
     """
     groups = _clean(samples)
     n = int(sum(g.size for g in groups))
@@ -110,13 +167,28 @@ def jonckheere_terpstra(samples: Sequence[ArrayLike]) -> dict:
     middle = g3 * t3 / (36 * n * (n - 1) * (n - 2)) if n > 2 else 0.0
     var = (n * (n - 1) * (2 * n + 5) - g5 - t5) / 72 + middle + g2 * t2 / (8 * n * (n - 1))
     z = (j - mean) / np.sqrt(var)
+    kept = [g for g in groups if g.size]
+    exact = (
+        stats.mwu_method(method) == "exact"
+        and n <= stats.EXACT_MAX_N
+        and math.prod(g.size + 1 for g in kept) <= EXACT_MAX_STATES
+    )
+    p = _exact_jt_p(kept, j) if exact else float(2 * _sps.norm.sf(abs(z)))
     return {
         **out,
         "var": float(var),
         "z": float(z),
-        "p": float(2 * _sps.norm.sf(abs(z))),
+        "p": p,
+        "p_method": JT_EXACT if exact else JT_NORMAL,
         "reason": "",
     }
 
 
-__all__ = ["MIN_GROUPS", "jonckheere_terpstra", "spearman_trend"]
+__all__ = [
+    "EXACT_MAX_STATES",
+    "JT_EXACT",
+    "JT_NORMAL",
+    "MIN_GROUPS",
+    "jonckheere_terpstra",
+    "spearman_trend",
+]

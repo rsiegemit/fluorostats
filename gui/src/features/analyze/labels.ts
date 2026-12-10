@@ -187,6 +187,21 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
       explanation: `Depth over which the signal falls to 37 % (1/e). Exponential fit R² = ${fmtNumber(fit.r_squared, 3)}.`,
     };
   }
+  // out of the depths sampled: censored, as the run's board says, never a poor fit
+  if (fit.censored === "above") {
+    const bound = fit.bound_um != null ? `${fmtNumber(fit.bound_um)} µm` : "the stack's depth";
+    return {
+      value: null,
+      explanation: `λ lies beyond the depths sampled (> ${bound}, right-censored): the signal barely falls over the stack, so λ is longer than that, not missing. Compare the AUC, which is not censored.`,
+    };
+  }
+  if (fit.censored === "below") {
+    const bound = fit.bound_um != null ? `${fmtNumber(fit.bound_um)} µm` : "a z-step";
+    return {
+      value: null,
+      explanation: `λ is shorter than a z-step (< ${bound}), so the slices cannot resolve it. Use the AUC values instead.`,
+    };
+  }
   if (fit.r_squared !== null) {
     return {
       value: null,

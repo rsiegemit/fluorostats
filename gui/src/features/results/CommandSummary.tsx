@@ -7,7 +7,7 @@ import { useAnalyses, useCommandCatalog, useCommandOutputs } from "@/api/hooks";
 import { EmptyState } from "@/components";
 import { PlainTable, WithTable } from "./CommandTables";
 import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
-import { TrendSection, useSourceConditions, type Conditions } from "./TrendSection";
+import { CensoringNote, TrendSection, useSourceConditions, type Conditions } from "./TrendSection";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
 import { FoldChart, MeanForests, NeededChart, StatisticChart, WelchChart } from "./StatsCharts";
@@ -96,6 +96,7 @@ function StatsSummary({ run }: { run: Run }) {
   if (sections.length === 0) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
   return (
     <div className={st.page}>
+      <CensoringNote config={run.config} />
       {sections.map((x) =>
         x.view === "trend" ? (
           <TrendSection key={x.file.path} title={x.title} tests={x.file} means={trendMeans ? fileNamed(run.files, trendMeans.file) : null} tool={tool} conditions={conditions} />
