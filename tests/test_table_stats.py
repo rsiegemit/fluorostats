@@ -276,7 +276,10 @@ def test_trend_equals_the_library_in_order_with_bh_per_test():
     d = _design(df, order=("C", "A", "B"))
     out = table_stats.trend(d)
     tab, means = out["trend.csv"], out["trend_means.csv"]
-    assert list(tab["test"]) == [table_stats.SPEARMAN_TREND_TEST] * 2 + [table_stats.JT_TEST] * 2
+    # 24 values in three groups: the JT p is exact (its test says so)
+    assert (
+        list(tab["test"]) == [table_stats.SPEARMAN_TREND_TEST] * 2 + [table_stats.JT_EXACT_TEST] * 2
+    )
     assert set(tab["order"]) == {"C < A < B"}
     samples = [df.loc[df.group == g, "m1"].to_numpy() for g in ("C", "A", "B")]
     rho = stats_trend.spearman_trend(samples)
@@ -285,10 +288,11 @@ def test_trend_equals_the_library_in_order_with_bh_per_test():
     assert m1.loc[table_stats.SPEARMAN_TREND_TEST, "statistic"] == rho["rho"]
     assert np.isnan(m1.loc[table_stats.SPEARMAN_TREND_TEST, "z"])
     assert (
-        m1.loc[table_stats.JT_TEST, ["statistic", "z", "p"]] == [jt["J"], jt["z"], jt["p"]]
+        m1.loc[table_stats.JT_EXACT_TEST, ["statistic", "z", "p"]] == [jt["J"], jt["z"], jt["p"]]
     ).all()
-    assert m1.loc[table_stats.JT_TEST, "n"] == 24 and m1.loc[table_stats.JT_TEST, "n_groups"] == 3
-    jt_rows = tab[tab.test == table_stats.JT_TEST]
+    jt_row = m1.loc[table_stats.JT_EXACT_TEST]
+    assert jt_row["n"] == 24 and jt_row["n_groups"] == 3
+    jt_rows = tab[tab.test == table_stats.JT_EXACT_TEST]
     assert list(jt_rows.q) == pytest.approx(list(stats.bh_fdr(jt_rows.p)))
     assert set(tab.correction) == {"Benjamini-Hochberg FDR across 2 metrics"}
     c = means[(means.metric == "m1") & (means.group == "C")].iloc[0]

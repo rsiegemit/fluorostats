@@ -10,7 +10,7 @@ import { axisTitle, metricInfo, metricValue } from "@/lib/metrics";
 import { isAnalysisId } from "@/lib/analyses";
 import { ProfileChart, type XAxis } from "../ProfileChart";
 import type { ProfileSeries } from "../summaryModel";
-import { pText, progressText, readings, rhoText, valueText, verdict } from "./sweepModel";
+import { pText, progressText, readings, rhoText, SWEEP_CAVEAT, valueText, verdict } from "./sweepModel";
 import s from "./Sweep.module.css";
 
 /** How often a sweep with runs still going is read again. */
@@ -68,6 +68,7 @@ export function SweepView({ path, order, control, jobs }: Props) {
           })}
         </ul>
         {progress && <p className={s.note}>{progress}</p>}
+        <p className={s.note}>{SWEEP_CAVEAT}</p>
       </div>
       {sw.measures.map((m) => (
         <MeasureSweep key={m} sweep={sw} measure={m} parentValue={parentValue} ordered={ordered} control={control} order={order} />
@@ -125,14 +126,16 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
 function ValuesTable({ sweep, measure, values, info, ordered }: { sweep: Sweep; measure: string; values: number[]; info: ReturnType<typeof metricInfo>; ordered: boolean }) {
   const cell = (value: number, c: string) => {
     const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
-    if (!mn || mn.mean === null) return "—";
+    const beyond = mn?.censored ? `${mn.censored} beyond the depths sampled` : "";
+    if (!mn || mn.mean === null) return beyond || "—";
     const { value: text, unit } = metricValue(info, mn.mean);
-    return unit === "%" ? `${text} %` : text;
+    const shown = unit === "%" ? `${text} %` : text;
+    return beyond ? `${shown} (+ ${beyond})` : shown;
   };
   const trend = (value: number) => sweep.trends.find((t) => t.measure === measure && t.value === value);
   return (
     <table className={s.table}>
-      <caption className={s.caption}>Mean per condition{ordered ? ", and Spearman’s ρ along the conditions’ order" : ""}</caption>
+      <caption className={s.caption}>Mean per condition{ordered ? ", and Spearman’s ρ along the conditions’ order (its q corrected over the run’s measures)" : ""}</caption>
       <thead>
         <tr>
           <th scope="col">{sweep.label}</th>
@@ -159,7 +162,7 @@ function ValuesTable({ sweep, measure, values, info, ordered }: { sweep: Sweep; 
                   {cell(value, c)}
                 </td>
               ))}
-              {ordered && <td className={s.r}>{t && t.rho !== null ? `${rhoText(t.rho)}, ${pText(t.p)}` : "—"}</td>}
+              {ordered && <td className={s.r}>{t && t.rho !== null ? `${rhoText(t.rho)}, ${pText(t.q ?? t.p).replace(/^p/, t.q == null ? "p" : "q")}` : "—"}</td>}
             </tr>
           );
         })}

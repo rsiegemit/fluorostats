@@ -13,8 +13,10 @@ export interface Entry {
   reader_missing: string | null;
   /** An image beside a raw stack in its folder: a preview, which no analysis reads. */
   derived?: boolean;
-  /** A label image or mask: ground truth to score a segmentation against, never a sample. */
+  /** Named like a label image or mask: ground truth to score a segmentation against, so Run asks before measuring it. */
   labels?: boolean;
+  /** The image beside it that it labels: a folder run leaves it out of its samples unless told otherwise. */
+  label_of?: string | null;
   /** A network volume mounted here, listed by name only: read only when the user opens it. */
   network?: boolean;
 }
@@ -223,7 +225,8 @@ export interface DepthOut {
     normalized: (number | null)[];
   };
   auc: Record<string, { absolute: number | null; normalized: number | null; covered_um: number; width_um: number }>;
-  fit: { lambda_um: number | null; I0: number | null; r_squared: number | null; fit_ok: boolean };
+  /** `censored`: "above" when λ is longer than the stack is deep (right-censored at `bound_um`), "below" when shorter than a z-step, else "". */
+  fit: { lambda_um: number | null; I0: number | null; r_squared: number | null; fit_ok: boolean; censored?: string; bound_um?: number | null };
   surface: { surface_mode: string; surface_offset_um: number | null; surface_censored_fraction: number | null };
   /** The fit is accepted (`fit_ok`) at this R² or above. */
   r2_threshold: number;
@@ -336,9 +339,11 @@ export interface Sweep {
   /** The runs' main measures, as per-sample columns. */
   measures: string[];
   runs: SweepRun[];
-  means: { value: number; measure: string; condition: string; mean: number | null; sem: number | null; n: number }[];
+  /** `censored`: samples whose value lies beyond the depths sampled (right-censored λ), left out of `mean` and `n`. */
+  means: { value: number; measure: string; condition: string; mean: number | null; sem: number | null; n: number; censored?: number }[];
   contrasts: { value: number; measure: string; group_a: string; group_b: string; cliffs_delta: number | null; p: number | null; q: number | null }[];
-  trends: { value: number; measure: string; rho: number | null; p: number | null; n: number }[];
+  /** `q`: the trend's p corrected over the run's measures at that value (Benjamini–Hochberg). */
+  trends: { value: number; measure: string; rho: number | null; p: number | null; q?: number | null; n: number }[];
 }
 
 export interface JobIn {

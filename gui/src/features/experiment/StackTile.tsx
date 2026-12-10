@@ -11,7 +11,6 @@ import { SuggestionMark } from "./SuggestionMark";
 import { Thumb } from "./Thumb";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
-import { withoutCondition } from "./naming";
 
 const MOVE_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -20,8 +19,9 @@ const modifiers = (ev: MouseEvent | KeyboardEvent): Modifiers => ({ shift: ev.sh
 
 interface StackTileProps {
   stack: DraftStack;
-  /** Its condition's name: the caption does not repeat it ("(1)" under "Gel A day 1"). */
-  condition: string;
+  /** Its caption while not edited: its name without its condition's ("(1)" under "Gel A day 1"), cut to stay
+      apart from its neighbours' (distinctNames); its whole name when not given. */
+  shortName?: string;
   selected: boolean;
   /** A dragged tile leaves a faint square where it was. */
   lifted: boolean;
@@ -53,7 +53,7 @@ interface StackTileProps {
 /** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
     with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
     tile is pointed at, focused or selected (the bulk bar marks a selection too). */
-export function StackTile({ stack, condition, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
+export function StackTile({ stack, shortName, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const extra = usesExtras && stack.role === "aux";
@@ -101,7 +101,7 @@ export function StackTile({ stack, condition, selected, lifted, slotBefore, uses
           </Tag>
         </span>
       )}
-      <TileName name={name} caption={withoutCondition(name, condition)} file={file} onLabel={onLabel} />
+      <TileName name={name} caption={shortName ?? name} file={file} onLabel={onLabel} />
     </div>
   );
 }

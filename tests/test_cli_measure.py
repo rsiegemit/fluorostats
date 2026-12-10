@@ -156,3 +156,19 @@ def test_a_one_slice_volume_is_refused_by_the_3d_measures():
         cli_measure.measure_loaded_volume(
             arr, meta, ch_override=None, no_skeleton=True, prune=False, min_branch_length=0, **SEG3D
         )
+
+
+@pytest.mark.parametrize("cmd, maker", [("quant3d", blob_3d), ("quant2d", blob_2d)])
+def test_a_label_image_beside_its_image_is_left_out_and_recorded(tmp_path, cmd, maker):
+    make_dataset(tmp_path / "in", maker)
+    mask = tmp_path / "in" / "GelMA" / "s0_mask.tif"
+    tifffile.imwrite(mask, (maker(0) > 0).astype(np.uint8))
+    out = _quant(tmp_path, cmd, maker)
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["label_images_left_out"] == [str(mask.resolve())]
+    assert record["label_images"] == "beside"
+    assert "s0_mask.tif" not in set(pd.read_csv(out / "per_file.csv")["file"])
+    out = _quant(tmp_path, cmd, maker, "--label-images", "none", "--overwrite")
+    record = json.loads((out / "run_config.json").read_text())
+    assert "label_images_left_out" not in record
+    assert "s0_mask.tif" in set(pd.read_csv(out / "per_file.csv")["file"])

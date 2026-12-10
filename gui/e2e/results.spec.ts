@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { apiClient, dataRoot, expect, login, runExperimentJob, test } from "./fixtures";
+import { apiClient, chooseTable, dataRoot, expect, login, panelAction, runExperimentJob, test } from "./fixtures";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VERSION = /^version = "(.+)"$/m.exec(readFileSync(path.resolve(here, "..", "..", "pyproject.toml"), "utf8"))![1]!;
@@ -90,15 +90,20 @@ test.describe("a finished domains run", () => {
     const finding = share.getByText(/^Higher mean in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)\./);
     await expect(finding).toBeVisible();
     await expect(finding).not.toContainText(/significan|differs|;/i);
-    await expect(share.getByText(/^Cliff.s δ of (Control|Treated) against (Control|Treated) [+−]?\d\.\d\d \(/)).toBeVisible();
-    await expect(share.getByRole("group", { name: "What to do with Share of gel volume" }).getByRole("button")).toHaveText([
-      "Compare",
-      "Plan",
-      "Figure",
-      "Agree",
-      "Samples",
-      "",
+    // the statistics on one results-sheet line under the chart
+    await expect(share.getByText(/^\u2068?(Control|Treated)\u2069? vs \u2068?(Control|Treated)\u2069? · δ [+−]?\d\.\d\d · (U \d+ · )?q /)).toBeVisible();
+    // one action as a word, the rest in the "⋯" menu, both on the head's line
+    const actions = share.getByRole("group", { name: "What to do with Share of gel volume" });
+    await expect(actions.getByRole("button")).toHaveText(["Compare", ""]);
+    await actions.getByRole("button", { name: "More for Share of gel volume" }).press("Enter");
+    await expect(page.getByRole("menu", { name: "More for Share of gel volume" }).getByRole("menuitem").or(page.getByRole("menu").getByRole("menuitemcheckbox"))).toHaveText([
+      "Plan sample size",
+      "Make a figure…",
+      "Agree with another measure…",
+      "Show samples",
+      "Download values as CSV",
     ]);
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("navigation", { name: "Results" }).getByRole("button", { name: /^Share of gel volume/ })).toBeVisible();
     // The analysis's own views: every structure's size, and inside vs surrounding gel by depth; then every test.
     await expect(panel.getByRole("heading", { name: "Structures", exact: true })).toBeVisible();
@@ -212,7 +217,7 @@ test.describe("a finished domains run", () => {
     test.setTimeout(120_000);
     const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
     const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
-    await share.getByRole("button", { name: "Plan sample size" }).click();
+    await panelAction(share, "Plan sample size");
     const body = (await submitted).postDataJSON() as { kind: string; input_file: string; params: Record<string, unknown> };
     expect(body.kind).toBe("power");
     expect(body.input_file).toMatch(/domains_per_stack\.csv$/);
@@ -225,7 +230,7 @@ test.describe("a finished domains run", () => {
 
   test("Make a figure opens a sheet with the exported figure live, and exports it with its caption", async ({ page }) => {
     const share = tabPanel(page).getByRole("region", { name: /Share of gel volume/ });
-    await share.getByRole("button", { name: "Make a figure" }).click();
+    await panelAction(share, "Make a figure…");
     const sheet = page.getByRole("dialog", { name: "Make a figure" });
     const figure = sheet.getByRole("img", { name: /^Share of gel volume\. Control: mean/ });
     await expect(figure).toBeVisible();
@@ -244,14 +249,14 @@ test.describe("a finished domains run", () => {
 
   test("Tables › Make a figure keeps the run's condition colours and waits for a measure", async ({ page }) => {
     await tab(page, /^Tables/).click();
-    await tabPanel(page).getByRole("navigation", { name: "Tables" }).locator('[title="domains_per_stack.csv"]').click();
+    await chooseTable(tabPanel(page), "Per stack");
     await tabPanel(page).getByRole("button", { name: "Analyse", exact: true }).click();
     await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Make a figure…" }).click();
     const dialog = page.getByRole("dialog", { name: "Make a figure" });
     const run = dialog.getByRole("button", { name: "Run" });
     await expect(dialog.getByText("Choose Measures to plot.")).toBeVisible();
     await expect(run).toBeDisabled();
-    await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("checkbox").first().check();
+    await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("switch").first().check();
     await expect(run).toBeEnabled();
     // the request is what is checked: it is not sent on, so no figure job runs beside the other tests
     const submitted = new Promise<Record<string, unknown>>((resolve) =>
@@ -326,7 +331,6 @@ test.describe("a finished domains run", () => {
 
   test("Tables runs Compare groups on the open table of structures, and on the per-sample table while the tests are open", async ({ page }) => {
     await tab(page, /^Tables/).click();
-    const files = tabPanel(page).getByRole("navigation", { name: "Tables" });
     const compareOn = async (name: string) => {
       await tabPanel(page).getByRole("button", { name: "Analyse" }).click();
       await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Compare groups…" }).click();
@@ -337,29 +341,28 @@ test.describe("a finished domains run", () => {
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     };
-    await files.getByRole("button", { name: /^Per structure/ }).click();
+    await chooseTable(tabPanel(page), "Per structure");
     await compareOn("the per structure table");
-    await files.getByRole("button", { name: /^Comparisons/ }).click();
+    await chooseTable(tabPanel(page), "Comparisons");
     await compareOn("the per stack table");
   });
 
   test("Tables lists the run's CSV files and sorts a column both ways", async ({ page }) => {
     await tab(page, /^Tables/).click();
     await expect(page).toHaveURL(/tab=tables/);
-    const files = tabPanel(page).getByRole("navigation", { name: "Tables" });
-    // each file named in words, its file name on hover
-    for (const [words, name] of [
-      ["Per stack", "domains_per_stack.csv"],
-      ["Per structure", "domains_per_domain.csv"],
-      ["Per condition", "domains_group_summary.csv"],
-      ["Comparisons", "contrasts.csv"],
-    ] as const) {
-      await expect(files.getByRole("button", { name: new RegExp(`^${words.replace(/[()]/g, "\\$&")}`) })).toHaveAttribute("title", name);
-    }
+    // each file named in words in the toolbar, no column of names beside the table
+    const files = tabPanel(page).getByRole("radiogroup", { name: "Tables" }).or(tabPanel(page).getByRole("combobox", { name: "Tables" }));
+    for (const words of ["Per stack", "Per structure", "Per condition", "Comparisons"]) await expect(files).toContainText(words);
+    await expect(tabPanel(page).getByRole("navigation", { name: "Tables" })).toHaveCount(0);
 
-    await files.getByRole("button", { name: /^Per stack/ }).click();
+    // the test every comparison shares is said once above the table, not repeated down a column
+    await chooseTable(tabPanel(page), "Comparisons");
+    await expect(tabPanel(page).getByText(/^Mann–Whitney U, two-sided · Benjamini–Hochberg FDR/)).toBeVisible();
+    await expect(tabPanel(page).getByRole("columnheader", { name: "Test", exact: true })).toHaveCount(0);
+
+    await chooseTable(tabPanel(page), "Per stack");
     const table = tabPanel(page).getByRole("table");
-    await expect(tabPanel(page).getByText(/^4 rows, \d+ columns$/)).toBeVisible();
+    await expect(tabPanel(page).getByText(/^4 rows · \d+ columns$/)).toBeVisible();
     const header = table.getByRole("columnheader", { name: "Stack", exact: true });
     const firstStack = async () => {
       const col = await table.getByRole("columnheader").allInnerTexts();
@@ -375,26 +378,29 @@ test.describe("a finished domains run", () => {
     await expect(await firstStack()).toHaveText("t2");
   });
 
-  test("Figures shows thumbnails and the lightbox opens and closes with Esc", async ({ page }) => {
+  test("Figures lists every figure beside a large view, and the lightbox opens and closes with Esc", async ({ page }) => {
     await tab(page, /^Figures/).click();
     const panel = tabPanel(page);
-    const thumbs = panel.getByRole("button", { name: /^Enlarge / });
-    await expect(thumbs).toHaveCount(8); // a QC overlay and a 3D render per stack
-    // Thumbnails are real, loaded images.
-    const img = thumbs.first().locator("img");
+    const rows = panel.getByRole("navigation", { name: "Figures" }).getByRole("button");
+    await expect(rows).toHaveCount(8); // a QC overlay and a 3D render per stack
+    // the first is chosen and shown large, a real, loaded image, whole inside its pane
+    const title = (await rows.first().getAttribute("title"))!;
+    await expect(rows.first()).toHaveAttribute("aria-current", "true");
+    const view = panel.getByRole("region", { name: title });
+    const img = view.getByRole("img", { name: title });
     await expect(img).toBeVisible();
     await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
-    // every thumbnail shows its whole figure, inside its mat: nothing cropped
-    for (const thumb of await thumbs.all()) {
-      const [mat, print] = [(await thumb.boundingBox())!, (await thumb.locator("img").boundingBox())!];
-      expect(print.x).toBeGreaterThanOrEqual(mat.x);
-      expect(print.y).toBeGreaterThanOrEqual(mat.y);
-      expect(print.x + print.width).toBeLessThanOrEqual(mat.x + mat.width + 0.5);
-      expect(print.y + print.height).toBeLessThanOrEqual(mat.y + mat.height + 0.5);
-    }
+    const [pane, print] = [(await view.boundingBox())!, (await img.boundingBox())!];
+    expect(print.x + print.width).toBeLessThanOrEqual(pane.x + pane.width + 0.5);
+    expect(print.y + print.height).toBeLessThanOrEqual(pane.y + pane.height + 0.5);
+    // ↓ steps to the next figure in the list
+    await rows.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(rows.nth(1)).toBeFocused();
+    await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
+    await page.keyboard.press("ArrowUp");
 
-    const title = (await thumbs.first().getAttribute("aria-label"))!.replace(/^Enlarge /, "");
-    await thumbs.first().click();
+    await view.getByRole("button", { name: `Enlarge ${title}` }).click();
     const lightbox = page.getByRole("dialog", { name: title });
     await expect(lightbox).toBeVisible();
     await expect(lightbox.getByRole("img", { name: title })).toBeVisible();
@@ -403,7 +409,7 @@ test.describe("a finished domains run", () => {
     await expect(lightbox.getByRole("button", { name: "Close (Esc)" })).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("dialog")).toContainText("2 of 8");
-    const second = (await thumbs.nth(1).getAttribute("aria-label"))!.replace(/^Enlarge /, "");
+    const second = (await rows.nth(1).getAttribute("title"))!;
     await expect(page.getByRole("dialog").getByRole("status")).toHaveText(`Figure 2 of 8: ${second}`);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);

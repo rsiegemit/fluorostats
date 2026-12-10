@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useJobs, useRun } from "@/api/hooks";
 import type { Job } from "@/api/types";
-import { Button } from "@/components";
 import { sortJobs } from "@/features/jobs/jobModel";
 import { defaultRun } from "@/features/jobs/runLabel";
 import { readRecent, withRecent, writeRecent } from "@/features/jobs/paletteModel";
@@ -76,7 +75,7 @@ export function ResultsWorkspace() {
   return (
     <section className={s.workspace} aria-label="Run">
       {params.get("table") === "1" && <OpenTable onClose={closeTable} />}
-      <RunPane jobId={jobId} job={job} path={path} loading={isPending} rail={rail} browsing={browsing} onOpenFolder={() => setBrowsing(true)} />
+      <RunPane jobId={jobId} job={job} path={path} loading={isPending} rail={rail} browsing={browsing} newest={scoring && !fallback ? (defaultRun(sorted) ?? null) : null} />
     </section>
   );
 }
@@ -117,12 +116,14 @@ interface RunPaneProps {
   /** The list of runs and opened folders. */
   rail: ReactNode;
   browsing: boolean;
-  onOpenFolder: () => void;
+  /** Asked to score a run when none here can be: the newest run, to open instead (null: none to score, none at all, or not asked). */
+  newest: Job | null;
 }
 
-/** What the run pane shows: the chosen job or folder, or one line on why there is nothing to show. */
-function RunPane({ jobId, job, path, loading, rail, browsing, onOpenFolder }: RunPaneProps) {
+/** What the run pane shows: the chosen job or folder, or, at the top left, one line on why there is nothing to show and what to do. */
+function RunPane({ jobId, job, path, loading, rail, browsing, newest }: RunPaneProps) {
   const navigate = useNavigate();
+  const [, setParams] = useSearchParams();
   const runs = <RunsToggle open={browsing}>{rail}</RunsToggle>;
   if (jobId && job) return <RunView key={job.id} job={job} path={job.output_dir} runs={runs} />;
   if (path && !jobId) return <RunView key={path} job={null} path={path} runs={runs} />;
@@ -133,20 +134,24 @@ function RunPane({ jobId, job, path, loading, rail, browsing, onOpenFolder }: Ru
         {rail}
       </div>
       <div className={v.main}>
+        <h1 className="visually-hidden">Results</h1>
         {jobId ? (
-          <>
-            <h1 className="visually-hidden">Results</h1>
-            <p className={v.oneLine}>This run is no longer listed. Open its folder again from All runs.</p>
-          </>
+          <p className={v.oneLine}>This run is no longer listed. Open its folder again from All runs.</p>
+        ) : newest ? (
+          // asked to score, but no run here saved objects to score: say so beside the runs, never "no runs"
+          <p className={v.oneLine}>
+            No run here can be scored against ground truth: scoring needs a 2D or 3D run that saved its objects.{" "}
+            <button type="button" className={v.lineAction} onClick={() => setParams({ job: newest.id })}>
+              Open the newest run
+            </button>
+          </p>
         ) : (
-          <div className={v.nothing}>
-            <h1 className={v.nothingTitle}>No runs yet</h1>
-            <p>Run an experiment, or open a results folder from an earlier run.</p>
-            <div className={v.nothingActions}>
-              <Button onClick={() => navigate("/experiment")}>{SHORTCUTS.goExperiment.label}</Button>
-              <Button onClick={onOpenFolder}>Open a results folder…</Button>
-            </div>
-          </div>
+          <p className={v.oneLine}>
+            No runs yet. Run an experiment, or open an earlier run’s folder from All runs.{" "}
+            <button type="button" className={v.lineAction} onClick={() => navigate("/experiment")}>
+              {SHORTCUTS.goExperiment.label}
+            </button>
+          </p>
         )}
       </div>
     </div>

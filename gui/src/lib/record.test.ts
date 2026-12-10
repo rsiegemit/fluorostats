@@ -293,6 +293,47 @@ describe("methodsParagraph", () => {
     const many = ["/a", "/b", "/c", "/d"];
     expect(methodsParagraph({ ...quant3d, blanks_left_out: many })).toContain("Four files were chosen as blanks (no-dye control) and left out of the samples.");
     expect(methodsParagraph(quant3d)).not.toContain("blank");
+    const labels = { ...quant3d, label_images: "beside", label_images_left_out: ["/d/A/X 1 mask.tif"] };
+    expect(readRecord(labels)!.labelsLeftOut).toEqual(["/d/A/X 1 mask.tif"]);
+    expect(readRecord(labels)!.settings.some((s) => s.key.startsWith("label_images"))).toBe(false);
+    expect(methodsParagraph(labels)).toContain("One file (X 1 mask.tif) named as a label image or mask was left out of the samples.");
+    expect(methodsParagraph({ ...quant3d, label_images_left_out: ["/a", "/b"] })).toContain("Two files (a and b) named as label images or masks were left out of the samples.");
+  });
+
+  it("says which Live/Dead stacks had their channels taken by position, and whether they were counted", () => {
+    const viability = { tool: "viability", status: "complete", resolved: { groups: [{ name: "Day 5", stacks: [{ label: "Day 5 (1)", path: "/d/1.oir" }] }] } };
+    const flag = (stack: string, role: string) => ({ group: "Day 5", stack, role, note: "DAPI and Alexa Fluor 647" });
+    expect(methodsParagraph(viability)).not.toContain("taken by position");
+    expect(methodsParagraph({ ...viability, channel_flags: [flag("Day 5 (1)", "aux")] })).toContain(
+      "For one stack (Day 5 (1)), no channel name identified the live or dead dye, so the channels were taken by position; it was kept out of the condition means and tests.",
+    );
+    expect(methodsParagraph({ ...viability, channel_flags: [flag("a", "primary"), flag("b", "primary")] })).toContain("For two stacks (a and b), no channel name identified the live or dead dye, so the channels were taken by position; they were counted in the condition means and tests.");
+    expect(methodsParagraph({ ...viability, channel_flags: [flag("a", "aux"), flag("b", "primary")] })).toContain("; one of them was kept out of the condition means and tests.");
+    expect(methodsParagraph({ ...viability, channel_flags: [flag("a", "aux"), flag("b", "aux")] })).toContain("they were kept out of the condition means and tests");
+    expect(methodsParagraph({ ...viability, channel_flags: [flag("a", "primary")] })).toContain("it was counted in the condition means and tests");
+    const four = ["a", "b", "c", "d"].map((s) => flag(s, "aux"));
+    expect(methodsParagraph({ ...viability, channel_flags: four })).toContain("For four stacks, no channel name");
+    expect(methodsParagraph({ ...viability, live_channel: 0, dead_channel: 1, resolved: { ...viability.resolved, live_channel: 0, dead_channel: 1 }, channel_flags: four })).not.toContain("taken by position");
+  });
+
+  it("never says the channels were identified by dye names when no name showed one, nor writes a placeholder as a dye", () => {
+    const stacks = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `s${i}`, path: `/d/s${i}.tif` }));
+    const run = (n: number, extra: Record<string, unknown> = {}) => ({ tool: "viability", status: "complete", resolved: { groups: [{ name: "A", stacks: stacks(n) }], ...extra } });
+    const flags = (n: number) => Array.from({ length: n }, (_, i) => ({ group: "A", stack: `s${i}`, role: "primary", note: "no channel name shows a live or dead dye (channels: none)" }));
+    // no names at all (an ImageJ file), every stack by position
+    const all = methodsParagraph({ ...run(2), channel_flags: flags(2) });
+    expect(all).toContain("(live and dead channels taken by position, as no channel name showed a live or dead dye)");
+    expect(all).not.toContain("identified by their dye names");
+    // some stacks by name, some by position
+    expect(methodsParagraph({ ...run(3), channel_flags: flags(1) })).toContain("(live and dead channels identified by their dye names except in the stacks named below, taken by position)");
+    expect(methodsParagraph(run(2))).toContain("(live and dead channels identified by their dye names)");
+    // one channel set, the other found: said apart
+    expect(methodsParagraph({ ...run(2, { live_channel: 4 }), channel_flags: flags(2) })).toContain("(live channel 5, dead channel taken by position, as no channel name showed a live or dead dye)");
+    expect(methodsParagraph(run(2, { dead_channel: 1 }))).toContain("(dead channel 2, live channel identified by its dye name)");
+    // six channels named only "Ch1"…"Ch6": the numbers, never the placeholders, as if they were dyes
+    const six = { ...run(2, { live_channel: 4, dead_channel: 5 }), channel_names: ["Ch1", "Ch2", "Ch3", "Ch4", "C5", "Channel 6"] };
+    expect(methodsParagraph(six)).toContain("(live channel 5, dead channel 6)");
+    expect(methodsParagraph({ ...six, channel_names: ["DAPI", "Ch2", "Ch3", "Ch4", "Calcein", "EthD-1"] })).toContain("(live channel Calcein, dead channel EthD-1)");
   });
 
   it("says when files named like blanks were measured as samples, in a folder run or an experiment", () => {

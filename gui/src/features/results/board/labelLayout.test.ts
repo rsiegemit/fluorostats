@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { countCaption, crowded, nameLayout } from "./labelLayout";
+import { countCaption, crowded, ellipsis, nameLayout } from "./labelLayout";
 import { startWidth, widerFigure } from "./figure";
 
 const NINE = ["GelMA 1D", "GelMA 7D", "GelMA 14D", "Hybrid 1D", "Hybrid 7D", "Hybrid 14D", "Z-stacks µ 14D", "immuno 14D (100%)", "14 Days middle regions – new acquisition, 10 % w/v GelMA at 37 °C on µ-slide"];
 
 describe("condition names under their columns", () => {
+  it("cut two long names that share their start so they still read apart (OOD very_long)", () => {
+    const stem = "x".repeat(130);
+    const [a, b] = [`${stem} sample from the left gel, day 7`, `${stem} sample from the right gel, day 14`];
+    expect(ellipsis(a, 30)).not.toBe(ellipsis(b, 30));
+    expect(ellipsis(a, 30).length).toBeLessThanOrEqual(30);
+    expect(ellipsis("short", 30)).toBe("short");
+  });
   it("stay on one line when every name fits", () => {
     expect(nameLayout(["GelMA", "Hybrid"], 200, 12)).toEqual({ mode: "flat", lines: [["GelMA"], ["Hybrid"]], cut: false, depth: 0 });
   });
@@ -19,7 +26,7 @@ describe("condition names under their columns", () => {
     const l = nameLayout(NINE, 40, 12);
     expect(l.mode).toBe("angled");
     expect(l.cut).toBe(true);
-    expect(l.lines[8]![0]!.endsWith("…")).toBe(true);
+    expect(l.lines[8]![0]!).toMatch(/.…./); // cut in its middle, its end kept
     expect(l.lines[7]).toEqual(["immuno 14D (100%)"]);
     expect(l.depth).toBeGreaterThan(0);
   });
