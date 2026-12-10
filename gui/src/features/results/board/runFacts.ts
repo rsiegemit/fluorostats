@@ -4,6 +4,7 @@
 import type { Run } from "@/api/types";
 import { isObj } from "@/lib/record";
 import { CONTROL_SERIES, figureSeriesHex, seriesHex } from "@/lib/color";
+import { naturalCompare } from "@/features/library/libraryModel";
 
 type Config = Run["config"];
 
@@ -14,8 +15,25 @@ function groupsOf(config: Config): Record<string, unknown>[] {
   return resolved.length ? resolved : from(config?.manifest);
 }
 
-/** Condition names in manifest order, so each condition keeps its colour everywhere. */
-export const conditionOrder = (config: Config): string[] => groupsOf(config).flatMap((g) => (typeof g.name === "string" && g.name ? [g.name] : []));
+/** A file's condition as a folder analysis's --condition-from names it (`cli_paths.CONDITION_FROM`). */
+function conditionOfFile(path: string, from: unknown): string {
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  if (from === "filename") return (parts.at(-1) ?? "").replace(/(\.ome)?\.[^.]+$/i, "");
+  return parts.at(from === "grandparent" ? -3 : -2) ?? "";
+}
+
+/**
+ * Condition names in the run's own order, so each condition keeps its colour everywhere:
+ * a manifest's order; for a folder analysis, the conditions of the files it read in
+ * natural order ("Day 2" before "Day 14"), as Experiment lists them.
+ */
+export function conditionOrder(config: Config): string[] {
+  const named = groupsOf(config).flatMap((g) => (typeof g.name === "string" && g.name ? [g.name] : []));
+  if (named.length) return named;
+  const read = isObj(config?.files_read) && Array.isArray(config.files_read.files) ? config.files_read.files : [];
+  const files = read.filter((f): f is string => typeof f === "string");
+  return [...new Set(files.map((f) => conditionOfFile(f, config?.condition_from)))].filter(Boolean).sort(naturalCompare);
+}
 
 /**
  * The control condition the run names, if any: a `control` naming it (in the manifest or
@@ -76,6 +94,19 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
     ...(flagged.length ? [{ summary: `${flagged.length} possible extra field${s(flagged.length)} counted as sample${s(flagged.length)}`, detail: flagged.join(", ") }] : []),
     ...(gone.length ? [{ summary: `${gone.length} stack${s(gone.length)} left out`, detail: gone.map(shortStack).join(", ") }] : []),
   ];
+}
+
+/**
+ * When some conditions had a blank stack subtracted and others had none: a warning naming
+ * those without, whose values are not background-subtracted. Empty otherwise.
+ */
+export function blankWarnings(config: Config): { summary: string; detail: string }[] {
+  const groups = groupsOf(config);
+  const has = (g: Record<string, unknown>) => (Array.isArray(g.background) ? g.background.length > 0 : typeof g.background === "string" && g.background !== "");
+  const without = groups.filter((g) => !has(g)).map((g) => String(g.name ?? ""));
+  if (!without.length || without.length === groups.length) return [];
+  const one = without.length === 1;
+  return [{ summary: `${without.length} condition${one ? "" : "s"} without a blank`, detail: `${without.join(", ")}: not background-subtracted, unlike the others` }];
 }
 
 /** Each sample's stack file by its label, for "Open in Explore". */

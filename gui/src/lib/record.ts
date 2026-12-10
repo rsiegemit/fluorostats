@@ -43,6 +43,8 @@ export interface RecordView {
   channelNames: string[];
   /** A blank (no-dye) stack was subtracted: a condition or the files read name one. */
   blanked: boolean;
+  /** When others had a blank, the conditions that had none, so were not background-subtracted. */
+  unblanked: string[];
 }
 
 const LABELS: Record<string, string> = {
@@ -260,5 +262,6 @@ export function readRecord(
     readers: Object.entries(readers).map(([k, v]) => [k, v === true] as [string, boolean]),
     channelNames,
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
+    unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
   };
 }

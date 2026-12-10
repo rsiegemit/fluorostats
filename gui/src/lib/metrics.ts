@@ -373,6 +373,12 @@ export function columnMetric(column: string, analysis?: AnalysisId | null): { in
 export const validityFilters = (metrics: readonly string[], columns: readonly string[]): string[] =>
   [...new Set(metrics.flatMap((m) => columnMetric(m).info.validWhen ?? []))].filter((c) => columns.includes(c)).map((c) => `${c}=1`);
 
+/** A value axis's title: the measure and its unit, "Volume fraction (%)", "Network length (µm)"; never the unit twice ("Normalised AUC, 0–200 µm"). */
+export function axisTitle(info: Pick<MetricInfo, "label" | "format" | "unit">): string {
+  const unit = info.format === "percent" ? "%" : info.format === "fold" ? "×" : info.unit;
+  return unit && !info.label.includes(unit) ? `${info.label} (${unit})` : info.label;
+}
+
 /** A value in its metric's format: the number, and the unit to show beside it ("%" for a share). */
 export function metricValue(info: MetricInfo, v: Scalar | undefined): { value: string; unit?: string } {
   const x = asFinite(v);

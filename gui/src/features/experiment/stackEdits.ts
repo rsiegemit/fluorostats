@@ -1,7 +1,7 @@
 // Edits that act on several stacks at once, or move them: the bulk bar, drag
 // reorder and its keyboard path, and choosing the control. Pure and immutable.
 
-import { CONTROL_SERIES, SERIES_COUNT } from "@/lib/color";
+import { CONDITION_COLOURS, CONTROL_SERIES, seriesOf } from "@/lib/color";
 import type { Condition, Draft, DraftStack, Role } from "./model";
 
 export type StackAction =
@@ -15,10 +15,10 @@ export type StackAction =
 export const STACK_ACTIONS: ReadonlySet<string> = new Set<StackAction["type"]>(["moveStacks", "setRoles", "removeStacks", "setControl"]);
 
 /** The condition colours other than the control's grey, in order. */
-const COLORS = Array.from({ length: SERIES_COUNT }, (_, i) => i).filter((i) => i !== CONTROL_SERIES);
+const COLORS = Array.from({ length: CONDITION_COLOURS }, (_, rank) => seriesOf(rank));
 
-/** The colour of the `rank`-th condition that is not the control (wrapping). */
-export const colorAt = (rank: number) => COLORS[rank % COLORS.length]!;
+/** The colour of the `rank`-th condition that is not the control: never the grey; past the colours, a colour again with another shape. */
+export const colorAt = (rank: number) => seriesOf(rank);
 
 /** The lowest condition colour no condition uses yet, never the control's grey. */
 export function nextColor(conditions: Condition[]): number {

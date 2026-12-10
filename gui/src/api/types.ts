@@ -11,6 +11,8 @@ export interface Entry {
   modified: number;
   format: string | null;
   reader_missing: string | null;
+  /** An image beside a raw stack in its folder: a preview, which no analysis reads. */
+  derived?: boolean;
 }
 
 /** A readable file format (`io.FORMATS`); `name` is what `Entry.format` names. */

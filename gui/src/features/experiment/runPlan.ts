@@ -35,10 +35,15 @@ export interface RunPlan {
   figures: boolean;
 }
 
-/** One setting's value in words: a choice's label, a channel's name, a number with its unit. */
-export function settingValue(p: Param, v: unknown, channels: readonly ChannelInfo[]): string {
+/**
+ * One setting's value in words: a choice's label, a channel's name, a number with its unit.
+ * A switch is in the sense the form shows it ("Measure network branches", not --no-skeleton);
+ * one left unset is at its default.
+ */
+export function settingValue(p: Param, given: unknown, channels: readonly ChannelInfo[]): string {
+  const v = given === undefined && typeof p.default === "boolean" ? p.default : given;
   if (v === null || v === undefined || v === "") return "Automatic";
-  if (typeof v === "boolean") return (p.invert ? !v : v) ? "On" : "Off";
+  if (typeof v === "boolean") return v ? "On" : "Off";
   if (p.kind === "channel" && typeof v === "number") return channels[v]?.name ?? `Channel ${v + 1}`;
   if (p.kind === "windows") return formatWindows(v);
   if (typeof v === "string") return p.choice_labels?.[v] ?? v;
