@@ -262,7 +262,8 @@ def get_meta(request: Request, path: str) -> StackMeta:
             for c in range(st.data.shape[0])
         ],
         warnings=st.warnings,
-        live_dead_note=channel_note(names),
+        # the channels as the GUI names them ("Channel 1", not the reader's "Ch1")
+        live_dead_note=channel_note([channel_label(names, c) for c in range(st.data.shape[0])]),
     )
 
 
