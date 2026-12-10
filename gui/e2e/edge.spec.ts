@@ -71,6 +71,7 @@ test.describe("a folder run with a blank, a truncated stack and a 2D image", () 
   test("leaves the blank chosen out of the samples and says so, above every view and in Methods", async ({ page }) => {
     const notice = page.getByRole("region", { name: "Run" }).getByRole("note").filter({ hasText: "left out as a blank" });
     await expect(notice).toContainText("1 file left out as a blank");
+    await notice.getByRole("button", { name: "Show" }).click();
     await expect(notice.getByRole("list", { name: "Files left out as blanks" }).getByRole("listitem")).toHaveText(["A/blank.tifchosen as a blank"]);
     await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Record/ }).click();
     await expect(notice).toBeVisible();

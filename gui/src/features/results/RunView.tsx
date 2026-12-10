@@ -18,7 +18,7 @@ import { partialRun } from "@/features/experiment/runProgress";
 import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
-import { sampleNames } from "./figures";
+import { groupFigures, sampleNames } from "./figures";
 import { RecordTab } from "./RecordTab";
 import { ScoreRun } from "./ScoreRun";
 import { BlankNotices } from "./BlankNotices";
@@ -214,6 +214,8 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
   const tab = asked === "sweep" && !swept ? "summary" : asked;
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
+  // a figure counts once, written as a PNG, a PDF or both, as the Figures tab shows it
+  const shown = groupFigures(figures).reduce((n, g) => n + g.figures.length, 0);
   const footer = (
     <>
       <ExportMenu run={run} path={path} state={exportMenu ?? own} />
@@ -235,7 +237,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
         tabs={[
           { value: "summary", label: "Summary" },
           { value: "tables", label: <TabLabel text="Tables" count={tables.length} /> },
-          { value: "figures", label: <TabLabel text="Figures" count={figures.length} /> },
+          { value: "figures", label: <TabLabel text="Figures" count={shown} /> },
           { value: "record", label: "Record" },
           ...(swept ? [{ value: "sweep" as const, label: "Sweep" }] : []),
         ]}

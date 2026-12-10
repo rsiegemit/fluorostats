@@ -348,9 +348,12 @@ function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Recor
   const name = (c: unknown) => (typeof c === "string" ? (labels[c] ?? metricInfo(c).label) : "");
   if (cmd.id === "agreement") return values.method_a && values.method_b ? `${name(values.method_a)} and ${name(values.method_b)}` : null;
   const metrics = Array.isArray(values.metrics) ? values.metrics : [];
-  if (metrics.length !== 1) return null;
   const order = typeof values.order === "string" ? values.order.split(",").map((g) => g.trim()).filter(Boolean) : [];
-  return trendOnly(values) && order.length >= 2 ? `${name(metrics[0])} across ${order[0]} → ${order[order.length - 1]}` : name(metrics[0]);
+  const series = trendOnly(values) && order.length >= 2 ? ` across ${order[0]} → ${order[order.length - 1]}` : null;
+  // a trend in several measures at once (the board's "Test a trend in all 4 measures") is named by its count and series
+  if (metrics.length > 1 && series) return `${metrics.length} measures${series}`;
+  if (metrics.length !== 1) return null;
+  return `${name(metrics[0])}${series ?? ""}`;
 }
 
 /**
