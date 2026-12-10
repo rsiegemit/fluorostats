@@ -125,6 +125,7 @@ describe("settings in words", () => {
     expect(settingValue("min_diameter_um", 20)).toBe("20 µm");
     expect(settingValue("smooth_sigma_um", [5, 7.5, 7.5])).toBe("5, 7.5, 7.5 µm");
     expect(settingValue("downsample_xy", 2)).toBe("2×");
+    expect(settingValue("retention_depths_um", [])).toBe("None");
     expect(settingValue("figures", true)).toBe("Drawn for every stack");
     expect(settingValue("fit_offset", false)).toBe("Without an offset");
     expect(settingValue("brand_new_switch", true)).toBe("Yes");
@@ -271,6 +272,10 @@ describe("methodsParagraph", () => {
     );
     const two = [short[0]!, { group: "ALMA", stack: "ALMA 2", blank_depth_um: 480, stack_depth_um: 504 }];
     expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: two })).toContain("For 2 stacks, the blank did not reach the stack's full depth (blank to 475.2 µm, stacks to 504 µm)");
+    // a depth summed from z-steps carries binary noise: it reads at the step's precision
+    const noisy = [{ group: "ALMA", stack: "ALMA 2", blank_depth_um: 475.2, stack_depth_um: 484.79999999999995 }];
+    expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: noisy })).toContain("(blank to 475.2 µm, stacks to 484.8 µm)");
+    expect(settingValue("alpha", 0.05 / 18)).toBe("0.00277778");
     expect(readRecord(depth)!.sizedBlanks).toEqual([]);
     expect(methodsParagraph(depth)).not.toContain("pixels");
     const sized = [{ group: "GelMA", stack: "GelMA short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }, { group: "x", stack_yx: [3] }];

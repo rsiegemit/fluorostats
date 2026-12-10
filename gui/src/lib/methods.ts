@@ -5,10 +5,10 @@
 // `methodsParagraph` there joins them.
 
 import type { Analysis } from "@/api/types";
-import { asFinite, basename } from "./format";
+import { asFinite, basename, fmtNumber } from "./format";
 import { inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView, type ShortBlank, type SizedBlank } from "./record";
-import { windowLabelOf, windowTitle } from "./windows";
+import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
@@ -187,7 +187,7 @@ function shortBlankSentence(short: readonly ShortBlank[]): string {
   const reach = Math.min(...short.map((b) => b.blankDepth));
   const deepest = Math.max(...short.map((b) => b.stackDepth));
   const which = short.length === 1 ? `For one stack (${short[0]!.stack})` : `For ${short.length} stacks`;
-  return `${which}, the blank did not reach the stack's full depth (blank to ${reach} µm, stacks to ${deepest} µm); below the blank's last slice, that slice's level was subtracted.`;
+  return `${which}, the blank did not reach the stack's full depth (blank to ${fmtNumber(reach, 1)} µm, stacks to ${fmtNumber(deepest, 1)} µm); below the blank's last slice, that slice's level was subtracted.`;
 }
 
 const pixels = ([y, x]: readonly [number, number]) => `${y} × ${x} pixels`;
@@ -251,7 +251,7 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
     `Tracer-enriched domains were segmented with ${versionPhrase(r)} using its domain analysis.`,
     `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
     settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
-    large !== null ? `Domains of ${large} µm or more in equivalent diameter were counted as large.` : "",
+    large !== null ? `Domains of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
     "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and tracer enrichment inside domains relative to the surrounding material were measured.",
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures", tested),
@@ -313,7 +313,7 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
 function objectSentence(m: Obj, is3d: boolean): string {
   const split = asFinite(m.split_min_distance_um) ?? 0;
   if (m.count_objects !== true && split <= 0) return "";
-  const how = split > 0 ? `, touching objects first split by a distance-transform watershed (split distance ${split} µm)` : "";
+  const how = split > 0 ? `, touching objects first split by a distance-transform watershed (split distance ${pyG(split)} µm)` : "";
   const per = is3d ? "mm³ and their median equivalent-sphere diameter" : "mm² and their median equivalent-circle diameter";
   return `Objects were counted as connected regions of the segmented signal${how}, and reported as their number, density per ${per}.`;
 }
@@ -323,7 +323,8 @@ function quantSentences(is3d: boolean): SentenceFn {
   return (r, m, analysis) => {
     const files = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
     const skeleton = is3d && m.no_skeleton !== true;
-    const prune = skeleton && m.prune === true && asFinite(m.min_branch_length) !== null ? ` (spurs shorter than ${m.min_branch_length} µm pruned)` : "";
+    const branch = asFinite(m.min_branch_length);
+    const prune = skeleton && m.prune === true && branch !== null ? ` (spurs shorter than ${pyG(branch)} µm pruned)` : "";
     const by = m.condition_from === "parent" ? "their parent folder" : (str(m.condition_from) ?? "folder");
     return [
       `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${is3d ? "z-stacks" : "images"}` : ""}${channelPhrase(asFinite(m.channel), null)}, grouped into conditions by ${by}.`,

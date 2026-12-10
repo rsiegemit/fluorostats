@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import type { AnalysisId, DepthOut, PreviewOut, StackMeta } from "@/api/types";
 import { Disclosure } from "@/components";
+import { channelUsed } from "@/lib/channelName";
 import { fmtNumber } from "@/lib/format";
 import { DepthChart } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
@@ -60,17 +61,17 @@ function Quant3DResults({ out }: { out: PreviewOut }) {
           <StatList rows={v.other} label="Other measurements" />
         </div>
       )}
-      {v.channel && <p className={s.note}>Measured on channel {v.channel}.</p>}
+      {v.channel && <p className={s.note}>Measured on {v.channel}.</p>}
     </>
   );
 }
 
 function Quant2DResults({ out }: { out: PreviewOut }) {
-  const channel = out.summary.channel_used;
+  const channel = channelUsed(out.summary.channel_used);
   return (
     <>
       <StatList rows={besideReadout("quant2d", measuredRows(out.summary, "quant2d"))} label="Coverage" />
-      {typeof channel === "string" && <p className={s.note}>Measured on channel {channel}.</p>}
+      {channel && <p className={s.note}>Measured on {channel}.</p>}
     </>
   );
 }

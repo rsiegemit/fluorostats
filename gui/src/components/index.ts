@@ -1,10 +1,10 @@
 export { Button, IconButton, type ButtonVariant } from "./Button";
 export { Spinner, Skeleton } from "./Spinner";
-export { Badge, Tag, Notice, EmptyState, WarnMark, type Tone } from "./Feedback";
+export { Badge, Tag, Notice, NoticeActions, EmptyState, WarnMark, type Tone } from "./Feedback";
 export { Kbd, Keys } from "./Keys";
 export { Tooltip, TipText, useTooltip, hintDelayMs, type Placement } from "./Tooltip";
 export { Field, Hint, useFieldDescription } from "./Field";
-export { NumberInput, Slider } from "./Slider";
+export { focusOnPress, NumberInput, Slider } from "./Slider";
 export { Select, Switch, Segmented, TextInput, type SegmentOption } from "./Form";
 export { PanelHeader, Disclosure, Section, Tabs, tabPanelProps, Stat } from "./Layout";
 export { SettingsForm, defaultValues, moreText, type SettingValues } from "./SettingsForm";

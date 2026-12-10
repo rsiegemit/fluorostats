@@ -102,6 +102,36 @@ test.describe("shell", () => {
     }
   });
 
+  test("the desktop window drags from anywhere in the top bar but its controls, the empty left of it too", async ({ page }) => {
+    const bar = await page.getByRole("banner").boundingBox();
+    const doc = await page.getByRole("banner").getByRole("img", { name: "FluoroStats" }).boundingBox();
+    const nav = await page.getByRole("navigation", { name: "Workspaces" }).boundingBox();
+    const search = await page.getByRole("banner").getByRole("button", { name: "Search" }).boundingBox();
+    // Tauri's own rule (drag.js): the nearest clickable or marked element on the way up decides
+    const drags = (x: number, y: number) =>
+      page.evaluate(
+        ([px, py]) => {
+          const clickable = (el: HTMLElement) =>
+            ["A", "BUTTON", "INPUT", "SELECT", "TEXTAREA", "LABEL", "SUMMARY"].includes(el.tagName) || (el.hasAttribute("tabindex") && el.getAttribute("tabindex") !== "-1");
+          for (let el = document.elementFromPoint(px!, py!) as HTMLElement | null; el; el = el.parentElement) {
+            const attr = el.getAttribute("data-tauri-drag-region");
+            if (clickable(el) && attr === null) return false;
+            if (attr === "deep") return true;
+          }
+          return false;
+        },
+        [x, y],
+      );
+    const mid = bar!.y + bar!.height / 2;
+    // the empty bar between the document's name and the workspaces, the mark itself, and above the workspaces
+    expect(await drags((doc!.x + doc!.width + nav!.x) / 2 + 40, mid)).toBe(true);
+    expect(await drags(doc!.x + doc!.width / 2, mid)).toBe(true);
+    expect(await drags(nav!.x + nav!.width / 2, bar!.y + 2)).toBe(true);
+    // but never on a control
+    expect(await drags(search!.x + search!.width / 2, search!.y + search!.height / 2)).toBe(false);
+    expect(await drags(nav!.x + 8, nav!.y + nav!.height / 2)).toBe(false);
+  });
+
   test('"?" and the top bar\'s button open the keyboard shortcuts; Escape closes them', async ({ page }) => {
     const sheet = page.getByRole("dialog", { name: "Keyboard" });
     await page.getByRole("banner").getByRole("button", { name: "Keyboard shortcuts" }).click();

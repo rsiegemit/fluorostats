@@ -3,6 +3,12 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { Hint, useFieldDescription } from "./Field";
 import s from "./Form.module.css";
 
+/** A range input clicked or dragged takes the focus once the pointer lifts, as it does in Chromium: WebKit
+    (the Mac app) leaves a clicked slider unfocused, so the arrow keys after a click would move nothing. On
+    the pointer's release, not its press: WebKit's own mousedown handling, after a press handler, takes the
+    focus away again from a control it does not focus by mouse. */
+export const focusOnPress = (e: { currentTarget: HTMLElement }) => e.currentTarget.focus();
+
 const round = (v: number, step: number) => {
   const decimals = Math.max(0, -Math.floor(Math.log10(step)));
   return Number(v.toFixed(Math.min(decimals + 1, 6)));
@@ -141,6 +147,7 @@ function SliderTrack({ label, value, onChange, min, max, step, pct }: { label: s
       aria-label={label}
       aria-describedby={describedBy}
       style={{ "--pct": `${pct}%` } as CSSProperties}
+      onPointerUp={focusOnPress}
       onChange={(e) => onChange(Number(e.target.value))}
     />
   );

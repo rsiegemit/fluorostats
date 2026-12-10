@@ -7,6 +7,7 @@
 import type { Entry, Listing } from "@/api/types";
 import { basename, fileStem, listed } from "@/lib/format";
 import { isBlankName, isLoneControl, looksLikeBlank, naturalCompare } from "@/features/library/libraryModel";
+import { orderedSeries } from "@/features/commands/commandModel";
 import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
 import { colorAt } from "./stackEdits";
@@ -245,13 +246,17 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   const blanksOf = usesBlanks ? namedBlanks : noBlanks;
   const notes: string[] = [];
   const byPath = new Map(subs.map((l) => [l.path, l]));
+  const sorted = foldersOf(root);
+  // a dose or time series (a base gel, ALMA 0.5 %, 1 %, 1.5 %) in its own order, the base first, as its trend and every board read it
+  const series = orderedSeries(sorted.map((f) => f.name), null);
+  const folders = series ? series.map((name) => sorted.find((f) => f.name === name)!) : sorted;
   const topVolumes = volumesOf(root);
   const sharedBlanks = blanksOf(topVolumes);
 
   const conditions: Condition[] = [];
   const empty: string[] = [];
   const nested: string[] = [];
-  for (const f of foldersOf(root)) {
+  for (const f of folders) {
     const listing = byPath.get(f.path);
     const volumes = volumesOf(listing);
     const leaves = samplesAmong(volumes, blanksOf).length ? [] : leavesUnder(listing, byPath, blanksOf);

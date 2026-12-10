@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Notice } from "@/components";
+import { Button, Notice, NoticeActions } from "@/components";
 import { host } from "@/lib/host";
 import type { Question } from "@/lib/host/types";
-import s from "./StopRun.module.css";
 
 /** What Stop asks first: a stopped run writes no tables, so its stacks are measured again from the start. */
 export const STOP_QUESTION: Question = {
@@ -48,21 +47,20 @@ export function StopRun({ onStop, loading, size = "md", label = STOP_QUESTION.ok
     <div role="group" aria-label={STOP_QUESTION.title} className={className} onKeyDown={(e) => e.key === "Escape" && setAsking(false)}>
       <Notice>
         <strong>{STOP_QUESTION.title}</strong> {STOP_QUESTION.message}
-        <span className={s.answers}>
-          <button ref={keep} type="button" className={s.link} onClick={() => setAsking(false)}>
+        <NoticeActions>
+          <Button size="sm" ref={keep} onClick={() => setAsking(false)}>
             {STOP_QUESTION.cancel}
-          </button>
-          <button
-            type="button"
-            className={s.link}
+          </Button>
+          <Button
+            size="sm"
             onClick={() => {
               setAsking(false);
               onStop();
             }}
           >
             {STOP_QUESTION.ok}
-          </button>
-        </span>
+          </Button>
+        </NoticeActions>
       </Notice>
     </div>
   );

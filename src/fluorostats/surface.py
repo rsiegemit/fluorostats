@@ -99,9 +99,11 @@ def surface_map(
     if block_px > min(ny, nx):
         raise ValueError(f"block_px={block_px} is larger than the image ({ny}x{nx})")
     by, bx = -(-ny // block_px), -(-nx // block_px)
-    pad = ((0, 0), (0, by * block_px - ny), (0, bx * block_px - nx))
-    padded = np.pad(volume.astype(np.float32), pad, mode="edge")
-    cols = padded.reshape(nz, by, block_px, bx, block_px).mean(axis=(2, 4), dtype=np.float64)
+    pad = ((0, by * block_px - ny), (0, bx * block_px - nx))
+    cols = np.empty((nz, by, bx))
+    for z in range(nz):  # a slice at a time: no padded float copy of the whole volume
+        padded = np.pad(volume[z].astype(np.float32), pad, mode="edge")
+        cols[z] = padded.reshape(by, block_px, bx, block_px).mean(axis=(1, 3), dtype=np.float64)
     cols = ndi.uniform_filter1d(cols, smooth_slices, axis=0, mode="nearest")
     cmax = cols.max(axis=0)
     z_block = np.argmax(cols >= frac * cmax, axis=0).astype(np.float64)

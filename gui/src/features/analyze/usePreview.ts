@@ -31,22 +31,25 @@ const EMPTY: PreviewState = { result: null, resultRequest: null, error: null, st
 
 /** Durations are remembered per analysis and stack, and per analysis for stacks not previewed yet. */
 const timingKeys = (req: PreviewRequest) => [`preview:${req.kind}:${String(req.body.path ?? "")}`, `preview:${req.kind}`];
-const expectedFor = (req: PreviewRequest) => timingKeys(req).map((k) => recall(k)).find((v) => v !== null) ?? null;
+const expectedFor = (req: PreviewRequest, guess: number | null) => timingKeys(req).map((k) => recall(k)).find((v) => v !== null) ?? guess;
 
 const run = (req: PreviewRequest): Promise<PreviewResult> => api.preview(req.kind, req.body).then((out) => ({ kind: req.kind, out }));
 
 /**
  * Previews `request` ~400 ms after it last changed. `scope` names what results
  * belong to (stack + analysis): when it changes, old results are dropped.
+ * `guess` is how long it should take (s) before any preview of it was timed here.
  * Returns the state and `update()` to run now.
  */
-export function usePreview(request: PreviewRequest | null, scope: string, onResult?: (r: PreviewResult, req: PreviewRequest) => void) {
+export function usePreview(request: PreviewRequest | null, scope: string, onResult?: (r: PreviewResult, req: PreviewRequest) => void, guess: number | null = null) {
   const [state, setState] = useState<PreviewState>(EMPTY);
   const started = useRef(0);
   const onResultRef = useRef(onResult);
+  const guessRef = useRef(guess);
   useEffect(() => {
     onResultRef.current = onResult;
-  }, [onResult]);
+    guessRef.current = guess;
+  }, [onResult, guess]);
 
   const scheduler = useMemo(
     () =>
@@ -54,7 +57,7 @@ export function usePreview(request: PreviewRequest | null, scope: string, onResu
         run,
         onStart: (req) => {
           started.current = Date.now();
-          setState((s) => ({ ...s, startedAt: started.current, expected: expectedFor(req) }));
+          setState((s) => ({ ...s, startedAt: started.current, expected: expectedFor(req, guessRef.current) }));
         },
         onResult: (result, req) => {
           const took = (Date.now() - started.current) / 1000;
