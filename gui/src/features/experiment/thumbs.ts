@@ -1,6 +1,7 @@
 // Stack thumbnails: each stack's plane with the most contrast, every channel painted in its stage
-// colour (lib/thumbPicture). Each makes the server read the whole stack, so only a few are asked
-// for at once (a lab PC's memory), and each is fetched once per page. A stack the server
+// colour (lib/thumbPicture). Each makes the
+// server read the whole stack, so only a few are asked for at once (a lab PC's
+// memory), and each is fetched once per page and kept as an object URL. A stack the server
 // cannot read comes back without a picture and with why, which Experiment says before a run.
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -16,6 +17,21 @@ const AT_ONCE = 2;
 const UNREADABLE_HEADER = "X-Unreadable";
 /** Said when the server gives no reason. */
 const NO_REASON = "it cannot be read";
+/** Header of a thumbnail saying how its stack was imaged (`stacks.imaging`), percent-encoded JSON. */
+const IMAGING_HEADER = "X-Imaging";
+
+/** How a stack was imaged, as its thumbnail says (`stacks.imaging`). */
+export interface Imaging {
+  /** (C, Z, Y, X). */
+  shape: [number, number, number, number];
+  /** µm, (Z, Y, X). */
+  voxel_um: [number, number, number];
+  /** The voxel size was read from the file on every axis. */
+  calibrated: boolean;
+  channels: string[];
+  /** The one value of the drawn channel when every voxel holds it (an all-zero stack), else null. */
+  constant: number | null;
+}
 
 const done = new Map<string, Promise<string | null>>();
 const waiting: (() => void)[] = [];
@@ -43,12 +59,26 @@ function noteUnreadable(path: string, reason: string | null) {
   listeners.forEach((l) => l());
 }
 
+/** How each stack drawn was imaged (its thumbnail's `X-Imaging`, `stacks.imaging`), by path. */
+let imaged: ReadonlyMap<string, Imaging> = new Map();
+
+function noteImaging(path: string, header: string | null) {
+  if (!header) return;
+  try {
+    imaged = new Map([...imaged, [path, JSON.parse(decodeURIComponent(header)) as Imaging]]);
+  } catch {
+    return; // a header this page cannot read: the checks it feeds stay silent
+  }
+  listeners.forEach((l) => l());
+}
+
 async function fetchThumb(path: string, url: string): Promise<string | null> {
   try {
     const { src, status, headers } = await fetchPicture(url, THUMB_PX);
     // 204: the server could not read the stack, and its header says why (never a broken picture)
     const why = status === 204 ? (headers.get(UNREADABLE_HEADER) ?? "") : null;
     noteUnreadable(path, why === null ? null : plainMessage(decodeURIComponent(why)) || NO_REASON);
+    if (status === 200) noteImaging(path, headers.get(IMAGING_HEADER));
     if (status === 200 && !readable.has(path)) {
       readable = new Set([...readable, path]);
       listeners.forEach((l) => l());
@@ -109,6 +139,20 @@ export function useStackReads(paths: readonly string[]): { unreadable: ReadonlyM
     const mine = key ? key.split("\n") : [];
     return { unreadable: new Map(mine.flatMap((p) => (all.has(p) ? [[p, all.get(p)!] as const] : []))), readable: new Set(mine.filter((p) => read.has(p))) };
   }, [key, all, read]);
+}
+
+/** How each of `paths` was imaged, as far as drawn (by `useStackReads`): asks for nothing itself. */
+export function useImaging(paths: readonly string[]): ReadonlyMap<string, Imaging> {
+  const all = useSyncExternalStore(subscribe, () => imaged);
+  const key = paths.join("\n");
+  return useMemo(() => new Map((key ? key.split("\n") : []).flatMap((p) => (all.has(p) ? [[p, all.get(p)!] as const] : []))), [key, all]);
+}
+
+/** Why each of `paths` the server could not read, as far as asked (by `useStackReads`): asks for nothing itself. */
+export function useUnreadable(paths: readonly string[]): ReadonlyMap<string, string> {
+  const all = useSyncExternalStore(subscribe, () => unreadable);
+  const key = paths.join("\n");
+  return useMemo(() => new Map((key ? key.split("\n") : []).flatMap((p) => (all.has(p) ? [[p, all.get(p)!] as const] : []))), [key, all]);
 }
 
 /** A stack's picture, once drawn; undefined while waiting, null when it cannot be. */

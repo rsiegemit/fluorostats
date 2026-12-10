@@ -6,6 +6,7 @@ import { useModKey } from "@/lib/useModKey";
 import { type Action, count, type Draft, stackName } from "./model";
 import { flatStacks } from "./stackEdits";
 import s from "./BulkBar.module.css";
+import l from "./ExperimentWorkspace.module.css";
 
 /** How long the Undo stays offered. */
 const UNDO_MS = 10_000;
@@ -43,6 +44,33 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
   };
   useModKey("z", () => undo && restore());
   return { leaveOut, removeCondition, undo: undo?.text ?? null, restore, dismiss: () => setUndo(null) };
+}
+
+/** The stacks left out of the run, still listed under the conditions, each with the condition it came from and Put back. */
+export function LeftOutList({ draft, dispatch }: { draft: Draft; dispatch: (a: Action) => void }) {
+  const kept = draft.leftOutStacks ?? [];
+  if (!kept.length || !draft.conditions.length) return null;
+  const from = (id: string) => draft.conditions.find((c) => c.id === id)?.name.trim() || draft.conditions[0]!.name.trim() || "the first condition";
+  return (
+    <section className={l.leftOut} aria-labelledby="left-out-title">
+      <h2 id="left-out-title" className={l.leftOutTitle}>
+        Left out of the run ({kept.length})
+      </h2>
+      <ul className={l.leftOutList}>
+        {kept.map(({ stack, from: id }) => (
+          <li key={stack.path} className={l.leftOutItem}>
+            <span className={l.leftOutName} title={stack.path}>
+              {stackName(stack)}
+            </span>
+            <span className={l.leftOutFrom}>from {from(id)}</span>
+            <Button variant="quiet" size="sm" onClick={() => dispatch({ type: "restoreStack", path: stack.path })} aria-label={`Put ${stackName(stack)} back in ${from(id)}`}>
+              Put back
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /** The bar after stacks were left out: what went, and Undo. */

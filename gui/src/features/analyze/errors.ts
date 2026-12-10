@@ -6,12 +6,22 @@ import { missingText, withNames } from "@/lib/missing";
 import { windowProblem } from "@/lib/windows";
 import { sameChannelProblem } from "@/features/experiment/liveDead";
 
-/** A server message as a sentence: capitalised, ending in a full stop. */
-function sentence(m: string): string {
+/** A server message as a sentence: capitalised (unless it starts with a file's own name, kept as it is
+    spelt), ending in a full stop. */
+function sentence(m: string, paths: readonly string[] = []): string {
   const t = m.trim();
-  const s = t.charAt(0).toUpperCase() + t.slice(1);
+  // the name, then a space, a colon or the end: "b" does not name "blank b.tif"
+  const startsWithName = (n: string) => !!n && (t === n || [" ", ":", "'"].some((c) => t.startsWith(`${n}${c}`)));
+  const named = paths.some((p) => {
+    const name = p.split(/[\\/]/).pop() ?? "";
+    return startsWithName(name) || startsWithName(name.replace(/(\.ome)?\.[A-Za-z0-9]+$/, ""));
+  });
+  const s = named ? t : t.charAt(0).toUpperCase() + t.slice(1);
   return /[.!?]$/.test(s) ? s : `${s}.`;
 }
+
+/** 2D coverage refuses a z-stack (gui/preview.py): no setting fixes that. */
+const Z_STACK_FOR_2D = /has \d+ slices; 2D coverage measures 2D images/;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -57,12 +67,20 @@ function liveDeadText(message: string): string | null {
     : `This stack has ${short[2]} channels (${names.join(", ")}), so it has no channel ${Number(short[1]) + 1}: choose its live and dead channels again.`;
 }
 
+/** What to do about a refused preview: a z-stack under 2D coverage needs another analysis; a refused setting
+    names the blank stack only when the preview has one (`paths`: the stack, then its blank). */
+function fixFor(err: ApiError, paths: readonly string[]): string {
+  if (Z_STACK_FOR_2D.test(err.message)) return "Choose 3D network and coverage for a z-stack, or open a single-slice image, such as a projection saved as a 2D file.";
+  if (err.status === 422 && paths.filter(Boolean).length < 2) return "Change the settings, then update the preview.";
+  return FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more.";
+}
+
 /** What went wrong with a preview, and what to do about it; `paths` (the stack, its blank) are said by name. */
 export function previewErrorText(err: unknown, params: readonly Param[] = [], paths: readonly string[] = []): { message: string; fix: string } {
   if (err instanceof ApiError) {
     const gone = err.status === 404 ? GONE.exec(err.message.trim())?.[1] : undefined;
     const said = gone ? missingText(gone) : withNames(windowProblem(err.message) ?? liveDeadText(err.message) ?? plainSettingNames(err.message, params), paths);
-    return { message: sentence(said), fix: FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more." };
+    return { message: sentence(said, paths), fix: fixFor(err, paths) };
   }
   return { message: "The FluoroStats server did not answer.", fix: "Check that FluoroStats is still running, then update the preview." };
 }

@@ -19,6 +19,8 @@ export interface MappedProblem {
   missing?: string[];
   /** True when it is about stacks the server cannot read (`unreadable.ts`): Leave them out is its action. */
   unreadable?: boolean;
+  /** Of those stacks, how many were read but cannot be measured (a 2D image, a flat stack). */
+  unfit?: number;
 }
 
 const GROUP_PREFIX = /^group '((?:[^']|'(?!:))*)': /;
