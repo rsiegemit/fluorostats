@@ -103,6 +103,8 @@ def test_stats_measure_where_filters_one_measure_only(table, tmp_path):
     trend = pd.read_csv(out / "trend.csv").groupby("metric").first()
     assert trend.loc["m1", "n"] == 11 and trend.loc["m1", "n_groups"] == 2
     assert trend.loc["m2", "n"] == 18 and trend.loc["m2", "n_groups"] == 3
+    # each metric's order is the groups its test ran on
+    assert (trend.loc["m1", "order"], trend.loc["m2", "order"]) == ("A < B", "A < B < C")
     kept = df[df.ok == 1]
     ref = stats_trend.spearman_trend([kept.loc[kept.group == g, "m1"] for g in "AB"])
     assert trend.loc["m1", "statistic"] == pytest.approx(ref["rho"])
