@@ -46,7 +46,7 @@ export function SummaryTab({ board }: { board: Board }) {
         </div>
       )}
       {spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} control={control} />}
-      <GroupSummarySection run={run} tool={tool} spec={spec} order={order} />
+      <GroupSummarySection run={run} tool={tool} spec={spec} order={order} control={control} />
       <FitSection table={table} order={order} config={run.config} />
       <SizesSection run={run} tool={tool} spec={spec} order={order} control={control} />
       <PartitionSection run={run} spec={spec} order={order} control={control} />
