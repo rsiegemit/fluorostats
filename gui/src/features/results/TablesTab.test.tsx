@@ -43,6 +43,26 @@ async function compareTarget(): Promise<string | null> {
   return target;
 }
 
+describe("a table's column widths", () => {
+  it("change from each heading's edge, by keyboard as by dragging, on the heading and every cell, and go back on Home", async () => {
+    render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
+    const edges = screen.getAllByRole("separator", { name: /^Width of / });
+    expect(edges).toHaveLength(3);
+    const edge = edges[1]!;
+    edge.focus();
+    // jsdom lays nothing out (width 0): the first press sets the narrowest width, each next one steps 8 px
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(edge).toHaveAttribute("aria-valuenow", "56");
+    const column = [edge.closest("th")!, ...screen.getAllByRole("cell").filter((c) => (c as HTMLTableCellElement).cellIndex === 1)];
+    for (const cell of column) expect(cell.style.width).toBe("56px");
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+    expect(edge).toHaveAttribute("aria-valuenow", "48"); // never narrower than its heading's first letters
+    await userEvent.keyboard("{Home}");
+    expect(edge).not.toHaveAttribute("aria-valuenow");
+    expect(edge.closest("th")!.style.width).toBe("");
+  });
+});
+
 describe("TablesTab", () => {
   it("puts every action in one Analyse menu: the table's commands, then its chart", async () => {
     render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
