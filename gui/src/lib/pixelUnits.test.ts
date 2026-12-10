@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { measuredInPixels } from "./dataNotes";
 import { metricInfo, setPixelUnits } from "./metrics";
+import { columnLabel } from "@/features/results/columnNames";
 
 const note = (file: string) => ({ code: "uncalibrated", text: `${file}: no y/x calibration found in the file; assuming 1.0 µm per pixel.` });
 
@@ -23,7 +24,9 @@ describe("a run of files with no pixel size", () => {
     expect(metricInfo("ring_lumen_area_um2").unit).toBe("px²");
     expect(metricInfo("junction_density_per_mm3").label).toBe("Junctions per 10⁹ voxels");
     expect(metricInfo("volume_fraction").unit).toBeUndefined();
+    expect(columnLabel("depth_um", "depth")).toBe("Depth (px)");
     setPixelUnits(false);
     expect(metricInfo("junction_density_per_mm3").label).toBe("Junctions per mm³");
+    expect(columnLabel("depth_um", "depth")).toBe("Depth (µm)");
   });
 });

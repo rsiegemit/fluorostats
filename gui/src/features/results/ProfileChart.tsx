@@ -4,6 +4,7 @@ import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { area, line, type Area, type Line } from "d3-shape";
 import { seriesVar } from "@/lib/color";
 import { fmtNumber, fmtPercent } from "@/lib/format";
+import { shownUnits } from "@/lib/metrics";
 import { useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { formatTick, nearestPoints, tickDecimals, withUnit, type ProfileSeries, type ValueFormat } from "./summaryModel";
@@ -121,7 +122,9 @@ const readValue = (v: number, format: ValueFormat) => (format === "percent" ? fm
  * Lines against depth, or another ordered axis (a condition's mean ± SEM, or one stack
  * each), with a crosshair read-out.
  */
-export function ProfileChart({ series, axis, legend, x: xAxis = DEPTH_AXIS, format = "number", domains }: ProfileChartProps) {
+export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, format = "number", domains }: ProfileChartProps) {
+  // a run of files with no pixel size: depth in px, as every unit of its view
+  const xAxis: XAxis = { ...given, title: shownUnits(given.title), read: (d) => shownUnits(given.read(d)) };
   const [ref, width] = useWidth<HTMLDivElement>();
   const [depth, setDepth] = useState<number | null>(null);
   const w = Math.max(width, 320);

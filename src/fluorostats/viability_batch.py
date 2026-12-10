@@ -147,6 +147,7 @@ from .manifest import (
     is_int,
     is_number,
     not_strings,
+    note_repeated_samples,
     require_groups,
     resolve_paths,
     sweep_problems,
@@ -217,6 +218,7 @@ def load_manifest(path: Path) -> dict:
     m.setdefault("count_method", DEFAULT_COUNT_METHOD)
     m.setdefault("output_dir", "viability_out")
     m = resolve_paths(m, path)
+    note_repeated_samples(m)
     _validate(m)
     return m
 

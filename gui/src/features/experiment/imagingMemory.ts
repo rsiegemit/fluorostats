@@ -4,8 +4,9 @@
 
 import { safeLocalStorage } from "@/lib/storage";
 
-/** How a folder's time-lapses are measured: one time point, the maximum over time, or each time point as a sample. */
-export type TimeAnswer = "first" | "max" | "each";
+/** How a folder's time-lapses are measured: one time point, the maximum over time, each time point as a sample, or
+    (an experiment) each time point as a condition of its own. */
+export type TimeAnswer = "first" | "max" | "each" | "conditions";
 /** The pixel size and z-step given for a folder's files that record none (µm, as typed), or "pixels": measure in pixels. */
 export type SizeAnswer = { pixel_size_um?: string; z_step_um?: string } | "pixels";
 

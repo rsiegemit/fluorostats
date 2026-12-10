@@ -72,6 +72,7 @@ from .manifest import (
     is_int,
     is_number,
     not_strings,
+    note_repeated_samples,
     require_groups,
     resolve_paths,
     surface_problems,
@@ -121,6 +122,7 @@ def load_manifest(path: Path) -> dict:
     for k, v in DEFAULTS.items():
         m.setdefault(k, copy.deepcopy(v))
     m = resolve_paths(m, path)
+    note_repeated_samples(m)
     _validate(m)
     return m
 

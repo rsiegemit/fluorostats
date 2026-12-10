@@ -278,7 +278,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
         )}
         {q.shown === "channels" && !ex.blocked && <ChannelsQuestion {...q.channels} />}
-        {q.shown === "time" && !ex.blocked && <TimeLapseQuestion n={q.time.n} points={q.time.points} onChoose={q.time.onChoose} />}
+        {q.shown === "time" && !ex.blocked && <TimeLapseQuestion n={q.time.n} points={q.time.points} onChoose={q.time.onChoose} asConditions={q.time.asConditions} series={q.time.series} />}
         {q.shown === "calibration" && !ex.blocked && <CalibrationQuestion n={q.calibration.n} z={q.calibration.z} onGive={q.calibration.onGive} onPixels={q.calibration.onPixels} />}
         {q.shown === "noBlank" && !ex.blocked && <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />}
         {q.shown === "surface" && !ex.blocked && <SurfaceQuestion {...q.surface} />}

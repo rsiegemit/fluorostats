@@ -62,6 +62,13 @@ def each_time_point(files: list[Path]) -> list[Path]:
     for f in files:
         n = iq_io.time_point_count(f)
         out += [f] if n == 1 else [iq_io.Frame(f, frame=t) for t in range(n)]
+        if n > 1:
+            notes.note(
+                f"{f.parent.name}/{f.name}: its {n} time points are {n} samples of one "
+                "condition: they are repeated measures of one sample, and the tests treat "
+                "them as independent samples (pseudo-replication).",
+                "time_points_as_samples",
+            )
     return out
 
 

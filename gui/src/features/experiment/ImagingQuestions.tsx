@@ -31,12 +31,12 @@ interface AskingExperiment {
   setSetting: (name: string, value: unknown) => unknown;
   /** A manifest analysis: each time point of a time-lapse becomes a stack of its own in the draft. */
   manifestKind?: unknown;
-  dispatch?: (a: { type: "eachTimePoint"; points: Record<string, number> }) => void;
+  dispatch?: (a: { type: "eachTimePoint" | "timeAsCondition"; points: Record<string, number> }) => void;
   draft: { conditions: readonly { stacks: readonly { path: string; timePoint?: number }[] }[] };
 }
 
 /** The settings an answer stands for: the time to measure, and the sizes given (none for "measure in pixels"). */
-const timeSet = (time: TimeAnswer | undefined, manifest: boolean): Record<string, unknown> => (!time || (time === "each" && manifest) ? {} : { time_points: time });
+const timeSet = (time: TimeAnswer | undefined, manifest: boolean): Record<string, unknown> => (!time || time === "conditions" || (time === "each" && manifest) ? {} : { time_points: time });
 const sizeSet = (size: SizeAnswer | undefined): Record<string, unknown> => (!size || size === "pixels" ? {} : { ...size });
 
 /**
@@ -68,17 +68,21 @@ export function useImagingAsk(ex: AskingExperiment) {
   };
   return {
     due: {
-      time: lapses.length > 0 && (!time || (time === "each" && unsplit)),
+      time: lapses.length > 0 && (!time || ((time === "each" || time === "conditions") && unsplit)),
       calibration: asks.uncalibrated.n > 0 && !ex.settings.pixel_size_um && !ex.settings.z_step_um && !size,
     },
     /** The remembered answers' settings, for a run that asks nothing. */
     remembered: { ...(lapses.length ? timeSet(time, manifest) : {}), ...(asks.uncalibrated.n ? sizeSet(size) : {}) },
     time: (then: (set: Record<string, unknown>) => void, close: () => void) => ({
       ...asks.timeLapse,
+      // time as the condition is offered to an experiment's manifest analysis, and first when every file has as many
+      // time points: a time series of the same samples, where it is the honest design
+      asConditions: manifest,
+      series: new Set(Object.values(asks.timeLapse.byPath)).size === 1,
       onChoose: (mode: TimeAnswer) => {
-        if (mode === "each" && manifest) {
+        if ((mode === "each" || mode === "conditions") && manifest) {
           rememberAnswers(folder, { timeFiles, time: mode });
-          ex.dispatch?.({ type: "eachTimePoint", points: asks.timeLapse.byPath });
+          ex.dispatch?.({ type: mode === "each" ? "eachTimePoint" : "timeAsCondition", points: asks.timeLapse.byPath });
           return close();
         }
         settle({ timeFiles, time: mode }, then, timeSet(mode, manifest));
@@ -108,16 +112,25 @@ const files = (n: number) => (n === 1 ? "1 file is" : `${n} files are`);
  * Run's question when stacks are time-lapses: it asks what to measure (the first time point, the brightest value
  * over time at every voxel, or each time point as a sample of its own) and never takes the first silently.
  */
-export function TimeLapseQuestion({ n, points, onChoose }: { n: number; points: number; onChoose: (mode: TimeAnswer) => void }) {
+export function TimeLapseQuestion({ n, points, onChoose, asConditions = false, series = false }: { n: number; points: number; onChoose: (mode: TimeAnswer) => void; asConditions?: boolean; series?: boolean }) {
   const first = useFirstAnswer();
+  const byTime = asConditions && series;
   return (
     <Notice>
-      <span id="run-time">{`${files(n)} a time-lapse (up to ${points} time points): which time should be measured?`}</span>
+      <span id="run-time">
+        {`${files(n)} a time-lapse (up to ${points} time points): which time should be measured?`}
+        {asConditions && " Time as the condition makes each time point a condition and each file one sample in it; each time point as a sample counts one file several times in a condition, which the tests take as independent samples."}
+      </span>
       <NoticeActions>
+        {asConditions && (
+          <Button size="sm" ref={byTime ? first : undefined} onClick={() => onChoose("conditions")}>
+            Time as the condition
+          </Button>
+        )}
         <Button size="sm" onClick={() => onChoose("each")}>
           Each time point, as a sample
         </Button>
-        <Button size="sm" ref={first} onClick={() => onChoose("first")}>
+        <Button size="sm" ref={byTime ? undefined : first} onClick={() => onChoose("first")}>
           The first time point
         </Button>
         <Button size="sm" onClick={() => onChoose("max")}>
