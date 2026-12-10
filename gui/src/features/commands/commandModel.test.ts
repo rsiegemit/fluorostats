@@ -143,6 +143,12 @@ describe("command forms", () => {
     expect(defaultOutput("figure", "box", "/d/runs/R")).toBe("/d/runs/R box");
   });
 
+  it("names a score by what was scored, the run by its own name", () => {
+    const validate = { id: "validate" as const, title: "Score a segmentation" };
+    expect(jobLabel(validate, "/work/jobs/1/output", null, {}, {}, "Nuclei watershed")).toBe("Segmentation scored against ground truth: Nuclei watershed");
+    expect(jobLabel(validate, "/d/labels/pred.tif")).toBe("Segmentation scored against ground truth: pred.tif");
+  });
+
   it("names a side run by the table in words", () => {
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv")).toBe("Compare groups: Per stack");
   });
