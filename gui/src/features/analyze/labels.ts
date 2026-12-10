@@ -119,6 +119,10 @@ const QUANT3D: { key: string; skeleton?: boolean }[] = [
   { key: "mean_branch_length_um", skeleton: true },
   { key: "coverage_tile_cv" },
   { key: "coverage_morans_i" },
+  // with Count objects (the run's per-file object columns)
+  { key: "n_objects" },
+  { key: "object_density_per_mm3" },
+  { key: "median_eq_diameter_um" },
 ];
 /** Descriptive keys already shown elsewhere (status bar, methods) rather than as results. */
 const QUANT3D_CONTEXT = new Set(["shape", "voxel_size_um", "voxel_size_source", "channel_used"]);
