@@ -372,6 +372,14 @@ test.describe("a finished domains run", () => {
     const img = thumbs.first().locator("img");
     await expect(img).toBeVisible();
     await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    // every thumbnail shows its whole figure, inside its mat: nothing cropped
+    for (const thumb of await thumbs.all()) {
+      const [mat, print] = [(await thumb.boundingBox())!, (await thumb.locator("img").boundingBox())!];
+      expect(print.x).toBeGreaterThanOrEqual(mat.x);
+      expect(print.y).toBeGreaterThanOrEqual(mat.y);
+      expect(print.x + print.width).toBeLessThanOrEqual(mat.x + mat.width + 0.5);
+      expect(print.y + print.height).toBeLessThanOrEqual(mat.y + mat.height + 0.5);
+    }
 
     const title = (await thumbs.first().getAttribute("aria-label"))!.replace(/^Enlarge /, "");
     await thumbs.first().click();
