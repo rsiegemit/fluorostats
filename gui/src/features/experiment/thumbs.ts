@@ -28,6 +28,8 @@ export interface Imaging {
   channels: string[];
   /** The one value of the drawn channel when every voxel holds it (an all-zero stack), else null. */
   constant: number | null;
+  /** The time points of a time-lapse file (1, or absent from an older server: not a time-lapse). */
+  time_points?: number;
 }
 
 /** The channel thumbnails are drawn in: the analysis's tracer channel (0 when the setting is not a channel index). */

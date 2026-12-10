@@ -14,7 +14,7 @@ import pandas as pd
 
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_stats
 from . import io as iq_io
-from . import natural_order, parallel, plots, pubfig, report, segment, skeleton, stats
+from . import natural_order, notes, parallel, plots, pubfig, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
@@ -91,9 +91,12 @@ def quant_inputs(kind: str, root: Path, leave_out: Iterable[str] = ()) -> list[P
 
 
 @click.group()
-def cli():
+@click.pass_context
+def cli(ctx):
     """FluoroStats — Universal fluorescence microscopy image quantification."""
     matplotlib.use("Agg")  # every command writes figures to files; none opens a window
+    # what a run must disclose about its data, recorded in its run_config.json
+    ctx.with_resource(notes.recording())
 
 
 @cli.command()
@@ -118,6 +121,7 @@ def formats():
 @click.argument("manifest", type=click.Path(exists=True))
 @_manifest_output_option
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def depth_cmd(manifest, output_dir, overwrite, workers):
     """Depth-penetration analysis from a JSON manifest.
@@ -143,6 +147,7 @@ def depth_cmd(manifest, output_dir, overwrite, workers):
 @click.argument("manifest", type=click.Path(exists=True))
 @_manifest_output_option
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def viability_cmd(manifest, output_dir, overwrite, workers):
     """Live/Dead viability analysis from a JSON manifest.
@@ -168,6 +173,7 @@ def viability_cmd(manifest, output_dir, overwrite, workers):
 @click.argument("manifest", type=click.Path(exists=True))
 @_manifest_output_option
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def domains_cmd(manifest, output_dir, overwrite, workers):
     """Tracer-enriched domain analysis from a JSON manifest.
@@ -282,6 +288,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @cli_options.densities_option
 @cli_options.plot_look_options
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def quant3d(
     input_dir,
@@ -456,6 +463,7 @@ def quant3d(
 @cli_options.coverage_tiling_options
 @cli_options.plot_look_options
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def quant2d(
     input_dir,

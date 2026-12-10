@@ -42,7 +42,7 @@ export function DisplayPanel() {
 function Loaded({ meta }: { meta: StackMeta }) {
   const channels = useApp((st) => st.channels);
   const update = useApp((st) => st.updateChannel);
-  const cal = describeCalibration(meta.voxel_size_source);
+  const cal = describeCalibration(meta.voxel_size_source, meta.shape[1]);
   const ready = channels.length === meta.channels.length;
   const safe = ready && channels.length === 2 && channels[0]!.color === "cyan" && channels[1]!.color === "yellow";
 

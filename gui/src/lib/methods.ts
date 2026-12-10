@@ -132,10 +132,13 @@ const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seven
 /** A channel by its place when it has no name: "first channel" for index 0 (the files count from 0, people from 1). */
 export const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} channel` : `channel ${ch + 1}`);
 
-/** " (FITC)" by the channel's recorded name; " (first channel)" only when no name was recorded; "" when the channel is not recorded. */
+/** A name a reader made up for a channel the file does not name ("Ch1", "CH2", "Channel 3"): never written as if it were a dye. */
+const isPlaceholder = (name: string) => /^(ch|channel)\s*\d+$/i.test(name.trim());
+
+/** " (FITC)" by the channel's recorded name; " (first channel)" when no name, or only a placeholder, was recorded; "" when the channel is not recorded. */
 function channelPhrase(ch: number | null, name: string | null | undefined): string {
   if (ch === null) return "";
-  return name ? ` (${name})` : ` (${channelOrdinal(ch)})`;
+  return name && !isPlaceholder(name) ? ` (${name})` : ` (${channelOrdinal(ch)})`;
 }
 
 const channelOf = (r: RecordView, m: Obj) => {
@@ -253,7 +256,10 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
 };
 
 /** A channel as the interface names it: its recorded name, else its number counted from 1. */
-const channelWord = (r: RecordView, i: number) => r.channelNames[i] || String(i + 1);
+const channelWord = (r: RecordView, i: number) => {
+  const name = r.channelNames[i];
+  return name && !isPlaceholder(name) ? name : String(i + 1);
+};
 
 const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const seg = isObj(m.seg) ? m.seg : {};

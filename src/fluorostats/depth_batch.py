@@ -95,7 +95,7 @@ from typing import Any
 import numpy as np
 from matplotlib.colors import is_color_like
 
-from . import depth, depth_blanks, depth_figures, parallel, stats, surface
+from . import depth, depth_blanks, depth_figures, notes, parallel, stats, surface
 from .io import load_volume
 from .manifest import check_depth, require_groups, resolve_paths, retention_depths
 from . import pubfig, report
@@ -194,9 +194,26 @@ def _calibration(vol: np.ndarray, meta: dict, cfg: dict, name: str) -> tuple[flo
     return vz, meta.get("voxel_size_source", "")
 
 
+def _non_negative(vol: np.ndarray, name: str) -> np.ndarray:
+    """``vol`` with values below zero (signed data, e.g. already background-subtracted)
+    set to 0, said in the run's notes: a depth profile is an intensity, and a surface
+    below zero cannot be normalised to. Unsigned data are returned as they are."""
+    if vol.dtype.kind == "u" or not (vol < 0).any():
+        return vol
+    share = np.count_nonzero(vol < 0) / vol.size
+    notes.note(
+        f"{name}: {share:.1%} of the voxels are below zero (signed data); they were set to 0 "
+        "for the depth profile.",
+        "negative",
+    )
+    return np.clip(vol, 0, None)
+
+
 def _load_profile(path: Path, cfg: dict) -> tuple[depth.DepthProfile, float, str]:
     """Load a stack: raw depth profile, z-step (µm) and where the calibration came from."""
-    vol, meta = load_volume(path)
+    with notes.about(Path(path)):
+        vol, meta = load_volume(path)
+        vol = _non_negative(vol, Path(path).name)
     vz, source = _calibration(vol, meta, cfg, Path(path).name)
     prof = depth.intensity_depth_profile(vol, vz, channel=cfg["channel"], reducer=cfg["reducer"])
     return prof, vz, source
@@ -225,8 +242,9 @@ def _registered_profile(
 
 def analyse_stack(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> dict:
     """Load one stack and compute raw/subtracted/normalised profiles + AUC + penetration (λ) fit."""
-    vol, meta = load_volume(path)
-    return analyse_volume(vol, meta, blank, cfg, Path(path).name)
+    with notes.about(Path(path)):  # its notes on the data name the file
+        vol, meta = load_volume(path)
+        return analyse_volume(vol, meta, blank, cfg, Path(path).name)
 
 
 def _window_aucs(
@@ -260,7 +278,9 @@ def analyse_volume(
     vol: np.ndarray, meta: dict, blank: depth.DepthProfile | None, cfg: dict, name: str
 ) -> dict:
     """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
-    (``name`` labels errors and warnings); ``vol`` is not modified."""
+    (``name`` labels errors and warnings); ``vol`` is not modified (values below zero
+    are taken as 0, `_non_negative`)."""
+    vol = _non_negative(vol, name)
     vz, vz_source = _calibration(vol, meta, cfg, name)
     blank_yx = depth_blanks.blank_size(blank, vol)
     mode = cfg.get("surface", "first_slice")

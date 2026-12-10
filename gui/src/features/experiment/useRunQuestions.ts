@@ -1,10 +1,12 @@
 import { useState } from "react";
+import type { SettingValues } from "@/components";
 import type { BlankAnswer } from "./blankQuestion";
 import { usesExtras } from "./manifest";
 import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
 import { useFirstSliceAsk } from "./SurfaceQuestion";
+import { useImagingAsk } from "./ImagingQuestions";
 
 /** Stacks that may be extra fields, still unanswered: Run asks once before counting them as samples. */
 const openSuggestions = (ex: Experiment) => (ex.manifestKind && usesExtras(ex.manifestKind) ? ex.counts.suggestions : 0);
@@ -23,8 +25,8 @@ export function unblanked(draft: Draft, blanksUsed: boolean): Unblanked[] {
   return without.length && without.length < measured.length ? without.map((c) => ({ id: c.id, name: c.name })) : [];
 }
 
-type Step = "extras" | "blanks" | "channels" | "noBlank" | "surface";
-const ORDER: readonly Step[] = ["extras", "blanks", "channels", "noBlank", "surface"];
+type Step = "extras" | "blanks" | "channels" | "time" | "calibration" | "noBlank" | "surface";
+const ORDER: readonly Step[] = ["extras", "blanks", "channels", "time", "calibration", "noBlank", "surface"];
 
 /**
  * The questions Run asks before it starts, one at a time: possible extra fields, files that
@@ -44,17 +46,18 @@ export function useRunQuestions(ex: Experiment) {
   const [answer, setAnswer] = useState<{ key: string; choice: BlankAnswer } | null>(null);
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
   const firstSlice = useFirstSliceAsk(ex);
+  const imaging = useImagingAsk(ex);
 
-  const due: Record<Step, boolean> = { extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, noBlank: noBlank.length > 0, surface: firstSlice.due };
-  const go = (choice: BlankAnswer | null) => {
+  const due: Record<Step, boolean> = { extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
+  const go = (choice: BlankAnswer | null, set: SettingValues = {}) => {
     setStep(null);
     // a folder run leaves the files chosen as blanks out of its samples (--leave-out)
-    void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : []);
+    void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : [], set);
   };
   /** The next question after `from` (from the first when null), or the run when none is left. */
-  const next = (from: Step | null) => {
+  const next = (from: Step | null, set: SettingValues = {}) => {
     const ahead = ORDER.slice(from ? ORDER.indexOf(from) + 1 : 0).find((s) => due[s]);
-    return ahead ? setStep(ahead) : go(answered);
+    return ahead ? setStep(ahead) : go(answered, set);
   };
   // Run pressed again while a question shows: past the extra fields it runs anyway; the others wait for their answer
   const press = () => (step === "extras" ? next("extras") : step && due[step] ? undefined : next(null));
@@ -95,5 +98,7 @@ export function useRunQuestions(ex: Experiment) {
     channels: { odd, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
     surface,
+    time: imaging.time((set) => next("time", set)),
+    calibration: imaging.calibration((set) => next("calibration", set)),
   };
 }

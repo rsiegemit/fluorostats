@@ -93,6 +93,7 @@ describe("figure titles and navigation", () => {
 
   it("captions a segmentation overlay with its condition and sample, each once", () => {
     expect(figureCaption("overlays/Tube A/1_overlay", "overlay", new Map())).toBe("Tube A · 1");
+    expect(figureCaption("overlays/P001/P001_biopsy1.ome_overlay", "overlay", new Map())).toBe("P001 biopsy1");
     expect(figureCaption("overlays/GelMA/GelMA_2_overlay", "overlay", new Map())).toBe("GelMA 2");
     expect(figureCaption("overlays/b1_overlay", "overlay", new Map())).toBe("b1");
   });

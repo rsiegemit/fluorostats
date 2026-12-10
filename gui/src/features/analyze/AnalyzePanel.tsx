@@ -117,7 +117,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   return (
     <div className={s.panel}>
       <div className={s.top}>
-        <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} />
+        <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         <RegionNote budget={budget} analysis={analysis} />

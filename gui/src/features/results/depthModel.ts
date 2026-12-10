@@ -53,7 +53,12 @@ export interface FitRow {
   censored: number | null;
   /** Which side of the depths sampled λ fell (lambda_censored: "above" the stack's depth, "below" a z-step) and that bound in µm; absent when the table does not say. */
   lambdaBeyond?: { side: "above" | "below"; bound: number | null };
+  /** The stack has too few slices for a λ fit (lambda_censored "too_few_slices"): none was tried. */
+  tooFewSlices?: boolean;
 }
+
+/** The fewest slices a λ fit takes (`depth.MIN_FIT_SLICES`). */
+const MIN_FIT_SLICES = 4;
 
 /** Each stack's λ fit and surface detection from auc_per_stack.csv, conditions in manifest order. */
 export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
@@ -67,6 +72,7 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
     const side = at(r, "lambda_censored");
     return {
       ...(side === "above" || side === "below" ? { lambdaBeyond: { side: side as "above" | "below", bound: asFinite(at(r, "lambda_bound_um")) } } : {}),
+      ...(side === "too_few_slices" ? { tooFewSlices: true } : {}),
       group: text(at(r, "group")),
       stack: text(at(r, "stack")),
       aux: at(r, "role") === "aux",
@@ -91,6 +97,7 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
 export function fitVerdict(row: FitRow, threshold: number | null): string {
   if (row.ok === null) return "—";
   if (row.ok) return "Yes";
+  if (row.tooFewSlices) return `No: too few slices to fit λ (at least ${MIN_FIT_SLICES} are needed)`;
   if (row.r2 === null) return "No: the fit did not converge";
   const bound = (sign: string) => (row.lambdaBeyond?.bound != null ? ` (${sign} ${fmtNumber(row.lambdaBeyond.bound)} µm)` : "");
   if (row.lambdaBeyond?.side === "above") return `No: λ is longer than the stack is deep${bound(">")}, right-censored: the signal falls too little to measure λ`;

@@ -23,7 +23,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import io as fio
-from ..cli_paths import holds_raw_stack, is_companion_folder
+from ..cli_paths import LOSSY_SUFFIXES, holds_raw_stack, is_companion_folder, same_picture
 from ..ground_truth import is_label_image
 from ..io_vendors import install_hint
 from . import prefs
@@ -58,9 +58,11 @@ class Entry(BaseModel):
     modified: float
     format: str | None = None
     reader_missing: str | None = None
-    # an image beside a raw stack in its folder: a preview, which no analysis reads
-    # (`cli_paths.find_inputs`)
+    # an image beside a raw stack in its folder: a preview, which no analysis reads, or
+    # a picture saved again under its name in a lossier format (`cli_paths.find_inputs`)
     derived: bool = False
+    # a lossily compressed picture (JPEG): its pixels are not the ones imaged
+    lossy: bool = False
     # a label image or mask (`ground_truth.is_label_image`): ground truth, never a sample
     labels: bool = False
     # a network volume mounted here, listed by name only: opened only when the user opens it
@@ -216,6 +218,7 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
     entries = []
     remote = network_mounts()
     previews = holds_raw_stack(folder)
+    copies = same_picture(p for p in folder.iterdir() if p.suffix.lower() in fio.IMAGE_SUFFIXES)
     for p in folder.iterdir():
         if p.name.startswith("."):
             continue
@@ -240,7 +243,8 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
                 modified=st.st_mtime,
                 format=fmt,
                 reader_missing=missing,
-                derived=previews and p.suffix.lower() in fio.IMAGE_ONLY_SUFFIXES,
+                derived=(previews and p.suffix.lower() in fio.IMAGE_ONLY_SUFFIXES) or p in copies,
+                lossy=p.suffix.lower() in LOSSY_SUFFIXES,
                 labels=kind in ("volume", "image") and p.is_file() and is_label_image(p),
             )
         )
