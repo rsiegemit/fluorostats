@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { ArrowRight, Check, History } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, History } from "lucide-react";
 import { ICON, ICON_LG, ICON_STRONG } from "@/components/icon";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
@@ -14,6 +14,7 @@ import {
   progressText,
   remainingText,
   sortJobs,
+  statusLabel,
   statusTone,
 } from "./jobModel";
 import { JobsList } from "./JobsList";
@@ -49,15 +50,28 @@ function useLingering(busy: boolean): boolean {
 interface RunsPillProps {
   running: Job[];
   queued: Job[];
+  /** The run that ended last: once nothing runs, the pill says how it ended. */
+  last?: Job | null;
   now: number;
   open: boolean;
   onToggle: () => void;
 }
 
-/** The pill while runs go (and briefly after): a brass ring or a check, the state, and the time left. */
-export const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function RunsPill({ running, queued, now, open, onToggle }, ref) {
+/** How the last run ended, once nothing runs: its state, an icon, and how far a run that did not finish got. */
+function ended(last: Job | null | undefined) {
+  const status = last?.status ?? "succeeded";
+  const ok = status === "succeeded";
+  const tone = statusTone(status);
+  const endClass = tone === "error" ? s.endError : tone === "warn" ? s.endWarn : s.endNeutral;
+  const icon = ok ? <Check {...ICON_STRONG} className={s.done} aria-hidden="true" /> : <CircleAlert {...ICON_STRONG} className={endClass} aria-hidden="true" />;
+  return { label: statusLabel(status), icon, partial: !ok && last && last.done > 0 ? progressText(last) : "" };
+}
+
+/** The pill while runs go (and briefly after): a brass ring, or how the last run ended; the state, and the time left. */
+export const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function RunsPill({ running, queued, last, now, open, onToggle }, ref) {
   const lead = running[0];
   const busy = running.length + queued.length > 0;
+  const end = ended(last);
   return (
     <button ref={ref} type="button" className={clsx(s.trigger, open && s.open)} aria-expanded={open} aria-haspopup="dialog" aria-describedby={busy ? "runs-summary" : undefined} onClick={onToggle}>
       {busy && (
@@ -68,9 +82,10 @@ export const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function Ru
       {/* the name is what the pill shows, after what it is (WCAG 2.5.3) */}
       <span className="visually-hidden">Runs: </span>
       {/* done is a check, not a full ring (which reads as empty or still loading) */}
-      {busy ? <ProgressRing fraction={lead ? progress(lead).fraction : null} /> : <Check {...ICON_STRONG} className={s.done} aria-hidden="true" />}
-      <span>{busy ? (lead ? "Running" : "Waiting") : "Finished"}</span>
+      {busy ? <ProgressRing fraction={lead ? progress(lead).fraction : null} /> : end.icon}
+      <span>{busy ? (lead ? "Running" : "Waiting") : end.label}</span>
       {lead && <span className={s.left}>{remainingText(lead, now) || progressText(lead)}</span>}
+      {!busy && end.partial && <span className={s.left}>{end.partial}</span>}
       {running.length + queued.length > 1 && (
         <span className={s.more} aria-hidden="true">
           and {running.length + queued.length - 1} more
@@ -120,7 +135,7 @@ export function JobsIndicator() {
           </button>
         </Tooltip>
       )}
-      {shown && <RunsPill ref={button} running={running} queued={queued} now={now} open={open} onToggle={toggle} />}
+      {shown && <RunsPill ref={button} running={running} queued={queued} last={lastEnded(sorted)} now={now} open={open} onToggle={toggle} />}
       {open && (
         <JobsPopover
           anchor={button}
