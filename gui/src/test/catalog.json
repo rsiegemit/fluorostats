@@ -226,6 +226,7 @@
   ],
   "group_fields": [
    "name",
+   "color",
    "control",
    "stacks"
   ],

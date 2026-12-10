@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needs
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { colourColumnOf, defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
@@ -69,18 +69,25 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
     const empty = emptyGroups(table, { ...v, group });
     return tableContext(table, group).groups.filter((g) => !empty.includes(g));
   };
-  // a figure of another group column starts again from its groups: the run's colours, else the command's own
-  const colorsOf = (v: SettingValues) => (cmd.id === "figure" ? { order: "", colors: "", ...runColorsStart(cmd, groupsOf(v), parent) } : {});
+  // what a figure's colours name: its groups, or a lollipop's labels
+  const coloured = (v: SettingValues, vt: Variant | null) => {
+    const column = colourColumnOf(cmd, vt, v, columns);
+    return column === groupColumnOf(cmd, v, columns) ? groupsOf(v) : table ? tableContext(table, column).groups : [];
+  };
+  const colours = (v: SettingValues, vt: Variant | null) => runColorsStart(cmd, coloured(v, vt), parent);
+  // a figure of another group column starts again from its groups: the run's colours, else the board's for their names
+  const colorsOf = (v: SettingValues) => (cmd.id === "figure" ? { order: "", colors: "", ...colours(v, variant) } : {});
   // the control first in a trend; a figure in the run's colours; extra fields and rejected values left out of the tests, as the run's own tests do
   const filters = table ? rowFilterStart(cmd, table, given) : {};
   const startGroups = groupsOf({ ...given, ...filters });
-  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters, ...figureLook(cmd, given ?? {}) };
-  const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
+  const starts = (vt: Variant | null) => ({ ...orderStart(cmd, startGroups, control), ...colours({ ...given, ...filters }, vt), ...filters, ...figureLook(cmd, given ?? {}) });
+  const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts(vt));
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>
     setValues((x) => {
       const next = table ? followMeasures(cmd, table, x, { ...x, [name]: v }) : { ...x, [name]: v };
-      return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) } : next;
+      if (name === "group") return { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) };
+      return name === "label" ? { ...next, ...colours(next, variant) } : next;
     });
   return { values, change, reset: (vt: Variant | null) => setValues(start(vt)) };
 }

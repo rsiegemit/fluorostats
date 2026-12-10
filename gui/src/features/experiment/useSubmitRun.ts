@@ -12,6 +12,7 @@ import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
 import { makePlan, useRunPlans } from "./runPlan";
 import { conditionSeries, figureHexOf, figureSeriesHex } from "@/lib/color";
+import { listItem } from "@/lib/format";
 
 /** The Running screen of a job (Experiment, while it runs). */
 export const runningHref = (jobId: string) => `/experiment?job=${encodeURIComponent(jobId)}`;
@@ -46,16 +47,14 @@ export const jobOptions = (settings: SettingValues): SettingValues =>
  * A folder run's plots drawn as its board will draw them (quant --plot-order, --plot-colors,
  * --plot-percent): its conditions (by folder) in natural order, each in its paper colour,
  * and fractions in %. Grouped another way, only the percentages: the conditions are not
- * known before the run. A name holding a comma or an equals sign cannot be listed.
+ * known before the run. A name holding a comma is quoted (`listItem`).
  */
 export function plotLook(names: readonly string[], conditionFrom: unknown, paper: readonly string[] = figureSeriesHex()): SettingValues {
-  // every condition keeps its board colour, the ones that cannot be listed included
   const series = conditionSeries(names);
-  const listable = names.map((n, i) => ({ n, colour: figureHexOf(paper, series[i]!) })).filter(({ n }) => !/[,=]/.test(n));
-  if (conditionFrom !== "parent" || !listable.length) return { plot_percent: true };
+  if (conditionFrom !== "parent" || !names.length) return { plot_percent: true };
   return {
-    plot_order: listable.map(({ n }) => n).join(", "),
-    plot_colors: listable.map(({ n, colour }) => `${n}=${colour}`).join(", "),
+    plot_order: names.map(listItem).join(", "),
+    plot_colors: names.map((n, i) => `${listItem(n)}=${figureHexOf(paper, series[i]!)}`).join(", "),
     plot_percent: true,
   };
 }

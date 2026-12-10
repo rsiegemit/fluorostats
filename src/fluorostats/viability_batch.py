@@ -61,7 +61,8 @@ Manifest schema (all fields except groups/stacks optional)::
       "groups": [
         {"name": "Day 1", "control": true,  # optional; the reference condition (recorded only)
          "stacks": [{"label": "Day1 #1", "path": "/abs/f.oib"}, ...]},
-        {"name": "Day 5", "stacks": [...]}
+        {"name": "Day 5", "color": "#E25C5C",  # optional; its colour in the box plots
+         "stacks": [...]}
       ]
     }
 
@@ -173,7 +174,9 @@ SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
 # The measures `figures` draws a box plot of, by condition.
 FIGURE_METRICS = (*("live_cov_frac", "live_density_permm2", "viability_area"), "live_frac_3d")
 FIGURES_DIR = "figures"
-GROUP_FIELDS = ("name", "control", "stacks")
+# ``color`` (optional): the condition's colour in the box plots (`figures`); left out,
+# the theme's colours in turn.
+GROUP_FIELDS = ("name", "color", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
 # The values each numeric field accepts (``seg`` fields included).
@@ -227,7 +230,7 @@ def _validate(m: dict) -> None:
         problems.append(f"live_channel and dead_channel are both {m['live_channel']}")
     if m["count_method"] not in COUNT_MODES:
         problems.append(f"count_method must be one of {COUNT_MODES}, got {m['count_method']!r}")
-    problems += _check_seg(m["seg"]) + _option_problems(m)
+    problems += _check_seg(m["seg"]) + _option_problems(m) + _color_problems(m["groups"])
     problems += check_groups(
         m["groups"], roles=STACK_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
     )
@@ -249,6 +252,17 @@ def _option_problems(m: dict) -> list[str]:
             f"got {ac!r}"
         )
     return problems
+
+
+def _color_problems(groups) -> list[str]:
+    """Problems with the groups' optional ``color`` (any matplotlib colour)."""
+    from matplotlib.colors import is_color_like
+
+    return [
+        f"group {g.get('name')!r}: color {g['color']!r} is not a matplotlib colour"
+        for g in groups
+        if isinstance(g, dict) and g.get("color") is not None and not is_color_like(g["color"])
+    ]
 
 
 def _check_seg(seg) -> list[str]:
@@ -380,8 +394,11 @@ def _livedead_figure(live: np.ndarray, dead: np.ndarray, figure: tuple[str, str]
     plt.close(fig)
 
 
-def _box_figures(out: Path, rows: list[dict], groups: list[str]) -> list[Path]:
-    """A box plot of each `FIGURE_METRICS` measure by condition (`plots.boxplot_by_condition`)."""
+def _box_figures(
+    out: Path, rows: list[dict], groups: list[str], palette: dict[str, str] | None = None
+) -> list[Path]:
+    """A box plot of each `FIGURE_METRICS` measure by condition (`plots.boxplot_by_condition`),
+    each condition in its ``palette`` colour when the manifest gives one."""
     import matplotlib.pyplot as plt
 
     from . import plots, pubfig
@@ -391,9 +408,17 @@ def _box_figures(out: Path, rows: list[dict], groups: list[str]) -> list[Path]:
     paths = []
     for metric in FIGURE_METRICS:
         path = out / FIGURES_DIR / f"{metric}_box.png"
-        plt.close(plots.boxplot_by_condition(df, metric, path, group_col="group", order=groups))
+        box = plots.boxplot_by_condition(
+            df, metric, path, group_col="group", order=groups, palette=palette
+        )
+        plt.close(box)
         paths.append(path)
     return paths
+
+
+def _palette(groups: list[dict]) -> dict[str, str] | None:
+    """The manifest's condition colours by name, or None when it gives none."""
+    return {g["name"]: g["color"] for g in groups if g.get("color")} or None
 
 
 def run(
@@ -463,7 +488,7 @@ def run(
         write_depth_tables(out, profiles, groups)
 
     drawn = [Path(f[1]) for f in figures if f] + (
-        _box_figures(out, rows, groups) if m.get("figures") else []
+        _box_figures(out, rows, groups, _palette(m["groups"])) if m.get("figures") else []
     )
 
     _print_summary(rows, groups, tests)
