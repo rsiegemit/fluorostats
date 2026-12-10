@@ -105,6 +105,7 @@ def write_auc_csv(out: Path, rows: list[dict], windows: list[tuple]) -> None:
     # appended last so existing column positions hold
     header += ["voxel_size_source"] + [f"window_complete_{lab}" for lab in labels]
     header += ["surface_mode", "surface_offset_um", "surface_censored_fraction"]
+    header += ["lambda_censored", "lambda_bound_um"]
     with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(header)
@@ -139,7 +140,8 @@ def write_auc_csv(out: Path, rows: list[dict], windows: list[tuple]) -> None:
                     for k in ("surface_offset_um", "surface_censored_fraction")
                 ),
             ]
-            w.writerow(row + [res["voxel_size_source"], *complete, *surf])
+            censor = [fit.censored, "" if not fit.censored else f"{fit.bound_um:.4g}"]
+            w.writerow(row + [res["voxel_size_source"], *complete, *surf, *censor])
 
 
 def write_group_summary_csv(out: Path, aggregates: dict) -> None:
