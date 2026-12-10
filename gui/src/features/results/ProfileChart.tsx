@@ -5,7 +5,7 @@ import { area, line, type Area, type Line } from "d3-shape";
 import { seriesVar } from "@/lib/color";
 import { fmtNumber, fmtPercent } from "@/lib/format";
 import { shownUnits } from "@/lib/metrics";
-import { useWidth } from "./hooks";
+import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { formatTick, nearestPoints, tickDecimals, withUnit, type ProfileSeries, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
@@ -127,7 +127,7 @@ export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, form
   const xAxis: XAxis = { ...given, title: shownUnits(given.title), read: (d) => shownUnits(given.read(d)) };
   const [ref, width] = useWidth<HTMLDivElement>();
   const [depth, setDepth] = useState<number | null>(null);
-  const w = Math.max(width, 320);
+  const w = chartWidth(width, 320);
   const pts = series.flatMap((sr) => sr.points);
   if (pts.length === 0) return <p className={s.noData}>The profiles have no values to draw.</p>;
 

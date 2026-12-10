@@ -140,6 +140,9 @@
   align-items: center;
   height: var(--control);
   min-width: calc(2 * var(--space-12));
+  /* WebKit counts a select's longest option in its scroll width even when the select is narrower:
+     clipped here, a narrow pop-up never widens its page (400 % zoom); its own ring is outside the clip */
+  overflow: hidden;
   border-radius: var(--radius-sm);
   background: var(--raise);
   font-size: var(--text-md);
