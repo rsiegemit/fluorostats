@@ -21,6 +21,22 @@ describe("the jobs pill", () => {
     expect(pill.querySelector("circle")).toBeNull();
   });
 
+  it("says how the last run ended once nothing runs: failed, stopped or interrupted, and how far it got", () => {
+    const ended = (status: string, finished = 3) => ({ ...done, status, done: finished, total: 5 }) as unknown as Job;
+    const pill = (last: Job) => {
+      const { unmount } = render(<RunsPill running={[]} queued={[]} last={last} now={0} open={false} onToggle={() => {}} />);
+      const el = screen.getByRole("button");
+      const out = { text: el.textContent, check: el.querySelector("svg.lucide-check") !== null };
+      unmount();
+      return out;
+    };
+    expect(pill(ended("succeeded", 5))).toEqual({ text: "Runs: Finished", check: true });
+    expect(pill(ended("failed", 0))).toEqual({ text: "Runs: Failed", check: false });
+    expect(pill(ended("failed"))).toEqual({ text: "Runs: Failed3 of 5 stacks", check: false });
+    expect(pill(ended("cancelled"))).toEqual({ text: "Runs: Stopped3 of 5 stacks", check: false });
+    expect(pill(ended("interrupted"))).toEqual({ text: "Runs: Interrupted3 of 5 stacks", check: false });
+  });
+
   it("opens the list from the quiet button, which stays to take focus back", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

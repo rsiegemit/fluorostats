@@ -262,7 +262,7 @@ def analyse_volume(
     """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
     (``name`` labels errors and warnings); ``vol`` is not modified."""
     vz, vz_source = _calibration(vol, meta, cfg, name)
-    depth_blanks.check_blank_size(blank, vol, name)
+    blank_yx = depth_blanks.blank_size(blank, vol)
     mode = cfg.get("surface", "first_slice")
     if mode == "detect":
         raw, blank, qc = _registered_profile(vol, vz, name, blank, cfg)
@@ -317,6 +317,8 @@ def analyse_volume(
             d: float(np.interp(d, raw.depth_um, norm_curve)) if d <= max_depth else float("nan")
             for d in cfg.get("retention_depths_um", [])
         },
+        "shape_yx": [int(vol.shape[-2]), int(vol.shape[-1])],
+        "blank_yx": blank_yx,
         **qc,
     }
 
@@ -379,6 +381,7 @@ def run(
         # the first stack's channel names, so a record can name the channel it measured
         "channel_names": rows[0]["result"]["channel_names"] if rows else [],
         "blank_shorter_than_stacks": depth_blanks.short_blanks(rows),
+        "blank_size_differs": depth_blanks.size_differs(rows),
     }
     params = {"manifest": Path(manifest_path), "workers": n_workers}
     report.write_run_config(out_dir, params, nested, tool="depth")
@@ -438,6 +441,7 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
         rows.append({"group": grp["name"], "stack": st["label"], "role": role, "result": res})
         if role == "primary":
             per_group_primary[grp["name"]].append(res)
+    depth_blanks.warn_sizes(rows, groups)
     return rows, colors, per_group_primary, n_workers
 
 
