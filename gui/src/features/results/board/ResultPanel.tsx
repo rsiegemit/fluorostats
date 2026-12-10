@@ -46,8 +46,8 @@ export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricS
       ) : (
         title
       )}
-      {/* every window of a measure has its unit chip, the window's own "µm" in the name notwithstanding (L2) */}
-      {metric.unit && metric.format === "number" && !metric.label.includes(`(${metric.unit})`) && <span className={s.unit}>{metric.unit}</span>}
+      {/* the unit chip, unless the name already says that unit ("Normalised AUC, 0–100 µm" would read "µm µm") */}
+      {metric.unit && metric.format === "number" && !metric.label.split(/[\s,()]+/).includes(metric.unit) && <span className={s.unit}>{metric.unit}</span>}
       {metric.format === "percent" && <span className={s.unit}>%</span>}
       {metric.format === "fold" && <span className={s.unit}>×</span>}
     </h2>
