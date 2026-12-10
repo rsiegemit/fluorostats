@@ -108,8 +108,8 @@ describe("statistics tables as rows", () => {
 
   it("puts the samples needed on the axis, or an open dot at the largest size tried when none reached the target", () => {
     const rows = neededRows([
-      { metric: "area_fraction", pair: "T vs C", pilot: "8 vs 8", needed: 5, target: 0.8, maxN: 12, powerAtMax: 1 },
-      { metric: "day", pair: "T vs C", pilot: "8 vs 8", needed: null, target: 0.8, maxN: 12, powerAtMax: 0.045 },
+      { metric: "area_fraction", pair: "T vs C", pilot: "8 vs 8", pilots: [8, 8], needed: 5, target: 0.8, maxN: 12, minN: 3, powerAtMax: 1 },
+      { metric: "day", pair: "T vs C", pilot: "8 vs 8", pilots: [8, 8], needed: null, target: 0.8, maxN: 12, minN: 3, powerAtMax: 0.045 },
     ]);
     expect(rows.map((r) => [r.value, r.mark, r.note])).toEqual([
       [5, "filled", "5 per group"],

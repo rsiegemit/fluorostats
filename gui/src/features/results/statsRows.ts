@@ -8,7 +8,7 @@ import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
 import { SIGNIFICANT, qText } from "./board/words";
-import type { SamplesNeeded } from "./commandModel";
+import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 
 /** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
@@ -122,6 +122,6 @@ export function neededRows(rows: readonly SamplesNeeded[]): DotRow[] {
     sub: pairs ? r.pair : undefined,
     value: r.needed ?? r.maxN,
     mark: r.needed === null ? "hollow" : "filled",
-    note: r.needed !== null ? `${r.needed} per group` : `more than ${r.maxN ?? "—"} (power ${fmtPercent(r.powerAtMax, 0)} there)`,
+    note: r.needed !== null ? neededText(r) : `${neededText(r)} (power ${fmtPercent(r.powerAtMax, 0)} there)`,
   }));
 }
