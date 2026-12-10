@@ -8,6 +8,7 @@ import type { Pair } from "./compare";
 import { axisTitle } from "@/lib/metrics";
 import { figureCaption, FIGURE_WIDTHS, figureSize, startWidth, widerFigure, type FigureOptions } from "./figure";
 import { parentRunOf } from "./runFacts";
+import { useWidth } from "../hooks";
 import { JournalDots } from "./JournalDots";
 import type { Board } from "./useBoard";
 import { qText, runTest, strongestFirst } from "./words";
@@ -27,6 +28,12 @@ async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOpt
   await downloadBlob(new Blob([caption], { type: "text/plain" }), `${chartFileName(title)}-caption.txt`);
 }
 
+/** The paper's padding around the figure, each side (--space-3). */
+const PAPER_PAD = 12;
+
+/** How much the preview of a figure `w` px wide shrinks to fit a board `room` px wide (1: it fits; never enlarged). */
+export const previewZoom = (w: number, room: number) => (room > 0 ? Math.min(1, room / (w + 2 * PAPER_PAD)) : 1);
+
 /** Make a figure: the exported figure, live, at its real proportions; export it as it looks, with a caption beside it. */
 export function FigureSheet({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
   const tests = board.testsOf(metric.column);
@@ -36,6 +43,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
   const [error, setError] = useState<string | null>(null);
   const [pdf, setPdf] = useState(false);
   const art = useRef<HTMLDivElement>(null);
+  const [artboard, room] = useWidth<HTMLDivElement>();
   const set = <K extends keyof FigureOptions>(k: K, v: FigureOptions[K]) => setO((x) => ({ ...x, [k]: v }));
   const size = figureSize(o);
   const wider = widerFigure(
@@ -59,8 +67,9 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
   return (
     <Dialog sheet title={TOOLS.figure.name} subtitle={`from ${metric.label}`} onClose={onClose} footer={footer}>
       <Segmented label="Kind of figure" value={o.kind} onChange={(v) => set("kind", v)} options={[{ value: "dots", label: "Dots and means" }, { value: "box", label: "Box and dots" }]} />
-      <div className={s.artboard}>
-        <div ref={art} className={s.paper} aria-label={title}>
+      <div ref={artboard} className={s.artboard}>
+        {/* the figure keeps its real proportions; the preview shrinks to the sheet so no column is cut off */}
+        <div ref={art} className={s.paper} aria-label={title} style={{ zoom: previewZoom(size.w, room) }}>
           <JournalDots
             metric={metric}
             groups={groups}
