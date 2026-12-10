@@ -5,6 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needs
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
+import { splitItems } from "@/lib/listItems";
 import { censoredNote, colourColumnOf, defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { FileSetting } from "./FileSetting";
@@ -116,7 +117,7 @@ const isPath = (p: Param) => p.kind === "file" || p.kind === "table" || p.kind =
 function leftOutGroups(cmd: Command, table: Table | null, values: SettingValues, groups: number) {
   const empty = table && (cmd.id === "stats" || cmd.id === "power") ? emptyGroups(table, { ...values, group: groupColumnOf(cmd, values, table.columns) }) : [];
   const sent = withoutGroups(values, empty);
-  const left = typeof sent.order === "string" ? sent.order.split(",").filter((g) => g.trim()).length : groups - empty.length;
+  const left = typeof sent.order === "string" ? splitItems(sent.order).length : groups - empty.length;
   const censored = table && (cmd.id === "stats" || cmd.id === "power") ? censoredNote(table, { ...values, group: groupColumnOf(cmd, values, table.columns) }) : null;
   return { sent, leftOut: emptyGroupsNote(empty, values, left), censored };
 }

@@ -15,7 +15,7 @@ import re
 import click
 
 from . import pubfig, segment, stats
-from .items import split_items
+from .items import split_items, split_pairs
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1).
 overwrite_option = click.option(
@@ -176,14 +176,14 @@ _HEX = re.compile(r"#[0-9a-fA-F]{6}")
 def parse_colors(given: str | None, option: str = "--colors") -> dict[str, str]:
     """``GROUP=#RRGGBB, ...`` ("A=#5e5a54, B=#3584c9") as group -> colour; empty when
     unset; a usage error naming ``option`` for an item of another shape. A group whose
-    name holds a comma is quoted (`items.split_items`): ``"1,5 mM"=#5e5a54``; one holding an
+    name holds a comma or edge spaces is quoted and kept as written (`items.split_pairs`):
+    ``"1,5 mM"=#5e5a54``; one holding an
     equals sign needs no quotes, as the colour follows the last one."""
     out = {}
-    for item in split_items(given):
-        name, _, color = item.rpartition("=")
-        if not name.strip() or not _HEX.fullmatch(color.strip()):
+    for item, (name, color) in zip(split_items(given), split_pairs(given), strict=True):
+        if not name.strip() or not _HEX.fullmatch(color):
             raise click.UsageError(f"{option}: {item!r} is not GROUP=#RRGGBB")
-        out[name.strip()] = color.strip()
+        out[name] = color
     return out
 
 
