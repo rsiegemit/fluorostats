@@ -1,0 +1,89 @@
+// Where each mean's value is written on the journal dot chart, so that no value sits on a
+// dot, on a mean bar or on another value: beside its bar when the column has room, else
+// just above or below it, else stepped clear of its own dots; when nowhere near the bar is
+// clear the value is left out (the chart's label and the dot tooltip still say it). Pure
+// arithmetic on an estimate of the text's box, so the board and the exported figure agree.
+
+/** A dot's radius on the chart, and the room kept clear around every mark (px). */
+export const DOT_R = 4.6;
+const GAP = 1;
+/** A digit's width and a line's half height, in ems of the value text (generous: a box never under-reaches the glyphs). */
+const DIGIT_EM = 0.62;
+const HALF_EM = 0.66;
+/** How far a value may step away from its bar before it is left out, in ems. */
+const REACH_EM = 3;
+
+export interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export interface MeanColumn {
+  /** The column's centre, its mean bar's half width and the mean's height (px; null: no mean). */
+  cx: number;
+  half: number;
+  y: number | null;
+  /** The value as written (null: drawn without its value). */
+  text: string | null;
+  /** The column's dots, where they are drawn. */
+  dots: readonly { x: number; y: number }[];
+}
+
+export type MeanAt = "right" | "left" | "above" | "below";
+
+export interface MeanLabel {
+  at: MeanAt;
+  /** The text's anchor point: `x` per `anchor`, `y` its middle (drawn with dy 0.32em). */
+  x: number;
+  y: number;
+  anchor: "start" | "middle" | "end";
+}
+
+/** The box a value's text takes at `p`, in text of `px` px. */
+export function labelBox(p: MeanLabel, text: string, px: number): Box {
+  const w = text.length * DIGIT_EM * px;
+  const left = p.anchor === "start" ? p.x : p.anchor === "end" ? p.x - w : p.x - w / 2;
+  return { left, right: left + w, top: p.y - HALF_EM * px, bottom: p.y + HALF_EM * px };
+}
+
+const meets = (a: Box, b: Box) => a.left < b.right + GAP && b.left < a.right + GAP && a.top < b.bottom + GAP && b.top < a.bottom + GAP;
+const inside = (a: Box, b: Box) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
+
+/** The places tried for a column's value, nearest its bar first. */
+function candidates(c: MeanColumn & { y: number }, px: number): MeanLabel[] {
+  const clear = 2 + HALF_EM * px; // a value's middle just off the bar
+  const out: MeanLabel[] = [
+    { at: "right", x: c.cx + c.half + 4, y: c.y, anchor: "start" },
+    { at: "above", x: c.cx, y: c.y - clear, anchor: "middle" },
+    { at: "below", x: c.cx, y: c.y + clear, anchor: "middle" },
+    { at: "left", x: c.cx - c.half - 4, y: c.y, anchor: "end" },
+  ];
+  for (let step = 2; step <= REACH_EM * px; step += 2) {
+    out.push({ at: "above", x: c.cx, y: c.y - clear - step, anchor: "middle" }, { at: "below", x: c.cx, y: c.y + clear + step, anchor: "middle" });
+  }
+  return out;
+}
+
+/**
+ * Each column's value placed clear of every dot, every mean bar and the values placed
+ * before it, inside `bounds`; null where no place near its bar is clear.
+ */
+export function placeMeans(cols: readonly MeanColumn[], px: number, bounds: Box): (MeanLabel | null)[] {
+  const marks: Box[] = cols.flatMap((c) => [
+    ...(c.y === null ? [] : [{ left: c.cx - c.half, right: c.cx + c.half, top: c.y - 1, bottom: c.y + 1 }]),
+    ...c.dots.map((d) => ({ left: d.x - DOT_R, right: d.x + DOT_R, top: d.y - DOT_R, bottom: d.y + DOT_R })),
+  ]);
+  const placed: Box[] = [];
+  return cols.map(({ y, text, ...c }) => {
+    if (y === null || text === null) return null;
+    for (const p of candidates({ ...c, y, text }, px)) {
+      const box = labelBox(p, text, px);
+      if (!inside(box, bounds) || marks.some((m) => meets(box, m)) || placed.some((m) => meets(box, m))) continue;
+      placed.push(box);
+      return p;
+    }
+    return null;
+  });
+}

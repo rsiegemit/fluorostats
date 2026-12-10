@@ -1,7 +1,9 @@
-// How a dot chart's condition names, counts and mean values fit their columns: on one
-// line when they can, else wrapped to two, else angled; a name that still does not fit
-// ends in an ellipsis (its full text is its tooltip). Pure arithmetic on an estimate of
-// the text's width, so the board and the exported figure lay out the same way.
+// How a dot chart's condition names and counts fit their columns: on one line when they
+// can, else wrapped to two, else angled; a name that still does not fit ends in an
+// ellipsis (its full text is its tooltip). Angled names leave no room for a count under
+// each: the counts are then said once, in a line under the names (countCaption). Pure
+// arithmetic on an estimate of the text's width, so the board and the exported figure
+// lay out the same way. Where each mean's value goes is meanLabels.
 
 /** A character's mean width, in ems of its text, for the UI and figure faces (digits and lower case). */
 export const CHAR_EM = 0.58;
@@ -40,13 +42,16 @@ function wrap(name: string, chars: number): string[] {
 /**
  * How the names of conditions whose columns are `band` px wide are drawn, in text of `px`
  * px: flat when each fits on a line; wrapped to two lines when each fits that way and a
- * column holds five characters or more; else angled, the longest cut short.
+ * column holds five characters or more; else angled, the longest cut short. Each column's
+ * `counts` lines (text of `countPx` px) must fit its column too, else the names are angled
+ * and the counts said once beneath them.
  */
-export function nameLayout(names: readonly string[], band: number, px: number): NameLayout {
+export function nameLayout(names: readonly string[], band: number, px: number, counts: readonly (readonly string[])[] = [], countPx = px): NameLayout {
   const room = Math.max(0, band - 0.8 * px);
-  if (names.every((n) => width(n, px) <= room)) return { mode: "flat", lines: names.map((n) => [n]), cut: false, depth: 0 };
+  const countsFit = counts.every((lines) => lines.every((l) => width(l, countPx) <= band));
+  if (countsFit && names.every((n) => width(n, px) <= room)) return { mode: "flat", lines: names.map((n) => [n]), cut: false, depth: 0 };
   const chars = Math.floor(room / (CHAR_EM * px));
-  if (chars >= 5) {
+  if (countsFit && chars >= 5) {
     const lines = names.map((n) => wrap(n, chars));
     const cut = lines.some((l, i) => l.join(" ") !== names[i]);
     // a cut word in a wrapped name reads worse than an angled whole name
@@ -57,18 +62,27 @@ export function nameLayout(names: readonly string[], band: number, px: number): 
   return { mode: "angled", lines, cut: lines.some((l, i) => l[0] !== names[i]), depth: longest * CHAR_EM * Math.sin((ANGLE * Math.PI) / 180) };
 }
 
-/** A count line short enough for a narrow column: "4 of 5 samples" → "n = 4/5", "3 samples" → "n = 3". */
-export function shortCount(line: string, band: number, px: number): string {
-  if (width(line, px) <= band) return line;
-  const of = /^(\d+) of (\d+) \w+$/.exec(line);
-  if (of) return `n = ${of[1]}/${of[2]}`;
-  const n = /^(\d+) \w+$/.exec(line);
-  return n ? `n = ${n[1]}` : line;
+export interface CountOf {
+  n: number;
+  nPrimary: number;
+  nAux: number;
+  short?: number;
 }
 
-/** Where a mean's value goes: beside its bar when the column has room on the right, else above the bar. */
-export function meanPlace(text: string, band: number, px: number, barHalf: number): "beside" | "above" {
-  return width(text, px) + barHalf + 6 <= band * 0.55 ? "beside" : "above";
+/**
+ * Every condition's count in one line, in the words a column's count uses, for a chart
+ * whose names are angled: "2 samples in each condition", or "1 to 3 samples per condition,
+ * 2 no value, +1 extra" (each name's tooltip has its own count).
+ */
+export function countCaption(groups: readonly CountOf[], why = "no value"): string {
+  const ns = groups.map((g) => g.n);
+  const [lo, hi] = [Math.min(...ns), Math.max(...ns)];
+  const lacking = groups.reduce((a, g) => a + Math.max(0, g.nPrimary - g.n), 0);
+  const extra = groups.reduce((a, g) => a + g.nAux, 0);
+  const short = groups.reduce((a, g) => a + (g.short ?? 0), 0);
+  const samples = (n: number) => (n === 1 ? "sample" : "samples");
+  const head = lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo} to ${hi} samples per condition`;
+  return [head, lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(", ");
 }
 
 /** Whether a figure of these names at this column width has to angle or cut them: the figure sheet suggests a wider figure. */

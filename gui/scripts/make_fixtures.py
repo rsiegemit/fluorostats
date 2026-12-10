@@ -39,6 +39,11 @@ many conditions on a chart, each image with a PNG preview beside it that no run 
 
     many/{Gel 1 d, …, Long condition name – …}/{a,b}.tif (+ a.png)
 
+and seven and twelve conditions of 2D images whose neighbours share their means and
+whose means sit among their own samples, to lay out mean values that could collide::
+
+    crowd/{7,12}/Group {01,…}/{a,b,c}.tif
+
 and a flat time course, its conditions only in the file names (numbered replicates,
 two spellings) and one blank beside them::
 
@@ -289,6 +294,23 @@ def make_many(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_crowd(root: Path) -> dict[str, str]:
+    """Seven and twelve conditions of three 2D images each: two close together (the mean
+    among them) and one apart, each pair of neighbouring conditions alike."""
+    paths: dict[str, str] = {}
+    rng = np.random.default_rng(12)
+    for n in (7, 12):
+        for i in range(n):
+            folder = root / "crowd" / str(n) / f"Group {i + 1:02d}"
+            folder.mkdir(parents=True)
+            for stem, side in zip("abc", (14 + 3 * (i // 2), 15 + 3 * (i // 2), 30), strict=True):
+                img = rng.normal(20.0, 2.0, (64, 64))
+                img[8 : 8 + side, 8 : 8 + side] = 400.0
+                tifffile.imwrite(folder / f"{stem}.tif", img.astype(np.float32))
+        paths[f"crowd/{n}"] = str(root / "crowd" / str(n))
+    return paths
+
+
 TIMECOURSE = (
     "4h_1",
     "4h_2",
@@ -367,7 +389,7 @@ def make_fixtures(dest: Path) -> dict[str, str]:
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_timecourse, make_edge, make_many)
-    parts += (make_named_like_blanks,)
+    parts += (make_named_like_blanks, make_crowd)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 
