@@ -91,7 +91,7 @@ describe("buildManifest", () => {
     expect(m.groups[0]!.background).toBe("/d/GelMA/control.oib");
   });
 
-  it("writes viability without blanks, roles, colours or empty channels", () => {
+  it("writes viability without blanks, colours or empty channels, and with roles (an extra field is kept out of the statistics)", () => {
     const m = buildManifest({ kind: "viability", analysis: analysis("viability"), draft: draft(), settings: { live_channel: null, dead_channel: 1, method: "otsu", min_size: 32 }, title: "V", colors: COLORS });
     expect(m).toEqual({
       title: "V",
@@ -101,15 +101,15 @@ describe("buildManifest", () => {
         {
           name: "GelMA",
           stacks: [
-            { label: "GelMA dextran 1", path: "/d/GelMA/dextran 1.oib" },
-            { label: "GelMA dextran 2", path: "/d/GelMA/dextran 2.oib" },
+            { label: "GelMA dextran 1", path: "/d/GelMA/dextran 1.oib", role: "primary" },
+            { label: "GelMA dextran 2", path: "/d/GelMA/dextran 2.oib", role: "primary" },
           ],
         },
         {
           name: "ALMA 1%",
           stacks: [
-            { label: "ALMA 1% dextran 1", path: "/d/A/dextran 1.oib" },
-            { label: "ALMA 1% dextran 1_2", path: "/d/A/dextran 1_2.oib" },
+            { label: "ALMA 1% dextran 1", path: "/d/A/dextran 1.oib", role: "primary" },
+            { label: "ALMA 1% dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
           ],
         },
       ],

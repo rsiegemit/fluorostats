@@ -27,8 +27,8 @@ const ORDER: readonly Step[] = ["extras", "blanks", "channels", "noBlank"];
 
 /**
  * The questions Run asks before it starts, one at a time: possible extra fields, files that
- * look like blanks, stacks whose channels are not the others' (left out unless the user runs
- * them anyway), then conditions without a blank beside conditions with one. Run (and ⌘R, which
+ * look like blanks, stacks whose channel names show no live or dead dye (kept out of the
+ * statistics as extra fields unless the user runs them anyway), then conditions without a blank beside conditions with one. Run (and ⌘R, which
  * presses it) goes through the same questions. Files that look like blanks are never taken for
  * blanks or samples without an answer, and that answer holds for those files until they change;
  * the other questions are asked at every run.
@@ -73,8 +73,9 @@ export function useRunQuestions(ex: Experiment) {
     setStep(null);
   };
 
-  const leaveOutOdd = () => {
-    ex.out.leaveOut(odd.map((o) => o.stackId));
+  // kept out of the statistics as extra fields: still measured and listed, so the run says what was set aside
+  const keepOutOdd = () => {
+    ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: "aux" });
     setStep(null);
   };
 
@@ -84,7 +85,7 @@ export function useRunQuestions(ex: Experiment) {
     press,
     extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
-    channels: { odd, onLeaveOut: leaveOutOdd, onRun: () => next("channels") },
+    channels: { odd, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
   };
 }

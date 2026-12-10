@@ -145,7 +145,8 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     },
     readout: ["viability_area", "live_cov_frac", "live_density_permm2"],
     overlay: () => "Live and dead cells (maximum projection)",
-    extras: false,
+    // a stack on other stains is kept out of the statistics as an extra field (still measured and listed)
+    extras: true,
     noun: "live/dead",
     methods: viabilitySentences,
   },
