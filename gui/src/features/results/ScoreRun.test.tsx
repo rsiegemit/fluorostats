@@ -2,7 +2,20 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Run } from "@/api/types";
-import { ScoreRun } from "./ScoreRun";
+import { ScoreRun, truthStart } from "./ScoreRun";
+
+vi.mock("@/api/hooks", () => ({ useRoots: () => ({ data: { roots: ["/data"] } }) }));
+
+describe("where the ground-truth chooser opens", () => {
+  it("beside the data folder, so a truth folder beside it and the data folder both show; in it when nothing above can be browsed", () => {
+    expect(truthStart("/data/cells2d", ["/data"])).toBe("/data");
+    expect(truthStart("/data/set/cells2d", ["/data"])).toBe("/data/set");
+    expect(truthStart("/data", ["/data"])).toBe("/data");
+    expect(truthStart("/elsewhere/BBBC", ["/data"])).toBe("/elsewhere/BBBC");
+    expect(truthStart("C:\\data\\set\\cells", ["C:\\data"])).toBe("C:\\data\\set");
+    expect(truthStart(null, ["/data"])).toBeUndefined();
+  });
+});
 
 const at = (tool: string, url: string) =>
   render(
