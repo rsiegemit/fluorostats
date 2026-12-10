@@ -1,5 +1,6 @@
 // Default names: the experiment title, where results go, where it is saved.
 
+import { distinctNames } from "@/lib/distinctNames";
 import { dirname } from "@/lib/format";
 import type { Draft } from "./model";
 
@@ -64,3 +65,10 @@ export function withoutCondition(name: string, condition: string): string {
   const shown = rest.replace(/^[\s_\-–—·.]+/, "");
   return shown || name;
 }
+
+/** About as many characters of a condition's name as its header shows beside its dot and remove button (15 px strong). */
+const CONDITION_NAME_CHARS = 16;
+
+/** The conditions' names as shown where they are cut (a condition's header, a closed menu): each cut so it
+    stays apart from the others ("Primary…vehicle", "Primary…per mL"), never two alike; short names whole. */
+export const shownConditionNames = (names: readonly string[]): string[] => distinctNames(names, CONDITION_NAME_CHARS);

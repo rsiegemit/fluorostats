@@ -16,10 +16,7 @@ import { StackTile } from "./StackTile";
 import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
-import { distinctNames } from "@/lib/distinctNames";
-
-/** About as many characters of a condition's name as its header shows beside its dot and remove button (15 px strong). */
-const NAME_CHARS = 16;
+import { shownConditionNames } from "./naming";
 
 export interface ConditionRowProps {
   draft: Draft;
@@ -92,7 +89,7 @@ export function ConditionRow(p: ConditionRowProps) {
       </button>
       <ConditionHeader
         condition={c}
-        shownName={distinctNames(draft.conditions.map((x) => x.name), NAME_CHARS)[p.index] ?? c.name}
+        shownName={shownConditionNames(draft.conditions.map((x) => x.name))[p.index] ?? c.name}
         isControl={draft.control === c.id}
         dispatch={dispatch}
         problems={p.problems}
