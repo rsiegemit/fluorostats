@@ -6,7 +6,7 @@
 
 import type { Entry, Listing } from "@/api/types";
 import { basename, fileStem, listed } from "@/lib/format";
-import { isBlankName, isLoneControl, looksLikeBlank, naturalCompare } from "@/features/library/libraryModel";
+import { isBlankName, isLoneControl, looksLikeBlank, mayBeBlankName, naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
@@ -58,19 +58,19 @@ const KEEPER = /\b(?:better|best|final|redo|retake)\b/i;
 export const MIN_SAMPLES = 3;
 
 /** A replicate word and its number at the end of a name ("Sample_A_rep1", "WT r2", "KO n3"). */
-const REPLICATE = /[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\d+$/i;
+const REPLICATE = /[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\p{Nd}+$/iu;
 
 /** The words of a name that name its condition: without its replicate number
     ("12 h (2)" → "12 h", "4h_3" → "4h", "Sample_A_rep1" → "Sample_A", "Hybrid 14D middle new1" → "Hybrid 14D middle new"). */
 function groupOfStem(stem: string): string {
   // one replicate number: "(2)" at the end, else a trailing number
-  const numbered = /\(\d+\)\s*$/.test(stem);
-  const rest = stem.replace(/\s*\(\d+\)\s*$/, "").replace(/\s+/g, " ").trim();
-  return numbered ? rest : rest.replace(REPLICATE, "").replace(/[\s_-]*\d+$/, "").trim();
+  const numbered = /\(\p{Nd}+\)\s*$/u.test(stem);
+  const rest = stem.replace(/\s*\(\p{Nd}+\)\s*$/u, "").replace(/\s+/g, " ").trim();
+  return numbered ? rest : rest.replace(REPLICATE, "").replace(/[\s_-]*\p{Nd}+$/u, "").trim();
 }
 
 /** A word after a name's replicate number ("1_3 deep2", "dextran 3 retake"): the name before it ("1_3"). */
-const AFTER_NUMBER = /^(.*\d)[\s_-]+\p{L}+\d*$/u;
+const AFTER_NUMBER = /^(.*\p{Nd})[\s_-]+\p{L}+\p{Nd}*$/u;
 
 /**
  * Each sample's condition words (`groupOfStem`). A word after the replicate number ("1_3 deep2" beside "1_1",
@@ -105,19 +105,37 @@ function groupsBy(samples: readonly string[], key: (p: string) => string, name: 
   return named.map((g): [string, string[]] => [g.name, g.paths]).sort(([a], [b]) => naturalCompare(a, b));
 }
 
-/** A name's first word ("Lab Gel Dextran deep (1)" → "Lab", "1_3 deep" → "1"): most often its material. */
-const firstWord = (path: string) => fileStem(basename(path)).trim().split(/[\s_]+/)[0] ?? "";
+/** A name's words, split at spaces and underscores ("2024-03-01_WT_rep1" → "2024-03-01", "WT", "rep1"). */
+const wordsOf = (path: string) => fileStem(basename(path)).trim().split(/[\s_]+/);
+
+/** A word that says when, or which replicate, never what was done: a date, a replicate token, a bare number. */
+const NOT_CONDITION = /^(?:\p{Nd}{4}-\p{Nd}{2}-\p{Nd}{2}|\p{Nd}{8}|\p{Nd}{1,2}[./-]\p{Nd}{1,2}[./-]\p{Nd}{2,4}|(?:rep(?:licate)?|r|n)?\p{Nd}+)$/iu;
+
+/**
+ * The samples grouped by the first word place whose words name conditions: the first word ("Lab Gel Dextra" with
+ * "Lab Gel Dextran deep (1)": its material), unless every name has a date or number there
+ * ("2024-03-01_WT_rep1": the second word, WT). Null when no place makes two or more groups of two.
+ */
+function byWordPlace(samples: readonly string[]): [string, string[]][] | null {
+  const longest = Math.max(0, ...samples.map((p) => wordsOf(p).length));
+  for (let i = 0; i < longest; i += 1) {
+    const word = (p: string) => wordsOf(p)[i] ?? "";
+    if (samples.every((p) => NOT_CONDITION.test(word(p)))) continue;
+    const split = groupsBy(samples, (p) => word(p).toLowerCase(), word);
+    if (split) return split;
+  }
+  return null;
+}
 
 /**
  * A flat folder's samples split into conditions by name ("4h_1…", "12 h (1)…", "1_3 deep"), the
- * words in any order; failing that, by their first word when it is shared ("Lab Gel Dextra" with
- * "Lab Gel Dextran deep (1)"). Only when that makes two or more conditions of at least two stacks
- * each, else null.
+ * words in any order; failing that, by the words at one place of the names (`byWordPlace`). Only when
+ * that makes two or more conditions of at least two stacks each, else null.
  */
 function splitByName(samples: string[]): [string, string[]][] | null {
   const groups = sampleGroups(samples);
   const group = (p: string) => groups.get(p)!;
-  return groupsBy(samples, (p) => wordBag(group(p)), group) ?? groupsBy(samples, (p) => firstWord(p).toLowerCase(), firstWord);
+  return groupsBy(samples, (p) => wordBag(group(p)), group) ?? byWordPlace(samples);
 }
 
 /** The stacks of one folder that a fill takes for blanks. */
@@ -271,7 +289,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   notes.push(...trimClashes(foldersOf(root).map((f) => f.name)));
   if (empty.length) notes.push(empty.length === 1 ? `${empty[0]} has no stacks, so it was left out.` : `${empty.length} folders have no stacks, so they were left out.`);
   // files that may be blanks yet are samples here ("control", or "blank" for an analysis without blanks) never stop a split: each name is its own condition
-  const aside = topVolumes.filter((p) => !sharedBlanks.includes(p) && (isLoneControl(p) || isBlankName(p)));
+  const aside = topVolumes.filter((p) => !sharedBlanks.includes(p) && (isLoneControl(p) || isBlankName(p) || mayBeBlankName(p)));
   const split = conditions.length ? null : splitByName(topVolumes.filter((p) => !sharedBlanks.includes(p) && !aside.includes(p)));
   if (split) {
     const groups = withAside(split, aside);

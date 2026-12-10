@@ -31,6 +31,11 @@ describe("a flat folder split by name", () => {
     expect(splitsByName(files.map((f) => `/d/Flat/${f}`))).toBe(true);
   });
 
+  it("finds the condition at any place of the names, never a date or replicate", () => {
+    const files = ["2024-03-01_KO_rep1_ch-Hoechst.tif", "2024-03-01_WT_rep1_ch-Hoechst.tif", "2024-03-02_KO_rep2_ch-Hoechst.tif", "2024-03-02_WT_rep2_ch-Hoechst.tif"];
+    expect(split(files).map(([n]) => n)).toEqual(["KO", "WT"]);
+  });
+
   it("keeps a sample re-imaged under a word after its number (1_3 deep2) in its own condition", () => {
     expect(split(["1_1.tif", "1_2.tif", "1_3.tif", "1_3 deep.tif", "1_3 deep2.tif", "2_1.tif", "2_2.tif", "2_3 deep.tif"]).map(([n, s]) => [n, s])).toEqual([
       ["1", ["1_1.tif", "1_2.tif", "1_3.tif", "1_3 deep.tif", "1_3 deep2.tif"]],

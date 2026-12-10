@@ -62,8 +62,21 @@ export const FOLDER_UNLISTED = "This folder could not be listed";
     a letter or digit never touches the word's start, nor a letter its end. */
 const BLANK_WORDS = /(?<![\p{L}\p{N}])(?:blanks?|background|bkgd?|autofluo\p{L}*|unstained|unlabell?ed|dye[\s_-]?free|no[\s_-]?(?:fluo\p{L}*|dyes?|stain\p{L}*|label\p{L}*))(?!\p{L})/iu;
 
+/** The same in scripts that write words without spaces: blank (空白, ブランク), no fluorescence (无荧光, 無蛍光), unstained (未染色). */
+const BLANK_WORDS_CJK = /空白|ブランク|无荧光|無螢光|無蛍光|未染色/u;
+
 /** A blank (no-dye) stack, by its file name: only words that say so. "Control" never does (a control group is a condition). */
-export const isBlankName = (path: string) => BLANK_WORDS.test(fileStem(basename(path)));
+export const isBlankName = (path: string) => {
+  const stem = fileStem(basename(path));
+  return BLANK_WORDS.test(stem) || BLANK_WORDS_CJK.test(stem);
+};
+
+/** Words that often mean a blank in other languages but name other things too ("blanco" is also white, "leer" also
+    to read): such a file is never taken for a blank by its name, only asked about (`looksLikeBlank`, Run's question). */
+const MAYBE_BLANK_WORDS = /(?<![\p{L}\p{N}])(?:leer|leeg|vide|vac[ií]o|blanco|bianco|branco|pusty)(?!\p{L})/iu;
+
+/** A file whose name may say blank in another language (`MAYBE_BLANK_WORDS`). */
+export const mayBeBlankName = (path: string) => MAYBE_BLANK_WORDS.test(fileStem(basename(path)));
 
 /** "control" or "ctrl" as a whole word of a file's name ("Control 2", "neg ctrl", never "uncontrolled"). */
 export const namesControl = (path: string) => /(?<![\p{L}\p{N}])(?:control|ctrl)(?!\p{L})/iu.test(fileStem(basename(path)));
@@ -72,8 +85,8 @@ export const namesControl = (path: string) => /(?<![\p{L}\p{N}])(?:control|ctrl)
     offered first as a blank where one is chosen; it is never taken for one without the user's say. */
 export const isLoneControl = (path: string) => /^\s*(?:control|ctrl)\s*$/i.test(fileStem(basename(path)));
 
-/** A file that may be a blank: named so, or named just "control". */
-export const looksLikeBlank = (path: string) => isBlankName(path) || isLoneControl(path);
+/** A file that may be a blank: named so, named just "control", or with a word that may say blank in another language. */
+export const looksLikeBlank = (path: string) => isBlankName(path) || isLoneControl(path) || mayBeBlankName(path);
 
 /** Stacks open in the viewer; everything else does something else. */
 export const isStack = (e: Entry) => e.kind === "volume" || e.kind === "image";

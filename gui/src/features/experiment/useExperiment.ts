@@ -35,9 +35,9 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   useUrlSource(fill, open);
   const [outputBase, setOutputBase] = useState<string | null>(null);
   const { draft, inputDir, titleEdit, extras } = setup;
-  // a depth run's AUC windows fit its stacks: never a 0-200 µm window on 144 µm stacks
+  // a depth run's default AUC windows fit its stacks; windows the user set stay, said when they reach past some
   const overrides = kind ? setup.overrides[kind] : undefined;
-  const fitted = useDepthWindows(choice.settings, draft, kind === "depth");
+  const { settings: fitted, deep } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
 
   const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id, String(fitted.condition_from ?? "parent"));
   // stacks the server cannot read, known from their thumbnails: never counted, and the run waits until they are left out
@@ -92,7 +92,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
     settings, mapped, unreadable, out,
-    analyses, fill, nesting, apply, meta, settingsChannels: settingsMeta.data?.channels ?? [], channelNotes, oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, nesting, apply, meta, settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,
