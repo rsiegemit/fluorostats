@@ -508,6 +508,13 @@ def test_cli_gui_command(tmp_path, monkeypatch):
     )
     assert r.exit_code == 0, r.output
     assert seen["port"] == 9000 and seen["ob"] is False and seen["s"].roots == (tmp_path.resolve(),)
+    assert seen["s"].max_jobs == GuiSettings.max_jobs == 1  # unchanged unless asked
+    w = str(tmp_path / "w")
+    r = CliRunner().invoke(cli, ["gui", "--no-browser", "--workdir", w, "--max-jobs", "3"])
+    assert r.exit_code == 0, r.output
+    assert seen["s"].max_jobs == 3
+    r = CliRunner().invoke(cli, ["gui", "--no-browser", "--max-jobs", "0"])
+    assert r.exit_code == 2
     monkeypatch.setitem(sys.modules, "fluorostats.gui", None)
     r = CliRunner().invoke(cli, ["gui", "--no-browser"])
     assert r.exit_code == 1 and 'pip install "fluorostats[gui]"' in r.output
