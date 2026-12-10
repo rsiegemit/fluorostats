@@ -123,3 +123,32 @@ def test_a_tight_layout_is_measured_on_the_text_that_will_be_drawn(monkeypatch):
         pubfig.tight_layout(fig)
     assert fig.axes[0].get_title() == "[test tube]"
     plt.close(fig)
+
+
+@pytest.mark.parametrize(
+    ("logical", "drawn"),
+    [
+        ("Gel 2 mm", "Gel 2 mm"),  # no right-to-left letter: as it is
+        ("שלום", "םולש"),
+        ("הידרוג'ל 10%", "10% ל'גורדיה"),  # the number and its sign keep their order
+        ("ג׳ל 1.5 mm", "1.5 mm ל׳ג"),
+        ("هيدروجيل ١٢٪", "٪١٢ ليجورديه"),  # Arabic-Indic digits keep theirs
+        ("GelMA ג׳ל", "GelMA ל׳ג"),  # a Latin start reads left to right
+    ],
+)
+def test_right_to_left_names_are_drawn_in_visual_order(logical, drawn):
+    assert figure_text.visual_order(logical) == drawn
+
+
+def test_a_right_to_left_name_is_reordered_once_however_often_it_is_made_drawable(tmp_path):
+    fig = _figure(["שלום", "Gel"])
+    figure_text.make_drawable(fig)
+    figure_text.make_drawable(fig)
+    fig.canvas.draw()
+    ax = fig.axes[0]
+    assert ax.get_title() == "םולש"
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["םולש", "Gel"]
+    figure_text.make_drawable(fig)
+    fig.canvas.draw()
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["םולש", "Gel"]
+    plt.close(fig)
