@@ -1,3 +1,4 @@
+import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useModKey } from "../useModKey";
@@ -62,6 +63,7 @@ describe("appMenu", () => {
       ["settings", "CmdOrCtrl+,"],
       ["openFolder", "CmdOrCtrl+O"],
       ["openStack", "CmdOrCtrl+Shift+O"],
+      ["openTable", undefined],
       ["saveExperiment", "CmdOrCtrl+S"],
       ["run", "CmdOrCtrl+R"],
       ["exportRun", "CmdOrCtrl+E"],
@@ -74,7 +76,8 @@ describe("appMenu", () => {
       ["shortcuts", undefined],
     ]);
     all.forEach((c) => c.run());
-    expect(actions.go.mock.calls).toEqual([["/"], ["/experiment"], ["/results"]]);
+    // Open Table… opens any CSV for statistics, agreement, a trend or a join
+    expect(actions.go.mock.calls).toEqual([[OPEN_TABLE_ROUTE], ["/"], ["/experiment"], ["/results"]]);
     expect(actions.press.mock.calls).toEqual([["saveExperiment"], ["exportRun"], ["palette"], ["shortcuts"]]);
     for (const f of [actions.pickFolder, actions.pickStack, actions.showLibrary, actions.run, actions.settings, actions.help]) expect(f).toHaveBeenCalledTimes(1);
     expect(byId("openFolder").label).toBe("Open Folder…");

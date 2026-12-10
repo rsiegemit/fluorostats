@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileStack, FlaskConical, FolderOpen, LayoutGrid, Microscope, Play, Table2, Target, TrendingUp } from "lucide-react";
+import { FileStack, FlaskConical, FolderOpen, LayoutGrid, Microscope, Play, Sheet, Table2, Target, TrendingUp } from "lucide-react";
+import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { ICON_LG } from "@/components/icon";
 import { useJobs } from "@/api/hooks";
 import type { Job } from "@/api/types";
@@ -58,6 +59,14 @@ const actionCommands = (go: Go): Command[] => [
     icon: <TrendingUp {...ICON} />,
     // the latest run's board, its trend set up on the first measure it tested
     run: go("/results?trend=1"),
+  },
+  {
+    id: "open-table",
+    group: "Actions",
+    title: "Open a table…",
+    keywords: "csv tsv table spreadsheet statistics compare groups agreement trend join stratified stouffer scheirer two factor ground truth",
+    icon: <Sheet {...ICON} />,
+    run: go(OPEN_TABLE_ROUTE),
   },
   {
     id: "score",

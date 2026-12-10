@@ -2,6 +2,7 @@
 // keyboard shortcut (lib/shortcuts.ts) presses that shortcut, so the menu and the keys
 // run the same handlers; the menu's accelerators are the shortcuts' keys.
 
+import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { basename, dirname, fileStem } from "../format";
 import { isMac, SHORTCUTS, type ShortcutId } from "../shortcuts";
 import type { AppMenu, MenuCommand, RecentGroup } from "./types";
@@ -89,6 +90,7 @@ export function appMenu(a: MenuActions): AppMenu {
     file: [
       { id: "openFolder", label: "Open Folder…", accelerator: accelerator("openFolder"), run: a.pickFolder },
       { id: "openStack", label: "Open Stack…", accelerator: "CmdOrCtrl+Shift+O", run: a.pickStack },
+      { id: "openTable", label: "Open Table…", run: () => a.go(OPEN_TABLE_ROUTE) },
       "separator",
       { ...shortcut("saveExperiment", "Save Experiment…", a.press), enabled: a.canSave },
       { id: "run", label: "Run Experiment", accelerator: "CmdOrCtrl+R", enabled: !a.runBlocked, run: a.run },
