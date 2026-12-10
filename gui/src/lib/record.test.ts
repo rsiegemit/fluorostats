@@ -213,6 +213,9 @@ describe("settings as the analysis form labels them", () => {
     expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Tracer channel", value: "FITC-dextran" });
     const bare = { ...domains, resolved: { ...domains.resolved, channel_names: undefined } };
     expect(byKey(readRecord(bare, catalog)).get("channel")?.value).toBe("Channel 2"); // index 1, counted from 1 as the form counts
+    // the quant commands record the --channel option as typed: "0" is the first channel, not a "0"
+    const typed = { ...bare, resolved: { ...bare.resolved, channel: "0" } };
+    expect(byKey(readRecord(typed, catalog)).get("channel")?.value).toBe("Channel 1");
   });
 
   it("reads inverted switches the way the form shows them", () => {
@@ -333,6 +336,19 @@ describe("methodsParagraph", () => {
     expect(methodsParagraph(depth, catalog)).toContain("Mann–Whitney U tests on normalised AUC of each window and penetration constant λ (Benjamini–Hochberg");
     // Without the catalog the tests are still stated, without the list.
     expect(methodsParagraph(depth)).toContain("Mann–Whitney U tests (Benjamini–Hochberg");
+  });
+
+  it("names only the measures the run's comparisons record a test of", () => {
+    const catalog = [{ id: "depth", title: "Dye penetration with depth", params: [], tested_metrics: ["auc_normalized", "lambda_um"] }] as unknown as Analysis[];
+    const mw = "Mann-Whitney U, two-sided";
+    // λ could not be tested (no accepted fit in one condition): contrasts.csv has AUC rows only
+    const auc = Array.from({ length: 4 }, () => ({ metric: "auc_normalized", test: mw, correction: "Benjamini-Hochberg FDR across 4 windows", p: 0.33 }));
+    const text = methodsParagraph(depth, catalog, testedOf(auc));
+    expect(text).toContain("Mann–Whitney U tests on normalised AUC of each window (Benjamini–Hochberg false-discovery-rate correction across the 4 tests)");
+    expect(text).not.toContain("penetration constant λ (");
+    // a λ row without a p value was not a test either
+    const untested = methodsParagraph(depth, catalog, testedOf([...auc, { metric: "lambda_um", test: mw, correction: "", p: null }]));
+    expect(untested).toContain("on normalised AUC of each window (");
   });
 
   it("says when no blank was subtracted", () => {

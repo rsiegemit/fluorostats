@@ -114,3 +114,37 @@ describe("SettingsForm free-text checks", () => {
     expect(screen.getByRole("textbox", { name: "Stacks at once" })).toHaveAttribute("aria-invalid", "true");
   });
 });
+
+const CHANNEL = { name: "channel", label: "Channel to measure", help: "", kind: "channel", default: null, advanced: false } as Param;
+const TWO_CHANNELS = [
+  { index: 0, name: "DAPI", display_min: 0, display_max: 1 },
+  { index: 1, name: "GFP", display_min: 0, display_max: 1 },
+];
+
+describe("SettingsForm channel setting", () => {
+  it("lists every channel of the stack by its name and shows the one chosen", () => {
+    render(<SettingsForm params={[CHANNEL]} values={{ channel: 1 }} onChange={() => {}} channels={TWO_CHANNELS} />);
+    const box = screen.getByRole("combobox", { name: "Channel to measure" }) as HTMLSelectElement;
+    expect([...box.options].map((o) => o.text)).toEqual(["Automatic", "DAPI", "GFP"]);
+    expect(box.selectedOptions[0]!.text).toBe("GFP");
+  });
+
+  it("shows a chosen channel the listed ones do not hold as itself, never as Automatic", () => {
+    const seen: unknown[] = [];
+    render(<SettingsForm params={[CHANNEL]} values={{ channel: 1 }} onChange={(_, v) => seen.push(v)} />);
+    const box = screen.getByRole("combobox", { name: "Channel to measure" }) as HTMLSelectElement;
+    expect(box.selectedOptions[0]!.text).toBe("Channel 2");
+    fireEvent.change(box, { target: { value: "0" } });
+    expect(seen).toEqual([0]);
+  });
+
+  it("keeps a channel chosen by name", () => {
+    const seen: unknown[] = [];
+    render(<SettingsForm params={[CHANNEL]} values={{ channel: "GFP" }} onChange={(_, v) => seen.push(v)} />);
+    const box = screen.getByRole("combobox", { name: "Channel to measure" }) as HTMLSelectElement;
+    expect(box.selectedOptions[0]!.text).toBe("GFP");
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.change(box, { target: { value: "GFP" } });
+    expect(seen).toEqual([null, "GFP"]);
+  });
+});
