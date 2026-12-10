@@ -29,6 +29,8 @@ def test_meta_planes_projections_volume_histogram(env):
     assert [ch["name"] for ch in meta["channels"]][0] and meta["channels"][1]["index"] == 1
     names = [ch["name"] for ch in meta["channels"]]
     assert meta["live_dead_note"] == viability.channel_note(names)  # H2: the GUI's flag
+    one = c.get("/api/stack/meta", params={"path": env["paths"]["b1"]}).json()
+    assert len(one["channels"]) == 1 and one["live_dead_note"] == ""  # nothing to take by position
     assert png_array(c.get("/api/stack/plane", params={"path": b2, "index": 5})).shape == SHAPE[1:]
     assert png_array(
         c.get("/api/stack/plane", params={"path": b2, "axis": "y", "index": 3})

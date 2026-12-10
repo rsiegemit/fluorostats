@@ -48,7 +48,7 @@ function SizedBlanks({ sized }: { sized: readonly SizedBlank[] }) {
       <ul className={x.failures} aria-label="Stacks imaged at another size than their blank">
         {sized.map((b) => (
           <li key={`${b.group}/${b.stack}`}>
-            <span className={x.file}>{`${b.group}/${b.stack}`}</span>
+            <span className={x.file}>{stackOf(b)}</span>
             <span>{`${px(b.stackYX)} pixels; blank ${px(b.blankYX)}`}</span>
           </li>
         ))}
@@ -63,7 +63,7 @@ const TINY_SHARE = 0.02;
 const tiny = (b: ShortBlank) => b.stackDepth > 0 && (b.stackDepth - b.blankDepth) / b.stackDepth <= TINY_SHARE * (1 + Number.EPSILON * 16);
 
 /** A stack by its own name, its condition in front only when the name does not already say it ("4h_2", "Short blank/sample 1"). */
-function stackOf(b: ShortBlank): string {
+function stackOf(b: Pick<ShortBlank, "group" | "stack">): string {
   const says = (name: string) => name.toLowerCase().includes(b.group.toLowerCase());
   const own = sampleName(b.stack, b.group);
   if (says(own)) return own; // "4h 4h_2" → "4h_2"

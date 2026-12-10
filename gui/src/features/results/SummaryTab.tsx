@@ -52,7 +52,7 @@ export function SummaryTab({ board }: { board: Board }) {
       <SpreadSection table={table} tool={tool} />
       {board.all.length >= 2 && (
         <section className={s.section} aria-label="Two measures per sample">
-          <SampleScatter table={table} spec={spec} metrics={[...board.shown, ...board.all.filter((m) => !board.shown.includes(m))]} order={order} control={control} />
+          <SampleScatter table={table} spec={spec} metrics={[...board.shown, ...board.all.filter((m) => !board.shown.some((s) => s.column === m.column))]} order={order} control={control} />
         </section>
       )}
       <EveryTest board={board} />

@@ -94,6 +94,27 @@ export function meanPlace(text: string, band: number, px: number, barHalf: numbe
   return width(text, px) + barHalf + 6 <= band * 0.55 ? "beside" : "above";
 }
 
+/** A dot's centre, in the chart's px. */
+export interface DotAt {
+  x: number;
+  y: number;
+}
+
+/**
+ * How far up (px, ≥ 0) a label's box must move to clear every dot of radius `r`: past the topmost dot it
+ * would cover, again until none is under it, so a mean's value is never written through a sample.
+ */
+export function liftClear(box: LabelBox, dots: readonly DotAt[], r: number, gap = 1): number {
+  let lift = 0;
+  for (let pass = 0; pass <= dots.length; pass++) {
+    const [y0, y1] = [box.y0 - lift, box.y1 - lift];
+    const under = dots.filter((d) => d.x + r > box.x0 && d.x - r < box.x1 && d.y + r > y0 - gap && d.y - r < y1 + gap);
+    if (under.length === 0) return lift;
+    lift = box.y1 - (Math.min(...under.map((d) => d.y)) - r - gap);
+  }
+  return lift;
+}
+
 /** Whether a figure of these names at this column width has to angle or cut them: the figure sheet suggests a wider figure. */
 export const crowded = (names: readonly string[], band: number, px: number) => {
   const l = nameLayout(names, band, px);

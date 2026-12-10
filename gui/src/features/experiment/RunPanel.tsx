@@ -15,6 +15,7 @@ import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { ChannelsQuestion, NoBlankQuestion } from "./RunQuestions";
+import { groupedNotes } from "./useChannelCheck";
 import s from "./RunPanel.module.css";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
@@ -215,7 +216,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         )}
         {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
         {/* the question about stacks on other channels says their sentences itself */}
-        {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !q.channels.odd.some((o) => o.sentence === line)).map((line) => (
+        {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !groupedNotes(q.channels.odd).includes(line)).map((line) => (
           <Notice key={line}>{line}</Notice>
         ))}
         {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}

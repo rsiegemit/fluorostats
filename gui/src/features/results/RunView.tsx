@@ -119,7 +119,7 @@ function RunError({ error }: { error: Error }) {
     <div className={s.pad}>
       {error instanceof ApiError && error.status === 404 ? (
         <Notice tone="error" title="No FluoroStats results here">
-          This folder has no run record (run_config.json), so a FluoroStats run did not write it, or stopped first. Open the folder a run wrote its tables into.
+          This folder has no run record (run_config.json), so a FluoroStats run did not write it, or stopped first. Open the folder a run wrote its tables into; tables a script wrote open one at a time with “Open a table…” from Search in the top bar.
         </Notice>
       ) : (
         <Notice tone="error" title="These results could not be read">
