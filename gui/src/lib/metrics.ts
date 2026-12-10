@@ -422,12 +422,40 @@ export const windowedLabel = (info: Pick<MetricInfo, "label" | "windowJoin">, wi
 
 /** A column in words: the analysis's own meaning first, then the shared one, then a per-window metric with its window ("Normalised AUC, full depth"), else humanised. */
 export function metricInfo(column: string, analysis?: AnalysisId | null): MetricInfo {
+  return inPixels ? pixelUnits(metricInfoAsMeasured(column, analysis)) : metricInfoAsMeasured(column, analysis);
+}
+
+function metricInfoAsMeasured(column: string, analysis?: AnalysisId | null): MetricInfo {
   const known = (analysis && METRICS[`${analysis}:${column}`]) || METRICS[column];
   if (known) return known;
   const base = windowBase(column);
   if (base) return { ...METRICS[base]!, label: windowedLabel(METRICS[base]!, column.slice(base.length + 1)) };
   const shell = shellNumber(column);
   return shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" };
+}
+
+/** Whether the run shown measured files that record no pixel size (1 µm per pixel assumed): its lengths, areas and
+    densities are then in pixels, and every unit says so (`setPixelUnits`, set by the run's view while it shows). */
+let inPixels = false;
+
+/** Show every unit in pixels (a run of uncalibrated files) or as measured, until set again. */
+export function setPixelUnits(on: boolean): void {
+  inPixels = on;
+}
+
+// A unit as measured, in the pixels a run of uncalibrated files measured it in (1 µm per pixel was assumed).
+const PIXEL_UNITS: [RegExp, string][] = [
+  [/µm³|µm\^3/g, "voxels"],
+  [/µm²/g, "px²"],
+  [/µm/g, "px"],
+  [/mm³/g, "10⁹ voxels"],
+  [/mm²/g, "10⁶ px²"],
+];
+const inPixelWords = (text: string) => PIXEL_UNITS.reduce((t, [unit, px]) => t.replace(unit, px), text);
+
+/** A measure's words with its units in pixels. */
+function pixelUnits(info: MetricInfo): MetricInfo {
+  return { ...info, label: inPixelWords(info.label), ...(info.unit ? { unit: inPixelWords(info.unit) } : {}) };
 }
 
 /** Whether the dictionary names `column` as a measure (or a measure's window), not a record of how it was made. */

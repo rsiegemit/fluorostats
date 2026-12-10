@@ -16,6 +16,17 @@ export function runDataNotes(config: unknown): DataNote[] {
   return raw.flatMap((n) => (typeof n.code === "string" && typeof n.text === "string" ? [{ code: n.code, text: n.text }] : []));
 }
 
+/** Whether every file the run read records no pixel size and none was given for the run: its lengths, areas and
+    densities are all in pixels (1 µm per pixel was assumed). A run of some calibrated files keeps µm, and says which
+    files are in pixels in its notes. */
+export function measuredInPixels(config: unknown): boolean {
+  const notes = runDataNotes(config);
+  const bare = new Set(notes.filter((n) => n.code === "uncalibrated" && /no (z\/)?y\/x calibration/.test(n.text)).map((n) => noteFile(n.text)));
+  const read = isObj(config) && isObj(config.files_read) ? config.files_read : {};
+  const files = [read.files, read.stacks].find(Array.isArray) ?? [];
+  return bare.size > 0 && bare.size >= files.length && !notes.some((n) => n.code === "pixel_size_given");
+}
+
 /** The file a note is about: its leading "folder/name.ext: " (`notes.about`), else the whole note. */
 const noteFile = (text: string) => /^([^:]+\.[A-Za-z0-9]+): /.exec(text)?.[1] ?? text;
 
