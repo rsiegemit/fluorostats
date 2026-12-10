@@ -4,6 +4,7 @@ import { ApiError } from "@/api/client";
 import type { Param } from "@/api/types";
 import { missingText, withNames } from "@/lib/missing";
 import { windowProblem } from "@/lib/windows";
+import { sameChannelProblem } from "@/features/experiment/liveDead";
 
 /** A server message as a sentence: capitalised, ending in a full stop. */
 function sentence(m: string): string {
@@ -41,11 +42,26 @@ const FIXES: Record<number, string> = {
 /** "/a/Gels/t1.tif does not exist" → "t1 is missing (last seen in a › Gels)": a missing file by name, never its path. */
 const GONE = /^(.+) does not exist$/;
 
+/** The channel names of a Python list in a server message ("['Alexa Fluor 488', 'PI']"). */
+const listedNames = (list: string) => [...list.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? m[2] ?? "");
+
+/** Live/Dead's channel refusals (`viability.resolve_live_dead`) in words; null for any other message. */
+function liveDeadText(message: string): string | null {
+  const same = /live and dead are both channel (\d+) of \[(.*)\]/.exec(message);
+  if (same) return sameChannelProblem({ live_channel: Number(same[1]), dead_channel: Number(same[1]) }, listedNames(same[2]!));
+  const short = /channel (\d+) requested but the file has (\d+) channels \[(.*)\]/.exec(message);
+  if (!short) return null;
+  const names = listedNames(short[3]!);
+  return Number(short[2]) < 2
+    ? `This stack has one channel${names[0] ? ` (${names[0]})` : ""}, so it has no live and dead channels to count.`
+    : `This stack has ${short[2]} channels (${names.join(", ")}), so it has no channel ${Number(short[1]) + 1}: choose its live and dead channels again.`;
+}
+
 /** What went wrong with a preview, and what to do about it; `paths` (the stack, its blank) are said by name. */
 export function previewErrorText(err: unknown, params: readonly Param[] = [], paths: readonly string[] = []): { message: string; fix: string } {
   if (err instanceof ApiError) {
     const gone = err.status === 404 ? GONE.exec(err.message.trim())?.[1] : undefined;
-    const said = gone ? missingText(gone) : withNames(windowProblem(err.message) ?? plainSettingNames(err.message, params), paths);
+    const said = gone ? missingText(gone) : withNames(windowProblem(err.message) ?? liveDeadText(err.message) ?? plainSettingNames(err.message, params), paths);
     return { message: sentence(said), fix: FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more." };
   }
   return { message: "The FluoroStats server did not answer.", fix: "Check that FluoroStats is still running, then update the preview." };

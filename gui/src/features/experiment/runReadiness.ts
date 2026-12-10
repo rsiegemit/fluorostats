@@ -34,6 +34,8 @@ const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 /** The stacks the server cannot read, by draft id. */
 export const unreadableIds = (mapped: readonly MappedProblem[]) => mapped.filter((p) => p.unreadable).flatMap((p) => p.stackIds);
 
+const fixSentence = (n: number) => `Fix the ${n === 1 ? "problem" : `${n} problems`} marked beside the conditions to run.`;
+
 const unreadableSentence = (n: number) => (n === 1 ? "A file cannot be read. Leave it out to run the rest." : `${n} files cannot be read. Leave them out to run the rest.`);
 
 /** The one-line summary of what a run would read, and why it cannot start yet (null when it can). */
@@ -46,9 +48,11 @@ function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, ma
     if (!counts.conditions) blocked = "Add a condition with stacks first.";
     else if (validation.state === "problems")
       // as many as the conditions show: missing files of one condition are one problem there
-      blocked = `Fix the ${mapped.length === 1 ? "problem" : `${mapped.length} problems`} marked beside the conditions to run.`;
+      blocked = fixSentence(mapped.length);
     else if (validation.state === "error") blocked = `The experiment could not be checked: ${validation.message}`;
-    else if (unreadableIds(mapped).length) blocked = unreadableSentence(unreadableIds(mapped).length);
+    else if (mapped.length)
+      // problems found before asking the server (files it cannot read, stacks without the channels asked for)
+      blocked = mapped.every((p) => p.unreadable) ? unreadableSentence(unreadableIds(mapped).length) : fixSentence(mapped.length);
   } else {
     summary = folderInputs.pending ? "Counting stacks…" : `${plural(folderInputs.stacks, "stack")} in ${plural(folderInputs.conditions, "condition")}`;
     if (!effectiveInput) blocked = "Choose the folder to analyse.";
