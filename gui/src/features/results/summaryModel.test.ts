@@ -55,6 +55,16 @@ describe("summary specs", () => {
     ]);
   });
 
+  it("puts the signal left at each chosen depth on a depth run's board, as a share of the surface", () => {
+    const cols = ["auc_normalized_0_100um", "lambda_um", "retention_240um", "retention_12p5um"];
+    expect(metricsFor("depth", cols).map((m) => [m.column, m.label, m.format])).toEqual([
+      ["auc_normalized_0_100um", "Normalised AUC, 0–100 µm", "number"],
+      ["lambda_um", "Penetration constant λ", "number"],
+      ["retention_240um", "Signal left at 240 µm", "percent"],
+      ["retention_12p5um", "Signal left at 12.5 µm", "percent"],
+    ]);
+  });
+
   it("labels a column by what it means in that analysis", () => {
     const cols = ["volume_fraction"];
     expect(metricsFor("domains", cols)[0]!.label).toBe("Share of gel volume");

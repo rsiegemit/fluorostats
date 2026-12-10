@@ -5,7 +5,7 @@ import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
-import { columnMetric, metricInfo, type MetricInfo, type ValueFormat } from "@/lib/metrics";
+import { columnMetric, metricInfo, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 
 export type { SummarySpec, ValueFormat };
@@ -24,7 +24,7 @@ export function metricsFor(tool: AnalysisId, columns: readonly string[]): Metric
   return ANALYSES[tool].summary.metrics.flatMap((column) => {
     const info = metricInfo(column, tool);
     if (!info.perWindow) return columns.includes(column) ? [spec(column, info)] : [];
-    return columns.filter((c) => c.startsWith(`${column}_`)).map((c) => spec(c, info, `${info.label}, ${windowTitle(c.slice(column.length + 1))}`));
+    return columns.filter((c) => c.startsWith(`${column}_`)).map((c) => spec(c, info, windowedLabel(info, c.slice(column.length + 1))));
   });
 }
 
@@ -45,7 +45,7 @@ export function boardMetrics(tool: AnalysisId, columns: readonly string[], confi
 /** One per-sample column in the dictionary's words (a per-window column names its window). */
 export function columnSpec(tool: AnalysisId | null, column: string): MetricSpec {
   const { info, window } = columnMetric(column, tool);
-  return spec(column, info, window ? `${info.label}, ${windowTitle(window)}` : info.label);
+  return spec(column, info, window ? windowedLabel(info, window) : info.label);
 }
 
 /**
