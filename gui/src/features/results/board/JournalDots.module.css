@@ -24,6 +24,12 @@
   stroke-width: 1;
   shape-rendering: crispEdges;
 }
+/* on screen the axis lines are the board's hairline, a step above the gridlines */
+.axisLine {
+  stroke: var(--line);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
 .tick,
 .count,
 .meanValue {

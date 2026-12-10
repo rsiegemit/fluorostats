@@ -109,6 +109,9 @@
   --fig-ink: #111111;
   --fig-grid: #e3e1dc;
   --fig-muted: #555555;
+  /* an effect-size heatmap's two ends (δ −1 and +1), the command's RdBu_r: blue below 0, red above, white at 0 */
+  --fig-div-neg: #2166ac;
+  --fig-div-pos: #b2182b;
   --fig-c-ctrl: #5e5a54;
   --fig-c-1: #3584c9;
   --fig-c-2: #009e73;
@@ -131,6 +134,9 @@
   --lut-yellow: #ffd43f;
   --lut-red: #ff5a4f;
   --lut-blue: #4f7dff;
+  --lut-orange: #ff9a3c;
+  /* far red: a lavender, never the magenta of --found */
+  --lut-violet: #b49cff;
   --lut-gray: #ffffff;
 
   /* Type: the platform's own UI face (SF Pro on macOS, Segoe UI Variable on Windows).

@@ -1,16 +1,16 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import clsx from "clsx";
 import { useNavigate } from "react-router-dom";
-import { Download } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
-import { IconButton, defaultValues } from "@/components";
+import { ActionMenu, defaultValues, type ActionItem } from "@/components";
 import { useApp } from "@/app/store";
 import { useAnalyses } from "@/api/hooks";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { dirname } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
-import type { MetricSpec, StripGroup } from "../summaryModel";
+import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
 import { captionLine, findingSentence, longNames } from "./findings";
 import { JournalDots } from "./JournalDots";
@@ -55,7 +55,7 @@ export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricS
       ) : (
         title
       )}
-      {/* the unit chip, unless the name already says that unit ("Normalised AUC, 0–100 µm" would read "µm µm");
+      {/* the unit once per head, unless the name already says that unit ("Normalised AUC, 0–100 µm" would read "µm µm");
           read as "Penetration constant λ, in µm", the unit never run into the name */}
       {metric.unit && metric.format === "number" && !metric.label.split(/[\s,()]+/).includes(metric.unit) && (
         <>
@@ -87,34 +87,33 @@ interface ActionsProps {
   onSamples: () => void;
 }
 
-/** The panel's toolbar, always shown at its foot: one word per action, the full name on hover and to readers. */
+/**
+ * The panel's actions at the right of its head, as a results sheet keeps them: the one used
+ * most (Compare, or Test for a measure the run did not test) as a word, every other in one
+ * "⋯" menu. Both stay in place, quiet until the panel is hovered or focused.
+ */
 export function PanelActions({ metric, groups, open, tested, onTest, samples, onTool, onFigure, onTrend, onAgree, onSamples }: ActionsProps) {
-  const act = (on: boolean, tool: { word: string; name: string }, onClick: () => void) => (
-    <button type="button" className={clsx(s.action, on && s.actionOn)} aria-pressed={on} aria-label={tool.name} title={tool.name} onClick={onClick}>
-      {tool.word}
-    </button>
-  );
+  const lead = tested ? { tool: TOOLS.compare, on: open === "compare", run: () => onTool("compare") } : onTest ? { tool: TOOLS.test, on: false, run: onTest } : null;
+  const items: ActionItem[] = [
+    ...(tested ? [{ key: "plan", label: TOOLS.plan.name, checked: open === "plan", onSelect: () => onTool("plan") }] : []),
+    { key: "figure", label: `${TOOLS.figure.name}…`, onSelect: onFigure },
+    ...(onTrend ? [{ key: "trend", label: `${TOOLS.trend.name}…`, onSelect: onTrend, group: true }] : []),
+    ...(onAgree ? [{ key: "agree", label: `${TOOLS.agreement.name}…`, onSelect: onAgree, group: !onTrend }] : []),
+    { key: "samples", label: "Show samples", checked: samples, onSelect: onSamples, group: true },
+    {
+      key: "csv",
+      label: "Download values as CSV",
+      onSelect: () => void downloadBlob(new Blob([samplesCsv(metric, groups)], { type: "text/csv" }), `${chartFileName(metric.label)}.csv`),
+    },
+  ];
   return (
     <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
-      {tested && act(open === "compare", TOOLS.compare, () => onTool("compare"))}
-      {tested && act(open === "plan", TOOLS.plan, () => onTool("plan"))}
-      {onTest && act(false, TOOLS.test, onTest)}
-      {act(false, TOOLS.figure, onFigure)}
-      {/* the usual three first; the further analyses and the samples after a rule, in quieter ink */}
-      <span className={s.actionRule} aria-hidden="true" />
-      <span className={s.more}>
-        {onTrend && act(false, TOOLS.trend, onTrend)}
-        {onAgree && act(false, TOOLS.agreement, onAgree)}
-        {act(samples, { word: "Samples", name: samples ? "Hide samples" : "Show samples" }, onSamples)}
-      </span>
-      <span className={s.download}>
-        <IconButton
-        size="sm"
-        label={`Download the values of ${metric.label} as CSV`}
-        icon={<Download {...ICON_LG} />}
-        onClick={() => void downloadBlob(new Blob([samplesCsv(metric, groups)], { type: "text/csv" }), `${chartFileName(metric.label)}.csv`)}
-        />
-      </span>
+      {lead && (
+        <button type="button" className={clsx(s.action, lead.on && s.actionOn)} aria-pressed={lead.on} aria-label={lead.tool.name} title={lead.tool.name} onClick={lead.run}>
+          {lead.tool.word}
+        </button>
+      )}
+      <ActionMenu label={`More for ${metric.label}`} icon={<MoreHorizontal {...ICON_LG} />} items={items} />
     </div>
   );
 }
@@ -130,10 +129,12 @@ export interface PanelContext {
   onClose: () => void;
   /** The panel's place on the board, which keeps it in its cell and puts an opened tool under its row. */
   index: number;
+  /** The board columns it spans (the last panel takes what its row leaves). */
+  span: number;
 }
 
-/** A panel's place on the board as the CSS its grid orders by (Board.module.css, .panel and .expansion). */
-const atStyle = (index: number) => ({ "--at": index }) as CSSProperties;
+/** A panel's place on the board as the CSS its grid orders by (Board.module.css, .panel and .expansion), and the columns it spans. */
+const atStyle = (index: number, span = 1) => ({ "--at": index, "--span": span }) as CSSProperties;
 
 /** The fewest conditions with a value a trend needs (a trend of two is their comparison). */
 const TREND_MIN = 3;
@@ -170,7 +171,7 @@ function AgreementSetup({ board, metric, onClose }: { board: Board; metric: Metr
 }
 
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
-export function ResultPanel({ board, metric, index = 0, alone = false }: { board: Board; metric: MetricSpec; index?: number; alone?: boolean }) {
+export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Board; metric: MetricSpec; index?: number; span?: number }) {
   const headId = useId();
   const [samples, setSamples] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
@@ -204,30 +205,45 @@ export function ResultPanel({ board, metric, index = 0, alone = false }: { board
     </>
   );
   const shownSamples = samples && <SamplesTable metric={metric} groups={groups} />;
-  const ctx: PanelContext = { board, metric, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null), index };
+  const ctx: PanelContext = { board, metric, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null), index, span };
   if (open === "compare") return <ComparePanel ctx={ctx} />;
   if (open === "plan") return <PlanPanel ctx={ctx} />;
+  return (
+    // with its samples shown it takes the whole row; the last panel takes what its row leaves, so no hole is beside it
+    <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index, span)} aria-labelledby={headId}>
+      <div className={s.headRow}>
+        <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
+        {actions}
+      </div>
+      <PanelBody board={board} metric={metric} groups={groups} tests={tests} tested={tested} onOpen={onOpen} />
+      {shownSamples}
+    </section>
+  );
+}
+
+/** A panel's finding, its chart and the statistics line under it; a measure no sample has a value for says so once, with no empty chart. */
+function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Board; metric: MetricSpec; groups: StripGroup[]; tests: Contrast[]; tested: boolean; onOpen: (path: string) => void }) {
   // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
   const caption = captionLine(tests, groups, board.testedNames);
+  const plotted = groups.some((g) => g.points.length > 0);
   return (
-    // with its samples shown it takes the whole row, rather than leaving a hole beside it
-    <section id={panelId(metric.column)} className={clsx(s.panel, (samples || alone) && s.spanning)} style={atStyle(index)} aria-labelledby={headId}>
-      <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
+    <>
       <p className={s.finding} title={longNames(groups)}>
         {findingSentence(metric, groups, tests)}
       </p>
-      {metric.circular ? (
+      {!plotted ? null : metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
       )}
-      <p className={`${s.caption} ${s.whole}`} title={longNames(groups)}>
-        {caption}
-      </p>
-      {shownSamples}
-      {actions}
-    </section>
+      {/* the statistics on one line, as a results sheet lists them, whole on hover; why there are none, a sentence read whole */}
+      {plotted && (
+        <p className={clsx(s.caption, !tested && s.whole)} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>
+          {caption}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -249,11 +265,13 @@ export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ct
   };
   return (
     <>
-      <section id={panelId(ctx.metric.column)} className={clsx(s.panel, s.opened)} style={atStyle(ctx.index)} aria-labelledby={ctx.headId} onKeyDown={onKeyDown}>
-        <PanelHead id={ctx.headId} metric={ctx.metric} />
+      <section id={panelId(ctx.metric.column)} className={clsx(s.panel, s.opened)} style={atStyle(ctx.index, ctx.span)} aria-labelledby={ctx.headId} onKeyDown={onKeyDown}>
+        <div className={s.headRow}>
+          <PanelHead id={ctx.headId} metric={ctx.metric} />
+          {ctx.actions}
+        </div>
         {left}
         {ctx.samples}
-        {ctx.actions}
       </section>
       <section ref={ref} className={s.expansion} style={{ ...atStyle(ctx.index), "--row-end": ctx.index | 1 } as CSSProperties} aria-label={tool} onKeyDown={onKeyDown}>
         <div className={s.toolHead}>

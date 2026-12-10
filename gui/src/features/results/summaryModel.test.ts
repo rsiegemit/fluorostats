@@ -68,7 +68,7 @@ describe("summary specs", () => {
 
   it("labels a column by what it means in that analysis", () => {
     const cols = ["volume_fraction"];
-    expect(metricsFor("domains", cols)[0]!.label).toBe("Share of gel volume");
+    expect(metricsFor("domains", cols)[0]!.label).toBe("Share of material volume");
     expect(metricsFor("quant3d", cols)[0]!.label).toBe("Volume fraction");
   });
 
@@ -128,6 +128,13 @@ describe("stripGroups", () => {
     expect(alma).toMatchObject({ n: 1, nPrimary: 1, nAux: 1, mean: 30 });
     expect(alma!.points.find((p) => p.aux)?.label).toBe("ALMA 1b");
     expect(smallestN([gelma!, alma!])).toBe(1);
+  });
+
+  it("counts the samples with no usable volume apart from other missing values", () => {
+    const t: Table = { columns: ["group", "stack", "role", "usable_volume_mm3", "density_per_mm3"], rows: [["Z", "z1", "primary", 0, null], ["Z", "z2", "primary", 0.002, null], ["Z", "z3", "primary", 0.002, 4]], total_rows: 3, truncated: false } as unknown as Table;
+    const [z] = stripGroups(t, spec, "density_per_mm3");
+    expect(z).toMatchObject({ n: 1, missing: 2, noVolume: 1 });
+    expect(stripGroups(perStack, spec, "density_per_mm3")[0]!.noVolume).toBeUndefined();
   });
 
   it("counts a λ only where the run accepted its fit, as group_depth_summary.csv does", () => {

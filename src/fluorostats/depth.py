@@ -255,7 +255,8 @@ class PenetrationFit:
         Why λ is out of range: ``"above"`` when the fitted λ is longer than the
         stack is deep (right-censored: the true λ exceeds ``bound_um``, the
         profile barely falls over the stack; not a missing value), ``"below"``
-        when it is shorter than the smallest z-step (``bound_um``), else ``""``.
+        when it is shorter than the smallest z-step (``bound_um``), else ``""``
+        (and ``""`` for a fit whose R² is below the threshold: rejected, not censored).
     bound_um:
         The bound λ is censored at (the acquired depth range or the smallest
         z-step); None when it is not censored (None, not NaN, keeps fits comparable).
@@ -426,10 +427,13 @@ def fit_penetration_depth(
     min_step_um = float(steps[steps > 0].min(initial=np.inf))
     lambda_in_range = bool(np.isfinite(lam_fit) and min_step_um <= lam_fit <= depth_range_um)
     fit_ok = bool(lambda_in_range and r_squared >= r2_threshold)
-    censored, bound = "", None  # bound: the censoring depth, a float when censored
-    if np.isfinite(lam_fit) and lam_fit > depth_range_um:
+    # bound: the censoring depth, a float when censored. A fit below the R² threshold
+    # is rejected, not censored: a poor fit does not show that λ lies past the stack.
+    censored, bound = "", None
+    fits_well = bool(r_squared >= r2_threshold)
+    if fits_well and np.isfinite(lam_fit) and lam_fit > depth_range_um:
         censored, bound = "above", depth_range_um
-    elif np.isfinite(lam_fit) and lam_fit < min_step_um:
+    elif fits_well and np.isfinite(lam_fit) and lam_fit < min_step_um:
         censored, bound = "below", min_step_um
     if not lambda_in_range:
         lam_fit = float("nan")

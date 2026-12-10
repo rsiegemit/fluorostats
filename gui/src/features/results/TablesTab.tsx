@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, Columns3, Download } from "lucide-react";
 import { ICON, ICON_SM_STRONG } from "@/components/icon";
@@ -7,8 +7,8 @@ import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
-import { Button, EmptyState, Notice, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
-import { commandTarget, nextSort, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
+import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
+import { commandTarget, liftedColumns, nextSort, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
@@ -18,6 +18,8 @@ import { useSummarySpec } from "./hooks";
 import s from "./TablesTab.module.css";
 
 const PAGE = 300;
+/** The most tables the toolbar shows side by side as segments; more are chosen from a pop-up button. */
+const TABLE_SEGMENTS = 4;
 
 /** Every CSV of the run: pick one, sort, choose columns, chart it, download. */
 /** `run`: the run these tables are of, for the side runs the Analyse menu starts. */
@@ -28,31 +30,37 @@ export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?
   const spec = useSummarySpec(tool);
   const perSample = spec ? (fileNamed(files, spec.perSample)?.path ?? null) : null;
   if (!file) return <EmptyState title="No tables">This run wrote no CSV files.</EmptyState>;
+  const picker = <TablePicker files={files} chosen={file} onChoose={setChosen} />;
+  return <DataTable key={file.path} file={file} tool={tool} perSample={perSample} run={run} picker={picker} />;
+}
+
+/** The tables a run wrote, chosen in the toolbar as Numbers chooses a sheet: a segmented control while
+    they fit in one (2–4), a pop-up button past that, the open table's name alone when there is one. */
+function TablePicker({ files, chosen, onChoose }: { files: RunFile[]; chosen: RunFile; onChoose: (path: string) => void }) {
+  if (files.length === 1)
+    return (
+      <span className={s.name} title={chosen.name}>
+        {fileLabel(chosen.name)}
+      </span>
+    );
+  if (files.length <= TABLE_SEGMENTS)
+    return <Segmented size="sm" label="Tables" value={chosen.path} onChange={onChoose} options={files.map((f) => ({ value: f.path, label: fileLabel(f.name), title: f.name }))} />;
   return (
-    <div className={s.layout}>
-      <nav className={s.files} aria-label="Tables">
-        {files.map((f) => (
-          <button
-            key={f.path}
-            type="button"
-            className={clsx(s.file, f.path === file.path && s.fileOn)}
-            aria-current={f.path === file.path ? "true" : undefined}
-            onClick={() => setChosen(f.path)}
-            title={f.name}
-          >
-            <span className={s.fileName}>{fileLabel(f.name)}</span>
-          </button>
-        ))}
-      </nav>
-      <DataTable key={file.path} file={file} tool={tool} perSample={perSample} run={run} />
-    </div>
+    <Select quiet aria-label="Tables" className={s.tableSelect} value={chosen.path} onChange={(e) => onChoose(e.target.value)}>
+      {files.map((f) => (
+        <option key={f.path} value={f.path}>
+          {fileLabel(f.name)}
+        </option>
+      ))}
+    </Select>
   );
 }
 
-function DataTable({ file, tool, perSample, run }: { file: RunFile; tool: AnalysisId | null; perSample: string | null; run?: ParentRun }) {
+function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool: AnalysisId | null; perSample: string | null; run?: ParentRun; picker: ReactNode }) {
   const table = useTable(file.path);
   const [sort, setSort] = useState<Sort | null>(null);
-  // until the user chooses, columns with no value at all start hidden
+  // until the user chooses, columns with no value at all start hidden, and so do the method columns
+  // the caption says once
   const [chosenHidden, setHidden] = useState<Set<number> | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [charting, setCharting] = useState(false);
@@ -61,12 +69,15 @@ function DataTable({ file, tool, perSample, run }: { file: RunFile; tool: Analys
   const data = oriented?.table;
   const columns = useMemo(() => (data ? typeColumns(data) : []), [data]);
   const rows = useMemo(() => (data ? sortRows(data.rows, sort) : []), [data, sort]);
-  const hidden = useMemo(() => chosenHidden ?? emptyColumns(columns, data?.rows ?? []), [chosenHidden, columns, data]);
+  const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
+  const hidden = useMemo(() => chosenHidden ?? new Set([...emptyColumns(columns, data?.rows ?? []), ...lifted.map((c) => c.index)]), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
+  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool));
 
   return (
     <div className={s.main}>
-      <TableToolbar file={file} tool={tool} perSample={perSample} run={run} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
+      <TableToolbar picker={picker} file={file} tool={tool} perSample={perSample} run={run} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
+      {data && columns.length > 0 && <TableCaption said={said} rows={data.rows.length} columns={columns.length} />}
       {oriented && oriented.swapped > 0 && (
         <p className={s.orientNote}>
           Each pair reads as on Summary: the control (or the earlier condition) second, so δ above 0 means the first condition tends higher. {file.name} lists{" "}
@@ -108,7 +119,24 @@ function DataTable({ file, tool, perSample, run }: { file: RunFile; tool: Analys
   );
 }
 
+/** One line above the table: the parameters every row shares, then the table's shape. */
+function TableCaption({ said, rows, columns }: { said: string[]; rows: number; columns: number }) {
+  const method = said.join(" · ");
+  return (
+    <p className={s.caption}>
+      <span className={s.method} title={method || undefined}>
+        {method}
+      </span>
+      <span className={s.dims}>
+        {rows.toLocaleString("en-US")} {rows === 1 ? "row" : "rows"} · {columns} columns
+      </span>
+    </p>
+  );
+}
+
 interface ToolbarProps {
+  /** The control choosing among the run's tables. */
+  picker: ReactNode;
   file: RunFile;
   tool: AnalysisId | null;
   run?: ParentRun;
@@ -122,20 +150,11 @@ interface ToolbarProps {
   onChart: (on: boolean) => void;
 }
 
-/** One row: the file name and shape, then the Analyse menu, the column picker and the download link. */
-function TableToolbar({ file, tool, perSample, run, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
+/** One row: the choice of table, then the Analyse menu, the column picker and the download link. */
+function TableToolbar({ picker, file, tool, perSample, run, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
   return (
     <div className={s.toolbar}>
-      <div className={s.what}>
-        <span className={s.name} title={file.name}>
-          {fileLabel(file.name)}
-        </span>
-        {data && (
-          <span className={s.dims}>
-            {data.rows.length.toLocaleString("en-US")} rows, {columns.length} columns
-          </span>
-        )}
-      </div>
+      <div className={s.what}>{picker}</div>
       {data && <AnalyseMenu file={file} table={data} run={run} target={commandTarget(file, data, perSample)} charting={charting} onChart={onChart} />}
       {data && <ColumnPicker columns={columns.map((c) => ({ ...c, label: columnLabel(c.name, tool) }))} hidden={hidden} onChange={onHide} />}
       <SaveLink className={s.download} href={api.rawUrl(file.path, true)} filename={file.name}>
@@ -157,19 +176,36 @@ interface GridProps {
   onShowMore: () => void;
 }
 
-/** The sortable table of the first `shown` rows, with a button for more. */
+/** The narrowest a column is dragged to (px): its heading's first letters and the sort arrow still show. */
+const MIN_COL_W = 48;
+/** One arrow-key press on a column's edge (px), the 8-pt grid's step. */
+const COL_STEP = 8;
+
+/** The width a column was given by dragging its edge, applied to its heading and every cell; none: its own width. */
+const widthStyle = (w: number | undefined): CSSProperties | undefined => (w === undefined ? undefined : { width: w, minWidth: w, maxWidth: w });
+
+/** The sortable table of the first `shown` rows, with a button for more. Each column's right edge drags to resize it, as in Numbers. */
 function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore }: GridProps) {
+  // by column name, so a width outlives hiding or sorting; a new file starts at natural widths
+  const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  const resize = (name: string, w: number | null) =>
+    setWidths((m) => {
+      const next = new Map(m);
+      if (w === null) next.delete(name);
+      else next.set(name, Math.max(MIN_COL_W, Math.round(w)));
+      return next;
+    });
   return (
     <div className={s.scroll} tabIndex={0} aria-label={`${file.name} table`}>
       <table className={s.table}>
-        <TableHead visible={visible} tool={tool} sort={sort} onSort={onSort} />
+        <TableHead visible={visible} tool={tool} sort={sort} onSort={onSort} widths={widths} onResize={resize} />
         <tbody>
           {rows.slice(0, shown).map((row, i) => (
             <tr key={i}>
               {visible.map((c) => {
                 const text = cellText(row[c.index], c, tool);
                 return (
-                  <td key={c.index} className={clsx(c.type === "number" && s.num, c.type === "text" && s.text, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? text : undefined)}>
+                  <td key={c.index} style={widthStyle(widths.get(c.name))} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? text : undefined)}>
                     {text}
                   </td>
                 );
@@ -190,7 +226,17 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore 
   );
 }
 
-function TableHead({ visible, tool, sort, onSort }: { visible: Column[]; tool: AnalysisId | null; sort: Sort | null; onSort: (sort: Sort | null) => void }) {
+interface HeadProps {
+  visible: Column[];
+  tool: AnalysisId | null;
+  sort: Sort | null;
+  onSort: (sort: Sort | null) => void;
+  widths: ReadonlyMap<string, number>;
+  /** A column's new width in px; null: back to its own width. */
+  onResize: (name: string, width: number | null) => void;
+}
+
+function TableHead({ visible, tool, sort, onSort, widths, onResize }: HeadProps) {
   return (
     <thead>
       <tr>
@@ -200,23 +246,76 @@ function TableHead({ visible, tool, sort, onSort }: { visible: Column[]; tool: A
             <th
               key={c.index}
               scope="col"
-              className={clsx(c.type === "number" && s.num)}
+              // named by its words alone: its resize edge's name ("Width of …") is not part of the heading's
+              aria-label={columnLabel(c.name, tool)}
+              style={widthStyle(widths.get(c.name))}
+              className={clsx(s.headCell, c.type === "number" && s.num)}
               aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
             >
-              <button type="button" className={s.sortButton} title={c.name} onClick={() => onSort(nextSort(sort, c.index))}>
-                <span>{columnLabel(c.name, tool)}</span>
-                {on &&
-                  (sort!.dir === "asc" ? (
-                    <ArrowUp {...ICON_SM_STRONG} aria-hidden="true" />
-                  ) : (
-                    <ArrowDown {...ICON_SM_STRONG} aria-hidden="true" />
-                  ))}
-              </button>
+              <ResizeEdge label={columnLabel(c.name, tool)} width={widths.get(c.name)} onResize={(w) => onResize(c.name, w)} />
+              <SortButton c={c} tool={tool} on={on} sort={sort} onSort={onSort} />
             </th>
           );
         })}
       </tr>
     </thead>
+  );
+}
+
+/**
+ * A column's right edge: drag it to make the column wider or narrower, double-click it for the
+ * column's own width again; from the keyboard, ← and → step it by 8 px and Home gives the
+ * column's own width back (a separator a screen reader names with the column).
+ */
+function ResizeEdge({ label, width, onResize }: { label: string; width: number | undefined; onResize: (w: number | null) => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const current = () => width ?? ref.current?.parentElement?.getBoundingClientRect().width ?? MIN_COL_W;
+  const onPointerDown = (e: ReactPointerEvent<HTMLSpanElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const [x0, w0] = [e.clientX, current()];
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const move = (m: PointerEvent) => onResize(w0 + m.clientX - x0);
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLSpanElement>) => {
+    const step = e.key === "ArrowRight" ? COL_STEP : e.key === "ArrowLeft" ? -COL_STEP : 0;
+    if (step) onResize(current() + step);
+    else if (e.key === "Home") onResize(null);
+    else return;
+    e.preventDefault();
+  };
+  return (
+    <span
+      ref={ref}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Width of ${label}`}
+      aria-valuenow={width === undefined ? undefined : Math.round(width)}
+      aria-valuemin={MIN_COL_W}
+      tabIndex={0}
+      className={s.resize}
+      title="Drag to resize; double-click for the column's own width"
+      onPointerDown={onPointerDown}
+      onDoubleClick={() => onResize(null)}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
+
+/** A heading's words, sorting its column (ascending, descending, off) when pressed. */
+function SortButton({ c, tool, on, sort, onSort }: { c: Column; tool: AnalysisId | null; on: boolean; sort: Sort | null; onSort: (sort: Sort | null) => void }) {
+  return (
+    <button type="button" className={s.sortButton} title={c.name} onClick={() => onSort(nextSort(sort, c.index))}>
+      <span className={s.headText}>{columnLabel(c.name, tool)}</span>
+      {on && (sort!.dir === "asc" ? <ArrowUp {...ICON_SM_STRONG} aria-hidden="true" /> : <ArrowDown {...ICON_SM_STRONG} aria-hidden="true" />)}
+    </button>
   );
 }
 

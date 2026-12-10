@@ -18,8 +18,8 @@ const modifiers = (ev: MouseEvent | KeyboardEvent): Modifiers => ({ shift: ev.sh
 
 interface StackTileProps {
   stack: DraftStack;
-  /** Its name as the tile shows it while not edited: cut to stay apart from its neighbours' (distinctNames). */
-  shortName: string;
+  /** Its name as the tile shows it while not edited: cut to stay apart from its neighbours' (distinctNames); its whole name when not given. */
+  shortName?: string;
   channel: number;
   selected: boolean;
   /** A dragged tile leaves a faint square where it was. */
@@ -100,7 +100,7 @@ export function StackTile({ stack, shortName, channel, selected, lifted, slotBef
           </Tag>
         </span>
       )}
-      <TileName name={name} shortName={shortName} file={file} onLabel={onLabel} />
+      <TileName name={name} shortName={shortName ?? name} file={file} onLabel={onLabel} />
     </div>
   );
 }

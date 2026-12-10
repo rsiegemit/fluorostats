@@ -51,11 +51,21 @@ describe("command forms", () => {
     expect(initialValues(figure, box, table.columns)).toEqual({ group: "group", metric: [], style: "house" });
     expect(initialValues(figure, figure.variants[1]!, ["metric", "x"], { style: "compact" })).toEqual({ rows: "metric", style: "compact" });
     expect(firstPresent([undefined, 3, "x"], ["x"])).toBe("x");
+    // a table that spells its condition column another way still has its groups found, as the table spells it
+    expect(firstPresent(["condition", "group"], ["Stack", "Condition", "Area"])).toBe("Condition");
+    expect(firstPresent(["condition", "group"], ["condition", "Group"])).toBe("condition"); // an exact match first
+    expect(firstPresent(["condition"], ["Stack"])).toBeNull();
   });
 
   it("offers a table's columns, numeric columns and groups", () => {
     expect(tableContext(table, "group")).toMatchObject({ columns: table.columns, numeric: ["area", "count"], groups: ["B", "A"] });
     expect(tableContext(table, null).groups).toEqual([]);
+    // a column empty in every row (a note no stack needed, a counting method not used) is never offered as a measure
+    const notes = { ...table, columns: [...table.columns, "channel_note"], rows: table.rows.map((r) => [...r, null]) };
+    expect(tableContext(notes, "group").numeric).toEqual(["area", "count"]);
+    // a measure the dictionary knows stays offered even with no value (it says why it has none)
+    const lam = { ...table, columns: [...table.columns, "lambda_um"], rows: table.rows.map((r) => [...r, null]) };
+    expect(tableContext(lam, "group").numeric).toEqual(["area", "count", "lambda_um"]);
     // row filters keep text columns only (area and count are numbers; a true/false column would be left out too)
     expect(tableContext(table, "group").values).toEqual({ group: ["B", "A"], file: ["b1", "a1", "b2"], flag: ["yes", "no"] });
     expect(tableContext({ ...table, rows: [[...table.rows[0]!.slice(0, 4), "true"]] }, null).values).not.toHaveProperty("flag");
@@ -159,7 +169,7 @@ describe("command forms", () => {
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, trend, labels)).toBe("Trend: Structures per mm³ across GelMA → ALMA 1.5%");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv", null, { analyses: ["pairs"], metrics: ["density_per_mm3"] }, labels)).toBe("Compare groups: Structures per mm³");
     const stats = { id: "stats" as const, title: "Compare groups", summary: "Tests between groups." };
-    expect(commandHeading(stats, { analyses: ["trend"] }).title).toBe("Trend across conditions");
+    expect(commandHeading(stats, { analyses: ["trend"] }).title).toBe("Test a trend");
     expect(commandHeading(stats, { analyses: ["pairs", "trend"] })).toEqual({ title: "Compare groups", summary: "Tests between groups." });
     const every = { analyses: ["trend"], metrics: ["density_per_mm3", "a", "b", "c"], order: "4 h, 12 h, 24 h, 72 h" };
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/auc_per_stack.csv", null, every, labels)).toBe("Trend: 4 measures across 4 h → 72 h");
@@ -237,8 +247,8 @@ describe("join columns", () => {
     expect(rowFilterStart(fig, depth, { metric: ["lambda_um"] })).toEqual({ where: ["role=primary", "lambda_fit_ok=1"] });
     expect(figureLook(fig, { metric: ["volume_fraction"] })).toEqual({ center: "mean", percent: true, xlabel: "Condition", ylabel: "Volume fraction (%)" });
     // the run's analysis names its measure as its board does
-    expect(figureLook(fig, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of gel volume (%)" });
-    expect(followMeasures(fig, depth, { metric: [] }, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of gel volume (%)" });
+    expect(figureLook(fig, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of material volume (%)" });
+    expect(followMeasures(fig, depth, { metric: [] }, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of material volume (%)" });
     expect(figureLook(fig, { metric: ["total_length_um"] })).toMatchObject({ percent: false, ylabel: "Network length (µm)" });
     expect(figureLook(fig, { metric: ["volume_fraction", "total_length_um"] })).toMatchObject({ percent: false, ylabel: "" });
     expect(figureLook(fig, { metric: [] })).toEqual({});
@@ -262,8 +272,36 @@ describe("an ordered series of conditions", () => {
   it("orders a folder series by the number that varies, past the numbers every name shares", () => {
     expect(orderedSeries(["Run024_c50", "Run024", "Run024_c75", "Run024_c25"], null)).toEqual(["Run024", "Run024_c25", "Run024_c50", "Run024_c75"]);
     expect(orderedSeries(["set c50", "set c00", "set c25", "set c75"], null)).toEqual(["set c00", "set c25", "set c50", "set c75"]);
-    expect(seriesNumbers(["Day 1", "Day 12", "Day 2"])).toEqual([1, 12, 2]);
-    expect(seriesNumbers(["A 7", "B 7"])).toEqual([7, 7]); // no number differs: the first
+    expect(seriesNumbers(["Day 1", "Day 12", "Day 2"])).toEqual([24, 288, 48]); // in hours
+    expect(seriesNumbers(["A 7 %", "B 7 %"])).toEqual([7, 7]); // no number differs: the first
+    expect(seriesNumbers(["A 7", "B 7"])).toEqual([null, null]); // an index after a word is a label
+  });
+
+  it("reads numbers with their units, so mixed units order by what they mean", () => {
+    expect(orderedSeries(["3 days", "12 h", "1 day", "4 h"], null)).toEqual(["4 h", "12 h", "1 day", "3 days"]);
+    expect(orderedSeries(["2 h", "30 min", "1 d", "1 wk"], null)).toEqual(["30 min", "2 h", "1 d", "1 wk"]);
+    expect(orderedSeries(["37C", "-20C", "4C"], null)).toEqual(["-20C", "4C", "37C"]);
+    expect(orderedSeries(["37 °C", "−5 °C", "4 °C"], null)).toEqual(["−5 °C", "4 °C", "37 °C"]);
+    expect(orderedSeries(["10uM", "0nM", "1uM", "10nM"], null)).toEqual(["0nM", "10nM", "1uM", "10uM"]);
+    expect(orderedSeries(["1 mM", "100 µM", "10 μM"], null)).toEqual(["10 μM", "100 µM", "1 mM"]);
+    expect(orderedSeries(["1e-1 M", "1e-3 M", "1e-2 M"], null)).toEqual(["1e-3 M", "1e-2 M", "1e-1 M"]);
+    expect(orderedSeries(["10% w/v", "0% w/v", "5% w/v"], null)).toEqual(["0% w/v", "5% w/v", "10% w/v"]);
+    expect(orderedSeries(["t=48", "t=0", "t=24"], null)).toEqual(["t=0", "t=24", "t=48"]);
+    expect(orderedSeries(["1,5 %", "0,5 %", "1 %"], null)).toEqual(["0,5 %", "1 %", "1,5 %"]); // decimal commas
+    expect(orderedSeries(["Gel 14D", "Gel 1D", "Gel 7D"], null)).toEqual(["Gel 1D", "Gel 7D", "Gel 14D"]);
+  });
+
+  it("is no series when the numbers are labels, repeat, or measure different things", () => {
+    expect(orderedSeries(["WT", "KO1", "KO2"], null)).toBeNull(); // clone numbers
+    expect(orderedSeries(["line 1", "line 2", "line 3"], null)).toBeNull();
+    expect(orderedSeries(["clone 3", "clone 1", "clone 2"], null)).toBeNull();
+    expect(orderedSeries(["4 h", "10 nM", "1 %"], null)).toBeNull(); // no common unit
+    expect(orderedSeries(["Gel A 1%", "Gel B 1%", "Gel C 1%"], null)).toBeNull();
+    expect(orderedSeries(["GelMA 1D", "GelMA 7D", "Hybrid 1D", "Hybrid 7D"], null)).toBeNull();
+    // the batch number is a label: the doses order the series
+    expect(orderedSeries(["Batch 3 0.5%", "Batch 1 1%", "Batch 2 2%"], null)).toEqual(["Batch 3 0.5%", "Batch 1 1%", "Batch 2 2%"]);
+    // a hyphen between numbers is no minus sign
+    expect(seriesNumbers(["1-2", "1-5", "1-9"])).toEqual([2, 5, 9]);
   });
 });
 

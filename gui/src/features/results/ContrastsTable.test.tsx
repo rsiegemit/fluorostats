@@ -35,7 +35,8 @@ describe("ContrastsTable with more than two conditions", () => {
     const clear: Table = { ...contrasts, rows: [["viability_area", "", "Day 1", "Day 5", 7, 7, 0.0004, 0.001, 1, "Mann-Whitney U, two-sided", "BH-FDR", ""], ...contrasts.rows] };
     render(<ContrastsTable tests={parseContrasts(clear)} metrics={[]} />);
     const words = screen.getAllByRole("row").flatMap((r) => within(r).queryAllByRole("cell").slice(-1).map((c) => c.textContent));
-    expect(words.slice(0, 3)).toEqual(["Day 1 tends higher (large)", "Day 1 tends higher (large), not clear (q = 0.09)", "Day 1 tends higher (large), not clear (q = 0.09)"]);
+    // a clear difference is never "tends" (the board's words); one that is not clear says so
+    expect(words.slice(0, 3)).toEqual(["Day 1 higher (large), a clear difference", "Day 1 tends higher (large), not clear (q = 0.09)", "Day 1 tends higher (large), not clear (q = 0.09)"]);
     expect(words[3]).toBe("Day 3 tends higher (small), not clear (q = 0.6)");
   });
 });

@@ -4,6 +4,7 @@ import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
 import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename } from "@/lib/format";
+import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { SurfaceHint } from "@/features/analyze/SurfaceHint";
@@ -15,7 +16,7 @@ import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { DuplicatesQuestion } from "./Duplicates";
-import { ChannelsQuestion, NoBlankQuestion } from "./RunQuestions";
+import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import { groupedNotes, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { BlankNoteList } from "./BlankNoteList";
@@ -61,6 +62,7 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
           items={ex.analyses.map((a) => ({ value: a.id, label: a.title }))}
           onChange={(id) => {
             ex.setAnalysisId(id as AnalysisId);
+            rememberAnalysis(id as AnalysisId);
             ex.clearSubmitError();
           }}
         >
@@ -264,6 +266,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         )}
         <FooterNotes ex={ex} q={q} />
         <BlankNoteList notes={ex.blankNotes ?? []} />
+        {q.shown === "labels" && !ex.blocked && <LabelsQuestion {...q.labels} />}
         {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
         {q.shown === "blanks" && q.blanks && !ex.blocked && (
           <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />

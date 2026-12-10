@@ -1,9 +1,23 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BlankAnswer } from "./blankQuestion";
 import { usesExtras } from "./manifest";
 import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
+import type { LabelImages } from "./useSubmitRun";
+
+/** A file named like a label image or mask that the run would read: Run asks whether to measure it. */
+export interface LabelFile {
+  path: string;
+  /** It is beside the image it labels: a folder run leaves it out unless told otherwise. */
+  beside: boolean;
+}
+
+/** The files of the run named like label images or masks: the stacks so marked of an experiment (a manifest or a grouped folder run), or a folder run's files. */
+function labelFiles(ex: Experiment): LabelFile[] {
+  if (ex.sheetKind) return flatStacks(ex.draft).flatMap(({ stack }) => (stack.labels ? [{ path: stack.path, beside: false }] : []));
+  return ex.labelFiles.map((e) => ({ path: e.path, beside: !!e.label_of }));
+}
 import { useFirstSliceAsk } from "./SurfaceQuestion";
 
 /** Stacks that may be extra fields, still unanswered: Run asks once before counting them as samples. */
@@ -23,14 +37,35 @@ export function unblanked(draft: Draft, blanksUsed: boolean): Unblanked[] {
   return without.length && without.length < measured.length ? without.map((c) => ({ id: c.id, name: c.name })) : [];
 }
 
-type Step = "extras" | "blanks" | "channels" | "noBlank" | "surface";
-const ORDER: readonly Step[] = ["extras", "blanks", "channels", "noBlank", "surface"];
+/** The ids of the draft's stacks at `paths`. */
+function stackIdsAt(draft: Draft, paths: readonly string[]): string[] {
+  const set = new Set(paths);
+  return flatStacks(draft).flatMap(({ stack }) => (set.has(stack.path) ? [stack.id] : []));
+}
+
+/** Run's answer about the label images. Left out: an experiment's stacks leave it (recorded as left out, so the question
+    has none left to ask), a folder run is told so (`answer`, its --label-images). Measured: they count as samples in this
+    run only. */
+function labelAnswerer(ex: Experiment, labels: readonly LabelFile[], answer: { current: LabelImages | null }, next: (from: Step) => void, close: () => void) {
+  return (out: boolean) => {
+    if (ex.sheetKind && out) {
+      ex.dispatch({ type: "removeStacks", stackIds: stackIdsAt(ex.draft, labels.map((l) => l.path)) });
+      return close();
+    }
+    answer.current = ex.sheetKind ? null : out ? "all" : "none";
+    return next("labels");
+  };
+}
+
+type Step = "labels" | "extras" | "blanks" | "channels" | "noBlank" | "surface";
+const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "noBlank", "surface"];
 
 /**
- * The questions Run asks before it starts, one at a time: possible extra fields, files that
+ * The questions Run asks before it starts, one at a time: files named like label images or masks
+ * (left out, or measured as samples: asked at every run, never decided silently), possible extra fields, files that
  * look like blanks, stacks whose channel names show no live or dead dye (kept out of the
  * statistics as extra fields unless the user runs them anyway), conditions without a blank beside conditions with one, then
- * depth taken from the first slice of stacks that seem to start above the gel (asked once for those stacks). Run (and ⌘R, which
+ * depth taken from the first slice of stacks that seem to start above the sample (asked once for those stacks). Run (and ⌘R, which
  * presses it) goes through the same questions. Files that look like blanks are never taken for
  * blanks or samples without an answer, and that answer holds for those files until they change;
  * the other questions are asked at every run.
@@ -42,14 +77,17 @@ export function useRunQuestions(ex: Experiment) {
   const noBlank = ex.manifestKind ? unblanked(ex.draft, ex.blanksUsed) : [];
   const [step, setStep] = useState<Step | null>(null);
   const [answer, setAnswer] = useState<{ key: string; choice: BlankAnswer } | null>(null);
+  const labels = labelFiles(ex);
+  // this run's answer about the label images, taken by the run (a folder run's --label-images)
+  const labelAnswer = useRef<LabelImages | null>(null);
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
   const firstSlice = useFirstSliceAsk(ex);
 
-  const due: Record<Step, boolean> = { extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, noBlank: noBlank.length > 0, surface: firstSlice.due };
+  const due: Record<Step, boolean> = { labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null) => {
     setStep(null);
-    // a folder run leaves the files chosen as blanks out of its samples (--leave-out)
-    void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : []);
+    // a folder run leaves the files chosen as blanks out of its samples (--leave-out), and the label images as answered
+    void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : [], labelAnswer.current);
   };
   /** The next question after `from` (from the first when null), or the run when none is left. */
   const next = (from: Step | null) => {
@@ -57,7 +95,12 @@ export function useRunQuestions(ex: Experiment) {
     return ahead ? setStep(ahead) : go(answered);
   };
   // Run pressed again while a question shows: past the extra fields it runs anyway; the others wait for their answer
-  const press = () => (step === "extras" ? next("extras") : step && due[step] ? undefined : next(null));
+  const press = () => {
+    if (step === "extras") return next("extras");
+    if (step && due[step]) return undefined;
+    labelAnswer.current = null; // a new run: the label images are asked about again
+    return next(null);
+  };
 
   const answerBlanks = (choice: BlankAnswer) => {
     if (!blanks) return;
@@ -66,22 +109,14 @@ export function useRunQuestions(ex: Experiment) {
     if (!ex.manifestKind) return go(choice);
     if (choice === "samples") return next("blanks");
     // an experiment's stacks become their condition's blanks, or leave the run when the analysis takes none; Run then runs what is left
-    const files = new Set(blanks.files);
-    const ids = flatStacks(ex.draft).flatMap(({ stack }) => (files.has(stack.path) ? [stack.id] : []));
-    ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: ids });
+    ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: stackIdsAt(ex.draft, blanks.files) });
     setStep(null);
   };
 
-  const markExtras = () => {
-    ex.dispatch({ type: "acceptSuggestions" });
-    setStep(null);
-  };
-
+  const answerLabels = labelAnswerer(ex, labels, labelAnswer, next, () => setStep(null));
+  const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), setStep(null));
   // kept out of the statistics as extra fields: still measured and listed, so the run says what was set aside
-  const keepOutOdd = () => {
-    ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: "aux" });
-    setStep(null);
-  };
+  const keepOutOdd = () => (ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: "aux" }), setStep(null));
 
   // detecting closes the question (Run then runs with the surface detected); running from the first slice is not asked again
   const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => setStep(null)), onRun: () => firstSlice.accept(() => next("surface")) };
@@ -90,9 +125,11 @@ export function useRunQuestions(ex: Experiment) {
   return {
     shown,
     press,
+    labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
     extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
-    channels: { odd, onKeepOut: keepOutOdd, onRun: () => next("channels") },
+    // keeping them all out would leave nothing to count: then counting them is the answer offered first
+    channels: { odd, all: odd.length >= flatStacks(ex.draft).filter(({ stack }) => stack.role === "primary").length, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
     surface,
   };

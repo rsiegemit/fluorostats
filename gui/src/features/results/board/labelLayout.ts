@@ -8,10 +8,19 @@
 /** Above this many conditions a dot chart turns on its side (JournalRows): names on rows read whole, never angled. */
 export const MOST_COLUMNS = 8;
 
+/**
+ * On screen, the widest a condition's column grows (px), as a graphing app keeps a column's
+ * pitch: two conditions in a wide panel stand side by side, not a window apart. The chart
+ * then sits at the panel's left, its own width.
+ */
+export const MOST_PITCH = 160;
+
 /** A character's mean width, in ems of its text, for the UI and figure faces (digits and lower case). */
 export const CHAR_EM = 0.58;
 /** The longest name an angled label shows before its ellipsis. */
 const ANGLED_CHARS = 26;
+/** The share of a cut name kept from its end. */
+const TAIL_SHARE = 0.4;
 /** How far an angled name leans, in degrees. */
 export const ANGLE = 40;
 
@@ -29,10 +38,16 @@ export interface NameLayout {
 
 const width = (text: string, px: number) => text.length * CHAR_EM * px;
 
-/** `text` cut to `chars` characters, the last an ellipsis. */
-const ellipsis = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, Math.max(1, chars - 1)).trimEnd()}…` : text);
+/** `text` cut to `chars` characters with an ellipsis in its middle, keeping its start and its end: two long names that differ only at their ends ("…, day 7", "…, day 14") still read apart. */
+export function ellipsis(text: string, chars: number): string {
+  if (text.length <= chars) return text;
+  const keep = Math.max(1, chars - 1);
+  // most of the room for the start, which a reader scans first; the rest for the end that tells names apart
+  const tail = Math.floor(keep * TAIL_SHARE);
+  return `${text.slice(0, keep - tail).trimEnd()}…${tail ? text.slice(-tail).trimStart() : ""}`;
+}
 
-/** `name` on at most two lines of `chars` characters, broken between words; the rest ends in an ellipsis. */
+/** `name` on at most two lines of `chars` characters, broken between words; the rest cut in its middle (`ellipsis`). */
 function wrap(name: string, chars: number): string[] {
   const words = name.split(/\s+/).filter(Boolean);
   let first = "";

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMeta } from "@/api/hooks";
 import { useApp } from "@/app/store";
 import type { Analysis, StackMeta } from "@/api/types";
@@ -19,7 +19,9 @@ import { useLeaveOut } from "./LeaveOut";
 import { useLeaveOutFiles, useStackChecks } from "./useStackChecks";
 import { folderUnreadableProblems, onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
-import { namesLiveDead } from "@/lib/liveDeadDyes";
+import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
+import { useFieldScale } from "./useFieldScale";
+import { useLiveDeadDefault } from "./useLiveDeadDefault";
 
 /**
  * The metadata the settings name channels by, as the stacks do ("Alexa Fluor 488"): the experiment's first stack, else
@@ -27,11 +29,7 @@ import { namesLiveDead } from "@/lib/liveDeadDyes";
  * analysis is chosen, a first stack named for a live and a dead dye (Alexa Fluor 488 and PI) chooses Live/Dead.
  */
 function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null, first: StackMeta | undefined, analyses: readonly Analysis[]) {
-  const { analysisId, setAnalysisId } = setup;
-  const liveDeadNames = namesLiveDead(first?.channels.map((c) => c.name) ?? []);
-  useEffect(() => {
-    if (!analysisId && liveDeadNames && analyses.some((a) => a.id === "viability")) setAnalysisId("viability");
-  }, [analysisId, liveDeadNames, analyses, setAnalysisId]);
+  useLiveDeadDefault(setup.analysisId, setup.setAnalysisId, first?.channels.map((c) => c.name) ?? [], analyses);
   const openStack = useApp((st) => st.stackPath);
   return useMeta(firstStack ?? setup.tunedOn ?? openStack);
 }
@@ -41,26 +39,29 @@ function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null, firs
     pickers start before any stack has been chosen. */
 export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string | null) {
   const setup = useExperimentSetup();
-  const { fill, nesting } = useFillFromFolder(setup);
+  const analyses = useMemo(() => catalog ?? [], [catalog]);
+  const choice = useAnalysisChoice(analyses, setup);
+  const { analysis, kind, manifestKind, sheetKind, blanksUsed } = choice;
+  const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed);
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
   const [outputBase, setOutputBase] = useState<string | null>(null);
   const { draft, inputDir, titleEdit, extras } = setup;
-
-  const analyses = useMemo(() => catalog ?? [], [catalog]);
-  const choice = useAnalysisChoice(analyses, setup);
-  const { analysis, kind, manifestKind, sheetKind, blanksUsed, settings } = choice;
-  const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
-
+  const overrides = kind ? setup.overrides[kind] : undefined;
+  const { settings: windowed, deep } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
   // a folder analysis on the experiment's conditions reads their stacks, not a folder by itself
-  const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
+  const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(windowed.condition_from ?? "parent"));
   // stacks the server cannot read or the analysis cannot measure (the sheet's or the folder's): never counted, the run waits until they are left out
   const stackPaths = sheetKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : folderInputs.paths;
-  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates } = useStackChecks(stackPaths, settings, analysis?.id);
+  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates } = useStackChecks(stackPaths, windowed, analysis?.id);
+  // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
+  const { settings: fitted, notes: sized } = useFieldScale(windowed, draft, readable, kind === "domains", overrides, choice.params);
   // the first stack's channels, asked for once the server has read it: never of a file it cannot read
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
   const settingsMeta = useSettingsMeta(setup, firstStack, meta.data, analyses);
+  const settings = useSignalLabel(kind === "depth", fitted, meta.data?.channels, overrides, choice.params);
+  const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary" && readable.has(st.path)).map((st) => st.path));
   const aboveGel = useStartsAboveGel(samples, settings, kind === "depth");
@@ -81,27 +82,26 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     firstPlanes: analysis?.id === "quant2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
   // each stack's metadata is asked for once the server has read it for its thumbnail: never one it cannot read
-  const { notes: stackNotes, odd: oddChannels } = useChannelCheck(
-    onlyRead(draft, readable),
-    manifestKind,
-    Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel),
-  );
+  const explicit = Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel);
+  const { notes: stackNotes, odd: oddChannels } = useChannelCheck(onlyRead(draft, readable), manifestKind, explicit, analyses.find((a) => a.input === "folder")?.title ?? null);
   const channelNotes = useMemo(() => [...stackNotes, ...imagingSaid], [stackNotes, imagingSaid]); // and other pixel sizes or channels
   // a stack too large for this computer at these settings: Run says so, and how to fit it
   const memoryNote = useMemoryNote(analysis, meta.data?.path ?? null, settings);
   // several blanks short of their stacks, or of another size: one note per kind, each blank on request
   const blankNotes = useBlankCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
-  const blankAsk = blankQuestion(runStacks(draft, !!sheetKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
+  const blankAsk = blankQuestion(runStacks(draft, !!sheetKind, folderInputs.paths, String(settings.condition_from ?? "parent")), blanksUsed);
+  // the conditions being filled again for another analysis: Run waits for them, and says so
+  const blocked = updating ? "Updating the conditions…" : plan.blocked;
   const submit = useSubmitRun({
-    kind, blocked: plan.blocked, manifestKind, grouped: !!sheetKind && !manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis,
+    kind, blocked, manifestKind, grouped: !!sheetKind && !manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis,
     channels: meta.data?.channels ?? [], conditions: folderInputs.names, leftOut: sheetKind ? [] : folderInputs.leftOut,
   });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths,
-    analyses, fill, nesting, apply, meta, settingsChannels: settingsMeta.data?.channels ?? [], channelNotes, oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths, labelFiles: sheetKind ? [] : folderInputs.labelFiles,
+    analyses, fill, nesting, apply, meta, settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,
