@@ -341,7 +341,15 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert by_id["viability"].group_fields == ["name", "control", "stacks"]
     assert "background" in by_id["depth"].group_fields and "color" in by_id["domains"].group_fields
     assert "area_fraction" in by_id["quant2d"].tested_metrics
-    surface = {p.name: p for p in by_id["depth"].params}["surface"]
+    # each opt-in setting's measures, for the board to show when a run turned it on
+    from fluorostats.report import OPTIONAL_METRICS
+
+    spread = by_id["quant2d"].optional_metrics
+    assert spread["point_pattern"] == OPTIONAL_METRICS["point_pattern"]
+    assert spread["object_homogeneity"] == ["object_centroid_gini", "object_centroid_cv"]
+    names = {p.name for p in by_id["quant2d"].params}
+    assert set(spread) <= names and by_id["depth"].optional_metrics == {}
+    surface ={p.name: p for p in by_id["depth"].params}["surface"]
     assert surface.default == "first_slice" and surface.choices == ["first_slice", "detect"]
 
 

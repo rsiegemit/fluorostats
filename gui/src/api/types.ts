@@ -164,6 +164,8 @@ export interface Analysis {
   previewable: boolean;
   /** The per-stack metrics the run compares between conditions (depth: `metric` values of contrasts.csv). */
   tested_metrics: string[];
+  /** The per-stack columns each opt-in setting adds, by setting (quant analyses). */
+  optional_metrics?: Record<string, string[]>;
   /** The top-level keys its batch manifest accepts ([] for folder analyses). */
   manifest_fields: string[];
   /** The keys each manifest group accepts. */

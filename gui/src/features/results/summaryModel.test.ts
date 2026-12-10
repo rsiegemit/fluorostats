@@ -10,6 +10,7 @@ import {
   groupOrder,
   jitter,
   meanSem,
+  boardMetrics,
   metricsFor,
   minimumP,
   nearestPoints,
@@ -83,6 +84,19 @@ describe("chartable metrics", () => {
   it("names each from the dictionary, a per-window column with its window, an unknown one readably", () => {
     expect(chartableMetrics("depth", table).map((m) => m.label)).toEqual(["Penetration constant λ", "Absolute AUC, 0–100 µm", "Mystery score"]);
     expect(columnSpec("viability", "viability_count_consensus")).toMatchObject({ label: "Viability (by count)", format: "percent" });
+  });
+});
+
+describe("opt-in measures", () => {
+  const optional = { object_homogeneity: ["object_centroid_gini", "object_centroid_cv"], point_pattern: ["morisita_index", "quadrat_vmr"], radial_centre: ["angular_gini"] };
+  const columns = ["condition", "area_fraction", "object_centroid_gini", "object_centroid_cv", "morisita_index", "quadrat_vmr", "angular_gini"];
+
+  it("puts the measures of every setting the run turned on first on the board, in the dictionary's words", () => {
+    const config = { object_homogeneity: true, point_pattern: true, radial_centre: "off" };
+    expect(boardMetrics("quant2d", columns, config, optional).map((m) => m.column)).toEqual(["object_centroid_gini", "object_centroid_cv", "morisita_index", "quadrat_vmr", "area_fraction"]);
+    expect(boardMetrics("quant2d", columns, { point_pattern: false }, optional).map((m) => m.column)).toEqual(["area_fraction"]);
+    expect(boardMetrics("quant2d", ["area_fraction"], config, optional).map((m) => m.column)).toEqual(["area_fraction"]);
+    expect(boardMetrics("quant2d", columns, null, undefined).map((m) => m.column)).toEqual(["area_fraction"]);
   });
 });
 
