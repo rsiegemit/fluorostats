@@ -96,6 +96,7 @@ def test_quant3d_job_and_failures(env):
     failed = env["client"].app.state.jobs.wait(bad["id"], timeout=120)
     assert failed.status == "failed" and "No volume files" in failed.error
     assert job.record and not failed.record  # only a run that recorded itself wrote results
+    assert not job.labels  # it saved no label images
     log = c.get(f"/api/jobs/{failed.id}/log").json()["text"]
     assert "-c quant3d" not in log  # the CLI names itself, not the interpreter flag
     assert c.post("/api/jobs", json={"kind": "quant3d"}).status_code == 400
@@ -109,6 +110,18 @@ def test_quant3d_job_and_failures(env):
     )
     assert invalid.status_code == 422
     assert c.get("/api/jobs/nope").status_code == 404
+
+
+def test_a_run_that_saved_its_objects_says_so(env):
+    """A finished 2D or 3D run that saved label images can be compared with."""
+    c, root = env["client"], env["root"]
+    params = {"no_overlays": True, "no_plots": True, "no_skeleton": True, "save_labels": True}
+    r = c.post(
+        "/api/jobs", json={"kind": "quant3d", "input_dir": str(root / "B"), "params": params}
+    )
+    job = c.app.state.jobs.wait(r.json()["id"], timeout=300)
+    assert job.status == "succeeded" and job.labels
+    assert c.get("/api/jobs").json()[0]["labels"] is True
 
 
 def test_a_run_that_skipped_files_failed_but_kept_its_record(env):

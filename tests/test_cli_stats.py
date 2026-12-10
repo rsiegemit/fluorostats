@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import json
 
+import click
+
 import numpy as np
 import pandas as pd
 import pytest
 from click.testing import CliRunner
 
-from fluorostats import cli_stats, stats
+from fluorostats import cli_stats, stats, stats_trend
 from fluorostats.cli import cli
 
 
@@ -81,6 +83,77 @@ def test_stats_records_no_order_without_trend(table, tmp_path):
 def test_stats_trend_refuses_an_unknown_group(table, tmp_path):
     res = _run("stats", table, "--output", tmp_path / "o", "--analysis", "trend", "--order", "A,Z")
     assert res.exit_code == 1 and "--order Z: no such group" in res.output
+
+
+def _with_fit(table, rejected):
+    """The table with a validity column ``ok``: 0 on the rows ``rejected`` picks."""
+    df = pd.read_csv(table)
+    df["ok"] = (~rejected(df)).astype(int)
+    df.to_csv(table, index=False)
+    return df
+
+
+def test_stats_measure_where_filters_one_measure_only(table, tmp_path):
+    # m1's value is rejected in all of C and one row of A; m2 keeps every row
+    df = _with_fit(table, lambda d: (d.group == "C") | (d["stack"] == "A0"))
+    out = tmp_path / "o"
+    args = ["stats", table, "--output", out, "--analysis", "trend", "--order", "A,B,C"]
+    res = _run(*args, "--metric", "m1", "--metric", "m2", "--measure-where", "m1:ok=1")
+    assert res.exit_code == 0, res.output
+    trend = pd.read_csv(out / "trend.csv").groupby("metric").first()
+    assert trend.loc["m1", "n"] == 11 and trend.loc["m1", "n_groups"] == 2
+    assert trend.loc["m2", "n"] == 18 and trend.loc["m2", "n_groups"] == 3
+    # each metric's order is the groups its test ran on
+    assert (trend.loc["m1", "order"], trend.loc["m2", "order"]) == ("A < B", "A < B < C")
+    kept = df[df.ok == 1]
+    ref = stats_trend.spearman_trend([kept.loc[kept.group == g, "m1"] for g in "AB"])
+    assert trend.loc["m1", "statistic"] == pytest.approx(ref["rho"])
+    config = json.loads((out / "run_config.json").read_text())
+    assert config["measure_where"] == ["m1:ok=1"]
+    plain = _run("stats", table, "--output", tmp_path / "p", "--metric", "m1")
+    assert "measure_where" not in json.loads((tmp_path / "p" / "run_config.json").read_text())
+    assert plain.exit_code == 0
+    # != keeps the rows that differ
+    res = _run(
+        *args[:2], "--output", tmp_path / "d", "--metric", "m1", "--measure-where", "m1:ok!=0"
+    )
+    assert res.exit_code == 0, res.output
+
+
+@pytest.mark.parametrize(
+    "spec,message",
+    [
+        ("ok=1", "write it as METRIC:COLUMN=VALUE"),
+        ("m1:ok", "write it as METRIC:COLUMN=VALUE"),
+        ("m1:nope=1", "nope"),
+        ("nope:ok=1", "nope"),
+    ],
+)
+def test_stats_measure_where_refusals(table, tmp_path, spec, message):
+    _with_fit(table, lambda d: d["stack"] == "A0")
+    res = _run("stats", table, "--output", tmp_path / "o", "--measure-where", spec)
+    assert res.exit_code == 1 and message in res.output, res.output
+
+
+def test_stats_trend_leaves_out_groups_the_filter_empties(table, tmp_path):
+    _with_fit(table, lambda d: d.group == "C")
+    args = ["stats", table, "--analysis", "trend", "--where", "ok=1"]
+    res = _run(*args, "--output", tmp_path / "o", "--order", "A,C,B")
+    assert res.exit_code == 0, res.output
+    assert "C has no rows after --where and is left out of --order" in res.output
+    assert set(pd.read_csv(tmp_path / "o" / "trend.csv")["order"]) == {"A < B"}
+    res = _run(*args, "--output", tmp_path / "t", "--order", "A,C")
+    assert res.exit_code == 1 and "--order needs at least 2 groups" in res.output
+    res = _run(*args, "--output", tmp_path / "u", "--order", "A,Z,B")
+    assert res.exit_code == 1 and "--order Z: no such group" in res.output
+    out = CliRunner().invoke(
+        click.command()(lambda: cli_stats._emptied(table, "group", ["A"], "A,B,C"))
+    )
+    assert "B and C have no rows after --where and are left out of --order" in out.output
+
+
+def test_stats_help_says_to_filter_lambda():
+    assert "lambda_fit_ok" in _run("stats", "--help").output
 
 
 def test_stats_is_deterministic(table, tmp_path):

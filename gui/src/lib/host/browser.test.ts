@@ -74,6 +74,8 @@ describe("the browser host", () => {
     const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
     await host.notify("hello");
     expect(alert).toHaveBeenCalledWith("hello");
+    // no system sheet in a browser: the page asks in place
+    expect(await host.confirm({ title: "Stop?", message: "", ok: "Stop", cancel: "Keep" })).toBeNull();
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ version: "0.9.1" }))));
     expect(await host.version()).toBe("0.9.1");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 401 })));

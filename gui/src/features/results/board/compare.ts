@@ -3,7 +3,7 @@
 // tests (contrasts.csv) and per-sample values; runs no test.
 
 import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
-import { eachText, notTestedText, whyUntested } from "./findings";
+import { eachText, notTestedText, shortGroups, shortTests, whyUntested } from "./findings";
 import { above, deltaOf, deltaText, higherOf, isClear, runTest, qText, samplesText, statText, strongestFirst, valueText, type TestFamily } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
@@ -27,7 +27,9 @@ export function defaultPair(tests: readonly Contrast[], names: readonly string[]
 }
 
 /** The serif verdict: which condition is higher, and whether that is a clear result. */
-export function verdict(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[]): string {
+export function verdict(metric: Metric, fullA: StripGroup, fullB: StripGroup, fullTests: readonly Contrast[]): string {
+  const [a, b] = shortGroups([fullA, fullB]) as [StripGroup, StripGroup];
+  const tests = shortTests(fullTests);
   if (a.mean === null || b.mean === null) return `${a.mean === null ? a.name : b.name} has no sample with a value.`;
   const t = runTest(tests, a.name, b.name);
   const [hi, lo] = a.mean >= b.mean ? [a, b] : [b, a];

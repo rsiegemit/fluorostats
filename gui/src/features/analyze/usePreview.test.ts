@@ -32,4 +32,15 @@ describe("usePreview", () => {
     expect(result.current.computing).toBe(false);
     expect(result.current.result).toBeNull();
   });
+
+  it("expects a first preview to take the guess from its size, until one was timed here", () => {
+    api.preview.mockReturnValue(new Promise(() => undefined));
+    const req: PreviewRequest = { kind: "quant3d", body: { path: "/d/never timed.oib" } };
+    const { result } = renderHook(() => usePreview(req, "guess", undefined, 42));
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(result.current.computing).toBe(true);
+    expect(result.current.expected).toBe(42);
+  });
 });

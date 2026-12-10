@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingSentence, gist, inSentence, runCaveat } from "./findings";
+import { captionLine, findingSentence, gist, longNames, runCaveat, shortName } from "./findings";
 import { findingPair } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
@@ -106,6 +106,20 @@ describe("finding sentences", () => {
     expect(captionLine([], [gel, high])).toBe(""); // the results list already says "Not tested"
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: too few samples in GelMA.");
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
+    // a very long name is shortened in its middle in the sentences (the panel's tooltip has it whole), so it never runs on for lines
+    const long = "A very long condition name that keeps going well past any reasonable chart label width – 10 % GelMA, 37 °C, day 14";
+    const shown = shortName(long);
+    expect(shown).toBe("A very long condition name…37 °C, day 14");
+    expect(shortName("GelMA")).toBe("GelMA");
+    const caption = captionLine([test(long, "GelMA", 0.01, 1)]);
+    expect(caption).toBe(`Cliff's δ of ${shown} against GelMA +1.00 (${shown} higher), q = 0.01.`);
+    expect(longNames([group(long, 0, [1]), gel])).toBe(long);
+    expect(longNames([gel])).toBeUndefined();
+    // samples there, but none with a value (a fit that failed on each): said as it is
+    const noValues = { ...group("GelMA", 6, []), nPrimary: 3, missing: 3 };
+    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [noValues, overlap])).toBe("Not tested: no sample of GelMA has a value for this measure.");
+    const oneValue = { ...group("GelMA", 6, [18]), nPrimary: 3, missing: 2 };
+    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [oneValue, overlap])).toBe("Not tested: only 1 of the 3 samples of GelMA has a value for this measure.");
     expect(gist([gel, high], tests)).toBe("No clear difference");
     expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest in ALMA 1.5%");
     // a condition with no value at all (no accepted fit) is never passed over in silence
@@ -117,7 +131,11 @@ describe("finding sentences", () => {
   it("captions the pair the finding names, highest against lowest, even when another pair ties on q", () => {
     // the sentence says "Highest in ALMA 1.5%, lowest in GelMA": the caption is that pair, its δ as the run's tables give it
     const ties = [test("ALMA 0.5%", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1.5%", 0.094, -1)];
-    expect(captionLine(ties, [gel, low, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094.");
+    expect(captionLine(ties, [gel, low, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), q = 0.094; ALMA 1.5% averages 17.2× GelMA.");
+    // with the run's U, and no fold change across a sign
+    const withU = [{ ...test("GelMA", "ALMA 1.5%", 0.0012, -1), u: 0 }];
+    expect(captionLine(withU, [gel, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), U = 0, q = 0.0012; ALMA 1.5% averages 17.2× GelMA.");
+    expect(captionLine(withU, [{ ...gel, mean: -1 }, high])).toBe("Cliff's δ of GelMA against ALMA 1.5% −1.00 (ALMA 1.5% higher), U = 0, q = 0.0012.");
     // the finding's pair was not tested: the strongest pair, named as such
     expect(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high])).toBe("Strongest pair: Cliff's δ of ALMA 0.5% against ALMA 1.5% −0.50 (ALMA 1.5% higher), q = 0.2.");
   });
@@ -249,7 +267,9 @@ describe("number words", () => {
     expect(valueText(-2.5, { format: "number", unit: "µm" })).toBe("−2.50\u202fµm");
     expect(valueText(1.68, { format: "fold" })).toBe("1.68\u202f×");
     expect(statText(0.0935065)).toBe("0.094");
-    expect(qText(0.0002)).toBe("q < 0.001");
+    expect(qText(0.0002)).toBe("q = 2×10⁻⁴");
+    expect(statText(7.59e-11)).toBe("7.6×10⁻¹¹");
+    expect(statText(0)).toBe("< 10⁻¹⁵");
     expect(deltaText(-0.333)).toBe("−0.33");
     expect(deltaText(1)).toBe("+1.00");
     expect(testsOf([{ ...test("a", "b", 0.1, 0), metric: "auc", window: "0_100um" }], "auc_0_100um")).toHaveLength(1);
@@ -263,21 +283,6 @@ describe("conditions with no value", () => {
     const text = findingSentence(lambda, [group("4 h", 0, [90, 95, 100]), group("12 h", 1, [200, 210, 220]), flat("24 h"), flat("72 h")], []);
     expect(text).toContain("24 h and 72 h have no accepted fit, so they are left out.");
     expect(text).not.toMatch(/;/);
-  });
-});
-
-describe("a panel's sentences with a very long condition name", () => {
-  it("say the name cut short, the whole name kept for the tooltip, so the finding stays two lines", () => {
-    const long = "A very long condition name that keeps going well past any reasonable chart label width – 10 % GelMA, 37 °C, day 14";
-    const groups = [group(long, 0, [6, 6.5, 6.6]), group("µ-slide 5 µm", 1, [2.6, 2.7, 2.65])];
-    const tests = [{ column: "volume_fraction", a: long, b: "µ-slide 5 µm", p: 0.1, q: 0.56, delta: 1, test: "" } as unknown as Contrast];
-    const said = inSentence(groups, tests);
-    const sentence = findingSentence(share, said.groups, said.tests);
-    expect(sentence).not.toContain(long);
-    expect(sentence).toContain("A very long condition name that…");
-    expect(captionLine(said.tests, said.groups)).not.toContain(long);
-    expect(said.full).toBe(long);
-    expect(inSentence([groups[1]!], []).full).toBeNull();
   });
 });
 

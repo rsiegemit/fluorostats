@@ -13,6 +13,7 @@ import type {
   Listing,
   Manifest,
   Mesh,
+  PreviewEstimate,
   PreviewOut,
   Problems,
   Roots,
@@ -117,6 +118,8 @@ export async function readBytes(res: Response, onProgress?: OnBytes): Promise<Ui
 export const api = {
   health: () => get<{ status: string; version: string; help: string }>("/health"),
   roots: () => get<Roots>("/roots"),
+  /** The desktop app: make the folders the user chose (its Open dialog, a drop) readable; the roots after. */
+  grantRoots: (paths: string[]) => post<Roots>("/roots/grant", { paths }),
   files: (path: string) => get<Listing>("/files", { path }),
   formats: () => get<FileFormat[]>("/formats"),
 
@@ -143,6 +146,9 @@ export const api = {
   palette: () => get<Swatch[]>("/palette"),
   /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */
   preview: (id: AnalysisId, body: Record<string, unknown>) => post<PreviewOut | DepthOut>(`/preview/${id}`, body),
+  /** What a preview of `kind` on the stack would need; null for an analysis whose previews are light. */
+  previewEstimate: (kind: AnalysisId, path: string, downsampleXy?: number) =>
+    post<PreviewEstimate | null>("/preview/estimate", { kind, path, ...(downsampleXy !== undefined && { downsample_xy: downsampleXy }) }),
   overlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/overlay`, { axis, index }),
   async mesh(id: string, maxVertices = 400_000): Promise<Mesh> {
     const res = await fetch(`/api/preview/${id}/mesh?${q({ max_vertices: maxVertices })}`, { credentials: "same-origin" });

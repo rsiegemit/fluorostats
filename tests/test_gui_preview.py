@@ -294,3 +294,94 @@ def test_depth_preview_takes_the_fit_settings(env):
     out = c.post("/api/preview/depth", json=body).json()
     assert out["r2_threshold"] == 0.0
     assert c.post("/api/preview/depth", json={**body, "fit_r2_threshold": 2}).status_code == 422
+
+
+def test_quant3d_preview_pools_pixels_and_places_its_overlay_on_the_stack(env):
+    c, b1 = env["client"], env["paths"]["b1"]
+    out = c.post("/api/preview/quant3d", json={"path": b1, "channel": 0, "downsample_xy": 2}).json()
+    assert out["scale"] == 2 and out["region"] is None
+    assert out["summary"]["shape"] == f"(1, {SHAPE[0]}, {SHAPE[1] // 2}, {SHAPE[2] // 2})"
+    over = png_array(c.get(f"/api/preview/{out['id']}/overlay", params={"index": 10}))
+    assert over.shape == (SHAPE[1] // 2, SHAPE[2] // 2, 4)
+
+
+@pytest.mark.parametrize("kind", ["quant3d", "domains"])
+def test_a_central_region_preview_is_that_region_placed_in_the_whole_stack(env, kind):
+    c, p = env["client"], env["paths"]
+    body = {"path": p["b1"], "channel": 0}
+    region = [25, 75, 21, 71]  # domains pools 2 x 2 by default: y0, x0 move back to 24, 20
+    out = c.post(f"/api/preview/{kind}", json={**body, "region": region}).json()
+    f = out["scale"]
+    y0, y1, x0, x1 = out["region"]
+    assert (y0, y1, x0, x1) == ((24, 75, 20, 71) if f == 2 else tuple(region))
+    over = png_array(c.get(f"/api/preview/{out['id']}/overlay", params={"index": 10}))
+    assert over.shape == (SHAPE[1] // f, SHAPE[2] // f, 4)  # the whole stack's plane
+    outside = np.ones(over.shape[:2], bool)
+    outside[y0 // f : y0 // f + (y1 - y0) // f, x0 // f : x0 // f + (x1 - x0) // f] = False
+    assert not over[outside, 3].any() and over[~outside, 3].any()
+    across = (("y", (y0 + y1) // 2 // f, SHAPE[2]), ("x", (x0 + x1) // 2 // f, SHAPE[1]))
+    for axis, index, size in across:
+        side = c.get(f"/api/preview/{out['id']}/overlay", params={"axis": axis, "index": index})
+        assert png_array(side).shape == (SHAPE[0], size // f, 4)
+    above = c.get(f"/api/preview/{out['id']}/overlay", params={"axis": "y", "index": 1})
+    assert not png_array(above)[..., 3].any()  # a plane that misses the region is empty
+    bad = c.get(f"/api/preview/{out['id']}/overlay", params={"index": SHAPE[0]})
+    assert bad.status_code == 400
+
+
+def test_a_region_result_places_its_planes_and_mesh_on_the_whole_grid():
+    from fluorostats.gui.preview import Result
+
+    found = np.zeros((4, 6, 6), bool)
+    found[1:3, 2:4, 2:4] = True
+    res = Result(found, (2.0, 0.5, 0.5), 1, origin=(10, 20), grid=(4, 40, 40))
+    assert res.plane("z", 1)[12:14, 22:24].all() and res.plane("z", 1).sum() == 4
+    assert res.plane("x", 22).shape == (4, 40) and res.plane("x", 22)[1:3, 12:14].all()
+    assert res.plane("x", 0).sum() == 0
+
+
+def test_a_region_preview_mesh_is_shifted_to_the_region(env):
+    c, b1 = env["client"], env["paths"]["b1"]
+    whole = c.post("/api/preview/quant3d", json={"path": b1, "channel": 0}).json()
+    part = c.post(
+        "/api/preview/quant3d", json={"path": b1, "channel": 0, "region": [40, 96, 40, 96]}
+    )
+
+    def low_corner(key):
+        mesh = c.get(f"/api/preview/{key}/mesh").content
+        nv = struct.unpack("<II", mesh[:8])[0]
+        return np.frombuffer(mesh[8 : 8 + nv * 12], "<f4").reshape(-1, 3).min(axis=0)
+
+    # x and y start at the region's corner (40 px of 2.5 µm), never before it
+    assert (low_corner(part.json()["id"])[:2] >= 40 * 2.5 - 1e-3).all()
+    assert (low_corner(whole["id"])[:2] < 40 * 2.5).any()
+
+
+def test_a_region_outside_the_stack_is_refused(env):
+    c, b1 = env["client"], env["paths"]["b1"]
+    r = c.post("/api/preview/quant3d", json={"path": b1, "region": [0, SHAPE[1] + 1, 0, 10]})
+    assert r.status_code == 422 and "not inside" in r.text
+
+
+def test_the_estimate_says_whether_a_preview_fits_and_how_to_make_it_fit(env, monkeypatch):
+    from fluorostats import parallel
+
+    c, b1 = env["client"], env["paths"]["b1"]
+    ok = c.post("/api/preview/estimate", json={"kind": "quant3d", "path": b1}).json()
+    assert ok["fits"] and ok["peak_bytes"] > 0 and ok["region"] is None
+    assert ok["downsample_xy"] == 1 and ok["seconds"] > 0
+    assert c.post("/api/preview/estimate", json={"kind": "depth", "path": b1}).json() is None
+    # a computer whose share for previews barely holds more than the loaded stack
+    monkeypatch.setattr(parallel, "physical_memory_bytes", lambda: 2 * (300 * 2**20 + 600_000))
+    body = {"kind": "domains", "path": b1, "downsample_xy": 2}
+    tight = c.post("/api/preview/estimate", json=body).json()
+    assert not tight["fits"] and tight["limit_bytes"] < tight["peak_bytes"]
+    y0, y1, x0, x1 = tight["region"]
+    assert 0 < y0 < y1 < SHAPE[1] and 0 < x0 < x1 < SHAPE[2] and y0 % 2 == 0
+    assert 0 < tight["region_seconds"] < tight["seconds"]
+    # without a pooling, the analysis's own default: domains pools 2 x 2
+    default = c.post("/api/preview/estimate", json={"kind": "domains", "path": b1}).json()
+    assert default == tight
+    monkeypatch.setattr(parallel, "physical_memory_bytes", lambda: None)
+    unknown = c.post("/api/preview/estimate", json=body).json()
+    assert unknown["fits"] and unknown["limit_bytes"] is None and unknown["region"] is None

@@ -1,5 +1,7 @@
 .artboard {
   display: grid;
+  /* the preview scales down to the sheet's width, never past it (the export keeps the real size) */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   min-height: 404px;
   margin: var(--space-4) 0 0;
@@ -14,10 +16,17 @@
   transform-origin: top left;
 }
 .paper {
+  box-sizing: border-box;
+  max-width: 100%;
   border-radius: var(--radius-hair);
   background: var(--fig-paper);
   box-shadow: var(--e2);
   padding: var(--space-3) var(--space-3) var(--space-2);
+}
+.paper svg[role="img"] {
+  display: block;
+  max-width: 100%;
+  height: auto;
 }
 .options {
   display: grid;

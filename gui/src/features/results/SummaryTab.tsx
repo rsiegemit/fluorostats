@@ -7,13 +7,14 @@ import { FitSection, ProfilesSection } from "./DepthSections";
 import { PartitionSection, SizesSection } from "./DomainsSections";
 import { GroupSummarySection } from "./GroupSummarySection";
 import { SampleScatter } from "./SampleCharts";
+import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
 import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
-import { fileNamed, parseContrasts, type Contrast, type MetricSpec } from "./summaryModel";
+import { fileNamed, type Contrast, type MetricSpec } from "./summaryModel";
 import { FigureSheet } from "./board/FigureSheet";
-import { ResultPanel } from "./board/ResultPanel";
+import { ResultPanel, TrendSetup } from "./board/ResultPanel";
 import { runCaveat } from "./board/findings";
-import type { Board } from "./board/useBoard";
+import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
@@ -30,7 +31,8 @@ export function SummaryTab({ board }: { board: Board }) {
       ) : (
         <div className={s.board}>
           {board.shown.map((m, i) => (
-            <ResultPanel key={m.column} board={board} metric={m} index={i} />
+            // an odd last panel takes the whole row: no empty cell beside it
+            <ResultPanel key={m.column} board={board} metric={m} index={i} alone={i === board.shown.length - 1 && i % 2 === 0} />
           ))}
         </div>
       )}
@@ -43,6 +45,7 @@ export function SummaryTab({ board }: { board: Board }) {
       <ViabilityDepthSection run={run} spec={spec} order={order} control={control} />
       <ObjectsSection run={run} tool={tool} spec={spec} order={order} control={control} />
       <RingsSection table={table} spec={spec} order={order} control={control} />
+      <SpreadSection table={table} tool={tool} />
       {board.all.length >= 2 && (
         <section className={s.section} aria-label="Two measures per sample">
           <SampleScatter table={table} spec={spec} metrics={[...board.shown, ...board.all.filter((m) => !board.shown.includes(m))]} order={order} control={control} />
@@ -56,17 +59,19 @@ export function SummaryTab({ board }: { board: Board }) {
 
 /**
  * Conditions that form a dose or time series (4 h, 12 h, 24 h, 72 h): the pairwise tests miss
- * what such a run asks, so its trend is offered at the top, on the first measure the run tested.
+ * what such a run asks, so its trend is offered at the top, on every measure on the board the run
+ * tested, each with its own q; the result heads them with the strongest.
  */
 function SeriesPrompt({ board }: { board: Board }) {
   const series = orderedSeries(board.groupsOf(board.spec.labelColumn).map((g) => g.name), board.control);
-  const first = board.shown.find((m) => board.testsOf(m.column).length > 0) ?? board.shown[0];
-  if (!series || !first || board.trend) return null;
+  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0);
+  if (board.trend === EVERY_MEASURE && metrics.length) return <TrendSetup board={board} metrics={metrics} />;
+  if (!series || !metrics.length || board.trend) return null;
   return (
     <p className={`${s.caveat} ${s.series}`}>
       These conditions form an ordered series ({series.join(" → ")}): a trend test asks whether a measure rises or falls along it, which pairwise tests do not.
-      <Button size="sm" onClick={() => board.setTrend(first.column)}>
-        Test a trend
+      <Button size="sm" onClick={() => board.setTrend(EVERY_MEASURE)}>
+        {metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
       </Button>
     </p>
   );
@@ -108,7 +113,7 @@ function EveryTest({ board }: { board: Board }) {
       ) : board.tests.length === 0 ? (
         <p className={s.lede}>{noTestsText(nGroups)}</p>
       ) : (
-        <EveryTestBody tests={parseContrasts(contrasts.data)} metrics={board.all} />
+        <EveryTestBody tests={board.tests} metrics={board.all} />
       )}
     </section>
   );

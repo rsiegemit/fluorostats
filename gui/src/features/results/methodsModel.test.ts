@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, validationVerdict, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
+import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -156,7 +156,7 @@ describe("trend", () => {
     ]);
     const [auc, flat] = trends(t);
     expect(auc).toMatchObject({ metric: "auc", order: "4h < 12h", n: 20, rho: 0.91, rhoP: 0.0001, rhoQ: 0.0002, j: 120, z: 3.2, jtP: 0.0012, jtQ: 0.0024 });
-    expect(trendText(auc!)).toBe("Spearman ρ 0.910, p < 0.001; Jonckheere-Terpstra J 120 (z 3.20), p 0.0012; n = 20");
+    expect(trendText(auc!)).toBe("Spearman ρ 0.910, p 1×10⁻⁴; Jonckheere-Terpstra J 120 (z 3.20), p 0.0012; n = 20");
     expect(trendText(flat!)).toBe("Not tested: every value is the same");
     expect(trendText({ ...flat!, reason: "" })).toBe("Not tested");
   });
@@ -168,6 +168,16 @@ describe("trend", () => {
     expect(trendVerdict({ ...base, jtQ: 0.2 }, "Structures per mm³")).toBe("No clear trend in structures per mm³ along the order (Jonckheere–Terpstra q = 0.2, Spearman ρ +0.79, n = 12).");
     expect(trendVerdict({ ...base, jtQ: null, jtP: null }, "AUC")).toMatch(/^AUC rises along the order: a clear trend \(Spearman q = 0\.004/);
     expect(trendVerdict({ ...base, rhoP: null, jtP: null, reason: "n<2" }, "AUC")).toBe("AUC: not tested (n<2).");
+  });
+
+  it("heads several measures' trends with the strongest, honestly", () => {
+    const t = (metric: string, rho: number, jtQ: number) => ({ metric, order: "", n: 21, rho, rhoP: jtQ, rhoQ: jtQ, j: 1, z: Math.sign(rho), jtP: jtQ, jtQ, reason: "" });
+    const label = (m: string) => ({ a100: "AUC 0–100", a200: "AUC 0–200", full: "AUC, full depth" })[m] ?? m;
+    const found = [t("a100", 0.3, 0.14), t("a200", 0.913, 7.6e-11), t("full", 0.88, 2e-9)];
+    expect(trendHeadline(found, label)).toBe("Clear rising trend in AUC 0–200 (ρ 0.913, q = 7.6×10⁻¹¹); also clear in AUC, full depth (q = 2×10⁻⁹); not clear in AUC 0–100 (q = 0.14).");
+    expect(trendHeadline([t("a100", -0.3, 0.14), t("a200", -0.2, 0.3)], label)).toBe("No clear trend in any of the 2 measures; the strongest is AUC 0–100 (ρ −0.300, q = 0.14).");
+    expect(trendHeadline([t("a200", -0.913, 0.001)], label)).toBeNull();
+    expect(trendHeadline([t("a200", -0.913, 0.001), { ...t("x", 0, 1), rhoP: null, jtP: null }], label)).toBe("Clear falling trend in AUC 0–200 (ρ −0.913, q = 0.001).");
   });
 
   it("charts each measure's means in their order, ± SEM", () => {
@@ -194,11 +204,11 @@ describe("several methods against one reference, and ratios", () => {
 
   it("ranks the methods by their error, each with its spread, and says which show a significant bias, never 'unbiased'", () => {
     expect(rankingRows(RANK).map((r) => [r.label, r.value, r.low, r.high, r.mark, r.note])).toEqual([
-      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.017, bias 0.004, 95% CI −0.004 to 0.012: no significant bias (p = 0.27 against the Bonferroni level 0.008)"],
-      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.076, bias −0.076, 95% CI −0.094 to −0.057: significant bias (p < 0.001 against the Bonferroni level 0.008)"],
+      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, bias 0.004, 95% CI −0.004 to 0.012: no significant bias (p = 0.27 against the Bonferroni level 0.008)"],
+      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.076, 95% CI −0.094 to −0.057: significant bias (p = 1×10⁻⁹ against the Bonferroni level 0.008)"],
     ]);
     expect(rankingVerdict(RANK)).toBe(
-      "Closest to manual GT: REAVER (mean absolute error 0.017). No significant bias (mean error not significantly different from 0, one-sample t, Bonferroni; not proof of no bias): REAVER. Significant bias: Fluorostats.",
+      "Closest to manual GT: REAVER (mean absolute error 0.0165). No significant bias (mean error not significantly different from 0, one-sample t, Bonferroni; not proof of no bias): REAVER. Significant bias: Fluorostats.",
     );
     expect(rankingVerdict(table(RANK.columns, []))).toBe("");
   });
@@ -212,6 +222,12 @@ describe("several methods against one reference, and ratios", () => {
     const verdict = rankingVerdict(counts);
     expect(verdict).not.toMatch(/viability_/);
     expect(verdict).toContain("so this ranking is partly circular");
+  });
+
+  it("shows the ranking's table with each method by the same name, without the columns its title and help state", () => {
+    const shown = rankingTable(RANK);
+    expect(shown.columns).toEqual(["method", "n", "mae", "mean_bias", "residual_sd", "bias_p", "unbiased", "ccc", "spearman"]);
+    expect(shown.rows.map((r) => r[0])).toEqual(["REAVER", "Fluorostats"]);
   });
 
   it("says a proportional offset as a ratio, with its interval and limits", () => {

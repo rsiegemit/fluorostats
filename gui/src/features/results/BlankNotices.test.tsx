@@ -29,6 +29,18 @@ describe("BlankNotices", () => {
     expect(screen.queryByRole("list", { name: "Files left out as blanks" })).toBeNull();
   });
 
+  it("says a shortfall of 2 % or less in one quiet line, each stack named once", () => {
+    const short = [
+      { group: "4h", stack: "4h 4h_2", blank_depth_um: 235.2, stack_depth_um: 240 },
+      { group: "24 h", stack: "24 h (3)", blank_depth_um: 235.2, stack_depth_um: 240 },
+    ];
+    render(<BlankNotices run={run({ tool: "depth", blank_shorter_than_stacks: short })} />);
+    expect(screen.queryByText(/^The blank is shorter than/)).toBeNull();
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "The blank ends up to 4.8 µm (2 %) above the bottom of 2 stacks (4h_2, 24 h (3)); below its last slice, that slice's level is subtracted.",
+    );
+  });
+
   it("names each stack whose blank was imaged at another size, with both sizes", () => {
     const sized = [{ group: "GelMA", stack: "GelMA short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }];
     render(<BlankNotices run={run({ tool: "depth", blank_size_differs: sized })} />);

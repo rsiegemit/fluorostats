@@ -12,11 +12,14 @@ processes x threads does not exceed them.
 
 from __future__ import annotations
 
+import contextlib
 import math
 import multiprocessing
 import os
+import signal
+import threading
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
@@ -149,13 +152,35 @@ def map_stacks(
         return out
     threads = max(1, (os.cpu_count() or 1) // workers)
     context = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(
-        workers, mp_context=context, initializer=init_worker, initargs=(threads,)
-    ) as pool:
+    with (
+        _stop_cleanly(),
+        ProcessPoolExecutor(
+            workers, mp_context=context, initializer=init_worker, initargs=(threads,)
+        ) as pool,
+    ):
         futures = [pool.submit(run_recording_warnings, fn, a) for a in args]
         _follow(futures, announce)
     registry: dict = {}  # what the warning filters have shown, across the items
     return [_unwrap(f, registry) for f in futures]
+
+
+@contextlib.contextmanager
+def _stop_cleanly() -> Iterator[None]:
+    """While a pool runs, SIGTERM (a run stopped from the GUI, which signals its whole
+    process group) exits through Python rather than at once: the pool is shut down and
+    its semaphores released, so the resource tracker has no leak to warn about."""
+    if os.name == "nt" or threading.current_thread() is not threading.main_thread():
+        yield  # no SIGTERM on Windows; a signal handler is set in the main thread only
+        return
+
+    def stop(signum: int, _frame: Any) -> None:
+        raise SystemExit(128 + signum)
+
+    previous = signal.signal(signal.SIGTERM, stop)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def _follow(futures: list[Future], announce: Callable[[int], None]) -> None:
