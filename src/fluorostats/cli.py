@@ -62,6 +62,14 @@ QUANT_OUTPUTS = {
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
 
 
+def quant_inputs(kind: str, root: Path) -> tuple[list[Path], list[Path]]:
+    """The files quant3d or quant2d (``kind``) reads under ``root``, and the derived
+    images it leaves out (`cli_paths.find_inputs`): the GUI counts these too."""
+    if kind == "quant3d":
+        return cli_paths.find_inputs(root, iq_io.VOLUME_SUFFIXES, iq_io.DIRECTORY_FORMATS)
+    return cli_paths.find_inputs(root, iq_io.IMAGE_SUFFIXES)
+
+
 @click.group()
 def cli():
     """FluoroStats — Universal fluorescence microscopy image quantification."""
@@ -248,6 +256,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @cli_field.options(3)
 @cli_options.coverage_tiling_options
 @cli_options.densities_option
+@cli_options.plot_look_options
 @_overwrite_option
 @cli_measure.workers_option
 def quant3d(
@@ -278,6 +287,9 @@ def quant3d(
     tile_grid,
     tile_reducer,
     densities,
+    plot_order,
+    plot_colors,
+    plot_percent,
     overwrite,
     workers,
 ):
@@ -293,7 +305,8 @@ def quant3d(
     ch_override = _parse_channel(channel)
 
     # Find volume files
-    files = cli_paths.find_files(input_path, iq_io.VOLUME_SUFFIXES, iq_io.DIRECTORY_FORMATS)
+    files, derived = quant_inputs("quant3d", input_path)
+    _echo_left_out(derived, input_path)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
@@ -336,6 +349,7 @@ def quant3d(
             list(QUANT3D_TESTED),
             no_plots,
             "3D Confocal Quantification Summary",
+            _plot_look(config),
         )
     _finish(output_path, config, previous, "quant3d", failures, len(files))
 
@@ -403,6 +417,7 @@ def quant3d(
 @cli_objects.options(2)
 @cli_field.options(2)
 @cli_options.coverage_tiling_options
+@cli_options.plot_look_options
 @_overwrite_option
 @cli_measure.workers_option
 def quant2d(
@@ -430,6 +445,9 @@ def quant2d(
     ring,
     tile_grid,
     tile_reducer,
+    plot_order,
+    plot_colors,
+    plot_percent,
     overwrite,
     workers,
 ):
@@ -440,7 +458,8 @@ def quant2d(
 
     ch_override = _parse_channel(channel)
 
-    files = cli_paths.find_files(input_path, iq_io.IMAGE_SUFFIXES)
+    files, derived = quant_inputs("quant2d", input_path)
+    _echo_left_out(derived, input_path)
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
@@ -475,7 +494,13 @@ def quant2d(
     report.mark_output_dir(output_path, "quant2d")  # before the first table
     if rows:  # no file measured: no tables, and the marker stays (_finish)
         _report_and_plot(
-            rows, output_path, "2d", list(report.METRICS_2D), no_plots, "2D Coverage Summary"
+            rows,
+            output_path,
+            "2d",
+            list(report.METRICS_2D),
+            no_plots,
+            "2D Coverage Summary",
+            _plot_look(config),
         )
     _finish(output_path, config, previous, "quant2d", failures, len(files))
 
@@ -485,7 +510,7 @@ def quant2d(
 # ---------------------------------------------------------------------------
 
 
-def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title) -> None:
+def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title, look) -> None:
     """Write per-file + per-condition CSVs, echo the summary, then plots/p-values."""
     df = report.write_per_file_csv(rows, output_path / QUANT_OUTPUTS["per_sample"], mode=mode)
     summary = report.write_per_condition_csv(
@@ -500,16 +525,31 @@ def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title) 
     click.echo("\n--- Per-condition summary ---")
     click.echo(summary.to_string(index=False))
 
-    _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title=summary_title)
+    _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, look)
 
 
-def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title):
+def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, look):
     """Shared quant2d/quant3d tail: per-metric plots, summary panel, p-values.
 
     Draws only when plots are enabled and there is more than one condition.
     """
     if not no_plots and len(df["condition"].unique()) > 1:
-        _draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title)
+        _draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title, look)
+
+
+def _plot_look(config: dict) -> dict:
+    """The --plot-order, --plot-colors and --plot-percent of a quant run."""
+    return {k: config[k] for k in ("plot_order", "plot_colors", "plot_percent")}
+
+
+def _plot_order(df: pd.DataFrame, given: str | None) -> list[str] | None:
+    """The conditions in --plot-order's order, any it does not name after them,
+    sorted; None (sorted) when it is unset."""
+    if not given:
+        return None
+    present = sorted(df["condition"].unique())
+    named = [c for c in dict.fromkeys(g.strip() for g in given.split(",")) if c in present]
+    return named + [c for c in present if c not in named]
 
 
 def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
@@ -536,29 +576,37 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
         )
 
 
-def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title) -> None:
+def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look) -> None:
     """Draw the per-metric plots, the summary panel and pvalues.csv into ``plot_dir``,
-    in the house figure theme."""
+    in the house figure theme, in the order, colours and scale ``look`` asks for (the
+    tests use the measured values)."""
     pubfig.apply_style("house")
     has_replicates = any(len(df[df["condition"] == c]) > 1 for c in df["condition"].unique())
     # unmeasured metrics (e.g. skeleton columns under --no-skeleton) are neither
     # plotted nor listed as untestable pairs in pvalues.csv
     metrics = [m for m in metrics if m in df.columns and df[m].notna().any()]
+    order = _plot_order(df, look["plot_order"])
+    palette = cli_options.parse_colors(look["plot_colors"], "--plot-colors") or None
+    shown, labels = plots.as_percent(df, metrics) if look["plot_percent"] else (df, {})
+    drawn = {"order": order, "palette": palette}
 
     for metric in metrics:
+        label = labels.get(metric)
         if has_replicates:
-            plots.bar_mean_sem(df, metric, plot_dir / f"{metric}_bar.png")
-        plots.boxplot_by_condition(df, metric, plot_dir / f"{metric}_box.png")
+            plots.bar_mean_sem(shown, metric, plot_dir / f"{metric}_bar.png", label, **drawn)
+        plots.boxplot_by_condition(shown, metric, plot_dir / f"{metric}_box.png", label, **drawn)
 
     # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv
     pvals = stats.compute_pvalues(df, metrics) if has_replicates else None
     plots.summary_panel(
-        df,
+        shown,
         metrics,
         plot_dir / "summary_panel.png",
         title=summary_title,
         show_pvalues=has_replicates,
         pvalues=pvals,
+        labels=labels,
+        **drawn,
     )
 
     if pvals is not None:
@@ -567,6 +615,16 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title) -> None:
             click.echo(f"\nStatistical comparisons: {plot_dir / _PVALUES.name}")
 
     click.echo(f"Plots saved to {plot_dir}")
+
+
+def _echo_left_out(derived: list[Path], input_path: Path) -> None:
+    """Name the derived images a quant run leaves out (`cli_paths.find_inputs`)."""
+    if derived:
+        names = ", ".join(str(f.relative_to(input_path)) for f in derived)
+        click.echo(
+            f"Left out {len(derived)} image(s) derived from raw data (previews beside a raw "
+            f"stack, or an earlier run's outputs): {names}"
+        )
 
 
 def _analyses(config: dict) -> dict:
