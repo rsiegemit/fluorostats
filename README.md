@@ -475,7 +475,9 @@ The JSON manifest lists the groups, stacks, blanks, and AUC windows (fully gener
 
 Blanks are checked before any stack is analysed: a blank that cannot be read, or that is
 empty or all zero (no background to subtract), refuses the run, naming every such
-condition. A blank imaged at another pixel size (Y × X) than its stack is refused. A blank
+condition. Only a blank's per-slice level is subtracted, so a blank imaged at another pixel
+size (Y × X) than its stack (an extra field imaged larger, say) is used all the same; the run
+warns, and `run_config.json` lists each such stack under `blank_size_differs`. A blank
 shorter than its stack is held at its last slice's level below its end; the run warns,
 and `run_config.json` lists each such stack under `blank_shorter_than_stacks`.
 

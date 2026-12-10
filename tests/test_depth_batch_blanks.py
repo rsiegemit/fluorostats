@@ -1,6 +1,6 @@
 """Tests for fluorostats.depth_batch's blanks: a blank that cannot be used refuses the
-run up front, naming its condition; one imaged at another size is refused; one
-shorter than its stacks is held at its last level past its end, and says so."""
+run up front, naming its condition; one shorter than its stacks is held at its last
+level past its end, and says so (one of another size: test_depth_blank_size)."""
 
 import json
 import warnings
@@ -61,14 +61,6 @@ def test_an_unreadable_blank_is_named_as_the_conditions_blank(tmp_path):
     groups = [{"name": "A", "background": str(tmp_path / "b.tif"), "stacks": []}]
     with pytest.raises(ValueError, match=r"group 'A': blank b.tif: not a TIFF file"):
         depth_batch.load_blanks(groups, {"channel": 0, "reducer": "mean"})
-
-
-def test_a_blank_of_another_xy_size_is_refused_naming_both_sizes(tmp_path):
-    flat_stack(tmp_path / "blank.tif", value=5.0, yx=6)
-    decay_stack(tmp_path / "s0.tif", yx=8)
-    path = _manifest(tmp_path, [("A", tmp_path / "blank.tif", tmp_path / "s0.tif")])
-    with pytest.raises(ValueError, match=r"s0.tif: is 8 × 8 pixels but its blank is 6 × 6"):
-        _run(path)
 
 
 def test_a_short_blank_is_held_past_its_end_and_disclosed(tmp_path):
