@@ -8,6 +8,13 @@
 /** Above this many conditions a dot chart turns on its side (JournalRows): names on rows read whole, never angled. */
 export const MOST_COLUMNS = 8;
 
+/**
+ * On screen, the widest a condition's column grows (px), as a graphing app keeps a column's
+ * pitch: two conditions in a wide panel stand side by side, not a window apart. The chart
+ * then sits at the panel's left, its own width.
+ */
+export const MOST_PITCH = 160;
+
 /** A character's mean width, in ems of its text, for the UI and figure faces (digits and lower case). */
 export const CHAR_EM = 0.58;
 /** The longest name an angled label shows before its ellipsis. */

@@ -42,11 +42,20 @@ describe("the journal dot chart by keyboard and screen reader", () => {
     expect(dots[5]!.getAttribute("tabindex")).toBe("0");
   });
 
-  it("keys a hollow dot when it draws an extra field, and counts on short lines", () => {
+  it("keys a hollow dot in a figure, not under each chart on screen (the board says it once), and counts on short lines", () => {
     const extra: StripGroup = { ...groups[0]!, points: [...groups[0]!.points, { label: "GelMA 1b", value: 30, aux: true }], nAux: 1 };
-    const { container } = render(<JournalDots metric={metric} groups={[extra, groups[1]!]} control={null} height={300} width={400} />);
-    expect(container.textContent).toContain("extra field: drawn, not in the means or tests");
+    const { container, unmount } = render(<JournalDots metric={metric} groups={[extra, groups[1]!]} control={null} height={300} width={400} />);
+    expect(container.textContent).not.toMatch(/extra field/);
     expect([...container.querySelectorAll("tspan")].map((t) => t.textContent)).toEqual(expect.arrayContaining(["3 samples", "+1 extra"]));
+    unmount();
+    const figure = render(<JournalDots metric={metric} groups={[extra, groups[1]!]} control={null} height={300} width={400} figure={{ axisTitle: "Density", fontPx: 9 }} />);
+    expect(figure.container.textContent).toMatch(/extra field/);
+  });
+
+  it("draws both axis lines on screen as hairlines, and keeps a column's pitch in a wide place", () => {
+    const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} />);
+    // jsdom lays nothing out: the place is the chart's floor width, so the chart takes it whole
+    expect(container.querySelectorAll("line[class*='axisLine']")).toHaveLength(2);
   });
 });
 

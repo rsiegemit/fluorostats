@@ -7,7 +7,7 @@ import { jitter, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { bareValue, boxOf, colorOf, countLines, dotScales, tickText, type Margins } from "./dotScales";
 import { DotTip, type Tip } from "./DotTip";
-import { ANGLE, CHAR_EM, countCaption, MOST_COLUMNS, nameLayout, type NameLayout } from "./labelLayout";
+import { ANGLE, CHAR_EM, countCaption, MOST_COLUMNS, MOST_PITCH, nameLayout, type NameLayout } from "./labelLayout";
 import { DOT_R, placeMeans, type MeanLabel } from "./meanLabels";
 import { seriesGlyph } from "../SeriesMark";
 import { Dot, Key, type Roving } from "./chartMarks";
@@ -60,7 +60,8 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   const em = figure ? figure.fontPx : 11; // label spacing follows the text size
   const namePx = figure ? figure.fontPx * 1.08 : 12;
   const counts = options.counts ? groups.map((g) => countLines(g, g.name === control, metric.missingWhy)) : [];
-  const keyed = groups.some((g) => g.nAux > 0);
+  // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
+  const keyed = !!figure && groups.some((g) => g.nAux > 0);
   const side = { left: figure ? 5.2 * em + 4 : 44, right: 12 };
   const band = (w - side.left - side.right) / Math.max(1, groups.length);
   const names = nameLayout(
@@ -74,12 +75,19 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   const caption = options.counts && names.mode === "angled" ? countCaption(groups, metric.missingWhy) : null;
   const lines = caption ? 1 : options.counts ? Math.max(1, ...counts.map((c) => c.length)) : 0;
   // on screen an angled name hangs below its colour mark (Name), a row's height lower
-  const nameDepth = names.mode === "wrap" ? names.depth * LINE * em : names.depth * namePx + (figure ? 0 : MARK_ROW * em);
+  // (a flat name has no depth: its count sits right under it)
+  const nameDepth = names.mode === "wrap" ? names.depth * LINE * em : names.mode === "angled" ? names.depth * namePx + (figure ? 0 : MARK_ROW * em) : 0;
   const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth + (figure ? 0 : FOOT_PAD);
   // an angled first name leans left past its column: the plot moves right to keep it in the figure
   const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
   const m: Margins = { top: pair ? 3 * em : 14, ...side, left: side.left + Math.max(0, lean - side.left - band * 0.45), bottom };
   return { em, keyed, names, namePx, nameDepth, caption, height: plot + Math.max(0, bottom - BASE_BOTTOM * em), m };
+}
+
+/** The width of an on-screen chart in a place `room` px wide: no wider than its columns at their widest pitch (MOST_PITCH) need. */
+function pitched(props: Props, room: number): number {
+  const { m } = chartLayout(props, room);
+  return Math.min(room, Math.ceil(m.left + m.right + Math.max(1, props.groups.length) * MOST_PITCH));
 }
 
 /** The mean bar's half width in a column `band` px wide. */
@@ -129,7 +137,7 @@ function JournalColumns(props: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [focus, setFocus] = useState(0);
-  const w = props.width ?? Math.max(measured, 260);
+  const w = props.width ?? pitched(props, Math.max(measured, 260));
   const { em, keyed, names, namePx, nameDepth, caption, height, m } = chartLayout(props, w);
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
@@ -204,9 +212,11 @@ function Axis({ sc, w, m, format, figure, height }: AxisProps) {
           </text>
         </g>
       ))}
+      {/* both axis lines, as a graph draws them: in a figure's ink, on screen hairlines */}
+      <line className={figure ? s.axis : s.axisLine} x1={m.left} x2={m.left} y1={y0} y2={y1} />
+      <line className={figure ? s.axis : s.axisLine} x1={m.left} x2={w - m.right} y1={y0} y2={y0} />
       {figure && (
         <>
-          <line className={s.axis} x1={m.left} x2={m.left} y1={y0} y2={y1} />
           <text className={s.axisTitle} transform={`translate(14 ${(y0 + y1) / 2}) rotate(-90)`} textAnchor="middle">
             {figure.axisTitle}
           </text>

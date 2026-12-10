@@ -63,6 +63,13 @@ export const test = base.extend<{ expectedConsoleErrors: RegExp[]; consoleErrors
 /** Explore's image: the viewer's keys act while it (or the viewer's toolbar) has focus, so press them here. */
 export const image = (page: Page) => page.getByRole("region", { name: "Viewer" }).getByRole("group", { name: /Arrow keys step a slice/ });
 
+/** Choose `item` (e.g. "Make a figure…") from a result panel's "⋯" menu, as a click on it would. */
+export async function panelAction(panel: Locator, item: string): Promise<void> {
+  await panel.getByRole("button", { name: /^More for / }).click();
+  const menu = panel.page().getByRole("menu");
+  await menu.getByRole("menuitem", { name: item }).or(menu.getByRole("menuitemcheckbox", { name: item })).click();
+}
+
 /** The Explore library's file list (its name is "Files in <folder>"). */
 export const libraryList = (page: Page, folder: string) => page.getByRole("listbox", { name: `Files in ${folder}` });
 

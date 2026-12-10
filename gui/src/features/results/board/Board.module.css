@@ -7,7 +7,7 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-4) var(--space-4) 0;
+  padding: var(--space-4);
   background: var(--paper);
   scroll-margin-top: var(--space-2);
 }
@@ -23,16 +23,20 @@
    of two) and spans the board under it, so the panel keeps its cell and no other panel
    changes column. One column below 1280 px wide (SummaryTab.module.css): it follows the panel. */
 .panel {
+  grid-column: span var(--span, 1);
   order: calc(2 * var(--at, 0));
 }
 .opened {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
+/* With the board's columns (--board-cols, two or three; SummaryTab) the row's last place is
+   rounded from --at; an engine without CSS round() keeps the two-column place (--row-end). */
 .expansion {
   display: flex;
   flex-direction: column;
   grid-column: 1 / -1;
   order: calc(2 * var(--row-end, 0) + 1);
+  order: calc(2 * (round(down, var(--at, 0), var(--board-cols, 2)) + var(--board-cols, 2) - 1) + 1);
   gap: var(--space-4);
   min-width: 0;
   padding: var(--space-4) var(--space-6) var(--space-6);
@@ -40,6 +44,9 @@
   scroll-margin-bottom: var(--space-2);
 }
 @media (max-width: 1279px) {
+  .panel {
+    grid-column: 1 / -1;
+  }
   .expansion {
     order: calc(2 * var(--at, 0) + 1);
   }
@@ -98,20 +105,27 @@
   white-space: normal;
 }
 
-/* The toolbar is always there, a quiet row at the panel's foot (never over its title): every
-   analysis of a result is one visible click. Its words are secondary ink, rising to ink
-   while the panel is hovered or focused. */
+/* The head's row: the measure at the left, its actions at the right on the title's line
+   (as a results sheet keeps them), never under every chart. */
+.headRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* Compare and the "⋯" menu: always in place (nothing is found only by hovering), in the
+   secondary ink (still AA on paper) until the panel is hovered or focused, when they rise to ink. */
 .actions {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: var(--space-half);
-  margin-top: var(--space-1);
-  margin-left: calc(-1 * var(--space-2));
+  margin-right: calc(-1 * var(--space-2));
+  --action-ink: var(--ink-2);
 }
 .panel:hover .actions,
-.panel:focus-within .actions,
-.actionsShown {
+.panel:focus-within .actions {
   --action-ink: var(--ink);
 }
 .action {
@@ -138,24 +152,6 @@
   background: var(--raise);
   color: var(--ink);
   font-weight: var(--weight-strong);
-}
-.download {
-  margin-left: var(--space-1);
-}
-/* between the usual actions (Compare, Plan, Figure) and the further ones */
-.actionRule {
-  align-self: center;
-  width: 1px;
-  height: var(--space-4);
-  margin: 0 var(--space-2);
-  background: var(--line);
-}
-.more {
-  display: contents;
-  --action-ink: var(--ink-2);
-}
-.more .action:hover {
-  color: var(--ink);
 }
 
 .toolHead {
