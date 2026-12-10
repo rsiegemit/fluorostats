@@ -441,6 +441,12 @@ fluorostats depth manifest.json      # or: from fluorostats.depth_batch import r
 
 The JSON manifest lists the groups, stacks, blanks, and AUC windows (fully generic; nothing hardcoded). See [`fluorostats.depth_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/depth_batch.py) for the schema.
 
+Blanks are checked before any stack is analysed: a blank that cannot be read, or that is
+empty or all zero (no background to subtract), refuses the run, naming every such
+condition. A blank imaged at another pixel size (Y × X) than its stack is refused. A blank
+shorter than its stack is held at its last slice's level below its end; the run warns,
+and `run_config.json` lists each such stack under `blank_shorter_than_stacks`.
+
 **Stacks that start above the sample or image a tilted surface.** Slice 0 is then not the surface, and normalising to it inflates the AUC. Set `"surface": "detect"` in the manifest (or call the functions directly) to find the surface per lateral block and measure depth below the *local* surface:
 
 ```python
