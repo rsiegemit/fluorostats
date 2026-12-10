@@ -210,7 +210,7 @@ describe("Plan sample size", () => {
       ["measures", "Benjamini–Hochberg across 3 measures, this pair"],
     ]);
     expect(options[0]).toMatchObject({ alpha: 0.05 / 18, fdr: false });
-    expect(options[0]!.meaning).toBe("q < 0.05 among this run's 18 tests, taken at its strictest: p < 0.0028");
+    expect(options[0]!.meaning).toBe("q < 0.05 after correcting for this run's 18 tests, which at worst means p < 0.0028");
     expect(options[1]).toMatchObject({ alpha: 0.05, fdr: false, meaning: "p < 0.05 in a single test" });
     expect(options[2]).toMatchObject({ alpha: 0.05, fdr: true });
     // a run of one test, or one that corrected nothing, starts at a single test
