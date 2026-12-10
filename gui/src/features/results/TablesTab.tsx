@@ -160,7 +160,7 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore 
               {visible.map((c) => {
                 const text = cellText(row[c.index], c, tool);
                 return (
-                  <td key={c.index} className={clsx(c.type === "number" && s.num, c.type === "text" && s.text, text === "—" && s.missing)} title={titleOf(row[c.index], text)}>
+                  <td key={c.index} className={clsx(c.type === "number" && s.num, c.type === "text" && s.text, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? text : undefined)}>
                     {text}
                   </td>
                 );

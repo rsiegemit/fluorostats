@@ -230,3 +230,21 @@ def test_only_warnings_for_the_user_are_shown_and_a_library_deprecation_is_logge
         assert user_notes(caught) == ["no voxel size: 1 um assumed", "skeleton_metrics failed"]
     logged = caplog.text
     assert "Setting the shape" in logged and "a later default" in logged and "soon gone" in logged
+
+
+@pytest.mark.parametrize(
+    ("names", "c", "label"),
+    [
+        (["Ch1", "Ch2"], 1, "Channel 2"),
+        (["CH0"], 0, "Channel 1"),
+        (["C 3"], 0, "Channel 1"),
+        (["", "FITC"], 0, "Channel 1"),
+        (["", "FITC"], 1, "FITC"),
+        (["DAPI"], 2, "Channel 3"),
+        (["Chromeo 488"], 0, "Chromeo 488"),
+    ],
+)
+def test_a_channel_is_named_by_its_dye_else_by_its_number_from_one(names, c, label):
+    from fluorostats.gui.stacks import channel_label
+
+    assert channel_label(names, c) == label

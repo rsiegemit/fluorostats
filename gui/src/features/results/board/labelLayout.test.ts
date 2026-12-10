@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crowded, meanPlace, nameLayout, shortCount, unclashed } from "./labelLayout";
+import { countCaption, crowded, nameLayout } from "./labelLayout";
 import { startWidth, widerFigure } from "./figure";
 
 const NINE = ["GelMA 1D", "GelMA 7D", "GelMA 14D", "Hybrid 1D", "Hybrid 7D", "Hybrid 14D", "Z-stacks µ 14D", "immuno 14D (100%)", "14 Days middle regions – new acquisition, 10 % w/v GelMA at 37 °C on µ-slide"];
@@ -23,26 +23,16 @@ describe("condition names under their columns", () => {
     expect(l.lines[7]).toEqual(["immuno 14D (100%)"]);
     expect(l.depth).toBeGreaterThan(0);
   });
-  it("say a count in fewer words when the column is narrow", () => {
-    expect(shortCount("2 samples", 200, 11)).toBe("2 samples");
-    expect(shortCount("2 samples", 30, 11)).toBe("n = 2");
-    expect(shortCount("4 of 5 samples", 30, 11)).toBe("n = 4/5");
-    expect(shortCount("+1 extra", 20, 11)).toBe("+1 extra");
+  it("angle when a column's count does not fit under it, however short the names", () => {
+    expect(nameLayout(["A", "B"], 40, 12, [["2 samples"], ["2 samples"]], 11).mode).toBe("angled");
+    expect(nameLayout(["A", "B"], 200, 12, [["2 samples"], ["4 of 5 samples", "1 no value"]], 11).mode).toBe("flat");
   });
-  it("drop the \"n =\" past the first column when even that would run into the next", () => {
-    expect(shortCount("2 samples", 30, 11, true)).toBe("2");
-    expect(shortCount("4 of 5 samples", 30, 11, true)).toBe("4/5");
-    expect(shortCount("2 samples", 40, 11, true)).toBe("n = 2");
-    expect(shortCount("1 no value", 20, 11, true)).toBe("1 no value");
-  });
-  it("draw each value label that touches none drawn before it", () => {
-    const at = (x0: number, y0: number) => ({ x0, x1: x0 + 30, y0, y1: y0 + 12 });
-    // the second runs into the first; the third is clear of the first (the second is not drawn); the fourth sits lower
-    expect(unclashed([at(0, 0), at(20, 5), at(34, 0), null, at(50, 40)])).toEqual([true, false, true, false, true]);
-  });
-  it("write a mean beside its bar when there is room, else above it", () => {
-    expect(meanPlace("13.5", 120, 11, 20)).toBe("beside");
-    expect(meanPlace("148,567", 60, 11, 18)).toBe("above");
+  it("say every count once, in a column's words, when the names are angled", () => {
+    const g = (n: number, nPrimary = n, nAux = 0, short = 0) => ({ n, nPrimary, nAux, short });
+    expect(countCaption([g(2), g(2), g(2)])).toBe("2 samples in each condition");
+    expect(countCaption([g(1)])).toBe("1 sample in each condition");
+    expect(countCaption([g(1, 4), g(3), g(2, 2, 1)])).toBe("1 to 3 samples per condition, 3 no value, +1 extra");
+    expect(countCaption([g(2, 3), g(2, 2, 0, 2)], "no accepted fit")).toBe("2 samples in each condition, 1 no accepted fit, 2 extra stop short");
   });
 });
 
@@ -50,8 +40,10 @@ describe("the exported figure's width", () => {
   it("starts wider for many conditions and suggests a wider one while the names are crowded", () => {
     expect([startWidth(4), startWidth(7), startWidth(9)]).toEqual(["one", "wide", "two"]);
     expect(widerFigure(["A", "B"], { width: "one", pt: 7 })).toBeNull();
-    expect(widerFigure(NINE, { width: "one", pt: 7 })).toEqual({ width: "two", label: "Two columns, 174 mm" });
-    expect(widerFigure(NINE, { width: "two", pt: 7 })).toBeNull();
+    const eight = NINE.slice(1);
+    expect(widerFigure(eight, { width: "one", pt: 7 })).toEqual({ width: "two", label: "Two columns, 174 mm" });
+    expect(widerFigure(eight, { width: "two", pt: 7 })).toBeNull();
+    expect(widerFigure(NINE, { width: "one", pt: 7 })).toBeNull(); // nine are drawn in rows, names whole
     expect(crowded(NINE, 40, 12)).toBe(true);
   });
 });
