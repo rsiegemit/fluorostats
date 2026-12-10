@@ -2,6 +2,7 @@
 
 import type { RunFile } from "@/api/types";
 import { fileStem } from "@/lib/format";
+import { humanise, metricInfo } from "@/lib/metrics";
 
 export interface Figure {
   /** Name without extension, relative to the run folder ("figures/GelMA_1_qc"). */
@@ -48,10 +49,27 @@ const GROUPS: { id: string; title: string; description: string; test: (stem: str
 ];
 
 
-/** "figures/GelMA-ALMA_1_2_qc" → "GelMA-ALMA 1 2 qc"; "fig_auc_normalized_0_100um" → "Auc normalized 0 100um". */
+/** The run's summary figures that draw no single measure, by name (depth_batch.py writes them). */
+const SUMMARY_TITLES: Record<string, string> = {
+  depth_absolute: "Intensity against depth",
+  depth_normalized: "Normalised intensity against depth",
+  auc_retention_multiwindow: "Signal retained, window by window",
+};
+
+/**
+ * A figure's title: a summary figure of one measure by the measure's name ("fig_auc_normalized_0_100um"
+ * → "Normalised AUC, 0–100 µm"), the depth curves by what they show, any other file by its
+ * name in words ("figures/GelMA-ALMA_1_2_qc" → "GelMA-ALMA 1 2 qc").
+ */
 export function figureTitle(stem: string): string {
   const base = stem.split("/").pop() ?? stem;
-  const words = base.replace(/^fig_/, "").replace(/_/g, " ").trim();
+  const key = base.replace(/^fig_/, "");
+  if (key !== base) {
+    const measure = metricInfo(key).label;
+    const named = SUMMARY_TITLES[key] ?? (measure !== humanise(key) ? measure : null);
+    if (named) return named;
+  }
+  const words = key.replace(/_/g, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
