@@ -102,6 +102,30 @@ def test_stats_is_deterministic(table, tmp_path):
         assert (tmp_path / "o1" / f).read_bytes() == (tmp_path / "o2" / f).read_bytes()
 
 
+def test_every_where_option_is_the_one_definition():
+    """--where is `cli_options.where_option` wherever a command takes it: the same name,
+    metavar and repeatability, its help differing only in the verb."""
+    from fluorostats import cli_options
+
+    wheres = {
+        name: next(p for p in cmd.params if p.name == "where")
+        for name, cmd in cli.commands.items()
+        if any(p.name == "where" for p in cmd.params)
+    }
+    assert {"stats", "figure"} <= set(wheres)
+    shared = next(p for p in click_params(cli_options.where_option("Use")) if p.name == "where")
+    for name, p in wheres.items():
+        assert (p.opts, p.multiple, p.metavar) == (shared.opts, True, shared.metavar), name
+        assert p.help.split(" only rows")[1].startswith(" whose COLUMN equals VALUE (repeatable")
+
+
+def click_params(decorator):
+    """The parameters a click option decorator adds to a command."""
+    import click
+
+    return decorator(click.command()(lambda **_: None)).params
+
+
 def test_stats_where_and_unlabelled_rows(table, tmp_path):
     df = pd.read_csv(table)
     df.loc[0, "group"] = None
