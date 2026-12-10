@@ -71,7 +71,7 @@ sys.path.insert(0, str(REPO / "tests"))
 
 import numpy as np  # noqa: E402
 import tifffile  # noqa: E402
-from skimage.measure import label  # noqa: E402
+from skimage.measure import label as label_objects  # noqa: E402
 from gui_data import SHAPE, XY_UM, Z_UM, droplets, make_tree, write_stack  # noqa: E402
 
 EXPERIMENT = {"Control": ("c1", "c2"), "Treated": ("t1", "t2")}
@@ -251,7 +251,7 @@ def make_cells2d(root: Path) -> dict[str, str]:
             # the true objects of each image, named as it, for scoring a run's own objects
             truth = root / "cells2d truth" / f"{path.stem}_mask.tif"
             truth.parent.mkdir(exist_ok=True)
-            tifffile.imwrite(truth, label(img > ELLIPSE_LEVEL).astype(np.uint16))
+            tifffile.imwrite(truth, label_objects(img > ELLIPSE_LEVEL).astype(np.uint16))
     return paths
 
 
