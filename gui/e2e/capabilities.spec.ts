@@ -58,7 +58,7 @@ test("Compare groups on a table picked in the library runs the statistics and sh
 test("Make a figure draws a box plot from the table and offers it as PNG, SVG and PDF", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   const dialog = await openTableCommand(page, "Make a figure…", "Make a figure");
-  await dialog.getByRole("radio", { name: "Box plot" }).click();
+  await dialog.getByRole("radio", { name: "Box", exact: true }).click();
   await dialog.getByRole("switch", { name: "Area fraction" }).check();
   await runAndWait(page, dialog);
   const figure = summary(page).getByRole("figure").filter({ hasText: "box_area_fraction" });
