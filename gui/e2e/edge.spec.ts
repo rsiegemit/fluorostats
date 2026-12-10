@@ -29,7 +29,8 @@ test("a depth experiment with an all-zero blank is refused before it starts, nam
 
 test("an unreadable stack is named on its tile, in its condition and by Run, with why", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "edge", "quant"))}`);
-  const why = /^cut\.tif cannot be read: the file is truncated or damaged \(invalid page offset \d+\)\. Leave it out to run the rest\.$/;
+  // the reader's byte offset is machine detail: the app says the file is cut short or damaged
+  const why = /^cut\.tif cannot be read: the file is cut short or damaged\. Leave it out to run the rest\.$/;
   const row = page.getByRole("region", { name: /^Condition B/ });
   const tile = row.getByRole("button", { name: "cut, unreadable" });
   await expect(tile).toBeVisible({ timeout: 15_000 });
