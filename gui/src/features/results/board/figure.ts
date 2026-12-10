@@ -1,5 +1,5 @@
 // An exported figure's size and caption. The preview is drawn at a fixed scale of the
-// real size, so the PNG scale that reaches 600 dpi follows from it.
+// real size, so the PNG scale that reaches EXPORT_DPI follows from it.
 
 import { figureHexOf, figureSeriesHex } from "@/lib/color";
 import { joinItems, listItem } from "@/lib/listItems";
@@ -9,10 +9,14 @@ import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
 
+/** A journal's column widths (mm), and how many conditions each starts holding (`startWidth`). */
+const COLUMN_MM = { one: 85, wide: 114, two: 174 } as const;
+const HOLDS = { one: 5, wide: 8 } as const;
+
 export const FIGURE_WIDTHS = {
-  one: { label: "One column, 85 mm", mm: 85 },
-  wide: { label: "1.5 columns, 114 mm", mm: 114 },
-  two: { label: "Two columns, 174 mm", mm: 174 },
+  one: { label: `One column, ${COLUMN_MM.one} mm`, mm: COLUMN_MM.one },
+  wide: { label: `1.5 columns, ${COLUMN_MM.wide} mm`, mm: COLUMN_MM.wide },
+  two: { label: `Two columns, ${COLUMN_MM.two} mm`, mm: COLUMN_MM.two },
 } as const;
 
 export interface FigureOptions {
@@ -28,7 +32,7 @@ export interface FigureOptions {
 }
 
 /** The width a figure of `n` conditions starts at: one column holds five, 1.5 columns eight, more take two. */
-export const startWidth = (n: number): FigureOptions["width"] => (n <= 5 ? "one" : n <= 8 ? "wide" : "two");
+export const startWidth = (n: number): FigureOptions["width"] => (n <= HOLDS.one ? "one" : n <= HOLDS.wide ? "wide" : "two");
 
 /**
  * A wider figure to suggest when the names of `groups` would be angled or cut at this
@@ -50,15 +54,20 @@ export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "wi
 /** Preview pixels per millimetre, at most; wide figures are drawn smaller to fit the sheet. */
 const PX_PER_MM = 6;
 const PREVIEW_MAX_W = 680;
-const MM_PER_PT = 25.4 / 72;
-const DPI = 600;
+const MM_PER_INCH = 25.4;
+const PT_PER_INCH = 72;
+const MM_PER_PT = MM_PER_INCH / PT_PER_INCH;
+/** The PNG's resolution: the library's (pubfig.EXPORT_DPI, held equal by tests/test_pubfig.py). */
+export const EXPORT_DPI = 600;
+/** A figure's height as a share of its width. */
+const FIGURE_ASPECT = 0.72;
 
-/** The preview's size in px, its text size in px, and the PNG scale that gives 600 dpi. */
+/** The preview's size in px, its text size in px, and the PNG scale that gives EXPORT_DPI. */
 export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number; h: number; fontPx: number; pngScale: number } {
   const mm = FIGURE_WIDTHS[o.width].mm;
   const k = Math.min(PX_PER_MM, PREVIEW_MAX_W / mm);
   const w = Math.round(mm * k);
-  return { w, h: Math.round(w * 0.72), fontPx: o.pt * MM_PER_PT * k, pngScale: DPI / 25.4 / k };
+  return { w, h: Math.round(w * FIGURE_ASPECT), fontPx: o.pt * MM_PER_PT * k, pngScale: EXPORT_DPI / MM_PER_INCH / k };
 }
 
 /** The caption saved beside the figure: what is drawn, the sizes, and the marked test as the run reported it. */

@@ -42,6 +42,17 @@ def test_the_figure_typeface_is_one_list():
     assert css is not None and css.group(1) == stack
 
 
+def test_the_export_resolution_is_the_interfaces():
+    """The PNG resolution the library exports at is the interface's figures' too."""
+    import re
+    from pathlib import Path
+
+    figure = Path(__file__).parents[1] / "gui/src/features/results/board/figure.ts"
+    ts = re.search(r"export const EXPORT_DPI = (\d+);", figure.read_text(encoding="utf-8"))
+    assert ts is not None and int(ts.group(1)) == pubfig.EXPORT_DPI
+    assert pubfig._compact_rc(1.0)["savefig.dpi"] == pubfig.EXPORT_DPI
+
+
 def test_unknown_theme_is_refused():
     with pytest.raises(ValueError, match="theme must be one of \\('compact', 'house'\\)"):
         pubfig.apply_style("poster")

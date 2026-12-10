@@ -57,6 +57,10 @@ FS = dict(title=7, label=7, tick=6, legend=6, annot=6, value=5.6, small=5, panel
 TEXT_WIDTH_IN = 5.147
 
 
+# The PNG resolution an exported figure is written at (the interface's figures too:
+# EXPORT_DPI in gui/src/features/results/board/figure.ts, held equal by a test).
+EXPORT_DPI = 600
+
 # Bundled with matplotlib, so present on every machine.
 BUNDLED_FONT = "DejaVu Sans"
 # The figures' typeface, most preferred first: the one list the house theme draws with,
@@ -77,7 +81,7 @@ def _compact_rc(font_scale: float) -> dict:
     return {
         # dpi: preview at 200, export raster fallback at 600 (safe for small insets)
         "figure.dpi": 200,
-        "savefig.dpi": 600,
+        "savefig.dpi": EXPORT_DPI,
         "pdf.fonttype": 42,
         "ps.fonttype": 42,  # embed TrueType, no Type-3, text stays selectable
         "svg.fonttype": "none",
@@ -427,7 +431,7 @@ def save(
         tight_layout(fig, pad=pad)
     stem = Path(folder) / name
     # vector PDF at the exact figsize (uniform column width) + 600-dpi raster fallback
-    save_figure(fig, {f"{stem}.pdf": None, f"{stem}.png": 600})
+    save_figure(fig, {f"{stem}.pdf": None, f"{stem}.png": EXPORT_DPI})
     print("saved", f"{stem}.pdf / .png (%.2fx%.2f in)" % tuple(fig.get_size_inches()))
 
 
