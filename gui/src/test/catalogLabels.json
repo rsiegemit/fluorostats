@@ -1,0 +1,1154 @@
+[
+ {
+  "id": "domains",
+  "title": "Find rounded structures",
+  "params": [
+   {
+    "name": "channel",
+    "label": "Tracer channel",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "surface",
+    "label": "Gel surface",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "enrich",
+    "label": "Brighter than surroundings by",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "n_sigma",
+    "label": "Noise margin",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "min_signal_fraction",
+    "label": "Minimum signal fraction",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "min_diameter_um",
+    "label": "Smallest structure",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "background_sigma_um",
+    "label": "Surroundings scale",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "split_min_distance_um",
+    "label": "Split touching structures",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "large_diameter_um",
+    "label": "Count as large from",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "downsample_xy",
+    "label": "Pool pixels across",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "smooth_sigma_um",
+    "label": "Smoothing (depth, height, width)",
+    "kind": "numbers",
+    "invert": false
+   },
+   {
+    "name": "figures",
+    "label": "Save figures",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "label": "Stacks at once",
+    "kind": "text",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "depth",
+  "title": "Dye penetration with depth",
+  "params": [
+   {
+    "name": "channel",
+    "label": "Dye channel",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "surface",
+    "label": "Gel surface",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "auc_windows_um",
+    "label": "Depth ranges for the area under the curve",
+    "kind": "windows",
+    "invert": false
+   },
+   {
+    "name": "n_surface",
+    "label": "Surface slices to normalise by",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "reducer",
+    "label": "Slice average",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "signal_label",
+    "label": "Dye name on figures",
+    "kind": "text",
+    "invert": false
+   },
+   {
+    "name": "fit_offset",
+    "label": "Fit a background floor",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "fit_r2_threshold",
+    "label": "Accept a fit from R²",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "parametric",
+    "label": "Also run Welch t-tests (parametric)",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "label": "Stacks at once",
+    "kind": "text",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "viability",
+  "title": "Live/Dead viability",
+  "params": [
+   {
+    "name": "live_channel",
+    "label": "Live channel",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "dead_channel",
+    "label": "Dead channel",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "method",
+    "label": "Signal threshold",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "count_method",
+    "label": "How cells are counted",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "label": "Ignore specks smaller than",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "label": "Sensitivity",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "label": "Speck removal",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "depth_profile",
+    "label": "Live and dead by depth",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "attenuation_correction",
+    "label": "Correct for dimming with depth",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "shortcuts_2d",
+    "label": "Compare 2D shortcuts with 3D",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "figures",
+    "label": "Save figures",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "label": "Stacks at once",
+    "kind": "text",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "quant3d",
+  "title": "3D network and coverage",
+  "params": [
+   {
+    "name": "condition_from",
+    "label": "Condition comes from",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "channel",
+    "label": "Channel to measure",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "threshold",
+    "label": "Signal threshold",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "label": "Sensitivity",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "label": "Ignore specks smaller than",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "sigma",
+    "label": "Smoothing",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "bg_radius",
+    "label": "Uneven background correction",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "label": "Speck removal",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "no_overlays",
+    "label": "Save overlay images",
+    "kind": "boolean",
+    "invert": true
+   },
+   {
+    "name": "no_plots",
+    "label": "Save comparison plots",
+    "kind": "boolean",
+    "invert": true
+   },
+   {
+    "name": "no_skeleton",
+    "label": "Measure network branches",
+    "kind": "boolean",
+    "invert": true
+   },
+   {
+    "name": "prune",
+    "label": "Prune short spurs",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "min_branch_length",
+    "label": "Shortest branch kept",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "count_objects",
+    "label": "Count objects (for example nuclei)",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "split_min_distance_um",
+    "label": "Split touching objects",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "save_labels",
+    "label": "Save the objects as label images",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "object_spacing",
+    "label": "Measure object spacing",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "point_pattern",
+    "label": "Measure clustering of objects",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "object_homogeneity",
+    "label": "Measure object spread",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "radial_centre",
+    "label": "Position around a centre",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "exclude_border_objects",
+    "label": "Leave out objects cut by the edge",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "associate_channel",
+    "label": "Distance to a second channel",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "texture",
+    "label": "Measure network texture",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "intensity_morphometry",
+    "label": "Signal spread without a threshold",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "tile_grid",
+    "label": "Tiles for coverage uniformity",
+    "kind": "text",
+    "invert": false
+   },
+   {
+    "name": "tile_reducer",
+    "label": "Coverage per tile",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "densities",
+    "label": "Densities per mm³",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "label": "Stacks at once",
+    "kind": "text",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "quant2d",
+  "title": "2D coverage",
+  "params": [
+   {
+    "name": "condition_from",
+    "label": "Condition comes from",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "channel",
+    "label": "Channel to measure",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "threshold",
+    "label": "Signal threshold",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "label": "Sensitivity",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "label": "Ignore specks smaller than",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "sigma",
+    "label": "Smoothing",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "bg_radius",
+    "label": "Uneven background correction",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "auto_crop",
+    "label": "Crop microscope borders",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "no_overlays",
+    "label": "Save overlay images",
+    "kind": "boolean",
+    "invert": true
+   },
+   {
+    "name": "no_plots",
+    "label": "Save comparison plots",
+    "kind": "boolean",
+    "invert": true
+   },
+   {
+    "name": "count_objects",
+    "label": "Count objects (for example nuclei)",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "split_min_distance_um",
+    "label": "Split touching objects",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "save_labels",
+    "label": "Save the objects as label images",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "object_shape",
+    "label": "Measure object shape",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "object_spacing",
+    "label": "Measure object spacing",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "point_pattern",
+    "label": "Measure clustering of objects",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "object_homogeneity",
+    "label": "Measure object spread",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "radial_centre",
+    "label": "Position around a centre",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "exclude_border_objects",
+    "label": "Leave out objects cut by the edge",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "associate_channel",
+    "label": "Distance to a second channel",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "texture",
+    "label": "Measure network texture",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "ring",
+    "label": "Tube cross-sections",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "tile_grid",
+    "label": "Tiles for coverage uniformity",
+    "kind": "text",
+    "invert": false
+   },
+   {
+    "name": "tile_reducer",
+    "label": "Coverage per tile",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "label": "Stacks at once",
+    "kind": "text",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "stats",
+  "title": "Compare groups",
+  "params": [
+   {
+    "name": "group",
+    "label": "Groups come from",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "metrics",
+    "label": "Measures",
+    "kind": "metrics",
+    "invert": false
+   },
+   {
+    "name": "where",
+    "label": "Only rows where",
+    "kind": "filters",
+    "invert": false
+   },
+   {
+    "name": "analyses",
+    "label": "Tests",
+    "kind": "choices",
+    "invert": false
+   },
+   {
+    "name": "strata",
+    "label": "Compare within each",
+    "kind": "columns",
+    "invert": false
+   },
+   {
+    "name": "factor",
+    "label": "Second factor",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "order",
+    "label": "Groups, in order",
+    "kind": "order",
+    "invert": false
+   },
+   {
+    "name": "n_boot",
+    "label": "Resamples",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "seed",
+    "label": "Random seed",
+    "kind": "integer",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "power",
+  "title": "Plan sample size",
+  "params": [
+   {
+    "name": "group",
+    "label": "Groups come from",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "metrics",
+    "label": "Measures",
+    "kind": "metrics",
+    "invert": false
+   },
+   {
+    "name": "where",
+    "label": "Only rows where",
+    "kind": "filters",
+    "invert": false
+   },
+   {
+    "name": "reference",
+    "label": "Compare against",
+    "kind": "group",
+    "invert": false
+   },
+   {
+    "name": "ns",
+    "label": "Samples per group to try",
+    "kind": "text",
+    "invert": false
+   },
+   {
+    "name": "alpha",
+    "label": "Significance level",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "fdr",
+    "label": "Correct across measures (FDR)",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "target",
+    "label": "Target power",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "n_boot",
+    "label": "Simulated experiments",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "seed",
+    "label": "Random seed",
+    "kind": "integer",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "figure",
+  "title": "Make a figure",
+  "params": [
+   {
+    "name": "group",
+    "label": "Groups come from",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "metric",
+    "label": "Measures to plot",
+    "kind": "metrics",
+    "invert": false
+   },
+   {
+    "name": "order",
+    "label": "Groups, in order",
+    "kind": "text",
+    "invert": false
+   },
+   {
+    "name": "colors",
+    "label": "Group colours",
+    "kind": "text",
+    "invert": false
+   },
+   {
+    "name": "percent",
+    "label": "As percentages",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "center",
+    "label": "Bar across each group",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "xlabel",
+    "label": "Groups axis title",
+    "kind": "text",
+    "invert": false
+   },
+   {
+    "name": "ylabel",
+    "label": "Value axis title",
+    "kind": "text",
+    "invert": false
+   },
+   {
+    "name": "where",
+    "label": "Only rows where",
+    "kind": "filters",
+    "invert": false
+   },
+   {
+    "name": "modality",
+    "label": "Staining",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "rows",
+    "label": "Rows",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "columns",
+    "label": "Columns",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "value",
+    "label": "Value",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "sig",
+    "label": "Significant",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "label",
+    "label": "Labels",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "low",
+    "label": "Lower bound",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "high",
+    "label": "Upper bound",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "reference",
+    "label": "Reference line",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "linear",
+    "label": "Linear axis",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "title",
+    "label": "Title",
+    "kind": "text",
+    "invert": false
+   },
+   {
+    "name": "width",
+    "label": "Width",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "height",
+    "label": "Height",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "style",
+    "label": "Figure style",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "font_scale",
+    "label": "Text size",
+    "kind": "number",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "agreement",
+  "title": "Agreement of two methods",
+  "params": [
+   {
+    "name": "method_a",
+    "label": "First method",
+    "kind": "metric",
+    "invert": false
+   },
+   {
+    "name": "method_b",
+    "label": "Second method",
+    "kind": "metric",
+    "invert": false
+   },
+   {
+    "name": "by",
+    "label": "Also within each",
+    "kind": "column",
+    "invert": false
+   },
+   {
+    "name": "also",
+    "label": "Also rank these methods",
+    "kind": "columns",
+    "invert": false
+   },
+   {
+    "name": "ratio",
+    "label": "Also compare as ratios",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "where",
+    "label": "Only rows where",
+    "kind": "filters",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "join",
+  "title": "Add another table's columns",
+  "params": [
+   {
+    "name": "other",
+    "label": "Other table",
+    "kind": "table",
+    "invert": false
+   },
+   {
+    "name": "keys",
+    "label": "Match rows on",
+    "kind": "columns",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "validate",
+  "title": "Score a segmentation",
+  "params": [
+   {
+    "name": "truth",
+    "label": "Ground truth",
+    "kind": "file",
+    "invert": false
+   },
+   {
+    "name": "iou",
+    "label": "Match at overlap",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "batch",
+    "label": "Score a whole folder",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "against",
+    "label": "Compare with another segmentation",
+    "kind": "folder",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "project",
+  "title": "Export panels",
+  "params": [
+   {
+    "name": "panels",
+    "label": "Panels",
+    "kind": "choices",
+    "invert": false
+   },
+   {
+    "name": "channel",
+    "label": "Channel",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "threshold",
+    "label": "Signal threshold",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "label": "Sensitivity",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "label": "Ignore specks smaller than",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "sigma",
+    "label": "Smoothing",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "bg_radius",
+    "label": "Uneven background correction",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "label": "Speck removal",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "dead_channel",
+    "label": "Second (dead) channel",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "overlay",
+    "label": "Outline the measured signal",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "clip",
+    "label": "Display range",
+    "kind": "numbers",
+    "invert": false
+   },
+   {
+    "name": "gamma",
+    "label": "Gamma",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "split",
+    "label": "Top layer",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "scalebar",
+    "label": "Scale bar",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "style",
+    "label": "Figure style",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "font_scale",
+    "label": "Text size",
+    "kind": "number",
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "render",
+  "title": "3D render",
+  "params": [
+   {
+    "name": "channel",
+    "label": "Channel to measure",
+    "kind": "channel",
+    "invert": false
+   },
+   {
+    "name": "threshold",
+    "label": "Signal threshold",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "label": "Sensitivity",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "label": "Ignore specks smaller than",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "sigma",
+    "label": "Smoothing",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "bg_radius",
+    "label": "Uneven background correction",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "label": "Speck removal",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "kinds",
+    "label": "Draw",
+    "kind": "choices",
+    "invert": false
+   },
+   {
+    "name": "theme",
+    "label": "Background",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "color",
+    "label": "Surface colour",
+    "kind": "color",
+    "invert": false
+   },
+   {
+    "name": "downsample",
+    "label": "Coarsen by (depth, height, width)",
+    "kind": "numbers",
+    "invert": false
+   },
+   {
+    "name": "smooth",
+    "label": "Smoothing passes",
+    "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "shade",
+    "label": "Shade the surface",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "elev",
+    "label": "Camera elevation",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "azim",
+    "label": "Camera azimuth",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "scalebar",
+    "label": "Scale bar",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "title",
+    "label": "Title",
+    "kind": "text",
+    "invert": false
+   },
+   {
+    "name": "mesh",
+    "label": "Export the 3D mesh",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "style",
+    "label": "Figure style",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "font_scale",
+    "label": "Text size",
+    "kind": "number",
+    "invert": false
+   }
+  ]
+ }
+]

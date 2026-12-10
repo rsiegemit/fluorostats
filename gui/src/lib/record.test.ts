@@ -1,7 +1,38 @@
 import type { Analysis, Param } from "@/api/types";
 import { methodsParagraph } from "./analyses";
 import { testedOf } from "./methods";
-import { describeSetting, readRecord, settingLabel, settingValue } from "./record";
+import labelled from "@/test/catalogLabels.json";
+import { RECORD_LABELS, describeSetting, readRecord, recordParams, settingLabel, settingValue } from "./record";
+
+/** Every analysis and command with its settings' labels, as the server serves them (pinned by tests/test_gui_server.py). */
+const LABELLED = labelled as unknown as { id: string; title: string; params: Param[] }[];
+
+describe("one name for each setting: the catalog's", () => {
+  const named = LABELLED.flatMap((a) => a.params.map((p) => ({ tool: a.id, p })));
+
+  it("keeps no second name for any setting a catalog names", () => {
+    const relabelled = named.filter(({ p }) => Object.hasOwn(RECORD_LABELS, p.name)).map(({ p }) => p.name);
+    expect(relabelled).toEqual([]);
+  });
+
+  it("labels every recorded setting as its form does, and keeps each switch's sense", () => {
+    for (const { tool, p } of named) {
+      const params = recordParams(tool, LABELLED);
+      const on = describeSetting(p.name, true, params);
+      expect(on.label, `${tool}.${p.name}`).toBe(p.label);
+      // a switch recorded as its CLI flag (no_overlays) reads as the form's question (Save overlay images)
+      if (p.kind === "boolean") expect(on.value, `${tool}.${p.name}`).toBe(p.invert ? "No" : "Yes");
+    }
+  });
+
+  it("labels a key another catalog entry names by that entry's label", () => {
+    const r = readRecord({ tool: "something_else", min_size: 64, no_overlays: true }, LABELLED)!;
+    expect(r.settings.map((s) => [s.label, s.value])).toEqual([
+      ["Ignore specks smaller than", "64"],
+      ["Save overlay images", "No"],
+    ]);
+  });
+});
 
 const env = {
   python: "3.13.5",
@@ -114,10 +145,12 @@ describe("readRecord", () => {
 
 describe("settings in words", () => {
   it("labels known and unknown keys", () => {
-    expect(settingLabel("n_surface")).toBe("Slices averaged at the surface");
-    expect(settingLabel("params.enrich")).toBe("Brighter than surroundings by");
+    const params = recordParams("depth", LABELLED);
+    expect(settingLabel("n_surface", params)).toBe("Surface slices to normalise by");
+    expect(settingLabel("params.enrich", params)).toBe("Brighter than surroundings by");
     expect(settingLabel("brand_new_um")).toBe("Brand new");
-    expect(settingLabel("other.min_size")).toBe("Minimum object size (other)");
+    expect(settingLabel("other.min_size", params)).toBe("Ignore specks smaller than (other)");
+    expect(settingLabel("plot_colors")).toBe("Plots: condition colours");
   });
 
   it("formats values with units", () => {

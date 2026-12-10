@@ -4,7 +4,7 @@ import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
-import { useAnalyses, useJobs, useTable } from "@/api/hooks";
+import { useAnalyses, useCommandCatalog, useJobs, useTable } from "@/api/hooks";
 import type { Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState } from "@/components";
 import { basename } from "@/lib/format";
@@ -27,7 +27,8 @@ function useRecordedTest(run: Run): Tested | null {
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
 export function RecordTab({ run }: { run: Run }) {
   const { data: catalog } = useAnalyses();
-  const record = readRecord(run.config, catalog);
+  const { data: commands } = useCommandCatalog();
+  const record = readRecord(run.config, [...(catalog ?? []), ...(commands ?? [])]);
   const methods = methodsParagraph(run.config, catalog, useRecordedTest(run));
   const job = useJobs().data?.find((j) => j.output_dir === run.path);
   const notes = job ? stackNotes(job) : [];
