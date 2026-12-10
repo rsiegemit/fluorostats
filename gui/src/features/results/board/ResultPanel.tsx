@@ -55,9 +55,9 @@ export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricS
       ) : (
         title
       )}
-      {/* the unit once per head: a window's name that ends in "µm" ("Normalised AUC, 0–100 µm") already shows it (r7);
+      {/* the unit once per head, unless the name already says that unit ("Normalised AUC, 0–100 µm" would read "µm µm");
           read as "Penetration constant λ, in µm", the unit never run into the name */}
-      {metric.unit && metric.format === "number" && !metric.label.includes(`(${metric.unit})`) && !metric.label.endsWith(` ${metric.unit}`) && (
+      {metric.unit && metric.format === "number" && !metric.label.split(/[\s,()]+/).includes(metric.unit) && (
         <>
           <span className="visually-hidden">{", in "}</span>
           <span className={s.unit}>{metric.unit}</span>
@@ -207,6 +207,7 @@ export function ResultPanel({ board, metric, index = 0, alone = false }: { board
   const ctx: PanelContext = { board, metric, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null), index };
   if (open === "compare") return <ComparePanel ctx={ctx} />;
   if (open === "plan") return <PlanPanel ctx={ctx} />;
+  // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
   const caption = captionLine(tests, groups, board.testedNames);
   return (
     // with its samples shown it takes the whole row, rather than leaving a hole beside it

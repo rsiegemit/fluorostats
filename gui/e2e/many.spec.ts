@@ -19,7 +19,6 @@ const NAMES = [
   "Stain 14 d (100%)",
   "Long condition name – second acquisition, 10 % w-v gel at 37 °C on a µ-dish",
 ];
-const LEAN = Math.sin((40 * Math.PI) / 180);
 
 test.describe.configure({ mode: "default" });
 
@@ -50,6 +49,8 @@ async function layout(chart: Locator) {
       svg: { left: box.left, right: box.right },
       names: names.map((t) => ({
         x: Number(t.getAttribute("x")),
+        top: t.getBoundingClientRect().top,
+        left: t.getBoundingClientRect().left,
         angled: /rotate/.test(t.getAttribute("transform") ?? ""),
         width: (t as SVGTextElement).getBBox().width,
         px: parseFloat(getComputedStyle(t).fontSize),
@@ -62,15 +63,14 @@ async function layout(chart: Locator) {
   });
 }
 
-/** Every name has its room: on a line within its column, or angled with a line's height between neighbours; no mean value overlaps another or leaves the chart. */
+/** Every name has its room: nine conditions are drawn in rows, each name level on a line of its own, none on another; no mean value overlaps another or leaves the chart. */
 function expectReadable(l: Awaited<ReturnType<typeof layout>>) {
   expect(l.names).toHaveLength(NAMES.length);
-  const step = l.names[1]!.x - l.names[0]!.x;
-  for (const n of l.names) {
-    if (n.angled) expect(step * LEAN, "angled names a line apart").toBeGreaterThanOrEqual(n.px);
-    else expect(n.width, "a flat name within its column").toBeLessThanOrEqual(step + 1);
-  }
-  expect(l.names.some((n) => n.title === NAMES[8])).toBe(true); // the long name, cut, keeps its whole text
+  const rows = [...l.names].sort((a, b) => a.top - b.top);
+  for (const n of rows) expect(n.angled, "a name in a row is level").toBe(false);
+  for (const [i, n] of rows.slice(1).entries()) expect(n.top - rows[i]!.top, "names a line apart").toBeGreaterThanOrEqual(n.px);
+  for (const n of rows) expect(n.left).toBeGreaterThanOrEqual(l.svg.left - 1);
+  expect(l.names.some((n) => n.title?.startsWith(NAMES[8]!))).toBe(true); // the long name, cut, keeps its whole text (and its count, when angled)
   for (const [i, a] of l.means.entries()) {
     expect(a.left).toBeGreaterThanOrEqual(l.svg.left - 1);
     expect(a.right).toBeLessThanOrEqual(l.svg.right + 1);
@@ -99,7 +99,7 @@ for (const width of [1440, 1280]) {
   });
 }
 
-test("the figure of nine conditions starts two columns wide, its names readable, and offers more room when narrower", async ({ page }) => {
+test("the figure of nine conditions starts two columns wide, its names readable in rows at every width", async ({ page }) => {
   await login(page, `/results?job=${jobId}`);
   await panel(page).getByRole("button", { name: "Make a figure" }).click();
   const sheet = page.getByRole("dialog", { name: "Make a figure" });
@@ -107,10 +107,14 @@ test("the figure of nine conditions starts two columns wide, its names readable,
   const figure = sheet.getByRole("img", { name: /^Area fraction\. Blend 1 d: mean/ });
   await expect(figure).toBeVisible();
   expectReadable(await layout(figure));
+  // the two-column preview fits the sheet: no column cut off at its right edge
+  const edges = await figure.evaluate((svg) => {
+    const paper = svg.closest("[aria-label$=' figure']")!;
+    return { paper: paper.getBoundingClientRect().right, board: paper.closest("[data-artboard]")!.getBoundingClientRect().right };
+  });
+  expect(edges.paper).toBeLessThanOrEqual(edges.board + 1);
+  // one column: the rows still hold every name, so no wider figure is asked for
   await sheet.getByRole("combobox", { name: "Width" }).selectOption({ label: "One column, 85 mm" });
   expectReadable(await layout(figure));
-  const crowded = sheet.getByText("The names are crowded at this width");
-  await expect(crowded).toBeVisible();
-  await sheet.getByRole("button", { name: /^Use / }).click();
-  await expect(crowded).toHaveCount(0);
+  await expect(sheet.getByText("The names are crowded at this width")).toHaveCount(0);
 });

@@ -5,7 +5,7 @@ import { Field, Select, Skeleton } from "@/components";
 import { columnMetric, labelWithUnit } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
-import { groupSummaries, smallSampleSpread, type GroupSummary } from "./chartModel";
+import { groupSummaries, meanNote, smallSampleSpread, type GroupSummary } from "./chartModel";
 import { samplesText, sigText, valueText } from "./board/words";
 import { columnSpec, fileNamed, type MetricSpec, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
@@ -16,7 +16,7 @@ const spreadHelp = (spread: GroupSummary["spread"], derived: boolean, median: bo
   `Mean ± ${spread}${median ? " and median" : ""} per condition${derived ? ", SD worked out as the run's SEM × √n" : ""}.`;
 
 /** A spread in its measure's style, without a unit for a share (it follows the mean's). */
-const spreadText = (v: number | null, m: MetricSpec) => (v === null ? "—" : m.format === "percent" ? sigText(v * 100) : sigText(v));
+const spreadText = (v: number | null, m: MetricSpec) => (v === null ? null : m.format === "percent" ? sigText(v * 100) : sigText(v));
 
 /** A condition's mean as a dot, ± its spread as a line, its median as a tick (when the table has one). */
 function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
@@ -28,7 +28,7 @@ function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
     low: p.mean !== null && p.spread !== null ? p.mean - p.spread : null,
     high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
     median: p.median,
-    note: `${valueText(p.mean, m)} ± ${spreadText(p.spread, m)} (${summary.spread}), ${p.n === null ? "samples unknown" : samplesText(p.n)}`,
+    note: meanNote(valueText(p.mean, m), spreadText(p.spread, m), summary.spread, p.n === null ? "samples unknown" : samplesText(p.n)),
   }));
 }
 
@@ -68,7 +68,7 @@ function SummaryChart({ summary: written, all, tool, onChoose }: { summary: Grou
   const axis = (m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label);
   const data = {
     columns: ["Condition", "n", "Mean", summary.spread, ...(median ? ["Median"] : [])],
-    rows: summary.points.map((p) => [p.group, p.n ?? "—", valueText(p.mean, m), spreadText(p.spread, m), ...(median ? [valueText(p.median, m)] : [])]),
+    rows: summary.points.map((p) => [p.group, p.n ?? "—", valueText(p.mean, m), spreadText(p.spread, m) ?? "—", ...(median ? [valueText(p.median, m)] : [])]),
   };
   return (
     <ChartFrame

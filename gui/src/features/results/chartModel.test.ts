@@ -1,5 +1,12 @@
 import type { Table } from "@/api/types";
-import { circularBins, extent, groupSummaries, paddedDomain, scatterGroups, smallSampleSpread } from "./chartModel";
+import { circularBins, extent, groupSummaries, meanNote, paddedDomain, scatterGroups, smallSampleSpread } from "./chartModel";
+
+describe("a condition mean's note", () => {
+  it("says the spread when there is one, and never \"± —\" when there is not", () => {
+    expect(meanNote("1542", "210", "SD", "3 samples")).toBe("1542 ± 210 (SD), 3 samples");
+    expect(meanNote("1542", null, "SD", "1 sample")).toBe("1542 (1 sample)");
+  });
+});
 import { binEdges } from "./domainsModel";
 
 describe("round bins for angles", () => {

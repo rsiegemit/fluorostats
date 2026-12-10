@@ -2,7 +2,7 @@
 // real size, so the PNG scale that reaches 600 dpi follows from it.
 
 import { figureHexOf, figureSeriesHex } from "@/lib/color";
-import { crowded } from "./labelLayout";
+import { crowded, MOST_COLUMNS } from "./labelLayout";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
@@ -30,9 +30,11 @@ export const startWidth = (n: number): FigureOptions["width"] => (n <= 5 ? "one"
 
 /**
  * A wider figure to suggest when the names of `groups` would be angled or cut at this
- * size (`labelLayout`), with its label; null when they fit, or at the widest already.
+ * size (`labelLayout`), with its label; null when they fit, at the widest already, or
+ * when there are too many conditions for columns (the figure is drawn in rows, names whole).
  */
 export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "width" | "pt">): { width: FigureOptions["width"]; label: string } | null {
+  if (names.length > MOST_COLUMNS) return null;
   const order = Object.keys(FIGURE_WIDTHS) as FigureOptions["width"][];
   const fits = (width: FigureOptions["width"]) => {
     const size = figureSize({ ...o, width });

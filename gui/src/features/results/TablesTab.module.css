@@ -130,12 +130,12 @@
   text-align: left;
   white-space: nowrap;
 }
-/* Long text (a test's full name) wraps in a readable measure rather than running off the edge. */
+/* Long text (a test's full name) keeps the dense row: one line, cut at a readable measure with its
+   whole text on hover, never squeezed into a sliver that breaks inside words (the table scrolls sideways) */
 .table td.text {
-  min-width: 16ch;
   max-width: 48ch;
-  padding-block: var(--space-1);
-  white-space: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .table thead th {
   position: sticky;

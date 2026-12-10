@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import logging
 import os
+import re
 import threading
 import warnings
 from collections import OrderedDict
@@ -241,6 +242,19 @@ def _channel(stack: Stack, c: int) -> int:
     return c
 
 
+_PLACEHOLDER = re.compile(r"(?i)^(ch|c)\s*\d+$")
+
+
+def channel_label(names: list[str], c: int) -> str:
+    """Channel ``c`` by its dye when the file names one, else "Channel 1", "Channel 2"…
+
+    A reader's stand-in ("Ch1", "CH0") is not a dye; its number may count from 0 or 1,
+    so the label counts from 1 by place.
+    """
+    name = names[c].strip() if c < len(names) else ""
+    return f"Channel {c + 1}" if not name or _PLACEHOLDER.match(name) else name
+
+
 @router.get("/meta", response_model=StackMeta)
 def get_meta(request: Request, path: str) -> StackMeta:
     st = request_stack(request, path)
@@ -256,7 +270,7 @@ def get_meta(request: Request, path: str) -> StackMeta:
         channels=[
             ChannelInfo(
                 index=c,
-                name=names[c] if c < len(names) else f"Channel {c}",
+                name=channel_label(names, c),
                 display_min=st.display[c][0],
                 display_max=st.display[c][1],
             )
@@ -264,8 +278,13 @@ def get_meta(request: Request, path: str) -> StackMeta:
         ],
         warnings=st.warnings,
         # a one-channel stack has no live and dead pair to take by position: the run says
-        # it has one channel, so no note on the wrong stain
-        live_dead_note=channel_note(names) if st.data.shape[0] >= 2 else "",
+        # it has one channel, so no note on the wrong stain; the channels as the GUI names
+        # them ("Channel 1", not the reader's "Ch1")
+        live_dead_note=(
+            channel_note([channel_label(names, c) for c in range(st.data.shape[0])])
+            if st.data.shape[0] >= 2
+            else ""
+        ),
     )
 
 

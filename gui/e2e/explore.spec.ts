@@ -125,24 +125,24 @@ test("Display shows the stack's facts, its channel and the contrast controls", a
   await expect(display.getByText("Calibration", { exact: true })).toHaveCount(0);
   await expect(display.getByText(/^Channels/)).toHaveText("Channels");
   await expect(display.getByText("96 × 96 × 24")).toHaveCount(0);
-  await expect(display.getByRole("switch", { name: "Show Ch1" })).toHaveAttribute("aria-checked", "true");
+  await expect(display.getByRole("switch", { name: "Show Channel 1" })).toHaveAttribute("aria-checked", "true");
   await expect(display.getByRole("switch", { name: /^Show Ch/ })).toHaveCount(1);
   // A single channel is shown in grey.
-  await expect(display.getByRole("radiogroup", { name: "Colour of Ch1" }).getByRole("radio", { name: "Grey" })).toHaveAttribute("aria-checked", "true");
+  await expect(display.getByRole("radiogroup", { name: "Colour of Channel 1" }).getByRole("radio", { name: "Grey" })).toHaveAttribute("aria-checked", "true");
   await expect(display.getByRole("button", { name: "Auto" })).toBeEnabled();
-  const gamma = display.getByRole("slider", { name: "Gamma of Ch1" });
+  const gamma = display.getByRole("slider", { name: "Gamma of Channel 1" });
   await expect(gamma).toHaveValue("1");
 
   // The contrast window over the histogram, in raw intensities.
-  await expect(display.getByRole("slider", { name: "Ch1 minimum" })).toBeVisible();
-  await expect(display.getByRole("slider", { name: "Ch1 maximum" })).toBeVisible();
+  await expect(display.getByRole("slider", { name: "Channel 1 minimum" })).toBeVisible();
+  await expect(display.getByRole("slider", { name: "Channel 1 maximum" })).toBeVisible();
   await expect(display.getByText(/^Min /)).toBeVisible();
   await expect(display.getByText(/^Max /)).toBeVisible();
 
   // A changed gamma enables Reset; Reset restores gamma 1.
   const reset = display.getByRole("button", { name: "Reset" });
   await expect(reset).toBeDisabled();
-  const gammaValue = display.getByRole("textbox", { name: "Gamma of Ch1 value" });
+  const gammaValue = display.getByRole("textbox", { name: "Gamma of Channel 1 value" });
   await gammaValue.fill("2");
   await gammaValue.press("Enter");
   await expect(gamma).toHaveValue("2");
@@ -152,7 +152,7 @@ test("Display shows the stack's facts, its channel and the contrast controls", a
   await expect(reset).toBeDisabled();
 
   // Hiding the only channel says how to bring it back.
-  await display.getByRole("switch", { name: "Show Ch1" }).click();
+  await display.getByRole("switch", { name: "Show Channel 1" }).click();
   await expect(viewer(page).getByText("All channels are hidden. Turn one on in Display, above the image.")).toBeVisible();
 });
 
@@ -161,7 +161,7 @@ test("a 2-channel stack shows two channels and offers the colour-blind-safe pair
   const display = await openDisplay(page);
 
   await expect(display.getByRole("switch", { name: /^Show Ch/ })).toHaveCount(2);
-  const colour = (ch: number, name: string) => display.getByRole("radiogroup", { name: `Colour of Ch${ch + 1}` }).getByRole("radio", { name });
+  const colour = (ch: number, name: string) => display.getByRole("radiogroup", { name: `Colour of Channel ${ch + 1}` }).getByRole("radio", { name });
   // Two channels open as green + cyan; magenta is reserved for what an analysis finds.
   await expect(colour(0, "Green")).toHaveAttribute("aria-checked", "true");
   await expect(colour(1, "Cyan")).toHaveAttribute("aria-checked", "true");

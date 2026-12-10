@@ -32,12 +32,12 @@ export const SERIES_NAMES = [
   "Reddish purple",
   "Yellow",
   "Grey",
-  "Dark green",
-  "Olive",
-  "Plum",
-  "Purple",
-  "Magenta",
-  "Crimson",
+  "Coral",
+  "Amber",
+  "Green",
+  "Aqua",
+  "Blue",
+  "Orchid",
 ] as const;
 
 /** How many slots there are, the control's grey included. */
