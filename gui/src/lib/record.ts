@@ -1,7 +1,7 @@
 // run_config.json in plain words: what ran, with which settings, on which files,
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
-import type { Analysis, Param } from "@/api/types";
+import type { Param } from "@/api/types";
 import { isBlankName } from "@/features/library/libraryModel";
 import { kindLabel } from "./kindLabel";
 import { windowLabelOf, windowTitle } from "./windows";
@@ -62,48 +62,14 @@ export interface ShortBlank {
   stackDepth: number;
 }
 
-const LABELS: Record<string, string> = {
-  signal_label: "Signal name",
-  channel: "Channel",
-  reducer: "Per-slice statistic",
-  n_surface: "Slices averaged at the surface",
-  surface: "Surface",
-  fit_offset: "Decay fit",
-  fit_r2_threshold: "Minimum fit R²",
-  parametric: "Welch t-tests",
-  auc_windows_um: "AUC windows",
-  downsample_xy: "Lateral pooling",
-  large_diameter_um: "Large-domain diameter",
-  figures: "Figures",
-  live_channel: "Live channel",
-  dead_channel: "Dead channel",
-  count_method: "Counting method",
-  count_objects: "Count objects",
-  condition_from: "Condition from",
-  threshold: "Threshold method",
-  threshold_scale: "Threshold scale",
-  min_size: "Minimum object size",
-  sigma: "Smoothing σ",
-  bg_radius: "Background radius",
-  opening: "Noise opening",
-  no_overlays: "Skip overlays",
-  no_plots: "Skip plots",
+/** Names for recorded keys that no catalog setting names (driver-recorded facts, CLI-only options).
+    A setting the catalog names is always labelled by the catalog, as the form labels it. */
+export const RECORD_LABELS: Record<string, string> = {
   plot_order: "Plots: condition order",
   plot_colors: "Plots: condition colours",
   plot_percent: "Plots: fractions in %",
-  no_skeleton: "Skip skeleton",
-  prune: "Prune spurs",
   pruning: "Pruning",
-  min_branch_length: "Minimum branch length",
   ch_override: "Channel override",
-  enrich: "Brighter than surroundings by",
-  n_sigma: "Noise margin",
-  min_signal_fraction: "Minimum signal fraction",
-  min_diameter_um: "Smallest structure",
-  background_sigma_um: "Surroundings scale",
-  split_min_distance_um: "Split touching structures",
-  smooth_sigma_um: "Smoothing σ",
-  method: "Threshold method",
   count_seg_method: "Counting threshold method",
   input_dir: "Input folder",
 };
@@ -139,9 +105,10 @@ const NOT_SETTINGS = new Set([
   "blank_shorter_than_stacks",
 ]);
 
-export function settingLabel(key: string): string {
+/** A recorded key in words: the catalog's label when a catalog setting names it (`params`), else `RECORD_LABELS`, else humanised. */
+export function settingLabel(key: string, params?: ParamsByName): string {
   const leaf = key.split(".").pop() ?? key;
-  const known = LABELS[leaf];
+  const known = params?.get(leaf)?.label ?? RECORD_LABELS[leaf];
   const text = known ?? leaf.replace(/_um$/, "").replace(/_/g, " ");
   const label = text.charAt(0).toUpperCase() + text.slice(1);
   const parent = key.includes(".") ? key.split(".")[0] : null;
@@ -192,7 +159,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   const param = params?.get(leaf);
   if (!param) {
     const value = /(^|_)channel$/.test(leaf) ? channelText(v, channelNames) : settingValue(key, v);
-    return { key, label: settingLabel(key), value };
+    return { key, label: settingLabel(key, params), value };
   }
   let value: string;
   if (param.kind === "channel") value = channelText(v, channelNames);
@@ -244,10 +211,21 @@ function shortBlanksOf(v: unknown): ShortBlank[] {
   );
 }
 
-/** The record of a run, ready to show. */
+/** An analysis or command as the catalogs serve it: what a record is labelled from. */
+type Catalogued = { id: string; title: string; params: readonly Param[] };
+
+/** The settings a record of `tool` is labelled by: its own catalog entry's, then any other entry's of the same name. */
+export function recordParams(tool: string | null, catalog: readonly Catalogued[] = []): ParamsByName {
+  const byName = new Map<string, Param>();
+  for (const p of catalog.flatMap((a) => a.params)) if (!byName.has(p.name)) byName.set(p.name, p);
+  for (const p of catalog.find((a) => a.id === tool)?.params ?? []) byName.set(p.name, p);
+  return byName;
+}
+
+/** The record of a run, ready to show: `catalog` is the analyses and commands it is labelled from. */
 export function readRecord(
   config: Record<string, unknown> | null | undefined,
-  catalog?: readonly Analysis[],
+  catalog?: readonly Catalogued[],
 ): RecordView | null {
   if (!isObj(config)) return null;
   const tool = str(config.tool);
@@ -256,7 +234,7 @@ export function readRecord(
   const packages = isObj(env.packages) ? env.packages : {};
   const readers = isObj(env.optional_readers) ? env.optional_readers : {};
   const filesRead = isObj(config.files_read) ? config.files_read : {};
-  const params: ParamsByName = new Map((catalog?.find((a) => a.id === tool)?.params ?? []).map((p) => [p.name, p]));
+  const params = recordParams(tool, catalog);
   const names = resolved?.channel_names ?? config.channel_names;
   const channelNames = Array.isArray(names) ? names.map((n) => (typeof n === "string" ? n : "")) : [];
   const describe = (key: string, v: Json) => describeSetting(key, v, params, channelNames);
@@ -276,7 +254,7 @@ export function readRecord(
   const inputs = Object.entries(filesRead)
     .filter(([k, v]) => k !== "output_dir" && Array.isArray(v))
     .map(([k, v]) => ({
-      label: INPUT_LABELS[k] ?? settingLabel(k),
+      label: INPUT_LABELS[k] ?? settingLabel(k, params),
       paths: [...new Set((v as Json[]).filter((p): p is string => typeof p === "string"))],
     }))
     .filter((i) => i.paths.length > 0);
