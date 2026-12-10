@@ -1,7 +1,7 @@
 // Inputs the analyses refuse or flag, file by file, in plain words: a depth experiment
 // whose blank is all zero is refused before it starts, naming the condition; a folder run
-// leaves out a file named as a blank and names a truncated stack and a 2D image it could
-// not measure, above every view and in Methods.
+// leaves out the blank it is told to (--leave-out) and names a truncated stack and a 2D
+// image it could not measure, above every view and in Methods.
 
 import path from "node:path";
 import { dataRoot, expect, login, runJob, test } from "./fixtures";
@@ -32,7 +32,9 @@ test.describe("a folder run with a blank, a truncated stack and a 2D image", () 
   let outputDir = "";
   test.beforeAll(async () => {
     test.setTimeout(JOB_TIMEOUT + 30_000);
-    const job = await runJob({ kind: "quant3d", label: `E2E edge ${Date.now()}`, input_dir: path.join(dataRoot(), "edge", "quant"), params: {} }, JOB_TIMEOUT);
+    const quant = path.join(dataRoot(), "edge", "quant");
+    const params = { leave_out: [path.join(quant, "A", "blank.tif")] };
+    const job = await runJob({ kind: "quant3d", label: `E2E edge ${Date.now()}`, input_dir: quant, params }, JOB_TIMEOUT);
     expect(job.status).toBe("failed"); // files it could not measure: every result written, then an error
     outputDir = job.output_dir;
   });
@@ -51,15 +53,15 @@ test.describe("a folder run with a blank, a truncated stack and a 2D image", () 
     await expect(files.filter({ hasText: "B/flat.tif" })).toContainText("a single 2D plane, not a z-stack");
   });
 
-  test("leaves the blank out of the samples and says so, above every view and in Methods", async ({ page }) => {
+  test("leaves the blank chosen out of the samples and says so, above every view and in Methods", async ({ page }) => {
     const notice = page.getByRole("region", { name: "Run" }).getByRole("note").filter({ hasText: "left out as a blank" });
     await expect(notice).toContainText("1 file left out as a blank");
-    await expect(notice.getByRole("list", { name: "Files left out as blanks" }).getByRole("listitem")).toHaveText(["A/blank.tifnamed as a blank"]);
+    await expect(notice.getByRole("list", { name: "Files left out as blanks" }).getByRole("listitem")).toHaveText(["A/blank.tifchosen as a blank"]);
     await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Record/ }).click();
     await expect(notice).toBeVisible();
     const panel = page.getByRole("region", { name: "Run" }).getByRole("tabpanel");
     await expect(panel.getByText(/^Three-dimensional structure was quantified with fluorostats /)).toContainText(
-      "One file named as a blank (no-dye control) was left out of the samples.",
+      "One file (blank.tif) was chosen as a blank (no-dye control) and left out of the samples.",
     );
   });
 });
