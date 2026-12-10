@@ -183,6 +183,25 @@ export interface PreviewOut {
   warnings: string[];
   /** How many structures each z slice cuts through, top slice first (3D previews). */
   per_slice?: number[];
+  /** The central region previewed, [y0, y1, x0, x1] in stack pixels; null for the whole stack. */
+  region?: Region | null;
+}
+
+/** [y0, y1, x0, x1] in stack pixels. */
+export type Region = [number, number, number, number];
+
+/** What a preview of a stack would need before it runs (src/fluorostats/gui/budget.py). */
+export interface PreviewEstimate {
+  peak_bytes: number;
+  /** The share of this computer's memory a preview or a run may fill; null when unknown. */
+  limit_bytes: number | null;
+  seconds: number;
+  fits: boolean;
+  /** The smallest pooling that fits; null when none up to 8 does. */
+  downsample_xy: number | null;
+  /** A central region that fits at these settings; null when the whole stack fits. */
+  region: Region | null;
+  region_seconds: number | null;
 }
 
 export interface DepthOut {
