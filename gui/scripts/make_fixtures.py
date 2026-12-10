@@ -288,7 +288,8 @@ def make_many(root: Path) -> dict[str, str]:
         for j, stem in enumerate(("a", "b")):
             img = rng.normal(20.0, 2.0, (64, 64))
             side = 12 + 3 * i + 2 * j
-            img[8 : 8 + side, 8 : 8 + side] = 400.0
+            # a bright square with camera noise: cropped to its borders it still has contrast
+            img[8 : 8 + side, 8 : 8 + side] = 400.0 + rng.normal(0.0, 2.0, (side, side))
             # calibrated at 1 µm per pixel: these lay out many conditions, and a run asks for a size a file lacks
             tifffile.imwrite(
                 folder / f"{stem}.tif",
@@ -422,7 +423,8 @@ def make_layouts(root: Path) -> dict[str, str]:
         for j, stem in enumerate(("a", "b")):
             img = rng.normal(20.0, 2.0, (64, 64))
             side = 10 + 3 * i + 2 * j
-            img[4 : 4 + side, 4 : 4 + side] = 400.0
+            # a bright square with camera noise: cropped to its borders it still has contrast
+            img[4 : 4 + side, 4 : 4 + side] = 400.0 + rng.normal(0.0, 2.0, (side, side))
             # calibrated at 1 µm per pixel: these lay out many conditions, and a run asks for a size a file lacks
             tifffile.imwrite(
                 folder / f"{stem}.tif",
