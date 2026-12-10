@@ -269,7 +269,14 @@ Your browser opens on the interface. In it you can:
   ("Score against a ground truth…"): `fluorostats validate`; and a whole 2D or 3D run
   saved with "Save the objects as label images" against a folder of true labels, from the
   run ("Score against ground truth…", also in ⌘K), optionally paired against another
-  segmentation: `fluorostats validate --batch`
+  segmentation: `fluorostats validate --batch` (truths named apart from their images,
+  `image-labels_7` for `image-final_7`, pair with "Pair each image with its truth")
+- repeat a finished depth, Live/Dead or domains run at other values of one number setting
+  (Record, "Repeat at other values…"): one run per value with the same conditions and
+  stacks, each the same command with that setting changed; the run's Sweep tab charts each
+  main measure's mean per condition against the setting, lists the numbers, and says
+  whether the conclusion (the highest condition, and the trend along an ordered series)
+  holds at every value
 - export projection panels or a 3D render of the open stack from the viewer's toolbar
   ("Export panels…", "3D render…"): `fluorostats project` and `render`; a render
   starts from the 3D view's camera, turned over past the pole (elevation beyond ±90°)
@@ -914,6 +921,11 @@ a Welch t-test and `fit_r2_threshold` (default `depth.FIT_R2_THRESHOLD`, 0.85) f
 λ fit; λ is reported only when it lies between the z-step and the imaged depth.
 `contrasts.csv` flags windows a stack covers only partly (`n_partial`) and gives a
 `reason` for any comparison that could not be tested.
+
+A depth, Live/Dead or domains manifest may carry `"sweep": {"setting": ..., "value": ...,
+"parent": ...}`, which the interface writes on a run repeated at another value of one
+setting (the setting, its value, and the output folder of the run it repeats); it changes
+nothing the run computes and is copied into `run_config.json`.
 
 Relative paths in a manifest (stack `path`, `background`, `output_dir` and its
 default) are relative to the folder that holds the manifest, so a run gives the same
