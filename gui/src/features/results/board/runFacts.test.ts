@@ -84,14 +84,15 @@ describe("the run's conditions", () => {
 });
 
 describe("every command started from a run's table", () => {
-  it("carries the run's folder, control, condition order and recoloured control", () => {
-    expect(parentRunOf({ path: "/runs/r1", config: record({ control: true, color: "#e3743c" }) })).toEqual({
+  it("carries the run's folder, control, condition order, recoloured control and analysis", () => {
+    expect(parentRunOf({ path: "/runs/r1", config: { ...record({ control: true, color: "#e3743c" }), tool: "domains" } })).toEqual({
       path: "/runs/r1",
       control: "GelMA",
       order: ["ALMA 1%", "GelMA"],
       recolour: "#e3743c",
+      tool: "domains",
     });
-    expect(parentRunOf({ path: "/runs/r2", config: null })).toEqual({ path: "/runs/r2", control: null, order: [], recolour: null });
+    expect(parentRunOf({ path: "/runs/r2", config: null })).toEqual({ path: "/runs/r2", control: null, order: [], recolour: null, tool: null });
   });
 
   it("takes the run from parentRunOf at every launch, so every figure keeps the run's colours", () => {

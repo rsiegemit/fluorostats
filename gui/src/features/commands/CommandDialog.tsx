@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAnalyses, useCommandCatalog, usePalette, useTable } from "@/api/hooks";
-import type { ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
+import type { AnalysisId, ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
@@ -19,6 +19,8 @@ export interface ParentRun {
   order?: readonly string[];
   /** The colour the user chose for the control, when not the default grey (`controlColor`). */
   recolour?: string | null;
+  /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of gel volume"). */
+  tool?: AnalysisId | null;
 }
 
 export interface CommandDialogProps {
@@ -74,12 +76,12 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
   // the control first in a trend; a figure in the run's colours; extra fields and rejected values left out of the tests, as the run's own tests do
   const filters = table ? rowFilterStart(cmd, table, given) : {};
   const startGroups = groupsOf({ ...given, ...filters });
-  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters, ...figureLook(cmd, given ?? {}) };
+  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters, ...figureLook(cmd, given ?? {}, parent?.tool) };
   const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>
     setValues((x) => {
-      const next = table ? followMeasures(cmd, table, x, { ...x, [name]: v }) : { ...x, [name]: v };
+      const next = table ? followMeasures(cmd, table, x, { ...x, [name]: v }, parent?.tool) : { ...x, [name]: v };
       return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) } : next;
     });
   return { values, change, reset: (vt: Variant | null) => setValues(start(vt)) };

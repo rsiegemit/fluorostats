@@ -5,6 +5,7 @@ import type { Analysis, Run } from "@/api/types";
 import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
+import { isAnalysisId } from "@/lib/analyses";
 import { basename } from "@/lib/format";
 import { CONTROL_SERIES, figureSeriesHex, seriesHex } from "@/lib/color";
 import { naturalCompare } from "@/features/library/libraryModel";
@@ -72,6 +73,7 @@ export const parentRunOf = (run: Pick<Run, "path" | "config">): ParentRun => ({
   control: controlOf(run.config),
   order: conditionOrder(run.config),
   recolour: controlColor(run.config),
+  tool: isAnalysisId(run.config?.tool) ? run.config.tool : null,
 });
 
 /** A stack file as its folder and name: "/d/ALMA 1.5%/dextran 2_2.oib" → "ALMA 1.5%/dextran 2_2". */
