@@ -112,6 +112,16 @@ def test_watch_stdin_stops_on_stop_or_end(lines):
     assert stopped.is_set()
 
 
+def test_listening_socket_queues_its_named_backlog(monkeypatch):
+    import socket
+
+    seen = []
+    real = socket.socket.listen
+    monkeypatch.setattr(socket.socket, "listen", lambda s, n: seen.append(n) or real(s, n))
+    desktop.listening_socket().close()
+    assert seen == [desktop.BACKLOG]
+
+
 def test_listening_socket_is_local_and_accepts():
     sock = desktop.listening_socket()
     try:
