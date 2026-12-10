@@ -248,6 +248,8 @@ def test_network_volumes_are_listed_by_name_without_being_read(tmp_path, monkeyp
     listing = files.list_folder(tmp_path, (tmp_path,))
     assert [(e.name, e.kind, e.modified) for e in listing.entries] == [("share", "folder", 0.0)]
     assert read == []
+    # marked, so a fill that reads sub-folders on its own never opens it unasked
+    assert listing.entries[0].network
 
 
 def test_mount_tables_are_read_without_touching_volumes(tmp_path, monkeypatch):
@@ -341,6 +343,17 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert by_id["viability"].group_fields == ["name", "control", "stacks"]
     assert "background" in by_id["depth"].group_fields and "color" in by_id["domains"].group_fields
     assert "area_fraction" in by_id["quant2d"].tested_metrics
+    # each opt-in setting's measures, for the board to show when a run turned it on
+    from fluorostats.report import OPTIONAL_METRICS
+
+    spread = by_id["quant2d"].optional_metrics
+    assert spread["point_pattern"] == OPTIONAL_METRICS["point_pattern"]
+    assert spread["object_homogeneity"] == ["object_centroid_gini", "object_centroid_cv"]
+    # a counting run's counts lead its board too (pvalues.csv tests only the network/coverage set)
+    counts = by_id["quant3d"].optional_metrics["count_objects"]
+    assert counts == ["n_objects", "object_density_per_mm3", "median_eq_diameter_um"]
+    names = {p.name for p in by_id["quant2d"].params}
+    assert set(spread) <= names and by_id["depth"].optional_metrics == {}
     surface = {p.name: p for p in by_id["depth"].params}["surface"]
     assert surface.default == "first_slice" and surface.choices == ["first_slice", "detect"]
 

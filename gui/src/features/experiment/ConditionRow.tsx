@@ -2,15 +2,17 @@ import clsx from "clsx";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { GripVertical, Plus } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
+import { useNavigate } from "react-router-dom";
+import { useApp } from "@/app/store";
 import { dirname } from "@/lib/format";
 import { distinctNames } from "@/lib/distinctNames";
+import { viewWillChange } from "@/lib/focusRescue";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionHeader, unreadableNoteId } from "./ConditionHeader";
 import { stackName, type Action, type Condition, type Draft } from "./model";
 import type { MappedProblem } from "./problems";
 import type { StackSelection } from "./selection";
 import { keyboardMove } from "./stackEdits";
-import { useUnreadable } from "./unreadable";
 import { StackTile } from "./StackTile";
 import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
@@ -40,6 +42,10 @@ export interface ConditionRowProps {
   announce: (text: string) => void;
   /** Leave stacks out of the run (with an Undo). */
   onLeaveOut: (stackIds: string[]) => void;
+  /** Remove this condition and its stacks (with an Undo). */
+  onRemove: () => void;
+  /** Why the server cannot read a stack, by path. */
+  unreadable: ReadonlyMap<string, string>;
 }
 
 /** The line showing where a dragged condition would land: above this row, or below the last. */
@@ -56,7 +62,6 @@ export function ConditionRow(p: ConditionRowProps) {
   const here = c.stacks[0]?.path ?? c.blanks[0];
   const start = here ? dirname(here) : p.startFolder;
   const name = c.name || `condition ${p.index + 1}`;
-  const unreadable = useUnreadable(c.stacks.map((st) => st.path));
 
   const onGripKey = (ev: KeyboardEvent) => {
     if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
@@ -95,9 +100,10 @@ export function ConditionRow(p: ConditionRowProps) {
         blankOver={drag.blankOver === c.id}
         blankDrop={drag.blank(c)}
         onChooseBlank={() => setPicker("blank")}
-        unreadable={unreadable}
+        onLeaveOut={p.onLeaveOut}
+        onRemove={p.onRemove}
       />
-      <Tiles {...p} unreadable={unreadable} onAdd={() => setPicker(picker === "stacks" ? null : "stacks")} adding={picker === "stacks"} />
+      <Tiles {...p} onAdd={() => setPicker(picker === "stacks" ? null : "stacks")} adding={picker === "stacks"} />
       {picker && (
         <div className={s.picker}>
           <ConditionPicker kind={picker} condition={c} dispatch={dispatch} start={start} onClose={() => setPicker(null)} />
@@ -107,12 +113,13 @@ export function ConditionRow(p: ConditionRowProps) {
   );
 }
 
-function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable }: ConditionRowProps & { onAdd: () => void; adding: boolean; unreadable: ReadonlyMap<string, string> }) {
+function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
   const shortNames = distinctNames(c.stacks.map(stackName), TILE_CHARS);
+  const openInExplore = useOpenInExplore();
   const move = (stackId: string, key: string) => {
     const action = keyboardMove(draft, stackId, key);
     if (!action || action.type !== "moveStacks") return;
@@ -144,6 +151,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
             onKeep={() => dispatch({ type: "dismissSuggestion", id: c.id, stackId: st.id })}
             onLabel={(label) => dispatch({ type: "setLabel", id: c.id, stackId: st.id, label })}
             onLeaveOut={() => onLeaveOut([st.id])}
+            onOpen={() => openInExplore(st.path)}
           />
         </div>
       ))}
@@ -155,6 +163,17 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
       </div>
     </div>
   );
+}
+
+/** Open a stack in Explore (a tile's double-click), as Finder opens a file. */
+function useOpenInExplore() {
+  const navigate = useNavigate();
+  const openStack = useApp((st) => st.openStack);
+  return (path: string) => {
+    openStack(path);
+    viewWillChange();
+    navigate("/");
+  };
 }
 
 /**

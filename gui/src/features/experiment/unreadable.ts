@@ -1,46 +1,37 @@
-// Stacks the server cannot read (its thumbnail answers 204 for them): each tile, its
-// condition and the run's footer say so in words, not by an empty picture alone (WCAG 1.1.1,
-// 1.3.1). Why each cannot be read is its metadata's error ("the file is empty (0 bytes)").
+// Stacks the server cannot read (not a TIFF, empty, truncated): known from their thumbnails
+// before the run, so a run never starts that would stop at the first of them.
 
-import { useSyncExternalStore } from "react";
-import { useQueries } from "@tanstack/react-query";
-import { api } from "@/api/client";
-import { keys } from "@/api/hooks";
-import { basename, fileStem } from "@/lib/format";
+import { basename, listed } from "@/lib/format";
+import type { Draft } from "./model";
+import type { MappedProblem } from "./problems";
 
-let found: readonly string[] = [];
-const listeners = new Set<() => void>();
+/** "not a TIFF file (it has no TIFF header)" → "not a TIFF file, it has no TIFF header": a reason inside brackets reads once. */
+const flat = (reason: string) => reason.replace(/ \(([^()]*)\)$/, ", $1");
 
-/** Note `path` as one the server cannot read. */
-export function markUnreadable(path: string): void {
-  if (found.includes(path)) return;
-  found = [...found, path];
-  listeners.forEach((l) => l());
+
+/** One problem per condition with stacks that cannot be read: each file by name with why, and the one way on. */
+export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, string>): MappedProblem[] {
+  if (!reasons.size) return [];
+  return draft.conditions.flatMap((c) => {
+    const bad = c.stacks.filter((s) => reasons.has(s.path));
+    if (!bad.length) return [];
+    const named = bad.map((s) => ({ name: basename(s.path), why: reasons.get(s.path)! }));
+    const text =
+      named.length === 1
+        ? `${named[0]!.name} cannot be read: ${named[0]!.why}. Leave it out to run the rest.`
+        : `${named.length} files cannot be read: ${listed(named.map((f) => `${f.name} (${flat(f.why)})`))}. Leave them out to run the rest.`;
+    return [{ text, conditionId: c.id, conditionIds: [c.id], stackIds: bad.map((s) => s.id), blank: false, unreadable: true }];
+  });
 }
 
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => void listeners.delete(l);
-};
-
-/** Why `file` cannot be read, from the server's "cannot read a.tif: a.tif: the file is empty (0 bytes)"; a plain phrase until it says. */
-export function reasonOf(message: string | undefined, file: string): string {
-  const at = message?.lastIndexOf(`${file}: `) ?? -1;
-  return message && at >= 0 ? message.slice(at + file.length + 2) : "it can't be read";
+/** The draft without the stacks that cannot be read: what a run would measure, and so what is counted. */
+export function readableDraft(draft: Draft, reasons: ReadonlyMap<string, string>): Draft {
+  if (!reasons.size) return draft;
+  return { ...draft, conditions: draft.conditions.map((c) => ({ ...c, stacks: c.stacks.filter((s) => !reasons.has(s.path)) })) };
 }
 
-/** Each of `paths` the server cannot read, with why. */
-export function useUnreadable(paths: readonly string[]): ReadonlyMap<string, string> {
-  const all = useSyncExternalStore(subscribe, () => found);
-  const bad = [...new Set(paths.filter((p) => all.includes(p)))];
-  const metas = useQueries({ queries: bad.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
-  return new Map(bad.map((p, i) => [p, reasonOf(metas[i]?.error?.message, basename(p))]));
-}
-
-/** "3 files can't be read: a — the file is empty (0 bytes); …. The run measures the rest and lists these as not measured." */
-export function unreadableSentence(reasons: ReadonlyMap<string, string>): string | null {
-  if (!reasons.size) return null;
-  const listed = [...reasons].map(([p, why]) => `${fileStem(basename(p))} — ${why.replace(/\.$/, "")}`).join("; ");
-  const head = reasons.size === 1 ? "1 file can't be read" : `${reasons.size} files can't be read`;
-  return `${head}: ${listed}. The run measures the rest and lists ${reasons.size === 1 ? "it" : "these"} as not measured.`;
-}
+/** The draft with only the stacks the server has read so far (their metadata can be asked for); blanks are kept. */
+export const onlyRead = (draft: Draft, readable: ReadonlySet<string>): Draft => ({
+  ...draft,
+  conditions: draft.conditions.map((c) => ({ ...c, stacks: c.stacks.filter((s) => readable.has(s.path)) })),
+});

@@ -7,7 +7,7 @@ import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { ScatterChart, type ReferenceLine } from "./ScatterChart";
-import { agreementRows, agreementVerdict, apByCondition, apRows, batchVerdict, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, isBatch, objectCounts, pairedRows, rankingRows, rankingVerdict, ratioVerdict, pairedVerdict, scoreRows, signed, summaryScoreRows, validationVerdict, type Agreement } from "./methodsModel";
+import { agreementRows, agreementVerdict, apByCondition, apRows, batchVerdict, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, isBatch, methodName, objectCounts, pairedRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedVerdict, scoreRows, signed, summaryScoreRows, validationVerdict, type Agreement } from "./methodsModel";
 import { fileNamed } from "./summaryModel";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
@@ -124,18 +124,19 @@ function AgreementCharts({ summary, points, tool }: { summary: Table; points: Ta
   );
 }
 
-/** Several methods ranked against one reference: the answer, then each method's error ± its spread. */
-function Ranking({ table }: { table: Table }) {
-  const rows = rankingRows(table);
-  const title = "Methods ranked against the reference";
+/** Several methods ranked against one reference, first on the page: the answer, then each method's error ± its spread, then the numbers. */
+function Ranking({ table, tool }: { table: Table; tool: AnalysisId | null }) {
+  const rows = rankingRows(table, tool);
+  const reference = table.rows[0]?.[table.columns.indexOf("reference")];
+  const title = `Methods ranked against ${reference === undefined ? "the reference" : methodName(String(reference), tool)}`;
   return (
-    <section className={st.section} aria-label={title}>
+    <section className={st.section} aria-label="Methods ranked against the reference">
       <h2 className={st.h2}>{title}</h2>
-      <p className={st.verdict}>{rankingVerdict(table)}</p>
+      <p className={st.verdict}>{rankingVerdict(table, tool)}</p>
       <ChartFrame title="Mean absolute error" help="Each method's mean absolute error against the reference, best first; the line spans ± the SD of its errors. Filled: unbiased (mean error not significantly different from 0, one-sample t-test at a Bonferroni level)." data={tableData(table)}>
         <DotChart rows={rows} axis={{ title: "Mean absolute error", format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
-      <PlainTable table={table} />
+      <PlainTable table={rankingTable(table, tool)} tool={tool} />
     </section>
   );
 }
@@ -151,12 +152,12 @@ export function AgreementSummary({ run }: { run: Run }) {
   if (!summary) return <EmptyState title="No agreement table here">This run wrote no agreement table.</EmptyState>;
   return (
     <div className={st.page}>
+      {ranking && <WithTable file={ranking}>{(t) => <Ranking table={t} tool={tool} />}</WithTable>}
       <section className={st.section} aria-label="Agreement of two methods">
         <h2 className={st.h2}>Agreement of two methods</h2>
         {ratio && <WithTable file={ratio}>{(t) => <p className={st.verdict}>{ratioVerdict(t, metricInfo(String(t.rows[0]?.[1] ?? "a"), tool).label, metricInfo(String(t.rows[0]?.[2] ?? "b"), tool).label)}</p>}</WithTable>}
         <WithTable file={summary}>{(t) => (points ? <WithTable file={points}>{(p) => <AgreementCharts summary={t} points={p} tool={tool} />}</WithTable> : <AgreementCharts summary={t} points={null} tool={tool} />)}</WithTable>
       </section>
-      {ranking && <WithTable file={ranking}>{(t) => <Ranking table={t} />}</WithTable>}
     </div>
   );
 }

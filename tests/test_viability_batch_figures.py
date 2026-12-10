@@ -40,6 +40,9 @@ def test_figures_draw_each_stack_and_each_compared_measure(tmp_path):
     assert names == sorted(stacks + boxes)
     config = json.loads((out / "run_config.json").read_text())
     assert len(config["figures"]) == len(names)
+    # each stack figure's stem names the label it was drawn from, for the figures' captions
+    assert config["figure_labels"]["dense_dense_4_livedead"] == "dense #4"
+    assert len(config["figure_labels"]) == len(stacks)
     # a rerun without figures removes them: an earlier run's figures never sit beside new tables
     viability_batch.run(_with(tmp_path))
     assert not any((out / "figures").glob("*.png"))
@@ -67,7 +70,49 @@ def test_shortcut_fractions_by_hand():
     assert got == {"live_fraction_midplane": 0.04, "live_fraction_brightest": 0.25}
 
 
+def test_shortcut_viability_by_hand():
+    """Viability, live / (live + dead), as each 2D reduction of the 3D masks reads it."""
+    live = np.zeros((3, 10, 10), bool)
+    dead = np.zeros((3, 10, 10), bool)
+    live[0, :5, :5] = True  # 25 live; the brightest slice
+    dead[0, 5:, 5:8] = True  # 15 dead
+    live[1, :2, :2] = True  # the mid-plane: 4 live
+    dead[1, 8:, :] = True  # 20 dead
+    dead[2, :1, :] = True  # 10 dead, no live
+    signal = live * np.array([100, 50, 1])[:, None, None]
+    got = viability.shortcut_viability(signal, live_mask=live, dead_mask=dead)
+    assert got["viability_3d"] == pytest.approx(29 / (29 + 45))
+    # the projections: live 25 pixels (the 2x2 sits inside), dead 15 + 20 + 10 minus overlaps
+    dead_mip = dead.max(0).sum()
+    assert got["viability_mip"] == pytest.approx(25 / (25 + dead_mip))
+    assert got["viability_midplane"] == pytest.approx(4 / 24)
+    assert got["viability_brightest"] == pytest.approx(25 / 40)
+    assert got["viability_mean_slices"] == pytest.approx((25 / 40 + 4 / 24 + 0) / 3)
+    empty = viability.shortcut_viability(signal, live_mask=live & False, dead_mask=dead & False)
+    assert all(np.isnan(v) for v in empty.values())
+
+
+def test_2d_shortcuts_write_viability_by_each_reduction(tmp_path):
+    out = viability_batch.run(_with(tmp_path, shortcuts_2d=True))
+    rows = pd.read_csv(out / "viability_per_stack.csv")
+    cols = [f"viability_{r}" for r in ("3d", "mip", "midplane", "brightest", "mean_slices")]
+    assert set(cols) <= set(rows.columns)
+    stack = np.load(tmp_path / "dense_4.npy")
+    seg = {"method": "otsu", "min_size": 5, "opening": "disk"}
+    ref = viability.shortcut_viability(stack[0], stack[1], **seg)
+    row = rows[rows["stack"] == "dense #4"].iloc[0]
+    for c in cols:
+        assert row[c] == pytest.approx(ref[c], nan_ok=True)
+    plain = pd.read_csv(viability_batch.run(_with(tmp_path)) / "viability_per_stack.csv")
+    assert not set(cols) & set(plain.columns)
+
+
 @pytest.mark.parametrize("key", ["figures", "shortcuts_2d"])
 def test_the_options_must_be_true_or_false(tmp_path, key):
     with pytest.raises(ValueError, match=f"{key} must be true or false"):
         viability_batch.run(_with(tmp_path, **{key: "yes"}))
+
+
+def test_a_stack_figure_title_names_the_group_once():
+    assert viability_batch._figure_title("GelMA 1 day", "GelMA 1 day (1)") == "GelMA 1 day (1)"
+    assert viability_batch._figure_title("Day 1", "Day1 #1") == "Day 1: Day1 #1"

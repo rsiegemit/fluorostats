@@ -1,6 +1,7 @@
 // CSV tables: column typing, cell formatting and sorting.
 
 import type { Scalar, Table } from "@/api/types";
+import { sciText } from "@/lib/format";
 import { sigText } from "./board/words";
 
 export type ColumnType = "number" | "boolean" | "text";
@@ -46,7 +47,7 @@ export function formatCell(v: Scalar | undefined, column: Pick<Column, "type" | 
 export function formatNumber(v: number): string {
   if (v === 0) return "0";
   const a = Math.abs(v);
-  if (a < 1e-3 || a >= 1e7) return v.toExponential(2).replace("e+", "e").replace(/-/g, "−"); // spreadsheet style, 6.70e−5
+  if (a < 1e-3 || a >= 1e7) return sciText(v, 2); // 6.70×10⁻⁵
   return sigText(v);
 }
 

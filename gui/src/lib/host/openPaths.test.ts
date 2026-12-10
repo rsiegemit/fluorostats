@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Entry, FileFormat, Listing } from "@/api/types";
-import { chooseTarget, firstStackOf, refusal, stackExtensions, targetOf } from "./openPaths";
+import { chooseTarget, firstStackOf, refusal, rootsFor, stackExtensions, targetOf } from "./openPaths";
 import { chooserFor } from "./NativePicker";
 
 const entry = (path: string, kind: Entry["kind"]): Entry => ({ name: path.split("/").pop()!, path, kind, size: null, modified: 0, format: null, reader_missing: null });
@@ -94,5 +94,18 @@ describe("the system's choosers", () => {
     expect(chooserFor("stacks", formats)).toEqual({ folder: false, filter: { name: "Stacks", extensions: ["tif", "tiff", "oib"] }, multiple: true });
     expect(chooserFor("stack", formats)).toMatchObject({ multiple: false });
     expect(chooserFor("file", formats)).toMatchObject({ multiple: false });
+  });
+});
+
+describe("folders chosen in the app", () => {
+  it("become readable before they are opened: the desktop app asks the engine, a browser keeps its roots", async () => {
+    const grant = vi.fn(async () => ({ roots: ["/Users/me", "/Volumes/Lab"], workdir: "/w", start: "/Users/me" }));
+    expect(await rootsFor(["/Volumes/Lab/a.oib"], true, ["/Users/me"], grant)).toEqual(["/Users/me", "/Volumes/Lab"]);
+    expect(grant).toHaveBeenCalledWith(["/Volumes/Lab/a.oib"]);
+    grant.mockClear();
+    expect(await rootsFor(["/Volumes/Lab/a.oib"], false, ["/Users/me"], grant)).toEqual(["/Users/me"]);
+    expect(grant).not.toHaveBeenCalled();
+    // a chosen path the engine refuses (a whole disk) stays outside, and is said so as before
+    expect(await rootsFor(["/"], true, ["/Users/me"], async () => Promise.reject(new Error("400")))).toEqual(["/Users/me"]);
   });
 });

@@ -122,6 +122,9 @@ fluorostats render ./my_experiment/GelMA/sample1.oib --output ./render/ --mesh s
 
 # a trend across ordered conditions (a time course, a dose series)
 fluorostats stats ./results/auc_per_stack.csv --analysis trend --order 4h,12h,24h,72h --output ./trend/
+# with λ, test only accepted fits' λ (other measures keep every row)
+fluorostats stats ./results/auc_per_stack.csv --analysis trend --order 4h,12h,24h,72h \
+  --metric lambda_um --metric auc_normalized_0_200um --measure-where lambda_um:lambda_fit_ok=1 --output ./trend_lambda/
 
 # do two methods agree? (one row per sample, a column per method)
 fluorostats agreement ./counts.csv --a fluorostats --b manual --by condition --output ./agreement/
@@ -508,6 +511,8 @@ prof = surface.surface_registered_profile(vol, smap.z_index, z_um, exclude=smap.
 
 `auc_per_stack.csv` then records each stack's median surface depth and the fraction of columns whose surface lies at or above slice 0 (censored).
 
+Opt-in, `"retention_depths_um": [96, 240]` (or the text `"96, 240"`; GUI: "Signal left at depths") adds `retention_96um` and `retention_240um` to the end of `auc_per_stack.csv`: each stack's surface-normalised profile at that depth, the share of its surface signal left there (blank past the stack's depth; `retention_12p5um` for 12.5 µm). Off by default, so the table is otherwise unchanged.
+
 ### Tracer-enriched domains (phase-separated inclusions in a soaked gel)
 
 ```python
@@ -529,7 +534,7 @@ A parallel manifest-driven driver quantifies **Live/Dead viability** across many
 fluorostats viability manifest.json   # or: from fluorostats.viability_batch import run
 ```
 
-With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. Two more opt-in switches add, and change, nothing else: `"shortcuts_2d": true` adds `live_frac_midplane` and `live_frac_brightest` to `viability_per_stack.csv` (the 3D live mask's middle slice and its brightest slice, `viability.shortcut_fractions`), the single-slice 2D shortcuts to set beside `live_frac_mip` and `live_frac_3d`; `"figures": true` writes `figures/<group>_<label>_livedead.png` (each stack's live/dead projection, `projections.live_dead_mip`) and `figures/<measure>_box.png` (a box plot by condition of live coverage, live density, viability by area and the 3D live fraction). See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
+With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. Two more opt-in switches add, and change, nothing else: `"shortcuts_2d": true` adds `live_frac_midplane` and `live_frac_brightest` to `viability_per_stack.csv` (the 3D live mask's middle slice and its brightest slice, `viability.shortcut_fractions`), the single-slice 2D shortcuts to set beside `live_frac_mip` and `live_frac_3d`, and viability (live / (live + dead)) as the 3D masks and each 2D reduction of them read it: `viability_3d`, `viability_mip`, `viability_midplane`, `viability_brightest` and `viability_mean_slices` (the mean of every slice's own viability; `viability.shortcut_viability`); `"figures": true` writes `figures/<group>_<label>_livedead.png` (each stack's live/dead projection, `projections.live_dead_mip`) and `figures/<measure>_box.png` (a box plot by condition of live coverage, live density, viability by area and the 3D live fraction). See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
 
 ### Per-object measurements
 
@@ -988,6 +993,8 @@ Options of both commands:
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--analysis` | `pairs` | Repeatable; one or more of the analyses below |
+| `--measure-where METRIC:COLUMN=VALUE` | off | Opt-in. Use only matching rows for METRIC alone (repeatable); every other measure keeps all its rows. For λ pass `lambda_um:lambda_fit_ok=1` (or `--where lambda_fit_ok=1`): without a filter, rejected fits' λ values are tested too |
+| `--order` | none | The groups in order, for `trend`; a group that `--where` leaves with no row is left out of the order, with a message |
 | `--stratum` | none | Column to stratify by, for `stratified` (repeatable) |
 | `--factor` | none | Second factor column, for `srh` |
 | `--n-boot` | `5000` | Bootstrap resamples per interval, for `bootstrap` |

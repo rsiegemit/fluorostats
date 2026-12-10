@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { api } from "@/api/client";
@@ -6,28 +6,37 @@ import { keys } from "@/api/hooks";
 import type { Analysis, Manifest } from "@/api/types";
 import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
+import { type NestMode, nothingFound } from "./fill";
 import { fillFromFolder } from "./fillFromFolder";
 import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
 import { exploreTune, tuneKey, type ExperimentSetup } from "./useExperimentSetup";
 
-/** Fill the experiment from a data folder: one condition per sub-folder. */
+/** How the last fill read folders that hold their stacks in sub-folders, so the sheet can offer the other way. */
+export interface Nesting {
+  folder: string;
+  mode: NestMode;
+}
+
+/** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read). */
 export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup) {
   const setFolderPath = useApp((st) => st.setFolderPath);
-  return useCallback(
-    async (folder: string) => {
+  const [nesting, setNesting] = useState<Nesting | null>(null);
+  const fill = useCallback(
+    async (folder: string, mode: NestMode = "split") => {
       setLoading(`Reading ${basename(folder)}…`);
       setStartError(null);
       try {
-        const out = await fillFromFolder(folder);
+        const out = await fillFromFolder(folder, mode);
         dispatch({ type: "load", draft: out.draft });
         // a double-click that opened the folder must not leave the new rows selected
         window.getSelection()?.removeAllRanges();
         setExtras({});
         setNotes(out.notes);
+        setNesting(out.nested ? { folder, mode: out.nested } : null);
         setInputDir(folder);
         setFolderPath(folder);
         setStarted(true);
-        if (!out.draft.conditions.length) setStartError(`${basename(folder)} has no stacks in it or in its sub-folders. Choose the folder that holds one sub-folder per condition.`);
+        if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${nothingFound(out).toLowerCase()}. Choose the folder that holds one sub-folder per condition.`);
       } catch (e) {
         setStartError(`Could not read ${basename(folder)}: ${(e as Error).message}`);
       } finally {
@@ -36,6 +45,7 @@ export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, 
     },
     [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError],
   );
+  return { fill, nesting };
 }
 
 /** Open a saved experiment (`open`); one that would run as several analyses waits for a pick, which `apply` takes. */

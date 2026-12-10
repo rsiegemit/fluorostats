@@ -61,6 +61,7 @@ export const SHORTCUTS = {
   refreshPreview: { label: "Update the preview", keys: ["Enter"] },
   exportRun: { label: "Export the run's tables", keys: ["mod", "E"] },
   saveExperiment: { label: "Save the experiment", keys: ["mod", "S"] },
+  undoRemove: { label: "Undo leaving out stacks or removing a condition", keys: ["mod", "Z"] },
   settings: { label: "Settings", keys: ["mod", ","] },
 } satisfies Record<string, Shortcut>;
 
@@ -75,7 +76,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   { title: "Moving through stacks", items: ["prevStack", "nextStack", "deeper", "shallower", "tenPlanes", "firstLast", "zoomIn", "zoomOut", "fit", "pan"] },
   { title: "Comparing stacks", items: ["compareAdd", "compareEnd"] },
   { title: "3D view", items: ["view3dReset", "view3dTop", "view3dSide", "view3dOblique"] },
-  { title: "Analysis and results", items: ["refreshPreview", "saveExperiment", "exportRun"] },
+  { title: "Analysis and results", items: ["refreshPreview", "saveExperiment", "undoRemove", "exportRun"] },
 ];
 
 /** Whether a key pressed with focus on `target` was typed into a text field, where no shortcut applies. */

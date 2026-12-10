@@ -14,6 +14,7 @@ import { PreviewHeader } from "./PreviewHeader";
 import { buildPreviewRequest } from "./requests";
 import { PreviewSurfaceHint } from "./SurfaceHint";
 import { ResultsSection } from "./ResultsSection";
+import { RegionNote } from "./RegionNote";
 import { RunCost } from "./RunCost";
 import { SettingsSection } from "./SettingsSection";
 import { uniqueWarnings } from "./labels";
@@ -21,6 +22,7 @@ import { previewErrorText } from "./errors";
 import { useAnalysisPreview } from "./useAnalysisPreview";
 import { useBlankChoice } from "./useBlankChoice";
 import { usePreviewChange } from "./usePreviewChange";
+import { usePreviewBudget, withRegion } from "./usePreviewBudget";
 import { usePreviewKey } from "./usePreviewKey";
 import "./devHooks";
 import s from "./AnalyzePanel.module.css";
@@ -71,8 +73,10 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
   const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
-  const request = blankSettled ? buildPreviewRequest(analysis, values, stackPath, blank) : null;
-  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis);
+  // a stack too large for this computer is previewed on a central region (`RegionNote` says so)
+  const budget = usePreviewBudget(analysis, values, stackPath);
+  const request = withRegion(blankSettled && budget.settled ? buildPreviewRequest(analysis, values, stackPath, blank) : null, budget.region);
+  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
 
@@ -82,7 +86,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings);
   const error = preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null;
-  const paused = !request ? "Waiting for the folder listing" : null;
+  const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : null;
 
   const runOnExperiment = () => {
     setPendingRun({ analysis: id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath });
@@ -96,6 +100,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
         {/* side by side, the numbers here are still the open stack's alone: say which */}
         {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
+        <RegionNote budget={budget} analysis={analysis} />
       </div>
       <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} onReset={() => setValues(id, defaultValues(analysis.params))} />
       {id === "depth" && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
@@ -104,7 +109,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
         <MethodsNote text={methods} />
       </Section>
       <div className={s.foot}>
-        <RunCost kind={id} />
+        <RunCost kind={id} estimate={budget.estimate} />
         <Tooltip content="These settings, on every stack of the experiment: choose its conditions next, then run" placement="top">
           <Button variant="primary" onClick={runOnExperiment} className={s.run} data-command="run">
             Set up the experiment

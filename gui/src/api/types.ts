@@ -15,6 +15,8 @@ export interface Entry {
   derived?: boolean;
   /** A label image or mask: ground truth to score a segmentation against, never a sample. */
   labels?: boolean;
+  /** A network volume mounted here, listed by name only: read only when the user opens it. */
+  network?: boolean;
 }
 
 /** A readable file format (`io.FORMATS`); `name` is what `Entry.format` names. */
@@ -103,6 +105,8 @@ export type ParamKind =
   | "color"
   /** rows to keep, each "COLUMN=VALUE" of the input table */
   | "filters"
+  /** a measure's rows to keep for it alone, each "METRIC:COLUMN=VALUE" (its validity column) */
+  | "measure_filters"
   /** groups of the group column in an order, comma-separated */
   | "order"
   /** a second input file (an image or stack), chosen in the library */
@@ -166,6 +170,8 @@ export interface Analysis {
   previewable: boolean;
   /** The per-stack metrics the run compares between conditions (depth: `metric` values of contrasts.csv). */
   tested_metrics: string[];
+  /** The per-stack columns each opt-in setting adds, by setting (quant analyses). */
+  optional_metrics?: Record<string, string[]>;
   /** The top-level keys its batch manifest accepts ([] for folder analyses). */
   manifest_fields: string[];
   /** The keys each manifest group accepts. */
@@ -187,6 +193,25 @@ export interface PreviewOut {
   warnings: string[];
   /** How many structures each z slice cuts through, top slice first (3D previews). */
   per_slice?: number[];
+  /** The central region previewed, [y0, y1, x0, x1] in stack pixels; null for the whole stack. */
+  region?: Region | null;
+}
+
+/** [y0, y1, x0, x1] in stack pixels. */
+export type Region = [number, number, number, number];
+
+/** What a preview of a stack would need before it runs (src/fluorostats/gui/budget.py). */
+export interface PreviewEstimate {
+  peak_bytes: number;
+  /** The share of this computer's memory a preview or a run may fill; null when unknown. */
+  limit_bytes: number | null;
+  seconds: number;
+  fits: boolean;
+  /** The smallest pooling that fits; null when none up to 8 does. */
+  downsample_xy: number | null;
+  /** A central region that fits at these settings; null when the whole stack fits. */
+  region: Region | null;
+  region_seconds: number | null;
 }
 
 export interface DepthOut {
@@ -271,6 +296,8 @@ export interface Job {
   error: string | null;
   /** The run recorded itself (run_config.json): a failed one may still have results. */
   record?: boolean;
+  /** It saved its objects as label images: another run can be scored against it. */
+  labels?: boolean;
   /** What it read: an experiment's data folder, a folder analysis's folder, a command's file. */
   source?: string | null;
   /** The run whose outputs a table or stack command read: this is a side run of it. */

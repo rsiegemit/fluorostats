@@ -2,7 +2,7 @@
 // units, the real minus, p and q to two significant figures, Cliff's δ signed to two
 // decimals. And the lookups the sentences share: a measure's tests, a pair's test.
 
-import { isFiniteNumber } from "@/lib/format";
+import { isFiniteNumber, sciText } from "@/lib/format";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 
 const THIN = "\u202f";
@@ -38,14 +38,20 @@ export function valueWithUnit(v: number | null, metric: Pick<MetricSpec, "format
   return per && !metric.unit && metric.format === "number" && isFiniteNumber(v) ? `${valueText(v, metric)} ${per}` : valueText(v, metric);
 }
 
-/** A p or q value: two significant figures, "< 0.001" below that. */
+/** Below this a p or q is written in scientific notation. */
+const SCI_BELOW = 0.001;
+/** A p of 0 is below what the test's arithmetic can tell from 0. */
+const ZERO_P = "< 10⁻¹⁵";
+
+/** A p or q value: two significant figures, its real value in scientific notation when tiny ("7.6×10⁻¹¹"). */
 export function statText(v: number | null): string {
   if (!isFiniteNumber(v)) return "—";
-  if (v < 0.001) return "< 0.001";
+  if (v === 0) return ZERO_P;
+  if (v < SCI_BELOW) return sciText(v, 1, true);
   return String(Number(v.toPrecision(2)));
 }
 
-/** "q = 0.094" or "q < 0.001". */
+/** "q = 0.094", "q = 7.6×10⁻¹¹" or "q < 10⁻¹⁵". */
 export const qText = (q: number | null, name = "q") => {
   const t = statText(q);
   return t.startsWith("<") ? `${name} ${t}` : `${name} = ${t}`;
