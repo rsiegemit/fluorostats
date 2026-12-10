@@ -14,6 +14,7 @@ import { useSubmitRun } from "./useSubmitRun";
 import { useBlankCheck, useChannelCheck } from "./useChannelCheck";
 import { unreadableSentence, useUnreadable } from "./unreadable";
 import { blankQuestion, runStacks } from "./blankQuestion";
+import { namesLiveDead } from "@/lib/liveDeadDyes";
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
     analysis chosen for it, whether it can run, and running it. `firstRoot` is where
@@ -27,7 +28,10 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { draft, inputDir, titleEdit, extras } = setup;
 
   const analyses = useMemo(() => catalog ?? [], [catalog]);
-  const choice = useAnalysisChoice(analyses, setup);
+  // before an analysis is chosen, the first stack's channel names may suggest one
+  const firstDrafted = draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null;
+  const firstNames = useMeta(setup.analysisId ? null : firstDrafted).data?.channels.map((c) => c.name) ?? [];
+  const choice = useAnalysisChoice(analyses, setup, namesLiveDead(firstNames) ? "viability" : null);
   const { analysis, kind, manifestKind, blanksUsed, settings } = choice;
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
 
