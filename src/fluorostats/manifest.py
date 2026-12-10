@@ -14,8 +14,9 @@ relative paths relative to the working directory.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 
 from .depth import FULL_WINDOW, parse_window, window_label
 from .stats import REDUCERS
@@ -29,6 +30,24 @@ def is_int(v: object) -> bool:
 def is_number(v: object) -> bool:
     """An int or float, not a bool."""
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+class FieldBounds(TypedDict, total=False):
+    """`Bound.field`: pydantic ``Field`` keywords."""
+
+    ge: float
+    gt: float
+    le: float
+    lt: float
+
+
+class ParamBounds(TypedDict):
+    """`Bound.param`: the GUI catalog's ``Param`` keywords."""
+
+    lowest: float | None
+    highest: float | None
+    lowest_open: bool
+    highest_open: bool
 
 
 @dataclass(frozen=True)
@@ -52,18 +71,23 @@ class Bound:
         below = hi is None or (x < hi if self.highest_open else x <= hi)
         return above and below
 
-    def field(self) -> dict[str, float]:
+    def field(self) -> FieldBounds:
         """The bounds as pydantic ``Field`` keywords (``ge``/``gt``, ``le``/``lt``)."""
-        kw: dict[str, float] = {}
+        kw: FieldBounds = {}
         if self.lowest is not None:
             kw["gt" if self.lowest_open else "ge"] = self.lowest
         if self.highest is not None:
             kw["lt" if self.highest_open else "le"] = self.highest
         return kw
 
-    def param(self) -> dict[str, float | bool | None]:
+    def param(self) -> ParamBounds:
         """The bounds as the GUI catalog's ``Param`` keywords."""
-        return asdict(self)
+        return ParamBounds(
+            lowest=self.lowest,
+            highest=self.highest,
+            lowest_open=self.lowest_open,
+            highest_open=self.highest_open,
+        )
 
 
 NON_NEGATIVE = Bound(0)
