@@ -1,6 +1,7 @@
 import type { DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { depthChartModel, depthPoints, nearestIndex, surfaceReference } from "./depthGeometry";
-import { aucRows, besideReadout, channelUsed, domainStats, lambdaText, liveReadout, measuredRows, quant3dView, sliceOf, sortStructures, structurePoints, surfaceRows, toStructures, uniqueWarnings } from "./labels";
+import { channelUsed } from "@/lib/channelName";
+import { aucRows, besideReadout, domainStats, lambdaText, liveReadout, measuredRows, quant3dView, sliceOf, sortStructures, structurePoints, surfaceRows, toStructures, uniqueWarnings } from "./labels";
 
 const found = (summary: Record<string, Scalar>) => ({ summary }) as PreviewOut;
 
