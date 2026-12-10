@@ -598,7 +598,8 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LO
         label = labels.get(metric)
         if has_replicates:
             plots.bar_mean_sem(shown, metric, plot_dir / f"{metric}_bar.png", label, **drawn)
-        plots.boxplot_by_condition(shown, metric, plot_dir / f"{metric}_box.png", label, **drawn)
+        box = plot_dir / f"{metric}_box.png"
+        plots.boxplot_by_condition(shown, metric, box, label, angled=order is not None, **drawn)
 
     # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv
     pvals = stats.compute_pvalues(df, metrics) if has_replicates else None

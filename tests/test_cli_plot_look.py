@@ -93,5 +93,8 @@ def test_plots_draw_a_given_order_palette_and_percent(tmp_path):
     plots.summary_panel(shown, ["volume_fraction"], tmp_path / "s.png", labels=labels, **look)
     ax = plots.boxplot_by_condition(shown, "volume_fraction", **look).axes[0]
     assert [t.get_text() for t in ax.get_xticklabels()] == ["B", "A"]
+    assert ax.get_xticklabels()[0].get_rotation() == 0
+    angled = plots.boxplot_by_condition(shown, "volume_fraction", angled=True, **look).axes[0]
+    assert angled.get_xticklabels()[0].get_rotation() == 30
     assert to_hex(ax.patches[0].get_facecolor()) == "#3584c9"
     assert (tmp_path / "b.png").is_file() and (tmp_path / "s.png").is_file()

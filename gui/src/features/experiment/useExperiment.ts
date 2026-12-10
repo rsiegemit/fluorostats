@@ -31,7 +31,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const firstStack = draft.conditions.find((c) => c.stacks.length)?.stacks[0]?.path ?? null;
   const meta = useMeta(manifestKind ? firstStack : null);
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
-  const aboveGel = useStartsAboveGel(firstStack, settings, kind === "depth");
+  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => st.path));
+  const aboveGel = useStartsAboveGel(samples, settings, kind === "depth");
   const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id);
   const effectiveInput = inputDir ?? draft.folder;
   // 2D coverage reads single-plane images: the first stack's planes say whether the folder holds z-stacks
@@ -47,7 +48,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    analyses, fill, apply, meta, aboveGel, firstStack, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, apply, meta, aboveGel, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,

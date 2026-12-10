@@ -49,12 +49,13 @@ export const jobOptions = (settings: SettingValues): SettingValues =>
  * known before the run. A name holding a comma or an equals sign cannot be listed.
  */
 export function plotLook(names: readonly string[], conditionFrom: unknown, paper: readonly string[] = figureSeriesHex()): SettingValues {
-  const listable = names.filter((n) => !/[,=]/.test(n));
+  // every condition keeps its board colour, the ones that cannot be listed included
+  const series = conditionSeries(names);
+  const listable = names.map((n, i) => ({ n, colour: figureHexOf(paper, series[i]!) })).filter(({ n }) => !/[,=]/.test(n));
   if (conditionFrom !== "parent" || !listable.length) return { plot_percent: true };
-  const series = conditionSeries(listable);
   return {
-    plot_order: listable.join(", "),
-    plot_colors: listable.map((n, i) => `${n}=${figureHexOf(paper, series[i]!)}`).join(", "),
+    plot_order: listable.map(({ n }) => n).join(", "),
+    plot_colors: listable.map(({ n, colour }) => `${n}=${colour}`).join(", "),
     plot_percent: true,
   };
 }

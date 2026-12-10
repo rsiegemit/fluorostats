@@ -116,11 +116,13 @@ def boxplot_by_condition(
     palette: dict | None = None,
     title: str | None = None,
     figsize: tuple[float, float] | None = None,
+    angled: bool = False,
 ) -> plt.Figure:
     """Boxplot of *metric* grouped by ``group_col``, with individual data points.
 
     ``order`` lists the groups drawn, left to right (default: every group, sorted);
     ``palette`` maps groups to their colours (any other group: the theme's colour cycle).
+    ``angled`` leans the group names, so long ones do not run into each other.
     Saved to ``out_path`` when given; returns the figure.
     """
     conditions = list(order) if order is not None else sorted(df[group_col].unique())
@@ -130,7 +132,8 @@ def boxplot_by_condition(
 
     bp = ax.boxplot(data, patch_artist=True, widths=0.5, showfliers=False)
     ax.set_xticks(range(1, len(conditions) + 1))
-    ax.set_xticklabels(conditions)  # avoids the deprecated boxplot(labels=) kwarg
+    # set_xticklabels avoids the deprecated boxplot(labels=) kwarg
+    ax.set_xticklabels(conditions, rotation=30 if angled else 0, ha="right" if angled else "center")
 
     colors = _colors_for(conditions, palette)
     for patch, color in zip(bp["boxes"], colors):

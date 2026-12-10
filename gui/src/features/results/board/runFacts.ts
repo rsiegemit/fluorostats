@@ -27,12 +27,14 @@ function conditionOfFile(path: string, from: unknown): string {
  * a manifest's order; for a folder analysis, the conditions of the files it read in
  * natural order ("Day 2" before "Day 14"), as Experiment lists them.
  */
-export function conditionOrder(config: Config): string[] {
+export function conditionOrder(config: Config, tableNames: readonly string[] = []): string[] {
   const named = groupsOf(config).flatMap((g) => (typeof g.name === "string" && g.name ? [g.name] : []));
   if (named.length) return named;
   const read = isObj(config?.files_read) && Array.isArray(config.files_read.files) ? config.files_read.files : [];
   const files = read.filter((f): f is string => typeof f === "string");
-  return [...new Set(files.map((f) => conditionOfFile(f, config?.condition_from)))].filter(Boolean).sort(naturalCompare);
+  // the table's own names when given: a file read through a link is recorded at its target, in another folder
+  const names = tableNames.length ? tableNames : files.map((f) => conditionOfFile(f, config?.condition_from));
+  return [...new Set(names)].filter(Boolean).sort(naturalCompare);
 }
 
 /**

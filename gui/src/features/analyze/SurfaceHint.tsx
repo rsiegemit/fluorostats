@@ -1,18 +1,37 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { DepthOut } from "@/api/types";
 import { Button, Notice } from "@/components";
 import { startsAboveGel } from "@/lib/depthSurface";
-import { basename, fileStem } from "@/lib/format";
+import { basename, dirname, fileStem } from "@/lib/format";
 
 /**
  * Depth measured from the first slice of a stack that seems to start above the gel: say so,
  * and switch the gel surface to "Detect automatically" in one click.
  */
-export function SurfaceHint({ stack, onDetect }: { stack: string; onDetect: () => void }) {
+export function SurfaceHint({
+  stacks,
+  onDetect,
+}: {
+  stacks: readonly string[];
+  onDetect: () => void;
+}) {
+  const one = stacks.length === 1;
+  const names = stacks
+    .map((p) => `${basename(dirname(p))}/${fileStem(basename(p))}`)
+    .join(", ");
   return (
-    <Notice tone="warn" title="This stack seems to start above the gel">
-      Its brightest slice lies well below the first, so taking the first slice as the surface also measures what is above the gel and inflates the area under the curve ({fileStem(basename(stack))}).{" "}
+    <Notice
+      tone="warn"
+      title={
+        one
+          ? "This stack seems to start above the gel"
+          : `${stacks.length} stacks seem to start above the gel`
+      }
+    >
+      {one ? "Its" : "Their"} brightest slice lies well below the first, so
+      taking the first slice as the surface also measures what is above the gel
+      and inflates the area under the curve ({names}).{" "}
       <Button size="sm" onClick={onDetect}>
         Detect automatically
       </Button>
@@ -21,22 +40,49 @@ export function SurfaceHint({ stack, onDetect }: { stack: string; onDetect: () =
 }
 
 /** The hint in Explore, when the depth preview measured from the first slice peaks well below it. */
-export function PreviewSurfaceHint({ out, stack, surface, onDetect }: { out: unknown; stack: string; surface: unknown; onDetect: () => void }) {
+export function PreviewSurfaceHint({
+  out,
+  stack,
+  surface,
+  onDetect,
+}: {
+  out: unknown;
+  stack: string;
+  surface: unknown;
+  onDetect: () => void;
+}) {
   const profile = (out as Partial<DepthOut> | undefined)?.profile;
-  if (surface === "detect" || !profile || !startsAboveGel(profile.raw_mean)) return null;
-  return <SurfaceHint stack={stack} onDetect={onDetect} />;
+  if (surface === "detect" || !profile || !startsAboveGel(profile.raw_mean))
+    return null;
+  return <SurfaceHint stacks={[stack]} onDetect={onDetect} />;
 }
 
-/** Whether a depth run's first stack, measured from its first slice, seems to start above the gel (null: not checked). */
-export function useStartsAboveGel(stack: string | null, settings: Record<string, unknown>, active: boolean): boolean | null {
-  const on = active && !!stack && settings.surface !== "detect";
+/** The stacks of a depth run that, measured from their first slice, seem to start above the gel (each checked once, by its live preview). */
+export function useStartsAboveGel(
+  stacks: readonly string[],
+  settings: Record<string, unknown>,
+  active: boolean,
+): string[] {
+  const on = active && settings.surface !== "detect";
   const channel = typeof settings.channel === "number" ? settings.channel : 0;
-  const query = useQuery({
-    queryKey: ["surface-check", stack, channel],
-    queryFn: () => api.preview("depth", { path: stack, channel, surface: "first_slice" }) as Promise<DepthOut>,
-    enabled: on,
-    staleTime: Infinity,
-    retry: false,
+  const checks = useQueries({
+    queries: stacks.map((path) => ({
+      queryKey: ["surface-check", path, channel],
+      queryFn: () =>
+        api.preview("depth", {
+          path,
+          channel,
+          surface: "first_slice",
+        }) as Promise<DepthOut>,
+      enabled: on,
+      staleTime: Infinity,
+      retry: false,
+    })),
   });
-  return on && query.data ? startsAboveGel(query.data.profile.raw_mean) : null;
+  return on
+    ? stacks.filter((_, i) => {
+        const d = checks[i]?.data;
+        return !!d && startsAboveGel(d.profile.raw_mean);
+      })
+    : [];
 }
