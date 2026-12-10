@@ -1,0 +1,61 @@
+// Inputs the analyses refuse or flag, file by file, in plain words: a depth experiment
+// whose blank is all zero is refused before it starts, naming the condition; a folder run
+// leaves out a file named as a blank and names a truncated stack and a 2D image it could
+// not measure, above every view and in Methods.
+
+import path from "node:path";
+import { dataRoot, expect, login, runJob, test } from "./fixtures";
+
+const JOB_TIMEOUT = 120_000;
+
+test("a depth experiment with an all-zero blank is refused before it starts, naming the condition", async ({ page }) => {
+  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "edge", "depth"))}`);
+  const side = page.getByRole("complementary", { name: "Analysis and run" });
+  await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
+  await page.getByRole("button", { name: /^Analysis: / }).click();
+  await page.getByRole("menuitemradio", { name: "Dye penetration with depth" }).click();
+  await side.getByRole("textbox", { name: "Run name" }).fill(`E2E zero blank ${Date.now()}`);
+  const run = side.getByRole("button", { name: "Run the experiment" });
+  await expect(run).toBeEnabled({ timeout: 15_000 });
+  await run.click();
+  const refused = side.getByRole("alert").filter({ hasText: "The run did not start." });
+  await expect(refused).toContainText("The blank of “All zero” (blank.tif) is empty or all zero, so there is no background to subtract.");
+  await expect(refused).not.toContainText("Normal");
+  await expect(page).toHaveURL(/\/experiment\?folder=/); // no run started
+});
+
+test.describe("a folder run with a blank, a truncated stack and a 2D image", () => {
+  let outputDir = "";
+  test.beforeAll(async () => {
+    test.setTimeout(JOB_TIMEOUT + 30_000);
+    const job = await runJob({ kind: "quant3d", label: `E2E edge ${Date.now()}`, input_dir: path.join(dataRoot(), "edge", "quant"), params: {} }, JOB_TIMEOUT);
+    expect(job.status).toBe("failed"); // files it could not measure: every result written, then an error
+    outputDir = job.output_dir;
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
+    await expect(page.getByRole("region", { name: "Run" }).locator("header")).toContainText("3D network and coverage");
+  });
+
+  test("names the truncated stack and the 2D image, each with its reason", async ({ page }) => {
+    const notice = page.getByRole("region", { name: "Run" }).getByRole("note").filter({ hasText: "Incomplete" });
+    await expect(notice).toContainText("Incomplete: 2 files could not be measured");
+    const files = notice.getByRole("list", { name: "Files not measured" }).getByRole("listitem");
+    await expect(files).toHaveCount(2);
+    await expect(files.filter({ hasText: "A/cut.tif" })).toContainText(/^A\/cut\.tifthe file is truncated or damaged/);
+    await expect(files.filter({ hasText: "B/flat.tif" })).toContainText("a single 2D plane, not a z-stack");
+  });
+
+  test("leaves the blank out of the samples and says so, above every view and in Methods", async ({ page }) => {
+    const notice = page.getByRole("region", { name: "Run" }).getByRole("note").filter({ hasText: "left out as a blank" });
+    await expect(notice).toContainText("1 file left out as a blank");
+    await expect(notice.getByRole("list", { name: "Files left out as blanks" }).getByRole("listitem")).toHaveText(["A/blank.tifnamed as a blank"]);
+    await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Record/ }).click();
+    await expect(notice).toBeVisible();
+    const panel = page.getByRole("region", { name: "Run" }).getByRole("tabpanel");
+    await expect(panel.getByText(/^Three-dimensional structure was quantified with fluorostats /)).toContainText(
+      "One file named as a blank (no-dye control) was left out of the samples.",
+    );
+  });
+});
