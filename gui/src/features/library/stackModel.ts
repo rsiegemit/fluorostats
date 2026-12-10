@@ -4,12 +4,12 @@
 
 import type { Entry } from "@/api/types";
 import { basename, dirname, fileStem } from "@/lib/format";
-import { isBlankName, isStack, naturalCompare } from "./libraryModel";
+import { countsAsStack, isBlankName, naturalCompare } from "./libraryModel";
 
 /** The stacks of a folder listing: blanks first, then natural order by name. */
 export function folderStacks(entries: readonly Entry[]): Entry[] {
   return entries
-    .filter(isStack)
+    .filter(countsAsStack)
     .sort((a, b) => Number(isBlankName(b.path)) - Number(isBlankName(a.path)) || naturalCompare(fileStem(a.name), fileStem(b.name)));
 }
 
@@ -48,7 +48,7 @@ export const stacksText = (n: number) => (n === 1 ? "one stack" : `${n} stacks`)
 
 /** What a folder holds, in words: "6 stacks", "3 folders", "2 folders and one stack", "no stacks". */
 export function contentsText(entries: readonly Entry[]): string {
-  const stacks = entries.filter(isStack).length;
+  const stacks = entries.filter(countsAsStack).length;
   const folders = entries.filter((e) => e.kind === "folder").length;
   const folderText = folders === 1 ? "one folder" : `${folders} folders`;
   if (folders && stacks) return `${folderText} and ${stacksText(stacks)}`;
