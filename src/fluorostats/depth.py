@@ -27,9 +27,10 @@ The volume may be 3D ``(Z, Y, X)`` or 4D ``(C, Z, Y, X)``; pass
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 import warnings
 from dataclasses import dataclass, replace
+from typing import Any
 
 import numpy as np
 
@@ -84,7 +85,7 @@ def _select_plane_stack(volume: np.ndarray, channel: int) -> np.ndarray:
 # registry in `stats`, re-exported here.
 REDUCERS = stats.REDUCERS
 # The same statistics leaving out voxels that are not a number.
-NAN_REDUCERS = {"mean": np.nanmean, "median": np.nanmedian}
+NAN_REDUCERS: dict[str, Callable[..., Any]] = {"mean": np.nanmean, "median": np.nanmedian}
 
 
 def intensity_depth_profile(

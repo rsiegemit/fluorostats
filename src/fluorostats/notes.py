@@ -56,7 +56,7 @@ def about(path: Path) -> Iterator[None]:
     label = f"{path.parent.name}/{path.name}" if path.parent.name else path.name
     caught: list[warnings.WarningMessage] = []
     try:
-        with warnings.catch_warnings(record=True) as caught:  # type: ignore[assignment]
+        with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             yield
     finally:
@@ -95,7 +95,7 @@ def recording() -> Iterator[None]:
 def recorded() -> list[dict[str, str]]:
     """The distinct notes recorded so far (`recording`), in the order first shown;
     none outside a recording."""
-    seen = {}
+    seen: dict[tuple[str, str], dict[str, str]] = {}
     for n in _recorded or []:
         seen.setdefault((n["code"], n["text"]), n)
     return list(seen.values())
