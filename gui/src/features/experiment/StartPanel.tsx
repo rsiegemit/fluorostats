@@ -22,7 +22,7 @@ interface StartPanelProps {
 
 /** How a folder fills the conditions, behind the button that does it. */
 const FILL_RULES =
-  "Each sub-folder becomes a condition; a folder without sub-folders is split by name (“Day 1 (1)”, “Day 5 (1)”). Stacks named control, blank or no fluo become its blank; second fields such as “dextran 1_2” are suggested as extra fields.";
+  "Each sub-folder becomes a condition; a folder without sub-folders is split by name (“Sample A (1)”, “Sample B (1)”). Stacks named control, blank or no fluo become its blank; second fields such as “sample 1_2” are suggested as extra fields.";
 
 /** The ways into an empty experiment: one line and the buttons. */
 export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue }: StartPanelProps) {

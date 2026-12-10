@@ -8,7 +8,8 @@ outputs before a rerun).
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import json
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 import click
@@ -49,9 +50,58 @@ def is_companion_folder(d: Path) -> bool:
     return owner.suffix.lower() in _COMPANION_FOLDER_OWNERS and owner.is_file()
 
 
-def get_condition(fpath: Path, mode: str) -> str:
-    """Derive the experimental condition label from the file path (:data:`CONDITION_FROM`)."""
-    return CONDITION_FROM[mode](fpath)
+def get_condition(fpath: Path, mode: str | Mapping[Path, str]) -> str:
+    """Derive the experimental condition label from the file path (:data:`CONDITION_FROM`),
+    or look it up in the groups of ``--conditions`` (`condition_groups`)."""
+    return mode[fpath] if isinstance(mode, Mapping) else CONDITION_FROM[mode](fpath)
+
+
+def condition_groups(
+    source: Path, files: list[Path]
+) -> tuple[list[Path], dict[Path, str], list[dict]]:
+    """``--conditions``: a JSON file ``{"groups": [{"name", "stacks": [{"path"}], "control"?,
+    "color"?}]}`` (a manifest's groups) naming each condition's files, a relative path from
+    the file's own folder. Returns the files to measure in the groups' order, each file's
+    condition, and the groups as recorded (name, control, colour, absolute paths). A file
+    named that is not one of ``files``, or named twice, is a usage error; the files the
+    groups do not name are not measured, and are named on the console."""
+
+    def refuse(why: str) -> click.UsageError:
+        return click.UsageError(f"--conditions {source}: {why}")
+
+    try:
+        groups = json.loads(source.read_text(encoding="utf-8"))["groups"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise refuse(f"not a JSON object with a list of groups ({e})") from e
+    found = {f.resolve(): f for f in files}
+    of: dict[Path, str] = {}
+    recorded: list[dict] = []
+    for g in groups if isinstance(groups, list) else [None]:
+        if not isinstance(g, dict):
+            raise refuse("every group needs a name and a list of stacks")
+        name, stacks = g.get("name"), g.get("stacks")
+        if not isinstance(name, str) or not name.strip() or not isinstance(stacks, list):
+            raise refuse("every group needs a name and a list of stacks")
+        if any(r["name"] == name for r in recorded):
+            raise refuse(f"two groups are named {name}")
+        paths = []
+        for st in stacks:
+            raw = st.get("path") if isinstance(st, dict) else None
+            if not isinstance(raw, str):
+                raise refuse(f"a stack of {name} has no path")
+            f = found.get((source.parent / raw).resolve())
+            if f is None:
+                raise refuse(f"{raw} is not one of the files found to measure")
+            if f in of:
+                raise refuse(f"{raw} is in both {of[f]} and {name}")
+            of[f] = name
+            paths.append(str(f.resolve()))
+        kept = {k: g[k] for k in ("control", "color") if k in g}
+        recorded.append({"name": name, **kept, "stacks": [{"path": p} for p in paths]})
+    unnamed = [f for f in files if f not in of]
+    if unnamed:
+        click.echo(f"Not in --conditions, not measured: {', '.join(f.name for f in unnamed)}")
+    return list(of), of, recorded
 
 
 def leave_out(

@@ -361,8 +361,10 @@ def get_thumb(
     side exceeds ``max_dim``. A maximum projection of a deep stack is near white
     wherever any slice is bright, so it makes a poor picture. A stack that cannot be
     read has no picture: 204, so a list showing it logs no error, with why in its
-    ``X-Unreadable`` header (percent-encoded: "the file is empty (0 bytes)").
-    With ``all_channels``, every channel side by side (``_all_channels_thumb``)."""
+    ``X-Unreadable`` header (percent-encoded: "the file is empty (0 bytes)"). A picture
+    carries how the stack was imaged in its ``X-Imaging`` header (`imaging`), so a list
+    of stacks is checked before a run without reading each again. With ``all_channels``,
+    every channel side by side (``_all_channels_thumb``)."""
     try:
         st = request_stack(request, path)
     except HTTPException as e:
@@ -370,12 +372,36 @@ def get_thumb(
             raise
         return Response(status_code=204, headers={UNREADABLE_HEADER: quote(unreadable_reason(e))})
     if all_channels:
-        return _all_channels_thumb(st, max_dim)
-    vol = st.channel8(_channel(st, channel))
+        out = _all_channels_thumb(st, max_dim)
+        out.headers[IMAGING_HEADER] = quote(json.dumps(imaging(st)))
+        return out
+    c = _channel(st, channel)
+    vol = st.channel8(c)
     z = int(np.argmax([float(plane.std()) for plane in vol]))  # one slice at a time
     plane = vol[z]
     step = max(1, -(-max(plane.shape) // max_dim))
-    return png(plane[::step, ::step])
+    out = png(plane[::step, ::step])
+    out.headers[IMAGING_HEADER] = quote(json.dumps(imaging(st)))
+    return out
+
+
+IMAGING_HEADER = "X-Imaging"
+
+
+def imaging(st: Stack) -> dict:
+    """How a stack was imaged, for checks across an experiment's stacks: its (C, Z, Y, X)
+    shape, voxel size (µm, Z Y X) and whether that was read from the file, its channel
+    names, and the single value every voxel of every channel holds in an all-zero or
+    flat stack (no analysis can measure one), else None."""
+    lo, hi = st.data.min(), st.data.max()
+    vz, vy, vx = (float(v) for v in st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:])
+    return {
+        "shape": list(st.data.shape),
+        "voxel_um": [vz, vy, vx],
+        "calibrated": "default" not in str(st.meta.get("voxel_size_source", "default")),
+        "channels": [str(n) for n in st.meta.get("channel_names") or []],
+        "constant": float(lo) if lo == hi else None,
+    }
 
 
 @router.get("/volume")

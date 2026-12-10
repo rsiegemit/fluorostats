@@ -190,9 +190,11 @@ export function toolOfTable(path: string, catalog: readonly Analysis[] | undefin
 /** The record every run writes in its folder (`report.RUN_RECORD`): its settings, environment and inputs. */
 export const RUN_RECORD = "run_config.json";
 
-/** A Methods paragraph built only from what a run record (run_config.json, or the Analyze panel's equivalent) states. */
-export function methodsParagraph(config: Record<string, unknown> | null | undefined, catalog?: readonly Analysis[], tested?: Tested | null): string {
-  const r = readRecord(config, catalog);
+/** A Methods paragraph built only from what a run record (run_config.json, or the Analyze panel's equivalent) states,
+    and the files the run could not measure (`skipped`, its failures.csv): those are never counted as measured. */
+export function methodsParagraph(config: Record<string, unknown> | null | undefined, catalog?: readonly Analysis[], tested?: Tested | null, skipped: readonly string[] = []): string {
+  const read = readRecord(config, catalog);
+  const r = read && { ...read, skipped };
   if (!r || !isObj(config)) return "";
   const m = isObj(config.resolved) ? config.resolved : config;
   const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : [fallbackSentence(r)];

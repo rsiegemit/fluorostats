@@ -174,6 +174,9 @@ export const api = {
     post<{ path: string }>("/manifests/save", { kind, manifest, path }),
   loadManifest: (path: string) => get<{ path: string; manifest: Manifest }>("/manifests/load", { path }),
 
+  /** The groups of `paths` that are one stack: links to one file, or byte-identical copies. */
+  duplicates: (paths: readonly string[]) => post<{ paths: string[]; how: "link" | "copy" }[]>("/files/duplicates", { paths }),
+
   jobs: () => get<Job[]>("/jobs"),
   job: (id: string) => get<Job>(`/jobs/${id}`),
   submitJob: (body: JobIn) => post<Job>("/jobs", body),

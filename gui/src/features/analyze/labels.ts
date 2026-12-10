@@ -120,6 +120,10 @@ const QUANT3D: { key: string; skeleton?: boolean }[] = [
   { key: "mean_branch_length_um", skeleton: true },
   { key: "coverage_tile_cv" },
   { key: "coverage_morans_i" },
+  // with Count objects (the run's per-file object columns)
+  { key: "n_objects" },
+  { key: "object_density_per_mm3" },
+  { key: "median_eq_diameter_um" },
 ];
 /** Descriptive keys already shown elsewhere (status bar, methods) rather than as results. */
 const QUANT3D_CONTEXT = new Set(["shape", "voxel_size_um", "voxel_size_source", "channel_used"]);
@@ -266,5 +270,26 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
 /** Result rows other than the readout's: the numbers pinned above are not listed again below. */
 export const besideReadout = (kind: AnalysisId, rows: StatRow[]): StatRow[] => rows.filter((r) => !ANALYSES[kind].readout.includes(r.key));
 
-/** Server and stack warnings, each once. */
-export const uniqueWarnings = (...lists: (string[] | undefined)[]) => [...new Set(lists.flatMap((l) => l ?? []))];
+// viability.resolve_channels' warning: "no channel name identifies the live channel among ['DAPI', 'Alexa Fluor 647']; using channel 0 by position. …"
+const BY_POSITION = /^no channel name identifies the (live|dead) channel among \[(.*)\]; using channel (\d+) by position\b/;
+
+/** A library warning in the app's words: a Live/Dead channel taken by position names the dye it took and the setting
+    that fixes it, not the manifest key; a depth window past the stack says what the run records, not a column name.
+    Any other warning is kept as it is. */
+export function plainWarning(w: string): string {
+  const m = BY_POSITION.exec(w);
+  // depth_batch's window warning and the loader's calibration warning point at code names: say what they mean instead
+  if (!m)
+    return w
+      .replace(/\s*\(see window_covered_um\)/, ", and the run records how much of each window every stack covers")
+      .replace(/\bCheck voxel_size_um\b/, "Check the pixel size the microscope saved with the file");
+  const [, role, list, index] = m;
+  // Python's list repr: each name in single quotes, or double quotes when it holds one ("Hoechst's")
+  const names = [...list!.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1] ?? x[2] ?? "");
+  const taken = names[Number(index)] || `channel ${Number(index) + 1}`;
+  const shown = names.some(Boolean) ? `No channel name shows a ${role} dye (${names.join(", ")})` : "The stack names no channels";
+  return `${shown}, so the ${role} channel was taken by position: ${taken}. It may be the wrong stain: choose the ${role} channel in the settings if it is.`;
+}
+
+/** Server and stack warnings, each once, in the app's words (`plainWarning`). */
+export const uniqueWarnings = (...lists: (string[] | undefined)[]) => [...new Set(lists.flatMap((l) => l ?? []).map(plainWarning))];

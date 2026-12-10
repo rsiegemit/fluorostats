@@ -6,7 +6,7 @@ import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { recallExperiment, rememberExperiment } from "@/lib/host/session";
 import { safeLocalStorage } from "@/lib/storage";
 import type { ManifestKind } from "./manifest";
-import { emptyDraft, reducer, type Draft } from "./model";
+import { emptyDraft, inRunOrder, reducer, type Draft } from "./model";
 import { saveDraft } from "./savedDrafts";
 
 /** A saved experiment that would run as more than one analysis, waiting for the user's pick. */
@@ -127,7 +127,7 @@ export function useExperimentSetup() {
     kept ??= recallExperiment<Kept>();
   }
 
-  const [draft, dispatch] = useReducer(reducer, undefined, () => kept?.draft ?? emptyDraft());
+  const [draft, dispatch] = useReducer(reducer, undefined, () => inRunOrder(kept?.draft ?? emptyDraft()));
   const [started, setStarted] = useState(kept?.started ?? false);
   const [analysisId, setAnalysisId] = useState<AnalysisId | null>(kept?.analysisId ?? null);
   const [overrides, setOverrides] = useState<Partial<Record<AnalysisId, SettingValues>>>(kept?.overrides ?? {});
