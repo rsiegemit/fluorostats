@@ -395,8 +395,11 @@
   .range::-moz-range-thumb {
     background: CanvasText;
   }
+  /* the chosen segment is filled in the system's selection colours, so focus (an outline
+     outside it, never the same 2 px edge) still shows on it */
   .segOn {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+    forced-color-adjust: none;
+    background: SelectedItem;
+    color: SelectedItemText;
   }
 }

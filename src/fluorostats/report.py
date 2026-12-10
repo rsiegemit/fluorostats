@@ -331,7 +331,8 @@ def write_run_config(
     `claim_output_dir` knows which tool's outputs a folder holds. From ``params``
     only paths (as strings) and plain scalars are kept. ``nested`` adds structured
     values verbatim (e.g. a batch driver's resolved manifest); anything not
-    JSON-native in it is written as its string form.
+    JSON-native in it is written as its string form. A resolved manifest's ``sweep``
+    (`manifest.sweep_problems`) is also written at the top level.
     """
     config: dict = {} if tool is None else {"tool": tool, "status": "complete"}
     for k, v in params.items():
@@ -341,6 +342,9 @@ def write_run_config(
             config[k] = v
     if nested:
         config.update(json.loads(json.dumps(nested, default=str)))
+        resolved = config.get("resolved")
+        if isinstance(resolved, dict) and "sweep" in resolved:  # a repeat at another value
+            config["sweep"] = resolved["sweep"]
     config["_environment"] = environment()
 
     config_path = output_dir / RUN_RECORD

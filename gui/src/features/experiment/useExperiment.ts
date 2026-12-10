@@ -12,6 +12,7 @@ import { tuneHolds, useExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
 import { useChannelCheck } from "./useChannelCheck";
+import { unreadableSentence, useUnreadable } from "./unreadable";
 import { blankQuestion, runStacks } from "./blankQuestion";
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
@@ -47,7 +48,9 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     firstPlanes: firstMeta?.data?.shape[1] ?? null,
   });
   const channels = meta.data?.channels ?? [];
-  const channelNotes = useChannelCheck(draft, manifestKind, blanksUsed);
+  // files the server cannot read: the footer says so beside "Ready", not only each condition
+  const cantRead = unreadableSentence(useUnreadable(manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : []));
+  const channelNotes = [...useChannelCheck(draft, manifestKind, blanksUsed), ...(cantRead ? [cantRead] : [])];
   // files the run would measure as samples whose names look like blanks: Run asks about them first
   const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
   const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });

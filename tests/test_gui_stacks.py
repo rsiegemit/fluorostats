@@ -12,6 +12,7 @@ import pytest
 pytest.importorskip("fastapi")
 
 
+from fluorostats import viability  # noqa: E402
 from fluorostats.gui.stacks import StackCache  # noqa: E402
 from gui_data import SHAPE, png_array, served  # noqa: E402
 
@@ -26,6 +27,8 @@ def test_meta_planes_projections_volume_histogram(env):
     meta = c.get("/api/stack/meta", params={"path": b2}).json()
     assert meta["shape"] == [2, *SHAPE] and meta["voxel_size_um"] == pytest.approx([4.8, 2.5, 2.5])
     assert [ch["name"] for ch in meta["channels"]][0] and meta["channels"][1]["index"] == 1
+    names = [ch["name"] for ch in meta["channels"]]
+    assert meta["live_dead_note"] == viability.channel_note(names)  # H2: the GUI's flag
     assert png_array(c.get("/api/stack/plane", params={"path": b2, "index": 5})).shape == SHAPE[1:]
     assert png_array(
         c.get("/api/stack/plane", params={"path": b2, "axis": "y", "index": 3})

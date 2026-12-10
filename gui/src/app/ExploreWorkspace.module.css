@@ -45,3 +45,11 @@
     border-top: 1px solid var(--line-soft);
   }
 }
+
+/* Phone-wide (300 % and 400 % zoom): the stage keeps room for an image under its wrapped tools;
+   the workspace scrolls to it */
+@media (max-width: 480px) {
+  .workspace {
+    grid-template-rows: minmax(var(--phone-stage-min), 85%) auto;
+  }
+}
