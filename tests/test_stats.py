@@ -234,7 +234,7 @@ def test_mann_whitney_refuses_an_unknown_alternative():
 
 def test_mann_whitney_says_why_a_nan_p_was_not_computed():
     with patch("scipy.stats.mannwhitneyu", return_value=(1.0, float("nan"))):
-        res = mann_whitney([1.0, 2.0], [3.0, 4.0])
+        res = mann_whitney([1.0, 2.0], [3.0, 4.0], method="scipy")  # scipy computes p
     assert np.isnan(res["p"]) and res["reason"] == "test not computable"
 
 
@@ -420,7 +420,8 @@ def test_all_lists_every_public_function():
     }
     # plus the constants and the pooled/two-factor tests re-exported from stats_combine
     reexported = set(stats_combine.__all__)
-    assert set(stats.__all__) - {"REDUCERS", "MIN_N"} == public | reexported
+    constants = {"REDUCERS", "MIN_N", "MWU_METHODS", "MWU_METHOD_ENV", "EXACT_MAX_N"}
+    assert set(stats.__all__) - constants == public | reexported
     assert all(getattr(stats, n) is getattr(stats_combine, n) for n in reexported)
 
 
@@ -564,3 +565,71 @@ def test_welch_t_follows_the_minimum_n_rule(x, y):
     assert np.isnan(res["t"]) and np.isnan(res["p"])
     assert (res["n_x"], res["n_y"], res["reason"]) == (len(x), len(y), f"n<{stats.MIN_N}")
     assert stats.welch_t([1.0, 2.0], [3.0, 5.0])["reason"] == ""
+
+
+# ---------------------------------------------------------------------------
+# mann_whitney's p method: exact under ties by default, scipy's on request
+# ---------------------------------------------------------------------------
+
+
+def _permutation_p(x, y, alternative):
+    """The exact permutation p of the rank sum, by scipy's own enumeration."""
+    from scipy import stats as sps
+
+    def rank_sum(a, b):
+        return sps.rankdata(np.concatenate([a, b]))[: len(a)].sum()
+
+    return sps.permutation_test(
+        (x, y), rank_sum, permutation_type="independent", alternative=alternative,
+        n_resamples=np.inf, vectorized=False,
+    ).pvalue  # fmt: skip
+
+
+def test_mann_whitney_with_ties_never_goes_below_the_exact_floor():
+    # Regression (H1): three tied zeros against three larger values gave the normal
+    # approximation's p = 0.064, below the 0.1 that 3 vs 3 can reach at all.
+    tied = ([0.0, 0.0, 0.0], [1.0, 2.0, 3.0])
+    assert stats.mann_whitney(*tied)["p"] == pytest.approx(0.1)
+    assert stats.mann_whitney(*tied, method="scipy")["p"] < 0.1  # the earlier method, kept
+
+
+@pytest.mark.parametrize("alternative", ["two-sided", "less", "greater"])
+def test_mann_whitney_exact_p_is_the_permutation_p_under_ties(alternative):
+    rng = np.random.default_rng(3)
+    for _ in range(20):
+        x = rng.integers(0, 4, rng.integers(2, 7)).astype(float)
+        y = rng.integers(0, 5, rng.integers(2, 7)).astype(float)
+        if np.ptp(np.concatenate([x, y])) == 0:
+            continue
+        got = stats.mann_whitney(x, y, alternative)["p"]
+        assert got == pytest.approx(_permutation_p(x, y, alternative), abs=1e-12)
+
+
+def test_mann_whitney_exact_p_without_ties_is_scipys_exact_test():
+    from scipy import stats as sps
+
+    rng = np.random.default_rng(4)
+    x, y = rng.normal(size=12), rng.normal(size=15) + 0.8  # scipy's default: asymptotic
+    want = sps.mannwhitneyu(x, y, method="exact").pvalue
+    assert stats.mann_whitney(x, y)["p"] == pytest.approx(want, abs=1e-12)
+
+
+def test_mann_whitney_above_the_exact_size_uses_the_normal_approximation():
+    from scipy import stats as sps
+
+    x = np.arange(30.0) % 7  # ties, 30 + 25 values > EXACT_MAX_N
+    y = np.arange(25.0) % 5 + 1
+    assert x.size + y.size > stats.EXACT_MAX_N
+    assert stats.mann_whitney(x, y)["p"] == sps.mannwhitneyu(x, y).pvalue
+
+
+def test_mann_whitney_method_follows_the_environment(monkeypatch):
+    tied = ([0.0, 0.0, 0.0], [1.0, 2.0, 3.0])
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")
+    assert stats.mwu_method() == "scipy" and stats.mann_whitney(*tied)["p"] < 0.1
+    assert stats.mann_whitney(*tied, method="exact")["p"] == pytest.approx(0.1)  # given wins
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "")
+    assert stats.mwu_method() == "exact"
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "asymptotic")
+    with pytest.raises(ValueError, match="Mann-Whitney method must be one of"):
+        stats.mann_whitney(*tied)
