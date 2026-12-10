@@ -118,6 +118,15 @@ describe("conditionsFromFolders", () => {
     expect(out.notes).toEqual(["The folder has no sub-folders, so its stacks were split into conditions by name: 4h, 12 h."]);
   });
 
+  it("gives each material its own blanks when the blank names say which", () => {
+    const flat = listing("/d/Two gels", ["Lab Gel 4h_1.tif", "Lab Gel 4h_2.tif", "Hybrid 4h_1.tif", "Hybrid 4h_2.tif", "Lab Gel blank.tif", "Hybrid blank.tif"]);
+    const out = conditionsFromFolders(flat, []);
+    expect(out.draft.conditions.map((c) => [c.name, names(c.blanks.map((path) => ({ path })))])).toEqual([
+      ["Hybrid 4h", ["Hybrid blank.tif"]],
+      ["Lab Gel 4h", ["Lab Gel blank.tif"]],
+    ]);
+  });
+
   it("splits by name only when every group has at least two stacks", () => {
     const out = conditionsFromFolders(listing("/d/Gel", ["Day 1 (1).tif", "Day 1 (2).tif", "Day 5 (1).tif", "odd.tif"]), []);
     expect(out.draft.conditions.map((c) => c.name)).toEqual(["Gel"]);

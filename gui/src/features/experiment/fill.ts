@@ -71,6 +71,23 @@ function splitByName(samples: string[]): [string, string[]][] | null {
   return named.sort(([a], [b]) => naturalCompare(a, b));
 }
 
+/** The words of a blank's name that can name a material ("Lab Gel blank (2)" → lab, gel). */
+const materialWords = (path: string) =>
+  fileStem(basename(path))
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((w) => w.length > 1 && !/^(?:blank|control|ctrl|no|fluo|fluoro|fluorescence)$/.test(w));
+
+/** The shared blanks a condition takes: those whose names share a word with the condition's (its material), else all of them. */
+function blanksNamedFor(condition: string, blanks: string[]): string[] {
+  const words = new Set(condition.toLowerCase().split(/[^a-z]+/));
+  const named = blanks.filter((b) => materialWords(b).some((w) => words.has(w)));
+  return named.length ? named : blanks;
+}
+
+/** Whether a flat folder's stacks name two or more conditions ("Day 1 (1)", "Day 5 (1)", …). */
+export const splitsByName = (paths: readonly string[]) => splitByName(paths.filter((p) => !isBlankName(p))) !== null;
+
 export interface Filled {
   draft: Draft;
   /** What the fill could not use, in plain words. */
@@ -85,7 +102,7 @@ function conditionFrom(name: string, color: number, volumes: string[], sharedBla
     id: newId("c"),
     name,
     color: colorAt(color),
-    blanks: blanks.length ? blanks : sharedBlanks,
+    blanks: blanks.length ? blanks : blanksNamedFor(name, sharedBlanks),
     stacks: samples.map((p) => makeStack(p, extras.get(fileStem(basename(p))) ?? null)),
   };
 }

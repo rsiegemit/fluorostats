@@ -18,6 +18,9 @@ describe("top bar document name", () => {
     expect(documentName(null, null)).toBe("");
     expect(documentName("/Exp/s1.tif", null)).toBe("Exp");
   });
+  it("is the stack's own folder when the folder above it is a library root", () => {
+    expect(documentName("/home/Downloads/Day study/Day 1 (1).oib", null, ["/home/Downloads"])).toBe("Day study");
+  });
   it("drops the date a folder name ends in, since the date shows beside it", () => {
     expect(documentName("/data/Lab Dextran 19.11.2026/ALMA 1%/dextran 1.oib", null)).toBe("Lab Dextran");
     expect(documentName(null, "/data/Lab Dextran 19.11.2026")).toBe("Lab Dextran");

@@ -47,6 +47,8 @@ describe("RunPanel", () => {
     expect(screen.queryByText("Ready to run.")).not.toBeInTheDocument();
     expect(screen.getByText("One question before the run:")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mark it as an extra field" })).toHaveFocus();
+    // the samples each condition keeps are always said
+    expect(screen.getByText(/Marking it would leave Gel with 3 samples\./)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Run anyway" }));
     expect(run).toHaveBeenCalledOnce();
@@ -59,5 +61,11 @@ describe("RunPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(screen.getByText(/would leave 4 h with 1 sample/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Run anyway" })).toHaveFocus();
+  });
+
+  it("flags a stack whose channels are not the others' before the run", () => {
+    const ex = { ...experiment(vi.fn(() => Promise.resolve())), channelNotes: ["Day 5 (1) has DAPI and Alexa Fluor 647, not Alexa Fluor 488 and PI like the other stacks: its live and dead channels would be wrong."] } as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText(/Day 5 \(1\) has DAPI and Alexa Fluor 647/)).toBeInTheDocument();
   });
 });
