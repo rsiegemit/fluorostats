@@ -539,8 +539,10 @@ def shortcut_viability(
     per_slice = [plane(i) for i in range(nz)]
     counted = [v for v in per_slice if v == v]
     return {
-        "viability_3d": _viability(lm.sum(), dm.sum()),
-        "viability_mip": _viability(lm.max(axis=z_axis).sum(), dm.max(axis=z_axis).sum()),
+        "viability_3d": _viability(float(lm.sum()), float(dm.sum())),
+        "viability_mip": _viability(
+            float(lm.max(axis=z_axis).sum()), float(dm.max(axis=z_axis).sum())
+        ),
         "viability_midplane": per_slice[nz // 2],
         "viability_brightest": per_slice[int(np.argmax(sums))],
         "viability_mean_slices": float(np.mean(counted)) if counted else float("nan"),
