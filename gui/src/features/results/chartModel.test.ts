@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { circularBins, groupSummaries, paddedDomain, scatterGroups, smallSampleSpread } from "./chartModel";
+import { circularBins, extent, groupSummaries, paddedDomain, scatterGroups, smallSampleSpread } from "./chartModel";
 import { binEdges } from "./domainsModel";
 
 describe("round bins for angles", () => {
@@ -35,6 +35,18 @@ describe("histogram bins", () => {
     const edges = binEdges(groups, null, 16, null);
     expect(edges[0]!).toBeLessThanOrEqual(-2.5);
     expect(edges[edges.length - 1]!).toBeGreaterThanOrEqual(3);
+  });
+
+  it("take every value of a large run (hundreds of thousands of objects), not too many for the engine", () => {
+    const values = Array.from({ length: 400_000 }, (_, i) => 1 + (i % 997) / 10);
+    const edges = binEdges([{ name: "A", series: 0, values, excluded: 0 }], null, 16, null);
+    expect(edges[0]!).toBeLessThanOrEqual(1);
+    expect(edges.at(-1)!).toBeGreaterThanOrEqual(100.6);
+    const [lo, hi] = paddedDomain(values);
+    expect(lo).toBe(0);
+    expect(hi).toBeGreaterThanOrEqual(100.6);
+    expect(extent(values)).toEqual([1, 100.6]);
+    expect(extent([])).toEqual([Infinity, -Infinity]);
   });
 });
 

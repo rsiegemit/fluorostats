@@ -69,11 +69,6 @@ function DataTable({ file, tool, perSample, run }: { file: RunFile; tool: Analys
           <TableChart table={table.data} tool={tool} conditions={run} />
         </div>
       )}
-      {table.data?.truncated && (
-        <div className={s.notice}>
-          <Notice tone="info">Showing the first {table.data.rows.length.toLocaleString("en-US")} rows. Download the CSV for all of them.</Notice>
-        </div>
-      )}
       {table.isPending ? (
         <div className={s.skeleton}>
           {Array.from({ length: 8 }, (_, i) => (

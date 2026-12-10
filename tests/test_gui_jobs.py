@@ -272,10 +272,18 @@ def test_results_tables_and_raw_files(env):
         "columns": ["a", "b", "c"],
         "rows": [[1.0, None, "x"], [2.0, 3.5, "y"]],
         "truncated": False,
+        "total": 2,
     }
-    assert c.get("/api/run/table", params={"path": f"{run}/table.csv", "max_rows": 1}).json()[
-        "truncated"
-    ]
+    capped = c.get("/api/run/table", params={"path": f"{run}/table.csv", "max_rows": 1}).json()
+    # a capped table says how many rows the file holds, so a view can say what it leaves out
+    assert capped["truncated"] and capped["rows"] == [[1.0, None, "x"]] and capped["total"] == 2
+    # 0: every row (charts draw every object, never the first few thousand)
+    every = c.get("/api/run/table", params={"path": f"{run}/table.csv", "max_rows": 0}).json()
+    assert every == table
+    assert (
+        c.get("/api/run/table", params={"path": f"{run}/table.csv", "max_rows": -1}).status_code
+        == 422
+    )
     assert c.get("/api/run/table", params={"path": f"{run}/fig.png"}).status_code == 400
     assert c.get("/api/run", params={"path": f"{run}/fig.png"}).status_code == 404
     # a folder without run_config.json is not a run: never walked
