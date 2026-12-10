@@ -64,8 +64,10 @@ const SUMMARY_TITLES: Record<string, string> = {
 export function figureTitle(stem: string): string {
   const base = stem.split("/").pop() ?? stem;
   const key = base.replace(/^fig_/, "");
-  const measure = metricInfo(key).label;
-  const named = SUMMARY_TITLES[key] ?? (measure !== humanise(key) ? measure : null);
+  // a plot of one measure by its kind ("live_cov_frac_box", "strip_volume_fraction") is titled by the measure
+  const measureKey = key.replace(/_(box|bar|strip)$/, "").replace(/^(box|bar|strip)_/, "");
+  const measure = metricInfo(measureKey).label;
+  const named = SUMMARY_TITLES[key] ?? (measure !== humanise(measureKey) ? measure : null);
   if (named) return named;
   const liveDead = LIVEDEAD.test(key);
   const words = onceOver(key.replace(LIVEDEAD, "").replace(/_/g, " ").trim());
