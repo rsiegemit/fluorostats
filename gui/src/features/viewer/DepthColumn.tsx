@@ -53,12 +53,15 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
   const onChange = (i: number) => setIndex(axis, i);
   // how many structures each plane cuts through (depth only), drawn as an area
   const counts = useApp((st) => (axis === "z" ? st.overlay?.perSlice : null));
-  const shown = counts && counts.length === length ? counts : null;
+  // or a depth preview's signal per slice (dye penetration): the profile beside the image
+  const signal = useApp((st) => (axis === "z" ? st.signal : null));
+  const found = counts && counts.length === length ? counts : null;
+  const shown = found ?? (signal && signal.length === length ? signal : null);
   const area = shown ? countsPath(shown, AREA_W, 1000) : null;
   const at = planeFraction(value, length);
   const um = fmtNumber(value * umPerStep, 1);
   const span = (length - 1) * umPerStep || 1;
-  const room = useRoom(track, words, shown ? 3 : 2);
+  const room = useRoom(track, words, found ? 3 : 2);
   const ticks = depthTicks((length - 1) * umPerStep).filter((t) => !room || clear(t / span, at, room));
 
   const fromPointer = (clientY: number) => {
@@ -69,7 +72,7 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
 
   return (
     <div className={s.column} style={{ height }}>
-      <p className={s.head}>{shown ? "Found per depth" : NAMES[axis]}</p>
+      <p className={s.head}>{found ? "Found per depth" : shown ? "Signal per depth" : NAMES[axis]}</p>
       <div
         ref={track}
         className={s.plot}
@@ -98,7 +101,7 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
             {fmtNumber(t, 0)} µm
           </span>
         ))}
-        <Marker words={words} at={at} um={um} plane={`slice ${value + 1}`} found={shown ? `${shown[value]} found` : null} />
+        <Marker words={words} at={at} um={um} plane={`slice ${value + 1}`} found={found ? `${found[value]} found` : null} />
       </div>
     </div>
   );
