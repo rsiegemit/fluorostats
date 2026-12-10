@@ -20,6 +20,10 @@ describe("unreadable stacks", () => {
 
   it("says each file and why in one sentence, and what the run does with them", () => {
     expect(unreadableSentence(new Map())).toBeNull();
+    // a reason that ends its own sentence does not end it twice
+    expect(unreadableSentence(new Map([["/d/a.oib", "the plane files do not match, so it is not read."]]))).toBe(
+      "1 file can't be read: a — the plane files do not match, so it is not read. The run measures the rest and lists it as not measured.",
+    );
     expect(unreadableSentence(new Map([["/d/B/cut.tif", "the file is truncated or damaged"]]))).toBe(
       "1 file can't be read: cut — the file is truncated or damaged. The run measures the rest and lists it as not measured.",
     );
