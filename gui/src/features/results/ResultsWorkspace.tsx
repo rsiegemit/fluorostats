@@ -38,7 +38,7 @@ export function ResultsWorkspace() {
   const fallback = !jobId && !path ? defaultRun(sorted, scoring ? SCORABLE : undefined) : undefined;
   useEffect(() => {
     // a request to set up a trend or a score (the palette's) carries on to the run opened
-    if (fallback) setParams({ job: fallback.id, ...(params.get("trend") && { trend: "1" }), ...(scoring && { score: "1" }) }, { replace: true });
+    if (fallback) setParams({ job: fallback.id, ...(params.get("trend") && { trend: "1" }), ...(scoring && { score: "1" }), ...(params.get("table") && { table: "1" }) }, { replace: true });
   }, [fallback, setParams, params, scoring]);
 
   const { folders, forgetFolder } = useRecentFolders(path, jobId);

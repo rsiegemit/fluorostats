@@ -3,6 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import type { Run } from "@/api/types";
 import { Button, Dialog, Notice } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
+import { dirname } from "@/lib/format";
+import s from "./RunView.module.css";
 
 /** The runs whose objects can be scored against a ground truth: 2D and 3D runs, which can save them as label images. */
 export const SCORABLE: readonly string[] = ["quant2d", "quant3d"];
@@ -10,9 +12,10 @@ export const SCORABLE: readonly string[] = ["quant2d", "quant3d"];
 const TITLE = "Score against ground truth…";
 
 /**
- * A 2D or 3D run's "Score against ground truth…": every label image the run saved, scored
- * against a folder of true label images matched by name (`validate --batch`). A run that saved
- * none says how to make one that does. Opened at once when Results was asked to (`?score=1`).
+ * A 2D or 3D run's "Score against ground truth…", above its results when it saved its objects:
+ * every label image it saved, scored against a folder of true label images matched by name
+ * (`validate --batch`). Asked for (`?score=1`, the palette's) on a run that saved none, it says
+ * how to make one that does.
  */
 export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const [params, setParams] = useSearchParams();
@@ -31,12 +34,19 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
       );
   };
   const saved = run.config?.save_labels === true;
+  // the truth is looked for beside the data the run read
+  const read = typeof run.config?.input_dir === "string" ? run.config.input_dir : null;
   return (
     <>
-      <Button variant="quiet" onClick={() => setOpen(true)}>
-        {TITLE}
-      </Button>
-      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true }} run={{ path, control: null }} onClose={close} />}
+      {saved && (
+        <p className={s.scoreBar}>
+          This run saved its objects as label images.
+          <Button size="sm" onClick={() => setOpen(true)}>
+            {TITLE}
+          </Button>
+        </p>
+      )}
+      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true }} run={{ path, control: null }} browseFrom={read ? dirname(read) : undefined} onClose={close} />}
       {open && !saved && (
         <Dialog
           title="Score against ground truth"
