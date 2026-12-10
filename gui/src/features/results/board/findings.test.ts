@@ -106,6 +106,11 @@ describe("finding sentences", () => {
     expect(captionLine([], [gel, high])).toBe(""); // the results list already says "Not tested"
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: too few samples in GelMA.");
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
+    // samples there, but none with a value (a fit that failed on each): said as it is
+    const noValues = { ...group("GelMA", 6, []), nPrimary: 3, missing: 3 };
+    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [noValues, overlap])).toBe("Not tested: no sample of GelMA has a value for this measure.");
+    const oneValue = { ...group("GelMA", 6, [18]), nPrimary: 3, missing: 2 };
+    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [oneValue, overlap])).toBe("Not tested: only 1 of the 3 samples of GelMA has a value for this measure.");
     expect(gist([gel, high], tests)).toBe("No clear difference");
     expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest in ALMA 1.5%");
     // a condition with no value at all (no accepted fit) is never passed over in silence
