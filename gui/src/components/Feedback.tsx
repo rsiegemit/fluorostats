@@ -79,8 +79,8 @@ export function Notice({ tone = "warn", title, live = false, children }: NoticeP
 
 /** A notice's answers: small buttons on a line of their own under its sentence, reading from the left, as
     an alert's are (never links underlined in the sentence: this is an app, not a page). */
-export function NoticeActions({ children }: { children: ReactNode }) {
-  return <span className={s.noticeActions}>{children}</span>;
+export function NoticeActions({ children, alert = false }: { children: ReactNode; alert?: boolean }) {
+  return <span className={clsx(s.noticeActions, alert && s.alertActions)}>{children}</span>;
 }
 
 /** Where content will be: one line saying what goes here, and the action that fills it. */

@@ -17,9 +17,10 @@ import { StackTile } from "./StackTile";
 import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
+import { withoutCondition } from "./naming";
 
 /** The characters a tile's name holds: its width (--tile and --space-4, 112 px) over a character of --text-md (about 7.5 px). */
-const TILE_CHARS = 14;
+const TILE_CHARS = 11;
 
 export interface ConditionRowProps {
   draft: Draft;
@@ -115,7 +116,8 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
-  const shortNames = distinctNames(c.stacks.map(stackName), TILE_CHARS);
+  // the condition's name is the row's header: a caption never repeats it
+  const shortNames = distinctNames(c.stacks.map((st) => withoutCondition(stackName(st), c.name)), TILE_CHARS);
   const openInExplore = useOpenInExplore();
   const move = (stackId: string, key: string) => {
     const action = keyboardMove(draft, stackId, key);

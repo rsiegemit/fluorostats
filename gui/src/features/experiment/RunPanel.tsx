@@ -163,7 +163,7 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
     <Notice>
       <span id="run-extras">{`${extrasLine(n)} would be counted as samples.`}</span>{" "}
       {left.length > 0 && <span id="run-extras-left">{`Marking ${n === 1 ? "it" : "them"} would leave ${left.join(", ")}.`} </span>}
-      <NoticeActions>{thin ? [runAnyway, mark] : [mark, runAnyway]}</NoticeActions>
+      <NoticeActions alert>{thin ? [runAnyway, mark] : [mark, runAnyway]}</NoticeActions>
     </Notice>
   );
 }
@@ -255,7 +255,8 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         variant="primary"
         className={s.run}
         data-command="run"
-        disabled={disabled}
+        // while a question is open, its answers run (or not): Run waits, as an alert's window does
+        disabled={disabled || !!q.shown}
         loading={ex.submitting}
         onClick={q.press}
         aria-describedby={ex.blocked ? "run-blocked" : q.shown ? `run-${q.shown}` : undefined}

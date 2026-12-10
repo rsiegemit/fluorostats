@@ -34,8 +34,8 @@
   font-size: var(--text-xs);
 }
 .tile {
-  width: var(--tile);
-  height: var(--tile);
+  width: var(--tile-short);
+  height: var(--tile-short);
 }
 .row {
   width: var(--control-sm);
