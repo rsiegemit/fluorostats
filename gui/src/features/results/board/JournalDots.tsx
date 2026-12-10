@@ -3,14 +3,16 @@ import clsx from "clsx";
 import type { ScaleLinear } from "d3-scale";
 
 import { useWidth } from "../hooks";
-import { jitter, type MetricSpec, type StripGroup, type StripPoint } from "../summaryModel";
+import { jitter, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { bareValue, boxOf, colorOf, countLines, dotScales, tickText, type Margins } from "./dotScales";
 import { DotTip, type Tip } from "./DotTip";
-import { ANGLE, CHAR_EM, countCaption, nameLayout, type NameLayout } from "./labelLayout";
+import { ANGLE, CHAR_EM, countCaption, MOST_COLUMNS, nameLayout, type NameLayout } from "./labelLayout";
 import { DOT_R, placeMeans, type MeanLabel } from "./meanLabels";
-import { SeriesMark, seriesGlyph } from "../SeriesMark";
-import { samplesText, sampleName, valueText, valueWithUnit } from "./words";
+import { seriesGlyph } from "../SeriesMark";
+import { Dot, Key, type Roving } from "./chartMarks";
+import { JournalRows } from "./JournalRows";
+import { samplesText, valueText, valueWithUnit } from "./words";
 import s from "./JournalDots.module.css";
 
 export interface DotOptions {
@@ -30,13 +32,6 @@ const BASE_BOTTOM = 4;
 const MARK_ROW = 1.1;
 /** On screen, room under the last count line, so "1 no value" does not sit on the panel's edge (px, the 8-pt grid's step). */
 const FOOT_PAD = 8;
-
-/** Where a chart's single tab stop is among its samples, and how the arrows move it. */
-interface Roving {
-  start: number;
-  focus: number;
-  move: (to: number) => void;
-}
 
 interface Props {
   metric: MetricSpec;
@@ -122,8 +117,13 @@ function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, 
   return cols.map((c, i) => ({ ...c, label: labels[i] ?? null }));
 }
 
-/** The journal dot chart: one column per condition, every sample a dot, the mean a bar with its value, direct labels under the axis. */
+/** The journal dot chart: one column per condition (rows, past MOST_COLUMNS), every sample a dot, the mean a bar with its value, direct labels. */
 export function JournalDots(props: Props) {
+  return props.groups.length > MOST_COLUMNS ? <JournalRows {...props} options={props.options ?? SCREEN} /> : <JournalColumns {...props} />;
+}
+
+/** The journal dot chart in columns: every sample a dot, the mean a bar with its value, direct labels under the axis. */
+function JournalColumns(props: Props) {
   const { metric, groups, pair = null, bracket = null, options = SCREEN, figure = null } = props;
   const [ref, measured] = useWidth<HTMLDivElement>();
   const svg = useRef<SVGSVGElement>(null);
@@ -352,81 +352,6 @@ function Box({ g, cx, y, color }: { g: StripGroup; cx: number; y: ScaleLinear<nu
       <line x1={cx} x2={cx} y1={y(b.q3)} y2={y(b.high)} />
       <rect x={cx - 16} width={32} y={y(b.q3)} height={Math.max(1, y(b.q1) - y(b.q3))} />
       <line className={s.median} x1={cx - 16} x2={cx + 16} y1={y(b.median)} y2={y(b.median)} />
-    </g>
-  );
-}
-
-interface DotProps {
-  p: StripPoint;
-  x: number;
-  y: number;
-  color: string;
-  /** The condition's series: its shape past the twelve colours. */
-  series: number;
-  group: string;
-  /** The condition's mean and count, for the tooltip. */
-  summary: string;
-  metric: MetricSpec;
-  pointer: boolean;
-  onTip: (t: Tip | null) => void;
-  /** Its place among the chart's samples, for the chart's one tab stop. */
-  index: number;
-  roving: Roving;
-}
-
-/** Where a key moves the chart's tab stop from sample `i` (null: not a moving key). */
-function moveTo(key: string, i: number): number | null {
-  if (key === "ArrowRight" || key === "ArrowDown") return i + 1;
-  if (key === "ArrowLeft" || key === "ArrowUp") return i - 1;
-  if (key === "Home") return 0;
-  if (key === "End") return Number.MAX_SAFE_INTEGER;
-  return null;
-}
-
-/** A sample: filled, or open for an extra field; on screen a target that opens its tooltip, one tab stop per chart. */
-function Dot({ p, x, y, color, series, group, summary, metric, pointer, onTip, index, roving }: DotProps) {
-  const tip = (pinned: boolean) => onTip({ x, y, group, summary, point: p, pinned });
-  return (
-    <g>
-      <SeriesMark series={series} className={p.aux ? s.dotAux : s.dot} cx={x} cy={y} r={R} style={p.aux ? { stroke: color } : { fill: color }} />
-      {pointer && (
-        <circle
-          className={s.hit}
-          cx={x}
-          cy={y}
-          r={9}
-          role="button"
-          tabIndex={index === roving.focus ? 0 : -1}
-          data-dot={index}
-          aria-label={`${sampleName(p.label, group)}, ${group}${p.aux ? ", extra field, not counted" : ""}: ${valueWithUnit(p.value, metric)}`}
-          onMouseEnter={() => tip(false)}
-          onFocus={() => tip(false)}
-          onClick={() => tip(true)}
-          onKeyDown={(e) => {
-            const to = moveTo(e.key, index);
-            if (to !== null) {
-              e.preventDefault();
-              roving.move(to);
-            } else if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              tip(true);
-            }
-          }}
-          data-export="skip"
-        />
-      )}
-    </g>
-  );
-}
-
-/** The key under the chart when it draws extra fields: what a hollow dot is. */
-function Key({ x, y }: { x: number; y: number }) {
-  return (
-    <g>
-      <circle className={s.keyDot} cx={x + R} cy={y - R + 1} r={R - 0.5} />
-      <text className={s.key} x={x + 2 * R + 6} y={y}>
-        extra field: drawn, not in the means or tests
-      </text>
     </g>
   );
 }

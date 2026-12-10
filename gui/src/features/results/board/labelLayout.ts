@@ -5,6 +5,9 @@
 // arithmetic on an estimate of the text's width, so the board and the exported figure
 // lay out the same way. Where each mean's value goes is meanLabels.
 
+/** Above this many conditions a dot chart turns on its side (JournalRows): names on rows read whole, never angled. */
+export const MOST_COLUMNS = 8;
+
 /** A character's mean width, in ems of its text, for the UI and figure faces (digits and lower case). */
 export const CHAR_EM = 0.58;
 /** The longest name an angled label shows before its ellipsis. */

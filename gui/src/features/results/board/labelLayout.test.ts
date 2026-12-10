@@ -40,8 +40,10 @@ describe("the exported figure's width", () => {
   it("starts wider for many conditions and suggests a wider one while the names are crowded", () => {
     expect([startWidth(4), startWidth(7), startWidth(9)]).toEqual(["one", "wide", "two"]);
     expect(widerFigure(["A", "B"], { width: "one", pt: 7 })).toBeNull();
-    expect(widerFigure(NINE, { width: "one", pt: 7 })).toEqual({ width: "two", label: "Two columns, 174 mm" });
-    expect(widerFigure(NINE, { width: "two", pt: 7 })).toBeNull();
+    const eight = NINE.slice(1);
+    expect(widerFigure(eight, { width: "one", pt: 7 })).toEqual({ width: "two", label: "Two columns, 174 mm" });
+    expect(widerFigure(eight, { width: "two", pt: 7 })).toBeNull();
+    expect(widerFigure(NINE, { width: "one", pt: 7 })).toBeNull(); // nine are drawn in rows, names whole
     expect(crowded(NINE, 40, 12)).toBe(true);
   });
 });
