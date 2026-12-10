@@ -69,7 +69,10 @@ describe("one colour per condition on every surface", () => {
       order: "A, Control, B",
       colors: `A=${paper[board.A!]}, Control=${paper[CONTROL_SERIES]}, B=${paper[board.B!]}`,
     });
-    // a recoloured control keeps the user's colour; a name with a comma is left to the command
-    expect(figureCommandColors([{ ...groups[1]!, color: "#abcdef" }, { ...groups[0]!, name: "A, B" }], paper)).toEqual({ order: "Control", colors: "Control=#abcdef" });
+    // a recoloured control keeps the user's colour; a name with a comma is quoted, as the command reads it
+    expect(figureCommandColors([{ ...groups[1]!, color: "#abcdef" }, { ...groups[0]!, name: "A, B" }], paper)).toEqual({
+      order: 'Control, "A, B"',
+      colors: `Control=#abcdef, "A, B"=${paper[board.A!]}`,
+    });
   });
 });

@@ -574,7 +574,7 @@ def _plot_order(df: pd.DataFrame, given: str | None) -> list[str] | None:
     if not given:
         return None
     present = sorted(df["condition"].unique())
-    named = [c for c in dict.fromkeys(g.strip() for g in given.split(",")) if c in present]
+    named = [c for c in dict.fromkeys(cli_options.split_items(given)) if c in present]
     return named + [c for c in present if c not in named]
 
 

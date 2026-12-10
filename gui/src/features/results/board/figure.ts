@@ -2,6 +2,7 @@
 // real size, so the PNG scale that reaches 600 dpi follows from it.
 
 import { figureHexOf, figureSeriesHex } from "@/lib/color";
+import { listItem } from "@/lib/format";
 import { crowded } from "./labelLayout";
 import { columnBand, journalSides } from "./dotScales";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
@@ -80,13 +81,11 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
 /**
  * The figure command's --order and --colors for `groups`: the board's order, each condition
  * in its paper colour from the one condition map (a recoloured control in the user's), so
- * the command's PDF matches the screen. A name holding a comma cannot be listed; the
- * command then colours it itself.
+ * the command's PDF matches the screen. A name holding a comma is quoted (`listItem`).
  */
 export function figureCommandColors(groups: readonly Pick<StripGroup, "name" | "series" | "color">[], paper: readonly string[] = figureSeriesHex()): { order: string; colors: string } {
-  const listable = groups.filter((g) => !g.name.includes(","));
   return {
-    order: listable.map((g) => g.name).join(", "),
-    colors: listable.map((g) => `${g.name}=${g.color ?? figureHexOf(paper, g.series)}`).join(", "),
+    order: groups.map((g) => listItem(g.name)).join(", "),
+    colors: groups.map((g) => `${listItem(g.name)}=${g.color ?? figureHexOf(paper, g.series)}`).join(", "),
   };
 }

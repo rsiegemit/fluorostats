@@ -65,6 +65,13 @@ export function orderedSeries(groups: readonly string[], control: string | null)
   return trendOrder(groups, control);
 }
 
+/** The column whose values a figure's colours name: a kind that labels rows and takes no groups (a lollipop) colours its labels; any other, its groups. */
+export function colourColumnOf(cmd: Command, variant: Variant | null, values: SettingValues, columns: readonly string[]): string | null {
+  if (!variant || variant.takes.includes("group") || !variant.takes.includes("label")) return groupColumnOf(cmd, values, columns);
+  const label = [values.label, variant.defaults.label].find((v): v is string => typeof v === "string" && v !== "");
+  return label ?? firstPresent(cmd.column_defaults.label ?? [], columns);
+}
+
 /** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */
 export const orderStart = (cmd: Command, groups: readonly string[], control: string | null = null): SettingValues =>
   Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, trendOrder(groups, control).join(", ")]));
@@ -72,12 +79,17 @@ export const orderStart = (cmd: Command, groups: readonly string[], control: str
 /**
  * A figure's --order and --colors from the run its table is of: the table's groups in the
  * run's order, each in its condition colour (`figureCommandColors`), so the PDF matches the
- * screen. Every figure the GUI starts takes them here. None outside a run, when no group is
- * one of the run's conditions, or for another command.
+ * screen. Every figure the GUI starts takes them here. Outside a run, or when no group is one
+ * of the run's conditions, the colours alone: each group in the board's colour for its name,
+ * so the library's own palette never draws a figure the GUI starts. None for another command.
  */
 export function runColorsStart(cmd: Command, groups: readonly string[], run: Pick<ParentRun, "order" | "control" | "recolour"> | undefined, paper?: readonly string[]): SettingValues {
   const order = run?.order ?? [];
-  if (cmd.id !== "figure" || !run || !groups.some((g) => order.includes(g))) return {};
+  if (cmd.id !== "figure" || groups.length === 0) return {};
+  if (!run || !groups.some((g) => order.includes(g))) {
+    const own = conditionSeries(groups);
+    return { colors: figureCommandColors(groups.map((name, i) => ({ name, series: own[i]! })), paper).colors };
+  }
   const names = groupOrder(groups, order);
   const series = conditionSeries(names, run.control, order);
   const recoloured = (name: string) => (run.recolour && name === run.control ? run.recolour : undefined);

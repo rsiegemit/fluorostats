@@ -13,9 +13,12 @@ describe("a folder run's own plots", () => {
       plot_percent: true,
     });
   });
-  it("leave out a name that cannot be listed, and only scale when the conditions are not known yet", () => {
-    // the unlistable name still holds its colour, so C keeps the board's second colour
-    expect(plotLook(["A, B", "C"], "parent", paper)).toMatchObject({ plot_order: "C", plot_colors: "C=#100002" });
+  it("quote a name holding a comma or a quote, and only scale when the conditions are not known yet", () => {
+    // every condition is listed in its board colour: none is left to the library's palette
+    expect(plotLook(["A, B", "x=y", 'say "hi"'], "parent", paper)).toMatchObject({
+      plot_order: '"A, B", x=y, "say ""hi"""',
+      plot_colors: '"A, B"=#100001, x=y=#100002, "say ""hi"""=#100003',
+    });
     expect(plotLook(["A"], "filename", paper)).toEqual({ plot_percent: true });
     expect(plotLook([], "parent", paper)).toEqual({ plot_percent: true });
   });
