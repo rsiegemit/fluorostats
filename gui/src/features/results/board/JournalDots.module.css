@@ -44,7 +44,8 @@
   stroke-linejoin: round;
   paint-order: stroke;
 }
-.name {
+.name,
+.nameMark {
   fill: var(--ink);
   font-size: var(--text-sm);
 }
@@ -145,6 +146,11 @@
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
+/* the condition's mean and count: said here when the chart has no room to write them */
+.tipSummary {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
 .open {
   justify-self: start;
   margin-top: var(--space-half);
@@ -216,6 +222,7 @@
 .meanValue,
 .box,
 .name,
+.nameMark,
 .count {
   pointer-events: none;
 }

@@ -10,6 +10,11 @@
   background: var(--sunk);
   overflow: auto;
 }
+/* the preview shrunk to the sheet from its top left corner, its box as wide as the figure */
+.scaled {
+  width: max-content;
+  transform-origin: top left;
+}
 .paper {
   box-sizing: border-box;
   max-width: 100%;

@@ -214,6 +214,9 @@ describe("settings as the analysis form labels them", () => {
     expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Tracer channel", value: "FITC-dextran" });
     const bare = { ...domains, resolved: { ...domains.resolved, channel_names: undefined } };
     expect(byKey(readRecord(bare, catalog)).get("channel")?.value).toBe("Channel 2"); // index 1, counted from 1 as the form counts
+    // a reader's stand-in ("Ch2") is no dye: the channel is named by its place, as the form names it
+    const standIn = { ...domains, resolved: { ...domains.resolved, channel_names: ["Ch1", "Ch2"] } };
+    expect(byKey(readRecord(standIn, catalog)).get("channel")?.value).toBe("Channel 2");
     // the quant commands record the --channel option as typed: "0" is the first channel, not a "0"
     const typed = { ...bare, resolved: { ...bare.resolved, channel: "0" } };
     expect(byKey(readRecord(typed, catalog)).get("channel")?.value).toBe("Channel 1");
