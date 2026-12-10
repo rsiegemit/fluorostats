@@ -152,3 +152,29 @@ describe("the control", () => {
     expect(d.conditions.some((c) => c.color === CONTROL_SERIES)).toBe(false);
   });
 });
+
+describe("blanks across conditions", () => {
+  const twoWithBlank = () => {
+    let d = withTwo();
+    for (const c of d.conditions) d = reducer(d, { type: "addBlank", id: c.id, path: "/d/blank.tif" });
+    return d;
+  };
+
+  it("a new condition takes the blank every condition shares", () => {
+    const d = reducer(twoWithBlank(), { type: "addCondition" });
+    expect(d.conditions[2]!.blanks).toEqual(["/d/blank.tif"]);
+    // with different blanks there is nothing shared to take
+    const base = withTwo();
+    const mixed = reducer(base, { type: "addBlank", id: base.conditions[0]!.id, path: "/d/a.tif" });
+    expect(reducer(mixed, { type: "addCondition" }).conditions[2]!.blanks).toEqual([]);
+  });
+
+  it("one condition's blanks can be given to every condition", () => {
+    let d = withTwo();
+    d = reducer(d, { type: "addBlank", id: d.conditions[0]!.id, path: "/d/blank 1.tif" });
+    d = reducer(d, { type: "addStacks", id: d.conditions[1]!.id, paths: ["/d/blank 1.tif", "/d/s.tif"] });
+    const all = reducer(d, { type: "blanksToAll", id: d.conditions[0]!.id });
+    expect(all.conditions.map((c) => c.blanks)).toEqual([["/d/blank 1.tif"], ["/d/blank 1.tif"]]);
+    expect(all.conditions[1]!.stacks.map((st) => st.path)).toEqual(["/d/s.tif"]);
+  });
+});

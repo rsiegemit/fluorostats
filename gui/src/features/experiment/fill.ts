@@ -125,16 +125,18 @@ export function conditionsFromFolders(root: Listing, subs: Listing[]): Filled {
   const sharedBlanks = topVolumes.filter(isBlankName);
 
   const conditions: Condition[] = [];
+  const empty: string[] = [];
   for (const f of folders) {
     const listing = byPath.get(f.path);
     const volumes = (listing?.entries ?? []).filter(isVolume).map((e) => e.path);
     if (!volumes.length) {
-      notes.push(`${f.name} has no stacks, so it was left out.`);
+      empty.push(f.name);
       continue;
     }
     conditions.push(conditionFrom(f.name, conditions.length, volumes, sharedBlanks));
   }
 
+  if (empty.length) notes.push(empty.length === 1 ? `${empty[0]} has no stacks, so it was left out.` : `${empty.length} folders have no stacks, so they were left out.`);
   const split = conditions.length ? null : splitByName(topVolumes.filter((p) => !isBlankName(p)));
   if (split) {
     for (const [name, paths] of split) conditions.push(conditionFrom(name, conditions.length, paths, sharedBlanks));

@@ -127,6 +127,13 @@ describe("conditionsFromFolders", () => {
     ]);
   });
 
+  it("says in one line how many folders had no stacks", () => {
+    const r: Listing = { path: "/d", parent: null, entries: ["A", "E1", "E2", "E3"].map((f) => e("/d", f, "folder")) };
+    const empty = (f: string): Listing => ({ path: `/d/${f}`, parent: "/d", entries: [] });
+    const out = conditionsFromFolders(r, [listing("/d/A", ["a1.tif"]), empty("E1"), empty("E2"), empty("E3")]);
+    expect(out.notes).toEqual(["3 folders have no stacks, so they were left out."]);
+  });
+
   it("splits by name only when every group has at least two stacks", () => {
     const out = conditionsFromFolders(listing("/d/Gel", ["Day 1 (1).tif", "Day 1 (2).tif", "Day 5 (1).tif", "odd.tif"]), []);
     expect(out.draft.conditions.map((c) => c.name)).toEqual(["Gel"]);
