@@ -43,7 +43,7 @@ import numpy as np
 import tifffile
 
 from . import io_tiff, io_vendors, keyence, notes
-from .io_canonical import TIME_POINTS_ENV, canonicalize_image, canonicalize_volume
+from .io_canonical import TIME_POINTS_ENV, canonicalize_image, canonicalize_volume, time_points
 from .io_vendors import READER_EXTRAS
 
 T = TypeVar("T")
@@ -212,13 +212,58 @@ def _check_channel(channel: np.ndarray, which: str) -> None:
         )
 
 
+class Frame(type(Path())):  # type: ignore[misc]
+    """One time point of a time-lapse file, read as a file of its own: the file's path,
+    and ``frame``, the time point (0-based). Paths made from it (its folder, a sibling)
+    are plain paths; `name` stays the file's own, `label` names the time point too."""
+
+    def __init__(self, *segments: str | os.PathLike, frame: int = 0):
+        super().__init__(*segments)
+        self.frame = frame
+
+    def with_segments(self, *segments: str | os.PathLike) -> Path:
+        return Path(*segments)
+
+    def __reduce__(self):  # a worker process gets the frame too
+        return _frame, (str(self), self.frame)
+
+    def __repr__(self) -> str:
+        return f"Frame({str(self)!r}, frame={self.frame})"
+
+    @property
+    def label(self) -> str:
+        """The file's name and its time point, counted from 1: "s1.tif [t 3]"."""
+        return f"{self.name} [t {self.frame + 1}]"
+
+
+def _frame(path: str, frame: int) -> Frame:
+    return Frame(path, frame=frame)
+
+
+def time_point_count(path: str | Path) -> int:
+    """How many time points a file holds (1 for any file that is not a time-lapse): it
+    is read once, its notes kept quiet (each of its time points says its own)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return int(load_auto(path)[1].get("time_points", 1))
+
+
+def frame_of(path: str | os.PathLike, time_point: int | None) -> Path:
+    """``path`` as a `Frame` when ``time_point`` names one, else as a path."""
+    return Path(path) if time_point is None else Frame(path, frame=int(time_point))
+
+
 def _about_the_file(read: Callable[[str | Path], T]) -> Callable[[str | Path], T]:
-    """``read`` with its notes on the data naming the file they are about (`notes.about`)."""
+    """``read`` with its notes on the data naming the file they are about (`notes.about`);
+    a `Frame` is read at its time point."""
 
     @functools.wraps(read)
     def reader(path: str | Path) -> T:
-        with notes.about(Path(path)):
-            return read(path)
+        frame = getattr(path, "frame", None)
+        with notes.about(path), contextlib.ExitStack() as stack:
+            if frame is not None:
+                stack.enter_context(time_points(frame))
+            return read(Path(str(path)))
 
     return reader
 

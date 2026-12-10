@@ -96,7 +96,7 @@ import numpy as np
 from matplotlib.colors import is_color_like
 
 from . import depth, depth_blanks, depth_figures, notes, parallel, stats, surface
-from .io import load_volume
+from .io import frame_of, load_volume
 from .manifest import check_depth, require_groups, resolve_paths, retention_depths
 from . import pubfig, report
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
@@ -242,7 +242,7 @@ def _registered_profile(
 
 def analyse_stack(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> dict:
     """Load one stack and compute raw/subtracted/normalised profiles + AUC + penetration (λ) fit."""
-    with notes.about(Path(path)):  # its notes on the data name the file
+    with notes.about(path):  # its notes on the data name the file (and its time point)
         vol, meta = load_volume(path)
         return analyse_volume(vol, meta, blank, cfg, Path(path).name)
 
@@ -452,7 +452,7 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
         grp, st, _ = jobs[i]
         report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
 
-    args = [(Path(st["path"]), blank, cfg) for _, st, blank in jobs]
+    args = [(frame_of(st["path"], st.get("time_point")), blank, cfg) for _, st, blank in jobs]
     results = parallel.map_stacks(analyse_stack, args, n_workers, announce)
     rows: list[dict] = []
     per_group_primary: dict[str, list[dict]] = {g["name"]: [] for g in groups}

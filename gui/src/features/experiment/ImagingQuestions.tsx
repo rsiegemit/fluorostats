@@ -1,58 +1,96 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Notice, NoticeActions, TextInput } from "@/components";
 import type { Imaging } from "./thumbs";
+import { filesKey, folderAnswers, rememberAnswers, type FolderAnswers, type SizeAnswer, type TimeAnswer } from "./imagingMemory";
+import { commonFolder } from "./naming";
 import s from "./RunPanel.module.css";
 
 /** What the stacks' thumbnails say a run cannot know by itself: time-lapses (which time to measure) and files with no pixel size. */
 export interface ImagingAsks {
-  /** The time-lapse files, and the most time points one has. */
-  timeLapse: { n: number; points: number };
-  /** The files that record no voxel size on some axis, and whether any is a z-stack (a z-step to give too). */
-  uncalibrated: { n: number; z: boolean };
+  /** The time-lapse files, the most time points one has, and each one's time points by path. */
+  timeLapse: { n: number; points: number; byPath: Record<string, number> };
+  /** The files that record no voxel size on some axis, whether any is a z-stack (a z-step to give too), and their paths. */
+  uncalibrated: { n: number; z: boolean; paths: string[] };
 }
 
 /** The time-lapses and the files without a pixel size among the stacks read (`stacks.imaging`). */
 export function imagingAsks(imaging: ReadonlyMap<string, Imaging>): ImagingAsks {
-  const all = [...imaging.values()];
-  const lapses = all.filter((im) => (im.time_points ?? 1) > 1);
-  const bare = all.filter((im) => !im.calibrated);
+  const lapses = [...imaging].filter(([, im]) => (im.time_points ?? 1) > 1);
+  const bare = [...imaging].filter(([, im]) => !im.calibrated);
   return {
-    timeLapse: { n: lapses.length, points: Math.max(0, ...lapses.map((im) => im.time_points ?? 1)) },
-    uncalibrated: { n: bare.length, z: bare.some((im) => im.shape[1] > 1) },
+    timeLapse: { n: lapses.length, points: Math.max(0, ...lapses.map(([, im]) => im.time_points ?? 1)), byPath: Object.fromEntries(lapses.map(([p, im]) => [p, im.time_points ?? 1])) },
+    uncalibrated: { n: bare.length, z: bare.some(([, im]) => im.shape[1] > 1), paths: bare.map(([p]) => p) },
   };
 }
 
-const NO_ASKS: ImagingAsks = { timeLapse: { n: 0, points: 0 }, uncalibrated: { n: 0, z: false } };
+const NO_ASKS: ImagingAsks = { timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [] } };
+
+interface AskingExperiment {
+  imagingAsks?: ImagingAsks;
+  settings: Record<string, unknown>;
+  setSetting: (name: string, value: unknown) => unknown;
+  /** A manifest analysis: each time point of a time-lapse becomes a stack of its own in the draft. */
+  manifestKind?: unknown;
+  dispatch?: (a: { type: "eachTimePoint"; points: Record<string, number> }) => void;
+  draft: { conditions: readonly { stacks: readonly { path: string; timePoint?: number }[] }[] };
+}
+
+/** The settings an answer stands for: the time to measure, and the sizes given (none for "measure in pixels"). */
+const timeSet = (time: TimeAnswer | undefined, manifest: boolean): Record<string, unknown> => (!time || (time === "each" && manifest) ? {} : { time_points: time });
+const sizeSet = (size: SizeAnswer | undefined): Record<string, unknown> => (!size || size === "pixels" ? {} : { ...size });
 
 /**
- * Whether Run asks about time-lapses and files without a pixel size, and the answers: each is asked
- * once for these files (unless the settings already give a pixel size), and an answer sets the
- * run's setting (`time_points`, `pixel_size_um`, `z_step_um`) and goes with `then`, which moves on.
+ * Whether Run asks about time-lapses and files without a pixel size, and the answers. Each is asked once per data
+ * folder and remembered there (`imagingMemory`) until its files change, unless the settings already give a pixel
+ * size; a remembered answer goes with every run (`remembered`). An answer sets the run's settings (`time_points`,
+ * `pixel_size_um`, `z_step_um`) and goes with `then`, which moves on; "each time point" in an experiment of a
+ * manifest analysis splits its time-lapse stacks into one stack per time point instead, and `close` lets Run be
+ * pressed again on the new draft.
  */
-export function useImagingAsk(ex: { imagingAsks?: ImagingAsks; settings: Record<string, unknown>; setSetting: (name: string, value: unknown) => unknown; draft: { conditions: readonly unknown[] } }) {
+export function useImagingAsk(ex: AskingExperiment) {
   const asks = ex.imagingAsks ?? NO_ASKS;
-  const key = `${asks.timeLapse.n}/${asks.uncalibrated.n}/${ex.draft.conditions.length}`;
-  const [settled, setSettled] = useState<{ time?: string; calibration?: string }>({});
-  // the answer goes on with the run too, which this render's settings do not hold yet
-  const settle = (which: "time" | "calibration", then: (set: Record<string, unknown>) => void, set: Record<string, unknown> = {}) => {
-    setSettled((s) => ({ ...s, [which]: key }));
+  const manifest = !!ex.manifestKind;
+  const lapses = Object.keys(asks.timeLapse.byPath);
+  const folder = commonFolder([...lapses, ...asks.uncalibrated.paths]);
+  const [, rerender] = useState(0);
+  const memory = folderAnswers(folder);
+  const timeFiles = filesKey(lapses);
+  const sizeFiles = filesKey(asks.uncalibrated.paths);
+  const time = memory.timeFiles === timeFiles ? memory.time : undefined;
+  const size = memory.sizeFiles === sizeFiles ? memory.size : undefined;
+  // an experiment's stacks already split into time points need no answer
+  const unsplit = manifest && ex.draft.conditions.some((c) => c.stacks.some((st) => st.timePoint === undefined && st.path in asks.timeLapse.byPath));
+  const settle = (answers: FolderAnswers, then: (set: Record<string, unknown>) => void, set: Record<string, unknown>) => {
+    rememberAnswers(folder, answers);
+    rerender((n) => n + 1);
     Object.entries(set).forEach(([name, value]) => ex.setSetting(name, value));
     then(set);
   };
   return {
     due: {
-      time: asks.timeLapse.n > 0 && settled.time !== key,
-      calibration: asks.uncalibrated.n > 0 && !ex.settings.pixel_size_um && !ex.settings.z_step_um && settled.calibration !== key,
+      time: lapses.length > 0 && (!time || (time === "each" && unsplit)),
+      calibration: asks.uncalibrated.n > 0 && !ex.settings.pixel_size_um && !ex.settings.z_step_um && !size,
     },
-    time: (then: (set: Record<string, unknown>) => void) => ({
+    /** The remembered answers' settings, for a run that asks nothing. */
+    remembered: { ...(lapses.length ? timeSet(time, manifest) : {}), ...(asks.uncalibrated.n ? sizeSet(size) : {}) },
+    time: (then: (set: Record<string, unknown>) => void, close: () => void) => ({
       ...asks.timeLapse,
-      onChoose: (mode: "first" | "max") => settle("time", then, { time_points: mode }),
+      onChoose: (mode: TimeAnswer) => {
+        if (mode === "each" && manifest) {
+          rememberAnswers(folder, { timeFiles, time: mode });
+          ex.dispatch?.({ type: "eachTimePoint", points: asks.timeLapse.byPath });
+          return close();
+        }
+        settle({ timeFiles, time: mode }, then, timeSet(mode, manifest));
+      },
     }),
     calibration: (then: (set: Record<string, unknown>) => void) => ({
       ...asks.uncalibrated,
-      onGive: (pixel: number | null, z: number | null) =>
-        settle("calibration", then, { ...(pixel !== null && { pixel_size_um: String(pixel) }), ...(z !== null && { z_step_um: String(z) }) }),
-      onPixels: () => settle("calibration", then),
+      onGive: (pixel: number | null, z: number | null) => {
+        const given = { ...(pixel !== null && { pixel_size_um: String(pixel) }), ...(z !== null && { z_step_um: String(z) }) };
+        settle({ sizeFiles, size: given }, then, given);
+      },
+      onPixels: () => settle({ sizeFiles, size: "pixels" }, then, {}),
     }),
   };
 }
@@ -67,15 +105,18 @@ function useFirstAnswer() {
 const files = (n: number) => (n === 1 ? "1 file is" : `${n} files are`);
 
 /**
- * Run's question when stacks are time-lapses: a run measures one picture per file, so it asks which
- * (the first time point, or the brightest value over time at every voxel) and never takes the first silently.
+ * Run's question when stacks are time-lapses: it asks what to measure (the first time point, the brightest value
+ * over time at every voxel, or each time point as a sample of its own) and never takes the first silently.
  */
-export function TimeLapseQuestion({ n, points, onChoose }: { n: number; points: number; onChoose: (mode: "first" | "max") => void }) {
+export function TimeLapseQuestion({ n, points, onChoose }: { n: number; points: number; onChoose: (mode: TimeAnswer) => void }) {
   const first = useFirstAnswer();
   return (
     <Notice>
-      <span id="run-time">{`${files(n)} a time-lapse (up to ${points} time points). Each file is measured as one sample: which time should be measured?`}</span>
+      <span id="run-time">{`${files(n)} a time-lapse (up to ${points} time points): which time should be measured?`}</span>
       <NoticeActions>
+        <Button size="sm" onClick={() => onChoose("each")}>
+          Each time point, as a sample
+        </Button>
         <Button size="sm" ref={first} onClick={() => onChoose("first")}>
           The first time point
         </Button>

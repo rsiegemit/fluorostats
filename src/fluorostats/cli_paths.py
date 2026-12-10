@@ -276,11 +276,24 @@ def find_inputs(
     return [f for f in found if f not in set(left_out)], left_out
 
 
+def sample_stem(fpath: Path) -> str:
+    """A sample's file name without its format, and its time point when it is one of a
+    time-lapse (`io.Frame`: "s1_t3"), so each time point writes its own files."""
+    frame = getattr(fpath, "frame", None)
+    return fpath.stem if frame is None else f"{fpath.stem}_t{frame + 1}"
+
+
+def sample_name(fpath: Path) -> str:
+    """A sample as its row names it: the file's name, with its time point when it has
+    one ("s1.tif [t 3]")."""
+    return getattr(fpath, "label", fpath.name)
+
+
 def overlay_path(fpath: Path, input_root: Path, overlay_dir: Path) -> Path:
     """The QC overlay for ``fpath``, mirroring its subfolder under the input root so
     same-named files in different condition folders do not overwrite each other."""
     rel = fpath.relative_to(input_root).parent
-    return overlay_dir / rel / f"{fpath.stem}_overlay.png"
+    return overlay_dir / rel / f"{sample_stem(fpath)}_overlay.png"
 
 
 def output_outside_input(input_path: Path, output_path: Path) -> Path:

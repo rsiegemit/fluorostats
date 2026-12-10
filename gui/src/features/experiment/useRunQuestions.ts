@@ -91,7 +91,7 @@ export function useRunQuestions(ex: Experiment) {
     setStep(null);
     // a folder run leaves the files chosen as blanks out of its samples (--leave-out), and the label images as answered;
     // settings a question just set go with it
-    void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : [], labelAnswer.current, set);
+    void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : [], labelAnswer.current, { ...imaging.remembered, ...set });
   };
   /** The next question after `from` (from the first when null), or the run when none is left. */
   const next = (from: Step | null, set: SettingValues = {}) => {
@@ -135,7 +135,7 @@ export function useRunQuestions(ex: Experiment) {
     channels: { odd, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
     surface,
-    time: imaging.time((set) => next("time", set)),
+    time: imaging.time((set) => next("time", set), () => setStep(null)),
     calibration: imaging.calibration((set) => next("calibration", set)),
   };
 }

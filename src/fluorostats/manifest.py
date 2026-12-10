@@ -239,6 +239,12 @@ def _stack_problems(group: str | None, st, roles, stack_keys) -> list[str]:
         problems += unknown_keys(f"group {group!r}: stack {st['label']!r}", st, stack_keys)
     if not Path(st["path"]).exists():
         problems.append(f"group {group!r}: stack {st['path']} does not exist")
+    tp = st.get("time_point")  # one time point of a time-lapse, counted from 0 (`io.Frame`)
+    if tp is not None and (isinstance(tp, bool) or not isinstance(tp, int) or tp < 0):
+        problems.append(
+            f"group {group!r}: stack {st['label']!r} time_point must be a whole number "
+            f"from 0, got {tp!r}"
+        )
     if roles is not None and st.get("role", "primary") not in roles:
         problems.append(
             f"group {group!r}: stack {st['label']!r} role must be one of "
@@ -268,7 +274,7 @@ DEPTH_FIELDS = (
 )
 SURFACE_MODES = ("first_slice", "detect")
 DEPTH_GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
-_DEPTH_STACK_FIELDS = ("label", "path", "role")
+_DEPTH_STACK_FIELDS = ("label", "path", "role", "time_point")
 
 
 # A run repeated at another value of one setting records it (`sweep_problems`).

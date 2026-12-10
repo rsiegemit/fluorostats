@@ -13,6 +13,7 @@ output folder, reports) are in `cli`.
 from __future__ import annotations
 
 import functools
+import os
 import sys
 from pathlib import Path
 
@@ -22,6 +23,7 @@ import tifffile
 
 from . import cli_field, cli_objects, cli_paths, notes, parallel
 from . import io as iq_io
+from .io_canonical import TIME_POINTS_ENV
 from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
 from . import skeleton, spatial
 
@@ -46,8 +48,21 @@ workers_option = click.option(
     "Results do not depend on it",
 )
 
-# How a time-lapse is read (`io_canonical.time_points_mode`).
-TIME_POINTS = ("first", "max")
+# How a time-lapse is read (`io_canonical.time_points_mode`); "each": every time point
+# a sample of its own, for the folder analyses (`each_time_point`).
+TIME_POINTS = ("first", "max", "each")
+
+
+def each_time_point(files: list[Path]) -> list[Path]:
+    """``files``, a time-lapse among them as each of its time points (`io.Frame`), when
+    the run asks for every time point as a sample (--time-points each); else ``files``."""
+    if os.environ.get(TIME_POINTS_ENV) != "each":
+        return files
+    out: list[Path] = []
+    for f in files:
+        n = iq_io.time_point_count(f)
+        out += [f] if n == 1 else [iq_io.Frame(f, frame=t) for t in range(n)]
+    return out
 
 
 def reading_options(f):
@@ -57,6 +72,11 @@ def reading_options(f):
 
     @functools.wraps(f)
     def run(*args, time_points, pixel_size_um, z_step_um, **kwargs):
+        if time_points == "each" and "manifest" in kwargs:
+            raise click.UsageError(
+                "--time-points each is for the folder analyses; in a manifest, give each "
+                "stack the time point it measures (time_point, counted from 0)"
+            )
         with iq_io.reading(time_points, pixel_size_um, z_step_um):
             return f(*args, **kwargs)
 
@@ -67,8 +87,10 @@ def reading_options(f):
             type=click.Choice(TIME_POINTS),
             default="first",
             show_default=True,
-            help="A time-lapse file: measure its first time point, or the maximum over its "
-            "time points, voxel by voxel (CAN AFFECT RESULTS; the run's notes say which)",
+            help="A time-lapse file: measure its first time point, the maximum over its "
+            "time points voxel by voxel, or (folder analyses) each time point as a sample of "
+            "its own; a manifest names one time point per stack (time_point) (CAN AFFECT "
+            "RESULTS; the run's notes say which)",
         ),
         click.option(
             "--pixel-size-um",
@@ -121,10 +143,13 @@ def quantify_files(
     for fpath, (metrics, error) in zip(files, results):
         condition = cli_paths.get_condition(fpath, condition_from)
         if error is not None:
-            failures.append({"file": fpath.name, "condition": condition, "error": error})
+            failures.append(
+                {"file": cli_paths.sample_name(fpath), "condition": condition, "error": error}
+            )
             continue
         replicate = rep_counter.next(condition)
-        rows.append({"file": fpath.name, "condition": condition, "replicate": replicate, **metrics})
+        name = cli_paths.sample_name(fpath)
+        rows.append({"file": name, "condition": condition, "replicate": replicate, **metrics})
     return rows, failures
 
 
@@ -381,7 +406,7 @@ def save_labels_option(f):
 def labels_path(fpath: Path, input_root: Path, labels_dir: Path) -> Path:
     """Where ``fpath``'s label image goes: its subfolder under the input root mirrored
     under ``labels_dir``, so same-named files of two conditions stay apart."""
-    return labels_dir / fpath.relative_to(input_root).parent / f"{fpath.stem}.tif"
+    return labels_dir / fpath.relative_to(input_root).parent / f"{cli_paths.sample_stem(fpath)}.tif"
 
 
 def save_labels(labels: np.ndarray, shape, window: tuple[slice, ...], path: Path) -> None:
