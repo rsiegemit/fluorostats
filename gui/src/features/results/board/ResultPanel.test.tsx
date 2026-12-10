@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { MetricSpec, StripGroup } from "../summaryModel";
+import { metricInfo } from "@/lib/metrics";
 import { ResultPanel } from "./ResultPanel";
 import type { Board } from "./useBoard";
 
@@ -75,5 +76,15 @@ describe("a board panel", () => {
     const three = [...saturated.slice(0, 2), group("24 h", 2, [300])];
     render(<ResultPanel board={{ ...board(), groupsOf: () => three } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("button", { name: "Trend across conditions" })).toBeInTheDocument();
+  });
+
+  it("never repeats a unit in its heading, a depth window's own µm included", () => {
+    for (const column of ["auc_normalized_0_100um", "auc_normalized_full", "auc_absolute_0_100um", "lambda_um", "window_covered_um_0_200um"]) {
+      const m = { ...metricInfo(column), column } as MetricSpec;
+      const { unmount } = render(<ResultPanel board={{ ...board(), all: [m] } as Board} metric={m} />, { wrapper: MemoryRouter });
+      const words = (screen.getByRole("heading", { level: 2 }).textContent ?? "").replace(/([^\s])(µm|%|×|°)/g, "$1 $2").split(/[\s,]+/);
+      for (const unit of ["µm", "%", "×", "°"]) expect(words.filter((w) => w === unit).length, `${column}: ${words.join(" ")}`).toBeLessThanOrEqual(1);
+      unmount();
+    }
   });
 });
