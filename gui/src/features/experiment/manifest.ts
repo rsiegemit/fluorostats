@@ -16,6 +16,24 @@ export const MANIFEST_KINDS: ManifestKind[] = ["domains", "depth", "viability"];
 
 export const isManifestKind = (k: AnalysisId): k is ManifestKind => (MANIFEST_KINDS as AnalysisId[]).includes(k);
 
+/** Folder analyses that can also run on an experiment's conditions (quant --conditions, jobs.GROUPED_KINDS). */
+const GROUPED_KINDS: readonly AnalysisId[] = ["quant3d", "quant2d"];
+
+export const isGroupedKind = (k: AnalysisId) => GROUPED_KINDS.includes(k);
+
+/** A folder analysis's conditions from the experiment (`--conditions`): each condition with its
+    measured stacks (not its extra fields, nor the files `leaveOut` names), its paper colour and
+    whether it is the control; a condition left with no stack is dropped. */
+export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly string[] = []): ManifestGroup[] {
+  const gone = new Set(leaveOut);
+  return draft.conditions.flatMap((c) => {
+    const stacks = c.stacks.filter((st) => st.role === "primary" && !gone.has(st.path)).map((st) => ({ label: stackLabel(c, st), path: st.path }));
+    if (!stacks.length) return [];
+    const color = figureHexOf(colors, c.color) || colors[CONTROL_SERIES]!;
+    return [{ name: c.name.trim(), color, ...(c.id === draft.control ? { control: true } : {}), stacks }];
+  });
+}
+
 /** Whether an analysis's stacks take a role, so extra fields stay out of the means. */
 export const usesExtras = (k: AnalysisId) => ANALYSES[k].extras;
 

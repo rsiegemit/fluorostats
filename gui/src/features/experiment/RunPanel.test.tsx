@@ -27,6 +27,7 @@ const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
     blocked: null,
     checking: false,
     manifestKind: "domains",
+    sheetKind: "domains",
     counts: { conditions: 2, suggestions: 1 },
     summary: "",
     kind: "domains",
@@ -133,7 +134,7 @@ describe("RunPanel: files that look like blanks", () => {
   ];
   // a folder run (3D network and coverage) over those files
   const folderRun = (run: (leaveOut?: readonly string[]) => Promise<void>, stacks = folderStacks) =>
-    ({ ...experiment(run as () => Promise<void>, emptyDraft()), manifestKind: null, analysis: { id: "quant3d", title: "3D", summary: "" }, counts: { conditions: 0, suggestions: 0 }, blankAsk: blankQuestion(stacks) }) as unknown as Experiment;
+    ({ ...experiment(run as () => Promise<void>, emptyDraft()), manifestKind: null, sheetKind: null, analysis: { id: "quant3d", title: "3D", summary: "" }, counts: { conditions: 0, suggestions: 0 }, blankAsk: blankQuestion(stacks) }) as unknown as Experiment;
 
   it("asks before the run, lists the files and each condition's n either way, and offers keeping them first", async () => {
     const run = vi.fn((_leaveOut?: readonly string[]) => Promise.resolve());
