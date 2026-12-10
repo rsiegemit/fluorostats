@@ -7,6 +7,7 @@ retention summary. Each writes ``<out_base>.png`` (300 dpi) and ``.pdf``.
 
 from __future__ import annotations
 
+import textwrap
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -172,7 +173,7 @@ def plot_auc(
     ax.set_ylabel(f"AUC {window_title(window)} ({unit})")
     ax.set_title(f"Signal retained over {window_title(window)}")
     ax.margins(x=0.25)
-    _save(fig, out_base)
+    _save(fig, out_base, names_on=ax)
 
 
 def plot_retention_multiwindow(
@@ -233,9 +234,70 @@ def _retained(auc: dict) -> float:
     return auc["normalized"] / auc["covered_um"] if auc["covered_um"] > 0 else float("nan")
 
 
-def _save(fig, out_base: Path) -> None:
+# Room kept between neighbouring condition names, in px at the figure's dpi.
+_NAME_GAP_PX = 4.0
+# The most lines a wrapped name takes before the names are angled instead.
+_NAME_LINES = 3
+# How far angled names lean, in degrees.
+_NAME_ANGLE = 40
+# The longest an angled name runs before it is cut with an ellipsis.
+_NAME_CHARS = 28
+# Angled names sit this many of their line heights apart, measured across the lean.
+_NAME_LEADING = 1.3
+
+
+def _fit_names(fig, ax) -> bool:
+    """Make the condition names under ``ax`` stop running into each other: wrapped
+    between words to their column, or angled when a wrapped name would still not
+    fit or would take more than three lines. Names that already fit are left exactly
+    as they are; whether any was changed."""
+    texts = [t.get_text() for t in ax.get_xticklabels()]
+    ticks = list(ax.get_xticks())
+    if len(ticks) < 2:
+        return False
+    renderer = fig.canvas.get_renderer()
+    xs = ax.transData.transform([(x, 0) for x in ticks])[:, 0]
+    room = float(np.min(np.diff(np.sort(xs)))) - _NAME_GAP_PX
+
+    def fits() -> bool:
+        return all(t.get_window_extent(renderer).width <= room for t in ax.get_xticklabels())
+
+    if fits():
+        return False
+    per_char = max(
+        t.get_window_extent(renderer).width / max(1, len(t.get_text()))
+        for t in ax.get_xticklabels()
+    )
+    chars = max(1, int(room / per_char))
+    wrapped = [textwrap.fill(t, chars, break_long_words=False) for t in texts]
+    if max(w.count("\n") + 1 for w in wrapped) <= _NAME_LINES:
+        ax.set_xticks(ticks, wrapped)
+        if fits():
+            return True
+    _angle_names(fig, ax, ticks, texts)
+    return True
+
+
+def _angle_names(fig, ax, ticks: list, texts: list[str]) -> None:
+    """Angle the names under ``ax``, each cut to `_NAME_CHARS`, and widen the figure
+    until neighbouring names stand a line and a bit apart across their lean."""
+    cut = [t if len(t) <= _NAME_CHARS else t[: _NAME_CHARS - 1].rstrip() + "…" for t in texts]
+    ax.set_xticks(ticks, cut, rotation=_NAME_ANGLE, ha="right", rotation_mode="anchor")
+    line = max(t.get_fontsize() for t in ax.get_xticklabels()) * fig.dpi / 72
+    xs = ax.transData.transform([(x, 0) for x in ticks])[:, 0]
+    step = float(np.min(np.diff(np.sort(xs))))
+    need = _NAME_LEADING * line / np.sin(np.radians(_NAME_ANGLE))
+    if step < need:
+        lo, hi = ax.get_xlim()
+        fig.set_figwidth(fig.get_figwidth() + (need - step) * (hi - lo) / fig.dpi)
+
+
+def _save(fig, out_base: Path, names_on=None) -> None:
     # Append, not with_suffix: a fractional window label ("0.5_100um") has a dot.
     tight_layout(fig)
+    # names that run into each other are wrapped or angled, then the figure laid out again
+    if names_on is not None and _fit_names(fig, names_on):
+        tight_layout(fig)
     save_figure(
         fig,
         {
