@@ -12,7 +12,9 @@ The difference is always ``a - b``, so a positive bias means method a reads high
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
+from scipy import stats as sps
 
 from . import agreement
 
@@ -62,10 +64,95 @@ def agreement_tables(
     return pd.DataFrame(rows)[COLUMNS], points.reset_index(drop=True)
 
 
+# The level of the one-sample t-test of zero bias, Bonferroni-corrected over the methods ranked.
+RANK_ALPHA = 0.05
+RANKING_COLUMNS = (
+    "method reference n mae mean_bias residual_sd bias_p bonferroni_alpha unbiased ccc spearman"
+).split()
+
+
+def ranking(df: pd.DataFrame, methods: list[str], reference: str) -> pd.DataFrame:
+    """``agreement_ranking.csv``: each method against ``reference``, best first by mean
+    absolute error: n, MAE, mean bias (method - reference), residual SD (ddof 1), the
+    two-sided one-sample t-test p of zero bias, its Bonferroni level (``RANK_ALPHA``
+    over the methods) and ``unbiased`` (p above it), plus Lin's CCC and Spearman's rho."""
+    alpha = RANK_ALPHA / len(methods)
+    rows = []
+    for m in methods:
+        both = df[[m, reference]].dropna()
+        x, ref = both[m].to_numpy(float), both[reference].to_numpy(float)
+        res = x - ref
+        p = float(sps.ttest_1samp(res, 0).pvalue) if res.size > 1 else float("nan")
+        rows.append(
+            {
+                "method": m,
+                "reference": reference,
+                "n": int(res.size),
+                "mae": float(np.abs(res).mean()) if res.size else float("nan"),
+                "mean_bias": float(res.mean()) if res.size else float("nan"),
+                "residual_sd": float(res.std(ddof=1)) if res.size > 1 else float("nan"),
+                "bias_p": p,
+                "bonferroni_alpha": alpha,
+                "unbiased": bool(p > alpha),
+                "ccc": agreement.lins_ccc(x, ref),
+                "spearman": agreement.agreement_report(x, ref)["spearman"],
+            }
+        )
+    return pd.DataFrame(rows, columns=RANKING_COLUMNS).sort_values("mae", kind="stable")
+
+
+RATIO_COLUMNS = (
+    "subset method_a method_b n n_left_out ratio ratio_ci_low ratio_ci_high "
+    "loa_ratio_lower loa_ratio_upper ci"
+).split()
+
+
+def ratio_table(df: pd.DataFrame, a: str, b: str, by: str | None = None) -> pd.DataFrame:
+    """``agreement_ratio.csv``: Bland-Altman on the log scale, for a proportional offset
+    (one method reading, say, 1.7 times the other): per subset (`subsets`), the
+    geometric mean ratio a / b with its ``CI`` interval and the 95% limits of agreement
+    of the ratio, each the exponential of `agreement.bland_altman_ci`'s on log a and
+    log b. Samples where either value is not above 0 are left out and counted."""
+    rows = []
+    for name, sub in subsets(df, by):
+        both = sub[[a, b]].dropna()
+        pos = both[(both[a] > 0) & (both[b] > 0)]
+        ba = agreement.bland_altman_ci(
+            np.log(pos[a].to_numpy(float)), np.log(pos[b].to_numpy(float)), CI
+        )
+        rows.append(
+            {
+                "subset": name,
+                "method_a": a,
+                "method_b": b,
+                "n": ba["n"],
+                "n_left_out": len(both) - len(pos),
+                "ratio": float(np.exp(ba["bias"])),
+                "ratio_ci_low": float(np.exp(ba["bias_ci_low"])),
+                "ratio_ci_high": float(np.exp(ba["bias_ci_high"])),
+                "loa_ratio_lower": float(np.exp(ba["loa_lower"])),
+                "loa_ratio_upper": float(np.exp(ba["loa_upper"])),
+                "ci": CI,
+            }
+        )
+    return pd.DataFrame(rows, columns=RATIO_COLUMNS)
+
+
 def summary_line(row: dict) -> str:
     """One printed line for a row of agreement.csv."""
     nums = [f"{k}={row[k]:.4g}" for k in ("bias", "loa_lower", "loa_upper", "ccc", "icc")]
     return f"{row['method_a']} vs {row['method_b']}, n={row['n']}: {', '.join(nums)}"
 
 
-__all__ = ["ALL", "CI", "COLUMNS", "agreement_tables", "subsets", "summary_line"]
+__all__ = [
+    "ALL",
+    "CI",
+    "COLUMNS",
+    "RANKING_COLUMNS",
+    "RATIO_COLUMNS",
+    "agreement_tables",
+    "ranking",
+    "ratio_table",
+    "subsets",
+    "summary_line",
+]

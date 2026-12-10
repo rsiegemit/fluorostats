@@ -80,7 +80,7 @@ for (const viewport of [
       const second = await runAndWait(page, agreement);
       expect(second).toMatchObject({ kind: "agreement", input_file: expect.stringMatching(/\/joined\.csv$/) });
       const numbers = tabPanel(page).getByRole("table", { name: "Agreement, with 95% confidence intervals" });
-      const all = numbers.getByRole("row").filter({ hasText: "all rows" });
+      const all = numbers.getByRole("row").filter({ hasText: "All samples" });
       await expect(all.getByRole("cell").first()).toHaveText("6");
       await expect(all).toContainText(/\(.+ to .+\)/);
     });

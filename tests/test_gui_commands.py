@@ -90,7 +90,8 @@ def test_the_catalog_names_each_commands_output_files_from_the_command_itself():
         f for f in cli_stats.POWER_OUTPUTS if f.endswith(".csv")
     ]
     assert by_id["figure"].outputs == []
-    assert [o.file for o in by_id["agreement"].outputs] == list(cli_methods.AGREEMENT_TABLES)
+    agreement = [*cli_methods.AGREEMENT_TABLES, *cli_methods.AGREEMENT_EXTRA_TABLES]
+    assert [o.file for o in by_id["agreement"].outputs] == agreement
     validate = [*cli_methods.VALIDATE_TABLES, *cli_methods.BATCH_TABLES]
     assert [o.file for o in by_id["validate"].outputs] == validate
 
@@ -569,7 +570,8 @@ def _command_columns(tmp_path) -> dict[str, list[str]]:
     runs = [
         stats,
         ["power", table, "--reference", "A", "--n-boot", "50", "--ns", "3,4"],
-        ["agreement", table, "--a", "area", "--b", "count", "--by", "group"],
+        ["agreement", table, "--a", "area", "--b", "count", "--by", "group", "--ratio"],
+        ["agreement", table, "--a", "area", "--b", "count", "--also", "day"],
         ["join", table, other, "--on", "group", "--on", "day"],
         ["validate", tmp_path / "p", tmp_path / "truth", "--batch", "--against", tmp_path / "p"],
     ]

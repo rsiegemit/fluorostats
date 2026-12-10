@@ -151,6 +151,15 @@ fluorostats validate ./run/ ./truth/ --batch --against ./other_tool_labels/ --ou
   mean and difference) and the Bland-Altman plot. The intervals: bias ± t·s/√n; each limit
   ± t·s·√(3/n) (Bland & Altman 1999); the CCC by Fisher's z with Lin's standard error; the
   ICC by McGraw & Wong's F interval.
+  Opt-in: `--also COLUMN` (repeatable) compares further methods with `--b` the same way
+  (their rows follow the first method's in `agreement.csv`) and writes
+  `agreement_ranking.csv`, every method ranked by mean absolute error against `--b` with
+  its mean bias, residual SD, the two-sided one-sample t-test p of zero bias, the
+  Bonferroni level 0.05 / methods and `unbiased` (p above it), Lin's CCC and Spearman's ρ;
+  `--ratio` writes `agreement_ratio.csv`, Bland-Altman on the log scale for a
+  proportional offset: the geometric mean ratio a/b with its 95% interval and the 95%
+  limits of agreement of the ratio (samples with a value not above 0 are left out and
+  counted).
 - `join` writes `joined.csv`: the rows of the first table that match a row of the second
   on every `--on` column (compared as text), with the second table's columns added; a
   column both have is suffixed with the second file's name (`count` from `manual.csv`

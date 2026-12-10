@@ -64,9 +64,14 @@ export function agreementVerdict(all: Agreement | undefined, a: string, b: strin
   return `${bias}${limits}`;
 }
 
+/** agreement.csv's name for every sample together (`table_agreement.ALL`), and what the screen calls it. */
+const ALL_ROWS = "all rows";
+export const ALL_SAMPLES = "All samples";
+const subsetWords = (s: string) => (s === ALL_ROWS ? ALL_SAMPLES : s);
+
 export function agreementRows(t: Table): Agreement[] {
   return t.rows.map((r) => ({
-    subset: str(t, r, "subset"),
+    subset: subsetWords(str(t, r, "subset")),
     a: str(t, r, "method_a"),
     b: str(t, r, "method_b"),
     n: num(t, r, "n"),
@@ -122,7 +127,7 @@ export function blandAltmanGroups(t: Table): ScatterGroup[] {
       const y = num(t, r, "difference");
       return str(t, r, "subset") === name && x !== null && y !== null ? [{ x, y, label: `Sample ${i + 1}` }] : [];
     }),
-  }));
+  })).map((g) => ({ ...g, name: subsetWords(g.name) }));
 }
 
 /** CCC or ICC per subset as dot-chart rows, each with its interval. */
@@ -334,3 +339,45 @@ export const metricAxis = (metric: string, tool: AnalysisId | null = null) => {
   const info = metricInfo(metric, tool);
   return { title: info.unit && info.format === "number" ? `${info.label} (${info.unit})` : info.label, format: info.format };
 };
+
+/** A yes/no cell as pandas writes it ("True") or the table reads it back (true). */
+const isTrue = (v: string) => v.toLowerCase() === "true";
+
+/** agreement_ranking.csv: each method's mean absolute error, the whisker ± its residual SD; filled when unbiased. */
+export function rankingRows(t: Table): DotRow[] {
+  return t.rows.map((r) => {
+    const [mae, sd, bias] = [num(t, r, "mae"), num(t, r, "residual_sd"), num(t, r, "mean_bias")];
+    const unbiased = isTrue(str(t, r, "unbiased"));
+    const p = qText(num(t, r, "bias_p"), "p");
+    return {
+      key: `rank-${str(t, r, "method")}`,
+      label: str(t, r, "method"),
+      value: mae,
+      low: mae !== null && sd !== null ? mae - sd : null,
+      high: mae !== null && sd !== null ? mae + sd : null,
+      mark: unbiased ? "filled" : "hollow",
+      note: `MAE ${fmtValue(mae)}, ${unbiased ? `unbiased (${p})` : `biased (bias ${signed(bias)}, ${p})`}`,
+    };
+  });
+}
+
+/** The ranking's answer: the method closest to the reference, then which are unbiased and which are not. */
+export function rankingVerdict(t: Table): string {
+  const r = t.rows[0];
+  if (!r) return "";
+  const ref = str(t, r, "reference").replaceAll("_", " ");
+  const names = (want: boolean) => t.rows.filter((x) => isTrue(str(t, x, "unbiased")) === want).map((x) => str(t, x, "method"));
+  const [good, bad] = [names(true), names(false)];
+  const split = `Unbiased (mean error not significantly different from 0, one-sample t, Bonferroni): ${good.join(", ") || "none"}; biased: ${bad.join(", ") || "none"}.`;
+  return `Closest to ${ref}: ${str(t, r, "method")} (mean absolute error ${fmtValue(num(t, r, "mae"))}). ${split}`;
+}
+
+/** agreement_ratio.csv's answer for every sample together: the ratio of the two methods, its interval and limits. */
+export function ratioVerdict(t: Table, a: string, b: string): string {
+  const r = t.rows[0];
+  if (!r) return "";
+  const x = (name: string) => `${fmtValue(num(t, r, name), 2)}×`;
+  const out = num(t, r, "n_left_out") ?? 0;
+  const left = out ? `; ${out} sample${out === 1 ? "" : "s"} with a value not above 0 left out` : "";
+  return `${a} reads ${x("ratio")} ${b} on average (95% CI ${x("ratio_ci_low")} to ${x("ratio_ci_high")}); for about 95% of samples the ratio is ${x("loa_ratio_lower")} to ${x("loa_ratio_upper")} (n = ${num(t, r, "n") ?? "—"}${left}).`;
+}

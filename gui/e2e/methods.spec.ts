@@ -50,9 +50,9 @@ test("Agreement of two methods draws the Bland-Altman plot and lists bias, limit
   await expect(summary(page).getByText(/^(No clear bias between auto count and manual count|Auto count reads (higher|lower) than Manual count)/)).toBeVisible();
   await expect(plot.getByText(/^bias /)).toBeVisible();
   const numbers = summary(page).getByRole("table", { name: "Agreement, with 95% confidence intervals" });
-  for (const subset of ["all rows", "d1", "d3", "d7"]) await expect(numbers.getByRole("rowheader", { name: subset })).toBeVisible();
+  for (const subset of ["All samples", "d1", "d3", "d7"]) await expect(numbers.getByRole("rowheader", { name: subset })).toBeVisible();
   // every sample: n 15; each estimate with its interval, e.g. "0.97 (0.92 to 0.99)"
-  await expect(numbers.getByRole("row").filter({ hasText: "all rows" })).toContainText(/15.*\(.+ to .+\)/);
+  await expect(numbers.getByRole("row").filter({ hasText: "All samples" })).toContainText(/15.*\(.+ to .+\)/);
   await expect(summary(page).getByRole("figure").filter({ hasText: "Concordance (Lin's CCC)" })).toBeVisible();
   await expect(summary(page).getByRole("figure").filter({ hasText: "Intraclass correlation" })).toBeVisible();
 });

@@ -26,6 +26,8 @@ from .cli_figures import figure_paths, finish_run, use_style, write_figure
 from .cli_stats import output_option, table_argument, where_option
 
 AGREEMENT_TABLES = ("agreement.csv", "agreement_points.csv")
+# The tables the opt-in --also and --ratio write besides AGREEMENT_TABLES.
+AGREEMENT_EXTRA_TABLES = ("agreement_ranking.csv", "agreement_ratio.csv")
 AGREEMENT_FIGURE = "bland_altman"
 VALIDATE_TABLES = ("validation.csv", "validation_ap.csv")
 # The tables --batch writes besides VALIDATE_TABLES (the last with --against only).
@@ -59,9 +61,26 @@ def _claim(output_dir: Path, tool: str, owned: list[Path], inputs: list[Path], o
     help="Column to report agreement within each value of as well (e.g. condition); "
     "default: every row together only",
 )
+@click.option(
+    "--also",
+    "also",
+    multiple=True,
+    metavar="COLUMN",
+    help="Another method's column, compared with --b the same way (repeatable): adds its "
+    "rows to agreement.csv and writes agreement_ranking.csv, every method ranked by mean "
+    "absolute error against --b, with a one-sample t-test of zero bias at a Bonferroni "
+    "level (unbiased: not significantly biased)",
+)
+@click.option(
+    "--ratio",
+    is_flag=True,
+    help="Also compare as ratios (Bland-Altman on the log scale), for a proportional "
+    "offset: writes agreement_ratio.csv, the geometric mean ratio a/b with its 95% "
+    "interval and the 95% limits of agreement of the ratio",
+)
 @where_option
 @cli_options.overwrite_option
-def agreement_cmd(table, output_dir, method_a, method_b, by, where, overwrite):
+def agreement_cmd(table, output_dir, method_a, method_b, by, also, ratio, where, overwrite):
     """Agreement between two methods measuring the same samples: one row per sample,
     a numeric column per method (e.g. a count by fluorostats and by hand).
 
@@ -71,11 +90,14 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, where, overwrite):
     together and, with --by, one per value), agreement_points.csv (each sample's
     mean and difference), the Bland-Altman plot (PNG, PDF, SVG) and run_config.json.
     """
-    owned = [output_dir / n for n in AGREEMENT_TABLES]
+    owned = [output_dir / n for n in (*AGREEMENT_TABLES, *AGREEMENT_EXTRA_TABLES)]
     owned += [*figure_paths(output_dir, AGREEMENT_FIGURE), output_dir / "run_config.json"]
+    methods = [method_a, *also]
     try:
         df = table_stats.load_table(table, where)
-        table_stats.resolve_metrics(df, [method_a, method_b], [])  # both numeric columns
+        if len(set(methods + [method_b])) < len(methods) + 1:
+            raise ValueError("a method is named more than once among --a, --also and --b")
+        table_stats.resolve_metrics(df, [*methods, method_b], [])  # every one numeric
         if by is not None:
             table_stats.resolve_group(df, by)
         previous = _claim(output_dir, "agreement", owned, [table], overwrite)
@@ -83,10 +105,27 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, where, overwrite):
         raise click.ClickException(str(e)) from e
     report.mark_output_dir(output_dir, "agreement")
     summary, points = table_agreement.agreement_tables(df, method_a, method_b, by)
+    if also:  # every other method's rows after the first's, which stay as they were
+        more = [table_agreement.agreement_tables(df, m, method_b, by)[0] for m in also]
+        summary = pd.concat([summary, *more], ignore_index=True)
     summary.to_csv(output_dir / AGREEMENT_TABLES[0], index=False)
     points.to_csv(output_dir / AGREEMENT_TABLES[1], index=False)
     for row in summary.to_dict("records"):
         report.print_stack_line(row["subset"], table_agreement.summary_line(row))
+    if also:
+        ranked = table_agreement.ranking(df, methods, method_b)
+        ranked.to_csv(output_dir / AGREEMENT_EXTRA_TABLES[0], index=False)
+        click.echo(f"{len(methods)} methods ranked against {method_b} by mean absolute error:")
+        for r in ranked.to_dict("records"):
+            verdict = "unbiased" if r["unbiased"] else "biased"
+            click.echo(
+                f"  {r['method']}: MAE {r['mae']:.4g}, bias {r['mean_bias']:.4g} ({verdict})"
+            )
+    if ratio:
+        ratios = table_agreement.ratio_table(df, method_a, method_b, by)
+        ratios.to_csv(output_dir / AGREEMENT_EXTRA_TABLES[1], index=False)
+        for r in ratios.to_dict("records"):
+            report.print_stack_line(r["subset"], f"{method_a} / {method_b}: ratio {r['ratio']:.4g}")
     use_style("house", 1.0)
     fig, ax = plt.subplots(figsize=(5, 4))
     pubfig.bland_altman(ax, df[method_a], df[method_b])
@@ -96,7 +135,11 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, where, overwrite):
     plt.close(fig)
     params = {"table": table, "a": method_a, "b": method_b, "by": by, "ci": table_agreement.CI}
     files_read = {"table": str(table.resolve()), "output_dir": str(output_dir.resolve())}
-    nested = {"where": list(where), "rows_used": len(df), "files_read": files_read}
+    nested: dict = {"where": list(where), "rows_used": len(df), "files_read": files_read}
+    if also:  # only a run asked for them records them, so other records are unchanged
+        nested["also"] = list(also)
+    if ratio:
+        params["ratio"] = True
     finish_run(output_dir, "agreement", params, nested, previous)
 
 
