@@ -28,6 +28,18 @@ describe("the journal dot chart's condition names", () => {
   });
 });
 
+describe("an exported figure", () => {
+  const grid = (c: HTMLElement) => c.querySelectorAll("line[class*='grid']").length;
+  it("draws no gridlines unless asked, as a journal prints", () => {
+    const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} figure={{ axisTitle: "Structures per mm³", fontPx: 9 }} />);
+    expect(grid(container)).toBe(0);
+  });
+  it("draws gridlines when asked", () => {
+    const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} figure={{ axisTitle: "Structures per mm³", fontPx: 9, grid: true }} />);
+    expect(grid(container)).toBeGreaterThan(1);
+  });
+});
+
 describe("the journal dot chart by keyboard and screen reader", () => {
   it("is a group with one tab stop, its samples named without repeating the condition, the arrows moving between them", () => {
     const { container, getByRole } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} />);
