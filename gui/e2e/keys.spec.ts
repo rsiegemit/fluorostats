@@ -92,6 +92,8 @@ test("Enter updates the preview, and ⌘O opens the library", async ({ page }) =
 
 test("⌘-click in the rail compares stacks side by side at one depth and zoom; Escape ends it", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
+  // the preview in, b1 has settled on its plane with the most found (slice 7), which the comparison keeps
+  await expect(inspector(page).getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
   await stacks(page).getByRole("button", { name: "b2" }).click({ modifiers: ["ControlOrMeta"] });
   await expect(viewer(page).getByRole("heading", { level: 1, name: "Comparing 2 stacks" })).toBeVisible();
   const panes = [viewer(page).getByRole("region", { name: "b1" }), viewer(page).getByRole("region", { name: "b2" })];
@@ -101,11 +103,11 @@ test("⌘-click in the rail compares stacks side by side at one depth and zoom; 
   await expect(inspector(page).getByText("On b1, the first pane", { exact: true })).toBeVisible();
 
   // One depth for both: the keys move it once a click on a pane gives the view the keys.
-  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Slice 13 of 24");
+  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Slice 7 of 24");
   const first = (await panes[0]!.locator("canvas").boundingBox())!;
   await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
   await page.keyboard.press("ArrowDown");
-  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Slice 14 of 24");
+  await expect(plane(page)).toHaveAttribute("aria-valuetext", "Slice 8 of 24");
 
   // One zoom for both: the wheel over either pane scales them alike.
   const width = (i: number) => panes[i]!.locator("canvas").evaluate((c) => (c as HTMLElement).style.width);
