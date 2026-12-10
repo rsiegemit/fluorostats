@@ -52,6 +52,8 @@ export interface RecordView {
   blankNamedSamples: string[];
   /** Stacks of a depth run deeper than their blank reaches: past it, the blank's last level was subtracted. */
   shortBlanks: ShortBlank[];
+  /** Stacks of a depth run whose blank was imaged at another (Y, X) size: only its per-slice level was subtracted. */
+  sizedBlanks: SizedBlank[];
 }
 
 /** A stack deeper than its blank (depth µm from the surface). */
@@ -60,6 +62,14 @@ export interface ShortBlank {
   stack: string;
   blankDepth: number;
   stackDepth: number;
+}
+
+/** A stack whose blank was imaged at another size ((Y, X) pixels of each). */
+export interface SizedBlank {
+  group: string;
+  stack: string;
+  stackYX: [number, number];
+  blankYX: [number, number];
 }
 
 const LABELS: Record<string, string> = {
@@ -137,6 +147,7 @@ const NOT_SETTINGS = new Set([
   "windows", // the depth driver's normalised copy of auc_windows_um
   "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
   "blank_shorter_than_stacks",
+  "blank_size_differs",
 ]);
 
 export function settingLabel(key: string): string {
@@ -244,6 +255,19 @@ function shortBlanksOf(v: unknown): ShortBlank[] {
   );
 }
 
+/** A (Y, X) size of two numbers, or null. */
+const sizeOf = (v: unknown): [number, number] | null =>
+  Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number") ? [v[0] as number, v[1] as number] : null;
+
+function sizedBlanksOf(v: unknown): SizedBlank[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter(isObj).flatMap((r) => {
+    const stackYX = sizeOf(r.stack_yx);
+    const blankYX = sizeOf(r.blank_yx);
+    return stackYX && blankYX ? [{ group: str(r.group) ?? "", stack: str(r.stack) ?? "", stackYX, blankYX }] : [];
+  });
+}
+
 /** The record of a run, ready to show. */
 export function readRecord(
   config: Record<string, unknown> | null | undefined,
@@ -304,5 +328,6 @@ export function readRecord(
     unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
     ...blankChoices(config, filesRead),
     shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
+    sizedBlanks: sizedBlanksOf(config.blank_size_differs),
   };
 }
