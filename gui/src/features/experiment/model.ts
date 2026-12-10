@@ -57,9 +57,15 @@ let seq = 0;
 /** A unique id for a condition or stack within this page. */
 export const newId = (prefix: string) => `${prefix}${(seq += 1)}`;
 
-/** The label a stack carries in the manifest and the results. */
+/** The label a stack carries in the manifest and the results: its own, else its file's stem
+ * after the condition's name, unless the stem already starts with that name as a whole
+ * word and goes on ("Gel 1 day (1)" in Gel 1 day, not "a3" in A). */
 export function stackLabel(condition: Condition, stack: DraftStack): string {
-  return stack.label ?? `${condition.name} ${fileStem(basename(stack.path))}`.trim();
+  if (stack.label !== null) return stack.label;
+  const stem = fileStem(basename(stack.path));
+  const [own, name] = [stem.trim(), condition.name.trim()];
+  const named = name !== "" && own.toLowerCase().startsWith(name.toLowerCase()) && /^[^\p{L}\p{N}]./u.test(own.slice(name.length));
+  return named ? own : `${condition.name} ${stem}`.trim();
 }
 
 /** The name a stack shows beside its condition: its own label, or just its file's stem. */

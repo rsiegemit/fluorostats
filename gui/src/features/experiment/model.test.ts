@@ -82,6 +82,15 @@ describe("reducer", () => {
     expect(stackLabel(c, c.stacks[1]!)).toBe("Best");
   });
 
+  it("a file already named after its condition is not prefixed with it again", () => {
+    let d = withTwo();
+    const id = d.conditions[0]!.id;
+    d = reducer(d, { type: "renameCondition", id, name: "Gel 1 day" });
+    d = reducer(d, { type: "addStacks", id, paths: ["/x/Gel 1 day (1).tif", "/x/gel 1 DAY 2.tif", "/x/Gel 1.tif"] });
+    const c = d.conditions[0]!;
+    expect(c.stacks.map((st) => stackLabel(c, st))).toEqual(["Gel 1 day (1)", "gel 1 DAY 2", "Gel 1 day Gel 1"]);
+  });
+
   it("accepts every suggestion as extra; a role change or dismissal clears one", () => {
     let d = withTwo();
     const id = d.conditions[0]!.id;
