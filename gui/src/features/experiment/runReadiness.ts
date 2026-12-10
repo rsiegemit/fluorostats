@@ -5,6 +5,7 @@ import type { useFolderInputs } from "./FolderInput";
 import { type ManifestKind, usesExtras } from "./manifest";
 import { type Counts, countDraft, type Draft, readiness } from "./model";
 import type { MappedProblem } from "./problems";
+import { unusable } from "./unreadable";
 import type { Validation } from "./useValidation";
 
 /** A problem to fix before running, with the condition it is about (for a jump link). */
@@ -36,7 +37,12 @@ export const unreadableIds = (mapped: readonly MappedProblem[]) => mapped.filter
 
 const fixSentence = (n: number) => `Fix the ${n === 1 ? "problem" : `${n} problems`} marked beside the conditions to run.`;
 
-const unreadableSentence = (n: number) => (n === 1 ? "A file cannot be read. Leave it out to run the rest." : `${n} files cannot be read. Leave them out to run the rest.`);
+/** The files that cannot run, in one line: "A file cannot be read…", "2 files cannot be used…" (`unusable`). */
+const unreadableSentence = (mapped: readonly MappedProblem[]) => {
+  const n = unreadableIds(mapped).length;
+  const verb = unusable(n, mapped.reduce((a, p) => a + (p.unfit ?? 0), 0));
+  return n === 1 ? `A file ${verb}. Leave it out to run the rest.` : `${n} files ${verb}. Leave them out to run the rest.`;
+};
 
 /** The one-line summary of what a run would read, and why it cannot start yet (null when it can). */
 function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, mapped, folderInputs, effectiveInput, settingProblems }: RunState, counts: Counts) {
@@ -52,7 +58,7 @@ function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, ma
     else if (validation.state === "error") blocked = `The experiment could not be checked: ${validation.message}`;
     else if (mapped.length)
       // problems found before asking the server (files it cannot read, stacks without the channels asked for)
-      blocked = mapped.every((p) => p.unreadable) ? unreadableSentence(unreadableIds(mapped).length) : fixSentence(mapped.length);
+      blocked = mapped.every((p) => p.unreadable) ? unreadableSentence(mapped) : fixSentence(mapped.length);
   } else {
     summary = folderInputs.pending ? "Counting stacks…" : `${plural(folderInputs.stacks, "stack")} in ${plural(folderInputs.conditions, "condition")}`;
     if (!effectiveInput) blocked = "Choose the folder to analyse.";
@@ -60,7 +66,7 @@ function readinessOf({ analysis, manifestKind, blanksUsed, draft, validation, ma
     else if (folderInputs.pending) blocked = "Counting stacks…";
     else if (!folderInputs.stacks) blocked = "The folder has no stacks or images to analyse.";
     // a file the server cannot read is left out before the run, never found failing in it
-    else if (mapped.some((p) => p.unreadable)) blocked = mapped.length === 1 ? mapped[0]!.text : unreadableSentence(unreadableIds(mapped).length);
+    else if (mapped.some((p) => p.unreadable)) blocked = mapped.length === 1 ? mapped[0]!.text : unreadableSentence(mapped);
   }
   return { blocked: blocked ?? settingProblems[0] ?? null, summary };
 }
