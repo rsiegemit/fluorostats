@@ -14,7 +14,27 @@ import numpy as np
 
 from . import figure_fit, stats
 from .depth import window_label, window_title
-from .pubfig import PALETTE, group_colors, lighten, material_color, save_figure, tight_layout
+from .pubfig import (
+    GROUP_CYCLE,
+    PALETTE,
+    group_colors,
+    lighten,
+    material_color,
+    save_figure,
+    tight_layout,
+)
+
+# Past the GROUP_CYCLE colours, a group's colour is a spaced hue that can look like one
+# before it, so each further round of groups also takes a marker on its curve and a hatch
+# on its bars (groups within the palette draw as they always have).
+_MARKERS = ("o", "s", "^", "D", "v", "P", "X")
+_HATCHES = ("//", "..", "xx", "\\\\", "++", "--", "oo")
+
+
+def _round(i: int) -> int | None:
+    """Which round past the palette group ``i`` (in drawing order) is in, else None."""
+    k = i // len(GROUP_CYCLE)
+    return None if k == 0 else (k - 1) % len(_MARKERS)
 
 
 def group_color(name: str, override: str | None) -> str:
@@ -55,7 +75,7 @@ def plot_depth_curves(
             auc_window[0], auc_window[1], color=PALETTE["highlight"], alpha=0.08, lw=0, zorder=0
         )
         ax.axvline(auc_window[1], color=PALETTE["muted"], lw=0.8, ls=":", zorder=0)
-    for g, agg in aggregates.items():
+    for gi, (g, agg) in enumerate(aggregates.items()):
         c = colors[g]
         # individual stacks
         for r in rows:
@@ -89,7 +109,13 @@ def plot_depth_curves(
         if ykey == "bg_subtracted" and np.isfinite(agg.get("lambda_mean_um", float("nan"))):
             floor = _group_floor(rows, g) if fit_offset else 0.0
             lab += _plot_lambda_model(ax, agg, mean, c, n_surface, floor)
-        ax.plot(agg["depth_um"], mean, color=c, lw=2.2, zorder=3, label=lab)
+        k = _round(gi)
+        marks = (
+            {}
+            if k is None
+            else {"marker": _MARKERS[k], "markevery": max(1, len(mean) // 6), "ms": 4}
+        )
+        ax.plot(agg["depth_um"], mean, color=c, lw=2.2, zorder=3, label=lab, **marks)
     ax.set_xlabel("Depth (µm)")
     ax.set_ylabel(ylabel)
     ax.set_title(title)
@@ -215,8 +241,17 @@ def plot_retention_multiwindow(
             ptsx += list(np.full(len(fr), xc) + np.linspace(-0.06, 0.06, len(fr)))
             ptsy += list(fr)
         xcs = x + (gi - (len(groups) - 1) / 2) * width
+        k = _round(gi)
         ax.bar(
-            xcs, means, width=width, color=lighten(c, 0.28), edgecolor=c, lw=1.3, label=g, zorder=1
+            xcs,
+            means,
+            width=width,
+            color=lighten(c, 0.28),
+            edgecolor=c,
+            lw=1.3,
+            label=g,
+            zorder=1,
+            **({} if k is None else {"hatch": _HATCHES[k]}),
         )
         ax.errorbar(xcs, means, yerr=sems, fmt="none", ecolor=c, capsize=3, lw=1.2, zorder=2)
         ax.scatter(ptsx, ptsy, color=c, edgecolor="white", s=30, lw=0.7, zorder=3)

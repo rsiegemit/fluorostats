@@ -101,6 +101,7 @@ def _fix(text: Text) -> bool:
 # and left to right; every other character takes the direction around it.
 _RTL = ("R", "AL")
 _LTR = ("L", "EN")
+_MIRROR = str.maketrans("()[]{}<>«»‹›", ")(][}{><»«›‹")
 
 
 def visual_order(s: str) -> str:
@@ -108,10 +109,13 @@ def visual_order(s: str) -> str:
     bidirectional layout (matplotlib): a name written right to left (Hebrew, Arabic) has
     its right-to-left runs reversed and its runs laid out from the right, digits and
     Latin words inside it kept in their own order. A text with no right-to-left
-    character is returned as it is. (Arabic letters are drawn in their isolated forms.)"""
+    character is returned as it is. Arabic letters are first given the forms that join
+    them to their neighbours (`_joined`)."""
     kinds = [unicodedata.bidirectional(c) for c in s]
     if not any(k in _RTL for k in kinds):
         return s
+    s = _joined(s)
+    kinds = [unicodedata.bidirectional(c) for c in s]
     # Arabic-Indic digits ("A") sit as right-to-left text does but keep their own order
     strong = ["R" if k in _RTL else "A" if k == "AN" else "L" if k in _LTR else None for k in kinds]
     # a separator between digits ("1.5", "١٫٥") and a sign touching European digits
@@ -137,8 +141,50 @@ def visual_order(s: str) -> str:
             runs[-1] = (k, runs[-1][1] + c)
         else:
             runs.append((k, c))
-    drawn = [text[::-1] if k == "R" else text for k, text in runs]
+    # right to left, a bracket faces the other way: "(" is drawn as ")" (Unicode mirroring)
+    drawn = [text[::-1].translate(_MIRROR) if k == "R" else text for k, text in runs]
     return "".join(reversed(drawn) if base == "R" else drawn)
+
+
+@lru_cache(maxsize=1)
+def _arabic_forms() -> dict[str, dict[str, str]]:
+    """Each Arabic letter's presentation forms (isolated, final, initial, medial), read
+    from the Unicode data of the Arabic Presentation Forms-B block."""
+    forms: dict[str, dict[str, str]] = {}
+    for cp in range(0xFE70, 0xFEFF):
+        parts = unicodedata.decomposition(chr(cp)).split()
+        if len(parts) == 2 and parts[0] in ("<isolated>", "<final>", "<initial>", "<medial>"):
+            forms.setdefault(chr(int(parts[1], 16)), {})[parts[0].strip("<>")] = chr(cp)
+    return forms
+
+
+def _joined(s: str) -> str:
+    """``s`` with each Arabic letter in the form that joins it to the letters beside it
+    (as a shaping engine would; matplotlib draws every letter isolated otherwise). Marks
+    between letters (vowel signs) do not break a join."""
+    forms = _arabic_forms()
+
+    def neighbour(i: int, step: int) -> str | None:
+        i += step
+        while 0 <= i < len(s) and unicodedata.category(s[i]) == "Mn":
+            i += step
+        return s[i] if 0 <= i < len(s) else None
+
+    out = []
+    for i, c in enumerate(s):
+        own = forms.get(c)
+        if not own:
+            out.append(c)
+            continue
+        before, after = neighbour(i, -1), neighbour(i, 1)
+        # a letter joins the one before when that one joins forward (has an initial form)
+        back = before is not None and "initial" in forms.get(before, {}) and "final" in own
+        ahead = after is not None and "initial" in own and "final" in forms.get(after, {})
+        form = (
+            "medial" if back and ahead else "final" if back else "initial" if ahead else "isolated"
+        )
+        out.append(own.get(form, c))
+    return "".join(out)
 
 
 class _Spelled(Formatter):
