@@ -10,6 +10,7 @@ import { keys, useAnalyses, useTable } from "@/api/hooks";
 import { isAnalysisId, summarySpec } from "@/lib/analyses";
 import { channelTableWarning } from "@/lib/channels";
 import { fileNamed } from "./summaryModel";
+import { firstSliceWarnings } from "./depthModel";
 import type { Job, Run } from "@/api/types";
 import { Button, Tooltip, usePopoverDismissal } from "@/components";
 import { durationText, fmtWhen, isActive, jobStatusLabel, runStart, upsertJob } from "@/features/jobs/jobModel";
@@ -66,6 +67,15 @@ function usePerSample(run: Run | null, tool: string | null) {
   return useTable(file?.path ?? null).data ?? null;
 }
 
+/** A depth run's per-stack profiles (depth_profiles_long.csv), read only when it measured from the first slice. */
+function useStackProfiles(run: Run | null, tool: string | null) {
+  const catalog = useAnalyses();
+  const firstSlice = tool === "depth" && (run?.config?.resolved as { surface?: unknown } | undefined)?.surface === "first_slice";
+  const spec = firstSlice ? summarySpec("depth", catalog.data) : null;
+  const file = spec?.stackProfiles && run ? fileNamed(run.files, spec.stackProfiles) : null;
+  return useTable(file?.path ?? null).data ?? null;
+}
+
 /** The run block: its title and one line of facts (what ran, on what, when, how long); Cancel while it runs. */
 export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
   const now = useNow();
@@ -87,7 +97,10 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
   const unnamed = channelFlagWarnings(run?.config ?? null);
   const odd = perSample && !unnamed.length ? channelTableWarning(perSample) : null;
-  const notes = [...(job ? stackWarnings(job) : []), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null)];
+  // a depth run from the first slice of stacks that seem to start above the gel: said with its results, not only before the run
+  const profiles = useStackProfiles(run, tool);
+  const resolved = run?.config?.resolved as { surface?: unknown } | undefined;
+  const notes = [...(job ? stackWarnings(job) : []), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null), ...firstSliceWarnings(resolved?.surface, profiles)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.

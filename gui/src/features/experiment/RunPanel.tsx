@@ -13,6 +13,7 @@ import { runEstimate, runTime } from "./runEstimate";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
+import { SurfaceQuestion } from "./SurfaceQuestion";
 import s from "./RunPanel.module.css";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
@@ -220,6 +221,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         {q.shown === "blanks" && q.blanks && !ex.blocked && (
           <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
         )}
+        {q.shown === "surface" && !ex.blocked && <SurfaceQuestion {...q.surface} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}

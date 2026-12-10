@@ -16,11 +16,17 @@ const openSuggestions = (ex: Experiment) => (ex.manifestKind && usesExtras(ex.ma
 export function useRunQuestions(ex: Experiment) {
   const extras = openSuggestions(ex);
   const blanks = ex.blankAsk;
-  const [step, setStep] = useState<"extras" | "blanks" | null>(null);
+  const [step, setStep] = useState<"extras" | "blanks" | "surface" | null>(null);
   const [answer, setAnswer] = useState<{ key: string; choice: BlankAnswer } | null>(null);
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
+  // depth from the first slice of stacks that seem to start above the gel: asked once for those stacks
+  const above = ex.aboveGel ?? [];
+  const aboveKey = above.join("\n");
+  const [firstSliceOk, setFirstSliceOk] = useState<string | null>(null);
+  const askSurface = above.length > 0 && firstSliceOk !== aboveKey;
 
   const go = (choice: BlankAnswer | null) => {
+    if (askSurface) return setStep("surface");
     setStep(null);
     // a folder run leaves the files chosen as blanks out of its samples (--leave-out)
     void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : []);
@@ -44,11 +50,26 @@ export function useRunQuestions(ex: Experiment) {
     setStep(null);
   };
 
-  const shown = step === "extras" && extras > 0 ? "extras" : step === "blanks" && blanks && !answered ? "blanks" : null;
+  const surface = {
+    n: above.length,
+    // the setting changes and the question closes: Run then runs with the surface detected
+    onDetect: () => {
+      ex.setSetting("surface", "detect");
+      setStep(null);
+    },
+    onRun: () => {
+      setFirstSliceOk(aboveKey);
+      setStep(null);
+      void ex.run([]);
+    },
+  };
+
+  const shown = step === "extras" && extras > 0 ? "extras" : step === "blanks" && blanks && !answered ? "blanks" : step === "surface" && askSurface ? "surface" : null;
   return {
     shown,
     press,
     extras: { n: extras, onMark: markExtras, onRun: afterExtras },
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
+    surface,
   };
 }
