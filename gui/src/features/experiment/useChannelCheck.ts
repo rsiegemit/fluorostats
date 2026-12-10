@@ -5,7 +5,7 @@ import type { StackMeta } from "@/api/types";
 import { basename } from "@/lib/format";
 import { channelOutliers, outlierSentence } from "@/lib/channels";
 import type { ManifestKind } from "./manifest";
-import { type Draft, stackLabel } from "./model";
+import { type Draft, stackName } from "./model";
 import { blankSliceNotes } from "./stackChecks";
 
 /** The analyses that read a live and a dead channel from every stack. */
@@ -18,7 +18,7 @@ function channelNotes(draft: Draft, meta: Metas): string[] {
   const read = draft.conditions.flatMap((c) =>
     c.stacks.flatMap((st) => {
       const m = meta.get(st.path);
-      return m ? [{ label: stackLabel(c, st), names: m.channels.map((ch) => ch.name) }] : [];
+      return m ? [{ label: stackName(st), names: m.channels.map((ch) => ch.name) }] : [];
     }),
   );
   return channelOutliers(read).map(outlierSentence);
