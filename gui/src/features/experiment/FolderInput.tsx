@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
 import type { Entry, Param } from "@/api/types";
@@ -12,6 +12,11 @@ import { FOLDER_UNLISTED, naturalCompare } from "@/features/library/libraryModel
 import { conditionSeries, seriesVar } from "@/lib/color";
 import { NEST_SEPARATOR } from "./fill";
 import { listTree } from "./fillFromFolder";
+import { useFolderLeaveOut, useFolderLeftOut } from "./folderLeaveOut";
+import { useUnreadable } from "./thumbs";
+import { useModKey } from "@/lib/useModKey";
+import { useApp } from "@/app/store";
+import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { folderConditions, mixedConditions } from "./folderReads";
 import s from "./FolderInput.module.css";
 
@@ -37,6 +42,8 @@ interface FolderInputProps {
 export function FolderInput({ analysis, folder, onFolder, conditionParam, conditionFrom, onConditionFrom }: FolderInputProps) {
   const [picking, setPicking] = useState(!folder);
   const inputs = useFolderInputs(folder, analysis, conditionFrom);
+  // with no folder yet, the picker opens on the open stack's dataset (the folder of condition folders), never inside one condition
+  const dataset = useDatasetOf(useApp((st) => st.stackPath));
 
   return (
     <div className={s.wrap}>
@@ -54,7 +61,7 @@ export function FolderInput({ analysis, folder, onFolder, conditionParam, condit
       {picking && (
         <FolderPicker
           title="Folder to analyse"
-          start={folder}
+          start={folder ?? dataset}
           tall
           mode={{
             kind: "folder",
@@ -76,8 +83,35 @@ export function FolderInput({ analysis, folder, onFolder, conditionParam, condit
       )}
 
       {conditionFrom === "parent" && <MixedNotice mixed={inputs.mixed} onGroupAbove={() => onConditionFrom("grandparent")} />}
+      {folder && <LeftOutNotice folder={folder} leftOut={inputs.leftOut} />}
       {folder && <FolderTree folder={folder} conditionFrom={conditionFrom} inputs={inputs} />}
     </div>
+  );
+}
+
+/** How long the Undo stays offered, as on the condition sheet. */
+const UNDO_MS = 10_000;
+
+/** The files left out of this run, by name, with Undo just after leaving them out (or ⌘Z) and a way to put them back. */
+function LeftOutNotice({ folder, leftOut }: { folder: string; leftOut: readonly string[] }) {
+  const { undo, restore, dismiss } = useFolderLeaveOut();
+  const mine = undo?.folder === folder ? undo : null;
+  useEffect(() => {
+    if (!mine) return;
+    const t = window.setTimeout(dismiss, UNDO_MS);
+    return () => window.clearTimeout(t);
+  }, [mine, dismiss]);
+  useModKey("z", () => mine && restore());
+  if (!leftOut.length) return null;
+  return (
+    <Notice>
+      <span role="status">{mine ? `${mine.text}.` : `Left out of the run: ${listed(leftOut.map(basename))}.`}</span>
+      <NoticeActions>
+        <Button size="sm" onClick={() => (mine ? restore() : restore(folder, leftOut))}>
+          {mine ? "Undo" : leftOut.length === 1 ? "Put it back" : "Put them back"}
+        </Button>
+      </NoticeActions>
+    </Notice>
   );
 }
 
@@ -140,7 +174,7 @@ function FolderTree({ folder, conditionFrom, inputs }: { folder: string; conditi
   return (
     <ul className={s.tree} aria-label={`Contents of ${basename(folder)}`}>
       {subfolders.map((f, i) => (
-        <SubFolder key={f.path} entry={f} paths={under(f.path)} color={conditionFrom === "parent" ? conditionSeries(subfolders.map((x) => x.name))[i]! : null} />
+        <SubFolder key={f.path} folder={folder} entry={f} paths={under(f.path)} color={conditionFrom === "parent" ? conditionSeries(subfolders.map((x) => x.name))[i]! : null} />
       ))}
       {loose.length > 0 && (
         <li className={s.node}>
@@ -153,8 +187,11 @@ function FolderTree({ folder, conditionFrom, inputs }: { folder: string; conditi
   );
 }
 
-/** A first sub-folder: its stacks at every level, each named from there ("day 1 › s1.tif"). */
-function SubFolder({ entry, paths, color }: { entry: Entry; paths: string[]; color: number | null }) {
+/** A first sub-folder: its stacks at every level, each named from there ("day 1 › s1.tif"); one the server
+    cannot read is marked, with why and Leave it out (the run waits until it is). */
+function SubFolder({ entry, paths, color, folder }: { entry: Entry; paths: string[]; color: number | null; folder: string }) {
+  const unreadable = useUnreadable(paths);
+  const leaveOut = useFolderLeaveOut((st) => st.leaveOut);
   return (
     <li className={s.node}>
       <span className={s.dot} style={color === null ? undefined : { background: seriesVar(color) }} aria-hidden="true" />
@@ -162,12 +199,25 @@ function SubFolder({ entry, paths, color }: { entry: Entry; paths: string[]; col
       <span className={s.count}>{`${paths.length} ${paths.length === 1 ? "stack" : "stacks"}`}</span>
       {paths.length > 0 && (
         <ul className={s.files}>
-          {paths.map((p) => (
-            <li key={p} className={s.file}>
-              <KindIcon kind="volume" />
-              {p.slice(entry.path.length + 1).split(/[\\/]/).join(NEST_SEPARATOR)}
-            </li>
-          ))}
+          {paths.map((p) => {
+            const why = unreadable.get(p);
+            const name = p.slice(entry.path.length + 1).split(/[\\/]/).join(NEST_SEPARATOR);
+            return (
+              <li key={p} className={why === undefined ? s.file : s.fileBad} title={why === undefined ? undefined : `${basename(p)} cannot be read: ${why}`}>
+                <KindIcon kind="volume" />
+                {name}
+                {why !== undefined && (
+                  <>
+                    {" "}
+                    <span className={s.why}>cannot be read</span>{" "}
+                    <Button size="sm" variant="quiet" onClick={() => leaveOut(folder, [p])} aria-label={`Leave out ${basename(p)}`}>
+                      Leave it out
+                    </Button>
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </li>
@@ -175,13 +225,14 @@ function SubFolder({ entry, paths, color }: { entry: Entry; paths: string[]; col
 }
 
 /** How many stacks a folder analysis will read: in the folder and every folder under it, as its command
-    finds them; their conditions by `conditionFrom`, those that would mix first folders, the first stack, and all of them. */
+    finds them, less those left out of the run (`leftOut`); their conditions by `conditionFrom`, those that would
+    mix first folders, the first stack, and all of them. */
 export function useFolderInputs(folder: string | null, analysis?: string, conditionFrom = "parent") {
   const tree = useQuery({ queryKey: keys.fillTree(folder ?? ""), queryFn: () => listTree(folder!), enabled: !!folder });
+  const leftOut = useFolderLeftOut(folder);
   const listings = tree.data ? [tree.data.root, ...tree.data.subs] : [];
-  const paths = listings
-    .flatMap((l) => l.entries.filter(readsEntry(analysis)).map((e) => e.path))
-    .sort((a, b) => naturalCompare(a, b));
+  const found = listings.flatMap((l) => l.entries.filter(readsEntry(analysis)).map((e) => e.path));
+  const paths = found.filter((p) => !leftOut.includes(p)).sort((a, b) => naturalCompare(a, b));
   const names = folderConditions(paths, conditionFrom);
   return {
     names,
@@ -190,6 +241,7 @@ export function useFolderInputs(folder: string | null, analysis?: string, condit
     pending: !!folder && tree.isPending,
     first: paths[0] ?? null,
     paths,
+    leftOut: leftOut.filter((p) => found.includes(p)),
     mixed: folder ? mixedConditions(paths, folder, conditionFrom) : [],
   };
 }

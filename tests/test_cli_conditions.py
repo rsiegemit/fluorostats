@@ -1,0 +1,96 @@
+"""quant2d / quant3d --conditions: an experiment's conditions (a manifest's groups) in
+place of --condition-from, so a flat folder can be compared by condition and a stack
+the experiment left out is never measured."""
+
+import json
+
+import pandas as pd
+import pytest
+from click.testing import CliRunner
+
+from cli_data import blob_2d, make_dataset
+from fluorostats import plots
+from fluorostats.cli import cli
+
+
+def _conditions(path, groups):
+    path.write_text(json.dumps({"groups": groups}), encoding="utf-8")
+    return path
+
+
+def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_path, monkeypatch):
+    make_dataset(tmp_path / "in", blob_2d)
+    calls = []
+    real = plots.boxplot_by_condition
+    monkeypatch.setattr(
+        plots, "boxplot_by_condition", lambda *a, **k: calls.append(k) or real(*a, **k)
+    )
+    root = tmp_path / "in"
+    groups = [
+        {"name": "Late", "color": "#3584c9", "stacks": [{"path": "in/Hybrid/s0.tif"}, {"path": str(root / "GelMA" / "s2.tif")}]},
+        {"name": "Early", "control": True, "color": "#5e5a54", "stacks": [{"path": "in/GelMA/s0.tif"}, {"path": "in/GelMA/s1.tif"}]},
+    ]  # fmt: skip
+    cond = _conditions(tmp_path / "conditions.json", groups)
+    args = ["quant2d", "--input", str(root), "--no-overlays", "--workers", "1"]
+    out = ["--conditions", str(cond), "--output", str(tmp_path / "o")]
+    res = CliRunner().invoke(cli, [*args, *out])
+    assert res.exit_code == 0, res.output
+    assert "Not in --conditions, not measured: s1.tif, s2.tif" in res.output
+    per_file = pd.read_csv(tmp_path / "o" / "per_file.csv")
+    assert list(zip(per_file["condition"], per_file["file"], per_file["replicate"])) == [
+        ("Late", "s0.tif", 1),
+        ("Late", "s2.tif", 2),
+        ("Early", "s0.tif", 1),
+        ("Early", "s1.tif", 2),
+    ]
+    assert calls[0]["order"] == ["Late", "Early"]
+    assert calls[0]["palette"] == {"Late": "#3584c9", "Early": "#5e5a54"}
+    config = json.loads((tmp_path / "o" / "run_config.json").read_text())
+    assert config["conditions"] == str(cond)
+    resolved = config["resolved"]["groups"]
+    assert [(g["name"], g.get("control"), len(g["stacks"])) for g in resolved] == [
+        ("Late", None, 2),
+        ("Early", True, 2),
+    ]
+    assert resolved[1]["stacks"][0]["path"] == str((root / "GelMA" / "s0.tif").resolve())
+    # --plot-order and --plot-colors still win over the groups'
+    calls.clear()
+    look = ["--plot-order", "Early", "--plot-colors", "Late=#000000"]
+    out = ["--conditions", str(cond), "--output", str(tmp_path / "p")]
+    res = CliRunner().invoke(cli, [*args, *look, *out])
+    assert res.exit_code == 0, res.output
+    assert calls[0]["order"] == ["Early", "Late"]
+    assert calls[0]["palette"] == {"Late": "#000000", "Early": "#5e5a54"}
+
+
+@pytest.mark.parametrize(
+    "content, said",
+    [
+        ("not json", "not a JSON object with a list of groups"),
+        ('{"groups": 3}', "every group needs a name and a list of stacks"),
+        ('{"groups": [{"name": " ", "stacks": []}]}', "every group needs a name"),
+        ('{"groups": [{"name": "A", "stacks": [{}]}]}', "a stack of A has no path"),
+        ('{"groups": [{"name": "日 1", "stacks": []}, {"name": "日 1", "stacks": []}]}', "two groups are named 日 1"),
+        ('{"groups": [{"name": "A", "stacks": [{"path": "in/nope.tif"}]}]}', "in/nope.tif is not one of the files found"),
+        (
+            '{"groups": [{"name": "A", "stacks": [{"path": "in/GelMA/s0.tif"}]}, {"name": "B", "stacks": [{"path": "in/GelMA/s0.tif"}]}]}',
+            "in/GelMA/s0.tif is in both A and B",
+        ),
+    ],
+)  # fmt: skip
+def test_conditions_file_refuses_what_it_cannot_read(tmp_path, content, said):
+    make_dataset(tmp_path / "in", blob_2d)
+    cond = tmp_path / "conditions.json"
+    cond.write_text(content, encoding="utf-8")
+    args = ["quant3d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "o")]
+    res = CliRunner().invoke(cli, [*args, "--conditions", str(cond)])
+    assert res.exit_code == 2 and said in " ".join(res.output.split())
+
+
+def test_conditions_and_condition_from_are_not_given_together(tmp_path):
+    make_dataset(tmp_path / "in", blob_2d)
+    groups = [{"name": "A", "stacks": [{"path": "in/GelMA/s0.tif"}]}]
+    cond = _conditions(tmp_path / "c.json", groups)
+    args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "o")]
+    res = CliRunner().invoke(cli, [*args, "--conditions", str(cond), "--condition-from", "parent"])
+    assert res.exit_code == 2 and "--condition-from and --conditions both name" in res.output

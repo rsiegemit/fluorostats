@@ -5,7 +5,7 @@ import { useCallback } from "react";
 import type { Job } from "@/api/types";
 import { useKindLabel } from "@/lib/kindLabel";
 import { isAnalysisKind, runGist, runTitle, sideRunParts } from "@/lib/runName";
-import { runStart, runsToday } from "./jobModel";
+import { runStart, runsToday, stacksText } from "./jobModel";
 
 export interface RunLabel {
   title: string;
@@ -20,7 +20,7 @@ export const isSideRun = (job: Pick<Job, "kind">) => !isAnalysisKind(job.kind);
 export function runLabel(job: Job, kindTitle: string): RunLabel {
   if (isSideRun(job)) return sideRunParts(job.label, kindTitle);
   const title = runTitle(job, kindTitle);
-  const stacks = job.total ? `${job.total} ${job.total === 1 ? "stack" : "stacks"}` : null;
+  const stacks = stacksText(job);
   return { title, detail: [runGist(title, job.kind, kindTitle), stacks].filter(Boolean).join(" · ") };
 }
 
