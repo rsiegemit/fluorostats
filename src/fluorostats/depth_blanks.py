@@ -1,8 +1,9 @@
 """How a depth run's blank (no-fluorophore) profile is checked against its stacks.
 
 Only a blank's per-slice level is subtracted, so a blank imaged at another (Y, X)
-size than its stack is used as it is, and disclosed: `blank_size` warns and
-`size_differs` lists it for the run record. A blank shorter than its stack is held
+size than its stack is used as it is, and disclosed: `blank_size` records it,
+`warn_sizes` warns naming its condition, stack and blank, and `size_differs` lists
+it for the run record. A blank shorter than its stack is held
 at its last level past its end (`depth.resample_to_depth`), which `blank_reach_um`
 announces and `short_blanks` lists. `depth_batch` composes them.
 """
@@ -10,27 +11,40 @@ announces and `short_blanks` lists. `depth_batch` composes them.
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
 
 import numpy as np
 
 from . import depth
 
-__all__ = ["blank_reach_um", "blank_size", "short_blanks", "size_differs"]
+__all__ = ["blank_reach_um", "blank_size", "short_blanks", "size_differs", "warn_sizes"]
 
 
-def blank_size(blank: depth.DepthProfile | None, vol: np.ndarray, name: str) -> list[int] | None:
-    """The (Y, X) size of a blank imaged at another size than the stack ``vol``,
-    with a warning (its per-slice level is subtracted all the same); None otherwise."""
+def blank_size(blank: depth.DepthProfile | None, vol: np.ndarray) -> list[int] | None:
+    """The (Y, X) size of a blank imaged at another size than the stack ``vol``
+    (its per-slice level is subtracted all the same); None otherwise."""
     if blank is None or blank.shape_yx is None or blank.shape_yx == vol.shape[-2:]:
         return None
-    (y, x), (by, bx) = vol.shape[-2:], blank.shape_yx
-    warnings.warn(
-        f"{name}: is {y} × {x} pixels but its blank is {by} × {bx}; the blank's "
-        "per-slice level is subtracted, so its size does not enter the result.",
-        RuntimeWarning,
-        stacklevel=3,
-    )
-    return [by, bx]
+    return [int(n) for n in blank.shape_yx]
+
+
+def warn_sizes(rows: list[dict], groups: list[dict]) -> None:
+    """A warning per stack whose blank was imaged at another (Y, X) size, naming its
+    condition, the stack (label and file) and the blank's file(s)."""
+    paths = {g["name"]: dict((st["label"], st["path"]) for st in g["stacks"]) for g in groups}
+    blanks = {g["name"]: g.get("background") for g in groups}
+    for s in size_differs(rows):
+        bg = blanks[s["group"]]
+        blank = ", ".join(Path(p).name for p in ([bg] if isinstance(bg, str) else bg))
+        (y, x), (by, bx) = s["stack_yx"], s["blank_yx"]
+        stack = Path(paths[s["group"]][s["stack"]]).name
+        warnings.warn(
+            f"condition '{s['group']}': stack '{s['stack']}' ({stack}) is {y} × {x} pixels "
+            f"but its blank {blank} is {by} × {bx}; the blank's per-slice level is "
+            "subtracted, so its size does not enter the result.",
+            RuntimeWarning,
+            stacklevel=3,
+        )
 
 
 def blank_reach_um(
