@@ -3,6 +3,7 @@
 // running), and the session the desktop app reopens.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { APP_NAME } from "@/lib/appName";
 import { useNavigate } from "react-router-dom";
 import { useHealth, useJobs } from "@/api/hooks";
 import { useApp } from "@/app/store";
@@ -18,8 +19,8 @@ import { useMenuState } from "./menuState";
 import { useOpenPaths, usePickers } from "./openPaths";
 import { useSession } from "./session";
 
-/** `name — FluoroStats`, or the app's name alone. */
-export const windowTitle = (name: string) => (name ? `${name} — FluoroStats` : "FluoroStats");
+/** `name — <app>`, or the app's name alone. */
+export const windowTitle = (name: string) => (name ? `${name} — ${APP_NAME}` : APP_NAME);
 
 /** The newest run Open Recent was cleared after (its `created`): older runs are not listed again. */
 const CLEARED_KEY = "fluorostats.recentClearedAfter";

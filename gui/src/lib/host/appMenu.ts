@@ -3,6 +3,7 @@
 // run the same handlers; the menu's accelerators are the shortcuts' keys.
 
 import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
+import { APP_NAME } from "@/lib/appName";
 import { basename, dirname, fileStem } from "../format";
 import { isMac, SHORTCUTS, type ShortcutId } from "../shortcuts";
 import type { AppMenu, MenuCommand, RecentGroup } from "./types";
@@ -106,7 +107,7 @@ export function appMenu(a: MenuActions): AppMenu {
       shortcut("palette", "Find Stack or Command…", a.press),
       { id: "library", label: "Show Library", accelerator: "CmdOrCtrl+L", run: a.showLibrary },
     ],
-    help: [{ id: "help", label: "FluoroStats Help", run: a.help }, shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
+    help: [{ id: "help", label: `${APP_NAME} Help`, run: a.help }, shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
   };
 }
 
