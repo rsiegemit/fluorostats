@@ -6,7 +6,6 @@ import { ConditionRow } from "./ConditionRow";
 import { type ManifestKind, usesExtras } from "./manifest";
 import { useSelection } from "./selection";
 import type { Experiment } from "./useExperiment";
-import { thumbChannel } from "./thumbs";
 import { useConditionDrag } from "./useConditionDrag";
 import { useTileDrag } from "./useTileDrag";
 import row from "./ConditionRow.module.css";
@@ -57,7 +56,6 @@ export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestK
             usesBlanks={blanksUsed}
             usesExtras={extras}
             colorable={!!analysis?.group_fields.includes("color")}
-            channel={thumbChannel(ex.settings)}
             selection={selection}
             drag={drag}
             move={move}

@@ -20,7 +20,6 @@ interface StackTileProps {
   stack: DraftStack;
   /** Its name as the tile shows it while not edited: cut to stay apart from its neighbours' (distinctNames). */
   shortName: string;
-  channel: number;
   selected: boolean;
   /** A dragged tile leaves a faint square where it was. */
   lifted: boolean;
@@ -50,7 +49,7 @@ interface StackTileProps {
 /** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
     with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
     tile is pointed at, focused or selected (the bulk bar marks a selection too). */
-export function StackTile({ stack, shortName, channel, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
+export function StackTile({ stack, shortName, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const extra = usesExtras && stack.role === "aux";
@@ -81,7 +80,7 @@ export function StackTile({ stack, shortName, channel, selected, lifted, slotBef
         onKeyDown={onKeyDown}
         {...drag.tile(stack.id)}
       >
-        <Thumb key={mark ?? ""} path={stack.path} channel={channel} size="tile" mark={mark} />
+        <Thumb key={mark ?? ""} path={stack.path} size="tile" mark={mark} />
         {selected && (
           <span className={s.check} aria-hidden="true">
             <Check {...ICON_SM_STRONG} />

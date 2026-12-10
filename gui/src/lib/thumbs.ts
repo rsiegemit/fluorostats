@@ -5,9 +5,11 @@
 
 import { useSyncExternalStore } from "react";
 import { safeLocalStorage } from "./storage";
+import { fetchPicture } from "./thumbPicture";
 
-// v2: a plane with the most contrast, no longer the (washed-out) projection
-export const THUMBS_KEY = "fluorostats.thumbs.v2";
+// v3: every channel in its stage colour, no longer one channel in grey (v2: a plane with the most
+// contrast, no longer the washed-out projection)
+export const THUMBS_KEY = "fluorostats.thumbs.v3";
 export const THUMBS_MAX = 48;
 /** Pixels on a side: twice the largest tile it is shown in. */
 export const THUMB_SIZE = 112;
@@ -83,26 +85,28 @@ function markUnreadable(path: string, storage: Pick<Storage, "setItem"> | undefi
 }
 let busy = false;
 
-/** Fetch the next queued picture, one at a time. */
+/** Fetch the next queued picture, one at a time. A stack the server cannot read (204) is kept as
+    unreadable; a picture the browser could not draw, or a server that did not answer, is simply
+    not stored, and asked for again on the next page. */
 function pump(): void {
   const next = busy ? undefined : queue.shift();
   if (!next) return;
   busy = true;
-  const img = new Image();
-  const done = (url: string | null) => {
+  const done = (url: string | null, unreadable: boolean) => {
     pending.delete(next.path);
     if (url) saveThumb(next.path, url);
-    else markUnreadable(next.path);
+    else if (unreadable) markUnreadable(next.path);
     busy = false;
     listeners.forEach((l) => l());
     pump();
   };
-  img.onload = () => done(drawThumb(img));
-  img.onerror = () => done(null);
-  img.src = next.url;
+  fetchPicture(next.url, THUMB_SIZE).then(
+    ({ src, status }) => done(src, status === 204),
+    () => done(null, false),
+  );
 }
 
-/** Ask for `path`'s picture from the projection at `url`, unless it is stored, queued or failed;
+/** Ask for `path`'s picture from the all-channel thumbnail at `url`, unless it is stored, queued or failed;
     `first` puts it ahead of the rest (the open stack). */
 export function requestThumb(path: string, url: string, first = false): void {
   if (current()[path] || pending.has(path) || failed().has(path)) return;
@@ -118,15 +122,3 @@ export const useThumbFailed = (path: string): boolean => useSyncExternalStore(su
 
 /** Whether `path`'s picture is on its way. */
 export const useThumbPending = (path: string): boolean => useSyncExternalStore(subscribe, () => pending.has(path));
-
-/** Draw `src` centre-cropped into a square and return it as a small JPEG data URL. */
-export function drawThumb(img: HTMLImageElement, size = THUMB_SIZE): string | null {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx || !img.naturalWidth || !img.naturalHeight) return null;
-  const side = Math.min(img.naturalWidth, img.naturalHeight);
-  ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
-  return canvas.toDataURL("image/jpeg", 0.72);
-}

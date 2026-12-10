@@ -30,8 +30,6 @@ export interface ConditionRowProps {
   usesBlanks: boolean;
   usesExtras: boolean;
   colorable: boolean;
-  /** The channel thumbnails are drawn in (the analysis's tracer channel). */
-  channel: number;
   selection: StackSelection;
   drag: TileDrag;
   /** Reordering whole conditions by their grip. */
@@ -96,7 +94,6 @@ export function ConditionRow(p: ConditionRowProps) {
         usesBlanks={p.usesBlanks}
         usesExtras={p.usesExtras}
         colorable={p.colorable}
-        channel={p.channel}
         blankOver={drag.blankOver === c.id}
         blankDrop={drag.blank(c)}
         onChooseBlank={() => setPicker("blank")}
@@ -113,7 +110,7 @@ export function ConditionRow(p: ConditionRowProps) {
   );
 }
 
-function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
+function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
@@ -136,7 +133,6 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
           <StackTile
             stack={st}
             shortName={shortNames[i]!}
-            channel={channel}
             selected={selection.ids.includes(st.id)}
             lifted={!!drag.dragging?.includes(st.id)}
             slotBefore={slot === i}

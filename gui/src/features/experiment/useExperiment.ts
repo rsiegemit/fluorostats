@@ -16,7 +16,7 @@ import { useBlankCheck, useChannelCheck } from "./useChannelCheck";
 import { useMemoryNote } from "./useMemoryNote";
 import { blankQuestion, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
-import { thumbChannel, useStackReads } from "./thumbs";
+import { useStackReads } from "./thumbs";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { namesLiveDead } from "@/lib/liveDeadDyes";
@@ -40,7 +40,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
   // stacks the server cannot read, known from their thumbnails: never counted, and the run waits until they are left out
   const stackPaths = manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : [];
-  const { unreadable, readable } = useStackReads(stackPaths, thumbChannel(settings));
+  const { unreadable, readable } = useStackReads(stackPaths);
   // the channels the settings list: the first stack's, of the experiment or of the folder a folder analysis reads,
   // asked for once the server has read it for its thumbnail, so never of a file it cannot read
   const firstStack = manifestKind ? (stackPaths.find((p) => readable.has(p)) ?? null) : folderInputs.first;

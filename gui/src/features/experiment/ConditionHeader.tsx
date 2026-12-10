@@ -18,7 +18,6 @@ export interface HeaderProps {
   usesExtras: boolean;
   /** The analysis draws each condition in its colour (the manifest group's `color`), so it can be chosen. */
   colorable: boolean;
-  channel: number;
   blankOver: boolean;
   blankDrop: object;
   onChooseBlank: () => void;
@@ -61,7 +60,7 @@ export function ConditionHeader(p: HeaderProps) {
       <p className={s.summary}>
         {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: readable }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras }) : "No stack that can be read"}
       </p>
-      {p.usesBlanks && <BlankLine condition={c} dispatch={dispatch} channel={p.channel} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
+      {p.usesBlanks && <BlankLine condition={c} dispatch={dispatch} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
       <Problems {...p} />
     </div>
   );
