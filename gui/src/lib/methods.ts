@@ -228,7 +228,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const nSurf = asFinite(m.n_surface);
   const r2 = asFinite(m.fit_r2_threshold);
   return [
-    `Probe penetration was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
+    `Signal intensity against depth was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
@@ -248,11 +248,11 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
   const large = asFinite(m.large_diameter_um);
   const settings = settingsWords(m.params, analysis);
   return [
-    `Tracer-enriched domains were segmented with ${versionPhrase(r)} using its domain analysis.`,
+    `Domains brighter than their surroundings were segmented with ${versionPhrase(r)} using its domain analysis.`,
     `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
     settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
     large !== null ? `Domains of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
-    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and tracer enrichment inside domains relative to the surrounding material were measured.",
+    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and signal enrichment inside domains relative to the surrounding material were measured.",
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures", tested),
   ];

@@ -161,7 +161,7 @@ describe("settings as the analysis form labels them", () => {
       manifest_fields: [],
       group_fields: [],
       params: [
-        param({ name: "channel", label: "Tracer channel", kind: "channel" }),
+        param({ name: "channel", label: "Signal channel", kind: "channel" }),
         param({ name: "surface", label: "Gel surface", kind: "choice", choice_labels: { detect: "Detect automatically" } }),
         param({ name: "reducer", label: "Slice average", kind: "choice" }),
         param({ name: "enrich", label: "Brighter than surroundings by", kind: "number", unit: "×" }),
@@ -212,7 +212,7 @@ describe("settings as the analysis form labels them", () => {
   });
 
   it("names channels when the record has their names", () => {
-    expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Tracer channel", value: "FITC-dextran" });
+    expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Signal channel", value: "FITC-dextran" });
     const bare = { ...domains, resolved: { ...domains.resolved, channel_names: undefined } };
     expect(byKey(readRecord(bare, catalog)).get("channel")?.value).toBe("Channel 2"); // index 1, counted from 1 as the form counts
     // the quant commands record the --channel option as typed: "0" is the first channel, not a "0"

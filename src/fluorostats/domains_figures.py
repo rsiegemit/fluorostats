@@ -53,7 +53,7 @@ def _qc_figure(label: str, volume: np.ndarray, seg: DomainSegmentation, path: Pa
     _tint(xz, find_boundaries(seg.labels[:, y, :]), FOUND_RGBA)
     xz.set_title("XZ section (depth ↓)", fontsize=9)
     xz.axis("off")
-    fig.suptitle(f"{label}: domains (magenta), tracer-depleted (cyan)", fontsize=10)
+    fig.suptitle(f"{label}: domains (magenta), depleted (cyan)", fontsize=10)
     tight_layout(fig)
     save_figure(fig, {path: 110})
 

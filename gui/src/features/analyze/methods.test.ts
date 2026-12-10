@@ -36,7 +36,7 @@ describe("the Analyze panel's methods", () => {
     const a = analysis("domains", [param({ name: "enrich", kind: "number", unit: "×" }), param({ name: "min_diameter_um", kind: "number", unit: "µm" })], "manifest", ["volume_fraction"]);
     const out = { id: "p", seconds: 1, scale: 2, summary: { large_diameter_um: 50 }, table: [], warnings: [] } satisfies PreviewOut;
     const text = methods(a, { channel: 0, surface: "detect", enrich: 1.3, min_diameter_um: 10, min_signal_fraction: 0.25 }, { ...ctx, result: { kind: "domains", out } });
-    expect(text).toMatch(/^Tracer-enriched domains were segmented with fluorostats 0\.9\.1 using its domain analysis\./);
+    expect(text).toMatch(/^Domains brighter than their surroundings were segmented with fluorostats 0\.9\.1 using its domain analysis\./);
     expect(text).toContain("Each z-stack (FITC) had the mean intensity of its condition's blank stack subtracted, its surface detected per column");
     expect(text).toContain("pooled 2× laterally");
     expect(text).toContain("Segmentation settings: enrichment threshold 1.3×, minimum signal fraction 0.25 and minimum domain diameter 10 µm.");

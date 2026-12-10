@@ -231,7 +231,7 @@ DOMAIN_SETTINGS = {
     ),
     "min_signal_fraction": (
         "Minimum signal fraction",
-        "Only depths where the tracer is at least this fraction of its peak.",
+        "Only depths where the signal is at least this fraction of its peak.",
         True,
         None,
         0.05,
@@ -337,7 +337,7 @@ def _domains_run_params() -> list[Param]:
         Param(
             name="smooth_sigma_um",
             label="Smoothing (depth, height, width)",
-            help="How much the tracer is blurred before structures are found, in µm along "
+            help="How much the signal is blurred before structures are found, in µm along "
             "depth, then across.",
             kind="numbers",
             count=3,
@@ -364,14 +364,14 @@ def _domains_analysis() -> Analysis:
     return Analysis(
         id="domains",
         title="Find rounded structures",
-        summary="Count and measure regions that take up more tracer than the material around them (for example phase-separated domains): size, number, depth, and fluorescence inside versus outside. To count cells or nuclei, use 3D network and coverage with Count objects.",
+        summary="Count and measure regions brighter than the material around them (for example phase-separated domains): size, number, depth, and fluorescence inside versus outside. To count cells or nuclei, use 3D network and coverage with Count objects.",
         input="manifest",
         needs="Stacks grouped by condition, ideally with a blank (no-dye) stack per condition.",
         params=[
             Param(
                 name="channel",
-                label="Tracer channel",
-                help="The channel with the tracer.",
+                label="Signal channel",
+                help="The channel to measure.",
                 kind="channel",
                 default=domains_batch.DEFAULTS["channel"],
             ),

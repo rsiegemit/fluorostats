@@ -81,14 +81,14 @@ describe("RunPanel", () => {
     expect(screen.getByText(/Day 5 \(1\) has DAPI and Alexa Fluor 647/)).toBeInTheDocument();
   });
 
-  it("asks before measuring depth from the first slice of stacks that seem to start above the gel", async () => {
+  it("asks before measuring depth from the first slice of stacks that seem to start above the sample", async () => {
     const run = vi.fn(() => Promise.resolve());
     const setSetting = vi.fn();
     const depth = { ...experiment(run), manifestKind: "depth", kind: "depth", counts: { conditions: 2, suggestions: 0 }, aboveGel: ["/d/A/s1.tif", "/d/A/s2.tif"], setSetting } as unknown as Experiment;
     render(<RunPanel ex={depth} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
-    expect(screen.getByText(/2 stacks seem to start above the gel/)).toBeInTheDocument();
+    expect(screen.getByText(/2 stacks seem to start above the sample/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Detect the surface automatically" })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Detect the surface automatically" }));
     expect(setSetting).toHaveBeenCalledWith("surface", "detect");

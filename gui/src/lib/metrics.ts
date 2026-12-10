@@ -144,9 +144,9 @@ const METRICS: Record<string, MetricInfo> = {
     label: "Analysed material volume",
     unit: "mm³",
     format: "number",
-    help: "Volume of material with enough tracer signal to analyse; counts and densities are per this volume.",
+    help: "Volume of material with enough signal to analyse; counts and densities are per this volume.",
   },
-  depleted_fraction: share("Share of material darker than around it", "Volume darker than the surrounding material (tracer kept out), as a share of the analysed material volume."),
+  depleted_fraction: share("Share of material darker than around it", "Volume darker than the surrounding material (the signal kept out), as a share of the analysed material volume."),
   volume_weighted_eq_diameter_um: {
     label: "Volume-weighted diameter",
     unit: "µm",
@@ -202,7 +202,7 @@ const METRICS: Record<string, MetricInfo> = {
     format: "fold",
     help: "Mean intensity of all structures together divided by the mean of all surrounding material (blank subtracted), not structure by structure.",
   },
-  usable_depth_um: { label: "Usable depth", unit: "µm", format: "number", help: "Deepest slice with enough tracer signal to analyse." },
+  usable_depth_um: { label: "Usable depth", unit: "µm", format: "number", help: "Deepest slice with enough signal to analyse." },
   nn_distance_um: {
     label: "Nearest-neighbour spacing",
     unit: "µm",

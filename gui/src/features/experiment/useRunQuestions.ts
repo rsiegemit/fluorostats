@@ -30,7 +30,7 @@ const ORDER: readonly Step[] = ["extras", "blanks", "channels", "noBlank", "surf
  * The questions Run asks before it starts, one at a time: possible extra fields, files that
  * look like blanks, stacks whose channel names show no live or dead dye (kept out of the
  * statistics as extra fields unless the user runs them anyway), conditions without a blank beside conditions with one, then
- * depth taken from the first slice of stacks that seem to start above the gel (asked once for those stacks). Run (and ⌘R, which
+ * depth taken from the first slice of stacks that seem to start above the sample (asked once for those stacks). Run (and ⌘R, which
  * presses it) goes through the same questions. Files that look like blanks are never taken for
  * blanks or samples without an answer, and that answer holds for those files until they change;
  * the other questions are asked at every run.
