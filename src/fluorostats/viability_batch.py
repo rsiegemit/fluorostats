@@ -62,6 +62,7 @@ Manifest schema (all fields except groups/stacks optional)::
       "output_dir": "viability_out",
       "groups": [
         {"name": "Day 1", "control": true,  # optional; the reference condition (recorded only)
+         "color": "#5E5A54",               # optional; its box plots' colour, else the theme's
          "stacks": [{"label": "Day1 #1", "path": "/abs/f.oib"}, ...]},
         {"name": "Day 5", "stacks": [...]}
       ]
@@ -184,7 +185,7 @@ SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
 # The measures `figures` draws a box plot of, by condition.
 FIGURE_METRICS = (*("live_cov_frac", "live_density_permm2", "viability_area"), "live_frac_3d")
 FIGURES_DIR = "figures"
-GROUP_FIELDS = ("name", "control", "stacks")
+GROUP_FIELDS = ("name", "color", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
 # The metrics of the two-group contrast (console and contrasts.csv).
@@ -399,8 +400,11 @@ def _livedead_figure(live: np.ndarray, dead: np.ndarray, figure: tuple[str, str]
     plt.close(fig)
 
 
-def _box_figures(out: Path, rows: list[dict], groups: list[str]) -> list[Path]:
-    """A box plot of each `FIGURE_METRICS` measure by condition (`plots.boxplot_by_condition`)."""
+def _box_figures(
+    out: Path, rows: list[dict], groups: list[str], palette: dict[str, str] | None = None
+) -> list[Path]:
+    """A box plot of each `FIGURE_METRICS` measure by condition (`plots.boxplot_by_condition`),
+    each condition in its ``palette`` colour (the groups' ``color``), else the theme's."""
     import matplotlib.pyplot as plt
 
     from . import plots, pubfig
@@ -410,7 +414,11 @@ def _box_figures(out: Path, rows: list[dict], groups: list[str]) -> list[Path]:
     paths = []
     for metric in FIGURE_METRICS:
         path = out / FIGURES_DIR / f"{metric}_box.png"
-        plt.close(plots.boxplot_by_condition(df, metric, path, group_col="group", order=groups))
+        plt.close(
+            plots.boxplot_by_condition(
+                df, metric, path, group_col="group", order=groups, palette=palette
+            )
+        )
         paths.append(path)
     return paths
 
@@ -489,7 +497,11 @@ def run(
         write_depth_tables(out, profiles, groups)
 
     drawn = [Path(f[1]) for f in figures if f] + (
-        _box_figures(out, primary, groups) if m.get("figures") else []
+        _box_figures(
+            out, primary, groups, {g["name"]: g["color"] for g in m["groups"] if "color" in g}
+        )
+        if m.get("figures")
+        else []
     )
 
     _print_summary(primary, groups, tests)

@@ -299,3 +299,40 @@ test("a folder analysis lists the channels of the folder's stacks and runs the o
   await page.getByRole("button", { name: "Stop the run" }).click();
   await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
 });
+
+test("a folder analysis chosen in Experiment runs on its conditions: its control, and never a stack left out", async ({ page }) => {
+  await login(page, experimentFolder());
+  await expect(tile(page, "Treated", "t2")).toBeVisible();
+  await tile(page, "Treated", "t2").hover();
+  await page.getByRole("button", { name: "Leave out t2" }).click();
+  // a stack left out stays listed, and can be put back however long ago it went
+  const leftOut = page.getByRole("region", { name: /^Left out of the run/ });
+  await expect(leftOut.getByRole("listitem")).toHaveText(/t2\s*from Treated/);
+  await leftOut.getByRole("button", { name: "Put t2 back in Treated" }).click();
+  await expect(tile(page, "Treated", "t2")).toBeVisible();
+  await expect(leftOut).toHaveCount(0);
+  await tile(page, "Treated", "t2").hover();
+  await page.getByRole("button", { name: "Leave out t2" }).click();
+
+  await page.getByRole("button", { name: /^Analysis: / }).click();
+  await page.getByRole("menuitemradio", { name: "3D network and coverage" }).click();
+  // the conditions, the control and the left-out stack survive the switch
+  await expect(page.getByRole("heading", { level: 1, name: "Conditions" })).toBeVisible();
+  await expect(tile(page, "Control", "c1")).toBeVisible();
+  await expect(leftOut).toBeVisible();
+
+  await side(page).getByRole("textbox", { name: "Run name" }).fill(`E2E grouped ${Date.now()}`);
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+  const run = side(page).getByRole("button", { name: "Run the experiment" });
+  await expect(run).toBeEnabled({ timeout: 15_000 });
+  await run.click();
+  const body = (await sent).postDataJSON() as { kind: string; groups: { name: string; control?: boolean; stacks: { path: string }[] }[]; left_out: string[] };
+  expect(body.kind).toBe("quant3d");
+  expect(body.groups.map((g) => [g.name, g.control ?? false, g.stacks.map((s) => path.basename(s.path))])).toEqual([
+    ["Control", true, ["c1.tif", "c2.tif"]],
+    ["Treated", false, ["t1.tif"]],
+  ]);
+  expect(body.left_out.map((p) => path.basename(p))).toEqual(["t2.tif"]);
+  await page.getByRole("button", { name: "Stop the run" }).click();
+  await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
+});

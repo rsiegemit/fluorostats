@@ -356,6 +356,8 @@ export interface JobIn {
   /** What an experiment records beyond its manifest (`runNotes`). */
   flagged?: string[];
   left_out?: string[];
+  /** A folder analysis run on an experiment's conditions (quant --conditions): its groups, as a manifest's. */
+  groups?: ManifestGroup[];
   params?: Record<string, unknown>;
 }
 

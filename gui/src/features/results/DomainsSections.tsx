@@ -5,7 +5,7 @@ import { Notice, Skeleton, Switch } from "@/components";
 import { conditionSeries } from "@/lib/color";
 import { largeThreshold, leftOut, partitionCompartments, partitionSeries, sizeGroups, type PartitionColumn, type SizeGroup } from "./domainsModel";
 import { ObjectsView } from "./ObjectsView";
-import { controlColor } from "./board/runFacts";
+import { blankUse, controlColor } from "./board/runFacts";
 import { ChartActions } from "./ChartFrame";
 import { ProfileChart, profileDomains } from "./ProfileChart";
 import { fileNamed, groupOrder, type SummarySpec } from "./summaryModel";
@@ -57,6 +57,13 @@ export function SizesSection({ run, tool, spec, order, control }: { run: Run; to
   );
 }
 
+/** What the intensity is, by whether the run subtracted a blank from all, some or none of the conditions. */
+const INTENSITY_WORDS = {
+  all: "Mean blank-subtracted intensity",
+  some: "Mean intensity (less the blank, in the conditions that have one)",
+  none: "Mean intensity (no blank subtracted)",
+} as const;
+
 /** The compartments as a panel's end labels name them. */
 const SHORT: Record<PartitionColumn, string> = { mean_domain: "inside", mean_matrix: "surrounding", mean_depleted: "darker" };
 
@@ -90,7 +97,7 @@ export function PartitionSection({ run, spec, order, control }: { run: Run; spec
           {hasDepleted && <Switch label="Darker than around it" showLabel checked={depleted} onChange={setDepleted} />}
         </span>
       </div>
-      <p className={s.lede}>Mean blank-subtracted intensity inside structures (solid) and in the gel around them (dashed), shaded ± SEM.</p>
+      <p className={s.lede}>{INTENSITY_WORDS[blankUse(run.config)]} inside structures (solid) and in the gel around them (dashed), shaded ± SEM.</p>
       {table.isPending ? (
         <Skeleton height={300} />
       ) : table.isError ? (
