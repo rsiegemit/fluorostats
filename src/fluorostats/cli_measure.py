@@ -284,7 +284,6 @@ def object_options(f):
 
 
 # Where --save-labels writes each file's objects, under the output folder.
-LABELS_DIR = "labels"
 
 
 def save_labels_option(f):
@@ -292,7 +291,7 @@ def save_labels_option(f):
     return click.option(
         "--save-labels",
         is_flag=True,
-        help=f"Save each file's objects as a label image, {LABELS_DIR}/<subfolder>/<name>.tif "
+        help=f"Save each file's objects as a label image, {report.LABELS_DIR}/<subfolder>/<name>.tif "
         "(0 = background, each object its own number: the objects --count-objects counts, "
         "else the mask's connected objects), e.g. to score them against a ground truth "
         "with `fluorostats validate --batch`. Results do not change",

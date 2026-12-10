@@ -29,15 +29,13 @@ MEASURES = ("dice", "f1", "precision", "recall", "mAP")
 ALL_IMAGES = "all"
 N_BOOT = 5000
 SEED = 0
-# The folder of a quant run that holds its label images (`cli_measure.LABELS_DIR`).
-RUN_LABELS = "labels"
 
 
 def prediction_root(path: Path) -> Path:
     """The folder whose label images are the predictions: a run's ``labels/`` when
     ``path`` is a quant run's folder (it has a run record and that folder), else
     ``path``."""
-    labels = path / RUN_LABELS
+    labels = path / report.LABELS_DIR
     if (path / report.RUN_RECORD).is_file() and labels.is_dir():
         return labels
     return path

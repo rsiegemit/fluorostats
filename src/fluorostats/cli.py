@@ -64,7 +64,7 @@ QUANT3D_TESTED = tuple(m for m in report.METRICS_3D if m != "n_branches")
 QUANT_OUTPUTS = {
     "per_sample": "per_file.csv",
     "group_summary": "per_condition.csv",
-    "comparisons": "plots/pvalues.csv",
+    "comparisons": f"{report.PLOTS_DIR}/pvalues.csv",
     "failures": "failures.csv",
     "objects": "objects.csv",
 }
@@ -350,8 +350,8 @@ def quant3d(
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,
         densities=densities,
-        overlay_dir=None if no_overlays else output_path / "overlays",
-        labels_dir=output_path / cli_measure.LABELS_DIR if save_labels else None,
+        overlay_dir=None if no_overlays else output_path / report.OVERLAYS_DIR,
+        labels_dir=output_path / report.LABELS_DIR if save_labels else None,
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
@@ -510,8 +510,8 @@ def quant2d(
         analyses=_analyses(config),
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,
-        overlay_dir=None if no_overlays else output_path / "overlays",
-        labels_dir=output_path / cli_measure.LABELS_DIR if save_labels else None,
+        overlay_dir=None if no_overlays else output_path / report.OVERLAYS_DIR,
+        labels_dir=output_path / report.LABELS_DIR if save_labels else None,
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
