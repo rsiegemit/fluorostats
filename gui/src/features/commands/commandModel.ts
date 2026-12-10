@@ -31,22 +31,33 @@ function columnStart(cmd: Command, variant: Variant | null, name: string, column
   return firstPresent([variant?.defaults[name], ...(cmd.column_defaults[name] ?? [])], columns);
 }
 
-/** The first number in a group's name ("ALMA 1.5%" → 1.5); none for a name without one (a base gel, a blank). */
-const numberIn = (name: string): number | null => {
-  const m = /\d+(?:\.\d+)?/.exec(name);
-  return m ? Number(m[0]) : null;
-};
+/** The numbers in a group's name, in order ("ALMA 1.5%" → [1.5], "Run024_c25" → [24, 25]). */
+const numbersIn = (name: string): number[] => (name.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+
+/**
+ * Each group's number in the series: the first place in their names where the numbers
+ * differ ("ALMA 1.5%" → 1.5; "Run024", "Run024_c25" → none, 25, where every name shares
+ * 024); none for a name without one there (a base gel, a blank).
+ */
+export function seriesNumbers(groups: readonly string[]): (number | null)[] {
+  const all = groups.map(numbersIn);
+  const at = (i: number) => all.map((ns) => ns[i] ?? null);
+  const longest = Math.max(0, ...all.map((ns) => ns.length));
+  const place = Array.from({ length: longest }, (_, i) => i).find((i) => new Set(at(i)).size > 1);
+  return place === undefined ? at(0) : at(place);
+}
 
 /**
  * The order a trend starts in, for the user to check: the control first, then the groups
  * named without a number (a base gel, at zero), then by the number in their names
- * ("Day 2" before "Day 14"); groups that tie keep the table's order.
+ * ("Day 2" before "Day 14", `seriesNumbers`); groups that tie keep the table's order.
  */
 export function trendOrder(groups: readonly string[], control: string | null): string[] {
-  const rank = (g: string) => (g === control ? -Infinity : (numberIn(g) ?? -Number.MAX_VALUE));
+  const numbers = seriesNumbers(groups);
+  const rank = (i: number) => (groups[i] === control ? -Infinity : (numbers[i] ?? -Number.MAX_VALUE));
   return groups
     .map((g, i) => ({ g, i }))
-    .sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i)
+    .sort((a, b) => rank(a.i) - rank(b.i) || a.i - b.i)
     .map(({ g }) => g);
 }
 
@@ -58,7 +69,7 @@ const SERIES_MIN = 3;
  * at most one (a base gel, or the control) without a number, the rest numbered apart. Null otherwise.
  */
 export function orderedSeries(groups: readonly string[], control: string | null): string[] | null {
-  const numbers = groups.map(numberIn);
+  const numbers = seriesNumbers(groups);
   const unnumbered = numbers.filter((n) => n === null).length;
   const numbered = numbers.filter((n): n is number => n !== null);
   if (groups.length < SERIES_MIN || unnumbered > 1 || numbered.length < SERIES_MIN - 1 || new Set(numbered).size < numbered.length) return null;
