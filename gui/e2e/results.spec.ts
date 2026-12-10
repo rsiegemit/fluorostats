@@ -251,7 +251,7 @@ test.describe("a finished domains run", () => {
     const run = dialog.getByRole("button", { name: "Run" });
     await expect(dialog.getByText("Choose Measures to plot.")).toBeVisible();
     await expect(run).toBeDisabled();
-    await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("checkbox").first().check();
+    await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("switch").first().check();
     await expect(run).toBeEnabled();
     // the request is what is checked: it is not sent on, so no figure job runs beside the other tests
     const submitted = new Promise<Record<string, unknown>>((resolve) =>
