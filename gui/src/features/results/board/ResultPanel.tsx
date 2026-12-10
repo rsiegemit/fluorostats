@@ -10,7 +10,7 @@ import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { dirname } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
-import type { MetricSpec, StripGroup } from "../summaryModel";
+import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
 import { captionLine, findingSentence, longNames } from "./findings";
 import { JournalDots } from "./JournalDots";
@@ -208,9 +208,6 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
   const ctx: PanelContext = { board, metric, headId, groups, actions, samples: shownSamples, onClose: () => board.setOpen(null), index, span };
   if (open === "compare") return <ComparePanel ctx={ctx} />;
   if (open === "plan") return <PlanPanel ctx={ctx} />;
-  // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
-  const caption = captionLine(tests, groups, board.testedNames);
-  const plotted = groups.some((g) => g.points.length > 0);
   return (
     // with its samples shown it takes the whole row; the last panel takes what its row leaves, so no hole is beside it
     <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index, span)} aria-labelledby={headId}>
@@ -218,10 +215,22 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
         <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
         {actions}
       </div>
+      <PanelBody board={board} metric={metric} groups={groups} tests={tests} tested={tested} onOpen={onOpen} />
+      {shownSamples}
+    </section>
+  );
+}
+
+/** A panel's finding, its chart and the statistics line under it; a measure no sample has a value for says so once, with no empty chart. */
+function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Board; metric: MetricSpec; groups: StripGroup[]; tests: Contrast[]; tested: boolean; onOpen: (path: string) => void }) {
+  // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
+  const caption = captionLine(tests, groups, board.testedNames);
+  const plotted = groups.some((g) => g.points.length > 0);
+  return (
+    <>
       <p className={s.finding} title={longNames(groups)}>
         {findingSentence(metric, groups, tests)}
       </p>
-      {/* no sample has a value: the finding says so once, with no empty chart or caption repeating it */}
       {!plotted ? null : metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
@@ -234,8 +243,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
           {caption}
         </p>
       )}
-      {shownSamples}
-    </section>
+    </>
   );
 }
 

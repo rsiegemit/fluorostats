@@ -37,6 +37,8 @@ const SPREAD = 0.26;
 const FOOT_PAD = 8;
 /** On screen, the widest the rows grow (px): a panel across a wide board keeps its chart at a graph's size, the dots not spread a window apart. */
 const MOST_WIDTH = 720;
+/** In ems: the edge kept between the text and the chart's sides. */
+const EDGE_EM = 0.5;
 
 interface Props {
   metric: MetricSpec;
@@ -57,7 +59,9 @@ const ellipsis = (text: string, chars: number) => (text.length > chars ? `${text
 function rowsLayout({ metric, groups, pair = null, bracket = null, options, figure = null }: Props, w: number) {
   const em = figure ? figure.fontPx : 11;
   const namePx = figure ? figure.fontPx * 1.08 : 12;
-  const markW = figure ? 0 : 1.2 * em;
+  // a glyph may overhang its advance by a little (one engine's fonts more than another's): the text keeps an edge inside the chart
+  const edge = EDGE_EM * em;
+  const markW = edge + (figure ? 0 : 1.2 * em);
   const longest = Math.max(...groups.map((g) => g.name.length));
   const nameChars = Math.max(4, Math.min(longest, Math.floor((w * NAME_SHARE - markW) / (CHAR_EM * namePx))));
   const nameW = markW + nameChars * CHAR_EM * namePx;
@@ -69,7 +73,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   const top = values.length ? 1.6 * em : 0.6 * em;
   const plot = {
     left: nameW + NAME_GAP_EM * em,
-    right: w - meanW - (meanW ? MEAN_GAP_EM * em : 0.5 * em) - bracketW,
+    right: w - meanW - (meanW ? MEAN_GAP_EM * em : 0.5 * em) - bracketW - edge,
   };
   const caption = options.counts ? countCaption(groups, metric.missingWhy) : null;
   // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
@@ -90,7 +94,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
     keyed,
     height,
     base: top + groups.length * row,
-    meanRight: w - bracketW,
+    meanRight: w - bracketW - edge,
   };
 }
 
@@ -251,7 +255,7 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
         {!figure && (
-          <text className={s.nameMark} x={0.4 * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
+          <text className={s.nameMark} x={L.markW - 0.8 * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
             <tspan className={s.nameDot} style={{ fill: color }}>
               {seriesGlyph(g.series)}
             </tspan>

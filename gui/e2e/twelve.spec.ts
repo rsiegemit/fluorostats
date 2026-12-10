@@ -36,8 +36,11 @@ async function layout(chart: Locator) {
 function expectReadable(l: Awaited<ReturnType<typeof layout>>) {
   expect(l.names).toHaveLength(NAMES.length);
   const step = l.names[1]!.x - l.names[0]!.x;
+  // past eight conditions the chart turns on its side: every name level, on a row of its own
+  const rows = step === 0;
   for (const n of l.names) {
-    if (n.angled) expect(step * LEAN, "angled names a line apart").toBeGreaterThanOrEqual(n.px);
+    if (rows) expect(n.angled, "a name in a row is level").toBe(false);
+    else if (n.angled) expect(step * LEAN, "angled names a line apart").toBeGreaterThanOrEqual(n.px);
     else expect(n.width, "a flat name within its column").toBeLessThanOrEqual(step + 1);
     expect(n.right, "a name inside the chart").toBeLessThanOrEqual(l.svg.right + 1);
   }
