@@ -3,7 +3,8 @@ import { metricInfo } from "@/lib/metrics";
 import { ChartFrame, type ChartData } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
 import type { SamplesNeeded } from "./commandModel";
-import { SIGNIFICANT, foldRows, meanForests, neededRows, statisticRows } from "./statsRows";
+import { SIGNIFICANT, foldRows, meanForests, neededRows, rowsVerdict, statisticRows } from "./statsRows";
+import st from "./SummaryTab.module.css";
 import { formatCell, typeColumns } from "./tableModel";
 import s from "./charts.module.css";
 
@@ -44,9 +45,12 @@ export function StatisticChart({ table, kind }: { table: Table; kind: "stouffer"
   const rows = statisticRows(table, kind);
   const w = STATISTIC[kind];
   return (
-    <ChartFrame title={w.title} help={w.help} data={tableData(table)} legend={<SignificanceKey />}>
-      <DotChart rows={rows} axis={{ title: w.axis, format: "number", reference: kind === "stouffer" ? 0 : undefined }} ariaLabel={`${w.title}. ${describe(rows)}`} />
-    </ChartFrame>
+    <>
+      <p className={st.verdict}>{rowsVerdict(rows, "q")}</p>
+      <ChartFrame title={w.title} help={w.help} data={tableData(table)} legend={<SignificanceKey />}>
+        <DotChart rows={rows} axis={{ title: w.axis, format: "number", reference: kind === "stouffer" ? 0 : undefined }} ariaLabel={`${w.title}. ${describe(rows)}`} />
+      </ChartFrame>
+    </>
   );
 }
 
@@ -55,19 +59,22 @@ export function FoldChart({ table }: { table: Table }) {
   const rows = foldRows(table);
   const title = "Fold change of the medians";
   return (
-    <ChartFrame
-      title={title}
-      help="Median of the second group divided by the first: right of the line at 1× the second is higher. The line through each dot is its bootstrap interval."
-      data={tableData(table)}
-      legend={
-        <ul className={s.keys} aria-label="Key">
-          <KeyItem mark="filled">fold change</KeyItem>
-          <KeyItem mark="interval">bootstrap interval</KeyItem>
-        </ul>
-      }
-    >
-      <DotChart rows={rows} axis={{ title: "Fold change (×)", format: "fold", reference: 1 }} ariaLabel={`${title}. ${describe(rows)}`} />
-    </ChartFrame>
+    <>
+      <p className={st.verdict}>{rowsVerdict(rows, "interval", 1)}</p>
+      <ChartFrame
+        title={title}
+        help="Median of the second group divided by the first: right of the line at 1× the second is higher. The line through each dot is its bootstrap interval."
+        data={tableData(table)}
+        legend={
+          <ul className={s.keys} aria-label="Key">
+            <KeyItem mark="filled">fold change</KeyItem>
+            <KeyItem mark="interval">bootstrap interval</KeyItem>
+          </ul>
+        }
+      >
+        <DotChart rows={rows} axis={{ title: "Fold change (×)", format: "fold", reference: 1 }} ariaLabel={`${title}. ${describe(rows)}`} />
+      </ChartFrame>
+    </>
   );
 }
 

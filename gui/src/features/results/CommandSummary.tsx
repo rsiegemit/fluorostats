@@ -11,6 +11,7 @@ import { TrendSection, useSourceConditions } from "./TrendSection";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
 import { FoldChart, MeanForests, NeededChart, StatisticChart } from "./StatsCharts";
+import { testsVerdict } from "./statsRows";
 import { figureGroups, formatName, neededText, powerSeries, powerVerdict, samplesNeeded, smallestTried, stratifiedContrasts, type SamplesNeeded } from "./commandModel";
 import { pilotCaveat } from "./board/plan";
 import { PowerChart, seriesName } from "./PowerChart";
@@ -51,6 +52,7 @@ function StatsView({ table: t, view, tool }: { table: Table; view: Exclude<Stats
     const metrics = [...new Set(tests.map((c) => c.metric))].map((m) => columnSpec(tool, m));
     return (
       <>
+        <p className={st.verdict}>{testsVerdict(tests, metrics)}</p>
         <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
         <ContrastsTable tests={tests} metrics={metrics} />
       </>
