@@ -6,7 +6,7 @@ import { basename } from "@/lib/format";
 import { channelOutliers, outlierSentence } from "@/lib/channels";
 import type { ManifestKind } from "./manifest";
 import { type Draft, stackName } from "./model";
-import { blankNotes, type BlankNote, type Imaged } from "./stackChecks";
+import { blankNotes, unblankedNote, type BlankNote, type Imaged } from "./stackChecks";
 
 /** The analyses that read a live and a dead channel from every stack. */
 const TWO_CHANNEL: readonly ManifestKind[] = ["viability"];
@@ -60,9 +60,13 @@ export function useChannelCheck(draft: Draft, kind: ManifestKind | null): string
   return channels ? channelNotes(draft, meta) : [];
 }
 
-/** For a depth run with blanks: a blank that ends above its condition's stacks or was imaged at another size, a note per kind. */
+/**
+ * For an experiment whose analysis takes blanks: a condition without one among conditions with
+ * one, and, for a depth run, a blank that ends above its condition's stacks or was imaged at
+ * another size, a note per kind.
+ */
 export function useBlankCheck(draft: Draft, kind: ManifestKind | null, blanksUsed: boolean): BlankNote[] {
   const blanks = blanksUsed && kind === "depth";
   const meta = useMetas(blanks ? [...new Set(draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...c.blanks]))] : []);
-  return blanks ? depthBlankNotes(draft, meta) : [];
+  return [...(kind && blanksUsed ? unblankedNote(draft.conditions) : []), ...(blanks ? depthBlankNotes(draft, meta) : [])];
 }

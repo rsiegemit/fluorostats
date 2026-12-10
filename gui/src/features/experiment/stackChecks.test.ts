@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blankNotes, type ConditionStacks, type Imaged } from "./stackChecks";
+import { blankNotes, unblankedNote, type ConditionStacks, type Imaged } from "./stackChecks";
 
 const imaged = (name: string, slices: number, yx: number, zStep = 1.6): Imaged => ({ name, slices, zStep, yx: [yx, yx] });
 const primary = (name: string, slices: number, yx: number) => ({ ...imaged(name, slices, yx), role: "primary" as const });
@@ -56,6 +56,16 @@ describe("what a depth run will say of its blanks", () => {
     expect(blankNotes(sized)).toEqual([
       expect.objectContaining({ text: "6 blanks were imaged at another size than 6 stacks of their condition. Only a blank's level in each slice is subtracted, so the run uses them and says so.", tone: "warn" }),
     ]);
+  });
+
+  it("says a condition without a blank among conditions with one will not be background-subtracted", () => {
+    const c = (name: string, blanks: string[], stacks = ["s"]) => ({ name, stacks, blanks });
+    expect(unblankedNote([c("Has blank", ["b.tif"]), c("No blank", [])])).toEqual([
+      { text: "No blank has no blank: its values will not be background-subtracted, unlike the other conditions', so the comparison mixes the two.", items: [], tone: "warn" },
+    ]);
+    // none or all without a blank, or a condition with no stacks yet: nothing to say
+    expect(unblankedNote([c("A", []), c("B", [])])).toEqual([]);
+    expect(unblankedNote([c("A", ["b.tif"]), c("B", [], [])])).toEqual([]);
   });
 
   it("compares depth in µm, as the run does: a blank with fewer but coarser slices reaches as deep", () => {
