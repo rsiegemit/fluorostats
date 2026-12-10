@@ -16,8 +16,12 @@ const isVolume = (e: Entry) => e.kind === "volume";
  * Why each stem looks like an extra field rather than a sample, keyed by stem: a short
  * question that follows the stack's name ("dextran 1_2: second field of dextran 1?").
  * - a numbered field ("field 2", "fov 3", "pos 2"; field 1 is the sample);
- * - an underscore repeat ("dextran 1_2") – a second field of "dextran 1";
- * - another image of a numbered sample ("dextran 3 better" beside "dextran 3").
+ * - an underscore repeat ("dextran 1_2") of a sample that is there ("dextran 1"); numbered
+ *   replicates with no such sample ("4h_1", "4h_2", …) are samples, never extra fields;
+ * - another image of a numbered sample ("dextran 3 dim" beside "dextran 3"); when the other
+ *   image's name says it is the one to keep ("dextran 3 better", "best", "good", "final"),
+ *   the plain sample is the extra field instead.
+ * Nothing is suggested when marking it all would leave fewer than three samples.
  */
 export function suggestExtras(stems: string[]): Map<string, string> {
   const out = new Map<string, string>();
@@ -29,22 +33,42 @@ export function suggestExtras(stems: string[]): Map<string, string> {
       continue;
     }
     const under = /^(.*\S)_(\d+)$/.exec(stem);
-    if (under && Number(under[2]) > 1) {
-      const base = under[1]!;
-      out.set(
-        stem,
-        have.has(base.toLowerCase())
-          ? `second field of ${base}?`
-          : `field ${under[2]} of an earlier sample?`,
-      );
+    if (under && Number(under[2]) > 1 && have.has(under[1]!.toLowerCase())) {
+      out.set(stem, `second field of ${under[1]}?`);
       continue;
     }
     const sample = /^(\D*\d+)\b/.exec(stem)?.[1];
     if (sample && sample.length < stem.length && have.has(sample.toLowerCase())) {
-      out.set(stem, `another field of ${sample}?`);
+      // a "better", "best", "good" or "final" image is the one kept: the plain one is the extra field
+      const keeper = KEEPER.test(stem.slice(sample.length));
+      out.set(keeper ? (stems.find((st) => st.toLowerCase() === sample.toLowerCase()) ?? sample) : stem, keeper ? `an earlier image of ${stem}?` : `another field of ${sample}?`);
     }
   }
-  return out;
+  return stems.length - out.size < MIN_SAMPLES ? new Map() : out;
+}
+
+/** Words in a second image's name that mark it as the one kept. */
+const KEEPER = /\b(?:better|best|good|final)\b/i;
+
+/** The fewest samples a condition keeps when its suggested extra fields are marked. */
+export const MIN_SAMPLES = 3;
+
+/** A stack's name without its replicate number: "12 h (2)" → "12 h", "4h_3" → "4h", "Day 1 (1)" → "Day 1". */
+const replicateGroup = (path: string) => fileStem(basename(path)).replace(/[\s_-]*(?:\(\d+\)|\d+)$/, "").trim();
+
+/**
+ * A flat folder's samples split into conditions by name ("4h_1…", "12 h (1)…"): only
+ * when that makes two or more conditions of at least two stacks each, else null.
+ */
+function splitByName(samples: string[]): [string, string[]][] | null {
+  const groups = new Map<string, string[]>();
+  for (const p of samples) {
+    const key = replicateGroup(p);
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  const named = [...groups].filter(([key]) => key);
+  if (named.length < 2 || named.length !== groups.size || named.some(([, ps]) => ps.length < 2)) return null;
+  return named.sort(([a], [b]) => naturalCompare(a, b));
 }
 
 export interface Filled {
@@ -70,7 +94,9 @@ function conditionFrom(name: string, color: number, volumes: string[], sharedBla
  * Conditions from a folder listing and the listings of its sub-folders.
  * Each sub-folder with stacks is one condition; stacks beside the sub-folders
  * are ignored except blanks, which are shared by conditions without their own.
- * A folder of stacks with no sub-folders becomes a single condition.
+ * A folder of stacks with no sub-folders is split by name ("4h_1", "12 h (1)") when the
+ * names make two or more groups of replicates, each sharing the folder's blanks; otherwise
+ * it becomes a single condition.
  */
 export function conditionsFromFolders(root: Listing, subs: Listing[]): Filled {
   const notes: string[] = [];
@@ -92,7 +118,11 @@ export function conditionsFromFolders(root: Listing, subs: Listing[]): Filled {
     conditions.push(conditionFrom(f.name, conditions.length, volumes, sharedBlanks));
   }
 
-  if (!conditions.length && topVolumes.length) {
+  const split = conditions.length ? null : splitByName(topVolumes.filter((p) => !isBlankName(p)));
+  if (split) {
+    for (const [name, paths] of split) conditions.push(conditionFrom(name, conditions.length, paths, sharedBlanks));
+    notes.push(`The folder has no sub-folders, so its stacks were split into conditions by name: ${split.map(([n]) => n).join(", ")}.`);
+  } else if (!conditions.length && topVolumes.length) {
     conditions.push(conditionFrom(basename(root.path), 0, topVolumes, []));
   } else {
     const ignored = topVolumes.filter((p) => !isBlankName(p));

@@ -145,6 +145,14 @@ const acceptSuggestions = (d: Draft): Draft => ({
   })),
 });
 
+/** Conditions that marking every suggested extra field would leave with fewer than three samples: "4 h with 1 sample". */
+export function thinAfterMarking(d: Draft): string[] {
+  return d.conditions.flatMap((c) => {
+    const left = c.stacks.filter((s) => s.role === "primary" && !s.suggestion).length;
+    return c.stacks.some((s) => s.suggestion) && left < 3 ? [`${c.name} with ${count(left, "sample")}`] : [];
+  });
+}
+
 function conditionEdit(d: Draft, a: DraftAction): Draft {
   switch (a.type) {
     case "load":
