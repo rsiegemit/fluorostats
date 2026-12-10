@@ -73,19 +73,15 @@ const ZOOM_ITEMS: MenuEntry[] = [
   { id: "zoomOut", label: "Zoom Out", accelerator: "CmdOrCtrl+-", run: () => zoom("out") },
 ];
 
-/** The zoom step a key press asks for: ⌘+ (⇧⌘=) as well as the menu's ⌘= (one item carries one accelerator, and the shell's accelerators name keys, not the "+" they type), ⌘− and ⌘0. */
-const ZOOM_KEYS: Record<string, ZoomStep> = { "=": "in", "+": "in", "-": "out", "0": "reset" };
-
 let zoomKeys = false;
-/** The zoom keys the menu's accelerators do not catch (⌘+), once per page. */
+/** ⌘+ (⇧⌘=), the one zoom key the menu does not catch: an item carries one accelerator, and the shell's accelerators name keys, not the "+" they type. ⌘=, ⌘− and ⌘0 are left to the menu, so no press zooms twice. Once per page. */
 function listenZoomKeys(mac: boolean): void {
   if (zoomKeys) return;
   zoomKeys = true;
   window.addEventListener("keydown", (e) => {
-    const step = ZOOM_KEYS[e.key];
-    if (!step || e.altKey || (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey)) return;
+    if (e.key !== "+" || e.altKey || (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
-    zoom(step);
+    zoom("in");
   });
 }
 

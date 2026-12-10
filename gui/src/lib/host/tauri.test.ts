@@ -283,7 +283,7 @@ describe("the menu bar", () => {
     ]);
   });
 
-  it("zooms from the keys too: ⌘= as well as ⌘+, ⌘− and ⌘0, and leaves other keys alone", async () => {
+  it("zooms in from ⌘+ too, and leaves ⌘=, ⌘− and ⌘0 to the menu so no press zooms twice", async () => {
     calls.invoke.mockResolvedValue(1);
     const host = tauriHost();
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({}) })));
@@ -294,13 +294,13 @@ describe("the menu bar", () => {
       return e.defaultPrevented;
     };
     const mod = navigator.platform.startsWith("Mac") ? { metaKey: true } : { ctrlKey: true };
-    expect(press("=", mod)).toBe(true);
     expect(press("+", { ...mod, shiftKey: true })).toBe(true);
-    expect(press("-", mod)).toBe(true);
-    expect(press("0", mod)).toBe(true);
-    expect(press("=", {})).toBe(false);
+    expect(press("+", { shiftKey: true })).toBe(false);
+    expect(press("=", mod)).toBe(false);
+    expect(press("-", mod)).toBe(false);
+    expect(press("0", mod)).toBe(false);
     expect(press("k", mod)).toBe(false);
-    expect(calls.invoke.mock.calls.filter((c) => c[0] === "zoom_window").map((c) => c[1])).toEqual([{ step: "in" }, { step: "in" }, { step: "out" }, { step: "reset" }]);
+    expect(calls.invoke.mock.calls.filter((c) => c[0] === "zoom_window").map((c) => c[1])).toEqual([{ step: "in" }]);
   });
 
   it("is set as the app's menu", async () => {
