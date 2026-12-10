@@ -88,7 +88,7 @@ def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
         return measure(fpath), None
     # exception ERR-1: one unreadable file must not abort the batch; every
     # failure is named on the console and in failures.csv, and the command
-    # exits 1 (cli._finish).
+    # exits 1 (cli_quant.finish).
     except Exception as e:
         return None, f"{type(e).__name__}: {e}"
 

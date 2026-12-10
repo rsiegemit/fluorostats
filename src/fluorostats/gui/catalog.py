@@ -18,7 +18,8 @@ from pydantic import BaseModel
 from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment
 from .. import viability as viab
 from .. import viability_batch
-from ..cli import QUANT3D_TESTED, QUANT_OUTPUTS
+from ..cli import QUANT3D_TESTED
+from ..cli_quant import QUANT_OUTPUTS
 from ..cli import cli as _cli
 from ..manifest import (
     CHANNEL_BOUND,
