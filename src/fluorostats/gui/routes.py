@@ -26,7 +26,7 @@ from ..manifest import resolve_paths
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
 from .commands import variant_problem
-from .jobs import FINAL, MANIFEST_KINDS, Job, Kind, option_args
+from .jobs import FINAL, GROUPED_KINDS, MANIFEST_KINDS, Job, Kind, option_args
 from .preview import preview_fields
 from .security import confine
 
@@ -173,6 +173,9 @@ class JobIn(BaseModel):
     # an experiment's possible extra fields counted as samples, and its left-out stacks
     flagged: list[str] = []
     left_out: list[str] = []
+    # a folder analysis run on an experiment's conditions (quant3d/quant2d --conditions):
+    # its groups as a manifest's (name, stacks [{path}], control, color)
+    groups: list[dict[str, Any]] | None = None
 
 
 def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
@@ -238,6 +241,25 @@ def _refuse_intensity(paths: list[Path]) -> None:
             )
 
 
+def _folder_groups(body: JobIn, folder: Path) -> list[dict[str, Any]]:
+    """An experiment's groups for a folder analysis that takes them (``--conditions``):
+    each a name and its stacks, every stack a file under the analysed ``folder``."""
+    if body.kind not in GROUPED_KINDS:
+        raise HTTPException(422, f"{body.kind} does not take an experiment's conditions")
+    groups = body.groups or []
+    for g in groups:
+        stacks = g.get("stacks")
+        if not isinstance(g.get("name"), str) or not isinstance(stacks, list) or not stacks:
+            raise HTTPException(422, "every condition needs a name and at least one stack")
+        for st in stacks:
+            path = Path(str(st.get("path", ""))) if isinstance(st, dict) else Path()
+            if not path.resolve().is_relative_to(folder.resolve()) or not path.exists():
+                raise HTTPException(422, f"{path} is not a stack in {folder}")
+    if not groups:
+        raise HTTPException(422, "the experiment has no conditions with stacks")
+    return groups
+
+
 @router.post("/jobs", response_model=Job, status_code=201)
 def submit_job(request: Request, body: JobIn) -> Job:
     s = request.app.state.settings
@@ -270,6 +292,8 @@ def submit_job(request: Request, body: JobIn) -> Job:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         spec = {"input_dir": str(folder), "params": body.params}
+        if body.groups is not None:
+            spec["groups"] = _folder_groups(body, folder)
     label = body.label or body.kind
     notes = {"flagged": body.flagged, "left_out": body.left_out}
     return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)

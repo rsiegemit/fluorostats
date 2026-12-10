@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Notice } from "@/components";
 import { BulkBar } from "./BulkBar";
-import { UndoBar } from "./LeaveOut";
+import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
-import { type ManifestKind, usesExtras } from "./manifest";
+import type { AnalysisId } from "@/api/types";
+import { usesExtras } from "./manifest";
 import { useSelection } from "./selection";
 import type { Experiment } from "./useExperiment";
 import { thumbChannel } from "./thumbs";
@@ -22,9 +23,9 @@ export function jumpToCondition(id: string) {
 
 
 /** The conditions, each a row of stack tiles, with the bulk bar while stacks are selected. */
-export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestKind: ManifestKind }) {
+export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: AnalysisId }) {
   const { draft, dispatch, mapped, blanksUsed, startFolder, analysis } = ex;
-  const extras = usesExtras(manifestKind);
+  const extras = usesExtras(sheetKind);
   const selection = useSelection(draft);
   const drag = useTileDrag({ selected: selection.ids, usesBlanks: blanksUsed, dispatch });
   const move = useConditionDrag(dispatch);
@@ -56,7 +57,8 @@ export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestK
             problems={mapped.filter((p) => p.conditionIds.includes(c.id))}
             usesBlanks={blanksUsed}
             usesExtras={extras}
-            colorable={!!analysis?.group_fields.includes("color")}
+            // the others take their colour by run order, as Results and the run's figures draw them; the control's grey can change
+            colorable={!!analysis?.group_fields.includes("color") && c.id === draft.control}
             channel={thumbChannel(ex.settings)}
             selection={selection}
             drag={drag}
@@ -69,6 +71,7 @@ export function ConditionSheet({ ex, manifestKind }: { ex: Experiment; manifestK
           />
         ))}
       </div>
+      <LeftOutList draft={draft} dispatch={dispatch} />
       <p className="visually-hidden" aria-live="polite">
         {said}
       </p>
@@ -101,8 +104,8 @@ function SheetNotices({ ex }: { ex: Experiment }) {
       )}
       {ignoredExtras > 0 && analysis && (
         <Notice>
-          {analysis.title} has no extra fields, so {ignoredExtras === 1 ? "the stack marked extra counts" : `the ${ignoredExtras} stacks marked extra count`} as{" "}
-          {ignoredExtras === 1 ? "a stack" : "stacks"} here.
+          {analysis.title} has no extra fields, so {ignoredExtras === 1 ? "the stack marked extra is" : `the ${ignoredExtras} stacks marked extra are`} left out of this run. Their marks stay
+          for the other analyses.
         </Notice>
       )}
     </div>

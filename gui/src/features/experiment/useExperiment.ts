@@ -34,16 +34,17 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   const analyses = useMemo(() => catalog ?? [], [catalog]);
   const choice = useAnalysisChoice(analyses, setup);
-  const { analysis, kind, manifestKind, blanksUsed, settings } = choice;
+  const { analysis, kind, manifestKind, sheetKind, blanksUsed, settings } = choice;
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
 
-  const folderInputs = useFolderInputs(manifestKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
+  // a folder analysis on the experiment's conditions reads their stacks, not a folder by itself
+  const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(settings.condition_from ?? "parent"));
   // stacks the server cannot read, known from their thumbnails: never counted, and the run waits until they are left out
-  const stackPaths = manifestKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : [];
+  const stackPaths = sheetKind ? draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : [];
   const { unreadable, readable } = useStackReads(stackPaths, thumbChannel(settings));
   // the channels the settings list: the first stack's, of the experiment or of the folder a folder analysis reads,
   // asked for once the server has read it for its thumbnail, so never of a file it cannot read
-  const firstStack = manifestKind ? (stackPaths.find((p) => readable.has(p)) ?? null) : folderInputs.first;
+  const firstStack = sheetKind ? (stackPaths.find((p) => readable.has(p)) ?? null) : folderInputs.first;
   const meta = useMeta(firstStack);
   // before an analysis is chosen, stacks named for a live and a dead dye (Alexa Fluor 488 and PI) choose Live/Dead
   const { analysisId, setAnalysisId } = setup;
@@ -68,7 +69,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const out = useLeaveOut(draft, setup.dispatch);
 
   const plan = describeRun({
-    analysis, manifestKind, blanksUsed, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, folderInputs, effectiveInput,
+    analysis, sheetKind, blanksUsed, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, folderInputs, effectiveInput, firstStack,
     settingProblems: [...settingProblems(choice.params, settings), ...(liveDead.setting ? [liveDead.setting] : [])],
     firstPlanes: firstMeta?.data?.shape[1] ?? null,
   });
@@ -84,8 +85,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // several blanks short of their stacks, or of another size: one note per kind, each blank on request
   const blankNotes = useBlankCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
-  const blankAsk = blankQuestion(runStacks(draft, !!manifestKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
-  const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });
+  const blankAsk = blankQuestion(runStacks(draft, !!sheetKind, folderInputs.paths, String(settings.condition_from ?? "parent")));
+  const submit = useSubmitRun({ kind, blocked: plan.blocked, manifestKind, grouped: !!sheetKind && !manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis, channels, conditions: folderInputs.names });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
@@ -94,7 +95,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     startFolder: dataFolder(draft) ?? firstRoot,
-    showSheet: !!manifestKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
+    showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
   };
 }
 

@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import type { Analysis, AnalysisId } from "@/api/types";
+import { CONTROL_SERIES } from "@/lib/color";
+import { folderGroups, isGroupedKind } from "./manifest";
+import { type Condition, type Draft, emptyDraft, inRunOrder, makeStack } from "./model";
+import { describeRun, type RunState } from "./runReadiness";
+import { groupedJob } from "./useSubmitRun";
+
+// a paper palette by slot (the control's grey at its slot), as figureSeriesHex reads tokens.css
+const PAPER = Array.from({ length: 13 }, (_, i) => `#0000${i.toString(16).padStart(2, "0")}`);
+
+const condition = (id: string, name: string, color: number, paths: string[], aux: string[] = []): Condition => ({
+  id,
+  name,
+  color,
+  blanks: [],
+  stacks: [...paths.map((p) => makeStack(p)), ...aux.map((p) => ({ ...makeStack(p), role: "aux" as const }))],
+});
+
+/** Day 1 (the control) and Day 5 from a flat folder, one Day 5 stack marked extra. */
+const draft = (): Draft => ({
+  folder: "/data/Live Dead",
+  control: "c1",
+  conditions: [
+    condition("c1", "Day 1", CONTROL_SERIES, ["/data/Live Dead/d1 (1).oib", "/data/Live Dead/d1 (2).oib"]),
+    condition("c2", " Day 5 ", 0, ["/data/Live Dead/d5 (2).oib", "/data/Live Dead/d5 (3).oib"], ["/data/Live Dead/d5 (4).oib"]),
+  ],
+  leftOut: ["/data/Live Dead/d5 (1).oib"],
+});
+
+describe("a folder analysis on the experiment's conditions", () => {
+  it("is offered for the quant analyses only", () => {
+    expect((["quant3d", "quant2d", "viability", "depth", "domains"] as AnalysisId[]).map(isGroupedKind)).toEqual([true, true, false, false, false]);
+  });
+
+  it("runs each condition's samples in run order, in its paper colour, the control marked; extra fields and blanks chosen at Run are not measured", () => {
+    expect(folderGroups(draft(), PAPER, ["/data/Live Dead/d5 (3).oib"])).toEqual([
+      {
+        name: "Day 1",
+        color: PAPER[CONTROL_SERIES],
+        control: true,
+        stacks: [
+          { label: "Day 1 d1 (1)", path: "/data/Live Dead/d1 (1).oib" },
+          { label: "Day 1 d1 (2)", path: "/data/Live Dead/d1 (2).oib" },
+        ],
+      },
+      { name: "Day 5", color: PAPER[0], stacks: [{ label: "Day 5  d5 (2)", path: "/data/Live Dead/d5 (2).oib" }] },
+    ]);
+    // a condition left with no sample is not a group
+    const empty = { ...draft(), conditions: [...draft().conditions, condition("c3", "Day 9", 1, [])] };
+    expect(folderGroups(empty, PAPER).map((g) => g.name)).toEqual(["Day 1", "Day 5"]);
+  });
+
+  it("submits the folder holding every stack, the groups, the run's notes and percentages in its plots", () => {
+    const job = groupedJob("quant3d", "Live Dead — 3D", draft(), { count_objects: true }, [], "/out/run", PAPER);
+    expect(job).toMatchObject({
+      kind: "quant3d",
+      label: "Live Dead — 3D",
+      input_dir: "/data/Live Dead",
+      params: { count_objects: true, plot_percent: true },
+      output_dir: "/out/run",
+      left_out: ["/data/Live Dead/d5 (1).oib"],
+      flagged: [],
+    });
+    expect(job.groups?.map((g) => [g.name, g.stacks.length])).toEqual([
+      ["Day 1", 2],
+      ["Day 5", 2],
+    ]);
+    // files chosen as blanks at Run: out of the groups, and left out as blanks so the run records them so
+    const blanks = groupedJob("quant3d", "x", draft(), {}, ["/data/Live Dead/d1 (1).oib"], null, PAPER);
+    expect(blanks.params?.leave_out).toEqual(["/data/Live Dead/d1 (1).oib"]);
+    expect(blanks.groups?.[0]?.stacks.map((s) => s.path)).toEqual(["/data/Live Dead/d1 (2).oib"]);
+    // a whole condition chosen as blanks: the folder still holds its files, which --leave-out names
+    const sub: Draft = { ...emptyDraft(), conditions: [condition("a", "Control", 0, ["/d/Control/c1.tif"]), condition("b", "Treated", 1, ["/d/Treated/t1.tif"])] };
+    const job2 = groupedJob("quant3d", "x", sub, {}, ["/d/Control/c1.tif"], null, PAPER);
+    expect([job2.input_dir, job2.groups?.map((g) => g.name)]).toEqual(["/d", ["Treated"]]);
+  });
+
+  it("colours the conditions by run order, the control keeping its own", () => {
+    const d = draft();
+    const shuffled = { ...d, conditions: [condition("c0", "Day 0", 5, []), ...d.conditions] };
+    expect(inRunOrder(shuffled).conditions.map((c) => c.color)).toEqual([0, CONTROL_SERIES, 1]);
+    // nothing to change: the same draft
+    expect(inRunOrder(d)).toBe(d);
+  });
+});
+
+const state = (over: Partial<RunState>): RunState => ({
+  analysis: { id: "quant3d", title: "3D network and coverage" } as Analysis,
+  sheetKind: "quant3d",
+  blanksUsed: false,
+  draft: draft(),
+  validation: { state: "idle", problems: [] },
+  mapped: [],
+  folderInputs: { stacks: 0, conditions: 0, pending: false, first: null, names: [], paths: [], mixed: [] },
+  effectiveInput: null,
+  settingProblems: [],
+  firstPlanes: null,
+  ...over,
+});
+
+describe("describeRun on the experiment's conditions", () => {
+  it("counts the samples only, and says the extra fields are left out of this run", () => {
+    const run = describeRun(state({}));
+    expect(run.blocked).toBeNull();
+    expect([run.runCount, run.ignoredExtras, run.runLabel]).toEqual([4, 1, "Run the experiment"]);
+  });
+
+  it("will not run when every stack is marked extra", () => {
+    const allExtra: Draft = { ...emptyDraft(), conditions: [condition("c1", "Day 1", 0, [], ["/d/a.oib"])] };
+    expect(describeRun(state({ draft: allExtra })).blocked).toBe("Every stack is marked extra: mark at least one as a sample to run.");
+  });
+
+  it("will not run conditions it cannot tell apart: one without a name, or two of one name in any script", () => {
+    const named = (a: string, b: string): Draft => ({ ...emptyDraft(), conditions: [condition("c1", a, 0, ["/d/a.oib"]), condition("c2", b, 1, ["/d/b.oib"])] });
+    expect(describeRun(state({ draft: named("日 1", " 日 1 ") })).blocked).toBe("Two conditions share a name: rename one to run.");
+    expect(describeRun(state({ draft: named("יום 1", "  ") })).blocked).toBe("Name every condition to run.");
+    expect(describeRun(state({ draft: named("יום 1", "יום 5") })).blocked).toBeNull();
+  });
+
+  it("warns before 2D coverage reads an experiment's z-stack, naming its first stack", () => {
+    const run = describeRun(state({ analysis: { id: "quant2d", title: "2D coverage" } as Analysis, sheetKind: "quant2d", firstStack: "/data/Live Dead/d1 (1).oib", firstPlanes: 13 }));
+    expect(run.warning).toMatch(/^d1 \(1\)\.oib is a z-stack of 13 slices/);
+  });
+});
