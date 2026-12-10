@@ -152,6 +152,8 @@ export const api = {
   palette: () => get<Swatch[]>("/palette"),
   /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */
   preview: (id: AnalysisId, body: Record<string, unknown>) => post<PreviewOut | DepthOut>(`/preview/${id}`, body),
+  /** Why a depth run with these settings and blanks would skip the stack, or null (`preview.check_depth`). */
+  checkDepth: (body: Record<string, unknown>) => post<{ problem: string | null }>("/preview/depth/check", body),
   /** What a preview of `kind` on the stack would need; null for an analysis whose previews are light. */
   previewEstimate: (kind: AnalysisId, path: string, downsampleXy?: number) =>
     post<PreviewEstimate | null>("/preview/estimate", { kind, path, ...(downsampleXy !== undefined && { downsample_xy: downsampleXy }) }),
@@ -181,6 +183,8 @@ export const api = {
   cancelJob: (id: string) => post<Job>(`/jobs/${id}/cancel`, {}),
   /** Repeat a run at other values of one number setting: one linked run per value. */
   startSweep: (id: string, setting: string, values: number[]) => post<Job[]>(`/jobs/${id}/sweep`, { setting, values }),
+  /** Run a job again without the stacks it could not measure (each by condition and file name, as failures.csv names them). */
+  rerunJob: (id: string, skip: { condition: string; file: string }[]) => post<Job>(`/jobs/${id}/rerun`, { skip }),
   sweep: (path: string, order: string[] | null) => post<Sweep>("/sweep", { path, order }),
   jobLog: (id: string, offset = 0) => get<{ text: string; offset: number }>(`/jobs/${id}/log`, { offset }),
   /** Server-sent events for a job: `log` (text) and `job` (state) until it ends. */

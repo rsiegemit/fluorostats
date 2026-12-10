@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { asFinite, basename, fmtNumber } from "./format";
 import { inProse, metricInfo } from "./metrics";
-import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView, type ShortBlank, type SizedBlank } from "./record";
+import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type Condition, type Obj, type RecordView, type ShortBlank, type SizedBlank, type SkippedFile } from "./record";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
@@ -223,6 +223,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const r2 = asFinite(m.fit_r2_threshold);
   return [
     `Probe penetration was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
+    skippedSentence(r.skipped ?? []),
     `For each z-stack${channelPhrase(ch, name || str(m.signal_label))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each background-subtracted profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were not accepted` : ""}.`,
@@ -339,10 +340,11 @@ function quantSentences(is3d: boolean): SentenceFn {
 }
 
 /** Files a run found and could not measure, by name (up to three), or "". */
-function skippedSentence(names: readonly string[]): string {
+function skippedSentence(skipped: readonly SkippedFile[]): string {
+  const names = skipped.map((s) => s.file);
   const n = names.length;
   if (n === 0) return "";
-  return `${countWord(n)} further ${n === 1 ? "file" : "files"}${fileNames(names)} could not be read and ${n === 1 ? "was" : "were"} not measured.`;
+  return `${countWord(n)} further ${n === 1 ? "file" : "files"}${fileNames(names)} could not be measured and ${n === 1 ? "was" : "were"} left out of the results.`;
 }
 
 /** A folder run's comparisons, as its comparisons table records them (pvalues.csv), or "" when it records none. */

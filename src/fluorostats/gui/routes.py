@@ -26,7 +26,16 @@ from ..manifest import resolve_paths
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
 from .commands import variant_problem
-from .jobs import FINAL, GROUPED_KINDS, MANIFEST_KINDS, Job, Kind, option_args
+from .jobs import (
+    FINAL,
+    GROUPED_KINDS,
+    MANIFEST_KINDS,
+    SPEC_FILE,
+    Job,
+    Kind,
+    option_args,
+    rerun_spec,
+)
 from .preview import preview_fields
 from .security import confine
 
@@ -314,6 +323,38 @@ def _job(request: Request, job_id: str) -> Job:
 @router.get("/jobs/{job_id}", response_model=Job)
 def get_job(request: Request, job_id: str) -> Job:
     return _job(request, job_id)
+
+
+class Skipped(BaseModel):
+    condition: str
+    file: str  # the file's name, as failures.csv names it
+
+
+class RerunIn(BaseModel):
+    skip: list[Skipped]
+
+
+@router.post("/jobs/{job_id}/rerun", response_model=Job, status_code=201)
+def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
+    """Run ``job_id`` again without the stacks it could not measure (``skip``): the same
+    analysis and settings, beside its folder, the stacks left out recorded as such."""
+    job = _job(request, job_id)
+    jobs = request.app.state.jobs
+    try:
+        spec = json.loads((jobs.dir(job_id) / SPEC_FILE).read_text(encoding="utf-8"))
+        again, gone = rerun_spec(job.kind, spec, [(s.condition, s.file) for s in body.skip])
+    except OSError as e:
+        raise HTTPException(
+            422, "this run's settings were not kept, so it cannot be run again"
+        ) from e
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    out = Path(job.output_dir)
+    requested = (
+        None if out.parent == jobs.dir(job_id) else out
+    )  # FluoroStats' own folder: a new one
+    notes = {"flagged": job.flagged, "left_out": [*job.left_out, *gone]}
+    return jobs.submit(job.kind, again, requested, job.label, notes=notes)
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=Job)

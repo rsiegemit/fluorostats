@@ -14,7 +14,7 @@ import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { testedOf, type Tested } from "@/lib/methods";
-import { readRecord, withoutLeftOut, type RecordView } from "@/lib/record";
+import { readRecord, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
@@ -30,11 +30,11 @@ function useRecordedTest(run: Run): Tested | null {
 }
 
 /** The files the run found and could not measure (its failures.csv), by name. */
-function useSkipped(run: Run): string[] {
+function useSkipped(run: Run): SkippedFile[] {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.failures ? fileNamed(run.files, spec.failures) : null;
   const table = useTable(file?.path ?? null).data;
-  return table ? parseFailures(table).map((f) => f.file) : [];
+  return table ? parseFailures(table).map((f) => ({ condition: f.condition, file: f.file })) : [];
 }
 
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */

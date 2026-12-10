@@ -538,6 +538,26 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
     )
 
 
+class CheckOut(BaseModel):
+    # why a run with these settings could not analyse the stack (a profile with no signal
+    # at its surface once its blank is subtracted), without its file's name; None when it can
+    problem: str | None
+
+
+@router.post("/depth/check", response_model=CheckOut)
+def check_depth(request: Request, body: DepthIn) -> CheckOut:
+    """Whether a depth run would analyse this stack with its blanks and settings: the
+    preview it would compute, kept to the answer. A stack the run would skip is said
+    before the run, never as a refused request (HTTP 200 either way)."""
+    try:
+        preview_depth(request, body)
+    except HTTPException as e:
+        if e.status_code != 422:
+            raise
+        return CheckOut(problem=str(e.detail).removeprefix(f"{Path(body.path).name}: "))
+    return CheckOut(problem=None)
+
+
 _BIN = inspect.signature(segment.binarize).parameters
 
 

@@ -7,11 +7,20 @@ const run = { tool: "quant3d", status: "complete", condition_from: "parent", no_
 
 describe("a folder run's Methods paragraph", () => {
   it("counts only the stacks measured, and names the ones that could not be read", () => {
-    const text = methodsParagraph(run, undefined, null, ["bad.oib"]);
+    const text = methodsParagraph(run, undefined, null, [{ condition: "B", file: "bad.oib" }]);
     expect(text).toContain("on 3 z-stacks");
-    expect(text).toContain("One further file (bad.oib) could not be read and was not measured.");
+    expect(text).toContain("One further file (bad.oib) could not be measured and was left out of the results.");
     expect(methodsParagraph(run)).toContain("on 4 z-stacks");
-    expect(methodsParagraph(run)).not.toContain("could not be read");
+    expect(methodsParagraph(run)).not.toContain("could not be measured");
+  });
+
+  it("never counts a depth run's skipped stack among its condition's samples", () => {
+    const stacks = (name: string, n: number) => Array.from({ length: n }, (_, i) => ({ label: `${name}${i}`, path: `/d/${name}/sample ${i}.tif`, role: "primary" }));
+    const depthRun = { tool: "depth", status: "complete", resolved: { channel: 0, groups: [{ name: "A", stacks: stacks("A", 3) }, { name: "B", stacks: stacks("B", 3) }] } };
+    const text = methodsParagraph(depthRun, undefined, null, [{ condition: "B", file: "sample 2.tif" }]);
+    expect(text).toContain("Conditions: A (n = 3) and B (n = 2).");
+    expect(text).toContain("One further file (sample 2.tif) could not be measured and was left out of the results.");
+    expect(methodsParagraph(depthRun)).toContain("B (n = 3)");
   });
 
   it("states the test and correction its comparisons table records, and none when it records none", () => {

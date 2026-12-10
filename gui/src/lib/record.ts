@@ -49,7 +49,7 @@ export interface RecordView {
   /** Files a folder run found but left out of its samples, chosen as blanks before the run (`--leave-out`; their paths). */
   blanksLeftOut: string[];
   /** Files a run found but could not measure (its failures.csv, by name): never counted as measured. Not in run_config.json: the caller gives them. */
-  skipped?: readonly string[];
+  skipped?: readonly SkippedFile[];
   /** Files measured as samples whose names look like blanks (no-dye controls): kept as samples (their paths). */
   blankNamedSamples: string[];
   /** Stacks of a depth run deeper than their blank reaches: past it, the blank's last level was subtracted. */
@@ -287,6 +287,25 @@ export function withoutLeftOut(config: Record<string, unknown> | null | undefine
   if (!isObj(config) || !leftOut.length || !Array.isArray(config.blanks_left_out)) return config;
   const gone = new Set(leftOut.map(tail));
   return { ...config, blanks_left_out: config.blanks_left_out.filter((p) => typeof p !== "string" || !gone.has(tail(p))) };
+}
+
+/** A file a run found and could not measure, as its failures.csv names it. */
+export interface SkippedFile {
+  condition: string;
+  file: string;
+}
+
+/** The record without the stacks the run could not measure (`skipped`) among its conditions' stacks, so none is
+    counted among its condition's samples. A folder run's record lists files, not conditions: it is unchanged. */
+export function withoutSkipped(config: Record<string, unknown> | null | undefined, skipped: readonly SkippedFile[]): Record<string, unknown> | null | undefined {
+  if (!isObj(config) || !skipped.length) return config;
+  const gone = (group: string, path: unknown) => typeof path === "string" && skipped.some((s) => s.condition === group && s.file === (path.split(/[\\/]/).pop() ?? ""));
+  const trimmed = (o: unknown) => {
+    if (!isObj(o) || !Array.isArray(o.groups)) return o;
+    const groups = o.groups.map((g) => (isObj(g) && Array.isArray(g.stacks) ? { ...g, stacks: g.stacks.filter((st) => !(isObj(st) && gone(String(g.name ?? ""), st.path))) } : g));
+    return { ...o, groups };
+  };
+  return { ...config, resolved: trimmed(config.resolved), manifest: trimmed(config.manifest) };
 }
 
 /** The record of a run, ready to show. */
