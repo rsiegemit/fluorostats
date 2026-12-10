@@ -1,7 +1,7 @@
 // What a run's Summary shows, per analysis, and the reshaping of its CSVs into
 // chart data: per-sample strips, group depth profiles and the contrasts.
 
-import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
+import { type AnalysisId, ROLE, type RunFile, type Scalar, type Table } from "@/api/types";
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
@@ -139,7 +139,7 @@ export function stripGroups(
   // a depth window's AUC of an extra field that stops short of the window covers less depth than the others: not drawn
   const window = columnMetric(metric).window;
   const ci = window === null ? -1 : col(table, `window_complete_${window}`);
-  const isAux = (r: Scalar[]) => ri >= 0 && r[ri] === "aux";
+  const isAux = (r: Scalar[]) => ri >= 0 && r[ri] === ROLE.aux;
   const isShort = (r: Scalar[]) => ci >= 0 && isAux(r) && asFinite(r[ci]) === 0;
   const names = groupOrder(
     table.rows.map((r) => String(r[gi] ?? "")),

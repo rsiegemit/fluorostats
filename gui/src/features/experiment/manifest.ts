@@ -3,7 +3,7 @@
 // manifest and its groups accept comes from the catalog (the drivers' own lists),
 // what the interface writes for each analysis from the registry (lib/analyses).
 
-import type { Analysis, AnalysisId, Manifest, ManifestGroup } from "@/api/types";
+import { type Analysis, type AnalysisId, type Manifest, type ManifestGroup, ROLE } from "@/api/types";
 import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
 import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest";
@@ -133,7 +133,7 @@ export function loadManifest(m: Manifest, folder: string | null, kind: ManifestK
       stacks: [],
     };
     const stacks = (g.stacks ?? []).map((st) => {
-      const s = { ...makeStack(String(st.path)), role: st.role === "aux" ? ("aux" as const) : ("primary" as const) };
+      const s = { ...makeStack(String(st.path)), role: st.role === ROLE.aux ? ROLE.aux : ROLE.primary };
       return { ...s, label: st.label === stackLabel(c, s) ? null : String(st.label) };
     });
     return { ...c, stacks };

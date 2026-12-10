@@ -5,6 +5,7 @@
 import { basename, dirname, fileStem } from "@/lib/format";
 import { isBlankName } from "@/features/library/libraryModel";
 import type { Draft } from "./model";
+import { ROLE } from "@/api/types";
 
 /** The user's answer: the files are blanks, or samples. */
 export type BlankAnswer = "blanks" | "samples";
@@ -41,7 +42,7 @@ export function conditionOf(path: string, from: string): string {
 /** The stacks a run measures as samples: an experiment's (extra fields aside), or the files of a folder run in their conditions. */
 export function runStacks(draft: Draft, manifest: boolean, folderPaths: readonly string[], conditionFrom: string): RunStack[] {
   if (!manifest) return folderPaths.map((path) => ({ path, condition: conditionOf(path, conditionFrom) }));
-  return draft.conditions.flatMap((c) => c.stacks.filter((s) => s.role === "primary").map((s) => ({ path: s.path, condition: c.name })));
+  return draft.conditions.flatMap((c) => c.stacks.filter((s) => s.role === ROLE.primary).map((s) => ({ path: s.path, condition: c.name })));
 }
 
 /** Why the files are suggested as blanks: alone in a folder named like a blank, or just "control" beside other stacks. */

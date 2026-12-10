@@ -537,6 +537,7 @@ def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
         "previewable",
         "manifest_fields",
         "group_fields",
+        "roles",
         "outputs",
     )
     served = [

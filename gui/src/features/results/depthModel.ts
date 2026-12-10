@@ -1,7 +1,7 @@
 // Depth runs beyond the group means: each stack's own curve (depth_profiles_long.csv)
 // and how well each stack's exponential fit and surface detection went (auc_per_stack.csv).
 
-import type { Scalar, Table } from "@/api/types";
+import { ROLE, type Scalar, type Table } from "@/api/types";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { conditionSeries } from "@/lib/color";
 import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
@@ -25,7 +25,7 @@ export function stackCurves(table: Table, measure: string, order: readonly strin
   const curves = new Map<string, ProfileSeries>();
   for (const r of table.rows) {
     const group = text(r[gi!]);
-    const aux = ri! >= 0 && r[ri!] === "aux";
+    const aux = ri! >= 0 && r[ri!] === ROLE.aux;
     const name = `${text(r[si!])} (${group}${aux ? ", extra field" : ""})`;
     const depth = asFinite(r[di!]);
     const value = asFinite(r[mi!]);
@@ -64,7 +64,7 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
     return {
       group: text(at(r, "group")),
       stack: text(at(r, "stack")),
-      aux: at(r, "role") === "aux",
+      aux: at(r, "role") === ROLE.aux,
       // the CSV keeps an in-range λ whose R² is too low; a fit not accepted shows no λ
       lambda: ok === 0 ? null : lambda,
       lambdaOutOfRange: ok === 0 && lambda === null,

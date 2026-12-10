@@ -102,6 +102,10 @@
     "group": null,
     "invert": false
    }
+  ],
+  "roles": [
+   "primary",
+   "aux"
   ]
  },
  {
@@ -196,6 +200,10 @@
     "group": null,
     "invert": false
    }
+  ],
+  "roles": [
+   "primary",
+   "aux"
   ]
  },
  {
@@ -299,6 +307,9 @@
     "group": null,
     "invert": false
    }
+  ],
+  "roles": [
+   "primary"
   ]
  },
  {
@@ -468,7 +479,8 @@
     "group": null,
     "invert": false
    }
-  ]
+  ],
+  "roles": []
  },
  {
   "id": "quant2d",
@@ -621,6 +633,7 @@
     "group": null,
     "invert": false
    }
-  ]
+  ],
+  "roles": []
  }
 ]

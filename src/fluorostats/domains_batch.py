@@ -68,6 +68,8 @@ from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import load_volume
 from .manifest import (
     AT_LEAST_ONE,
+    ROLE_PRIMARY,
+    STACK_ROLES,
     CHANNEL_BOUND,
     POSITIVE,
     channel_problems,
@@ -96,13 +98,14 @@ FIELDS = (
 )  # fmt: skip
 GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
-_ROLES = ("primary", "aux")
 _NUMBER_PARAMS = (
     "enrich", "n_sigma", "min_signal_fraction", "min_diameter_um",
     "background_sigma_um", "split_min_distance_um",
 )  # fmt: skip
 # The `segment_domains` settings a manifest's ``params`` object may hold.
 PARAM_FIELDS = (*_NUMBER_PARAMS, "smooth_sigma_um")
+# The roles a stack may take (`manifest.STACK_ROLES`): samples and extra fields.
+ROLES = STACK_ROLES
 # The values each numeric field accepts (``params`` fields included; for
 # ``smooth_sigma_um``, each of its three numbers).
 BOUNDS = {
@@ -148,7 +151,7 @@ def _validate(m: dict) -> None:
         problems.append(f"figures must be true or false, got {m['figures']!r}")
     problems += param_problems(m["params"])
     problems += check_groups(
-        m["groups"], roles=_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
+        m["groups"], roles=ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
     )
     if problems:
         raise ValueError("invalid domains manifest:\n  - " + "\n  - ".join(problems))
@@ -298,7 +301,7 @@ def run(
     channel_names: list[str] = []
     for (grp, st, _), res in zip(jobs, results):
         channel_names = channel_names or res["channel_names"]
-        tag = {"group": grp["name"], "stack": st["label"], "role": st.get("role", "primary")}
+        tag = {"group": grp["name"], "stack": st["label"], "role": st.get("role", ROLE_PRIMARY)}
         rows.append({**tag, **res["row"]})
         tables.append((tag, res["table"]))
         parts.append((tag, res["partition"]))
@@ -307,7 +310,7 @@ def run(
     _write_tagged(out / OUTPUT_FILES["per_object"], tables)
     _write_tagged(out / OUTPUT_FILES["partition"], parts)
     groups = [g["name"] for g in m["groups"]]
-    primary = [r for r in rows if r["role"] == "primary"]
+    primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     report.write_group_mean_sem_csv(
         out / OUTPUT_FILES["group_summary"], primary, groups, ("group", "stack", "role")
     )

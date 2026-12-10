@@ -283,7 +283,7 @@ def _stack_problems(group: str | None, st, roles, stack_keys) -> list[str]:
         problems += unknown_keys(f"group {group!r}: stack {st['label']!r}", st, stack_keys)
     if not Path(st["path"]).exists():
         problems.append(f"group {group!r}: stack {st['path']} does not exist")
-    if roles is not None and st.get("role", "primary") not in roles:
+    if roles is not None and st.get("role", ROLE_PRIMARY) not in roles:
         problems.append(
             f"group {group!r}: stack {st['label']!r} role must be one of "
             f"{roles}, got {st['role']!r}"
@@ -291,9 +291,14 @@ def _stack_problems(group: str | None, st, roles, stack_keys) -> list[str]:
     return problems
 
 
-# Depth manifests (`depth_batch`): the stack roles, and every field a manifest, group
-# and stack may have (anything else is refused).
-_DEPTH_ROLES = ("primary", "aux")
+# A stack's role in a manifest group: a sample the tests count (the default), or an
+# extra field measured and drawn beside them but left out of the comparisons.
+ROLE_PRIMARY = "primary"
+ROLE_AUX = "aux"
+STACK_ROLES = (ROLE_PRIMARY, ROLE_AUX)
+
+# Depth manifests (`depth_batch`): every field a manifest, group and stack may have
+# (anything else is refused).
 DEPTH_FIELDS = (
     "title",
     "signal_label",
@@ -369,7 +374,7 @@ def check_depth(m: dict) -> list[str]:
     problems += window_problems(m["auc_windows_um"])
     return problems + check_groups(
         m["groups"],
-        roles=_DEPTH_ROLES,
+        roles=STACK_ROLES,
         group_keys=DEPTH_GROUP_FIELDS,
         stack_keys=_DEPTH_STACK_FIELDS,
     )
