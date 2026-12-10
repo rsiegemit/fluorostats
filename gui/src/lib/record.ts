@@ -313,7 +313,8 @@ export function readRecord(
 
   return {
     tool,
-    toolLabel: kindLabel(tool, catalog),
+    // an older record that names no analysis says so, never a placeholder name
+    toolLabel: tool ? kindLabel(tool, catalog) : "Not recorded",
     complete: config.status === undefined || config.status === "complete",
     version: str(packages.fluorostats),
     commit: str(env.fluorostats_commit),

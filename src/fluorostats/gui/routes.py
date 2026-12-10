@@ -365,6 +365,30 @@ class Run(BaseModel):
     files: list[RunFile]
     truncated: bool = False  # more files, or deeper folders, than are listed
     warning: str | None = None  # run_config.json could not be read
+    # the record names no analysis (written before records did): ``tool`` was read from its tables
+    tool_inferred: bool = False
+
+
+# A quant run's per-file table, by the measure only that analysis writes (an older record names no tool).
+_QUANT_BY_COLUMN = {"volume_fraction": "quant3d", "area_fraction": "quant2d"}
+
+
+def inferred_tool(folder: Path) -> str | None:
+    """The analysis that wrote a run folder whose record does not name it: the one whose
+    per-sample table is there (`Analysis.outputs`), the 3D and 2D quant analyses (both
+    per_file.csv) told apart by the measure in its header; None when no table says."""
+    found = [
+        a.id for a in catalog() if (folder / a.outputs.get("per_sample", "\0")).is_file()
+    ]
+    if len(found) == 1:
+        return found[0]
+    try:
+        with (folder / "per_file.csv").open(encoding="utf-8", newline="") as f:
+            header = next(csv.reader(f), [])
+    except (OSError, UnicodeDecodeError):
+        return None
+    tools = {_QUANT_BY_COLUMN[c] for c in header if c in _QUANT_BY_COLUMN}
+    return tools.pop() if len(tools) == 1 else None
 
 
 RECORD = "run_config.json"  # what makes a folder a run
@@ -415,13 +439,17 @@ def get_run(request: Request, path: str) -> Run:
     if config is not None and not isinstance(config, dict):
         config, warning = None, "run_config.json does not hold a run record"
     files, truncated = run_files(folder)
+    tool = (config or {}).get("tool")
+    inferred = config is not None and not tool and (tool := inferred_tool(folder)) is not None
     return Run(
         path=str(folder),
-        tool=(config or {}).get("tool"),
-        config=config,
+        tool=tool,
+        # every view reads the analysis from the record: an inferred one is put there (the file stays as it is)
+        config={**config, "tool": tool} if inferred and config is not None else config,
         files=files,
         truncated=truncated,
         warning=warning,
+        tool_inferred=inferred,
     )
 
 

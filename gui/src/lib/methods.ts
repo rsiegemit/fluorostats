@@ -335,4 +335,5 @@ function quantSentences(is3d: boolean): SentenceFn {
 export { depthSentences, domainsSentences, quantSentences, viabilitySentences };
 
 /** For a record of an analysis this interface does not know. */
-export const fallbackSentence = (r: RecordView) => `Images were analysed with ${versionPhrase(r)} (${r.toolLabel}).`;
+export const fallbackSentence = (r: RecordView) =>
+  r.tool ? `Images were analysed with ${versionPhrase(r)} (${r.toolLabel}).` : `Images were analysed with ${versionPhrase(r)}; the run's record does not name the analysis.`;
