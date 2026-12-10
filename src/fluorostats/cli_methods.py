@@ -24,6 +24,7 @@ from . import validate_batch
 from . import io as iq_io
 from .cli_figures import figure_paths, finish_run, use_style, write_figure
 from .cli_stats import output_option, table_argument, where_option
+from .validate_batch import TRUTH_PATH
 
 AGREEMENT_TABLES = ("agreement.csv", "agreement_points.csv")
 # The tables the opt-in --also and --ratio write besides AGREEMENT_TABLES.
@@ -309,7 +310,7 @@ def _score_folder(pred: Path, truth: Path, iou: float):
     for condition, p_path, t_path in pairs:
         scores, per_threshold = validate_batch.score(*_pair(p_path, t_path), iou)
         names = {"condition": condition, "pred": p_path.name, "truth": t_path.name}
-        rows.append({**names, "iou_threshold": iou, **scores})
+        rows.append({**names, "iou_threshold": iou, **scores, TRUTH_PATH: t_path.as_posix()})
         curves += [{**names, "iou_threshold": k, "ap": v} for k, v in per_threshold.items()]
     return pd.DataFrame(rows), pd.DataFrame(curves), lone_p, lone_t
 
@@ -325,12 +326,13 @@ def _validate_batch(pred, truth, output_dir, iou, against, overwrite):
     except ValueError as e:
         raise click.ClickException(str(e)) from e
     report.mark_output_dir(output_dir, "validate")
+    table = table.drop(columns=TRUTH_PATH)
     table.to_csv(output_dir / VALIDATE_TABLES[0], index=False)
     curves.to_csv(output_dir / VALIDATE_TABLES[1], index=False)
     summary = validate_batch.summary(table)
     summary.to_csv(output_dir / BATCH_TABLES[0], index=False)
     if other is not None and compared is not None:
-        other.to_csv(output_dir / BATCH_TABLES[1], index=False)
+        other.drop(columns=TRUTH_PATH).to_csv(output_dir / BATCH_TABLES[1], index=False)
         compared.to_csv(output_dir / BATCH_TABLES[2], index=False)
     for row in table.to_dict("records"):
         report.print_stack_line(row["pred"], f"vs {row['truth']}: {_numbers(row)}")
