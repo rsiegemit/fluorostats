@@ -14,7 +14,7 @@ import numpy as np
 
 from . import stats
 from .depth import window_label, window_title
-from .pubfig import PALETTE, group_colors, lighten, material_color, save_figure
+from .pubfig import PALETTE, group_colors, lighten, material_color, save_figure, tight_layout
 
 
 def group_color(name: str, override: str | None) -> str:
@@ -235,7 +235,7 @@ def _retained(auc: dict) -> float:
 
 def _save(fig, out_base: Path) -> None:
     # Append, not with_suffix: a fractional window label ("0.5_100um") has a dot.
-    fig.tight_layout()
+    tight_layout(fig)
     save_figure(
         fig,
         {

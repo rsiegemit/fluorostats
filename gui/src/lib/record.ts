@@ -43,6 +43,18 @@ export interface RecordView {
   channelNames: string[];
   /** A blank (no-dye) stack was subtracted: a condition or the files read name one. */
   blanked: boolean;
+  /** Files a folder run found but left out of its samples, being named as blanks (their paths). */
+  blanksLeftOut: string[];
+  /** Stacks of a depth run deeper than their blank reaches: past it, the blank's last level was subtracted. */
+  shortBlanks: ShortBlank[];
+}
+
+/** A stack deeper than its blank (depth µm from the surface). */
+export interface ShortBlank {
+  group: string;
+  stack: string;
+  blankDepth: number;
+  stackDepth: number;
 }
 
 const LABELS: Record<string, string> = {
@@ -115,6 +127,8 @@ const NOT_SETTINGS = new Set([
   "overwrite",
   "channel_names",
   "windows", // the depth driver's normalised copy of auc_windows_um
+  "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
+  "blank_shorter_than_stacks",
 ]);
 
 export function settingLabel(key: string): string {
@@ -203,6 +217,17 @@ function conditionsOf(resolved: Obj | null): Condition[] {
 
 const INPUT_LABELS: Record<string, string> = { stacks: "Stacks", backgrounds: "Blanks", files: "Files" };
 
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : []);
+
+function shortBlanksOf(v: unknown): ShortBlank[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter(isObj).flatMap((r) =>
+    typeof r.blank_depth_um === "number" && typeof r.stack_depth_um === "number"
+      ? [{ group: str(r.group) ?? "", stack: str(r.stack) ?? "", blankDepth: r.blank_depth_um, stackDepth: r.stack_depth_um }]
+      : [],
+  );
+}
+
 /** The record of a run, ready to show. */
 export function readRecord(
   config: Record<string, unknown> | null | undefined,
@@ -260,5 +285,7 @@ export function readRecord(
     readers: Object.entries(readers).map(([k, v]) => [k, v === true] as [string, boolean]),
     channelNames,
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
+    blanksLeftOut: strings(config.blanks_left_out),
+    shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   };
 }
