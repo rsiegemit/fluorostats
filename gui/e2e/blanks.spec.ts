@@ -52,7 +52,7 @@ test.describe("a folder run whose files look like blanks", () => {
     await page.keyboard.press("Enter");
 
     const run = await finishOnRecord(page);
-    const notice = run.getByRole("note").filter({ hasText: "measured as samples" });
+    const notice = run.getByRole("note").filter({ hasText: "measured as a sample" });
     await expect(notice).toContainText("1 file named like a blank, measured as a sample");
     await expect(notice.getByRole("listitem")).toHaveText(["Treated/blank.tifmeasured as a sample"]);
     await expect(run.getByRole("tabpanel").getByText(/^Three-dimensional structure was quantified with fluorostats /)).toContainText(
@@ -65,7 +65,7 @@ test.describe("a folder run whose files look like blanks", () => {
     await side(page).getByRole("button", { name: /^Use (it|them) as (a )?blanks? \(left out of the samples\)$/ }).click();
 
     const run = await finishOnRecord(page);
-    const notice = run.getByRole("note").filter({ hasText: "left out as blanks" });
+    const notice = run.getByRole("note").filter({ hasText: "left out as a blank" });
     await expect(notice).toContainText("1 file left out as a blank");
     await expect(notice.getByRole("list", { name: "Files left out as blanks" }).getByRole("listitem")).toHaveText(["Treated/blank.tifchosen as a blank"]);
     await expect(run.getByRole("tabpanel").getByText(/^Three-dimensional structure was quantified with fluorostats /)).toContainText(
