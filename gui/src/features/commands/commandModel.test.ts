@@ -267,6 +267,7 @@ describe("an ordered series of conditions", () => {
     expect(orderedSeries(["1e-1 M", "1e-3 M", "1e-2 M"], null)).toEqual(["1e-3 M", "1e-2 M", "1e-1 M"]);
     expect(orderedSeries(["10% w/v", "0% w/v", "5% w/v"], null)).toEqual(["0% w/v", "5% w/v", "10% w/v"]);
     expect(orderedSeries(["t=48", "t=0", "t=24"], null)).toEqual(["t=0", "t=24", "t=48"]);
+    expect(orderedSeries(["1,5 %", "0,5 %", "1 %"], null)).toEqual(["0,5 %", "1 %", "1,5 %"]); // decimal commas
     expect(orderedSeries(["Gel 14D", "Gel 1D", "Gel 7D"], null)).toEqual(["Gel 1D", "Gel 7D", "Gel 14D"]);
   });
 

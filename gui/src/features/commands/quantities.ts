@@ -35,9 +35,10 @@ const LABEL_WORDS = /^(?:clone|line|batch|lot|rep|replicate|well|plate|donor|mou
 
 // a sign only where it cannot be a separator ("-20C", "t=-5"; not the hyphen of "1-2"); an exponent ("1e-3");
 // then an optional unit that ends the word ("4C", "10 nM", "37 °C"; not the "C" of "18C1")
-const QUANTITY = /([+\-−]?)(\d+(?:\.\d+)?(?:e[+\-−]?\d+)?)(\s*(?:°C|%|[µμ]M|[A-Za-z]+))?(?![\p{L}\p{N}])/gu;
+const QUANTITY = /([+\-−]?)(\d+(?:[.,]\d+)?(?:e[+\-−]?\d+)?)(\s*(?:°C|%|[µμ]M|[A-Za-z]+))?(?![\p{L}\p{N}])/gu;
 
-const toNumber = (s: string) => Number(s.replace(/−/g, "-"));
+// a decimal comma ("0,5 %") reads as a point
+const toNumber = (s: string) => Number(s.replace(/−/g, "-").replace(",", "."));
 
 /** The unit's kind and factor, or null for none or one not known (then the number is plain). */
 function unitOf(unit: string): [QuantityKind, number] | null {
