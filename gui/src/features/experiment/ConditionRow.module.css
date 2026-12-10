@@ -529,6 +529,16 @@
   .slotBefore::before {
     bottom: 0;
   }
+  /* a 56 px tile has no room for the "Extra field" tag over its picture (it would take the click): an
+     unmarked tile offers it only with the keyboard on it (the pointer marks a selection from the bulk
+     bar); a marked one keeps the hollow dot alone, its name saying the rest */
+  .tile:not(:has(:focus-visible)) .extra:not(.extraOn) {
+    display: none;
+  }
+  .extraOn > button {
+    padding: var(--space-1);
+    font-size: 0;
+  }
 }
 
 /* forced colours paint no shadows: the Add stacks tile keeps its edge as a border */
