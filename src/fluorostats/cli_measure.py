@@ -12,6 +12,8 @@ output folder, reports) are in `cli`.
 
 from __future__ import annotations
 
+import functools
+import os
 import sys
 from pathlib import Path
 
@@ -19,8 +21,9 @@ import click
 import numpy as np
 import tifffile
 
-from . import cli_field, cli_objects, cli_paths, parallel
+from . import cli_field, cli_objects, cli_paths, notes, parallel
 from . import io as iq_io
+from .io_canonical import TIME_POINTS_ENV
 from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
 from . import skeleton, spatial
 
@@ -44,6 +47,77 @@ workers_option = click.option(
     "count, the number of stacks and the memory decide); 1 = one after another. "
     "Results do not depend on it",
 )
+
+# How a time-lapse is read (`io_canonical.time_points_mode`); "each": every time point
+# a sample of its own, for the folder analyses (`each_time_point`).
+TIME_POINTS = ("first", "max", "each")
+
+
+def each_time_point(files: list[Path]) -> list[Path]:
+    """``files``, a time-lapse among them as each of its time points (`io.Frame`), when
+    the run asks for every time point as a sample (--time-points each); else ``files``."""
+    if os.environ.get(TIME_POINTS_ENV) != "each":
+        return files
+    out: list[Path] = []
+    for f in files:
+        n = iq_io.time_point_count(f)
+        out += [f] if n == 1 else [iq_io.Frame(f, frame=t) for t in range(n)]
+        if n > 1:
+            notes.note(
+                f"{f.parent.name}/{f.name}: its {n} time points are {n} samples of one "
+                "condition: they are repeated measures of one sample, and the tests treat "
+                "them as independent samples (pseudo-replication).",
+                "time_points_as_samples",
+            )
+    return out
+
+
+def reading_options(f):
+    """--time-points, --pixel-size-um and --z-step-um, which every analysis command
+    shares: how its files are read (`io.reading`), for the whole run and its worker
+    processes. The run's notes (`notes.DataNote`) say what they changed."""
+
+    @functools.wraps(f)
+    def run(*args, time_points, pixel_size_um, z_step_um, **kwargs):
+        if time_points == "each" and "manifest" in kwargs:
+            raise click.UsageError(
+                "--time-points each is for the folder analyses; in a manifest, give each "
+                "stack the time point it measures (time_point, counted from 0)"
+            )
+        with iq_io.reading(time_points, pixel_size_um, z_step_um):
+            return f(*args, **kwargs)
+
+    size = click.FloatRange(min=0, min_open=True)
+    options = [
+        click.option(
+            "--time-points",
+            type=click.Choice(TIME_POINTS),
+            default="first",
+            show_default=True,
+            help="A time-lapse file: measure its first time point, the maximum over its "
+            "time points voxel by voxel, or (folder analyses) each time point as a sample of "
+            "its own; a manifest names one time point per stack (time_point) (CAN AFFECT "
+            "RESULTS; the run's notes say which)",
+        ),
+        click.option(
+            "--pixel-size-um",
+            type=size,
+            default=None,
+            help="Pixel size (y and x, µm) for files that do not record one; files that "
+            "do keep theirs. Unset: 1 µm per pixel, said in the run's notes (CAN AFFECT "
+            "RESULTS)",
+        ),
+        click.option(
+            "--z-step-um",
+            type=size,
+            default=None,
+            help="Z-step (µm) for stacks that do not record one; stacks that do keep "
+            "theirs. Unset: 1 µm, said in the run's notes (CAN AFFECT RESULTS)",
+        ),
+    ]
+    for option in reversed(options):
+        run = option(run)
+    return run
 
 
 def quantify_files(
@@ -76,17 +150,21 @@ def quantify_files(
     for fpath, (metrics, error) in zip(files, results):
         condition = cli_paths.get_condition(fpath, condition_from)
         if error is not None:
-            failures.append({"file": fpath.name, "condition": condition, "error": error})
+            failures.append(
+                {"file": cli_paths.sample_name(fpath), "condition": condition, "error": error}
+            )
             continue
         replicate = rep_counter.next(condition)
-        rows.append({"file": fpath.name, "condition": condition, "replicate": replicate, **metrics})
+        name = cli_paths.sample_name(fpath)
+        rows.append({"file": name, "condition": condition, "replicate": replicate, **metrics})
     return rows, failures
 
 
 def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
     """``(measure(fpath), None)``, or ``(None, "<type>: <message>")`` when it raises."""
     try:
-        return measure(fpath), None
+        with notes.about(Path(fpath)):  # its notes on the data name the file
+            return measure(fpath), None
     # exception ERR-1: one unreadable file must not abort the batch; every
     # failure is named on the console and in failures.csv, and the command
     # exits 1 (cli._finish).
@@ -99,7 +177,22 @@ def segment_with_options(
 ):
     """The CLI's options mapped onto `segment.segment_channel`: the segmentation
     quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
-    disk(1) for every choice but "none")."""
+    disk(1) for every choice but "none"). A channel with one value everywhere is
+    refused (nothing to segment); voxels that are not a number count as background
+    (the lowest value of the channel), and the run's notes say so."""
+    if img.dtype.kind == "f" and not (finite := np.isfinite(img)).all():
+        if not finite.any():
+            raise ValueError("no contrast: no voxel holds a number, so there is nothing to segment")
+        img = np.where(finite, img, img[finite].min())
+        notes.note(
+            f"{np.count_nonzero(~finite) / img.size:.2%} of the voxels are not a number; "
+            "they were counted as background (no signal), so fractions are of the whole field.",
+            "nan",
+        )
+    if img.min() == img.max():
+        raise ValueError(
+            f"no contrast: every voxel holds {img.flat[0]:g}, so there is nothing to segment"
+        )
     return segment.segment_channel(
         img,
         method=threshold,
@@ -320,7 +413,7 @@ def save_labels_option(f):
 def labels_path(fpath: Path, input_root: Path, labels_dir: Path) -> Path:
     """Where ``fpath``'s label image goes: its subfolder under the input root mirrored
     under ``labels_dir``, so same-named files of two conditions stay apart."""
-    return labels_dir / fpath.relative_to(input_root).parent / f"{fpath.stem}.tif"
+    return labels_dir / fpath.relative_to(input_root).parent / f"{cli_paths.sample_stem(fpath)}.tif"
 
 
 def save_labels(labels: np.ndarray, shape, window: tuple[slice, ...], path: Path) -> None:

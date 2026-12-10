@@ -30,6 +30,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from .. import io as fio
+from ..io_canonical import time_points as time_points_read
 from ..viability import channel_note
 from .security import confine
 
@@ -69,7 +70,8 @@ class Stack:
             return made[z]
         lo, hi = self.display[c]
         scaled = (self.data[c, z].astype(np.float32) - lo) * (255.0 / max(hi - lo, 1e-12))
-        return np.clip(scaled, 0, 255).astype(np.uint8)
+        # a voxel that is not a number is drawn black, as the darkest value
+        return np.nan_to_num(np.clip(scaled, 0, 255), nan=0.0).astype(np.uint8)
 
     @property
     def nbytes(self) -> int:
@@ -78,7 +80,12 @@ class Stack:
 
 
 def _display_range(channel: np.ndarray) -> tuple[float, float]:
+    """The 0.1-99.9th percentile of a channel's values, leaving out voxels that are not
+    a number (0-1 when none is); a channel of one value spans 1 above it."""
     sample = channel.ravel()[:: max(1, channel.size // 2_000_000)].astype(np.float32)
+    sample = sample[np.isfinite(sample)]
+    if not sample.size:
+        return 0.0, 1.0
     lo, hi = np.percentile(sample, [0.1, 99.9])
     return float(lo), float(hi if hi > lo else lo + 1)
 
@@ -100,10 +107,10 @@ def user_notes(caught: Iterable[warnings.WarningMessage]) -> list[str]:
     return list(dict.fromkeys(notes))
 
 
-def load_stack(path: Path) -> Stack:
+def load_stack(path: Path, time_points: str = "first") -> Stack:
     """A volume (or a 2D image, as one z-slice) with its display ranges and the
-    reader's warnings."""
-    with warnings.catch_warnings(record=True) as caught:
+    reader's warnings; a time-lapse read by ``time_points`` (`io_canonical.time_points`)."""
+    with warnings.catch_warnings(record=True) as caught, time_points_read(time_points):
         warnings.simplefilter("always")
         if path.is_dir() or path.suffix.lower() in fio.VOLUME_SUFFIXES:
             data, meta = fio.load_volume(path)
@@ -136,12 +143,13 @@ class StackCache:
 
     def __init__(self, max_bytes: int | None = None):
         self.max_bytes = default_budget() if max_bytes is None else max_bytes
-        self._items: OrderedDict[tuple[str, int], Stack] = OrderedDict()
-        self._loading: dict[tuple[str, int], Future[Stack]] = {}
+        self._items: OrderedDict[tuple[str, int, str], Stack] = OrderedDict()
+        self._loading: dict[tuple[str, int, str], Future[Stack]] = {}
         self._lock = threading.Lock()
 
-    def get(self, path: Path) -> Stack:
-        key = (str(path), path.stat().st_mtime_ns)
+    def get(self, path: Path, time_points: str = "first") -> Stack:
+        """The stack at ``path`` (a time-lapse read by ``time_points``)."""
+        key = (str(path), path.stat().st_mtime_ns, time_points)
         with self._lock:
             if key in self._items:
                 self._items.move_to_end(key)
@@ -154,7 +162,7 @@ class StackCache:
         if pending is not None:
             return pending.result()
         try:
-            stack = load_stack(path)
+            stack = load_stack(path, time_points)
         except BaseException as e:
             future.set_exception(e)
             raise
@@ -194,6 +202,8 @@ class StackMeta(BaseModel):
     # `viability.channel_note` of the channel names: why a Live/Dead run would take
     # this stack's live or dead channel by position (no dye name shows it), else "".
     live_dead_note: str = ""
+    # the time points of a time-lapse file (1: not a time-lapse); one of them is shown
+    time_points: int = 1
 
 
 def png(arr: np.ndarray) -> Response:
@@ -210,15 +220,16 @@ def take_plane(vol: np.ndarray, axis: Axis, index: int) -> np.ndarray:
     return np.take(vol, index, axis=ax)
 
 
-def request_stack(request: Request, path: str) -> Stack:
-    """The stack at ``path`` from this launch's cache, the path confined to the
-    readable roots: HTTP 404 when it does not exist, 422 when it cannot be read."""
+def request_stack(request: Request, path: str, time_points: str = "first") -> Stack:
+    """The stack at ``path`` from this launch's cache (a time-lapse read by
+    ``time_points``), the path confined to the readable roots: HTTP 404 when it does
+    not exist, 422 when it cannot be read."""
     s = request.app.state
     p = confine(path, s.settings.readable)
     if not p.exists():
         raise HTTPException(404, f"{p} does not exist")
     try:
-        return s.stacks.get(p)
+        return s.stacks.get(p, time_points)
     except fio.READ_ERRORS as e:
         raise HTTPException(422, f"cannot read {p.name}: {e}") from e
 
@@ -286,6 +297,7 @@ def get_meta(request: Request, path: str) -> StackMeta:
             if st.data.shape[0] >= 2
             else ""
         ),
+        time_points=int(st.meta.get("time_points", 1)),
     )
 
 
@@ -391,16 +403,20 @@ IMAGING_HEADER = "X-Imaging"
 def imaging(st: Stack) -> dict:
     """How a stack was imaged, for checks across an experiment's stacks: its (C, Z, Y, X)
     shape, voxel size (µm, Z Y X) and whether that was read from the file, its channel
-    names, and the single value every voxel of every channel holds in an all-zero or
-    flat stack (no analysis can measure one), else None."""
-    lo, hi = st.data.min(), st.data.max()
+    names, the single value every voxel of every channel holds in an all-zero or
+    flat stack (no analysis can measure one), else None (voxels that are not a number
+    left out), and the time points of a time-lapse file (1 for any other)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # a stack of NaN only
+        lo, hi = float(np.nanmin(st.data)), float(np.nanmax(st.data))
     vz, vy, vx = (float(v) for v in st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:])
     return {
         "shape": list(st.data.shape),
         "voxel_um": [vz, vy, vx],
         "calibrated": "default" not in str(st.meta.get("voxel_size_source", "default")),
         "channels": [str(n) for n in st.meta.get("channel_names") or []],
-        "constant": float(lo) if lo == hi else None,
+        "constant": lo if lo == hi else None,
+        "time_points": int(st.meta.get("time_points", 1)),
     }
 
 

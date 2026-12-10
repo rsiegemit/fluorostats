@@ -138,7 +138,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .io import load_volume
+from .io import frame_of, load_volume
 from . import stats
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
 from .depth_tables import common_grid
@@ -147,6 +147,7 @@ from .manifest import (
     is_int,
     is_number,
     not_strings,
+    note_repeated_samples,
     require_groups,
     resolve_paths,
     sweep_problems,
@@ -217,6 +218,7 @@ def load_manifest(path: Path) -> dict:
     m.setdefault("count_method", DEFAULT_COUNT_METHOD)
     m.setdefault("output_dir", "viability_out")
     m = resolve_paths(m, path)
+    note_repeated_samples(m)
     _validate(m)
     return m
 
@@ -300,7 +302,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     also its per-depth profile under `DEPTH_PROFILE` (``depth_um`` and the
     `DEPTH_COLUMNS` arrays), and with ``cfg["attenuation_correction"]`` (a
     `viability.ATTENUATION_REFERENCES` name) both channels attenuation-corrected first."""
-    vol, meta = load_volume(Path(path))  # (C, Z, Y, X)
+    vol, meta = load_volume(path)  # (C, Z, Y, X); a Frame keeps its time point
     if vol.ndim != 4:  # pragma: no cover — load_volume always canonicalises to (C,Z,Y,X)
         raise ValueError(f"{path.name}: expected 4D (C,Z,Y,X), got shape {vol.shape}")
     names = meta["channel_names"]
@@ -459,7 +461,10 @@ def run(
     ]
     results = parallel.map_stacks(
         analyse_stack,
-        [(Path(st["path"]), {**cfg, "figure": fig}) for (_, st), fig in zip(jobs, figures)],
+        [
+            (frame_of(st["path"], st.get("time_point")), {**cfg, "figure": fig})
+            for (_, st), fig in zip(jobs, figures)
+        ],
         n_workers,
         lambda i: report.print_stack_line(jobs[i][0], jobs[i][1]["label"]),
     )

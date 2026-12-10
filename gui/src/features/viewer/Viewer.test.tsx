@@ -34,6 +34,13 @@ describe("the line under the image", () => {
   it("otherwise gives the stack's size and calibration", () => {
     expect(factsText(META)).toBe("128 × 96 × 24 px, 2.5 µm per pixel, 4.8 µm between slices");
     const flat = { ...META, shape: [1, 1, 96, 128], voxel_size_um: [1, 1, 2], voxel_size_source: "default" } as unknown as StackMeta;
-    expect(factsText(flat)).toBe("128 × 96 px, 2 × 1 µm per pixel (not calibrated)");
+    expect(factsText(flat)).toBe("128 × 96 px, pixel size not calibrated");
+    const noZ = { ...META, voxel_size_source: "z:default,y:file,x:file" } as unknown as StackMeta;
+    expect(factsText(noZ)).toBe("128 × 96 × 24 px, 2.5 µm per pixel, z-step not calibrated");
+  });
+
+  it("says where the pointer is in pixels and slices when the file records no size", () => {
+    expect(pointerText({ x: 10, y: 20, z: 3, value: null }, [1, 1, 1], true, "z:default,y:default,x:default")).toBe("Pointer at 10, 20 px, slice 4");
+    expect(pointerText({ x: 10, y: 20, z: 3, value: 7 }, [2, 0.5, 0.5], true, "z:default,y:file,x:file")).toBe("Pointer at 5, 10 µm, slice 4, value 7");
   });
 });

@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from . import stats
+from .natural_order import natural_sorted
 from .pubfig import PALETTE, save_figure, tight_layout
 
 
@@ -120,12 +121,13 @@ def boxplot_by_condition(
 ) -> plt.Figure:
     """Boxplot of *metric* grouped by ``group_col``, with individual data points.
 
-    ``order`` lists the groups drawn, left to right (default: every group, sorted);
+    ``order`` lists the groups drawn, left to right (default: every group in reading
+    order, `natural_order.natural_sorted`: 2 before 10, 10 nM before 1 µM);
     ``palette`` maps groups to their colours (any other group: the theme's colour cycle).
     ``angled`` leans the group names, so long ones do not run into each other.
     Saved to ``out_path`` when given; returns the figure.
     """
-    conditions = list(order) if order is not None else sorted(df[group_col].unique())
+    conditions = list(order) if order is not None else natural_sorted(df[group_col].unique())
     data = [df.loc[df[group_col] == c, metric].dropna().values for c in conditions]
 
     fig, ax = plt.subplots(figsize=figsize or (max(4, len(conditions) * 1.5), 5))
@@ -171,7 +173,7 @@ def bar_mean_sem(
     corrected across the pairs drawn in this panel. ``order`` and ``palette`` as in
     `boxplot_by_condition`.
     """
-    conditions = list(order) if order is not None else sorted(df["condition"].unique())
+    conditions = list(order) if order is not None else natural_sorted(df["condition"].unique())
     data, means, sems = _group_stats(df, metric, conditions)
 
     x = np.arange(len(conditions))
@@ -231,7 +233,7 @@ def summary_panel(
         axes = np.array([axes])
     axes = axes.flat
 
-    conditions = list(order) if order is not None else sorted(df["condition"].unique())
+    conditions = list(order) if order is not None else natural_sorted(df["condition"].unique())
     colors = _colors_for(conditions, palette)
     x = np.arange(len(conditions))
 

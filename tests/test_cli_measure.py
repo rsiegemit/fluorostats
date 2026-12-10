@@ -121,7 +121,9 @@ def test_quantify_files_records_a_failed_file_and_measures_the_rest():
 def test_quant3d_measures_blank_named_files_and_refuses_2d_images_with_a_reason(tmp_path):
     # a file is never left out for its name: a blank is left out only when --leave-out names it
     make_dataset(tmp_path / "in", blob_3d)
-    tifffile.imwrite(tmp_path / "in" / "GelMA" / "blank.tif", np.full((8, 48, 48), 30, np.uint16))
+    # a no-dye stack: dim camera noise (one value everywhere would have no contrast to measure)
+    blank = np.random.default_rng(0).integers(25, 35, (8, 48, 48)).astype(np.uint16)
+    tifffile.imwrite(tmp_path / "in" / "GelMA" / "blank.tif", blank)
     tifffile.imwrite(tmp_path / "in" / "Hybrid" / "flat.tif", blob_2d(7))
     out = tmp_path / "out"
     args = ["quant3d", "--input", str(tmp_path / "in"), "--output", str(out), "--workers", "1"]

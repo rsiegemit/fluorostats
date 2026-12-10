@@ -584,6 +584,16 @@ class Table(BaseModel):
     total: int  # data rows in the file, of which ``rows`` are the first
 
 
+# Columns that name things (a condition, a stack, a file) are text exactly as written,
+# even when every value reads as a number: "1e-3", "007" and "1.50" are names, not 0.001,
+# 7 and 1.5. Measures (every other column) are numbers.
+_LABEL_COLUMNS = re.compile(
+    r"(condition|group|stack|file|filename|sample|label|name|path|role|note|channel_used"
+    r"|(condition|group|stack|sample)_[ab]|.*_(name|label|file|path|note))",
+    re.IGNORECASE,
+)
+
+
 def _cell(v: str, decimal: str = ".") -> Any:
     try:
         f = float(v.replace(",", ".") if decimal == "," else v)
@@ -638,7 +648,11 @@ def _read_table(p: Path, max_rows: int) -> Table:
         columns, raw, fmt = read_rows(p)
         decimal = fmt.decimal
     shown = raw if not max_rows else raw[:max_rows]
-    rows = [[_cell(v, decimal) for v in r] for r in shown]
+    text = [bool(_LABEL_COLUMNS.fullmatch(c.strip())) for c in columns]
+    rows = [
+        [v if i < len(text) and text[i] else _cell(v, decimal) for i, v in enumerate(r)]
+        for r in shown
+    ]
     return Table(columns=columns, rows=rows, truncated=len(rows) < len(raw), total=len(raw))
 
 

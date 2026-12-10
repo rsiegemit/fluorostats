@@ -489,6 +489,16 @@ def test_run_listing_is_bounded_and_survives_a_bad_record(env, monkeypatch):
     assert "not hold a run record" in c.get("/api/run", params={"path": run}).json()["warning"]
 
 
+def test_label_columns_stay_text_as_written(env):
+    """A condition named "1e-3" or a stack "007" is a name: never rewritten as 0.001 or 7."""
+    c, root = env["client"], env["root"]
+    (root / "named.csv").write_text(
+        "condition,stack,live_channel_name,area,stack_depth_um\n1e-3,007,488,1.50,2\n"
+    )
+    table = c.get("/api/run/table", params={"path": str(root / "named.csv")}).json()
+    assert table["rows"] == [["1e-3", "007", "488", 1.5, 2.0]]
+
+
 def test_bad_input_is_a_client_error_not_a_crash(env):
     c, run, root = env["client"], env["paths"]["run"], env["root"]
     assert c.get("/api/run/table", params={"path": f"{run}/missing.csv"}).status_code == 404

@@ -1,0 +1,158 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, vi } from "vitest";
+import { imagingAsks } from "./ImagingQuestions";
+import { RunPanel } from "./RunPanel";
+import type { Imaging } from "./thumbs";
+import type { Experiment } from "./useExperiment";
+
+const stack = (id: string) => ({ id, path: `/d/${id}.tif`, label: null, role: "primary", suggestion: null });
+const cond = (id: string, ids: string[]) => ({ id, name: id, color: 0, blanks: [], stacks: ids.map(stack) });
+
+// only what the panel reads
+const experiment = (over: Partial<Record<string, unknown>>) =>
+  ({
+    draft: { conditions: [cond("A", ["a"]), cond("B", ["b"])], folder: null, control: null },
+    analysis: { id: "quant3d", title: "3D", summary: "" },
+    analyses: [],
+    params: [],
+    title: "Run",
+    setTitleEdit: () => {},
+    outputBase: null,
+    setOutputBase: () => {},
+    outputPreview: null,
+    startFolder: "/",
+    checklist: [],
+    blocked: null,
+    checking: false,
+    manifestKind: "depth",
+    sheetKind: "depth",
+    blanksUsed: false,
+    counts: { conditions: 2, suggestions: 0 },
+    summary: "",
+    kind: "depth",
+    runCount: 2,
+    warning: null,
+    submitError: [],
+    submitting: false,
+    runLabel: "Run",
+    run: vi.fn(() => Promise.resolve()),
+    dispatch: vi.fn(),
+    mapped: [],
+    oddChannels: [],
+    channelNotes: [],
+    out: { leaveOut: vi.fn() },
+    duplicates: [],
+    leaveOutPaths: vi.fn(),
+    settings: {},
+    setSetting: vi.fn(),
+    ...over,
+  }) as unknown as Experiment;
+
+const asks = { timeLapse: { n: 2, points: 5, byPath: { "/d/a.tif": 5, "/d/b.tif": 3 } }, uncalibrated: { n: 1, z: true, paths: ["/d/a.tif"] } };
+const noLapse = { ...asks, timeLapse: { n: 0, points: 0, byPath: {} } };
+
+// answers are remembered per data folder: every test starts with none
+beforeEach(() => window.localStorage.clear());
+
+describe("what the stacks' thumbnails say a run must ask", () => {
+  it("counts the time-lapses and the files without a pixel size", () => {
+    const im = (over: Partial<Imaging>): Imaging => ({ shape: [1, 4, 8, 8], voxel_um: [1, 1, 1], calibrated: true, channels: [], constant: null, ...over });
+    const map = new Map([
+      ["a", im({ time_points: 3 })],
+      ["b", im({ time_points: 7, calibrated: false, shape: [1, 1, 8, 8] })],
+      ["c", im({})],
+    ]);
+    expect(imagingAsks(map)).toEqual({ timeLapse: { n: 2, points: 7, byPath: { a: 3, b: 7 } }, uncalibrated: { n: 1, z: false, paths: ["b"] } });
+    expect(imagingAsks(new Map())).toEqual({ timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [] } });
+  });
+});
+
+describe("Run's questions about time-lapses and files without a pixel size", () => {
+  it("asks which time to measure, then for the pixel size, and runs with both answers", async () => {
+    const ex = experiment({ imagingAsks: asks });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByText(/2 files are a time-lapse \(up to 5 time points\)/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "The first time point" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "The maximum over time" }));
+    expect(ex.setSetting).toHaveBeenCalledWith("time_points", "max");
+    expect(ex.run).not.toHaveBeenCalled();
+    expect(screen.getByText(/1 file is without a pixel size/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use this size" })).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Pixel size (µm)" }), "0,5");
+    await userEvent.type(screen.getByRole("textbox", { name: "Z-step (µm)" }), "2");
+    await userEvent.click(screen.getByRole("button", { name: "Use this size" }));
+    expect(ex.setSetting).toHaveBeenCalledWith("pixel_size_um", "0.5");
+    expect(ex.run).toHaveBeenCalledWith([], null, { time_points: "max", pixel_size_um: "0.5", z_step_um: "2" });
+  });
+
+  it("measures in pixels when asked", async () => {
+    const ex = experiment({ imagingAsks: noLapse });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Measure in pixels" }));
+    expect(ex.run).toHaveBeenCalledWith([], null, {});
+  });
+
+  it("does not ask for a pixel size the settings already give", async () => {
+    const ex = experiment({ imagingAsks: noLapse, settings: { pixel_size_um: "0.3" } });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(ex.run).toHaveBeenCalledOnce();
+  });
+
+  it("asks once per data folder: the answers go with later runs until its files change", async () => {
+    const first = experiment({ imagingAsks: asks });
+    const { unmount } = render(<RunPanel ex={first} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await userEvent.click(screen.getByRole("button", { name: "The maximum over time" }));
+    await userEvent.click(screen.getByRole("button", { name: "Measure in pixels" }));
+    unmount();
+    const again = experiment({ imagingAsks: asks });
+    const later = render(<RunPanel ex={again} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(again.run).toHaveBeenCalledWith([], null, { time_points: "max" });
+    later.unmount();
+    const changed = experiment({ imagingAsks: { ...asks, timeLapse: { ...asks.timeLapse, byPath: { "/d/a.tif": 5, "/d/c.tif": 4 } } } });
+    render(<RunPanel ex={changed} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(changed.run).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Each time point, as a sample" })).toBeInTheDocument();
+  });
+
+  it("offers time as the condition, first when the files are a time series of the same samples", async () => {
+    const series = { ...asks, timeLapse: { n: 2, points: 4, byPath: { "/d/a.tif": 4, "/d/b.tif": 4 } }, uncalibrated: { n: 0, z: false, paths: [] } };
+    const ex = experiment({ imagingAsks: series });
+    const { unmount } = render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByRole("button", { name: "Time as the condition" })).toHaveFocus();
+    expect(screen.getByText(/which the tests take as independent samples/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Time as the condition" }));
+    expect(ex.dispatch).toHaveBeenCalledWith({ type: "timeAsCondition", points: { "/d/a.tif": 4, "/d/b.tif": 4 } });
+    expect(ex.run).not.toHaveBeenCalled();
+    unmount();
+    window.localStorage.clear();
+    // files of other lengths are no one series: the first time point keeps the focus
+    render(<RunPanel ex={experiment({ imagingAsks: { ...asks, uncalibrated: { n: 0, z: false, paths: [] } } })} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByRole("button", { name: "The first time point" })).toHaveFocus();
+  });
+
+  it("in an experiment, splits each time-lapse into a stack per time point, for Run to be pressed again", async () => {
+    const ex = experiment({ imagingAsks: { ...asks, uncalibrated: { n: 0, z: false, paths: [] } } });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Each time point, as a sample" }));
+    expect(ex.dispatch).toHaveBeenCalledWith({ type: "eachTimePoint", points: { "/d/a.tif": 5, "/d/b.tif": 3 } });
+    expect(ex.run).not.toHaveBeenCalled();
+  });
+
+  it("a folder analysis on the experiment measures each time point as asked", async () => {
+    const ex = experiment({ imagingAsks: { ...asks, uncalibrated: { n: 0, z: false, paths: [] } }, manifestKind: null, sheetKind: "quant3d", kind: "quant3d" });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Each time point, as a sample" }));
+    expect(ex.run).toHaveBeenCalledWith([], null, { time_points: "each" });
+  });
+});

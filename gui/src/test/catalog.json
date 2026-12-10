@@ -14,6 +14,9 @@
    "objects": "objects.csv"
   },
   "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
    "channel",
    "threshold",
    "threshold_scale",
@@ -174,6 +177,21 @@
     "invert": false
    },
    {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "workers",
     "group": null,
     "invert": false
@@ -195,6 +213,9 @@
    "objects": "objects.csv"
   },
   "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
    "channel",
    "threshold",
    "threshold_scale",
@@ -327,6 +348,16 @@
     "invert": false
    },
    {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "workers",
     "group": null,
     "invert": false
@@ -366,6 +397,9 @@
    "depth_profiles": "viability_depth_group.csv"
   },
   "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
    "live_channel",
    "dead_channel",
    "method",
@@ -432,6 +466,21 @@
     "invert": false
    },
    {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "workers",
     "group": null,
     "invert": false
@@ -474,6 +523,9 @@
    "failures": "failures.csv"
   },
   "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
    "channel",
    "surface",
    "n_surface",
@@ -534,6 +586,21 @@
     "invert": false
    },
    {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "workers",
     "group": null,
     "invert": false
@@ -572,6 +639,9 @@
    "comparisons": "contrasts.csv"
   },
   "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
    "channel",
    "surface",
    "downsample_xy",
@@ -636,6 +706,21 @@
    },
    {
     "name": "figures",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
     "group": null,
     "invert": false
    },

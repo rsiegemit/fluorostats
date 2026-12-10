@@ -31,6 +31,8 @@ export interface Imaging {
   channels: string[];
   /** The one value of the drawn channel when every voxel holds it (an all-zero stack), else null. */
   constant: number | null;
+  /** The time points of a time-lapse file (1, or absent from an older server: not a time-lapse). */
+  time_points?: number;
 }
 
 const done = new Map<string, Promise<string | null>>();

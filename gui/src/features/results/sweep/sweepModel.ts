@@ -8,7 +8,7 @@ import { isClear } from "../board/words";
 const MINUS = "−";
 
 /** The settings of a manifest run that are options of its command, never swept. */
-const JOB_OPTIONS = new Set(["workers"]);
+const JOB_OPTIONS = new Set(["workers", "time_points", "pixel_size_um", "z_step_um"]);
 /** At most this many values in one sweep (the server's `MAX_VALUES`). */
 export const MAX_VALUES = 12;
 /** Significant digits a swept value is written with. */

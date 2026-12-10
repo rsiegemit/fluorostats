@@ -1,3 +1,4 @@
+import { sliceMismatch } from "@/features/analyze/requests";
 import { useEffect, useRef, useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
@@ -17,6 +18,7 @@ import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { DuplicatesQuestion } from "./Duplicates";
 import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
+import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { BlankNoteList } from "./BlankNoteList";
@@ -60,7 +62,11 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
         <Menu
           label="Analysis"
           value={ex.analysis?.id ?? ""}
-          items={ex.analyses.map((a) => ({ value: a.id, label: a.title }))}
+          items={ex.analyses.map((a) => {
+            // an analysis of depth on 2D pictures (or 2D coverage on z-stacks) is greyed with why, never offered to fail later
+            const unfit = a.id !== ex.analysis?.id && sliceMismatch(a, "", ex.firstSlices) ? (ex.firstSlices === 1 ? "needs a z-stack" : "needs 2D images") : null;
+            return { value: a.id, label: unfit ? `${a.title} (${unfit})` : a.title, disabled: !!unfit };
+          })}
           onChange={(id) => {
             ex.setAnalysisId(id as AnalysisId);
             rememberAnalysis(id as AnalysisId);
@@ -278,6 +284,8 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
         )}
         {q.shown === "channels" && !ex.blocked && <ChannelsQuestion {...q.channels} />}
+        {q.shown === "time" && !ex.blocked && <TimeLapseQuestion n={q.time.n} points={q.time.points} onChoose={q.time.onChoose} asConditions={q.time.asConditions} series={q.time.series} />}
+        {q.shown === "calibration" && !ex.blocked && <CalibrationQuestion n={q.calibration.n} z={q.calibration.z} onGive={q.calibration.onGive} onPixels={q.calibration.onPixels} />}
         {q.shown === "noBlank" && !ex.blocked && <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />}
         {q.shown === "surface" && !ex.blocked && <SurfaceQuestion {...q.surface} />}
         {ex.submitError.length > 0 && (
