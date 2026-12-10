@@ -270,6 +270,26 @@ for (const [zoom, viewport] of [
       expect(await unreachable(page), "Experiment").toEqual([]);
     });
 
+    test("the top bar's menu holds the workspaces, Search and the shortcuts", async ({ page }) => {
+      await login(page);
+      const bar = page.getByRole("banner");
+      await expect(bar.getByRole("navigation", { name: "Workspaces" })).toBeHidden();
+      const menuButton = bar.getByRole("button", { name: "Workspaces and tools" });
+      await menuButton.click();
+      const menu = page.getByRole("menu", { name: "Workspaces and tools" });
+      await expect(menu.getByRole("menuitemcheckbox", { name: "Explore" })).toHaveAttribute("aria-checked", "true");
+      await menu.getByRole("menuitemcheckbox", { name: "Experiment" }).click();
+      await expect(page).toHaveURL(/\/experiment$/);
+      await menuButton.click();
+      await menu.getByRole("menuitem", { name: /^Keyboard shortcuts/ }).click();
+      await expect(page.getByRole("dialog", { name: "Keyboard" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menuButton).toBeFocused();
+      await menuButton.click();
+      await menu.getByRole("menuitem", { name: /^Search/ }).click();
+      await expect(page.getByRole("dialog", { name: /search|command|stack/i })).toBeVisible();
+    });
+
     test("Results and its Record lose nothing", async ({ page }) => {
       test.setTimeout(JOB_TIMEOUT + 60_000);
       const id = await runExperimentJob(`E2E reflow ${zoom} ${Date.now()}`, JOB_TIMEOUT);
