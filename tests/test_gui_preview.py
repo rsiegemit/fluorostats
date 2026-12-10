@@ -259,6 +259,21 @@ def test_quant2d_preview_runs_measure_image_and_outlines_the_mask(env):
     assert stack.status_code == 422 and "2D images" in stack.json()["detail"]
 
 
+def test_a_depth_check_says_before_the_run_why_a_stack_would_be_skipped(env):
+    """With its blank, a stack whose surface holds no signal cannot be normalised: said
+    as a problem (HTTP 200), never as a refused request; a measurable stack has none."""
+    from gui_data import write_stack
+
+    c, p, root = env["client"], env["paths"], env["root"]
+    good = c.post("/api/preview/depth/check", json={"path": p["b1"], "blank": p["blank"]})
+    assert good.status_code == 200 and good.json() == {"problem": None}
+    zeros = write_stack(root / "zeros deep.tif", np.zeros((8, 16, 16)))
+    flat = c.post("/api/preview/depth/check", json={"path": zeros, "blanks": [p["blank"]]})
+    assert flat.status_code == 200
+    assert flat.json()["problem"].startswith("near-surface reference is")
+    assert c.post("/api/preview/depth/check", json={"path": str(root / "gone.tif")}).status_code == 404
+
+
 @pytest.mark.parametrize("kind", ["domains", "depth", "quant3d"])
 def test_an_analysis_of_depth_refuses_a_single_2d_image(env, kind):
     """The reverse of 2D coverage refusing a z-stack: one slice has no depth, so no

@@ -137,7 +137,8 @@
    "stack_profiles": "depth_profiles_long.csv",
    "per_sample": "auc_per_stack.csv",
    "profiles": "group_depth_summary.csv",
-   "comparisons": "contrasts.csv"
+   "comparisons": "contrasts.csv",
+   "failures": "failures.csv"
   },
   "preview_fields": [
    "channel",
