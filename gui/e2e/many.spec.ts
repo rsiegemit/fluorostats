@@ -6,7 +6,7 @@
 
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { apiClient, dataRoot, expect, login, runJob, test } from "./fixtures";
+import { apiClient, dataRoot, expect, login, panelAction, runJob, test } from "./fixtures";
 
 const NAMES = [
   "Gel 1 d",
@@ -101,7 +101,7 @@ for (const width of [1440, 1280]) {
 
 test("the figure of nine conditions starts two columns wide, its names readable in rows at every width", async ({ page }) => {
   await login(page, `/results?job=${jobId}`);
-  await panel(page).getByRole("button", { name: "Make a figure" }).click();
+  await panelAction(panel(page), "Make a figure…");
   const sheet = page.getByRole("dialog", { name: "Make a figure" });
   await expect(sheet.getByRole("combobox", { name: "Width" })).toHaveValue("two");
   const figure = sheet.getByRole("img", { name: /^Area fraction\. Blend 1 d: mean/ });

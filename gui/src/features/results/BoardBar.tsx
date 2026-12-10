@@ -1,0 +1,80 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useJobs } from "@/api/hooks";
+import type { Job } from "@/api/types";
+import { dirname } from "@/lib/format";
+import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
+import { Button } from "@/components";
+import { orderedSeries } from "@/features/commands/commandModel";
+import { runCaveatParts } from "./board/findings";
+import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
+import s from "./SummaryTab.module.css";
+
+/** An ordered series longer than this is said by its ends ("Group 01 → … → Group 12"), the whole on hover. */
+const SERIES_SHOWN = 4;
+
+/** "4 h → 12 h → 24 h", or for a long series its first and last with the count between. */
+export function seriesText(series: readonly string[]): string {
+  if (series.length <= SERIES_SHOWN) return series.join(" → ");
+  return `${series[0]} → … → ${series[series.length - 1]} (${series.length} conditions)`;
+}
+
+/**
+ * The board's one header line, over its panels: the run's caveat (its reason on request),
+ * the ordered series with its trend test, and the key to the hollow dot every chart below
+ * may draw. Said once here, never under each chart.
+ */
+export function BoardBar({ board }: { board: Board }) {
+  const [why, setWhy] = useState(false);
+  const caveat = board.shown.length > 0 ? runCaveatParts(board.tests) : null;
+  const series = orderedSeries(
+    board.groupsOf(board.spec.labelColumn).map((g) => g.name),
+    board.control,
+  );
+  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0);
+  const last = useLastTrend(board.run.path);
+  const trend = series && metrics.length > 0 && !board.trend;
+  const keyed = board.shown.some((m) => board.groupsOf(m.column).some((g) => g.nAux > 0));
+  if (!caveat && !trend && !keyed) return null;
+  return (
+    <div className={s.bar}>
+      <div className={s.barLine}>
+        {caveat && (
+          <span className={s.barItem}>
+            {caveat.head}
+            {caveat.why && (
+              <button type="button" className={s.barLink} aria-expanded={why} onClick={() => setWhy(!why)}>
+                {why ? "Less" : "Why"}
+              </button>
+            )}
+          </span>
+        )}
+        {trend && series && (
+          <span className={s.barItem} title={series.join(" → ")}>
+            <span>Ordered series: {seriesText(series)}</span>
+            <Button size="sm" onClick={() => board.setTrend(EVERY_MEASURE)}>
+              {metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
+            </Button>
+            {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
+          </span>
+        )}
+        {keyed && (
+          <span className={s.barKey}>
+            <span className={s.hollow} aria-hidden="true">
+              ○
+            </span>
+            Extra field: drawn, not in the means or tests
+          </span>
+        )}
+      </div>
+      {caveat && why && <p className={s.barWhy}>{caveat.why}</p>}
+    </div>
+  );
+}
+
+/** The newest finished trend test run on one of this run's tables (a side run written beside it), or null. */
+function useLastTrend(path: string): Job | null {
+  const jobs = useJobs().data ?? [];
+  const trends = jobs.filter((j) => j.kind === "stats" && j.status === "succeeded" && j.label.startsWith("Trend") && !!j.source && dirname(j.source) === path);
+  return trends.reduce<Job | null>((a, j) => (!a || runStart(j) > runStart(a) ? j : a), null);
+}

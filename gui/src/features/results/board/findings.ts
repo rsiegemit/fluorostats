@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { SIGNIFICANT, above, deltaOf, deltaText, higherOf, isClear, runTest, qText, samplesText, sigText, statText, strongestFirst, valueText } from "./words";
+import { SIGNIFICANT, above, deltaText, isClear, runTest, samplesText, sigText, statText, strongestFirst, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -80,7 +80,8 @@ export const notTestedText = (why: string | null) => (why ? `Not tested: ${why}.
 function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): string {
   const every = above(hi, lo);
   if (!t || t.q === null) return ""; // the caption says why it was not tested
-  if (isClear(t.q)) return every ? `Every ${hi.name} sample is above every ${lo.name} sample, a clear difference (${qText(t.q)}).` : `The difference is clear (${qText(t.q)}).`;
+  // its q is the caption's, one line under the chart: said once
+  if (isClear(t.q)) return every ? `Every ${hi.name} sample is above every ${lo.name} sample, a clear difference.` : "The difference is clear.";
   return every ? "Their samples don't overlap." : "Their samples overlap.";
 }
 
@@ -133,16 +134,23 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
 /** "A, B and C". */
 const listText = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 
-/** One test in words: "Cliff's δ of A against B +1.00 (A higher), q = 0.094". */
-const testText = (t: Contrast) => {
-  const hi = higherOf(t);
-  const u = t.u === undefined || t.u === null ? "" : `U = ${sigText(t.u)}, `;
-  return `${deltaOf(t)} ${deltaText(t.delta)} (${hi ? `${hi} higher` : "no tendency"}), ${u}${qText(t.q)}`;
-};
+/** Between the statistics of a caption, listed on one line as a results sheet lists them. */
+const SEP = " · ";
 
-/** "; B averages 5.45× A": the fold change of the higher mean over the lower, when both are above 0. */
+/** A name set apart from the line around it (Unicode first-strong isolate), so a right-to-left name keeps "vs" and the numbers in their place. */
+const isolate = (name: string) => `⁨${name}⁩`;
+
+/**
+ * One test as a results-sheet line, as a graphing app's results sheet lists it: "A vs B · δ +1.00 ·
+ * U 0 · q 0.094" (Cliff's δ read as A against B, as the run's tables give it; the Compare tool and
+ * the tables name each statistic in full).
+ */
+const testText = (t: Contrast) =>
+  [`${isolate(t.a)} vs ${isolate(t.b)}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${sigText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
+
+/** " · means ×5.45": the higher mean over the lower, when both are above 0. */
 const foldText = (top: StripGroup, bottom: StripGroup) =>
-  top.mean !== null && bottom.mean !== null && top.mean > 0 && bottom.mean > 0 ? `; ${top.name} averages ${sigText(top.mean / bottom.mean)}× ${bottom.name}` : "";
+  top.mean !== null && bottom.mean !== null && top.mean > 0 && bottom.mean > 0 ? `${SEP}means ×${sigText(top.mean / bottom.mean)}` : "";
 
 /** Why a measure outside the run's tested ones has no test: it is not one of the main measures the run compares conditions on. */
 const notInFamily = (tested: readonly string[]) =>
@@ -159,9 +167,9 @@ export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly
   const groups = shortGroups(fullGroups);
   const order = ranked(groups);
   const headline = order.length > 1 ? runTest(tests, order[0]!.name, order[order.length - 1]!.name) : null;
-  if (headline && headline.q !== null) return `${testText(headline)}${foldText(order[0]!, order[order.length - 1]!)}.`;
+  if (headline && headline.q !== null) return `${testText(headline)}${foldText(order[0]!, order[order.length - 1]!)}`;
   const best = strongestFirst(tests)[0];
-  if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}.`;
+  if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}`;
   const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? notInFamily(tested) : null);
   return why ? notTestedText(why) : "";
 }
@@ -175,15 +183,21 @@ const rangeText = (ns: number[]) => (Math.min(...ns) === Math.max(...ns) ? `${ns
  * clear (its panel says so) or nothing was tested.
  */
 export function runCaveat(tests: readonly Contrast[]): string | null {
+  const parts = runCaveatParts(tests);
+  return parts && [parts.head, parts.why].filter(Boolean).join(" ");
+}
+
+/** The run's caveat as its headline and the reason behind it ("" when there is none to give): the board shows the reason on request. */
+export function runCaveatParts(tests: readonly Contrast[]): { head: string; why: string } | null {
   const ran = tests.filter((t) => t.q !== null);
   if (ran.length === 0 || ran.some((t) => isClear(t.q))) return null;
   const head = `No difference in this run is clear (every q ≥ ${SIGNIFICANT}).`;
   const sized = ran.filter((t) => t.nA !== null && t.nB !== null);
   const ns = sized.flatMap((t) => [t.nA!, t.nB!]);
-  if (ns.length === 0 || Math.min(...ns) >= 5) return head;
+  if (ns.length === 0 || Math.min(...ns) >= 5) return { head, why: "" };
   const floor = Math.min(...sized.map((t) => minimumP(t.nA!, t.nB!)));
   // the range is the tests' own: a measure with fewer samples was not tested, and says so on its panel
-  return `${head} The tests compare ${rangeText(ns)} samples per condition, so none can reach p below ${statText(floor)} before correction.`;
+  return { head, why: `The tests compare ${rangeText(ns)} samples per condition, so none can reach p below ${statText(floor)} before correction.` };
 }
 
 /** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "largest effect medium"); "" when none ran. */

@@ -70,7 +70,8 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
     right: w - meanW - (meanW ? MEAN_GAP_EM * em : 0.5 * em) - bracketW,
   };
   const caption = options.counts ? countCaption(groups, metric.missingWhy) : null;
-  const keyed = groups.some((g) => g.nAux > 0);
+  // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
+  const keyed = !!figure && groups.some((g) => g.nAux > 0);
   const titled = figure ? LINE_EM * em : 0;
   const bottom = TICKS_EM * em + titled + (caption ? LINE_EM * em : 0) + (keyed ? KEY_EM * em : 0) + (figure ? 0 : FOOT_PAD);
   const height = top + groups.length * row + bottom;
@@ -174,9 +175,10 @@ function RowAxis({ x, L, format, figure }: { x: ScaleLinear<number, number>; L: 
           </text>
         </g>
       ))}
+      {/* the value axis's line, as a graph draws it: in a figure's ink, on screen a hairline */}
+      <line className={figure ? s.axis : s.axisLine} x1={L.plot.left} x2={L.plot.right} y1={L.base} y2={L.base} />
       {figure && (
         <>
-          <line className={s.axis} x1={L.plot.left} x2={L.plot.right} y1={L.base} y2={L.base} />
           <text className={s.axisTitle} x={(L.plot.left + L.plot.right) / 2} y={L.base + (TICKS_EM + 0.9) * L.em} textAnchor="middle">
             {figure.axisTitle}
           </text>
