@@ -26,7 +26,7 @@ from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
 from ..stats_trend import spearman_trend
 from .catalog import Analysis, catalog
 from .forms import Param
-from .jobs import MANIFEST_KINDS, Job
+from .jobs import GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job
 from .security import confine
 
 router = APIRouter(prefix="/api", tags=["sweeps"])
@@ -101,8 +101,8 @@ def _analysis(kind: str) -> Analysis:
 
 def numeric_param(kind: str, setting: str) -> Param:
     """The numeric setting ``setting`` of analysis ``kind``; ValueError otherwise."""
-    if kind not in MANIFEST_KINDS:
-        raise ValueError("only an analysis of conditions (a manifest run) can be repeated")
+    if kind not in MANIFEST_KINDS and kind not in GROUPED_KINDS:
+        raise ValueError("only an analysis of conditions can be repeated")
     found = [p for p in _analysis(kind).params if p.name == setting and p.kind in NUMERIC]
     if not found:
         raise ValueError(f"{setting} is not a number setting of this analysis")
@@ -150,16 +150,20 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
     parent = jobs.get(job_id)
     if parent is None:
         raise HTTPException(404, f"no job {job_id}")
+    manifests = parent.kind in MANIFEST_KINDS
     try:
         param = numeric_param(parent.kind, body.setting)
-        manifest = json.loads((jobs.dir(job_id) / "manifest.json").read_text(encoding="utf-8"))
+        kept = "manifest.json" if manifests else SPEC_FILE
+        held = json.loads((jobs.dir(job_id) / kept).read_text(encoding="utf-8"))
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except OSError as e:
-        raise HTTPException(422, "this run's manifest is gone, so it cannot be repeated") from e
+        raise HTTPException(422, "this run's settings are gone, so it cannot be repeated") from e
     if parent.sweep:
         raise HTTPException(422, "this run is itself a repeat: repeat the run it repeats")
-    current = setting_value(manifest, param)
+    # a manifest run's settings are its manifest's; a folder analysis's (on a folder or the
+    # experiment's conditions, --conditions) are its command options, kept with its job
+    current = setting_value(held if manifests else held.get("params", {}), param)
     values = [v for v in dict.fromkeys(body.values) if current is None or v != current]
     problems = [p for p in (check_value(param, v) for v in values) if p]
     if not values or len(values) > MAX_VALUES or problems:
@@ -169,10 +173,15 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
     out = Path(parent.output_dir)
     started = []
     for v in values:
-        m = with_value(manifest, param, v, parent.output_dir)
         label = f"{parent.label} · {param.label} {value_name(v)}"
         target = out.with_name(f"{out.name} {param.name} {value_name(v)}")
-        started.append(jobs.submit(parent.kind, {"manifest": m, "params": {}}, target, label))
+        if manifests:
+            spec = {"manifest": with_value(held, param, v, parent.output_dir), "params": {}}
+        else:
+            again = with_value(held.get("params", {}), param, v, parent.output_dir)
+            spec = {**held, "params": {k: x for k, x in again.items() if k != "sweep"}}
+            spec["sweep"] = again["sweep"]
+        started.append(jobs.submit(parent.kind, spec, target, label))
     return started
 
 
@@ -220,15 +229,29 @@ def _samples(per_sample: pd.DataFrame, measure: str) -> pd.DataFrame:
     return rows
 
 
+def _group_column(tool: str) -> str:
+    """The per-sample table's condition column: a folder analysis's ``condition``."""
+    return "condition" if tool in GROUPED_KINDS else "group"
+
+
+def _first(r: dict, *names: str) -> Any:
+    """The first of ``names`` a comparisons row has: a folder analysis's pvalues.csv
+    names them its own way (``condition_a``, ``p_value``)."""
+    return next((r[n] for n in names if n in r), None)
+
+
 def _read_run(folder: Path, value: float, order: list[str], measures: list[str]) -> dict:
     """One value's means, contrasts and trends, from the tables its run wrote."""
-    outputs = _analysis(str(_record(folder).get("tool"))).outputs
+    tool = str(_record(folder).get("tool"))
+    outputs = _analysis(tool).outputs
     per_sample = pd.read_csv(folder / outputs["per_sample"])
+    col = _group_column(tool)
     means, trends = [], []
     for m in measures:
         rows = _samples(per_sample, m)
         by = [
-            pd.to_numeric(rows.loc[rows["group"] == c, m], errors="coerce").dropna() for c in order
+            pd.to_numeric(rows.loc[rows[col].astype(str) == c, m], errors="coerce").dropna()
+            for c in order
         ]
         for c, v in zip(order, by):
             sem = float(v.std(ddof=1) / math.sqrt(len(v))) if len(v) > 1 else None
@@ -237,20 +260,25 @@ def _read_run(folder: Path, value: float, order: list[str], measures: list[str])
             )
         t = spearman_trend([v.to_numpy() for v in by])
         trends.append(Trend(value=value, measure=m, rho=_num(t["rho"]), p=_num(t["p"]), n=t["n"]))
-    tests = pd.read_csv(folder / outputs["comparisons"], keep_default_na=False)
+    tests_file = folder / outputs["comparisons"]
+    # a folder run of one condition draws no tests: no table, no contrast
+    tests = (
+        pd.read_csv(tests_file, keep_default_na=False) if tests_file.is_file() else pd.DataFrame()
+    )
     contrasts = []
     for r in tests.to_dict("records"):
-        measure = f"{r['metric']}_{r['window']}" if r["window"] else str(r["metric"])
+        window = r.get("window")
+        measure = f"{r['metric']}_{window}" if window else str(r["metric"])
         if measure in measures:
             contrasts.append(
                 SweepContrast(
                     value=value,
                     measure=measure,
-                    group_a=str(r["group_a"]),
-                    group_b=str(r["group_b"]),
+                    group_a=str(_first(r, "group_a", "condition_a")),
+                    group_b=str(_first(r, "group_b", "condition_b")),
                     cliffs_delta=_num(r["cliffs_delta"]),
-                    p=_num(r["p"]),
-                    q=_num(r["q"]),
+                    p=_num(_first(r, "p", "p_value")),
+                    q=_num(_first(r, "q", "q_value")),
                 )  # fmt: skip
             )
     return {"means": means, "contrasts": contrasts, "trends": trends}
@@ -260,13 +288,20 @@ def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None)
     """The sweep ``folder`` (a parent run or one of its repeats) belongs to, read
     from the runs' own tables (module docstring). ValueError when it is not one."""
     config = _record(folder)
-    parent, children = _family(jobs, folder, config.get("sweep"))
+    # a manifest run records the repeat it is; a folder analysis's repeat is known by its job
+    own = next((j.sweep for j in jobs if j.output_dir == str(folder) and j.sweep), None)
+    parent, children = _family(jobs, folder, config.get("sweep") or own)
     if not children:
         raise ValueError("this run has not been repeated at other values")
     head = _record(Path(parent))
-    tool, resolved = str(head.get("tool")), head.get("resolved") or {}
+    tool = str(head.get("tool"))
+    # a folder analysis records its settings at the top of its record, not under resolved
+    resolved = head.get("resolved") or ({} if tool in MANIFEST_KINDS else head)
     param = numeric_param(tool, str(children[0].sweep["setting"]))  # type: ignore[index]
-    groups = [str(g["name"]) for g in resolved.get("groups", [])]
+    per_sample = pd.read_csv(Path(parent) / _analysis(tool).outputs["per_sample"])
+    groups = [str(g["name"]) for g in resolved.get("groups", [])] or list(
+        dict.fromkeys(per_sample[_group_column(tool)].dropna().astype(str))
+    )
     conditions = [c for c in (order or []) if c in groups] or groups
     runs = [
         SweepRun(
@@ -281,14 +316,12 @@ def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None)
         for j in children
     ]
     runs.sort(key=lambda r: r.value)
-    columns = list(
-        pd.read_csv(Path(parent) / _analysis(tool).outputs["per_sample"], nrows=0).columns
-    )
-    measures = measures_of(tool, columns)
+    measures = measures_of(tool, list(per_sample.columns))
+    # a run that skipped a stack it could not measure still wrote its tables for the rest
     parts = [
         _read_run(Path(r.path), r.value, conditions, measures)
         for r in runs
-        if r.status == "succeeded" and (Path(r.path) / report.RUN_RECORD).is_file()
+        if r.status in ("succeeded", "failed") and (Path(r.path) / report.RUN_RECORD).is_file()
     ]
     return Sweep(
         tool=tool, setting=param.name, label=param.label, unit=param.unit, parent=parent,

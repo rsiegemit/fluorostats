@@ -9,7 +9,7 @@ import { SAVE_VERB } from "@/lib/download";
 import { keys, useAnalyses, useJobs, useTable } from "@/api/hooks";
 import type { Analysis, Job, Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState, type Tone } from "@/components";
-import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
+import { isIncomplete, jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph } from "@/lib/analyses";
@@ -170,7 +170,8 @@ function RepeatButton({ job, run, analysis }: { job: Job; run: Run; analysis: An
   const [open, setOpen] = useState(false);
   const [, setParams] = useSearchParams();
   const queryClient = useQueryClient();
-  if (job.status !== "succeeded" || sweepable(analysis).length === 0) return null;
+  // a run that skipped a stack it could not measure wrote its tables for the rest: it can be repeated too
+  if ((job.status !== "succeeded" && !isIncomplete(job)) || sweepable(analysis).length === 0) return null;
   const start = async (setting: string, values: number[]) => {
     await api.startSweep(job.id, setting, values);
     await queryClient.invalidateQueries({ queryKey: keys.jobs });
@@ -188,7 +189,7 @@ function RepeatButton({ job, run, analysis }: { job: Job; run: Run; analysis: An
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
         {SWEEP_TITLE}
       </Button>
-      {open && <SweepDialog analysis={analysis} resolved={run.config?.resolved} of="this run" onClose={() => setOpen(false)} onStart={start} />}
+      {open && <SweepDialog analysis={analysis} resolved={run.config?.resolved ?? run.config} of="this run" onClose={() => setOpen(false)} onStart={start} />}
     </>
   );
 }
