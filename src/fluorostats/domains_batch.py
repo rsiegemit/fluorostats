@@ -75,6 +75,7 @@ from .manifest import (
     require_groups,
     resolve_paths,
     surface_problems,
+    sweep_problems,
     unknown_keys,
 )
 
@@ -90,7 +91,7 @@ DEFAULTS: dict[str, Any] = {
 }
 FIELDS = (
     "title", "channel", "surface", "downsample_xy", "params", "large_diameter_um",
-    "figures", "output_dir", "groups",
+    "figures", "output_dir", "groups", "sweep",
 )  # fmt: skip
 GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
@@ -128,6 +129,7 @@ def _validate(m: dict) -> None:
     """Check a domains manifest before any image is loaded; raise listing every problem."""
     problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
     problems += channel_problems(m["channel"]) + surface_problems(m["surface"])
+    problems += sweep_problems(m)
     if not is_int(m["downsample_xy"]) or m["downsample_xy"] < 1:
         problems.append(f"downsample_xy must be a positive integer, got {m['downsample_xy']!r}")
     if not is_number(m["large_diameter_um"]) or m["large_diameter_um"] <= 0:
