@@ -4,9 +4,35 @@ import { orderStart } from "@/features/commands/commandModel";
 import type { Command } from "@/api/types";
 
 // The same cases as tests/test_items.py: the library reads what the interface writes.
-const NAMES = ["4 h, early", "x=y", 'say "hi"', "Gélatine 1 % ✓", "  leading spaces", "trailing ", '"quoted"', "plain", "日本語"];
+const NAMES = [
+  "4 h, early",
+  "x=y",
+  'say "hi"',
+  "Gélatine 1 % ✓",
+  "  leading spaces",
+  "trailing ",
+  '"quoted"',
+  "plain",
+  "日本語",
+  "ג'ל שלט, 10 %", // Hebrew, right to left, with a comma
+  "هلام ١٢", // Arabic, right to left, Arabic-Indic digits
+  "明胶 水凝胶",
+  "한국어 샘플",
+  "12",
+  "0.5",
+  "-3",
+  "it's 'single'",
+  "a; b; c",
+  ";",
+];
 
 describe("list-valued options", () => {
+  it("round-trip thirty conditions of every kind", () => {
+    const names = [...NAMES, ...NAMES.map((n, i) => `${n} #${i}`)].slice(0, 30);
+    expect(new Set(names).size).toBe(30);
+    expect(splitItems(joinItems(names))).toEqual(names);
+  });
+
   it.each(NAMES)("bring %j back as written", (name) => {
     expect(splitItems(listItem(name))).toEqual([name]);
   });
