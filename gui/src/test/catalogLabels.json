@@ -920,6 +920,12 @@
     "label": "Compare with another segmentation",
     "kind": "folder",
     "invert": false
+   },
+   {
+    "name": "pair_by",
+    "label": "Pair each image with its truth",
+    "kind": "choice",
+    "invert": false
    }
   ]
  },

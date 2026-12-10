@@ -313,7 +313,8 @@ def test_a_runs_folder_names_are_written_once():
     found = [
         f"{p.name}:{i}"
         for p in sorted(pkg.glob("*.py"))  # the library (the gui names an input kind "labels")
-        if p.name not in ("report.py", "__init__.py")  # __init__ lists the plots module
+        # __init__ lists the plots module; ground_truth's "labels" is a file-name word
+        if p.name not in ("report.py", "__init__.py", "ground_truth.py")
         for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if literal.search(line)
     ]
