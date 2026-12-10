@@ -86,13 +86,14 @@ from __future__ import annotations
 import copy
 import json
 import warnings
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from matplotlib.colors import is_color_like
 
-from . import depth, depth_figures, parallel, stats, surface
+from . import depth, depth_blanks, depth_figures, parallel, stats, surface
 from .io import load_volume
 from .manifest import check_depth, require_groups, resolve_paths
 from . import pubfig, report
@@ -107,6 +108,7 @@ from .depth_tables import (
 __all__ = [
     "load_manifest",
     "load_blank",
+    "load_blanks",
     "analyse_stack",
     "analyse_volume",
     "aggregate_group",
@@ -256,6 +258,7 @@ def analyse_volume(
     """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
     (``name`` labels errors and warnings); ``vol`` is not modified."""
     vz, vz_source = _calibration(vol, meta, cfg, name)
+    depth_blanks.check_blank_size(blank, vol, name)
     mode = cfg.get("surface", "first_slice")
     if mode == "detect":
         raw, blank, qc = _registered_profile(vol, vz, name, blank, cfg)
@@ -268,6 +271,7 @@ def analyse_volume(
             f"{name}: has {raw.depth_um.size} z-slice(s); the λ fit "
             f"needs at least {need} (3 with fit_offset)"
         )
+    blank_depth = depth_blanks.blank_reach_um(blank, raw, name)
     subtracted = depth.subtract_background(raw, blank) if blank is not None else raw
     try:
         normalized = depth.normalize_to_surface(subtracted, n_surface=cfg["n_surface"])
@@ -304,6 +308,7 @@ def analyse_volume(
         "fit": fit,
         "surface_mode": mode,
         "channel_names": list(meta.get("channel_names") or []),
+        "blank_depth_um": blank_depth,
         **qc,
     }
 
@@ -364,6 +369,7 @@ def run(
         "files_read": _files_read(m["groups"], out_dir),
         # the first stack's channel names, so a record can name the channel it measured
         "channel_names": rows[0]["result"]["channel_names"] if rows else [],
+        "blank_shorter_than_stacks": depth_blanks.short_blanks(rows),
     }
     params = {"manifest": Path(manifest_path), "workers": n_workers}
     report.write_run_config(out_dir, params, nested, tool="depth")
@@ -406,7 +412,7 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
     """Analyse every stack, group by group, in ``workers`` processes
     (`parallel.resolve_workers`). Returns rows, colours, primaries and the worker count."""
     colors = depth_figures.group_colours(groups)
-    blanks = [load_blank(g["background"], cfg) if g.get("background") else None for g in groups]
+    blanks = load_blanks(groups, cfg)
     jobs = [(grp, st, blank) for grp, blank in zip(groups, blanks) for st in grp["stacks"]]
     n_workers = parallel.resolve_workers(workers, [st["path"] for _, st, _ in jobs])
 
@@ -426,6 +432,26 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
     return rows, colors, per_group_primary, n_workers
 
 
+def load_blanks(groups: list[dict], cfg: dict) -> list[depth.DepthProfile | None]:
+    """Every group's blank profile (`load_blank`; None for a group without one), in
+    group order. A blank that cannot be read or used is a ValueError naming every
+    such group, before any stack is analysed."""
+    blanks: list[depth.DepthProfile | None] = []
+    problems = []
+    for g in groups:
+        try:
+            blanks.append(load_blank(g["background"], cfg) if g.get("background") else None)
+        except (ValueError, OSError) as e:
+            why = str(e) if str(e).startswith("blank ") else f"blank {e}"  # a reader's error
+            problems.append(
+                f"group '{g['name']}': {why}; remove it to analyse the condition without a "
+                "blank, or choose another"
+            )
+    if problems:
+        raise ValueError("a blank cannot be used:\n  - " + "\n  - ".join(problems))
+    return blanks
+
+
 def load_blank(bg, cfg: dict) -> depth.DepthProfile:
     """Blank (no-fluorophore) profile from one path or a list of replicate paths.
 
@@ -442,7 +468,10 @@ def load_blank(bg, cfg: dict) -> depth.DepthProfile:
     valid = blank.mean > 0
     names = ", ".join(Path(bp).name for bp in bg_paths)
     if not valid.any():
-        raise ValueError(f"blank {names}: no slice has a mean > 0, so there is no background")
+        raise ValueError(
+            f"blank {names}: no slice has a mean > 0 (it is empty or all zero), so there "
+            "is no background to subtract"
+        )
     if not valid.all():
         n_drop = int((~valid).sum())
         trailing = int(np.argmax(valid[::-1]))
@@ -453,8 +482,8 @@ def load_blank(bg, cfg: dict) -> depth.DepthProfile:
             RuntimeWarning,
             stacklevel=2,
         )
-        blank = depth.DepthProfile(
-            blank.depth_um[valid], blank.mean[valid], blank.sem[valid], blank.n_pixels
+        blank = replace(
+            blank, depth_um=blank.depth_um[valid], mean=blank.mean[valid], sem=blank.sem[valid]
         )
     return blank
 
@@ -479,7 +508,7 @@ def _average_blanks(profs: list[depth.DepthProfile]) -> depth.DepthProfile:
             stacklevel=3,
         )
     d = stats.describe([p.mean[:n] for p in profs], axis=0)
-    return depth.DepthProfile(profs[0].depth_um[:n], d["mean"], d["sem"], profs[0].n_pixels)
+    return replace(profs[0], depth_um=profs[0].depth_um[:n], mean=d["mean"], sem=d["sem"])
 
 
 def _write_figures(rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path) -> None:
