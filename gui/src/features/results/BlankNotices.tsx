@@ -1,6 +1,6 @@
 import type { Run } from "@/api/types";
 import { Notice } from "@/components";
-import { basename, dirname } from "@/lib/format";
+import { basename, dirname, fmtNumber } from "@/lib/format";
 import { readRecord, type SizedBlank } from "@/lib/record";
 import x from "./extras.module.css";
 
@@ -71,7 +71,7 @@ export function BlankNotices({ run, className }: { run: Run; className?: string 
             {short.map((b) => (
               <li key={`${b.group}/${b.stack}`}>
                 <span className={x.file}>{`${b.group}/${b.stack}`}</span>
-                <span>{`blank to ${b.blankDepth} µm of ${b.stackDepth} µm`}</span>
+                <span>{`blank to ${fmtNumber(b.blankDepth, 1)} µm of ${fmtNumber(b.stackDepth, 1)} µm`}</span>
               </li>
             ))}
           </ul>
