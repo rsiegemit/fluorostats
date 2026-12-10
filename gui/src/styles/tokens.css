@@ -131,6 +131,12 @@
   --lut-blue: #4f7dff;
   --lut-gray: #ffffff;
 
+  /* The 3D view's lights: the sky and ground colours of its hemisphere light, and the key and
+     fill lights the camera carries */
+  --light-sky: #ffffff;
+  --light-ground: #404048;
+  --light-key: #ffffff;
+
   /* Type: the platform's own UI face (SF Pro on macOS, Segoe UI Variable on Windows).
      Nothing to download: works offline. No serif, no monospace. */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;

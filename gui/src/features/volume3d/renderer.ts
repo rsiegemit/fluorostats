@@ -23,6 +23,10 @@ export interface Theme {
   /** The axis labels' size and the dark halo around them. */
   size: string;
   halo: string;
+  /** The lights' colours: the hemisphere's sky and ground, and the camera's key and fill. */
+  sky: string;
+  lightGround: string;
+  key: string;
 }
 
 export interface ChannelLook {
@@ -82,7 +86,7 @@ export class VolumeRenderer {
 
     this.camera.up.set(0, 0, 1);
     this.scene.add(this.camera);
-    addLights(this.scene, this.camera);
+    addLights(this.scene, this.camera, theme);
 
     this.box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), volumeMaterial(this.dummy));
     this.box.visible = false;
