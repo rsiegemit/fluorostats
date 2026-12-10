@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { crowded, meanPlace, nameLayout, shortCount } from "./labelLayout";
+import { startWidth, widerFigure } from "./figure";
+
+const NINE = ["GelMA 1D", "GelMA 7D", "GelMA 14D", "Hybrid 1D", "Hybrid 7D", "Hybrid 14D", "Z-stacks µ 14D", "immuno 14D (100%)", "14 Days middle regions – new acquisition, 10 % w/v GelMA at 37 °C on µ-slide"];
+
+describe("condition names under their columns", () => {
+  it("stay on one line when every name fits", () => {
+    expect(nameLayout(["GelMA", "Hybrid"], 200, 12)).toEqual({ mode: "flat", lines: [["GelMA"], ["Hybrid"]], cut: false, depth: 0 });
+  });
+  it("wrap to two lines between words when a column is narrow, and never overlap the next", () => {
+    const l = nameLayout(["GelMA 14D middle", "Hybrid 7D"], 80, 12);
+    expect(l.mode).toBe("wrap");
+    expect(l.lines[0]).toEqual(["GelMA 14D", "middle"]);
+    expect(l.depth).toBe(1);
+    for (const line of l.lines.flat()) expect(line.length * 0.58 * 12).toBeLessThanOrEqual(80);
+  });
+  it("lean and cut a long unicode name, its whole text kept for its tooltip", () => {
+    const l = nameLayout(NINE, 40, 12);
+    expect(l.mode).toBe("angled");
+    expect(l.cut).toBe(true);
+    expect(l.lines[8]![0]!.endsWith("…")).toBe(true);
+    expect(l.lines[7]).toEqual(["immuno 14D (100%)"]);
+    expect(l.depth).toBeGreaterThan(0);
+  });
+  it("say a count in fewer words when the column is narrow", () => {
+    expect(shortCount("2 samples", 200, 11)).toBe("2 samples");
+    expect(shortCount("2 samples", 30, 11)).toBe("n = 2");
+    expect(shortCount("4 of 5 samples", 30, 11)).toBe("n = 4/5");
+    expect(shortCount("+1 extra", 20, 11)).toBe("+1 extra");
+  });
+  it("write a mean beside its bar when there is room, else above it", () => {
+    expect(meanPlace("13.5", 120, 11, 20)).toBe("beside");
+    expect(meanPlace("148,567", 60, 11, 18)).toBe("above");
+  });
+});
+
+describe("the exported figure's width", () => {
+  it("starts wider for many conditions and suggests a wider one while the names are crowded", () => {
+    expect([startWidth(4), startWidth(7), startWidth(9)]).toEqual(["one", "wide", "two"]);
+    expect(widerFigure(["A", "B"], { width: "one", pt: 7 })).toBeNull();
+    expect(widerFigure(NINE, { width: "one", pt: 7 })).toEqual({ width: "two", label: "Two columns, 174 mm" });
+    expect(widerFigure(NINE, { width: "two", pt: 7 })).toBeNull();
+    expect(crowded(NINE, 40, 12)).toBe(true);
+  });
+});

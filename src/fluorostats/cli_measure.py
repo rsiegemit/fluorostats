@@ -12,6 +12,7 @@ output folder, reports) are in `cli`.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import click
@@ -58,9 +59,18 @@ def quantify_files(
     rows: list[dict] = []
     failures: list[dict] = []
     rep_counter = _ReplicateCounter()
+    piped = not sys.stdout.isatty()  # no bar on a pipe (the GUI's log): a line per file
     with click.progressbar(length=len(files), label=label) as bar:
+
+        def announce(i: int) -> None:
+            bar.update(1)
+            if piped:
+                report.print_stack_line(
+                    cli_paths.get_condition(files[i], condition_from), files[i].name
+                )
+
         results = parallel.map_stacks(
-            measure_or_error, [(measure, f) for f in files], workers, lambda i: bar.update(1)
+            measure_or_error, [(measure, f) for f in files], workers, announce
         )
     for fpath, (metrics, error) in zip(files, results):
         condition = cli_paths.get_condition(fpath, condition_from)

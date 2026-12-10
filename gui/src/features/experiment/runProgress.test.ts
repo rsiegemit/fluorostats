@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leftReadout, readableLog, runTitle, stackStates } from "./runProgress";
+import { leftReadout, partialRun, readableLog, runTitle, stackStates } from "./runProgress";
 import type { PlannedStack } from "./runPlan";
 
 const stack = (group: string, label: string): PlannedStack => ({ group, label, name: label, path: `/${label}.oib`, color: 0 });
@@ -52,5 +52,17 @@ describe("the readouts", () => {
     expect(runTitle({ status: "succeeded", done: 0, total: null }, 0)).toBe("Measured");
     expect(runTitle({ status: "cancelled", done: 0, total: null }, 0)).toBe("Stopped");
     expect(runTitle({ status: "running", done: 0, total: 1 }, 1)).toBe("Measuring 1 stack");
+  });
+
+  it("say a run that could not measure one file measured the others, and name the file", () => {
+    // Regression (M2): "The run stopped with an error, 0 stacks measured", the reason cut short
+    const error = "1 of 17 file(s) could not be measured (failures.csv):\nGelMA 1D/b.oib: ValueError: bad planes";
+    const job = { status: "failed" as const, done: 17, total: 17, error, record: true };
+    expect(partialRun(job)).toEqual({ failed: 1, of: 17, files: ["GelMA 1D/b.oib: ValueError: bad planes"] });
+    expect(runTitle(job, 0)).toBe("Measured 16 of 17 stacks");
+    // no tables written, or another error: a failure as before
+    expect(partialRun({ ...job, record: false })).toBeNull();
+    expect(partialRun({ ...job, error: "No volume files found" })).toBeNull();
+    expect(partialRun({ status: "succeeded" })).toBeNull();
   });
 });

@@ -35,7 +35,9 @@ describe("a run's settings in words", () => {
     expect(settingValue(param({ kind: "choice", choice_labels: { detect: "Detect automatically" } }), "detect", channels)).toBe("Detect automatically");
     expect(settingValue(param({ kind: "choice" }), "mean", channels)).toBe("mean");
     expect(settingValue(param({ kind: "boolean" }), true, channels)).toBe("On");
-    expect(settingValue(param({ kind: "boolean", invert: true }), true, channels)).toBe("Off");
+    // Regression (M3): a switch shown inverted ("Measure network branches" for --no-skeleton) is held in the sense shown
+    expect(settingValue(param({ kind: "boolean", invert: true }), true, channels)).toBe("On");
+    expect(settingValue(param({ kind: "boolean", invert: true, default: true }), undefined, channels)).toBe("On");
     expect(settingValue(param({ kind: "windows" }), [[0, 100], "full"], channels)).toMatch(/0.100.*full/);
     expect(settingValue(param({ kind: "choices" }), ["a", "b"], channels)).toBe("a, b");
     expect(settingValue(param({ kind: "text" }), null, channels)).toBe("Automatic");

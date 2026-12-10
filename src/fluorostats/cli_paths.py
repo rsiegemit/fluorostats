@@ -8,14 +8,19 @@ outputs before a rerun).
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable
 from pathlib import Path
 
 import click
 
 from . import report
-from .io import DIRECTORY_FORMATS, IMAGE_SUFFIXES, VOLUME_SUFFIXES, DirectoryFormat
+from .io import (
+    DIRECTORY_FORMATS,
+    IMAGE_ONLY_SUFFIXES,
+    IMAGE_SUFFIXES,
+    VOLUME_SUFFIXES,
+    DirectoryFormat,
+)
 
 
 def _stem(path: Path) -> str:
@@ -49,44 +54,42 @@ def get_condition(fpath: Path, mode: str) -> str:
     return CONDITION_FROM[mode](fpath)
 
 
-# A blank (no-dye) control, by its file name: the rule the interface's fill uses too
-# (``isBlankName`` in gui/src/features/library/libraryModel.ts; a test keeps them equal).
-BLANK_NAME = re.compile(r"control|blank|no.?fluo", re.IGNORECASE)
+def leave_out(
+    files: list[Path], root: Path, named: Iterable[Path]
+) -> tuple[list[Path], list[Path]]:
+    """``files`` as ``(samples, left_out)``, each in input order: the files ``named``
+    (``--leave-out``, e.g. blanks: no-dye controls) are not samples, and are named on the
+    console. A named file that is not one of ``files`` is a usage error, so a misspelt
+    name is never measured as a sample."""
+    wanted = {Path(p).resolve() for p in named}
+    left = [f for f in files if f.resolve() in wanted]
+    missing = sorted(wanted - {f.resolve() for f in left})
+    if missing:
+        raise click.UsageError(f"--leave-out {missing[0]} is not one of the files found in {root}")
+    if left:
+        s = "" if len(left) == 1 else "s"
+        click.echo(f"Left out {len(left)} file{s} (--leave-out), not measured as samples:")
+        for f in left:
+            click.echo(f"  {f.relative_to(root).as_posix()}")
+    return [f for f in files if f not in left], left
 
 
-def split_blanks(files: list[Path], condition_from: str) -> tuple[list[Path], list[Path]]:
-    """``files`` as ``(samples, blanks)``, each in input order. A file named as a blank
-    (:data:`BLANK_NAME`) is a blank, not a sample, unless every file of its condition
-    (``condition_from``) is so named: then they are that condition's samples (e.g. a
-    "Control" condition of "control 1", "control 2")."""
-    named = {f: bool(BLANK_NAME.search(f.name)) for f in files}
-    only_blanks = {
-        c
-        for c in {get_condition(f, condition_from) for f in files}
-        if all(named[f] for f in files if get_condition(f, condition_from) == c)
-    }
-    blanks = [f for f in files if named[f] and get_condition(f, condition_from) not in only_blanks]
-    return [f for f in files if f not in blanks], blanks
-
-
-def find_samples(root: Path, condition_from: str, volumes: bool) -> tuple[list[Path], list[Path]]:
-    """The samples a quant command measures under ``root`` (`find_files`: volumes,
-    folder volumes included, or 2D images) and the files it leaves out as blanks
-    (`split_blanks`), which it names on the console."""
-    found = (
-        find_files(root, VOLUME_SUFFIXES, DIRECTORY_FORMATS)
+def find_samples(root: Path, volumes: bool, echo: bool = True) -> list[Path]:
+    """The files a quant command measures under ``root`` (`find_inputs`: volumes, folder
+    volumes included, or 2D images; never a preview or an earlier output), whatever their
+    names; with ``echo`` it names the derived images it left out on the console."""
+    found, derived = (
+        find_inputs(root, VOLUME_SUFFIXES, DIRECTORY_FORMATS)
         if volumes
-        else find_files(root, IMAGE_SUFFIXES)
+        else find_inputs(root, IMAGE_SUFFIXES)
     )
-    samples, blanks = split_blanks(found, condition_from)
-    if blanks:
-        s = "" if len(blanks) == 1 else "s"
+    if derived and echo:
+        names = ", ".join(f.relative_to(root).as_posix() for f in derived)
         click.echo(
-            f"Left out {len(blanks)} file{s} named as a blank (no-dye control), not a sample:"
+            f"Left out {len(derived)} image(s) derived from raw data (previews beside a raw "
+            f"stack, or an earlier run's outputs): {names}"
         )
-        for b in blanks:
-            click.echo(f"  {b.relative_to(root).as_posix()}")
-    return samples, blanks
+    return found
 
 
 def find_files(
@@ -110,6 +113,39 @@ def find_files(
         and not any(f.is_relative_to(d) for d in skipped)
     ]
     return sorted(folders + files)
+
+
+def holds_raw_stack(folder: Path) -> bool:
+    """Whether ``folder`` holds a raw stack (a file of a volume format), so that the
+    PNG, JPEG or BMP images beside it are previews derived from it."""
+    return any(p.is_file() and p.suffix.lower() in VOLUME_SUFFIXES for p in folder.iterdir())
+
+
+def find_inputs(
+    root: Path, suffixes: set[str], directory_formats: Iterable[DirectoryFormat] = ()
+) -> tuple[list[Path], list[Path]]:
+    """`find_files` without the images derived from raw data: ``(inputs, left out)``.
+
+    Left out are the files inside an earlier output folder under ``root`` (one that
+    holds a ``run_config.json``: its overlays and plots) and the PNG, JPEG or BMP
+    images in a folder that also holds a raw stack (a microscope's preview or an
+    exported render of it), so a preview is never measured beside its own stack.
+    """
+    found = find_files(root, suffixes, directory_formats)
+    raw_beside: dict[Path, bool] = {}
+
+    def derived(f: Path) -> bool:
+        below_root = f.relative_to(root).parents[:-1]  # the folders between, not root
+        if any((root / d / report.RUN_RECORD).is_file() for d in below_root):
+            return True
+        if f.suffix.lower() not in IMAGE_ONLY_SUFFIXES:
+            return False
+        if f.parent not in raw_beside:
+            raw_beside[f.parent] = holds_raw_stack(f.parent)
+        return raw_beside[f.parent]
+
+    left_out = [f for f in found if derived(f)]
+    return [f for f in found if f not in set(left_out)], left_out
 
 
 def overlay_path(fpath: Path, input_root: Path, overlay_dir: Path) -> Path:

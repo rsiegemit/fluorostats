@@ -70,7 +70,7 @@ function ContrastRow({ test: t, metrics, pairs, first }: { test: Contrast; metri
     <tr className={first ? s.groupStart : undefined}>
       <th scope="row">{first ? label : <span className="visually-hidden">{label}</span>}</th>
       {pairs && (
-        <td>
+        <td className={s.pair}>
           {t.a} vs {t.b}
         </td>
       )}

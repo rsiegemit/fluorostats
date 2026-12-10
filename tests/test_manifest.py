@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from fluorostats import depth_batch, viability_batch
+from fluorostats import depth_batch, domains_batch, viability_batch
 from fluorostats.manifest import check_groups, not_strings
 
 
@@ -10,6 +10,24 @@ def _write(tmp_path, m):
     p = tmp_path / "m.json"
     p.write_text(json.dumps(m))
     return p
+
+
+@pytest.mark.parametrize("driver", [depth_batch, domains_batch, viability_batch])
+def test_a_manifest_says_which_files_are_blanks_and_no_name_is_guessed(tmp_path, driver):
+    # "Control 1", "Control 2" are a Control condition's samples and the blank is the
+    # background the manifest names: no driver decides either from a file name
+    for name in ("Control 1.tif", "Control 2.tif", "blank.tif"):
+        (tmp_path / name).write_bytes(b"")
+    stacks = [{"label": f"Control {i}", "path": f"Control {i}.tif"} for i in (1, 2)]
+    blank = {"background": "blank.tif"} if driver is depth_batch else {}
+    m = driver.load_manifest(
+        _write(tmp_path, {"groups": [{"name": "Control", "stacks": stacks, **blank}]})
+    )
+    (group,) = m["groups"]
+    assert [s["path"] for s in group["stacks"]] == [
+        str(tmp_path / f"Control {i}.tif") for i in (1, 2)
+    ]
+    assert group.get("background") == (str(tmp_path / "blank.tif") if blank else None)
 
 
 def test_check_groups_reports_every_problem(tmp_path):

@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
-import { SERIES_COUNT, SERIES_NAMES, seriesVar } from "@/lib/color";
+import { SERIES_COUNT, SERIES_NAMES, seriesName, seriesVar } from "@/lib/color";
 import type { Action, Condition } from "./model";
 import s from "./ConditionRow.module.css";
 
@@ -74,7 +74,7 @@ export function ColorDot({ condition: c, dispatch, colorable }: { condition: Con
         className={s.dotButton}
         data-mark
         style={{ "--dot": seriesVar(c.color) } as CSSProperties}
-        aria-label={`${label}: ${SERIES_NAMES[c.color % SERIES_COUNT]}`}
+        aria-label={`${label}: ${seriesName(c.color)}`}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen(!open)}

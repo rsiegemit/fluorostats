@@ -5,6 +5,7 @@ cli_project and cli_render)."""
 from __future__ import annotations
 
 import functools
+from collections.abc import Iterable
 from pathlib import Path
 
 import click
@@ -47,6 +48,14 @@ _condition_option = click.option(
     help="How to assign condition labels",
 )
 _channel_option = cli_options.channel_option
+_leave_out_option = click.option(
+    "--leave-out",
+    "leave_out",
+    multiple=True,
+    type=click.Path(exists=True, path_type=Path),
+    help="A file under --input not to measure as a sample, e.g. a blank (no-dye control); "
+    "repeatable. Recorded under blanks_left_out in run_config.json",
+)
 
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
 # metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
@@ -60,6 +69,15 @@ QUANT_OUTPUTS = {
     "objects": "objects.csv",
 }
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
+
+
+def quant_inputs(kind: str, root: Path, leave_out: Iterable[str] = ()) -> list[Path]:
+    """The samples quant3d or quant2d (``kind``) measures under ``root``
+    (`cli_paths.find_samples`, said nothing about), less the files ``leave_out`` names
+    (``--leave-out``): the GUI counts these too."""
+    gone = {Path(p).resolve() for p in leave_out}
+    found = cli_paths.find_samples(root, kind == "quant3d", echo=False)
+    return [f for f in found if f.resolve() not in gone]
 
 
 @click.group()
@@ -221,6 +239,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 )
 @_quant_output_option
 @_condition_option
+@_leave_out_option
 @cli_options.segmentation_options
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
@@ -249,12 +268,14 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @cli_field.options(3)
 @cli_options.coverage_tiling_options
 @cli_options.densities_option
+@cli_options.plot_look_options
 @_overwrite_option
 @cli_measure.workers_option
 def quant3d(
     input_dir,
     output_dir,
     condition_from,
+    leave_out,
     channel,
     threshold,
     threshold_scale,
@@ -281,6 +302,9 @@ def quant3d(
     tile_grid,
     tile_reducer,
     densities,
+    plot_order,
+    plot_colors,
+    plot_percent,
     overwrite,
     workers,
 ):
@@ -296,7 +320,8 @@ def quant3d(
     ch_override = _parse_channel(channel)
 
     # Find volume files
-    files, blanks = cli_paths.find_samples(input_path, condition_from, volumes=True)
+    found = cli_paths.find_samples(input_path, volumes=True)
+    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
@@ -342,6 +367,7 @@ def quant3d(
             list(QUANT3D_TESTED),
             no_plots,
             "3D Confocal Quantification Summary",
+            _plot_look(config),
         )
     _finish(output_path, config, previous, "quant3d", failures, len(files))
 
@@ -361,6 +387,7 @@ def quant3d(
 )
 @_quant_output_option
 @_condition_option
+@_leave_out_option
 @_channel_option
 @click.option(
     "--threshold",
@@ -410,12 +437,14 @@ def quant3d(
 @cli_objects.options(2)
 @cli_field.options(2)
 @cli_options.coverage_tiling_options
+@cli_options.plot_look_options
 @_overwrite_option
 @cli_measure.workers_option
 def quant2d(
     input_dir,
     output_dir,
     condition_from,
+    leave_out,
     channel,
     threshold,
     threshold_scale,
@@ -439,6 +468,9 @@ def quant2d(
     ring,
     tile_grid,
     tile_reducer,
+    plot_order,
+    plot_colors,
+    plot_percent,
     overwrite,
     workers,
 ):
@@ -449,7 +481,8 @@ def quant2d(
 
     ch_override = _parse_channel(channel)
 
-    files, blanks = cli_paths.find_samples(input_path, condition_from, volumes=False)
+    found = cli_paths.find_samples(input_path, volumes=False)
+    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "
@@ -487,7 +520,13 @@ def quant2d(
     report.mark_output_dir(output_path, "quant2d")  # before the first table
     if rows:  # no file measured: no tables, and the marker stays (_finish)
         _report_and_plot(
-            rows, output_path, "2d", list(report.METRICS_2D), no_plots, "2D Coverage Summary"
+            rows,
+            output_path,
+            "2d",
+            list(report.METRICS_2D),
+            no_plots,
+            "2D Coverage Summary",
+            _plot_look(config),
         )
     _finish(output_path, config, previous, "quant2d", failures, len(files))
 
@@ -497,7 +536,7 @@ def quant2d(
 # ---------------------------------------------------------------------------
 
 
-def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title) -> None:
+def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title, look) -> None:
     """Write per-file + per-condition CSVs, echo the summary, then plots/p-values."""
     df = report.write_per_file_csv(rows, output_path / QUANT_OUTPUTS["per_sample"], mode=mode)
     summary = report.write_per_condition_csv(
@@ -512,22 +551,37 @@ def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title) 
     click.echo("\n--- Per-condition summary ---")
     click.echo(summary.to_string(index=False))
 
-    _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title=summary_title)
+    _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, look)
 
 
-def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title):
+def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, look):
     """Shared quant2d/quant3d tail: per-metric plots, summary panel, p-values.
 
     Draws only when plots are enabled and there is more than one condition.
     """
     if not no_plots and len(df["condition"].unique()) > 1:
-        _draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title)
+        _draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title, look)
+
+
+def _plot_look(config: dict) -> dict:
+    """The --plot-order, --plot-colors and --plot-percent of a quant run."""
+    return {k: config[k] for k in ("plot_order", "plot_colors", "plot_percent")}
+
+
+def _plot_order(df: pd.DataFrame, given: str | None) -> list[str] | None:
+    """The conditions in --plot-order's order, any it does not name after them,
+    sorted; None (sorted) when it is unset."""
+    if not given:
+        return None
+    present = sorted(df["condition"].unique())
+    named = [c for c in dict.fromkeys(g.strip() for g in given.split(",")) if c in present]
+    return named + [c for c in present if c not in named]
 
 
 def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
     """Write ``failures.csv`` (file, condition, error) when files of the ``n`` failed;
-    unless all failed, record the run, the absolute paths it read and the blanks it left
-    out (last: the record replaces the "incomplete" marker); name the earlier outputs
+    unless all failed, record the run, the absolute paths it read and those --leave-out
+    left out, if any (last: the record replaces the "incomplete" marker); name the earlier outputs
     it removed and did not write again; then exit 1 naming the failed files."""
     if failures:
         pd.DataFrame(failures, columns=["file", "condition", "error"]).to_csv(
@@ -539,7 +593,7 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
             "output_dir": str(output_path.resolve()),
         }
         left_out = [str(f.resolve()) for f in config["blanks"]]
-        nested = {"files_read": read, "blanks_left_out": left_out}
+        nested = {"files_read": read, **({"blanks_left_out": left_out} if left_out else {})}
         report.write_run_config(output_path, config, nested, tool=tool)
     for line in report.stale_notices(previous):
         click.echo(line)
@@ -550,29 +604,45 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
         )
 
 
-def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title) -> None:
+# The plots as before the --plot-* options: sorted, the theme's colours, fractions as 0-1.
+_PLAIN_LOOK = {"plot_order": None, "plot_colors": None, "plot_percent": False}
+
+
+def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOOK) -> None:
     """Draw the per-metric plots, the summary panel and pvalues.csv into ``plot_dir``,
-    in the house figure theme."""
+    in the house figure theme, in the order, colours and scale ``look`` asks for (the
+    tests use the measured values)."""
     pubfig.apply_style("house")
     has_replicates = any(len(df[df["condition"] == c]) > 1 for c in df["condition"].unique())
     # unmeasured metrics (e.g. skeleton columns under --no-skeleton) are neither
     # plotted nor listed as untestable pairs in pvalues.csv
     metrics = [m for m in metrics if m in df.columns and df[m].notna().any()]
-
+    order = _plot_order(df, look["plot_order"])
+    palette = cli_options.parse_colors(look["plot_colors"], "--plot-colors") or None
+    shown, labels = plots.as_percent(df, metrics) if look["plot_percent"] else (df, {})
     for metric in metrics:
+        label = labels.get(metric)
         if has_replicates:
-            plots.bar_mean_sem(df, metric, plot_dir / f"{metric}_bar.png")
-        plots.boxplot_by_condition(df, metric, plot_dir / f"{metric}_box.png")
+            plots.bar_mean_sem(
+                shown, metric, plot_dir / f"{metric}_bar.png", label, order=order, palette=palette
+            )
+        box = plot_dir / f"{metric}_box.png"
+        plots.boxplot_by_condition(
+            shown, metric, box, label, angled=order is not None, order=order, palette=palette
+        )
 
     # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv
     pvals = stats.compute_pvalues(df, metrics) if has_replicates else None
     plots.summary_panel(
-        df,
+        shown,
         metrics,
         plot_dir / "summary_panel.png",
         title=summary_title,
         show_pvalues=has_replicates,
         pvalues=pvals,
+        labels=labels,
+        order=order,
+        palette=palette,
     )
 
     if pvals is not None:

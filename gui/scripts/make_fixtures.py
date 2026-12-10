@@ -34,6 +34,11 @@ objects pointing every way against long ones sharing a direction::
     cells2d/{Round,Long}/{round,long}{1,2,3}.tif
     cells2d truth/{round,long}{1,2,3}_mask.tif
 
+and nine conditions of 2D images, one with a long name with %, µ and a dash, to lay out
+many conditions on a chart, each image with a PNG preview beside it that no run reads::
+
+    many/{Gel 1 d, …, Long condition name – …}/{a,b}.tif (+ a.png)
+
 and a flat time course, its conditions only in the file names (numbered replicates,
 two spellings) and one blank beside them::
 
@@ -50,6 +55,10 @@ all zero, and a folder of stacks holding a blank, a truncated stack and a 2D ima
 
     edge/depth/{Normal,All zero}/{blank,s1,s2}.tif
     edge/quant/A/{a1,a2,blank}.tif, edge/quant/B/{b1,b2,cut,flat}.tif
+
+and a folder whose names look like blanks: a Control condition's samples and a blank::
+
+    named/Control/{Control 1,Control 2}.tif, named/Treated/{t1,t2,blank}.tif
 """
 
 from __future__ import annotations
@@ -246,6 +255,40 @@ def make_cells2d(root: Path) -> dict[str, str]:
     return paths
 
 
+# Nine conditions, in natural order: more than the six first colours, names that collide on a chart.
+MANY = (
+    "Gel 1 d",
+    "Gel 7 d",
+    "Gel 14 d",
+    "Blend 1 d",
+    "Blend 7 d",
+    "Blend 14 d",
+    "Stack µ 14 d",
+    "Stain 14 d (100%)",
+    "Long condition name – second acquisition, 10 % w-v gel at 37 °C on a µ-dish",
+)
+
+
+def make_many(root: Path) -> dict[str, str]:
+    """Nine conditions of two 2D images each, covering more area condition by condition,
+    and a PNG preview beside each first image (a render no analysis may read)."""
+    import imageio.v3 as iio
+
+    paths: dict[str, str] = {}
+    rng = np.random.default_rng(9)
+    for i, condition in enumerate(MANY):
+        folder = root / "many" / condition
+        folder.mkdir(parents=True)
+        for j, stem in enumerate(("a", "b")):
+            img = rng.normal(20.0, 2.0, (64, 64))
+            side = 12 + 3 * i + 2 * j
+            img[8 : 8 + side, 8 : 8 + side] = 400.0
+            tifffile.imwrite(folder / f"{stem}.tif", img.astype(np.float32))
+        iio.imwrite(folder / "a.png", (img / 400 * 255).clip(0, 255).astype(np.uint8))
+        paths[f"many/{i}"] = str(folder)
+    return paths
+
+
 TIMECOURSE = (
     "4h_1",
     "4h_2",
@@ -300,12 +343,31 @@ def make_edge(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_named_like_blanks(root: Path) -> dict[str, str]:
+    """A Control condition whose samples are named "Control 1", "Control 2", and a
+    blank beside a Treated condition's samples: names that look like blanks, for Run's
+    question (never decided from a name)."""
+    paths: dict[str, str] = {}
+    names = {"Control": ("Control 1", "Control 2"), "Treated": ("t1", "t2")}
+    for i, (condition, labels) in enumerate(names.items()):
+        (root / "named" / condition).mkdir(parents=True)
+        for j, label in enumerate(labels):
+            vol = droplets(seed=110 + 10 * i + j, factor=1.5 + i)
+            paths[f"named/{condition}/{label}"] = write_stack(
+                root / "named" / condition / f"{label}.tif", vol
+            )
+    blank = write_stack(root / "named" / "Treated" / "blank.tif", np.full(SHAPE, 100.0))
+    paths["named/Treated/blank"] = blank
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
-    parts += (make_cells2d, make_join, make_timecourse, make_edge)
+    parts += (make_cells2d, make_join, make_timecourse, make_edge, make_many)
+    parts += (make_named_like_blanks,)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 

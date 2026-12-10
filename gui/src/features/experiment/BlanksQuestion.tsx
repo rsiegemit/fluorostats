@@ -1,0 +1,58 @@
+import { useEffect, useRef } from "react";
+import { Notice } from "@/components";
+import { basename, dirname } from "@/lib/format";
+import { type BlankAnswer, type BlankQuestion, conditionLine, questionLine } from "./blankQuestion";
+import s from "./RunPanel.module.css";
+
+/** What using the files as blanks does: a folder run leaves them out; an experiment subtracts them, or leaves them out when its analysis takes no blank. */
+export function blanksMeaning(experiment: boolean, blanksUsed: boolean): string {
+  if (!experiment) return "left out of the samples";
+  return blanksUsed ? "subtracted as their condition's background" : "left out of the run";
+}
+
+interface Props {
+  question: BlankQuestion;
+  /** The words after "Use them as blanks" (`blanksMeaning`). */
+  meaning: string;
+  onAnswer: (choice: BlankAnswer) => void;
+}
+
+/**
+ * Run's question about files that look like blanks (no-dye controls): blanks, or samples?
+ * It lists the files and each condition's samples either way. Nothing is chosen for the
+ * user: focus goes to "Keep them as samples", unless the files are alone in a folder named
+ * like a blank or are named just "control" beside other stacks, which the question says.
+ */
+export function BlanksQuestion({ question, meaning, onAnswer }: Props) {
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
+  const one = question.files.length === 1;
+  const suggested = question.suggestBlanks !== null;
+  const blanks = (
+    <button key="blanks" ref={suggested ? first : undefined} type="button" className={s.link} onClick={() => onAnswer("blanks")}>
+      {`${one ? "Use it as a blank" : "Use them as blanks"} (${meaning})`}
+    </button>
+  );
+  const samples = (
+    <button key="samples" ref={suggested ? undefined : first} type="button" className={s.link} onClick={() => onAnswer("samples")}>
+      {one ? "Keep it as a sample" : "Keep them as samples"}
+    </button>
+  );
+  return (
+    <Notice>
+      <span id="run-blanks">{questionLine(question.files)}</span>{" "}
+      <span>{suggested ? `Suggested: use ${one ? "it as a blank" : "them as blanks"}, as ${question.suggestBlanks}.` : "Blanks or samples? Nothing is assumed from a name."}</span>
+      <ul className={s.askList} aria-label="Files that look like blanks">
+        {question.files.map((p) => (
+          <li key={p}>{`${basename(dirname(p))}/${basename(p)}`}</li>
+        ))}
+      </ul>
+      <ul className={s.askList} aria-label="Samples per condition">
+        {question.conditions.map((c) => (
+          <li key={c.condition}>{conditionLine(c)}</li>
+        ))}
+      </ul>
+      <span className={s.answers}>{suggested ? [blanks, samples] : [samples, blanks]}</span>
+    </Notice>
+  );
+}

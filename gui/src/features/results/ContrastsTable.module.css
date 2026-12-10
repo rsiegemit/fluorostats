@@ -41,6 +41,18 @@
 .table tbody th {
   font-weight: var(--weight-strong);
 }
+/* At 1280 the table must fit its pane: a long measure name or pair of conditions wraps within a bounded
+   column, so the words column keeps a readable width and the rows stay a line or two high (L3). */
+.table tbody th,
+.table td.pair {
+  min-width: 10ch;
+  max-width: 22ch;
+  white-space: normal;
+}
+.table th,
+.table td {
+  padding-inline: var(--space-3);
+}
 /* each measure's block of rows starts on a stronger rule */
 .table tbody tr.groupStart:not(:first-child) > * {
   border-top: 1px solid var(--line);
@@ -50,6 +62,7 @@
   font-variant-numeric: tabular-nums;
 }
 .words {
+  min-width: 26ch;
   color: var(--ink-2);
   white-space: normal !important;
 }

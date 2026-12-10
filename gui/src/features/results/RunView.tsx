@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { useSearchParams } from "react-router-dom";
@@ -14,6 +14,7 @@ import { useModKey } from "@/lib/useModKey";
 import { isAnalysisId } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
 import { LivePanel, StoppedPanel } from "./JobPanels";
+import { partialRun } from "@/features/experiment/runProgress";
 import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
@@ -76,7 +77,8 @@ function RunLayout({ runs, header, list, footer, children }: LayoutProps) {
 
 /** One run: live progress, the failure, or its results. */
 export function RunView({ job, path, runs }: { job: Job | null; path: string; runs: ReactNode }) {
-  const finished = !job || job.status === "succeeded";
+  // a run that measured all but some files wrote its tables: its results show, with the Incomplete notice (M2)
+  const finished = !job || job.status === "succeeded" || partialRun(job) !== null;
   const run = useRun(finished ? path : null);
   const tool = (run.data?.tool ?? job?.kind ?? null) as string | null;
 
@@ -145,6 +147,8 @@ function useResultTab(): [Tab, (t: Tab) => void] {
 }
 
 interface FinishedProps {
+  /** The Export menu's open state, kept while the board loads in beneath it. */
+  exportMenu?: [boolean, Dispatch<SetStateAction<boolean>>];
   run: Run;
   path: string;
   runs: ReactNode;
@@ -154,19 +158,15 @@ interface FinishedProps {
 }
 
 /** A finished run: its board when its tables are in, else its tables, figures and record. */
-function Finished(props: FinishedProps) {
-  const state = useBoard(props.run, props.tool);
+function Finished(own: FinishedProps) {
+  const state = useBoard(own.run, own.tool);
+  const exportMenu = useState(false);
+  const props = { ...own, exportMenu };
   if (state.status === "ready") return <WithBoard {...props} tables={state.args} />;
-  // While the board's tables load, no export menu or dialog to open yet: the board replaces this
-  // layout when they are in, and anything opened here would close with it.
-  if (state.status === "loading")
-    return (
-      <RunLayout runs={props.runs} header={props.header}>
-        <Loading />
-      </RunLayout>
-    );
   const summary =
-    state.status === "error" ? (
+    state.status === "loading" ? (
+      <Loading />
+    ) : state.status === "error" ? (
       <div className={s.pad}>
         <Notice tone="error" title={`${state.file} could not be read`}>
           {state.message}. Open it from the Tables tab or in a spreadsheet to check it.
@@ -204,13 +204,14 @@ interface LayoutArgs extends FinishedProps {
   list?: (showSummary: () => void) => ReactNode;
 }
 
-function FinishedLayout({ run, path, runs, header, tool, summary, list }: LayoutArgs) {
+function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMenu }: LayoutArgs) {
+  const own = useState(false);
   const [tab, setTab] = useResultTab();
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
   const footer = (
     <>
-      <ExportMenu run={run} path={path} />
+      <ExportMenu run={run} path={path} state={exportMenu ?? own} />
       <Button variant="quiet" onClick={() => setTab("record")}>
         Run record
       </Button>

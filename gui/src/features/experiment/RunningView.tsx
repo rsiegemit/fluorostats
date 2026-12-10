@@ -1,11 +1,12 @@
 import { useRef } from "react";
+import type { Job } from "@/api/types";
 import clsx from "clsx";
 import { Check } from "lucide-react";
 import { ICON_STRONG } from "@/components/icon";
 import { Button, Disclosure, Notice, ProgressLine } from "@/components";
 import { seriesVar } from "@/lib/color";
 import { failureAdvice } from "@/features/jobs/jobModel";
-import { readableLog, runTitle, type StackState, stackStates } from "./runProgress";
+import { partialRun, readableLog, runTitle, type PartialRun, type StackState, stackStates } from "./runProgress";
 import { useCopy } from "@/lib/useCopy";
 import type { PlannedStack } from "./runPlan";
 import { Thumb } from "./Thumb";
@@ -35,16 +36,17 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
   }
   const stacks = plan?.stacks ?? [];
   const states = stackStates(stacks, log, job.status);
+  const partial = partialRun(job);
   return (
     <section className={ws.sheet} aria-label="Stacks in this run">
       <div className={ws.scroller}>
         <header className={ws.head}>
           <div className={ws.titleBlock}>
             <h1 className={ws.title}>{runTitle(job, stacks.length)}</h1>
-            <p className={ws.sub}>{sentenceOf(job.status, job.error)}</p>
+            <p className={ws.sub}>{partial ? partialSentence(partial) : sentenceOf(job.status, job.error)}</p>
           </div>
           <div className={ws.headActions}>
-            {job.status === "succeeded" && (
+            {(job.status === "succeeded" || partial) && (
               <Button variant="primary" onClick={onResults}>
                 Open the results
               </Button>
@@ -52,11 +54,7 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
             {(job.status === "failed" || job.status === "cancelled" || job.status === "interrupted") && <Button onClick={onBack}>Back to the conditions</Button>}
           </div>
         </header>
-        {job.status === "failed" && (
-          <div className={ws.notes}>
-            <Notice tone="error">{failureAdvice(job)}</Notice>
-          </div>
-        )}
+        <FailureNotes job={job} partial={partial} />
         {stacks.length > 0 && (
           <StackTable
             stacks={stacks}
@@ -89,6 +87,35 @@ function RunLog({ log }: { log: string }) {
     </Disclosure>
   );
 }
+
+/** Under a failed run's title: each file it could not measure and why, when it wrote the rest; else what to do. */
+function FailureNotes({ job, partial }: { job: Job; partial: PartialRun | null }) {
+  if (partial) {
+    const them = partial.failed === 1 ? "it" : "them";
+    return (
+      <div className={ws.notes}>
+        <Notice tone="warn" title={`${partial.failed === 1 ? "This file" : "These files"} could not be measured`}>
+          <ul className={ws.failedFiles}>
+            {partial.files.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+          Fix or remove {them} and run again to include {them}.
+        </Notice>
+      </div>
+    );
+  }
+  if (job.status !== "failed") return null;
+  return (
+    <div className={ws.notes}>
+      <Notice tone="error">{failureAdvice(job)}</Notice>
+    </div>
+  );
+}
+
+/** A run that measured all but some files: what it wrote, and what it left out. */
+const partialSentence = (p: PartialRun) =>
+  `${p.failed} ${p.failed === 1 ? "file" : "files"} could not be measured; the tables and tests are of the other ${p.of - p.failed}.`;
 
 function sentenceOf(status: string, error: string | null): string {
   if (status === "running" || status === "queued") return "You can go back to Explore while this runs; Results opens when it finishes.";

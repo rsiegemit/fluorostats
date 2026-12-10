@@ -7,7 +7,7 @@ import type { Analysis, AnalysisId, Manifest, ManifestGroup } from "@/api/types"
 import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
 import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest";
-import { CONTROL_SERIES } from "@/lib/color";
+import { CONTROL_SERIES, figureHexOf } from "@/lib/color";
 import { colorAt } from "./stackEdits";
 
 export type ManifestKind = "domains" | "depth" | "viability";
@@ -62,7 +62,7 @@ export function buildManifest({ kind, analysis, draft, settings, title, colors, 
     title,
     ...keep,
     ...settingsPart(analysis, settings, extras),
-    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, colors[c.color % colors.length] ?? colors[CONTROL_SERIES]!, c.id === draft.control)),
+    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, figureHexOf(colors, c.color) || colors[CONTROL_SERIES]!, c.id === draft.control)),
   };
 }
 

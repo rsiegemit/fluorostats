@@ -63,11 +63,27 @@ export function leftReadout(seconds: number | null): { value: string; unit: stri
   return min < 60 ? { value: String(min), unit: "min" } : { value: (min / 60).toFixed(1), unit: "h" };
 }
 
-/** The screen's title: "Measuring 15 stacks", "Measured 15 stacks", "Stopped after 6 of 15 stacks". */
-export function runTitle(job: Pick<Job, "status" | "done" | "total">, planned: number): string {
+/** What a folder run that measured some files and not others says: how many it left out, of how many, and each file with why ("A/b.oib: ValueError: …"). */
+export interface PartialRun {
+  failed: number;
+  of: number;
+  files: string[];
+}
+
+/** A run that stopped because some files could not be measured but wrote its tables for the rest (it recorded itself); null for any other run. */
+export function partialRun(job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>): PartialRun | null {
+  const m = job.status === "failed" && job.record && job.error ? /^(\d+) of (\d+) file\(s\) could not be measured/.exec(job.error) : null;
+  if (!m) return null;
+  return { failed: Number(m[1]), of: Number(m[2]), files: job.error!.split("\n").slice(1).filter(Boolean) };
+}
+
+/** The screen's title: "Measuring 15 stacks", "Measured 15 stacks", "Measured 16 of 17 stacks", "Stopped after 6 of 15 stacks". */
+export function runTitle(job: Pick<Job, "status" | "done" | "total"> & Partial<Pick<Job, "error" | "record">>, planned: number): string {
   const { done, total } = progress(job);
   const n = total ?? planned;
   const stacks = `${n} ${n === 1 ? "stack" : "stacks"}`;
+  const partial = partialRun(job);
+  if (partial) return `Measured ${partial.of - partial.failed} of ${partial.of} stacks`;
   switch (job.status) {
     case "queued":
       return `Waiting to measure ${stacks}`;

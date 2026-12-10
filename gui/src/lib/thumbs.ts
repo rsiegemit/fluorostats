@@ -54,10 +54,33 @@ const subscribe = (l: () => void) => {
 /** Every stored picture, by stack path; re-renders when one is added. */
 export const useThumbs = (): Thumbs => useSyncExternalStore(subscribe, current);
 
+/** Where the stacks whose picture could not be drawn are kept, so an unreadable stack is asked for once, not on every page. */
+export const UNREADABLE_KEY = "fluorostats.thumbs.unreadable.v1";
+
+/** The stacks stored as unreadable. */
+export function readUnreadable(storage: Pick<Storage, "getItem"> | undefined): string[] {
+  try {
+    const value: unknown = JSON.parse(storage?.getItem(UNREADABLE_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((p): p is string => typeof p === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 const queue: { path: string; url: string }[] = [];
 const pending = new Set<string>();
-/** Stacks whose picture could not be drawn this session: not asked for again. */
-const failed = new Set<string>();
+/** Stacks whose picture could not be drawn: not asked for again, in this session or the next. */
+let failedSet: Set<string> | null = null;
+const failed = () => (failedSet ??= new Set(readUnreadable(safeLocalStorage())));
+
+function markUnreadable(path: string, storage: Pick<Storage, "setItem"> | undefined = safeLocalStorage()): void {
+  failed().add(path);
+  try {
+    storage?.setItem(UNREADABLE_KEY, JSON.stringify([...failed()].slice(-THUMBS_MAX)));
+  } catch {
+    /* storage full or blocked: it is not asked for again this session */
+  }
+}
 let busy = false;
 
 /** Fetch the next queued picture, one at a time. */
@@ -69,7 +92,7 @@ function pump(): void {
   const done = (url: string | null) => {
     pending.delete(next.path);
     if (url) saveThumb(next.path, url);
-    else failed.add(next.path);
+    else markUnreadable(next.path);
     busy = false;
     listeners.forEach((l) => l());
     pump();
@@ -82,13 +105,16 @@ function pump(): void {
 /** Ask for `path`'s picture from the projection at `url`, unless it is stored, queued or failed;
     `first` puts it ahead of the rest (the open stack). */
 export function requestThumb(path: string, url: string, first = false): void {
-  if (current()[path] || pending.has(path) || failed.has(path)) return;
+  if (current()[path] || pending.has(path) || failed().has(path)) return;
   pending.add(path);
   if (first) queue.unshift({ path, url });
   else queue.push({ path, url });
   listeners.forEach((l) => l());
   pump();
 }
+
+/** Whether `path` could not be read for its picture (it is shown as unreadable, and not asked for again). */
+export const useThumbFailed = (path: string): boolean => useSyncExternalStore(subscribe, () => failed().has(path));
 
 /** Whether `path`'s picture is on its way. */
 export const useThumbPending = (path: string): boolean => useSyncExternalStore(subscribe, () => pending.has(path));
