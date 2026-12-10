@@ -271,7 +271,9 @@ def test_a_depth_check_says_before_the_run_why_a_stack_would_be_skipped(env):
     flat = c.post("/api/preview/depth/check", json={"path": zeros, "blanks": [p["blank"]]})
     assert flat.status_code == 200
     assert flat.json()["problem"].startswith("near-surface reference is")
-    assert c.post("/api/preview/depth/check", json={"path": str(root / "gone.tif")}).status_code == 404
+    assert (
+        c.post("/api/preview/depth/check", json={"path": str(root / "gone.tif")}).status_code == 404
+    )
 
 
 @pytest.mark.parametrize("kind", ["domains", "depth", "quant3d"])
