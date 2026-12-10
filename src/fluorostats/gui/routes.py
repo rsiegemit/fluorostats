@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from ..colors import OKABE
 from ..manifest import resolve_paths
+from ..table_io import read_rows
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
 from .commands import variant_problem
@@ -417,6 +418,7 @@ async def job_events(request: Request, job_id: str, interval: float = Query(0.25
 
 _KINDS = {
     ".csv": "table",
+    ".tsv": "table",
     ".png": "image",
     ".jpg": "image",
     ".pdf": "pdf",
@@ -582,21 +584,25 @@ class Table(BaseModel):
     total: int  # data rows in the file, of which ``rows`` are the first
 
 
-def _cell(v: str) -> Any:
+def _cell(v: str, decimal: str = ".") -> Any:
     try:
-        f = float(v)
+        f = float(v.replace(",", ".") if decimal == "," else v)
     except ValueError:
         return v
     return f if f == f else None  # NaN -> None
 
 
+TABLE_SUFFIXES = (".csv", ".tsv", ".txt")
+
+
 @router.get("/run/table", response_model=Table)
 def get_table(request: Request, path: str, max_rows: int = Query(5000, ge=0)) -> Table:
-    """A run table's first ``max_rows`` rows (0: every row, which charts draw), and how many
-    it holds."""
+    """A table's first ``max_rows`` rows (0: every row, which charts draw), and how many
+    it holds: a run's, or one written elsewhere, however its values are separated and its
+    decimals written (`table_io`), its columns named as the table commands name them."""
     p = confine(path, request.app.state.settings.readable)
-    if p.suffix.lower() != ".csv":
-        raise HTTPException(400, "only .csv tables can be read")
+    if p.suffix.lower() not in TABLE_SUFFIXES:
+        raise HTTPException(400, "only .csv, .tsv and .txt tables can be read")
     if not p.is_file():
         raise HTTPException(404, f"{p} is not a file")
     try:
@@ -606,16 +612,10 @@ def get_table(request: Request, path: str, max_rows: int = Query(5000, ge=0)) ->
 
 
 def _read_table(p: Path, max_rows: int) -> Table:
-    with open(p, newline="", encoding="utf-8") as f:
-        reader = csv.reader(f)
-        columns = next(reader, [])
-        rows: list[list[Any]] = []
-        total = 0
-        for r in reader:
-            if not max_rows or total < max_rows:
-                rows.append([_cell(v) for v in r])
-            total += 1
-    return Table(columns=columns, rows=rows, truncated=len(rows) < total, total=total)
+    columns, raw, fmt = read_rows(p)
+    shown = raw if not max_rows else raw[:max_rows]
+    rows = [[_cell(v, fmt.decimal) for v in r] for r in shown]
+    return Table(columns=columns, rows=rows, truncated=len(rows) < len(raw), total=len(raw))
 
 
 @router.get("/raw")

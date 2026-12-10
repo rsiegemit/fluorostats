@@ -19,8 +19,28 @@ const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "
 export const isCommandId = (t: unknown): t is CommandId => typeof t === "string" && COMMAND_IDS.includes(t);
 
 /** The first of `candidates` that `columns` has. */
-export const firstPresent = (candidates: readonly unknown[], columns: readonly string[]): string | null =>
-  (candidates.find((c) => typeof c === "string" && columns.includes(c)) as string | undefined) ?? null;
+export function firstPresent(candidates: readonly unknown[], columns: readonly string[]): string | null {
+  // the column as the table names it, in any case and with spaces around it ("Condition", " GROUP ")
+  const fold = (s: string) => s.trim().toLocaleLowerCase();
+  for (const c of candidates) {
+    if (typeof c !== "string") continue;
+    const hit = columns.includes(c) ? c : columns.find((col) => fold(col) === fold(c));
+    if (hit !== undefined) return hit;
+  }
+  return null;
+}
+
+/**
+ * The column a table's groups most likely come from when none is named like one: a text column
+ * whose values repeat (more than one group, fewer groups than rows), the one with the fewest
+ * groups; null when no column looks like it, and the user is asked.
+ */
+export function guessGroupColumn(table: Table): string | null {
+  const text = typeColumns(table).filter((c) => c.type === "text");
+  const counted = text.map((c) => ({ name: c.name, n: distinct(table, c.index).length })).filter(({ n }) => n >= 2 && n < table.rows.length);
+  counted.sort((a, b) => a.n - b.n);
+  return counted[0]?.name ?? null;
+}
 
 /** The settings a command (or one of its figure kinds) shows. */
 export const formParams = (cmd: Command, variant: Variant | null): Param[] =>

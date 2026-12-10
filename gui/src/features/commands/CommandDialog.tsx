@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needs
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { censoredNote, commandHeading, defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { censoredNote, commandHeading, defaultOutput, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
@@ -82,7 +82,9 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
   // a figure of another group column starts again from its groups: the run's colours, else the command's own
   const colorsOf = (v: SettingValues) => (cmd.id === "figure" ? { order: "", colors: "", ...runColorsStart(cmd, groupsOf(v), parent) } : {});
   // the control first in a trend; a figure in the run's colours; extra fields and rejected values left out of the tests, as the run's own tests do
-  const filters = table ? rowFilterStart(cmd, table, given) : {};
+  // a table with no column named like a group's: the likeliest one, said to be a guess for the user to check
+  const guessed = table && cmd.column_defaults.group && !groupColumnOf(cmd, given ?? {}, columns) ? guessGroupColumn(table) : null;
+  const filters = { ...(table ? rowFilterStart(cmd, table, given) : {}), ...(guessed ? { group: guessed } : {}) };
   const startGroups = groupsOf({ ...given, ...filters });
   const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters, ...figureLook(cmd, given ?? {}, parent?.tool) };
   const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
@@ -92,7 +94,7 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
       const next = table ? followMeasures(cmd, table, x, { ...x, [name]: v }, parent?.tool) : { ...x, [name]: v };
       return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) } : next;
     });
-  return { values, change, reset: (vt: Variant | null) => setValues(start(vt)) };
+  return { values, change, reset: (vt: Variant | null) => setValues(start(vt)), guessed };
 }
 
 /** Join's "Match rows on": the columns both tables have (null until the other table is read; undefined for
@@ -131,7 +133,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const columns = table?.columns ?? [];
   const [variantId, setVariantId] = useState<string | null>(cmd.variants.find((v) => v.id === startVariant)?.id ?? cmd.variants[0]?.id ?? null);
   const variant = cmd.variants.find((v) => v.id === variantId) ?? null;
-  const { values, change, reset } = useCommandValues(cmd, table, variant, given, parent);
+  const { values, change, reset, guessed } = useCommandValues(cmd, table, variant, given, parent);
   const parentPath = parent?.path ?? null;
   const [output, setOutput] = useState(() => defaultOutput(cmd.id, variantId, parentPath));
   const { submit, submitting, error } = useSubmitCommand(onClose);
@@ -166,13 +168,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
         .map((p) => (
           <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} exclude={input} />
         ))}
-      {leavesExtraOut(values) && <p className={s.note}>Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.</p>}
-      {[leftOut.note, censored].flatMap((n) => (n ? [<p key={n} className={s.note}>{n}</p>] : []))}
-      {rejectedOut(values).map((line) => (
-        <p key={line} className={s.note}>
-          {line}
-        </p>
-      ))}
+      <FormNotes notes={[guessed && values.group === guessed ? guessedNote(guessed) : null, leavesExtraOut(values) ? EXTRA_OUT : null, leftOut.note, censored, ...rejectedOut(values)]} />
       <SettingsForm params={params.filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
       <div className={s.output}>
         <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, FluoroStats keeps the files with its other runs, never in a data folder." htmlFor="command-output" inline={false}>
@@ -186,6 +182,17 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
       )}
     </Dialog>
   );
+}
+
+const EXTRA_OUT = "Extra fields are left out, as in the run’s own tests. To count them as samples, remove the filter under “Only rows where”.";
+
+/** Said when the groups' column was guessed, for the user to check. */
+const guessedNote = (column: string) =>
+  `The groups are taken from “${column}”, the column that looks most like one: choose another under its setting if that is not what tells the samples apart.`;
+
+/** What the form says above its settings, a line each. */
+function FormNotes({ notes }: { notes: readonly (string | null | undefined)[] }) {
+  return <>{notes.flatMap((n) => (n ? [<p key={n} className={s.note}>{n}</p>] : []))}</>;
 }
 
 /** Cancel and Run, and beside them what to fix before Run can start. */

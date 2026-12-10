@@ -42,9 +42,15 @@ export function sortEntries(entries: Entry[]): Entry[] {
 
 /** Entries whose name contains every word of ``query`` (case-insensitive). */
 /** Whether the library lists a file by default: folders, stacks, images, runs and experiments,
-    and tables (CSV) where they are a run's (`inRun`); other files (a downloads folder's PDFs,
+    and tables (CSV, TSV) where they are a run's or the folder holds tables and no stacks (`tablesShown`); other files (a downloads folder's PDFs,
     movies, and CSVs that are not FluoroStats tables, such as exported credentials) only on request. */
-export const isWorkFile = (e: Entry, inRun: boolean) => e.kind !== "other" || (inRun && e.name.toLowerCase().endsWith(".csv"));
+export const isWorkFile = (e: Entry, tablesShown: boolean) => e.kind !== "other" || (tablesShown && isTableName(e.name));
+
+/** A table FluoroStats reads (`table_io`): comma- or tab-separated text. */
+export const isTableName = (name: string) => /\.(csv|tsv)$/i.test(name);
+
+/** Whether a folder's tables are listed by default: a run's, or a folder of tables (no stack, image or folder beside them). */
+export const showsTables = (entries: readonly Entry[], inRun: boolean) => inRun || (entries.some((e) => isTableName(e.name)) && entries.every((e) => e.kind === "other"));
 
 export function filterEntries(entries: Entry[], query: string): Entry[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
