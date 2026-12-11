@@ -46,13 +46,14 @@
 .what {
   display: flex;
   flex: 1 1 240px;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-3);
   min-width: 0;
 }
 /* the picker takes the room left of the actions; the segments give way to a pop-up when they do not fit it (useSegmentsFit) */
 .picker {
-  display: block;
+  display: flex;
+  align-items: center;
   flex: 1;
   min-width: 0;
 }

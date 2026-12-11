@@ -113,6 +113,9 @@ test.describe("the keyboard", () => {
     await login(page);
     await openStack(page, ["B"], "b1.tif");
     const mode = page.getByRole("region", { name: "Viewer" }).getByRole("radiogroup", { name: "View mode" });
+    // the opened stack's image has focus: leave it, so the letter is typed outside the viewer
+    await expect(image(page)).toBeFocused();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.locator("body").press("w");
     await expect(mode.getByRole("radio", { name: "Slice" })).toHaveAttribute("aria-checked", "true");
     await image(page).press("w");
