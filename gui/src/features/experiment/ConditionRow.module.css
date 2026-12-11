@@ -520,6 +520,10 @@
     font-size: var(--text-xs);
     line-height: var(--leading-xs);
   }
+  /* under its caption the field's text stays hidden, as in the full layout: else both are drawn */
+  .tileNameUnder {
+    color: transparent;
+  }
   .tileName:focus {
     background: var(--sunk);
   }
