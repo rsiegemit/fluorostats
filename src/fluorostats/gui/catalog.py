@@ -82,8 +82,8 @@ class Analysis(BaseModel):
     fits_windows: bool = False
     # where each stack's surface lies is checked before a run (a sample that starts above the gel):
     surface_check: bool = False
-    # what it measures: single 2D images ("2d") or z-stacks ("3d"):
-    planes: Literal["2d", "3d"] = "3d"
+    # what it measures: single 2D images ("2d"), z-stacks ("3d"), or either (None):
+    planes: Literal["2d", "3d"] | None = "3d"
     # its stacks are checked against their condition's blanks before a run:
     blank_check: bool = False
     # the classes its preview outlines, in the overlay's order:
@@ -801,6 +801,7 @@ def _viability_analysis() -> Analysis:
         ],
         previewable=True,
         checks_live_dead=True,
+        planes=None,
         found_classes=["live", "dead"],
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
         manifest_fields=list(viability_batch.FIELDS),
