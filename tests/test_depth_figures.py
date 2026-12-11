@@ -453,7 +453,7 @@ def test_groups_past_the_palette_never_share_a_colour_and_draw_no_marks(tmp_path
 def test_depth_curves_of_thirty_groups_are_a_panel_each_named_over_it_and_no_legend(
     tmp_path, last_axes
 ):
-    # ood M7 / seed W46: thirty curves in one plot needed a legend of thirty swatches
+    # thirty curves in one plot needed a legend of thirty swatches
     names = [f"Ψ sample {chr(0x3B1 + i)}" for i in range(30)]
     z = np.linspace(0, 40, 9)
     aggs = {

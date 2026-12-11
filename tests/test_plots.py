@@ -723,7 +723,7 @@ def test_box_and_bar_figures_are_saved_at_one_scale(tmp_path):
         bar_mean_sem(df, "volume_fraction", tmp_path / "y.png")
         boxplot_by_condition(df, "volume_fraction", tmp_path / "z.png", dpi=600)
     assert [list(o.values()) for o in saved] == [[plots.PNG_DPI], [plots.PNG_DPI], [600]]
-    # huv L12: one publication resolution for every figure a run writes
+    # one publication resolution for every figure a run writes
     from fluorostats import pubfig
 
     assert plots.PNG_DPI == pubfig.EXPORT_DPI
@@ -764,7 +764,7 @@ def test_summary_panel_skips_all_zero_measures_and_keeps_names_below_negative_ba
 
 
 def test_a_box_figure_draws_every_condition_in_one_style():
-    # feng S18: only the n = 5 condition got a box, the others dots and a mean
+    # only the n = 5 condition got a box, the others dots and a mean
     df = pd.DataFrame({"condition": ["a"] * 5 + ["b"] * 3 + ["c"] * 2, "v": np.arange(10.0)})
     ax = boxplot_by_condition(df, "v").axes[0]
     assert not ax.patches  # no box: every condition its dots and mean, as on the board
