@@ -48,6 +48,10 @@ export function useLibraryRoots(): string[] {
 /** `path` when it can be a dataset (`libraryFolder`), else null. */
 export const usableDataset = (path: string | null, roots: readonly string[]) => (path && !libraryFolder(path, roots) ? path : null);
 
+/** Where "Fill from a folder…" and the experiment's other folder pickers open: the dataset open now, else the folder of
+    the experiment being set up, else the first root; never the previous experiment's dataset while another is open. */
+export const fillStart = (open: string | null, experiment: string | null, firstRoot: string | null) => open ?? experiment ?? firstRoot;
+
 /** Every stack path of a draft. */
 export const draftPaths = (draft: Draft) => draft.conditions.flatMap((c) => c.stacks.map((st) => st.path));
 
