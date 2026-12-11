@@ -129,7 +129,10 @@ export function JobsIndicator() {
   const sorted = sortJobs(jobs ?? []);
   const running = sorted.filter((j) => j.status === "running");
   const queued = sorted.filter((j) => j.status === "queued");
-  const busy = useLingering(running.length + queued.length > 0);
+  const active = running.length + queued.length > 0;
+  const lingering = useLingering(active);
+  // one finish chip: while the finish notice says how the run ended, the pill does not say it again
+  const busy = active || (lingering && toasts.length === 0);
   // opened from the pill, the pill stays while the list is open; opened from the quiet button, that button stays
   const [fromPill, setFromPill] = useState(false);
   const shown = busy || (open && fromPill);
