@@ -165,7 +165,7 @@ export function concordanceRows(rows: readonly Agreement[], which: "ccc" | "icc"
 }
 
 /** The scores of validation.csv, each a share from 0 to 1, in reading order, named as the tables name them. */
-const SCORES: { column: string; label: string }[] = ["dice", "f1", "precision", "recall", "mean_iou", "mAP"].map((column) => ({ column, label: columnLabel(column, null) }));
+export const SCORES: { column: string; label: string }[] = ["dice", "f1", "precision", "recall", "mean_iou", "mAP"].map((column) => ({ column, label: columnLabel(column, null) }));
 
 export function scoreRows(t: Table): DotRow[] {
   const r = t.rows[0];

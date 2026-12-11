@@ -321,21 +321,36 @@ export interface Job {
   left_out?: string[];
   /** A run repeated at another value of one setting: which, the value, and the repeated run's output folder. */
   sweep?: SweepNote | null;
+  /** The job this one waits for (a repeat's score waits for the repeat). */
+  after?: string | null;
 }
 
 export interface SweepNote {
   setting: string;
-  value: number;
+  /** A number, a choice (`"li"`), or for a folder sweep the folder read. */
+  value: number | string;
   parent: string;
 }
 
-/** One run of a sweep: its value, folder and state (the repeated run is `parent`). */
+/** One run of a sweep: its value (a choice's or folder's place in `Sweep.names`), folder and state (the repeated run is `parent`). */
 export interface SweepRun {
   value: number;
   path: string;
   job: string | null;
   status: string;
   parent: boolean;
+  /** The status of its latest score against a ground truth, when it was scored. */
+  score?: string | null;
+}
+
+/** One run's score over all its images, with its bootstrap 95% interval (validation_summary.csv). */
+export interface SweepScore {
+  value: number;
+  measure: string;
+  mean: number | null;
+  ci_low: number | null;
+  ci_high: number | null;
+  n: number;
 }
 
 /** One measure's Kruskal–Wallis test across its conditions (`gui/omnibus.py`); `q` corrected across the measures sent. */
@@ -361,6 +376,10 @@ export interface Sweep {
   label: string;
   unit: string | null;
   parent: string;
+  /** What was varied: a number setting, a choice (the threshold method), or the folder read. */
+  kind?: "number" | "choice" | "folder";
+  /** A choice's or folder's name at each place (`SweepRun.value`); empty for a number setting. */
+  names?: string[];
   conditions: string[];
   /** The runs' main measures, as per-sample columns. */
   measures: string[];
@@ -370,6 +389,8 @@ export interface Sweep {
   contrasts: { value: number; measure: string; group_a: string; group_b: string; cliffs_delta: number | null; p: number | null; q: number | null }[];
   /** `q`: the trend's p corrected over the run's measures at that value (Benjamini–Hochberg). */
   trends: { value: number; measure: string; rho: number | null; p: number | null; q?: number | null; n: number }[];
+  /** Each scored run's scores against its ground truth. */
+  scores?: SweepScore[];
 }
 
 export interface JobIn {

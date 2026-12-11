@@ -184,8 +184,8 @@ export const api = {
   job: (id: string) => get<Job>(`/jobs/${id}`),
   submitJob: (body: JobIn) => post<Job>("/jobs", body),
   cancelJob: (id: string) => post<Job>(`/jobs/${id}/cancel`, {}),
-  /** Repeat a run at other values of one number setting: one linked run per value. */
-  startSweep: (id: string, setting: string, values: number[]) => post<Job[]>(`/jobs/${id}/sweep`, { setting, values }),
+  /** Repeat a run at other values of one setting (numbers, choices, or folders for `input_dir`): one linked run per value, each then scored as the run was when `score`. */
+  startSweep: (id: string, setting: string, values: (number | string)[], score = false) => post<Job[]>(`/jobs/${id}/sweep`, { setting, values, score }),
   /** Run a job again without the stacks it could not measure (each by condition and file name, as failures.csv names them). */
   rerunJob: (id: string, skip: { condition: string; file: string }[]) => post<Job>(`/jobs/${id}/rerun`, { skip }),
   sweep: (path: string, order: string[] | null) => post<Sweep>("/sweep", { path, order }),

@@ -32,6 +32,8 @@ export interface Condition {
   /** Index into the condition series colours (0-based, --c-1 is 0; CONTROL_SERIES is the control's grey). */
   color: number;
   blanks: string[];
+  /** Blanks found for it but set aside (imaged unlike most of its stacks when it was filled): offered again when its stacks change. */
+  setAside?: string[];
   stacks: DraftStack[];
 }
 
@@ -157,6 +159,8 @@ type DraftAction =
   | { type: "removeBlank"; id: string; path: string }
   /** These stacks become their own condition's blanks (the answer to Run's question about files that look like blanks). */
   | { type: "stacksToBlanks"; paths: string[] }
+  /** Each condition named (by id) takes these blanks instead of its own, which are set aside. */
+  | { type: "useBlanks"; blanks: Record<string, string[]> }
   | { type: "eachTimePoint"; points: Record<string, number> }
   | { type: "timeAsCondition"; points: Record<string, number> };
 
@@ -197,6 +201,12 @@ function addStacks(c: Condition, paths: string[]): Condition {
 
 const addBlank = (c: Condition, path: string): Condition =>
   c.blanks.includes(path) ? c : { ...c, blanks: [...c.blanks, path], stacks: c.stacks.filter((s) => s.path !== path) };
+
+/** `c` with `blanks` as its blanks, the ones it had set aside (offered back the same way). */
+function useBlanks(c: Condition, blanks: string[]): Condition {
+  const aside = [...(c.setAside ?? []), ...c.blanks].filter((b) => !blanks.includes(b));
+  return { ...c, blanks: [...blanks], setAside: [...new Set(aside)] };
+}
 
 /** The blanks every condition shares (none when they differ, or there are no conditions). */
 function sharedBlanks(d: Draft): string[] {
@@ -261,6 +271,8 @@ function conditionEdit(d: Draft, a: DraftAction): Draft {
       return mapCondition(d, a.id, (c) => ({ ...c, blanks: c.blanks.filter((b) => b !== a.path) }));
     case "stacksToBlanks":
       return { ...d, conditions: d.conditions.map((c) => c.stacks.filter((s) => a.paths.includes(s.path)).reduce((acc, s) => addBlank(acc, s.path), c)) };
+    case "useBlanks":
+      return { ...d, conditions: d.conditions.map((c) => (a.blanks[c.id] ? useBlanks(c, a.blanks[c.id]!) : c)) };
     case "acceptSuggestions":
       return acceptSuggestions(d);
     case "eachTimePoint":
