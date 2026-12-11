@@ -56,7 +56,7 @@ describe("a run's tables in words", () => {
   });
 
   it("names a depth run's per-window columns by measure and window, as the board does", () => {
-    expect(pickerLabels(["lambda_um", "auc_normalized_full"], "depth")).toEqual({ lambda_um: "Penetration constant λ (µm)", auc_normalized_full: "Normalised AUC, full depth (µm)" });
+    expect(pickerLabels(["lambda_um", "auc_normalized_full"], "depth")).toEqual({ lambda_um: "Penetration constant λ (µm)", auc_normalized_full: "Normalised AUC (µm), full depth" });
     expect(cellText("auc_normalized_0_100um", col("metric", "text"), "depth")).toBe("Normalised AUC, 0–100 µm");
   });
 

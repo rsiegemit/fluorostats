@@ -65,7 +65,8 @@ const COLUMN_WORDS: Record<string, string> = {
   // statistics (stats, power)
   strata: "Strata",
   n_strata: "Strata",
-  source: "Source of variation",
+  // the word a two-factor test (its source of variation) and a user's own column (where a sample came from) share
+  source: "Source",
   H: "H (Scheirer–Ray–Hare)",
   df: "Degrees of freedom",
   z: "z",

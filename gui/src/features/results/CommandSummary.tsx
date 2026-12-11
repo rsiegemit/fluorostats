@@ -53,7 +53,7 @@ function StatsView({ table: t, view, tool, conditions }: { table: Table; view: E
     const metrics = [...new Set(tests.map((c) => c.metric))].map((m) => columnSpec(tool, m));
     return (
       <>
-        <p className={st.verdict}>{testsVerdict(tests, metrics)}</p>
+        <p className={st.verdict}>{testsVerdict(tests, metrics, conditions.afterRun)}</p>
         <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
         <ContrastsTable tests={tests} metrics={metrics} />
       </>

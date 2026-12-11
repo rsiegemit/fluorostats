@@ -6,7 +6,7 @@ import { metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
-import { conditionOrder, controlOf } from "./board/runFacts";
+import { conditionOrder, controlColor, controlOf } from "./board/runFacts";
 import { censoredNote, censoredSamples, metricAxis, trendHeadline, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import st from "./SummaryTab.module.css";
 import s from "./charts.module.css";
@@ -15,6 +15,10 @@ import s from "./charts.module.css";
 export interface Conditions {
   order: readonly string[];
   control: string | null;
+  /** The table is a run's own (a side run on it): its tests were chosen after that run, outside its own tests. */
+  afterRun?: boolean;
+  /** The source run's colour for its control, when the user chose one. */
+  controlColor?: string | null;
 }
 
 /** The conditions of the run a stats run read its table from (a run of this app whose folder holds it); none for any other table. */
@@ -24,7 +28,7 @@ export function useSourceConditions(config: Run["config"]): Conditions {
   const jobs = useJobs().data;
   const isRun = !!folder && !!jobs?.some((j) => j.output_dir === folder);
   const source = useRun(isRun ? folder : null).data?.config ?? null;
-  return { order: conditionOrder(source), control: controlOf(source) };
+  return { order: conditionOrder(source), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source) };
 }
 
 /** A stats run's note on λ values beyond the depths sampled in its source table (right-censored, so left out of its tests); none when there are none. */
