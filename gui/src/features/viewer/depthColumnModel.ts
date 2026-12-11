@@ -10,6 +10,18 @@ export function depthTicks(lengthUm: number, most = 5): number[] {
   return Array.from({ length: Math.floor(lengthUm / step + 1e-9) + 1 }, (_, i) => i * step);
 }
 
+/** Up to this length the ruler is in µm, as the scale bar is (`maths.niceScaleBar`). */
+const MAX_UM = 10_000;
+
+/** The ruler's unit for a column `spanUm` long, as the scale bar says lengths: pixels for an axis the file records
+    no size for (1 µm per pixel was assumed), nm under a micrometre, mm from 10 mm; `per`: that unit's count per µm. */
+export function depthUnit(spanUm: number, pixels: boolean): { unit: string; per: number } {
+  if (pixels) return { unit: "px", per: 1 };
+  if (spanUm > 0 && spanUm < 1) return { unit: "nm", per: 1000 };
+  if (spanUm >= MAX_UM) return { unit: "mm", per: 0.001 };
+  return { unit: "µm", per: 1 };
+}
+
 /** The plane under a point `t` of the way down (0–1) a column of `length` planes. */
 export const planeAt = (t: number, length: number) => Math.round(Math.min(1, Math.max(0, t)) * Math.max(0, length - 1));
 

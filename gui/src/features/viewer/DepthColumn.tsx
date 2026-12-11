@@ -2,7 +2,7 @@ import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { Axis } from "@/api/types";
 import { useApp } from "@/app/store";
 import { fmtNumber } from "@/lib/format";
-import { countsPath, depthTicks, planeAt, planeFraction } from "./depthColumnModel";
+import { countsPath, depthTicks, depthUnit, planeAt, planeFraction } from "./depthColumnModel";
 import type { Step } from "./StackFoot";
 import s from "./DepthColumn.module.css";
 
@@ -47,7 +47,7 @@ const clear = (tickAt: number, markerAt: number, r: Room) => {
 
 /** The column beside the image: depth runs down, structures found at each depth run right, and the
     marker is the plane on screen. Click or drag to move; the keys (↑ ↓ , . Shift, Home, End) are the viewer's. */
-export function DepthColumn({ step: { axis, length, umPerStep }, height }: { step: Step; height: number }) {
+export function DepthColumn({ step: { axis, length, umPerStep, pixels = false }, height }: { step: Step; height: number }) {
   const track = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLSpanElement>(null);
   const value = Math.min(useApp((st) => st.index[axis]), length - 1);
@@ -61,10 +61,12 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
   const shown = found ?? (signal && signal.length === length ? signal : null);
   const area = shown ? countsPath(shown, AREA_W, AREA_H) : null;
   const at = planeFraction(value, length);
-  const um = fmtNumber(value * umPerStep, 1);
-  const span = (length - 1) * umPerStep || 1;
+  // in the scale bar's unit: px for an axis the file gives no size, nm or mm at the ends of the range
+  const { unit, per } = depthUnit((length - 1) * umPerStep, pixels);
+  const here = `${fmtNumber(value * umPerStep * per, 1)} ${unit}`;
+  const span = (length - 1) * umPerStep * per || 1;
   const room = useRoom(track, words, found ? 3 : 2);
-  const ticks = depthTicks((length - 1) * umPerStep).filter((t) => !room || clear(t / span, at, room));
+  const ticks = depthTicks((length - 1) * umPerStep * per).filter((t) => !room || clear(t / span, at, room));
 
   const fromPointer = (clientY: number) => {
     const r = track.current!.getBoundingClientRect();
@@ -85,7 +87,7 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
         aria-valuemin={0}
         aria-valuemax={length - 1}
         aria-valuenow={value}
-        aria-valuetext={`${um} µm, slice ${value + 1} of ${length}`}
+        aria-valuetext={`${here}, slice ${value + 1} of ${length}`}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           e.currentTarget.focus();
@@ -100,22 +102,22 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
         </svg>
         {ticks.map((t) => (
           <span key={t} className={s.tick} style={{ top: `${(t / span) * 100}%` }} aria-hidden="true">
-            {fmtNumber(t, 0)} µm
+            {fmtNumber(t, 0)} {unit}
           </span>
         ))}
-        <Marker words={words} at={at} um={um} plane={`slice ${value + 1}`} found={found ? `${found[value]} found` : null} />
+        <Marker words={words} at={at} depth={here} plane={`slice ${value + 1}`} found={found ? `${found[value]} found` : null} />
       </div>
     </div>
   );
 }
 
 /** The plane on screen: a brass rule out from the axis, its depth and slice to the right. */
-function Marker({ words, at, um, plane, found }: { words: RefObject<HTMLSpanElement>; at: number; um: string; plane: string; found: string | null }) {
+function Marker({ words, at, depth, plane, found }: { words: RefObject<HTMLSpanElement>; at: number; depth: string; plane: string; found: string | null }) {
   return (
     <span className={s.marker} style={{ top: `${at * 100}%` }} aria-hidden="true">
       <span className={s.markerLine} />
       <span ref={words} className={s.markerText}>
-        <span className={s.markerValue}>{um} µm</span>
+        <span className={s.markerValue}>{depth}</span>
         <span className={s.markerPlane}>{plane}</span>
         {found && <span className={s.markerPlane}>{found}</span>}
       </span>

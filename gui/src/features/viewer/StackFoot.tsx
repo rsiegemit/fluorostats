@@ -15,6 +15,8 @@ export interface Step {
   axis: Axis;
   length: number;
   umPerStep: number;
+  /** The file records no size along this axis: its ruler says pixels, as the scale bar does. */
+  pixels?: boolean;
 }
 
 /** The scale bar's longest length on screen (px), and its longest share of the image's width shown. */
