@@ -5,6 +5,7 @@ import type { RunFile, Table } from "@/api/types";
 import { TEST_CATALOG } from "@/test/catalog";
 import { commandTarget, isGroupable, isResultsTable, resultFigure } from "./tableModel";
 import { TablesTab } from "./TablesTab";
+import { TOOLS } from "@/features/results/board/tools";
 
 const contrasts: Table = { columns: ["metric", "group_a", "group_b", "cliffs_delta", "q"], rows: [["volume_fraction", "Control", "Treated", 1, 0.09]], truncated: false };
 const perStack: Table = { columns: ["group", "stack", "volume_fraction"], rows: [["Control", "c1", 0.1], ["Control", "c2", 0.2], ["Treated", "t1", 0.3]], truncated: false };
@@ -32,7 +33,7 @@ const analyse = () => userEvent.click(screen.getByRole("button", { name: "Analys
 /** The table Compare groups runs on, read off the dialog it opens (then closed); null when the menu does not offer it. */
 async function compareTarget(): Promise<string | null> {
   await analyse();
-  const item = screen.queryByRole("menuitem", { name: "Compare groups…" });
+  const item = screen.queryByRole("menuitem", { name: `${TOOLS.compare.name}…` });
   if (!item) {
     await userEvent.keyboard("{Escape}");
     return null;
@@ -76,7 +77,7 @@ describe("TablesTab", () => {
     render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
     await analyse();
     const items = [...screen.getByRole("menu", { name: "Analyse" }).querySelectorAll("[role^='menuitem']")].map((i) => i.textContent);
-    expect(items).toEqual(["Compare groups…", "Trend across groups…", "Make a figure…", "Plan sample size…", "Agree with another measure…", "Add another table's columns…", "Chart this table"]);
+    expect(items).toEqual([`${TOOLS.compare.name}…`, `${TOOLS.trend.name}…`, "Make a figure…", "Plan sample size…", "Agree with another measure…", "Add another table's columns…", "Chart this table"]);
     await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Chart this table" }));
     expect(screen.getByRole("region", { name: "Chart of domains_per_stack.csv" })).toBeInTheDocument();
     await analyse();
