@@ -129,9 +129,11 @@ describe("the answer of a table's tests, first, in words", () => {
   const spec = (column: string, label: string) => ({ column, label, format: "number" }) as MetricSpec;
   const metrics = [spec("area", "Area"), spec("count", "Count")];
 
-  it("names each clear difference, the condition that is higher, its δ and q; and how many are not clear", () => {
+  it("names each clear difference in its table's order, with the table's own δ and q; and how many are not clear", () => {
     const tests = [c("area", "1", "3", 0.043, -1), c("area", "1", "5", 0.043, -1), c("area", "3", "5", 0.3, -0.33), c("count", "1", "3", 0.6, 0.1)];
-    expect(testsVerdict(tests, metrics)).toBe("Clear: Area, 3 higher than 1 (Cliff's δ +1.00, q = 0.043); Area, 5 higher than 1 (Cliff's δ +1.00, q = 0.043). Not clear: 2 other comparisons (q ≥ 0.05).");
+    expect(testsVerdict(tests, metrics)).toBe("Clear: Area, 1 lower than 3 (Cliff's δ −1.00, q = 0.043); Area, 1 lower than 5 (Cliff's δ −1.00, q = 0.043). Not clear: 2 other comparisons (q ≥ 0.05).");
+    // the sign the sentence gives is the table's: Day 5 against Day 1 at −0.71 is "Day 5 lower than Day 1 (δ −0.71)"
+    expect(testsVerdict([c("dead", "Day 5", "Day 1", 0.035, -0.71)], [spec("dead", "Dead coverage")])).toBe("Clear: Dead coverage, Day 5 lower than Day 1 (Cliff's δ −0.71, q = 0.035).");
   });
 
   it("says plainly when nothing is clear, with the closest test, and names a stratum", () => {
@@ -146,15 +148,15 @@ describe("the answer of a table's tests, first, in words", () => {
       { metric: "count", q: 0.5 },
     ];
     expect(testsVerdict(pairs, metrics, false, overall)).toBe(
-      "The groups differ overall in Area (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: Area, 3 higher than 1, q = 0.12).",
+      "The groups differ overall in Area (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: Area, 1 lower than 3, q = 0.12).",
     );
     // nothing differs overall either: said as before, the across-groups test named once
-    expect(testsVerdict(pairs, metrics, false, [{ metric: "area", q: 0.2 }])).toBe("No clear difference (every q ≥ 0.05; the closest: Area, 3 higher than 1, q = 0.12). Kruskal–Wallis across all groups: none clear.");
+    expect(testsVerdict(pairs, metrics, false, [{ metric: "area", q: 0.2 }])).toBe("No clear difference (every q ≥ 0.05; the closest: Area, 1 lower than 3, q = 0.12). Kruskal–Wallis across all groups: none clear.");
   });
 
   it("adds the test across all groups after the clear pairs", () => {
     const tests = [c("area", "1", "3", 0.043, -1)];
-    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 3 higher than 1 (Cliff's δ +1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Area (q = 0.01).");
+    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 1 lower than 3 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Area (q = 0.01).");
   });
 });
 
