@@ -40,7 +40,7 @@ test("a run repeated at two other values shows each measure against the setting"
   await expect(share.getByText(/^The conclusion \(|^There is no conclusion|^No pair of conditions differs clearly/)).toBeVisible();
   // Regression (corr L8, L9.1): a value with no clear pair states its Kruskal–Wallis q, or has none to state (two conditions)
   const noPair = share.getByText(/^No pair of conditions differs clearly/);
-  if (await noPair.count()) await expect(noPair).toHaveText(/^No pair of conditions differs clearly at this run's own value \(the highest mean against the lowest, q [=<] [^;)]+(; Kruskal–Wallis q [=<] [^)]+)?\)/);
+  if (await noPair.count()) await expect(noPair).toHaveText(/^No pair of conditions differs clearly at this run's own value \(the high(er|est) mean against the lowest, q (< )?[\d.]+(; Kruskal–Wallis q (< )?[\d.]+)?\)/);
   await expect(panel.getByText(/Settings tried after seeing the data are not independent tests/)).toBeVisible();
   await expect(share.getByRole("table").getByRole("row")).toHaveCount(4);
 
