@@ -46,12 +46,78 @@ def _refusal(groups: list[np.ndarray]) -> str:
     return ""
 
 
-def spearman_trend(samples: Sequence[ArrayLike]) -> dict:
-    """Spearman's ρ of the values against their condition's position (``samples[0]``
-    is position 1), with its two-sided p (`scipy.stats.spearmanr`'s t approximation).
+def _exact_spearman_p(groups: list[np.ndarray]) -> float:
+    """The exact permutation p of Spearman's ρ between the values of ``groups`` and
+    their group's position, ties included: over every assignment of the pooled values
+    to groups of these sizes, each equally likely. With the groups' sizes and the
+    values' ranks fixed, ρ rises with S = Σ (a group's position rank x the ranks of
+    its values), so S's distribution is walked one value at a time. Two-sided: twice
+    the smaller one-sided p, capped at 1, as the exact Jonckheere-Terpstra."""
+    sizes = tuple(g.size for g in groups)
+    k = len(sizes)
+    pooled = np.concatenate(groups)
+    # doubled midranks: whole numbers, so S is counted exactly
+    value_rank = np.rint(2 * _sps.rankdata(pooled)).astype(int)
+    position = np.concatenate([np.full(s, i) for i, s in enumerate(sizes)])
+    group_rank = [int(r) for r in np.rint(2 * _sps.rankdata(position))[np.cumsum(sizes) - 1]]
+    observed = sum(group_rank[g] * int(r) for g, r in zip(position, value_rank))
+    # state: (values placed per group, S so far) -> number of assignments
+    dist: dict[tuple[tuple[int, ...], int], int] = {((0,) * k, 0): 1}
+    for r in value_rank:
+        nxt: dict[tuple[tuple[int, ...], int], int] = {}
+        for (placed, s), ways in dist.items():
+            for g in range(k):
+                if placed[g] < sizes[g]:
+                    key = (
+                        placed[:g] + (placed[g] + 1,) + placed[g + 1 :],
+                        s + group_rank[g] * int(r),
+                    )
+                    nxt[key] = nxt.get(key, 0) + ways
+        dist = nxt
+    total = sum(dist.values())
+    greater = sum(w for (_, s), w in dist.items() if s >= observed) / total
+    less = sum(w for (_, s), w in dist.items() if s <= observed) / total
+    return min(1.0, 2 * min(greater, less))
 
-    Returns ``{"rho", "p", "n", "n_groups", "reason"}``; ρ and p are NaN, with the
-    reason, when fewer than two conditions have a value or every value is equal.
+
+def _permutation_spearman_p(groups: list[np.ndarray], resamples: int, seed: int) -> float:
+    """Spearman's ρ p as `_exact_spearman_p`, from ``resamples`` random assignments of
+    the pooled values to the groups (seeded: the same p every run), each p counting the
+    observed assignment ((count + 1) / (resamples + 1)). Two-sided as the exact p."""
+    pooled = np.concatenate(groups)
+    position = np.concatenate([np.full(g.size, i + 1.0) for i, g in enumerate(groups)])
+    pos_rank = _sps.rankdata(position)
+    value_rank = _sps.rankdata(pooled)
+    observed = float(pos_rank @ value_rank)
+    rng = np.random.default_rng(seed)
+    shuffled = rng.permuted(np.tile(value_rank, (resamples, 1)), axis=1)
+    s = shuffled @ pos_rank
+    tol = 1e-9 * abs(observed)  # the same S, summed in another order
+    greater = (np.count_nonzero(s >= observed - tol) + 1) / (resamples + 1)
+    less = (np.count_nonzero(s <= observed + tol) + 1) / (resamples + 1)
+    return min(1.0, 2 * min(greater, less))
+
+
+SPEARMAN_EXACT, SPEARMAN_PERMUTATION, SPEARMAN_T = "exact", "permutation", "t approximation"
+# The exact Spearman p walks about (product of (nᵢ + 1)) x N states: past this many it
+# takes seconds, and a seeded random sample of SPEARMAN_RESAMPLES assignments is used.
+SPEARMAN_EXACT_COST = 50_000
+SPEARMAN_RESAMPLES = 100_000
+SPEARMAN_SEED = 0
+
+
+def spearman_trend(samples: Sequence[ArrayLike], method: str | None = None) -> dict:
+    """Spearman's ρ of the values against their condition's position (``samples[0]``
+    is position 1), with its two-sided p by permutation for a small design, under the
+    exact Mann-Whitney's policy (``method``, as `stats.mwu_method`: "exact", the
+    default, up to `stats.EXACT_MAX_N` values): exact (`_exact_spearman_p`, ties
+    included) up to `SPEARMAN_EXACT_COST`, else from `SPEARMAN_RESAMPLES` seeded random
+    assignments (`_permutation_spearman_p`). A larger design, or the "scipy"
+    method, has `scipy.stats.spearmanr`'s t approximation, which for a few values claims
+    a p no arrangement can reach. ``p_method`` says which.
+
+    Returns ``{"rho", "p", "p_method", "n", "n_groups", "reason"}``; ρ and p are NaN,
+    with the reason, when fewer than two conditions have a value or every value is equal.
     """
     groups = _clean(samples)
     n = int(sum(g.size for g in groups))
@@ -61,9 +127,18 @@ def spearman_trend(samples: Sequence[ArrayLike]) -> dict:
         return {"rho": np.nan, "p": np.nan, "n": n, "n_groups": n_groups, "reason": reason}
     position = np.concatenate([np.full(g.size, i + 1.0) for i, g in enumerate(groups)])
     res = _sps.spearmanr(position, np.concatenate(groups))
+    kept = [g for g in groups if g.size]
+    if stats.mwu_method(method) != "exact" or n > stats.EXACT_MAX_N:
+        p, p_method = float(res.pvalue), SPEARMAN_T
+    elif math.prod(g.size + 1 for g in kept) * n <= SPEARMAN_EXACT_COST:
+        p, p_method = _exact_spearman_p(kept), SPEARMAN_EXACT
+    else:
+        p = float(_permutation_spearman_p(kept, SPEARMAN_RESAMPLES, SPEARMAN_SEED))
+        p_method = SPEARMAN_PERMUTATION
     return {
         "rho": float(res.statistic),
-        "p": float(res.pvalue),
+        "p": p,
+        "p_method": p_method,
         "n": n,
         "n_groups": n_groups,
         "reason": "",
@@ -189,6 +264,12 @@ __all__ = [
     "JT_EXACT",
     "JT_NORMAL",
     "MIN_GROUPS",
+    "SPEARMAN_EXACT",
+    "SPEARMAN_EXACT_COST",
+    "SPEARMAN_PERMUTATION",
+    "SPEARMAN_RESAMPLES",
+    "SPEARMAN_SEED",
+    "SPEARMAN_T",
     "jonckheere_terpstra",
     "spearman_trend",
 ]

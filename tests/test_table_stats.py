@@ -337,17 +337,17 @@ def test_trend_equals_the_library_in_order_with_bh_per_test():
     d = _design(df, order=("C", "A", "B"))
     out = table_stats.trend(d)
     tab, means = out["trend.csv"], out["trend_means.csv"]
-    # 24 values in three groups: the JT p is exact (its test says so)
+    # 24 values in three groups: the Spearman and JT p are exact (their tests say so)
     assert (
-        list(tab["test"]) == [table_stats.SPEARMAN_TREND_TEST] * 2 + [table_stats.JT_EXACT_TEST] * 2
+        list(tab["test"]) == [table_stats.SPEARMAN_EXACT_TEST] * 2 + [table_stats.JT_EXACT_TEST] * 2
     )
     assert set(tab["order"]) == {"C < A < B"}
     samples = [df.loc[df.group == g, "m1"].to_numpy() for g in ("C", "A", "B")]
     rho = stats_trend.spearman_trend(samples)
     jt = stats_trend.jonckheere_terpstra(samples)
     m1 = tab[tab.metric == "m1"].set_index("test")
-    assert m1.loc[table_stats.SPEARMAN_TREND_TEST, "statistic"] == rho["rho"]
-    assert np.isnan(m1.loc[table_stats.SPEARMAN_TREND_TEST, "z"])
+    assert m1.loc[table_stats.SPEARMAN_EXACT_TEST, "statistic"] == rho["rho"]
+    assert np.isnan(m1.loc[table_stats.SPEARMAN_EXACT_TEST, "z"])
     assert (
         m1.loc[table_stats.JT_EXACT_TEST, ["statistic", "z", "p"]] == [jt["J"], jt["z"], jt["p"]]
     ).all()

@@ -96,7 +96,7 @@ def test_spearman_trend_equals_rho_on_any_increasing_coding():
     rng = np.random.default_rng(3)
     hours = (4, 12, 24, 72)
     groups = [rng.normal(h / 24, 0.4, 5) for h in hours]
-    r = stats_trend.spearman_trend(groups)
+    r = stats_trend.spearman_trend(groups, method="scipy")  # the t approximation, as scipy
     on_hours = sps.spearmanr(np.repeat(hours, 5), np.concatenate(groups))
     assert r["rho"] == pytest.approx(on_hours.statistic, rel=1e-12)
     assert r["p"] == pytest.approx(on_hours.pvalue, rel=1e-12)
@@ -117,3 +117,45 @@ def test_nan_values_are_left_out_and_degenerate_samples_refused():
         assert np.isnan(flat["p"]) and flat["reason"] == "every value is the same"
     two = stats_trend.jonckheere_terpstra([[1.0], [2.0]])
     assert two["var"] == pytest.approx(0.25) and two["J"] == 1.0
+
+
+def test_a_small_design_has_the_exact_spearman_p_no_lower_than_it_can_be():
+    # four conditions of one value each, in order: 2 of the 4! orders are as extreme
+    one_each = stats_trend.spearman_trend([[1.0], [2.0], [3.0], [4.0]])
+    assert one_each["rho"] == pytest.approx(1.0)
+    assert one_each["p"] == pytest.approx(2 / 24) and one_each["p_method"] == "exact"
+    # three against three, apart: 2 of the C(6, 3) = 20 splits
+    three = stats_trend.spearman_trend([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    assert three["p"] == pytest.approx(2 / 20)
+    # the t approximation claims far less
+    assert stats_trend.spearman_trend([[1.0], [2.0], [3.0], [4.0]], method="scipy")["p"] < 1e-10
+
+
+def test_the_exact_spearman_p_counts_every_arrangement_ties_included():
+
+    groups = [np.array([1.0, 2.0]), np.array([2.0, 5.0]), np.array([4.0, 4.0])]
+    pooled = np.concatenate(groups)
+    position = np.repeat([1, 2, 3], 2)
+    observed = sps.spearmanr(position, pooled).statistic
+    rhos = [
+        sps.spearmanr(position, pooled[list(p)]).statistic for p in permutations(range(6))
+    ]
+    greater = np.mean([r >= observed - 1e-12 for r in rhos])
+    less = np.mean([r <= observed + 1e-12 for r in rhos])
+    assert stats_trend._exact_spearman_p(groups) == pytest.approx(min(1.0, 2 * min(greater, less)))
+
+
+def test_a_larger_small_design_has_a_seeded_permutation_spearman_p():
+    rng = np.random.default_rng(5)
+    groups = [rng.normal(0.3 * i, 1, 4) for i in range(6)]  # (5 ** 6) x 24 states: sampled
+    r = stats_trend.spearman_trend(groups)
+    assert r["p_method"] == stats_trend.SPEARMAN_PERMUTATION
+    assert r["p"] == stats_trend.spearman_trend(groups)["p"]  # seeded: the same every run
+    # it agrees with the exact p where both can be had
+    small = [rng.normal(0.3 * i, 1, 5) for i in range(4)]
+    exact = stats_trend._exact_spearman_p(small)
+    sampled = stats_trend._permutation_spearman_p(small, 100_000, 0)
+    assert sampled == pytest.approx(exact, abs=0.005)
+    # beyond the exact policy's size, the t approximation
+    big = [rng.normal(0.1 * i, 1, 20) for i in range(3)]
+    assert stats_trend.spearman_trend(big)["p_method"] == stats_trend.SPEARMAN_T
