@@ -13,6 +13,21 @@ describe("plain Tab in WebKit", () => {
     const tab = (id: string) => document.getElementById(id)!.getAttribute("tabindex");
     expect([tab("a"), tab("b"), tab("c"), tab("d"), tab("e")]).toEqual(["0", "0", "-1", null, null]);
   });
+  it("puts checkboxes, sliders and radios in the Tab order too, never a disabled one or one that sets its own", () => {
+    document.body.innerHTML = `<input id="c" type="checkbox"><input id="r" type="range"><input id="o" type="radio" name="g"><input id="x" type="checkbox" disabled><input id="y" type="checkbox" tabindex="-1"><input id="t">`;
+    tabInto(document);
+    const tab = (id: string) => document.getElementById(id)!.getAttribute("tabindex");
+    expect([tab("c"), tab("r"), tab("o"), tab("x"), tab("y"), tab("t")]).toEqual(["0", "0", "0", null, "-1", null]);
+  });
+  it("reaches a control that is enabled after it was drawn disabled", async () => {
+    document.body.innerHTML = `<button id="run" disabled>Run</button>`;
+    const stop = tabToEveryControl(document, true);
+    const run = document.getElementById("run")!;
+    expect(run.getAttribute("tabindex")).toBeNull();
+    run.removeAttribute("disabled");
+    await vi.waitFor(() => expect(run.getAttribute("tabindex")).toBe("0"));
+    stop();
+  });
   it("does nothing outside WebKit", () => {
     document.body.innerHTML = `<button id="a">A</button>`;
     tabToEveryControl(document, false)();
