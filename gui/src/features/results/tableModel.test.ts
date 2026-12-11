@@ -4,9 +4,9 @@ import { conditionRows, formatCell, formatNumber, nextSort, sortRows, typeColumn
 const table: Table = {
   columns: ["group", "n", "volume_fraction", "truncated", "empty"],
   rows: [
-    ["GelMA", 3, 0.0306, "False", null],
-    ["ALMA 1%", 10, null, "True", null],
-    ["ALMA 0.5%", 2, 0.0000669, "false", null],
+    ["Gel A", 3, 0.0306, "False", null],
+    ["Gel B 1%", 10, null, "True", null],
+    ["Gel B 0.5%", 2, 0.0000669, "false", null],
   ],
   truncated: false,
 };
@@ -67,9 +67,9 @@ describe("formatNumber", () => {
 describe("sorting", () => {
   it("sorts numbers numerically with missing values last both ways", () => {
     const asc = sortRows(table.rows, { column: 2, dir: "asc" }).map((r) => r[0]);
-    expect(asc).toEqual(["ALMA 0.5%", "GelMA", "ALMA 1%"]);
+    expect(asc).toEqual(["Gel B 0.5%", "Gel A", "Gel B 1%"]);
     const desc = sortRows(table.rows, { column: 2, dir: "desc" }).map((r) => r[0]);
-    expect(desc).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%"]);
+    expect(desc).toEqual(["Gel A", "Gel B 0.5%", "Gel B 1%"]);
   });
 
   it("sorts text naturally and is stable", () => {

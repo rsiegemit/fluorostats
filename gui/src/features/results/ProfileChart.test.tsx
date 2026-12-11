@@ -17,3 +17,11 @@ describe("a profile chart", () => {
     expect(container.querySelectorAll("[data-value-mark]")).toHaveLength(0);
   });
 });
+
+describe("a share's band (r10 extrusion N7)", () => {
+  it("never reaches below 0", () => {
+    const share = [{ name: "A", series: 0, n: 3, points: [{ depth: 0, mean: 0.02, sem: 0.05 }, { depth: 1, mean: 0.1, sem: 0.01 }] }];
+    expect(profileDomains(share, "percent").y[0]).toBe(0);
+    expect(profileDomains(share).y[0]).toBeCloseTo(-0.03);
+  });
+});

@@ -5,7 +5,7 @@ import { fileStem } from "@/lib/format";
 import { humanise, metricInfo } from "@/lib/metrics";
 
 export interface Figure {
-  /** Name without extension, relative to the run folder ("figures/GelMA_1_qc"). */
+  /** Name without extension, relative to the run folder ("figures/Gel A_1_qc"). */
   stem: string;
   title: string;
   /** The PNG shown in the gallery, when there is one. */
@@ -59,7 +59,7 @@ const SUMMARY_TITLES: Record<string, string> = {
 /**
  * A figure's title: a figure of one measure by the measure's name ("fig_auc_normalized_0_100um"
  * → "Normalised AUC, 0–100 µm"), the depth curves by what they show, any other file by its
- * name in words ("figures/GelMA-ALMA_1_2_qc" → "GelMA-ALMA 1 2 qc").
+ * name in words ("figures/Gel A-Gel B_1_2_qc" → "Gel A-Gel B 1 2 qc").
  */
 export function figureTitle(stem: string): string {
   const base = stem.split("/").pop() ?? stem;
@@ -83,19 +83,19 @@ const KIND_WORDS: Record<string, string> = { box: "box plot", bar: "bar chart", 
 /** A per-stack live/dead figure's ending (`viability_batch`: `<condition>_<label>_livedead`). */
 const LIVEDEAD = /_livedead$/i;
 
-/** Words whose opening phrase comes twice running said once: "Day 1 Day 1 GelMA" → "Day 1 GelMA" (a condition before a label that starts with it). */
+/** Words whose opening phrase comes twice running said once: "Day 1 Day 1 Gel A" → "Day 1 Gel A" (a condition before a label that starts with it). */
 function onceOver(text: string): string {
   const w = text.split(" ");
   for (let k = Math.floor(w.length / 2); k >= 1; k--) {
-    // said once however often it repeats ("GelMA 1 day GelMA 1 day GelMA 1 day 1", from runs before labels dropped it)
+    // said once however often it repeats ("Gel A 1 day Gel A 1 day Gel A 1 day 1", from runs before labels dropped it)
     if (w.slice(0, k).join(" ").toLowerCase() === w.slice(k, 2 * k).join(" ").toLowerCase()) return onceOver(w.slice(k).join(" "));
   }
   return text;
 }
 
 /** Sample names by figure file stem, from run_config.json's `figure_labels` (stem → stack
- * label, as the run named its figures): "ALMA_1.5_dextran_2" → "ALMA 1.5 % dextran 2". A
- * label that does not name its condition gets it in front ("S1" in GelMA → "GelMA S1").
+ * label, as the run named its figures): "Gel B_1.5_dextran_2" → "Gel B 1.5 % dextran 2". A
+ * label that does not name its condition gets it in front ("S1" in Gel A → "Gel A S1").
  * Runs that did not record `figure_labels` get none: their figures keep their stems. */
 export function sampleNames(config: Record<string, unknown> | null | undefined): Map<string, string> {
   type Loose = { name?: unknown; stacks?: unknown; label?: unknown } | null | undefined;
@@ -122,7 +122,7 @@ const SUFFIX: Record<string, { re: RegExp; what: string }> = {
   "3d": { re: /[_-]3d$/i, what: "3D" },
 };
 
-/** A per-stack figure's caption: the sample's name and what it shows ("GelMA S1, quality check"). */
+/** A per-stack figure's caption: the sample's name and what it shows ("Gel A S1, quality check"). */
 export function figureCaption(stem: string, groupId: string, names: ReadonlyMap<string, string>): string {
   const base = stem.split("/").pop() ?? stem;
   if (groupId === "overlay") return overlayCaption(stem);
@@ -134,7 +134,7 @@ export function figureCaption(stem: string, groupId: string, names: ReadonlyMap<
 }
 
 /** A segmentation overlay (`overlays/<condition>/<file>_overlay`, the run's input folders mirrored) by its condition and
-    sample, the condition once: "Tube A · 1", "GelMA 2"; an overlay outside a condition folder by its sample. */
+    sample, the condition once: "Tube A · 1", "Gel A 2"; an overlay outside a condition folder by its sample. */
 function overlayCaption(stem: string): string {
   const parts = stem.split("/");
   // "s1.ome_overlay": the sample is the file without its format, ".ome" too

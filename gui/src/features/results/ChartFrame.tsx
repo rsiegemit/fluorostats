@@ -56,6 +56,8 @@ export interface ChartData {
 
 interface ChartFrameProps {
   title: string;
+  /** The title is said by a control beside it (a measure menu): kept for the saved files and screen readers, not shown twice. */
+  titleShown?: boolean;
   help?: ReactNode;
   /** Controls above the plot (measure menus). */
   controls?: ReactNode;
@@ -66,7 +68,7 @@ interface ChartFrameProps {
 }
 
 /** A chart card: title and help, save buttons, the plot, its key, and a data table the keyboard can open. */
-export function ChartFrame({ title, help, controls, legend, data, children }: ChartFrameProps) {
+export function ChartFrame({ title, titleShown = true, help, controls, legend, data, children }: ChartFrameProps) {
   useTallied(title);
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -74,7 +76,7 @@ export function ChartFrame({ title, help, controls, legend, data, children }: Ch
     <figure className={s.card} data-chart="">
       <div className={s.head}>
         <figcaption className={s.caption}>
-          <span className={s.chartTitle}>{title}</span>
+          <span className={titleShown ? s.chartTitle : "visually-hidden"}>{title}</span>
           {help && <span className={s.help}>{help}</span>}
         </figcaption>
         <span className={s.actions}>
