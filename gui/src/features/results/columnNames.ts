@@ -249,7 +249,30 @@ export const correctionText = (v: string) =>
 export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
 
 /** A cell for display: p and q to two significant figures, δ signed, a measure's name in words, true minus signs. */
-export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId | null): string {
+/** The decimals a column of measured values is shown with, all alike: its largest value's three
+    significant figures ("2.31" makes "0.14" beside it, never "0.143"); undefined when a value is tiny
+    or huge (each keeps its scientific form) or there is none. */
+export function columnDecimals(values: readonly number[]): number | undefined {
+  const finite = values.filter((v) => Number.isFinite(v) && v !== 0).map(Math.abs);
+  if (finite.length === 0 || finite.some((a) => a < 1e-3 || a >= 1e7)) return undefined;
+  const top = Math.max(...finite);
+  return top >= 100 ? 0 : top >= 10 ? 1 : top >= 1 ? 2 : 3;
+}
+
+/** `n` with exactly `decimals` decimals, grouped from 10,000 up, with the real minus. */
+const fixedText = (n: number, decimals: number) =>
+  n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: Math.abs(n) >= 10000 }).replace(/^-/, MINUS);
+
+/** What a number column's values are multiplied by on screen: 100 for a share, shown in % as the board
+    shows it (a condition summary's statistic of one too, its count aside); else 1. */
+export function shownScale(column: Column, tool: AnalysisId | null): number {
+  const summary = summaryColumn(column.name, tool);
+  if (summary && summary.stat !== "count" && metricInfo(summary.measure, tool).format === "percent") return 100;
+  return !Object.hasOwn(COLUMN_WORDS, column.name) && metricInfo(column.name, tool).format === "percent" ? 100 : 1;
+}
+
+/** A cell as the table shows it. `decimals` (`columnDecimals`): the fixed decimals of its column's measured values. */
+export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId | null, decimals?: number): string {
   const n = typeof v === "number" && Number.isFinite(v) ? v : null;
   if (n !== null && ["p", "q", "p_value", "q_value"].includes(column.name)) return statText(n);
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
@@ -262,16 +285,15 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "voxel_size_source" && typeof v === "string") return voxelSourceText(v);
   if (column.name === "paired_by" && typeof v === "string") return PAIRED_WORDS[v] ?? v;
   if (typeof v === "string" && Object.hasOwn(VALUE_WORDS, v) && column.type === "text") return VALUE_WORDS[v]!;
-  // a condition summary's statistic of a share, in % as the board shows it (its count stays a count)
-  const summary = n !== null ? summaryColumn(column.name, tool) : null;
-  if (summary && summary.stat !== "count" && metricInfo(summary.measure, tool).format === "percent") return formatNumber(n! * 100).replace(/^-/, MINUS);
   if (column.name === "source" && typeof v === "string") return sourceText(v);
   if (column.name === "measure" && typeof v === "string" && v) return COLUMN_WORDS[v] ?? v;
   if (n !== null && column.name === "ci") return `${Math.round(n * 100)} %`;
   // the file keeps "<0-based index> (<name>)"; the screen names the channel as the menus do
   if (column.name === "channel_used") return channelUsed(v) ?? formatCell(v, column);
-  // a share in the dictionary's unit, %, as the board shows it (the file keeps the fraction)
-  if (n !== null && !Object.hasOwn(COLUMN_WORDS, column.name) && metricInfo(column.name, tool).format === "percent") return formatNumber(n * 100).replace(/^-/, MINUS);
+  // a share in %, as the board shows it (the file keeps the fraction); a measured value, at its column's decimals when given
+  const scale = shownScale(column, tool);
+  if (n !== null && !column.integer && decimals !== undefined) return fixedText(n * scale, decimals);
+  if (n !== null && scale !== 1) return formatNumber(n * scale).replace(/^-/, MINUS);
   const text = formatCell(v, column);
   return column.type === "number" ? text.replace(/^-/, MINUS) : text;
 }

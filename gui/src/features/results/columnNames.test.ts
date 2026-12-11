@@ -4,10 +4,35 @@ import { describe, expect, it } from "vitest";
 import { RUN_RECORD, toolOfTable } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
 import commandColumns from "@/test/commandColumns.json";
-import { bootstrapPhrase, cellText, columnLabel, emptyColumns, fileLabel, fileLabels, knownColumn, pickerLabels, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
+import { bootstrapPhrase, cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, fileLabels, knownColumn, pickerLabels, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
 import type { Column } from "./tableModel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
+
+describe("a table column's decimals", () => {
+  it("follow the column's largest value, so 0.14 sits beside 2.31 rather than 0.143 beside 2.31", () => {
+    const area = col("area_um2");
+    const values = [0.143, 2.31, -1.2];
+    const d = columnDecimals(values);
+    expect(d).toBe(2);
+    expect(values.map((v) => cellText(v, area, null, d))).toEqual(["0.14", "2.31", "−1.20"]);
+    expect(columnDecimals([12.5, 3.25])).toBe(1);
+    expect(columnDecimals([450, 3.25])).toBe(0);
+    expect(cellText(45818.2, area, null, 0)).toBe("45,818");
+  });
+
+  it("leave a column of tiny or huge values to each its own scientific form", () => {
+    expect(columnDecimals([0.00004, 0.00007])).toBeUndefined();
+    expect(columnDecimals([2e8, 5])).toBeUndefined();
+    expect(columnDecimals([])).toBeUndefined();
+    expect(cellText(0.00004, col("x"), null, undefined)).toBe(cellText(0.00004, col("x"), null));
+  });
+
+  it("keep p values, effect sizes and counts in their own forms", () => {
+    expect(cellText(0.0312, col("p"), null, 1)).toBe(cellText(0.0312, col("p"), null));
+    expect(cellText(7, col("n", "number", true), null, 2)).toBe("7");
+  });
+});
 
 describe("a run's tables in words", () => {
   it("names columns as the board does, with their units", () => {
