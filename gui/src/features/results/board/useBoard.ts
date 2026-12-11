@@ -159,6 +159,26 @@ function boardGroups({ run, spec, table }: BoardTables, order: string[], control
   return (column) => boardColours(stripGroups(table, spec, column, order, control), order, control, recolour, ramp).map((g) => (files?.has(g.name) ? { ...g, files: files.get(g.name)! } : g));
 }
 
+/** The tool open on the board and the measure a figure is made of: at first those the address asks for (`?tool=`, from
+    the palette: `toolFromAddress`), and again when the palette asks while the board is shown. */
+function useAskedTool(shown: readonly MetricSpec[], tested: (column: string) => boolean) {
+  const [params] = useSearchParams();
+  const toolAsked = params.get("tool");
+  const ask = () => toolFromAddress(toolAsked, shown, tested);
+  const [open, setOpen] = useState<OpenTool | null>(() => ask().open);
+  const [figure, setFigure] = useState<string | null>(() => ask().figure);
+  const [toolSeen, setToolSeen] = useState(toolAsked);
+  if (toolAsked !== toolSeen) {
+    setToolSeen(toolAsked);
+    const asked = ask();
+    if (asked.open || asked.figure) {
+      setOpen(asked.open);
+      setFigure(asked.figure);
+    }
+  }
+  return { open, setOpen, figure, setFigure };
+}
+
 /** The board's measures and open tools, over its loaded tables (a hook: call once the tables are in). */
 export function useBoardState(args: BoardTables): Board {
   const { run, tool, spec, table } = args;
@@ -174,24 +194,10 @@ export function useBoardState(args: BoardTables): Board {
   const labelGroups = groupsOf(spec.labelColumn);
   // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test" (r9 S10)
   const worth = (m: MetricSpec) => testsOf(tests, m.column).length > 0 || groupsOf(m.column).some((g) => g.n > 0 || (g.censoredAbove ?? 0) > 0);
-  // ?trend=1 (the palette's "Trend across conditions") opens it on every measure the run tested; ?tool= opens Compare,
-  // Plan or a figure (`toolFromAddress`)
-  const [params] = useSearchParams();
-  const toolAsked = params.get("tool");
-  const ask = () => toolFromAddress(toolAsked, shown.filter(worth), (c) => testsOf(tests, c).length > 0);
-  const [open, setOpen] = useState<OpenTool | null>(() => ask().open);
+  const { open, setOpen, figure, setFigure } = useAskedTool(shown.filter(worth), (c) => testsOf(tests, c).length > 0);
   const [pairs, setPairs] = useState<ReadonlyMap<string, Pair | null>>(new Map());
-  const [figure, setFigure] = useState<string | null>(() => ask().figure);
-  // asked again from the palette while the board is shown: opened as on arrival
-  const [toolSeen, setToolSeen] = useState(toolAsked);
-  if (toolAsked !== toolSeen) {
-    setToolSeen(toolAsked);
-    const asked = ask();
-    if (asked.open || asked.figure) {
-      setOpen(asked.open);
-      setFigure(asked.figure);
-    }
-  }
+  // ?trend=1 (the palette's "Trend across conditions") opens it on every measure the run tested
+  const [params] = useSearchParams();
   const [trend, setTrend] = useState<string | null>(() => (params.get("trend") ? EVERY_MEASURE : null));
   // the measures the run tested pairwise, each over the samples the board draws
   // (none when time points were counted as samples: the omnibus test would treat them as independent too)
