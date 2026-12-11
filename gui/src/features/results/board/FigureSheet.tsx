@@ -281,7 +281,7 @@ function FigureOptionsForm({ o, set, tests }: FormProps) {
         <Switch label="Mean values written" showLabel checked={o.values} onChange={(v) => set("values", v)} />
         <Switch label="Sample counts under names" showLabel checked={o.counts} onChange={(v) => set("counts", v)} />
         <Switch label="Gridlines" showLabel checked={o.grid} onChange={(v) => set("grid", v)} />
-        <Switch label="As fold change of the control (else the first condition)" showLabel checked={o.fold} onChange={(v) => set("fold", v)} />
+        <Switch label="As fold change" showLabel checked={o.fold} onChange={(v) => set("fold", v)} />
       </div>
     </div>
   );

@@ -57,6 +57,12 @@ export interface DotScales {
 }
 
 /** Value (y) and condition (x) scales over every drawn value; zero is kept when nothing is negative. */
+/** The least share of a value's size an axis spans: samples that agree to the third digit (59.001, 59.009) read as one level, never as ticks of 58.995…59.010. */
+const LEAST_SPAN = 0.1;
+
+/** The span a value axis pads from: the values' range, never less than `LEAST_SPAN` of their size (1 when every value is 0). */
+export const valuePad = (lo: number, hi: number) => Math.max(hi - lo, LEAST_SPAN * Math.max(Math.abs(lo), Math.abs(hi))) || 1;
+
 /** A value axis's lower end: 0 for a share (a share's axis starts at none), else just below the smallest value, never below 0 when none is negative. */
 export const shareFloor = (format: ValueFormat, lo: number, pad: number) => (lo >= 0 ? (format === "percent" ? 0 : Math.max(0, lo - pad)) : lo - pad);
 
@@ -64,7 +70,7 @@ export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w:
   const all = groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean])]);
   const lo = Math.min(...all);
   const hi = Math.max(...all);
-  const pad = (hi - lo || Math.abs(hi) || 1) * DOMAIN_PAD.journal;
+  const pad = valuePad(lo, hi) * DOMAIN_PAD.journal;
   const y = scaleLinear()
     .domain([shareFloor(format, lo, pad), hi + pad])
     .range([h - m.bottom, m.top])
