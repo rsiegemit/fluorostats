@@ -33,6 +33,7 @@ export function FileSetting({ param: p, folder = false, value, onChange, start, 
   const runs = segmentationRuns(useJobs().data ?? [], exclude);
   const all = [...runs.same, ...runs.other];
   const chosenRun = all.find((j) => j.output_dir === chosen && j.labels);
+  const action = chosen ? "Change…" : "Choose…";
   return (
     <>
       <Field label={p.label} help={p.help}>
@@ -40,8 +41,9 @@ export function FileSetting({ param: p, folder = false, value, onChange, start, 
           <span className={s.fileName} title={chosen ?? undefined}>
             {chosenRun ? label(chosenRun).title : chosen ? basename(chosen) : "None chosen"}
           </span>
-          <Button size="sm" onClick={() => setPicking(!picking)} aria-expanded={picking}>
-            {chosen ? "Change…" : "Choose…"}
+          {/* named by the word it shows and then the setting it chooses (WCAG 2.5.3): the dialog's output folder has a "Choose…" too */}
+          <Button size="sm" onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label={`${action} ${p.label}`}>
+            {action}
           </Button>
         </span>
       </Field>

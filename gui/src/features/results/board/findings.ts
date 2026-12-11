@@ -424,8 +424,24 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], 
   return top ? `${most} in ${said(top.name)}` : "A clear difference";
 }
 
-/** Depths within this share of each other are one depth (a slice's rounding), not stacks of different depths. */
+/** Depths within this share of the deeper are one depth (a slice's rounding), not stacks of different depths. */
 const SAME_DEPTH = 0.01;
+/** Float rounding: 480 − 475.2 is 4.800000000000011, one 4.8 µm step and 1.0000000000000022 %. */
+const ROUNDING = 1e-9;
+
+/**
+ * Whether every pair of stacks, each [depth, z-step] (z-step NaN when unknown), reaches one depth: they differ by
+ * at most one z-step (the larger of the two) or by at most `SAME_DEPTH` of the deeper, up to float rounding. The
+ * mirror of `depth_contrasts.depths_alike` (shared cases in tests/same_depth_cases.json).
+ */
+export function depthsAlike(stacks: readonly (readonly [number, number])[]): boolean {
+  return stacks.every(([a, sa], i) =>
+    stacks.slice(i + 1).every(([b, sb]) => {
+      const allowed = Math.max(SAME_DEPTH * Math.max(a, b), ...[sa, sb].filter((s) => !Number.isNaN(s)));
+      return Math.abs(a - b) <= allowed * (1 + ROUNDING);
+    }),
+  );
+}
 
 /**
  * A full-depth window's note when its samples' stacks reach different depths (`window_covered_um_full`, primary
@@ -434,12 +450,16 @@ const SAME_DEPTH = 0.01;
  */
 export function mixedDepthNote(table: { columns: string[]; rows: unknown[][] }, column: string): string | null {
   if (!column.endsWith("_full")) return null;
-  const [ci, ri] = [table.columns.indexOf("window_covered_um_full"), table.columns.indexOf("role")];
+  const [ci, ri, zi] = [table.columns.indexOf("window_covered_um_full"), table.columns.indexOf("role"), table.columns.indexOf("voxel_z_um")];
   if (ci < 0) return null;
-  const depths = table.rows.filter((r) => ri < 0 || r[ri] !== "aux").map((r) => r[ci]).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  if (depths.length < 2) return null;
+  const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+  const stacks = table.rows
+    .filter((r) => ri < 0 || r[ri] !== "aux")
+    .filter((r) => finite(r[ci]))
+    .map((r): [number, number] => [r[ci] as number, zi >= 0 && finite(r[zi]) ? r[zi] : Number.NaN]);
+  if (depthsAlike(stacks)) return null;
+  const depths = stacks.map(([d]) => d);
   const [lo, hi] = [Math.min(...depths), Math.max(...depths)];
-  if (hi - lo <= SAME_DEPTH * hi) return null;
   const span = boundSpan(lo, hi, (v) => valueText(v, { format: "number", unit: shownUnits("µm") }));
   return `The full depth spans ${span} across the samples, so a deeper stack sums more: full-depth values do not compare between stacks.`;
 }

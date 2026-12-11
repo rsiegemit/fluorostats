@@ -151,15 +151,26 @@ def test_three_groups_contrast_every_pair(data, tmp_path):
     con = pd.read_csv(out / "contrasts.csv")
     per = pd.read_csv(out / "domains_per_stack.csv").to_dict("records")
     expected = depth_contrasts.metric_contrasts(
-        per, ["A", "B", "C"], domains_batch.CONTRAST_METRICS
+        per, ["A", "B", "C"], domains_batch.CONTRAST_METRICS, domains_batch.SECONDARY_METRICS
     )
-    assert list(zip(con["metric"], con["group_a"], con["group_b"])) == [
-        (c["metric"], c["group_a"], c["group_b"]) for c in expected
+    assert list(zip(con["metric"], con["group_a"], con["group_b"], con["family"])) == [
+        (c["metric"], c["group_a"], c["group_b"], c["family"]) for c in expected
     ]
     assert ("volume_fraction", "A", "C") in set(zip(con["metric"], con["group_a"], con["group_b"]))
-    assert con["correction"].str.endswith("metric x group-pair tests").all()
+    # the domains' size in a family of its own: the main family's q are those without it
+    main = con[con["family"] == "main"]
+    alone = depth_contrasts.metric_contrasts(per, ["A", "B", "C"], domains_batch.CONTRAST_METRICS)
+    assert main["q"].tolist() == pytest.approx([c["q"] for c in alone], nan_ok=True)
+    assert main["correction"].str.endswith("metric x group-pair tests").all()
+    side = con[con["family"] == "secondary"]
+    assert set(side["metric"]) == set(domains_batch.SECONDARY_METRICS)
+    assert not set(side["correction"]) & set(main["correction"])
     omni = pd.read_csv(out / domains_batch.OUTPUT_FILES["omnibus"])
-    assert list(omni["metric"]) == list(domains_batch.CONTRAST_METRICS)
+    assert list(omni["metric"]) == [
+        *domains_batch.CONTRAST_METRICS,
+        *domains_batch.SECONDARY_METRICS,
+    ]
+    assert list(omni["family"]) == ["main"] * 3 + ["secondary"]
     assert omni["test"].notna().any()
     # a measure with values in only two groups is listed, not tested
     two_only = omni[omni["n_groups"] < 3]

@@ -29,24 +29,42 @@ AUC_METRIC = "auc_normalized"
 LAMBDA_METRIC = "lambda_um"
 CONTRAST_METRICS = (AUC_METRIC, LAMBDA_METRIC)
 # Why a full-depth window is not tested: its stacks differ in depth, so a deeper one sums
-# more and the values do not compare. Depths within `SAME_DEPTH` (a fraction of the
-# deepest) are alike, as the interface's board says (`findings.ts` mixedDepthNote).
+# more and the values do not compare. Two stacks are one depth when they differ by at
+# most one z-step (the larger of theirs) or `SAME_DEPTH` of the deeper (`same_depth`), as
+# the interface's board says (`findings.ts` mixedDepthNote; shared cases in
+# ``tests/same_depth_cases.json``).
 DEPTHS_DIFFER = "depths differ"
 SAME_DEPTH = 0.01
+# float rounding: 480 − 475.2 is 4.800000000000011, one 4.8 µm step and 1.0000000000000022 %
+_ROUNDING = 1e-9
+
+
+def same_depth(a: tuple[float, float], b: tuple[float, float]) -> bool:
+    """Whether two stacks, each ``(depth, z_step)`` (a z-step NaN when unknown), reach
+    one depth: they differ by at most one z-step (the larger of the two) or by at most
+    `SAME_DEPTH` of the deeper, up to float rounding."""
+    steps = [s for s in (a[1], b[1]) if s == s]
+    allowed = max([SAME_DEPTH * max(a[0], b[0]), *steps])
+    return abs(a[0] - b[0]) <= allowed * (1 + _ROUNDING)
+
+
+def depths_alike(stacks: Sequence[tuple[float, float]]) -> bool:
+    """Whether every pair of ``stacks`` (each ``(depth, z_step)``) is one depth (`same_depth`)."""
+    return all(same_depth(a, b) for a, b in combinations(stacks, 2))
 
 
 def _depths_differ(rows, groups: Sequence[str] | None = None) -> bool:
-    """Whether the primary stacks with a full-depth AUC (of ``groups``, else all) differ
-    in depth by more than `SAME_DEPTH` of the deepest."""
+    """Whether the primary stacks with a full-depth AUC (of ``groups``, else all) are
+    not all one depth (`depths_alike`)."""
     lab = window_label(depth.FULL)
-    depths = [
-        r["result"]["auc"][lab]["covered_um"]
+    stacks = [
+        (r["result"]["auc"][lab]["covered_um"], r["result"].get("voxel_z_um", np.nan))
         for r in rows
         if r["role"] == ROLE_PRIMARY
         and (groups is None or r["group"] in groups)
         and r["result"]["auc"][lab]["normalized"] == r["result"]["auc"][lab]["normalized"]
     ]
-    return bool(depths) and max(depths) - min(depths) > SAME_DEPTH * max(depths)
+    return not depths_alike(stacks)
 
 
 def _auc_by_group(rows, w) -> dict[str, list[float]]:

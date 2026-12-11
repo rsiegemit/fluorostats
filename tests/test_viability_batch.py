@@ -259,7 +259,8 @@ def test_two_group_contrast_reports_effect_size_and_bh(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "Cliff's delta" in text and "BH-FDR" in text
     lines = [ln for ln in text.splitlines() if "sparse vs dense" in ln]
-    assert len(lines) == 3
+    # the three tested measures, then the dead coverage in its own family
+    assert len(lines) == 4 and "dead_cov_frac" in lines[-1]
     assert all("delta=" in ln and "q=" in ln for ln in lines)
 
 
@@ -276,10 +277,16 @@ def test_three_groups_contrast_every_pair(tmp_path, capsys):
     man["groups"].append({"name": "mid", "stacks": mid})
     mp.write_text(json.dumps(man))
     out = viability_batch.run(mp)
-    con = pd.read_csv(out / "contrasts.csv")
+    every = pd.read_csv(out / "contrasts.csv")
     per = pd.read_csv(out / "viability_per_stack.csv").to_dict("records")
     pairs = [("sparse", "dense"), ("sparse", "mid"), ("dense", "mid")]
     metrics = viability_batch.CONTRAST_METRICS
+    side = every[every["family"] == "secondary"]
+    assert list(zip(side["metric"], side["group_a"], side["group_b"])) == [
+        (mk, a, b) for mk in viability_batch.SECONDARY_METRICS for a, b in pairs
+    ]
+    assert side["q"].tolist() == pytest.approx(list(stats.bh_fdr(side["p"].tolist())), rel=1e-5)
+    con = every[every["family"] == "main"]
     assert list(zip(con["metric"], con["group_a"], con["group_b"])) == [
         (mk, a, b) for mk in metrics for a, b in pairs
     ]
@@ -290,15 +297,17 @@ def test_three_groups_contrast_every_pair(tmp_path, capsys):
     assert con["q"].tolist() == pytest.approx(list(stats.bh_fdr(con["p"].tolist())), rel=1e-5)
     assert set(con["correction"]) == {"Benjamini-Hochberg FDR across 9 metric x group-pair tests"}
     text = capsys.readouterr().out
-    assert "Contrasts of every pair of groups" in text and text.count("dense vs mid:") == 3
+    assert "Contrasts of every pair of groups" in text and text.count("dense vs mid:") == 4
     # and whether any group differs at all, as the board shows it
     from fluorostats import stats_omnibus
 
     omni = pd.read_csv(out / viability_batch.OUTPUT_FILES["omnibus"])
     primary = [r for r in per if r["role"] == "primary"]
     ref = stats_omnibus.omnibus_table(pd.DataFrame(primary), list(metrics), "group")
-    assert list(omni["metric"]) == list(metrics)
-    assert omni["p"].tolist() == pytest.approx(ref["p"].tolist(), nan_ok=True)
+    assert list(omni["metric"]) == [*metrics, *viability_batch.SECONDARY_METRICS]
+    main = omni[omni["family"] == "main"]
+    assert main["p"].tolist() == pytest.approx(ref["p"].tolist(), nan_ok=True)
+    assert main["q"].tolist() == pytest.approx(ref["q"].tolist(), nan_ok=True)
 
 
 def test_contrast_skipped_notice_for_one_group(tmp_path, capsys):
@@ -417,11 +426,14 @@ def test_contrasts_csv_has_the_depth_columns(tmp_path):
     import csv
 
     out = viability_batch.run(_manifest(tmp_path))
-    rows = list(csv.DictReader(open(out / "contrasts.csv")))
+    every = list(csv.DictReader(open(out / "contrasts.csv")))
     per = list(csv.DictReader(open(out / "viability_per_stack.csv")))
     hdr = tmp_path / "hdr.csv"
     write_contrasts_csv(hdr, [])
-    assert list(rows[0]) == hdr.read_text().strip().split(",")
+    # the depth run's columns, then each row's family (the dead coverage tested apart)
+    assert list(every[0]) == [*hdr.read_text().strip().split(","), "family"]
+    assert [(r["metric"], r["family"]) for r in every][-1] == ("dead_cov_frac", "secondary")
+    rows = [r for r in every if r["family"] == "main"]
     assert [r["metric"] for r in rows] == ["live_cov_frac", "live_density_permm2", "viability_area"]
     ps = []
     for r in rows:
