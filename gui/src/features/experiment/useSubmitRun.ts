@@ -35,6 +35,8 @@ interface RunRequest {
   channels: readonly ChannelInfo[];
   /** The left-out stacks that cannot be read or measured (`useSkipped`): recorded as skipped. */
   skipped?: readonly string[];
+  /** The depth (µm) of the shallowest counted stack the AUC windows were fitted to, else null: the run's record keeps it. */
+  windowsFittedUm?: number | null;
 }
 
 // The settings of a manifest analysis that are options of its command, not manifest keys:
@@ -72,7 +74,7 @@ export function groupedJob(kind: AnalysisId, title: string, draft: Draft, option
 
 /** Submit the run and show it running; a refused run reports the server's problems as text.
     `leaveOut`: the files of a folder analysis's run to leave out of its samples, as blanks. */
-export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, settings: given, draft, analysis, channels, skipped = [] }: RunRequest) {
+export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, settings: given, draft, analysis, channels, skipped = [], windowsFittedUm = null }: RunRequest) {
   const grouped = !manifestKind;
   const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
@@ -91,7 +93,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     const label = uniqueTitle(title, (queryClient.getQueryData<Job[]>(keys.jobs) ?? []).map((j) => j.label));
     try {
       const job = manifestKind
-        ? await api.submitJob({ kind, label, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft, skipped) })
+        ? await api.submitJob({ kind, label, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft, skipped), ...(windowsFittedUm === null ? {} : { windows_fitted_um: windowsFittedUm }) })
         : await api.submitJob(groupedJob(kind, label, draft, folderOptions(analysis?.params ?? [], settings), leaveOut, output_dir, undefined, skipped));
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       // run: no window offers to continue it as an experiment still being set up

@@ -447,6 +447,8 @@ export interface JobIn {
   left_out?: string[];
   /** Those of `left_out` left out because they cannot be read or measured: the run's record says it is incomplete. */
   skipped?: string[];
+  /** A depth run's AUC windows were fitted to its shallowest counted stack, this deep (µm): its record keeps it. */
+  windows_fitted_um?: number;
   /** A folder analysis run on an experiment's conditions (quant --conditions): its groups, as a manifest's. */
   groups?: ManifestGroup[];
   params?: Record<string, unknown>;
