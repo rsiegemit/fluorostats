@@ -38,6 +38,16 @@ describe("time points counted as samples, or time as the condition", () => {
   });
 });
 
+describe("blanks averaged over their common depth", () => {
+  it("is said in Methods and on the Record when the run noted it, and not otherwise", () => {
+    const text = "blanks b1.oib (0–139.2 µm) and b2.oib (0–475.2 µm) are averaged over their common depth, 0–139.2 µm; to cover 0–475.2 µm, use b2.oib alone.";
+    const run = { notes: [{ code: "blanks_common_depth", text }] };
+    expect(dataNoteSentences(run)).toEqual(["Blanks of different depths were averaged slice by slice over their common depth, 0–139.2 µm."]);
+    expect(dataNoteWarnings(run)[0]!.summary).toBe("Blanks averaged over their common depth, 0–139.2 µm");
+    expect(dataNoteSentences({ notes: [] })).toEqual([]);
+  });
+});
+
 describe("the Record's notes on the data", () => {
   it("says each kind once with the files it names, never one sentence per file", () => {
     const lines = recordNoteLines(config);

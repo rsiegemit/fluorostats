@@ -46,6 +46,7 @@ CODES = (
     "no_contrast",  # every voxel of a channel holds one value
     "lossy",  # a lossily compressed (JPEG) picture
     "cropped",  # an image's uniform border cropped before measuring (`preprocess.auto_crop`)
+    "blanks_common_depth",  # replicate blanks of different depths averaged over their common depth
 )
 
 

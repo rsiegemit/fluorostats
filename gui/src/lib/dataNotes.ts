@@ -42,6 +42,12 @@ function byKind(config: unknown): { code: string; n: number; texts: string[] }[]
 /** "3 files", "1 time-lapse file". */
 const files = (n: number, kind = "") => `${n} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;
 const maxOverTime = (texts: readonly string[]) => texts.some((t) => /maximum over time/.test(t));
+/** The common depth blanks were averaged over, as the run's note says it (", 0–139.2 µm"), or "". */
+const commonDepth = (texts: readonly string[]) => {
+  const depth = /common depth, (0–[\d.]+ µm)/.exec(texts[0] ?? "")?.[1];
+  return depth ? `, ${depth}` : "";
+};
+
 /** The largest share of an image the run's crop notes say was cropped ("up to 40 % of an image"), or "". */
 function mostCropped(texts: readonly string[]): string {
   const shares = texts.flatMap((t) => /cropped (\d+) %/.exec(t)?.[1] ?? []).map(Number);
@@ -60,6 +66,7 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> =
   no_contrast: (n) => `${files(n)} with no contrast (one value everywhere)`,
   lossy: (n) => `${files(n, "lossy JPEG")} measured`,
   cropped: (n, texts) => `${files(n)} cropped of a uniform border${mostCropped(texts)}`,
+  blanks_common_depth: (_, texts) => `Blanks averaged over their common depth${commonDepth(texts)}`,
   time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample, tested as independent`,
   time_points_as_conditions: (n) => `${files(n)} in every time-point condition: the comparisons do not pair them`,
 };
@@ -104,6 +111,7 @@ const SENTENCE: Record<string, (n: number, texts: readonly string[]) => string> 
   no_contrast: (n) => `${Files(n)} held one value everywhere (no contrast).`,
   lossy: (n) => `${Files(n, "lossily compressed JPEG")} ${was(n)} measured; JPEG intensities are not those imaged.`,
   cropped: (n, texts) => `Uniform borders were cropped from ${files(n)} before measuring${mostCropped(texts)}.`,
+  blanks_common_depth: (_, texts) => `Blanks of different depths were averaged slice by slice over their common depth${commonDepth(texts)}.`,
   time_points_as_samples: (n) =>
     `The time points of ${n === 1 ? "one time-lapse file were" : `${n} time-lapse files were each`} counted as samples of one condition; they are repeated measures of the same sample, and the tests treated them as independent samples (pseudo-replication), so their p-values are too small.`,
   time_points_as_conditions: (n) =>
