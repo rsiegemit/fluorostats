@@ -134,6 +134,20 @@ describe("RunPanel", () => {
     expect(screen.getByText(/Day 5 \(1\) has DAPI and Alexa Fluor 647/)).toBeInTheDocument();
   });
 
+  it("says a run name typed for one analysis is carried to another, and names it for the new one on request", async () => {
+    const setTitleEdit = vi.fn();
+    const base = { ...experiment(vi.fn(() => Promise.resolve())), setTitleEdit, titleEdit: null } as unknown as Experiment;
+    const { rerender } = render(<RunPanel ex={base} onJump={() => {}} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Run name" }), "x");
+    expect(setTitleEdit).toHaveBeenLastCalledWith("Runx");
+    expect(screen.queryByText(/^Typed for/)).toBeNull();
+    const other = { ...base, titleEdit: "Runx", title: "Runx", analysis: { id: "depth", title: "Dye penetration", summary: "" } } as unknown as Experiment;
+    rerender(<RunPanel ex={other} onJump={() => {}} />);
+    expect(screen.getByText("Typed for Structures.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Name it for this analysis" }));
+    expect(setTitleEdit).toHaveBeenLastCalledWith(null);
+  });
+
   it("leaves out the stacks a window reaches past in one click, saying why for the run's record", async () => {
     const leaveOut = vi.fn();
     const text = "The 0–200 µm window reaches past 2 stacks (a, b): their area covers only their own depth, so it is not comparable with deeper stacks.";
