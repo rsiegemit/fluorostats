@@ -9,7 +9,17 @@ from pathlib import Path
 import click
 import pandas as pd
 
-from . import cli_options, cli_paths, natural_order, plots, pubfig, report, stats, stats_omnibus
+from . import (
+    cli_options,
+    cli_paths,
+    colors,
+    natural_order,
+    plots,
+    pubfig,
+    report,
+    stats,
+    stats_omnibus,
+)
 
 # The tables quant3d and quant2d write, by what each holds (the GUI reads them by role).
 QUANT_OUTPUTS = {
@@ -77,7 +87,7 @@ def plot_look(config: dict, groups: list[dict] | None = None) -> dict:
     look = {k: config[k] for k in ("plot_order", "plot_colors", "plot_percent")}
     if groups:
         look["plot_order"] = look["plot_order"] or [g["name"] for g in groups]
-        look["group_colors"] = {g["name"]: g["color"] for g in groups if "color" in g}
+        look["group_colors"] = colors.manifest_colors(groups)
         look["control"] = next((g["name"] for g in groups if g.get("control") is True), None)
     return look
 
