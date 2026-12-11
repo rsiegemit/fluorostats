@@ -126,7 +126,7 @@ describe("describeRun on the experiment's conditions", () => {
   });
 
   it("warns before 2D coverage reads an experiment's z-stack, naming its first stack", () => {
-    const run = describeRun(state({ analysis: { id: "quant2d", title: "2D coverage" } as Analysis, sheetKind: "quant2d", firstStack: "/data/Live Dead/d1 (1).oib", firstPlanes: 13 }));
+    const run = describeRun(state({ analysis: { id: "quant2d", title: "2D coverage", planes: "2d" } as Analysis, sheetKind: "quant2d", firstStack: "/data/Live Dead/d1 (1).oib", firstPlanes: 13 }));
     expect(run.warning).toMatch(/^d1 \(1\)\.oib is a z-stack of 13 slices/);
   });
 });

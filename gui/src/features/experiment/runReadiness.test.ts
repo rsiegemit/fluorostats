@@ -5,7 +5,7 @@ import { describeRun, type RunState, windowInReference } from "./runReadiness";
 import type { Imaging } from "@/api/types";
 import { unreadableProblems } from "./unreadable";
 
-const analysis = (id: AnalysisId, title: string) => ({ id, title }) as Analysis;
+const analysis = (id: AnalysisId, title: string) => ({ id, title, planes: id === "quant2d" ? "2d" : "3d" }) as Analysis;
 const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
 const draft: Draft = { folder: "/data", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [stack("s1", "/data/A/a1.tif"), stack("s2", "/data/A/a2.tif")] }] };
 

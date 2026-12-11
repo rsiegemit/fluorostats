@@ -107,6 +107,25 @@ test("Stop the run from the keyboard keeps focus on the screen, on a heading", a
   expect(await page.evaluate(() => /^H[1-3]$/.test(document.activeElement?.tagName ?? ""))).toBe(true);
 });
 
+test("a run that finishes after Explore is shown stays there: the top bar's notice says so, never a false Results are open", async ({ page }) => {
+  test.setTimeout(JOB_TIMEOUT + 60_000);
+  const label = `E2E away ${Date.now()}`;
+  await login(page, experimentFolder());
+  await expect(side(page).getByText("Ready to run.")).toBeVisible();
+  await side(page).getByRole("textbox", { name: "Run name" }).fill(label);
+  const run = side(page).getByRole("button", { name: "Run the experiment" });
+  await expect(run).toBeEnabled({ timeout: 15_000 });
+  await run.click();
+  await expect(page).toHaveURL(/\/experiment\?job=/);
+  await page.getByRole("navigation").getByRole("link", { name: "Explore" }).click();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  // the finish notice in the top bar names the run, and the window stays where it was
+  const notice = page.getByRole("banner").getByRole("status").filter({ hasText: label });
+  await expect(notice).toContainText("finished", { timeout: JOB_TIMEOUT });
+  expect(new URL(page.url()).pathname).toBe("/");
+  await expect(page.getByText(/Results are open\./)).toHaveCount(0);
+});
+
 test("the Experiment tab takes Explore's latest tune every time it is shown, and says so only while it holds", async ({ page }) => {
   const workspace = (name: string) => page.getByRole("navigation", { name: "Workspaces" }).getByRole("link", { name, exact: true });
   const tuneSmallest = async (value: string) => {
