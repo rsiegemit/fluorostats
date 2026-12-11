@@ -47,6 +47,7 @@ def test_domains_job_runs_the_cli_and_streams(env):
             "kind": "domains",
             "manifest": domains_manifest(p),
             "output_dir": str(out),
+            "confirm_output": str(out),  # the user agreed to write beside the stacks
             "label": "ALMA",
             "params": {"workers": "1"},  # a job option beside the manifest
         },
@@ -645,7 +646,12 @@ def test_two_gui_runs_to_one_folder_keep_both_results(env):
     ids = [
         c.post(
             "/api/jobs",
-            json={"kind": "domains", "manifest": domains_manifest(p), "output_dir": str(out)},
+            json={
+                "kind": "domains",
+                "manifest": domains_manifest(p),
+                "output_dir": str(out),
+                "confirm_output": str(out),
+            },
         ).json()["id"]
         for _ in range(2)
     ]
