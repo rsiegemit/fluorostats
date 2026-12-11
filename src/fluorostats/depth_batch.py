@@ -141,9 +141,9 @@ OUTPUT_FILES = {
     "profiles": "group_depth_summary.csv",
     "comparisons": "contrasts.csv",
     # written only with three or more groups (`depth_contrasts.write_omnibus_csv`)
-    "omnibus": "omnibus.csv",
+    "omnibus": report.OMNIBUS_FILE,
     # written only when a stack was skipped (module docstring)
-    "failures": "failures.csv",
+    "failures": report.FAILURES_FILE,
 }
 
 # The value of every optional manifest field a manifest leaves out (``output_dir``,

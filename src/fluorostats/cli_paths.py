@@ -16,6 +16,7 @@ from pathlib import Path
 import click
 
 from . import ground_truth, report
+from .manifest import ROLE_AUX, ROLE_PRIMARY, STACK_ROLES
 from .io import (
     DIRECTORY_FORMATS,
     IMAGE_ONLY_SUFFIXES,
@@ -57,11 +58,6 @@ def get_condition(fpath: Path, mode: str | Mapping[Path, str]) -> str:
     return mode[fpath] if isinstance(mode, Mapping) else CONDITION_FROM[mode](fpath)
 
 
-# The roles a --conditions stack may take: a sample, measured, or an extra field (``aux``),
-# recorded with its condition and not measured.
-STACK_ROLES = ("primary", "aux")
-
-
 def condition_groups(
     source: Path, files: list[Path]
 ) -> tuple[list[Path], dict[Path, str], list[dict]]:
@@ -97,7 +93,7 @@ def condition_groups(
             raw = st.get("path") if isinstance(st, dict) else None
             if not isinstance(raw, str):
                 raise refuse(f"a stack of {name} has no path")
-            role = st.get("role", "primary")
+            role = st.get("role", ROLE_PRIMARY)
             if role not in STACK_ROLES:
                 raise refuse(f"a stack of {name} has an unknown role {role}")
             f = found.get((source.parent / raw).resolve())
@@ -105,9 +101,9 @@ def condition_groups(
                 raise refuse(f"{raw} is not one of the files found to measure")
             if f in of or f in extras:
                 raise refuse(f"{raw} is in both {of.get(f) or extras[f]} and {name}")
-            if role == "aux":
+            if role == ROLE_AUX:
                 extras[f] = name
-                recorded_stacks.append({"path": str(f.resolve()), "role": "aux"})
+                recorded_stacks.append({"path": str(f.resolve()), "role": ROLE_AUX})
             else:
                 of[f] = name
                 recorded_stacks.append({"path": str(f.resolve())})
