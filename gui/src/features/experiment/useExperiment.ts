@@ -8,7 +8,7 @@ import { dataFolder, joinPath, outputFolderName } from "./naming";
 import { describeRun, windowInReference } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import { useExperimentManifest } from "./useExperimentManifest";
-import { tuneHolds, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
+import { tuneHolds, tuneShown, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
 import { useBlankCheck, useChannelCheck } from "./useChannelCheck";
@@ -111,6 +111,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
+    // "As tuned on …" only for the analysis tuned, and never once its settings are reset
+    tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, kind ? setup.overrides[kind] : undefined),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     // an experiment of another dataset than the one open: pickers start in the one open
     startFolder: (setup.switchPending ? openDataset : null) ?? dataFolder(draft) ?? firstRoot,
