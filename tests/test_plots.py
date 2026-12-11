@@ -491,15 +491,19 @@ def kept_figure(monkeypatch):
     plt.close("all")
 
 
-def test_plots_take_colours_and_type_from_the_theme(tmp_path, kept_figure):
+def test_plots_take_colours_from_the_board_and_type_from_the_theme(tmp_path, kept_figure):
     # M6 (SIN-1): plots hard-coded Set2/hsv colours and bold font sizes, so CLI plots
-    # did not share the one figure style.
+    # did not share the one figure style. W38: a condition no palette names takes the
+    # board's colour for its place (figures follow screen), the control the grey.
     from fluorostats import pubfig
+    from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES
 
     pubfig.apply_style("house")
-    cycle = plt.rcParams["axes.prop_cycle"].by_key()["color"]
-    assert list(plots._condition_colors(2)) == cycle[:2]
-    assert len(set(map(tuple, plots._condition_colors(len(cycle) + 2)))) == len(cycle) + 2
+    assert plots._colors_for(["a", "b"], None) == list(FIGURE_SERIES[:2])
+    assert plots._colors_for(["a", "b"], {"b": "#000000"}, "a") == [
+        FIGURE_SERIES[CONTROL_SLOT],
+        "#000000",
+    ]
     bar_mean_sem(_replicate_df(), "volume_fraction", tmp_path / "b.png")
     ax = kept_figure().axes[0]
     assert ax.yaxis.label.get_fontsize() == plt.rcParams["axes.labelsize"]

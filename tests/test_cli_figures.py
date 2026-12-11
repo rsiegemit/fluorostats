@@ -13,6 +13,7 @@ from click.testing import CliRunner
 
 from fluorostats import cli_figures, plots, pubfig
 from fluorostats.cli import cli
+from fluorostats.colors import board_colors
 
 MAGIC = {"png": b"\x89PNG", "pdf": b"%PDF", "svg": b"<?xml"}
 
@@ -118,7 +119,7 @@ def test_group_order_and_colours_reach_the_library(tmp_path, tables, monkeypatch
     )  # fmt: skip
     assert res.exit_code == 0, res.output
     assert seen["order"] == ["Hybrid", "GelMA"] and seen["groups"] == {"Hybrid", "GelMA"}
-    assert seen["palette"] == pubfig.group_colors(["Hybrid", "GelMA"])
+    assert seen["palette"] == board_colors(["Hybrid", "GelMA"])
 
     res = run(
         "figure", "strip", tables / "per_file.csv", "--output", tmp_path / "g",
@@ -161,13 +162,13 @@ def test_lollipop_draws_whiskers_only_when_both_bounds_are_columns(tmp_path, tab
     assert seen["los"] is None and seen["his"] is None
     assert run("figure", "lollipop", tables / "ci.csv", "--output", tmp_path / "b").exit_code == 0
     assert seen["los"] == [1.2, 0.3] and seen["colors"] == list(
-        pubfig.group_colors(["volume_fraction", "length_um"]).values()
+        board_colors(["volume_fraction", "length_um"]).values()
     )
     # the colours a caller passes (the interface passes the run's) are the lollipop's too
     given = ["--colors", "length_um=#112233", "--output", tmp_path / "c"]
     assert run("figure", "lollipop", tables / "ci.csv", *given).exit_code == 0
     assert seen["colors"] == list(
-        pubfig.group_colors(["volume_fraction", "length_um"], {"length_um": "#112233"}).values()
+        board_colors(["volume_fraction", "length_um"], None, {"length_um": "#112233"}).values()
     )
 
 

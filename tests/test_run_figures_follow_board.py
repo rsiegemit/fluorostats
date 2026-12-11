@@ -1,0 +1,219 @@
+"""The figures a run writes follow the board (W38): measures named from the one shared
+dictionary, shares in %, the board's colours and order with the control grey, a white
+page, a legible overlay and depth axes that hold their labels and their deepest stack."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+from matplotlib.colors import to_hex
+
+from fluorostats import colors, depth_figures, figure_fit, measures, plots, pubfig, qc
+from fluorostats.natural_order import run_order
+
+TOKENS = Path(__file__).resolve().parents[1] / "gui" / "src" / "styles" / "tokens.css"
+
+
+@pytest.fixture(autouse=True)
+def _house():
+    pubfig.apply_style("house")
+    yield
+    plt.close("all")
+    plt.rcdefaults()
+
+
+def test_figure_palette_is_the_boards_paper_palette():
+    # one palette with tokens.css: --fig-c-1..6, the control's grey, --fig-c-7..12
+    css = TOKENS.read_text(encoding="utf-8")
+    slots = [f"--fig-c-{i}" for i in range(1, 7)] + ["--fig-c-ctrl"]
+    slots += [f"--fig-c-{i}" for i in range(7, 13)]
+    found = [re.search(rf"{s}:\s*(#[0-9a-fA-F]{{6}})", css)[1].lower() for s in slots]
+    assert list(colors.FIGURE_SERIES) == found
+    assert colors.FIGURE_SERIES[colors.CONTROL_SLOT] == found[6]
+
+
+def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
+    grey = colors.FIGURE_SERIES[colors.CONTROL_SLOT]
+    got = colors.board_colors(["a", "ctrl", "b"], "ctrl")
+    assert got == {"a": colors.FIGURE_SERIES[0], "ctrl": grey, "b": colors.FIGURE_SERIES[1]}
+    names = [f"c{i}" for i in range(30)]
+    many = colors.board_colors(names)
+    assert grey not in many.values()  # the grey is only ever the control's
+    assert many["c12"] == many["c0"] and many["c6"] == colors.FIGURE_SERIES[7]
+    rounds = colors.board_round(names)
+    assert (rounds["c11"], rounds["c12"], rounds["c29"]) == (0, 1, 2)
+    assert colors.board_colors(["a"], None, {"a": "#123456"}) == {"a": "#123456"}
+
+
+def test_run_order_puts_a_base_before_its_doses_as_the_board_does():
+    assert run_order(["GelMA", "ALMA 1.5%", "ALMA 0.5%", "ALMA 1%"]) == [
+        "GelMA",
+        "ALMA 0.5%",
+        "ALMA 1%",
+        "ALMA 1.5%",
+    ]
+    assert run_order(["10 nM", "1 µM", "ctrl", "100 nM"], "ctrl")[0] == "ctrl"
+    # a number with decimals is an amount even without a unit; one alone stays a label
+    assert run_order(["ALMA 1,5", "GelMA", "ALMA 0.5", "ALMA 1.0"])[:2] == ["GelMA", "ALMA 0.5"]
+    assert run_order(["Gel B", "Gel A", "Gel 2.5 v1.5"]) == ["Gel 2.5 v1.5", "Gel A", "Gel B"]
+    # not a series: reading order, the control where it falls
+    assert run_order(["Cond 10", "Cond 2", "Cond 1"]) == ["Cond 1", "Cond 2", "Cond 10"]
+    assert run_order(["B", "A"], "B") == ["A", "B"]
+    # two bases, or two numbers alike: no series
+    assert run_order(["X", "Y", "1 h", "2 h"]) == ["1 h", "2 h", "X", "Y"]
+    assert run_order(["Base", "1 h", "60 min"]) == ["1 h", "60 min", "Base"]
+
+
+def test_measure_names_and_units_come_from_the_shared_dictionary():
+    assert measures.label("live_cov_frac") == "Live coverage"
+    assert measures.axis_title("live_cov_frac") == "Live coverage (%)"
+    assert measures.axis_title("live_cov_frac", percent=False) == "Live coverage"
+    assert measures.axis_title("viability_area") == "Viability (by area, %)"
+    assert measures.axis_title("total_length_um") == "Network length (µm)"
+    assert measures.axis_title("enrichment") == "Brightness inside vs around (×)"
+    assert measures.label("volume_fraction", "domains") == "Share of material volume"
+    assert measures.axis_title("auc_normalized_0_100um") == "Normalised AUC (µm), 0–100 µm"
+    assert measures.label("auc_absolute_full") == "Absolute AUC, full depth"
+    assert measures.axis_title("retention_12p5um") == "Signal left (%) at 12.5 µm"
+    assert measures.axis_title("radial_fraction_shell_3") == "Objects in ring 3 (%)"
+    assert measures.is_share("retention_240um") and not measures.is_share("n_live")
+    # a column no entry knows is spelt out, never title-cased ("Clark Evans R")
+    assert measures.label("clark_evans_R") == "Spacing pattern (Clark–Evans R)"
+    assert measures.label("nucleus_vol_um3_median") == "Nucleus volume median (µm³)"
+    assert measures.label("density_per_mm3") == "Density per mm³"
+    assert measures.label("nn_dist") == "NN distance"
+    assert measures.label("um") == "µm" and measures.label("_") == ""
+    assert measures.label("Fläche [µm²]") == "Fläche [µm²]"
+    assert measures.label("weird_window_0_5um") == "Weird window 0 5um"
+    assert measures.with_unit("Viability (by area)", "%") == "Viability (by area, %)"
+    assert measures.with_unit("Mass", None) == "Mass"
+    assert measures.label("retention_deep") == "Signal left at deep"
+
+
+def _two_groups() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "condition": ["ALMA 1%", "ALMA 1%", "GelMA", "GelMA", "ALMA 2%", "ALMA 2%"],
+            "live_cov_frac": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+        }
+    )
+
+
+def test_box_plots_title_the_measure_in_words_with_a_dark_median():
+    df, labels = plots.as_percent(_two_groups(), ["live_cov_frac"])
+    fig = plots.boxplot_by_condition(df, "live_cov_frac", ylabel=labels["live_cov_frac"])
+    ax = fig.axes[0]
+    assert ax.get_title() == "Live coverage" and ax.get_ylabel() == "Live coverage (%)"
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["GelMA", "ALMA 1%", "ALMA 2%"]
+    assert to_hex(ax.patches[0].get_facecolor()) == colors.FIGURE_SERIES[0]
+    medians = [line for line in ax.get_lines() if line.get_color() == pubfig.PALETTE["ink"]]
+    assert len(medians) == 3
+    assert fig.get_facecolor()[:3] == (1.0, 1.0, 1.0)  # white paper, no tint
+
+
+def test_conditions_past_the_colours_are_hatched_and_the_control_is_grey(tmp_path):
+    names = [f"Cond {i}" for i in range(1, 15)]
+    df = pd.DataFrame({"condition": np.repeat(names, 2), "volume_fraction": np.arange(28.0)})
+    plots.bar_mean_sem(df, "volume_fraction", tmp_path / "bar.png", control="Cond 1")
+    fig = plots.boxplot_by_condition(df, "volume_fraction", control="Cond 1")
+    boxes = fig.axes[0].patches
+    assert to_hex(boxes[0].get_facecolor()) == colors.FIGURE_SERIES[colors.CONTROL_SLOT]
+    assert [b.get_hatch() for b in boxes[:13]] == [None] * 13 and boxes[13].get_hatch() == "//"
+    plots.summary_panel(df, ["volume_fraction"], tmp_path / "s.png", control="Cond 1")
+    assert (tmp_path / "bar.png").is_file() and (tmp_path / "s.png").is_file()
+
+
+def test_tables_figures_name_their_axes_as_the_board_does():
+    df = pd.DataFrame({"x": ["a", "b"], "r": ["clark_evans_R", "live_cov_frac"], "d": [0.1, -0.2]})
+    fig = plots.effect_size_heatmap(df, row_col="r", col_col="x", value_col="d")
+    labels = [t.get_text() for t in fig.axes[0].get_yticklabels()]
+    assert labels == ["Spacing pattern (Clark–Evans R)", "Live coverage"]
+    ci = pd.DataFrame(
+        {"label": ["a"], "fold_change_median": [2.0], "ci_low": [1.5], "ci_high": [3]}
+    )
+    assert plots.forest_plot(ci).axes[0].get_xlabel() == "Fold change median (95% CI)"
+
+
+def test_a_too_tall_y_title_wraps_and_one_that_fits_stays():
+    fig, ax = plt.subplots(figsize=(3, 2))
+    ax.set_ylabel("Mean Alexa Fluor 488 intensity (a.u., blank-subtracted)")
+    pubfig.tight_layout(fig)
+    assert figure_fit.fit_ylabel(fig, ax)
+    renderer = fig.canvas.get_renderer()
+    assert "\n" in ax.get_ylabel()
+    assert (
+        ax.yaxis.label.get_window_extent(renderer).height <= ax.get_window_extent(renderer).height
+    )
+    assert "blank-subtracted" in ax.get_ylabel()  # never broken inside a word
+    assert not figure_fit.fit_ylabel(fig, ax)  # now it fits
+    for text in ("", "Onelongwordthatcannotwrapatallbecauseithasnospacesanywhereinitwhatsoever"):
+        ax.set_ylabel(text)
+        assert not figure_fit.fit_ylabel(fig, ax)
+    ax.set_ylabel("Area " + "W" * 300)  # too tall even on its most lines: as many as it has
+    assert figure_fit.fit_ylabel(fig, ax) and ax.get_ylabel().count("\n") == 1
+
+
+def _depth_row(group: str, deepest: float) -> dict:
+    z = np.linspace(0, deepest, 30)
+    curve = np.exp(-z / 100)
+    return {
+        "group": group,
+        "role": "primary",
+        "result": {"depth_um": z, "bg_subtracted": curve * 1000, "normalized": curve},
+    }
+
+
+def test_the_depth_axis_reaches_the_deepest_stack_on_a_tick(tmp_path):
+    rows = [_depth_row("A", 475.0), _depth_row("A", 499.0)]
+    agg = {"A": None}
+    depth_figures.plot_depth_curves(
+        rows, agg, {"A": "#3584c9"}, "normalized", "y", "t", tmp_path / "d"
+    )
+    fig, ax = plt.subplots()
+    depth_figures._depth_axis(ax, rows)
+    lo, hi = ax.get_xlim()
+    assert lo == 0 and hi >= 499 and hi in list(ax.get_xticks())
+    # one slice, or none with a depth: the axis is left as drawn
+    before = ax.get_xlim()
+    depth_figures._depth_axis(ax, [{"result": {"depth_um": np.array([5.0])}}])
+    depth_figures._depth_axis(ax, [{"result": {"depth_um": np.array([np.nan])}}])
+    assert ax.get_xlim() == before
+    assert (tmp_path / "d.png").is_file()
+
+
+def test_a_small_overlay_is_enlarged_whole_and_a_large_one_is_not():
+    small = np.arange(3 * 4 * 3, dtype=np.uint8).reshape(3, 4, 3)
+    big = qc.legible(small)
+    assert big.shape == (128 * 3, 128 * 4, 3) and (big[::128, ::128] == small).all()
+    large = np.zeros((600, 20, 3), np.uint8)
+    assert qc.legible(large) is large
+
+
+def test_a_unit_already_named_is_not_said_twice():
+    assert measures.with_unit("Depth (µm)", "µm") == "Depth (µm)"
+
+
+def test_the_figure_command_names_its_axes_from_the_dictionary(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+
+    from fluorostats.cli import cli
+
+    table = tmp_path / "t.csv"
+    rows = {"formulation": ["A", "A", "B", "B"], "live_cov_frac": [0.1, 0.2, 0.3, 0.4]}
+    pd.DataFrame(rows).to_csv(table, index=False)
+    seen = []
+    real = plt.Axes.set_ylabel
+    monkeypatch.setattr(
+        plt.Axes, "set_ylabel", lambda ax, t, **k: seen.append(t) or real(ax, t, **k)
+    )
+    for kind, extra in (("strip", ["--percent"]), ("box", [])):
+        args = ["figure", kind, str(table), "--output", str(tmp_path / kind)]
+        args += ["--group", "formulation", "--metric", "live_cov_frac", *extra]
+        res = CliRunner().invoke(cli, args)
+        assert res.exit_code == 0, res.output
+    assert "Live coverage (%)" in seen and "Live coverage" in seen

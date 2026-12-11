@@ -1,6 +1,7 @@
 """Fitting a figure's text to its room, only when it does not fit: condition names under
-the bars that would run into each other are wrapped or angled (`fit_names`), and a legend
-that would cover the plot is moved beside it (`fit_legend`). A figure whose text already
+the bars that would run into each other are wrapped or angled (`fit_names`), a legend
+that would cover the plot is moved beside it (`fit_legend`), and a y-axis title taller
+than the plot is wrapped (`fit_ylabel`). A figure whose text already
 fits is left exactly as it is, so its files do not change.
 """
 
@@ -136,4 +137,29 @@ def fit_legend(fig, ax) -> bool:
     return True
 
 
-__all__ = ["fit_legend", "fit_names"]
+def fit_ylabel(fig, ax) -> bool:
+    """Wrap the y-axis title of ``ax`` between words into as few lines as keep it within
+    the plot's height, when it runs past it (a long dye name, "(a.u., blank-subtracted)");
+    a title that fits, or is one word, is left as it is. Whether it was wrapped."""
+    label = ax.yaxis.get_label()
+    text = label.get_text()
+    renderer = fig.canvas.get_renderer()
+    room = ax.get_window_extent(renderer).height
+    if " " not in text or label.get_window_extent(renderer).height <= room:
+        return False
+    for lines in range(2, text.count(" ") + 2):
+        label.set_text(_balanced(text, lines))
+        if label.get_window_extent(renderer).height <= room:
+            break
+    return True
+
+
+def _balanced(text: str, lines: int) -> str:
+    """``text`` wrapped between words (never inside one, "blank-subtracted" stays whole)
+    into at most ``lines`` lines, as even as that allows."""
+    widths = range(-(-len(text) // lines), len(text) + 1)
+    wraps = (textwrap.wrap(text, w, break_long_words=False, break_on_hyphens=False) for w in widths)
+    return "\n".join(next(w for w in wraps if len(w) <= lines))
+
+
+__all__ = ["fit_legend", "fit_names", "fit_ylabel"]

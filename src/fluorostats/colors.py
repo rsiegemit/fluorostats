@@ -51,6 +51,29 @@ GROUP_CYCLE = (
     "#000000",
 )
 
+# The board's condition colours on paper, by slot (gui/src/styles/tokens.css --fig-c-1 to
+# --fig-c-6, --fig-c-ctrl, --fig-c-7 to --fig-c-12; a test keeps the two equal): what a
+# figure of a run draws its conditions in when none was given a colour, so it matches the
+# board. Slot CONTROL_SLOT, the grey, is only ever the control's.
+FIGURE_SERIES = (
+    "#3584c9",
+    "#009e73",
+    "#cc79a7",
+    "#bc4f00",
+    "#9c9900",
+    "#809c5e",
+    "#5e5a54",
+    "#f54c43",
+    "#937a37",
+    "#075e1e",
+    "#03747b",
+    "#1b4995",
+    "#790531",
+)
+CONTROL_SLOT = 6
+# How many colours a condition other than the control can have; past them they repeat.
+CONDITION_COLOURS = len(FIGURE_SERIES) - 1
+
 # Dark render palette (presentation slides)
 DARK_PALETTE = {
     "background": "#000000",
@@ -81,6 +104,30 @@ def group_colors(
         spare += [mcolors.to_hex(h) for h in hues]
     it = iter(spare)
     return {n: c or next(it) for n, c in fixed.items()}
+
+
+def board_colors(names, control: str | None = None, overrides: dict | None = None) -> dict:
+    """Each condition's colour as the board draws it, ``names`` in the run's order: the
+    control (when named) in the grey, the others in turn from the first `FIGURE_SERIES`
+    colour, never the grey, repeating past `CONDITION_COLOURS`; a non-empty
+    ``overrides[name]`` wins."""
+    overrides = overrides or {}
+    out, rank = {}, 0
+    for name in names:
+        if name == control:
+            slot = CONTROL_SLOT
+        else:
+            slot, rank = rank % CONDITION_COLOURS, rank + 1
+            slot += slot >= CONTROL_SLOT
+        out[name] = overrides.get(name) or FIGURE_SERIES[slot]
+    return out
+
+
+def board_round(names, control: str | None = None) -> dict:
+    """How many times each condition's board colour has come round before it (0 within the
+    colours): past them a figure tells the repeats apart by a hatch or a marker."""
+    others = [n for n in names if n != control]
+    return {n: (others.index(n) // CONDITION_COLOURS if n in others else 0) for n in names}
 
 
 def darken(color: str, amount: float = 0.2) -> str:

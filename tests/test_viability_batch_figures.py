@@ -50,7 +50,7 @@ def test_figures_draw_each_stack_and_each_compared_measure(tmp_path):
 
 def test_box_plots_draw_each_condition_in_its_manifest_colour(tmp_path, monkeypatch):
     """A group's ``color`` (the interface gives every condition its own) colours its box;
-    with none, the theme's colours, as before."""
+    with none, the board's colours (no colour given)."""
     from fluorostats import plots
 
     seen = []
@@ -65,7 +65,7 @@ def test_box_plots_draw_each_condition_in_its_manifest_colour(tmp_path, monkeypa
     viability_batch.run(mp)
     assert seen[-1] == {m["groups"][0]["name"]: "#112233"}
     viability_batch.run(_with(tmp_path, figures=True))
-    assert seen[-1] is None
+    assert not seen[-1]
     m["groups"][0]["color"] = "not a colour"
     mp.write_text(json.dumps(m))
     with pytest.raises(ValueError, match="is not a matplotlib colour"):
