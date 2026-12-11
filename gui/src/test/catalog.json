@@ -15,6 +15,14 @@
    "failures": "failures.csv",
    "objects": "objects.csv"
   },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "failures": "Stacks not measured",
+   "objects": "Per object"
+  },
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -216,6 +224,14 @@
    "failures": "failures.csv",
    "objects": "objects.csv"
   },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "failures": "Stacks not measured",
+   "objects": "Per object"
+  },
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -404,6 +420,13 @@
    "stack_depth_profiles": "viability_depth_per_stack.csv",
    "depth_profiles": "viability_depth_group.csv"
   },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "stack_depth_profiles": "Depth profile per stack",
+   "depth_profiles": "Depth profile per condition"
+  },
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -534,6 +557,13 @@
    "comparisons": "contrasts.csv",
    "failures": "failures.csv"
   },
+  "output_labels": {
+   "stack_profiles": "Depth profile per stack",
+   "per_sample": "Per stack",
+   "profiles": "Depth profile per condition",
+   "comparisons": "Comparisons",
+   "failures": "Stacks not measured"
+  },
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -653,6 +683,13 @@
    "partition": "domains_depth_partition.csv",
    "group_summary": "domains_group_summary.csv",
    "comparisons": "contrasts.csv"
+  },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "per_object": "Per structure",
+   "partition": "Depth profile",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons"
   },
   "preview_fields": [
    "time_points",

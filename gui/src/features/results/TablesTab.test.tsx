@@ -22,6 +22,7 @@ vi.mock("@/features/commands/CommandDialog", () => ({
 vi.mock("@/api/hooks", () => ({
   useTable: (path: string) => ({ data: TABLES[path], isPending: false, isError: false, error: null }),
   useAnalyses: () => ({ data: TEST_CATALOG, isPending: false }),
+  useCommandCatalog: () => ({ data: [], isPending: false }),
 }));
 
 const file = (name: string): RunFile => ({ name, path: `/run/${name}`, kind: "table", size: 100 });

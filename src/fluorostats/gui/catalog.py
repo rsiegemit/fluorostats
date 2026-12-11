@@ -13,7 +13,7 @@ import click
 import inspect
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment
 from .. import viability as viab
@@ -60,8 +60,34 @@ class Analysis(BaseModel):
     preview_fields: list[str] = []
     # the tables a run writes, by what each holds ("per_sample", "comparisons", ...)
     outputs: dict[str, str] = {}
+    # each of those tables in words, by the same roles (`OUTPUT_LABELS`; filled in)
+    output_labels: dict[str, str] = {}
     # the per-stack columns each opt-in setting adds (`report.OPTIONAL_METRICS`), by setting
     optional_metrics: dict[str, list[str]] = {}
+
+    @model_validator(mode="after")
+    def _name_outputs(self) -> Analysis:
+        """Name every table in words: a role with no words fails here, at import."""
+        self.output_labels = {role: OUTPUT_LABELS[role] for role in self.outputs}
+        return self
+
+
+# What each kind of table a run writes holds, in words (`Analysis.outputs` roles): the
+# interface names a run's tables by these, never by their file names.
+OUTPUT_LABELS = {
+    "per_sample": "Per stack",
+    "group_summary": "Per condition",
+    "comparisons": "Comparisons",
+    "omnibus": "Across all conditions",
+    "failures": "Stacks not measured",
+    "objects": "Per object",
+    "per_object": "Per structure",
+    "partition": "Depth profile",
+    "stack_profiles": "Depth profile per stack",
+    "profiles": "Depth profile per condition",
+    "stack_depth_profiles": "Depth profile per stack",
+    "depth_profiles": "Depth profile per condition",
+}
 
 
 CONDITION_LABELS = {
