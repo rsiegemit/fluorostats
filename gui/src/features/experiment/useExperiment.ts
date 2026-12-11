@@ -10,7 +10,7 @@ import { dataFolder, joinPath, outputFolderName, shortSuffix } from "./naming";
 import { describeRun, windowInReference } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import { useExperimentManifest } from "./useExperimentManifest";
-import { tuneHolds, tuneShown, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
+import { givenValues, tuneHolds, tuneShown, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
 import { useBlankCheck, useChannelCheck } from "./useChannelCheck";
@@ -134,9 +134,9 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     checking: plan.checking || surfaceChecking || duplicatesPending || windowsPending || channelsPending || stackProgress.done < stackProgress.total,
     shallow, stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
-    tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
-    tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, kind ? setup.overrides[kind] : undefined),
+    tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),
+    given: givenValues(choice.settings, [[windowed, "the stacks' depth"], [fitted, "the stacks' field"], [labelled, "the channel's name"], [settings, "the label images"]], tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides) ? setup.tuned : null, overrides), // what the app set: never a change
     outputPreview: outputDir,
     // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),

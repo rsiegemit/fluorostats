@@ -133,6 +133,12 @@ describe("putting a left-out stack back", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "B" }));
     expect(onPutBack).toHaveBeenCalledWith("/d/blank.tif", "d");
   });
+
+  it("says why the fill or a check left a stack out, as the run's record will", () => {
+    render(<LeftOutList draft={{ ...out, leftOutWhy: { "/d/blank.tif": "a copy of sample 1.tif, which is measured instead" } }} onPutBack={vi.fn()} />);
+    expect(screen.getByText("not in any condition · a copy of sample 1.tif, which is measured instead")).toBeInTheDocument();
+    expect(screen.getByText("from B")).toBeInTheDocument();
+  });
 });
 
 describe("the undo bar", () => {

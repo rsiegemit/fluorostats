@@ -73,7 +73,7 @@ describe("runs and their side runs", () => {
   });
 
   it("names a run by its dataset with one detail line, and a side run by what it planned", () => {
-    expect(runLabel(run, "Bright regions in a material")).toEqual({ title: "Lab Dextran — bright regions", detail: "15 stacks" });
+    expect(runLabel(run, "Bright regions in a material")).toEqual({ title: "Lab Dextran — Bright regions", detail: "15 stacks" });
     expect(runLabel(old, "Dye penetration with depth")).toEqual({ title: "Gels", detail: "Dye penetration · 15 stacks" });
     expect(runLabel(job({ total: 1, label: "One" }), "Bright regions in a material").detail).toBe("Bright regions · 1 stack");
     expect(runLabel(plan, "Plan sample size")).toEqual({ title: "Plan sample size", detail: "Density, A against B" });
