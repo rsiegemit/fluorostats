@@ -60,6 +60,11 @@ describe("a run's settings in words", () => {
     // a setting under "more settings" the user turned on is part of the run, and said (r8 huvec N10)
     const deep = makePlan({ jobId: "j3", analysis: { ...analysis, params: [...analysis.params.slice(0, 1), param({ name: "deep", label: "Live and dead by depth", kind: "boolean", default: false, advanced: true })] }, title: "Run", draft: d, settings: { enrich: 1.5, deep: true }, channels });
     expect(deep.settings).toEqual([{ label: "Brighter by", value: "1.5" }, { label: "Live and dead by depth", value: "On" }]);
+    // every switch that is on is said, one on by default under "more settings" too; one off at its default is not
+    const onByDefault = param({ name: "fill_holes", label: "Fill holes", kind: "boolean", default: true, advanced: true });
+    const offByDefault = param({ name: "quiet", label: "Quiet", kind: "boolean", default: false, advanced: true });
+    const both = makePlan({ jobId: "j5", analysis: { ...analysis, params: [...analysis.params.slice(0, 1), onByDefault, offByDefault] }, title: "Run", draft: d, settings: { enrich: 1.5 }, channels });
+    expect(both.settings).toEqual([{ label: "Brighter by", value: "1.5" }, { label: "Fill holes", value: "On" }]);
     expect(plan).toMatchObject({ control: "GelMA", channel: 1, figures: true, kind: "domains" });
     const folder = makePlan({ jobId: "j2", analysis: { ...analysis, id: "quant3d", input: "folder" }, title: "", draft: emptyDraft(), settings: {}, channels: [] });
     expect(folder).toMatchObject({ stacks: [], control: null, channel: 0, figures: false });
