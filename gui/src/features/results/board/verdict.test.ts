@@ -105,7 +105,9 @@ describe("the board's last panel (r9 timecourse P30, cells A8)", () => {
     expect(hasPanel([g({}), g({ name: "B" })], [])).toBe(false);
     expect(hasPanel([g({ censoredAbove: 3 })], [])).toBe(true);
     expect(hasPanel([g({ points: [{ label: "a", value: 1, aux: false }] })], [])).toBe(true);
-    expect(hasPanel([g({})], [{} as never])).toBe(true);
+    expect(hasPanel([g({})], [{ q: 0.2 } as never])).toBe(true);
+    // a test refused for want of values (every λ censored or failed) draws no empty panel (ood L1)
+    expect(hasPanel([g({})], [{ q: null, reason: "values in fewer than 2 conditions" } as never])).toBe(false);
   });
 });
 

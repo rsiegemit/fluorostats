@@ -53,8 +53,8 @@ export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map
   return out;
 }
 
-/** Whether a measure has anything to draw or say on a panel: a value, a value beyond the depths sampled, or a test. */
-export const hasPanel = (groups: readonly StripGroup[], tests: readonly Contrast[]) => tests.length > 0 || groups.some((g) => g.points.length > 0 || (g.censoredAbove ?? 0) > 0);
+/** Whether a measure has anything to draw or say on a panel: a value, a value beyond the depths sampled, or a test that ran (never a panel only to say it has no value). */
+export const hasPanel = (groups: readonly StripGroup[], tests: readonly Contrast[]) => tests.some((t) => t.q !== null) || groups.some((g) => g.points.length > 0 || (g.censoredAbove ?? 0) > 0);
 
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
 export function SummaryTab({ board }: { board: Board }) {
