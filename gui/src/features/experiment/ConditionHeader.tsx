@@ -15,6 +15,8 @@ export interface HeaderProps {
   isControl: boolean;
   dispatch: (a: Action) => void;
   problems: MappedProblem[];
+  /** Why the server cannot read a stack, or the analysis cannot measure one, by path: such stacks are not counted. */
+  unreadable: ReadonlyMap<string, string>;
   usesBlanks: boolean;
   /** No condition has a blank, which the sheet says once: the row does not say it again. */
   noBlankSaid?: boolean;
@@ -40,8 +42,8 @@ export const unreadableNoteId = (conditionId: string) => `unreadable-${condition
 /** The condition's colour dot, its name and how many stacks it has, its blank, and what is wrong with it. */
 export function ConditionHeader(p: HeaderProps) {
   const { condition: c, dispatch } = p;
-  const unreadable = p.problems.filter((x) => x.unreadable).flatMap((x) => x.stackIds);
-  const readable = c.stacks.filter((st) => !unreadable.includes(st.id));
+  // by path, as the sheet counts them (`readableDraft`): ids can repeat in a restored draft, paths cannot
+  const readable = c.stacks.filter((st) => !p.unreadable.has(st.path));
   const [editing, setEditing] = useState(false);
   return (
     <div className={s.header}>

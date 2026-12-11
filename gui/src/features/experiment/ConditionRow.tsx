@@ -110,6 +110,7 @@ export function ConditionRow(p: ConditionRowProps) {
         isControl={draft.control === c.id}
         dispatch={dispatch}
         problems={p.problems}
+        unreadable={p.unreadable}
         usesBlanks={p.usesBlanks}
         noBlankSaid={p.noBlankSaid}
         usesExtras={p.usesExtras}

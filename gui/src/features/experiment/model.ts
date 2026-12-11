@@ -272,7 +272,9 @@ function restoreStack(d: Draft, path: string, intoId?: string): Draft {
   const into = kept && (intoId ? d.conditions.find((c) => c.id === intoId) : leftOutHome(d, kept));
   if (!kept || !into) return d;
   const rest = { leftOut: (d.leftOut ?? []).filter((p) => p !== path), leftOutStacks: (d.leftOutStacks ?? []).filter((x) => x !== kept) };
-  return { ...mapCondition(d, into.id, (c) => ({ ...c, stacks: [...c.stacks, kept.stack] })), ...rest };
+  // a fresh id: a restored draft's stacks were numbered again, and one may carry the id this stack had
+  const stack = { ...kept.stack, id: newId("s") };
+  return { ...mapCondition(d, into.id, (c) => ({ ...c, stacks: [...c.stacks, stack] })), ...rest };
 }
 
 function conditionEdit(d: Draft, a: DraftAction): Draft {
