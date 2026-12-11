@@ -1,6 +1,39 @@
 .output input {
   width: 100%;
 }
+
+/* A table opened on its own page, in place of a run: its name and the way back, what to run, then its rows filling the rest */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4) 0;
+}
+.pageHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.pageTitles {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.pageTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-xl);
+  letter-spacing: var(--tracking-title);
+  overflow-wrap: anywhere;
+}
+.pageTable {
+  border-top: 1px solid var(--line-soft);
+}
 /* the figure kinds: one segmented control, a monochrome glyph and a short name each */
 .variants {
   display: flex;

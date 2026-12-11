@@ -21,7 +21,7 @@ async function openTableCommand(page: Page, action: string, title: string) {
   await fileRow(libraryList(page, "data"), "tables").dblclick();
   await showOtherFiles(page);
   await fileRow(libraryList(page, "tables"), "samples.csv").click();
-  await page.getByRole("dialog", { name: "samples.csv" }).getByRole("button", { name: action }).click();
+  await page.getByRole("region", { name: "samples.csv" }).getByRole("button", { name: action }).click();
   const dialog = page.getByRole("dialog", { name: title });
   await expect(dialog).toBeVisible();
   return dialog;
