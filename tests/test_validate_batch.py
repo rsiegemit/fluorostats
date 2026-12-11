@@ -14,7 +14,9 @@ import pytest
 import tifffile
 from click.testing import CliRunner
 
-from fluorostats import stats, validate, validate_batch
+import matplotlib.pyplot as plt
+
+from fluorostats import cli_methods, stats, validate, validate_batch
 from fluorostats.cli import cli
 
 
@@ -120,6 +122,30 @@ def test_batch_scores_a_quant_run_per_condition_and_compares_two_segmentations(t
     assert paired.loc["f1", "p_value"] == pytest.approx(0.125)  # 4 differences, all positive
     assert np.isnan(paired.loc["recall", "ci_low"])  # 4 images: no interval, and why
     assert paired.loc["recall", "ci_note"] == "no interval: fewer than 5 images"
+    # a figure of the scores: each image's F1 per condition, and each condition's mean with its interval
+    for ext in ("png", "pdf"):
+        assert (out / f"{cli_methods.VALIDATE_FIGURE}.{ext}").is_file()
+    assert f"{cli_methods.VALIDATE_FIGURE}.png" in res.output
+
+
+def test_the_score_figure_draws_every_condition_in_order_with_its_interval():
+    table = pd.DataFrame(
+        {
+            "condition": ["B", "B", "A", "A", "A", "A", "A"],
+            "f1": [0.2, 0.4, 0.9, 0.8, 0.85, 0.95, 0.7],
+        }
+    )
+    summary = validate_batch.summary(
+        table.assign(dice=table.f1, precision=table.f1, recall=table.f1, mAP=table.f1)
+    )
+    fig = cli_methods.score_figure(table, summary)
+    ax = fig.axes[0]
+    assert [t.get_text() for t in ax.get_yticklabels()] == ["B", "A"]  # as the images were scored
+    assert ax.get_xlim()[0] <= 0 and ax.get_xlim()[1] >= 1
+    assert "F1" in ax.get_xlabel()
+    # A has 5 images: an interval is drawn; B has 2: its mean alone
+    assert len(ax.collections) >= 2
+    plt.close(fig)
 
 
 def test_name_key_and_identical_segmentations():

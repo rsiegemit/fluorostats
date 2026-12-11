@@ -48,6 +48,8 @@ function testedMetrics(analysis: Analysis | undefined, tested?: Tested | null): 
 export interface CorrectionFamily {
   metrics: string[];
   n: number;
+  /** The correction as the run recorded it (the table's `correction`). */
+  correction?: string;
 }
 
 /** The test a run's comparisons table records, and its correction families. */
@@ -76,8 +78,8 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
   const families = new Map<string, CorrectionFamily>();
   for (const r of rows.filter((x) => x.p !== null)) {
     const key = JSON.stringify([r.test, r.correction]);
-    const f = families.get(key) ?? { metrics: [], n: 0 };
-    families.set(key, { metrics: f.metrics.includes(r.metric) ? f.metrics : [...f.metrics, r.metric], n: f.n + 1 });
+    const f = families.get(key) ?? { metrics: [], n: 0, correction: r.correction };
+    families.set(key, { ...f, metrics: f.metrics.includes(r.metric) ? f.metrics : [...f.metrics, r.metric], n: f.n + 1 });
   }
   return { test: first.test, families: [...families.values()] };
 }
@@ -119,27 +121,43 @@ function testWords(test: string): string {
   return (m ? `${m[2]} ${m[1]}` : test.trim()).replace("Mann-Whitney", "Mann–Whitney");
 }
 
+/** The corrections the package records, by a word of the run's own wording, in Methods' words. */
+const CORRECTIONS: [RegExp, string][] = [
+  [/benjamini|fdr|false.discovery/i, "Benjamini–Hochberg false-discovery-rate correction"],
+  [/bonferroni/i, "Bonferroni correction"],
+  [/holm/i, "Holm correction"],
+];
+/** A recorded correction that corrected nothing. */
+const UNCORRECTED = /^\s*(none|uncorrected|no correction)\b/i;
+
+/** One family's correction over its `n` tests, in words: named when known, "not corrected" when none, else as recorded. */
+function familyCorrection(f: CorrectionFamily, of = ""): string {
+  const text = f.correction ?? "";
+  if (UNCORRECTED.test(text)) return `not corrected for multiple tests${of ? ` (${of.trim()})` : ""}`;
+  const named = CORRECTIONS.find(([re]) => re.test(text))?.[1];
+  return named ? `${named} across the ${f.n} tests${of}` : `${text.trim() || "a correction not recorded"}; ${f.n} tests${of}`;
+}
+
 /**
- * The correction in prose, from the families' sizes, or null when every family is a single
- * test (nothing to correct). Every correction the package applies is Benjamini–Hochberg
- * (`stats.bh_fdr`); several families are named one by one.
+ * The correction in prose, from the families' sizes and each one's recorded correction (`CORRECTIONS`), or null when
+ * every family is a single test (nothing to correct); several families are named one by one.
  */
 function correctionWords(families: readonly CorrectionFamily[], analysis: Analysis | undefined): string | null {
   const corrected = families.filter((f) => f.n > 1);
   if (corrected.length === 0) return null;
-  const bh = "Benjamini–Hochberg false-discovery-rate correction";
-  if (families.length === 1) return `${bh} across the ${corrected[0]!.n} tests`;
+  if (families.length === 1) return familyCorrection(corrected[0]!);
   const names = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
-  const across = corrected.map((f) => `the ${f.n} tests of ${names(f)}`).join(" and, separately, ");
+  const across = corrected.map((f) => familyCorrection(f, ` of ${names(f)}`)).join(" and, separately, ");
   const singles = families.filter((f) => f.n <= 1);
   const single = singles.length ? `; ${list(singles.map(names))} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
-  return `${bh} across ${across}${single}`;
+  return `${across}${single}`;
 }
 
 /** The comparison sentence: the run's recorded test and correction when given (`tested`), else what the analysis runs by default. */
 function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null): string {
   if (conditions.length === 0) return "";
-  const base = "Values are reported per stack and as the mean ± SEM of each condition.";
+  // the condition tables give the SEM; the condition charts draw the SD (`GroupSummarySection`)
+  const base = "Values are reported per stack and, per condition, as the mean with its SEM in the tables and ± SD in the condition charts.";
   if (conditions.length < 2) return base;
   const measures = testedMetrics(analysis, tested);
   const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
@@ -196,7 +214,7 @@ const METHODS_TERMS: Record<string, string> = {
   n_sigma: "noise threshold (σ)",
   min_signal_fraction: "minimum signal fraction",
   min_diameter_um: "minimum domain diameter",
-  background_sigma_um: "local-matrix scale",
+  background_sigma_um: "local-background scale",
   split_min_distance_um: "split distance",
 };
 
@@ -251,9 +269,25 @@ function shortBlankSentence(short: readonly ShortBlank[]): string {
 function censoredSentence(censored: number | null): string {
   const rule =
     "A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): such stacks have no λ value and are left out of the λ means and tests, which therefore rest on the measured stacks alone; the AUC, which is not censored, compares them.";
-  if (censored === null) return rule;
+  // unknown (a preview, or a run whose table was not read): nothing said about stacks that may not exist
+  if (censored === null) return "";
   if (censored === 0) return "No stack's λ lay beyond the depths sampled (none was right-censored).";
-  return `${rule} ${countWord(censored)} ${censored === 1 ? "stack's λ was" : "stacks' λ were"} right-censored.`;
+  return `${rule} λ was right-censored in ${countWord(censored).toLowerCase()} ${censored === 1 ? "stack" : "stacks"}.`;
+}
+
+/** A per-stack table's count of stacks with no accepted λ fit (`lambda_fit_ok` not 1), λ beyond the stack (`lambda_censored`) aside, of its rows; null without that column. */
+export function rejectedFits(columns: readonly string[], rows: readonly (readonly unknown[])[]): { n: number; of: number } | null {
+  const [ok, beyond] = [columns.indexOf("lambda_fit_ok"), columns.indexOf("lambda_censored")];
+  if (ok < 0) return null;
+  const accepted = (v: unknown) => v === 1 || v === true || (typeof v === "string" && /^(1|true)$/i.test(v));
+  return { n: rows.filter((r) => !accepted(r[ok]) && (beyond < 0 || r[beyond] !== "above")).length, of: rows.length };
+}
+
+/** How many stacks' fits were not accepted, those with λ beyond the stack aside: " (no accepted fit for 3 of 26 stacks)"; "" when not read. */
+function rejectedPhrase(rejected: { n: number; of: number } | null | undefined): string {
+  if (!rejected || rejected.of === 0) return "";
+  if (rejected.n === 0) return ` (every stack's fit was accepted)`;
+  return ` (no accepted fit for ${rejected.n} of ${rejected.of} ${rejected.of === 1 ? "stack" : "stacks"}, λ beyond the stack aside)`;
 }
 
 /** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
@@ -312,8 +346,8 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     skippedSentence(r.skipped ?? []),
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
-    `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}.`,
-    r.blanked ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
+    `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected)}.`,
+    r.blanked || (r.rejected && r.rejected.n === r.rejected.of) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
     censoredSentence(r.censored ?? null),
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
@@ -335,7 +369,7 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
     `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
     settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
     large !== null ? `Domains of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
-    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and signal enrichment inside domains relative to the surrounding material were measured.",
+    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and signal enrichment inside domains relative to their surroundings were measured.",
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures", tested),
   ];
@@ -501,13 +535,15 @@ function quantSentences(is3d: boolean): SentenceFn {
     // a run on the experiment's conditions (--conditions) records them as groups; a folder run derives them from each path
     const sheet = r.conditions.length > 0;
     const BY: Record<string, string> = { parent: "the folder each file is in", grandparent: "the folder above each file's folder", filename: "each file's name" };
-    const by = sheet ? "as the experiment assigned them" : `by ${BY[str(m.condition_from) ?? "parent"] ?? str(m.condition_from)}`;
+    // the recorded grouping, else the analysis's own default (the catalog's); unknown when neither is read
+    const from = str(m.condition_from) ?? str(analysis?.params.find((p) => p.name === "condition_from")?.default);
+    const by = sheet ? "as the experiment assigned them" : from ? `by ${BY[from] ?? from}` : "";
     // a folder run's record does not list its conditions (a linked folder's files are recorded at their targets): its
     // per-sample table counts them, when the caller read it
     const conditions = sheet ? r.conditions : (r.counted ?? []).map(([name, n]) => ({ name, primary: n, aux: 0, background: [] }));
     const ch = asFinite(typeof m.channel === "string" && /^\d+$/.test(m.channel) ? Number(m.channel) : m.channel);
     return [
-      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${unit}` : ""}${channelPhrase(ch, ch === null ? null : r.channelNames[ch])}, grouped into conditions ${by}.`,
+      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${unit}` : ""}${channelPhrase(ch, ch === null ? null : r.channelNames[ch])}, grouped into conditions${by ? ` ${by}` : ""}.`,
       skippedSentence(skipped),
       blanksLeftOutSentence(r.blanksLeftOut),
       labelsLeftOutSentence(r.labelsLeftOut),
@@ -518,7 +554,7 @@ function quantSentences(is3d: boolean): SentenceFn {
       objectSentence(m, is3d),
       extrasSentence(r, m, is3d),
       conditionsSentence(conditions),
-      "Values are reported per file and summarised per condition.",
+      `Values are reported per ${is3d ? "stack" : "image"} and summarised per condition.`,
       quantTestSentence(analysis, tested),
     ];
   };

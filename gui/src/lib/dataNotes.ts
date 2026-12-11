@@ -63,6 +63,21 @@ export function dataNoteWarnings(config: unknown): { summary: string; detail: st
   return byKind(config).map(({ code, n, texts }) => ({ summary: SUMMARY[code]?.(n, texts) ?? texts[0]!, detail: texts.join(" ") }));
 }
 
+/** The most files a Record note names one by one; more are only counted. */
+const MAX_FILES_NAMED = 8;
+
+/** The Record's notes on the data: each kind once, with the files it names ("2 files with no pixel size: … (A/s1.tif and
+    B/s1.tif)."), never the per-file sentence repeated; a kind this interface does not know, as written. */
+export function recordNoteLines(config: unknown): string[] {
+  return byKind(config).map(({ code, n, texts }) => {
+    const summary = SUMMARY[code];
+    if (!summary) return texts.join(" ");
+    const named = [...new Set(texts.map(noteFile))].filter((f) => !texts.includes(f));
+    const said = named.length && named.length <= MAX_FILES_NAMED ? ` (${named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`})` : "";
+    return `${summary(n, texts)}${said}.`;
+  });
+}
+
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 /** "Two files", "12 files", starting a sentence. */
 const Files = (n: number, kind = "") => `${WORDS[n] ?? n} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;

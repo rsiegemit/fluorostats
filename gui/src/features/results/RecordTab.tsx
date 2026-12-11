@@ -1,4 +1,4 @@
-import { dataNoteWarnings } from "@/lib/dataNotes";
+import { recordNoteLines } from "@/lib/dataNotes";
 import { Fragment, type ReactNode } from "react";
 import { Check, Copy, Download } from "lucide-react";
 import { ICON } from "@/components/icon";
@@ -12,7 +12,7 @@ import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobM
 import { asFinite, basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
-import { omnibusOf, testedOf, type Omnibus, type Tested } from "@/lib/methods";
+import { omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
 import { readRecord, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
@@ -54,7 +54,7 @@ function useRecordCatalogs() {
 
 /** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
     run without λ, or until read. */
-function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "conditions"> {
+function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions"> {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;
   const table = useTable(file?.path ?? null).data;
@@ -66,7 +66,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "conditions"> 
   const group = table.columns.indexOf(spec.groupColumn);
   const counts = new Map<string, number>();
   if (group >= 0) for (const r of rows) counts.set(String(r[group] ?? ""), (counts.get(String(r[group] ?? "")) ?? 0) + 1);
-  return { censored: at < 0 ? null : rows.filter((r) => r[at] === "above").length, conditions: [...counts] };
+  return { censored: at < 0 ? null : rows.filter((r) => r[at] === "above").length, rejected: rejectedFits(table.columns, rows), conditions: [...counts] };
 }
 
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
@@ -79,7 +79,7 @@ export function RecordTab({ run }: { run: Run }) {
   const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], omnibus: useRecordedOmnibus(run), ...usePerSampleFacts(run) });
   const notes = job ? stackNotes(job) : [];
   // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
-  const dataNotes = dataNoteWarnings(config);
+  const dataNotes = recordNoteLines(config);
   const { copy, copied, failed } = useCopy();
 
   const warning = (run as Run & { warning?: unknown }).warning;
@@ -113,8 +113,8 @@ export function RecordTab({ run }: { run: Run }) {
       {dataNotes.length > 0 && (
         <section aria-label="Notes on the data">
           {dataNotes.map((n) => (
-            <p key={n.summary} className={s.note}>
-              {`${n.summary}. ${n.detail}`}
+            <p key={n} className={s.note}>
+              {n}
             </p>
           ))}
         </section>

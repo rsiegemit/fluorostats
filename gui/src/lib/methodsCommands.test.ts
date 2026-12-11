@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { methodsParagraph } from "./analyses";
-import { omnibusOf } from "./methods";
+import { omnibusOf, rejectedFits, testedOf } from "./methods";
 
 const env = { python: "3.13.5", packages: { fluorostats: "0.9.1" } };
 
@@ -66,5 +66,35 @@ describe("the omnibus test in Methods", () => {
     expect(methodsParagraph(quant)).not.toMatch(/Kruskal/);
     expect(omnibusOf([])).toBeNull();
     expect(omnibusOf([row("a", null, "")])).toBeNull();
+  });
+});
+
+describe("the correction in Methods", () => {
+  const quant = { tool: "quant3d", input_dir: "/d", condition_from: "parent", _environment: env };
+  const rows = (correction: string, n: number) => Array.from({ length: n }, (_, i) => ({ metric: `m${i % 2}`, test: "Mann-Whitney U, two-sided", correction, p: 0.01 }));
+
+  it("names the correction the run recorded, never assuming Benjamini–Hochberg", () => {
+    expect(methodsParagraph(quant, undefined, testedOf(rows("Benjamini-Hochberg FDR across 4 tests", 4)))).toContain("(Benjamini–Hochberg false-discovery-rate correction across the 4 tests)");
+    const bonferroni = methodsParagraph(quant, undefined, testedOf(rows("Bonferroni across 4 tests", 4)));
+    expect(bonferroni).toContain("(Bonferroni correction across the 4 tests)");
+    expect(bonferroni).not.toContain("Benjamini");
+    expect(methodsParagraph(quant, undefined, testedOf(rows("Holm across 4 tests", 4)))).toContain("(Holm correction across the 4 tests)");
+    expect(methodsParagraph(quant, undefined, testedOf(rows("none (uncorrected)", 4)))).toContain("(not corrected for multiple tests)");
+    // a wording this interface does not know is quoted as the run wrote it
+    expect(methodsParagraph(quant, undefined, testedOf(rows("Storey q-values", 4)))).toContain("(Storey q-values; 4 tests)");
+  });
+});
+
+describe("the λ fits in Methods", () => {
+  it("counts the stacks with no accepted fit, λ beyond the stack aside", () => {
+    const columns = ["file", "lambda_fit_ok", "lambda_censored"];
+    const rows = [["a", 1, ""], ["b", 0, ""], ["c", 0, "above"], ["d", "True", ""], ["e", false, ""]];
+    expect(rejectedFits(columns, rows)).toEqual({ n: 2, of: 5 });
+    expect(rejectedFits(["file"], rows)).toBeNull();
+    const depth = { tool: "depth", resolved: { fit_r2_threshold: 0.85, groups: [{ name: "A", stacks: [{ path: "/d/a.tif" }] }] }, _environment: env };
+    expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 3, of: 26 } })).toContain("fits with R² below 0.85 were rejected (no accepted fit for 3 of 26 stacks, λ beyond the stack aside).");
+    expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 0, of: 4 } })).toContain("were rejected (every stack's fit was accepted).");
+    expect(methodsParagraph(depth, undefined, null, [], { censored: 13 })).toContain("λ was right-censored in 13 stacks.");
+    expect(methodsParagraph(depth, undefined, null, [], { censored: 1 })).toContain("λ was right-censored in one stack.");
   });
 });

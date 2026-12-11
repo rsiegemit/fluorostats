@@ -26,6 +26,19 @@ describe("one name for each setting: the catalog's", () => {
     }
   });
 
+  it("says a driver's recorded choice in the catalog's words, and never repeats a setting the catalog already shows", () => {
+    const params = new Map([
+      ["method", { name: "method", label: "Threshold method", kind: "choice", choice_labels: { otsu: "Otsu (most stacks)" } }],
+      ["prune", { name: "prune", label: "Prune short spurs", kind: "boolean" }],
+      ["channel", { name: "channel", label: "Channel to measure", kind: "channel" }],
+    ] as unknown as [string, Param][]);
+    expect(describeSetting("count_seg_method", "otsu", params)).toEqual({ key: "count_seg_method", label: "Counting threshold", value: "Otsu" });
+    const r = readRecord({ tool: "x", prune: true, pruning: true, channel: 1, ch_override: 1, count_seg_method: "otsu" }, [{ id: "x", title: "X", params: [...params.values()] }] as never)!;
+    expect(r.settings.map((s) => s.label)).toEqual(["Prune short spurs", "Channel to measure", "Counting threshold"]);
+    // without the catalog's setting, the driver's own key is still said
+    expect(readRecord({ tool: "y", pruning: true }, [])!.settings.map((s) => s.label)).toEqual(["Pruning"]);
+  });
+
   it("labels a key another catalog entry names by that entry's label", () => {
     const r = readRecord({ tool: "something_else", min_size: 64, no_overlays: true }, LABELLED)!;
     expect(r.settings.map((s) => [s.label, s.value])).toEqual([

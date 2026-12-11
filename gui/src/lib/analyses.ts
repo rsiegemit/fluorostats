@@ -211,7 +211,7 @@ export function methodsParagraph(
   // the stacks left out before the run are said as left out, never as blanks its --leave-out recorded (`withoutLeftOut`)
   const measured = withoutSkipped(withoutLeftOut(config, facts.leftOut), failed);
   const read = readRecord(measured, catalog);
-  const r = read && { ...read, skipped: failed, leftOut: facts.leftOut ?? [], censored: facts.censored ?? null, counted: facts.conditions ?? [] };
+  const r = read && { ...read, skipped: failed, leftOut: facts.leftOut ?? [], censored: facts.censored ?? null, rejected: facts.rejected ?? null, counted: facts.conditions ?? [] };
   if (!r || !isObj(measured)) return "";
   // a manifest run's settings are its resolved manifest; a folder run on an experiment's conditions records its
   // settings at the top level and only its conditions under `resolved` ({groups})
@@ -230,6 +230,8 @@ export function methodsParagraph(
 export interface RunFacts {
   leftOut?: readonly string[];
   censored?: number | null;
+  /** How many measured stacks had no accepted λ fit, λ beyond the stack aside, of how many (its per-stack table). */
+  rejected?: { n: number; of: number } | null;
   /** Each condition's n from the per-sample table (primary rows), for a run whose record does not list its conditions. */
   conditions?: readonly (readonly [string, number])[];
   /** The omnibus test across all conditions the run recorded (its omnibus.csv), for its Methods sentence. */

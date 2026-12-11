@@ -383,7 +383,7 @@ export function trendVerdict(tr: Trend, label: string): string {
 }
 
 /** The tests ran over fewer than three groups, or left groups of the order out: what they show is not a trend along the order. */
-const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups != null && tr.nGroups < 3);
+const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? (tr.order ? tr.order.split(" < ").length : 3)) < 3;
 /** Which groups a partial trend's tests covered, and which they left out. */
 function coverText(tr: Trend): string {
   const ran = tr.order ? tr.order.split(" < ") : [];

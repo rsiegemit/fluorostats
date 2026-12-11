@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { colourColumnOf, commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, tableContext, tableName, trendOrder } from "./commandModel";
+import { colourColumnOf, commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -102,6 +102,12 @@ describe("command forms", () => {
     expect(trendOrder(["B", "A"], null)).toEqual(["B", "A"]);
     const stats: Command = { ...figure, id: "stats", variants: [], params: [param("order", "order")] };
     expect(orderStart(stats, series, "GelMA")).toEqual({ order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%" });
+    // the dialog says why the group with no number starts the order, so the user can move it
+    expect(baseFirstNote({ order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%" }, null)).toBe("“GelMA” has no number in its name, so the order starts with it, as the base the numbered groups build on. Move it if it is not.");
+    expect(baseFirstNote({ order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%" }, "GelMA")).toBeNull();
+    expect(baseFirstNote({ order: "Day 2, Day 7, Day 14" }, null)).toBeNull();
+    expect(baseFirstNote({ order: "B, A" }, null)).toBeNull();
+    expect(baseFirstNote({}, null)).toBeNull();
   });
 
   it("leaves extra fields out of every test unless the user takes the filter away", () => {

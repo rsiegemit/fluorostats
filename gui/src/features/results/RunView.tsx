@@ -7,7 +7,7 @@ import { ICON } from "@/components/icon";
 import { useSearchParams } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import { useAnalyses, useJobs, useRun } from "@/api/hooks";
-import type { AnalysisId, CommandId, Job, Run } from "@/api/types";
+import type { AnalysisId, CommandId, Job, Run, RunFile } from "@/api/types";
 import { Button, EmptyState, IconButton, Notice, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
 import { useApp } from "@/app/store";
@@ -235,8 +235,8 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
   // a figure counts once, written as a PNG, a PDF or both, as the Figures tab shows it
   const shown = groupFigures(figures).reduce((n, g) => n + g.figures.length, 0);
-  // a score, test or trend writes tables only: its figures are its charts, each saved as SVG or PNG
-  const charted = shown === 0 && !!command && CHARTED.includes(command);
+  // a score, test or trend: its figures are its charts, each saved as SVG or PNG, beside any figure file it wrote
+  const charted = !!command && CHARTED.includes(command);
   // its charts, counted as its Summary or Figures tab draws them
   const tally = useChartTally(path);
   const footer = (
@@ -261,7 +261,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
         tabs={[
           { value: "summary", label: "Summary" },
           { value: "tables", label: <TabLabel text="Tables" count={tables.length} /> },
-          { value: "figures", label: <TabLabel text="Figures" count={charted ? tally.count : shown} /> },
+          { value: "figures", label: <TabLabel text="Figures" count={charted ? (tally.count ?? 0) + shown || null : shown} /> },
           { value: "record", label: "Record" },
           ...(swept ? [{ value: "sweep" as const, label: "Sweep" }] : []),
         ]}
@@ -273,7 +273,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
           <>
             {tab === "summary" && (charted ? <ChartTally.Provider value={tally.say}>{summary()}</ChartTally.Provider> : summary())}
             {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} />}
-            {tab === "figures" && (charted ? <ChartTally.Provider value={tally.say}><ChartedFigures run={run} command={command} /></ChartTally.Provider> : <FiguresTab files={figures} names={sampleNames(run.config)} />)}
+            {tab === "figures" && (charted ? <ChartTally.Provider value={tally.say}><ChartedFigures run={run} command={command} files={figures} /></ChartTally.Provider> : <FiguresTab files={figures} names={sampleNames(run.config)} />)}
             {tab === "record" && <RecordTab run={run} />}
             {tab === "sweep" && <SweepView path={path} order={conditionOrder(run.config)} control={controlOf(run.config)} jobs={jobs} />}
           </>
@@ -313,18 +313,19 @@ function TabLabel({ text, count }: { text: string; count: number | null }) {
   );
 }
 
-/** The figures of a run that writes tables only: its charts, drawn as on its Summary, each with SVG and PNG to save. */
-function ChartedFigures({ run, command }: { run: Run; command: CommandId }) {
+/** The figures of a score, test or trend: the figure files it wrote, then its charts, drawn as on its Summary, each with SVG and PNG to save. */
+function ChartedFigures({ run, command, files }: { run: Run; command: CommandId; files: RunFile[] }) {
   // the legend the figures go with: the run's Methods, as its record states it (`methodsCommands`)
   const legend = methodsParagraph(run.config, useAnalyses().data);
   return (
     <>
-      <p className={s.oneLine}>This run writes tables only; its figures are these charts of them. Save each as SVG or PNG from its corner.</p>
+      <p className={s.oneLine}>{files.length ? "The figures this run wrote, then its charts of its tables." : "This run writes tables only; its figures are these charts of them."} Save each chart as SVG or PNG from its corner.</p>
       {legend && (
         <section className={s.pad} aria-label="Methods of these figures">
           <p className={s.legend}>{legend}</p>
         </section>
       )}
+      {files.length > 0 && <FiguresTab files={files} names={sampleNames(run.config)} />}
       <CommandSummary run={run} tool={command} />
     </>
   );
