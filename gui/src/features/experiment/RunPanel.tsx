@@ -16,6 +16,7 @@ import { unreadableIds } from "./runReadiness";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
+import { useFocusRunWhenReady } from "./useFocusRunWhenReady";
 import { DuplicatesQuestion } from "./Duplicates";
 import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
@@ -184,7 +185,7 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
 }
 
 /** Why Run waits, with its one-click ways on: leave out the files that cannot be read, or show the first condition to fix. */
-function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
   const first = ex.checklist.find((item) => item.condition)?.condition;
   const unreadable = unreadableIds(ex.mapped);
   return (
@@ -193,7 +194,13 @@ function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: s
       {(unreadable.length > 0 || first) && (
         <NoticeActions>
           {unreadable.length > 0 && (
-            <Button size="sm" onClick={() => ex.leaveOutUnreadable(unreadable)}>
+            <Button
+              size="sm"
+              onClick={() => {
+                ex.leaveOutUnreadable(unreadable);
+                onLeftOut();
+              }}
+            >
               {unreadable.length === 1 ? "Leave it out" : "Leave them out"}
             </Button>
           )}
@@ -226,47 +233,6 @@ function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }
 const footerLines = (ex: Experiment, q: ReturnType<typeof useRunQuestions>) =>
   [...new Set(ex.channelNotes ?? [])].filter((line) => q.shown !== "channels" || !groupedNotes(q.channels.odd).includes(line));
 
-/** The stacks on other stains a channel sentence names (`groupedNotes` says one sentence per note), none for any other sentence. */
-export function notedStacks(odd: readonly OddChannels[], line: string): OddChannels[] {
-  const notes = [...new Set(odd.map((o) => o.note))];
-  const at = groupedNotes(odd).indexOf(line);
-  return at < 0 ? [] : odd.filter((o) => o.note === notes[at]);
-}
-
-/** One channel sentence; the stacks it names can be left out right here (Undo and Put back stay on the sheet). */
-function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddChannels[]; onLeaveOut: (ids: string[]) => void }) {
-  return (
-    <Notice>
-      {line}
-      {stacks.length > 0 && (
-        <>
-          {" "}
-          <Button variant="quiet" size="sm" onClick={() => onLeaveOut(stacks.map((o) => o.stackId))}>
-            {stacks.length === 1 ? `Leave ${stacks[0]!.label} out` : `Leave the ${stacks.length} stacks out`}
-          </Button>
-        </>
-      )}
-    </Notice>
-  );
-}
-
-/** The footer's status: checking, why Run waits, that a question comes first, or how long the run takes. */
-function Status({ ex, asked, onJump }: { ex: Experiment; asked: number; onJump: (conditionId: string) => void }) {
-  if (ex.checking) return <span>Checking the experiment…</span>;
-  // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
-  if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
-    return (
-      <span id="run-blocked" className={s.blockedQuiet}>
-        {ex.blocked}
-      </span>
-    );
-  if (ex.blocked) return <BlockedNotice ex={ex} onJump={onJump} />;
-  // never "Ready to run." above the question that holds the run back
-  if (asked) return <span>{asked > 1 ? `${asked} questions before the run:` : "One question before the run:"}</span>;
-  // with conditions, the sheet's header already says what runs: the footer gives only the time
-  return <span>{ex.sheetKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>;
-}
-
 /** The question Run asks now, if any. */
 function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useRunQuestions>; onJump: (conditionId: string) => void }) {
   const showCondition = (id: string) => {
@@ -295,12 +261,54 @@ function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useR
   }
 }
 
+/** The stacks on other stains a channel sentence names (`groupedNotes` says one sentence per note), none for any other sentence. */
+export function notedStacks(odd: readonly OddChannels[], line: string): OddChannels[] {
+  const notes = [...new Set(odd.map((o) => o.note))];
+  const at = groupedNotes(odd).indexOf(line);
+  return at < 0 ? [] : odd.filter((o) => o.note === notes[at]);
+}
+
+/** One channel sentence; the stacks it names can be left out right here (Undo and Put back stay on the sheet). */
+function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddChannels[]; onLeaveOut: (ids: string[]) => void }) {
+  return (
+    <Notice>
+      {line}
+      {stacks.length > 0 && (
+        <>
+          {" "}
+          <Button variant="quiet" size="sm" onClick={() => onLeaveOut(stacks.map((o) => o.stackId))}>
+            {stacks.length === 1 ? `Leave ${stacks[0]!.label} out` : `Leave the ${stacks.length} stacks out`}
+          </Button>
+        </>
+      )}
+    </Notice>
+  );
+}
+
+/** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
+function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: number; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
+  if (ex.checking) return <span>Checking the experiment…</span>;
+  if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
+    // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
+    return (
+      <span id="run-blocked" className={s.blockedQuiet}>
+        {ex.blocked}
+      </span>
+    );
+  if (ex.blocked) return <BlockedNotice ex={ex} onJump={onJump} onLeftOut={onLeftOut} />;
+  // never "Ready to run." above the question that holds the run back
+  if (asking) return <span>{asking > 1 ? `${asking} questions before the run:` : "One question before the run:"}</span>;
+  // with conditions, the sheet's header already says what runs: the footer gives only the time
+  return <span>{ex.sheetKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>;
+}
+
 /** One sentence on what will run (or why it cannot yet), and Run. */
 function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
   const disabled = !!ex.blocked || ex.checking;
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const q = useRunQuestions(ex);
+  const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked);
   // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
   const lines = footerLines(ex, q);
   const noted = !ex.blocked && (!!ex.warning || !!ex.memoryNote || ex.duplicates.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
@@ -313,9 +321,9 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
   return (
     <footer className={s.foot}>
       <div className={s.scope}>
-        {/* only the status line is live: the notes under it are not read again at every change of state */}
-        <div aria-live="polite">
-          <Status ex={ex} asked={q.shown ? q.asked : 0} onJump={onJump} />
+        {/* only the status line is live: the notes under it stay put, never read again on each flip */}
+        <div ref={status} tabIndex={-1} aria-live="polite">
+          <RunStatus ex={ex} asking={q.shown ? Math.max(1, q.asked) : 0} onJump={onJump} onLeftOut={onLeftOut} />
         </div>
         {!q.shown || ex.blocked ? notes : null}
         {!ex.blocked && <Question ex={ex} q={q} onJump={onJump} />}
@@ -332,6 +340,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         )}
       </div>
       <Button
+        ref={run}
         variant="primary"
         className={s.run}
         data-command="run"

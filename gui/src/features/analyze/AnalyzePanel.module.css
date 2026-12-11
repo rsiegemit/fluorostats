@@ -66,8 +66,10 @@
   background: var(--raise);
   color: var(--ink);
 }
+/* the select inside is invisible: the ring is drawn on the word, and its outline under forced colours */
 .change:focus-within {
   box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 /* The native pop-up, invisible over the word: the platform's own menu opens */
 .changeSelect {
@@ -137,6 +139,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: color var(--dur) var(--ease-out);
 }
 /* "Not measured": body text on the number's line, so neighbouring numbers keep their baseline */
 .liveNone {
@@ -178,12 +181,13 @@
 .stale {
   opacity: 0.5;
 }
-/* the readout keeps its labels readable while the next preview computes: only the numbers dim */
+/* the readout keeps its labels readable while the next preview computes: only the numbers dim,
+   to the secondary ink, which still reads at 4.5:1 ("Not measured" is in it already) */
 .live.stale {
   opacity: 1;
 }
 .live.stale .liveValue {
-  opacity: 0.5;
+  color: var(--ink-2);
 }
 
 .methods {
