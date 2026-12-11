@@ -54,7 +54,7 @@ def is_companion_folder(d: Path) -> bool:
     return owner.suffix.lower() in _COMPANION_FOLDER_OWNERS and owner.is_file()
 
 
-def get_condition(fpath: Path, mode: str | Mapping[Path, str]) -> str:
+def get_condition(fpath: Path, mode: str | Mapping[tuple[str, int | None], str]) -> str:
     """Derive the experimental condition label from the file path (:data:`CONDITION_FROM`),
     or look it up in the groups of ``--conditions`` (`condition_groups`)."""
     if not isinstance(mode, Mapping):
