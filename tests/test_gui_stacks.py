@@ -435,6 +435,12 @@ def test_headers_say_which_stacks_can_be_read_and_how_without_reading_them(env, 
     said = c.post("/api/stack/headers", json={"paths": asked}).json()
     assert [h["state"] for h in said] == ["read", "unreadable", "unreadable", "unknown", "unknown"]
     assert said[0]["imaging"] == {**pictured, "constant": None, "snr": None}  # no pixel read
+    # the channel check Run waits for, from the header: as the stack's metadata says it
+    meta = c.get("/api/stack/meta", params={"path": b2}).json()
+    assert said[0]["channel_labels"] == [ch["name"] for ch in meta["channels"]]
+    assert said[0]["live_dead_note"] == meta["live_dead_note"] != ""
+    one = c.post("/api/stack/headers", json={"paths": [env["paths"]["b1"]]}).json()[0]
+    assert len(one["channel_labels"]) == 1 and one["live_dead_note"] == ""
     assert said[1]["reason"] == "not a TIFF file (it has no TIFF header)"
     assert said[2]["reason"] == "it is no longer there"
 

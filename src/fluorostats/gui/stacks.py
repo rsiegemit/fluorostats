@@ -297,6 +297,15 @@ def channel_label(names: list[str], c: int) -> str:
     return f"Channel {c + 1}" if not name or _PLACEHOLDER.match(name) else name
 
 
+def live_dead_note(names: list[str], n_channels: int) -> str:
+    """`viability.channel_note` of a stack's channels as the GUI names them ("Channel 1",
+    not the reader's "Ch1"); "" for a one-channel stack, which has no live and dead pair
+    to take by position (the run says it has one channel)."""
+    if n_channels < 2:
+        return ""
+    return channel_note([channel_label(names, c) for c in range(n_channels)])
+
+
 @router.get("/meta", response_model=StackMeta)
 def get_meta(request: Request, path: str) -> StackMeta:
     st = request_stack(request, path)
@@ -322,11 +331,7 @@ def get_meta(request: Request, path: str) -> StackMeta:
         # a one-channel stack has no live and dead pair to take by position: the run says
         # it has one channel, so no note on the wrong stain; the channels as the GUI names
         # them ("Channel 1", not the reader's "Ch1")
-        live_dead_note=(
-            channel_note([channel_label(names, c) for c in range(st.data.shape[0])])
-            if st.data.shape[0] >= 2
-            else ""
-        ),
+        live_dead_note=live_dead_note(names, st.data.shape[0]),
         time_points=int(st.meta.get("time_points", 1)),
     )
 
@@ -504,6 +509,10 @@ class Header(BaseModel):
     state: Literal["read", "unreadable", "unknown"]
     reason: str = ""
     imaging: dict | None = None
+    # its channels as the GUI names them (`channel_label`) and their `live_dead_note`,
+    # from the header alone: Run's channel check waits for these, not for the pixels
+    channel_labels: list[str] = []
+    live_dead_note: str = ""
 
 
 def _header(path: str, readable: tuple[Path, ...]) -> Header:
@@ -520,7 +529,14 @@ def _header(path: str, readable: tuple[Path, ...]) -> Header:
         return Header(path=path, state="unknown")
     except fio.READ_ERRORS as e:
         return Header(path=path, state="unreadable", reason=unreadable_reason(refusal_of(p, e)))
-    return Header(path=path, state="read", imaging=_imaging(shape, meta, None))
+    names = list(meta.get("channel_names") or [])
+    return Header(
+        path=path,
+        state="read",
+        imaging=_imaging(shape, meta, None),
+        channel_labels=[channel_label(names, c) for c in range(int(shape[0]))],
+        live_dead_note=live_dead_note(names, int(shape[0])),
+    )
 
 
 @router.post("/headers", response_model=list[Header])

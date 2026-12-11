@@ -6,6 +6,7 @@ import { duplicatePaths } from "./Duplicates";
 import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
+import { NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
 
 /** The experiment's stacks named like label images or masks (marked by the fill): Run asks whether to measure them. */
 const labelFiles = (ex: Experiment): string[] => flatStacks(ex.draft).flatMap(({ stack }) => (stack.labels ? [stack.path] : []));
@@ -51,6 +52,13 @@ function labelAnswerer(ex: Experiment, labels: readonly string[], next: (from: S
     return goOn("labels");
   };
 }
+
+/** The stacks on other stains left out of the run, with why: a stack whose channel names show neither dye has no live
+    and dead channel to measure (a nuclear stain left for one is refused), so measured as an extra field it would stop the run. */
+const leaveOutNoDye = (odd: readonly OddChannels[]) => {
+  const ids = odd.map((o) => o.stackId);
+  return { type: "removeStacks" as const, stackIds: ids, why: Object.fromEntries(ids.map((id) => [id, NO_DYE_WHY])) };
+};
 
 /** Go on (`onResume`) from a question whose answer changed the experiment once that change is in and checked: asking
     the next question, or running, with the old experiment would drop it, and a change that leaves something to fix
@@ -123,8 +131,8 @@ function useQuestionOrder() {
 /**
  * The questions Run asks before it starts, one at a time: files named like label images or masks
  * (left out, or measured as samples: asked at every run, never decided silently), possible extra fields, files that
- * look like blanks, stacks whose channel names show no live or dead dye (kept out of the
- * statistics as extra fields unless the user runs them anyway), conditions without a blank beside conditions with one, then
+ * look like blanks, stacks whose channel names show no live or dead dye (left out of the run,
+ * with why, unless the user counts them anyway), conditions without a blank beside conditions with one, then
  * depth taken from the first slice of stacks that seem to start above the sample (asked once for those stacks). Run (and ⌘R, which
  * presses it) goes through the same questions. Files that look like blanks are never taken for
  * blanks or samples without an answer, and that answer holds for those files until they change;
@@ -178,8 +186,7 @@ export function useRunQuestions(ex: Experiment) {
   };
   const answerLabels = labelAnswerer(ex, labels, next, goOn);
   const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), goOn("extras"));
-  // kept out of the statistics as extra fields: still measured and listed, so the run says what was set aside
-  const keepOutOdd = () => (ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: ROLE.aux }), goOn("channels"));
+  const keepOutOdd = () => (ex.dispatch(leaveOutNoDye(odd)), goOn("channels"));
 
   // detecting goes on with the surface detected; running from the first slice is not asked again
   const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => goOn("surface")), onRun: () => firstSlice.accept(() => next("surface")) };

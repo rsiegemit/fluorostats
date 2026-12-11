@@ -7,6 +7,7 @@ import { channelOutliers } from "@/lib/channels";
 import type { ManifestKind } from "./manifest";
 import { type Draft, stackName } from "./model";
 import { blankNotes, deeperBlanks, type BlankNote, type Imaged } from "./stackChecks";
+import { useHeaders } from "./headers";
 
 /** The analyses that read a live and a dead channel from every stack. */
 const TWO_CHANNEL: readonly ManifestKind[] = ["viability"];
@@ -24,6 +25,9 @@ export interface OddChannels {
   /** Its channels as the file names them. */
   channels: string[];
 }
+
+/** Why a stack on other channels was left out (the channel question or note), for the run's record. */
+export const NO_DYE_WHY = "no live or dead dye in its channel names";
 
 /** A stack by its condition and name, the condition once ("Gelatin dextran 1", "Day 1 (2)"). */
 const fullName = (o: OddChannels) => (o.label.toLowerCase().includes(o.condition.toLowerCase()) ? o.label : `${o.condition} ${o.label}`);
@@ -125,12 +129,34 @@ function useMetas(paths: readonly string[]): Metas {
  * those stacks are also `odd`, for Run to ask about), grouped per note (`groupedNotes`), and one sentence when the
  * names say nothing or every stack has one channel (`positionNote`; `oneStain`: the analysis offered then).
  */
-export function useChannelCheck(draft: Draft, kind: ManifestKind | null, explicitChannels = false, oneStain: string | null = null): { notes: string[]; odd: OddChannels[] } {
+export function useChannelCheck(draft: Draft, kind: ManifestKind | null, explicitChannels = false, oneStain: string | null = null): { notes: string[]; odd: OddChannels[]; pending: boolean } {
   const channels = !!kind && TWO_CHANNEL.includes(kind);
-  const meta = useMetas(channels ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : []);
+  const { meta, pending } = useChannelMetas(channels ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : []);
   const odd = channels ? oddChannels(draft, meta, explicitChannels) : [];
   const position = channels ? positionNote(draft, meta, odd, explicitChannels, oneStain) : null;
-  return { notes: [...groupedNotes(odd), ...(position ? [position] : [])], odd };
+  return { notes: [...groupedNotes(odd), ...(position ? [position] : [])], odd, pending };
+}
+
+/**
+ * Each stack's channels and live/dead note, from its file header (`POST /api/stack/headers`: no pixel read, so the
+ * check is done in seconds), or from its metadata for a format read only with its pixels; `pending` until every
+ * stack has answered, so Run never starts before the channel check it asks from (a stack it would refuse unasked).
+ */
+function useChannelMetas(paths: readonly string[]): { meta: Map<string, ChannelMeta>; pending: boolean } {
+  const headers = useHeaders(paths);
+  const byPixels = paths.filter((p) => headers.get(p)?.state === "unknown");
+  const metas = useQueries({ queries: byPixels.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
+  const fromMeta = new Map(byPixels.map((p, i) => [p, metas[i]] as const));
+  const meta = new Map<string, ChannelMeta>();
+  let pending = false;
+  for (const p of paths) {
+    const h = headers.get(p);
+    if (h?.state === "read") meta.set(p, { live_dead_note: h.live_dead_note ?? "", channels: (h.channel_labels ?? []).map((name) => ({ name })) });
+    else if (h?.state === "unknown" && fromMeta.get(p)?.data) meta.set(p, fromMeta.get(p)!.data!);
+    // unreadable, or its metadata could not be read: nothing to check, and nothing to wait for
+    else if (!h || (h.state === "unknown" && fromMeta.get(p)?.isPending)) pending = true;
+  }
+  return { meta, pending };
 }
 
 /** Each condition's primary stacks and the blanks it has and set aside, as read so far (`deeperBlanks`). */

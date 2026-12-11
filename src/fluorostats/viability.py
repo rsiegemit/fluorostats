@@ -170,12 +170,19 @@ def imaged_as_only(
     return guessed
 
 
+# What `live_dead_channels` says when only a nuclear stain or transmitted light is left
+# for a role (it refuses the stack).
+NUCLEAR_LEFT = "is a nuclear stain or transmitted light, not a"
+
+
 def channel_note(channel_names: list[str], live: int | None = None, dead: int | None = None) -> str:
     """Why a stack's live and dead channels may be wrong, or ``""`` when each is
     either given (``live`` / ``dead``) or found by a dye name (`LIVE_DYES` /
     `DEAD_DYES`). A stack whose names show neither dye (a DAPI and far-red stack
     among Live/Dead stacks) gets its channels by position in `live_dead_channels`,
-    so its readouts measure the wrong stains."""
+    so its readouts measure the wrong stains; one whose channel left for a role is a
+    nuclear stain or transmitted light is refused there instead, and the note says it
+    cannot be measured, as the run will find."""
     missing = [
         role
         for role, given, dyes, other in (
@@ -187,10 +194,18 @@ def channel_note(channel_names: list[str], live: int | None = None, dead: int | 
     if not missing:
         return ""
     names = ", ".join(channel_names) or "none"
-    return (
-        f"no channel name shows a {' or '.join(missing)} dye (channels: {names}); "
-        "taken by position, so it may be the wrong stain"
-    )
+    said = f"no channel name shows a {' or '.join(missing)} dye (channels: {names})"
+    try:
+        with notes.quiet():  # only whether it is refused: the run warns of a guess itself
+            live_dead_channels(channel_names, live, dead)
+    except ValueError as e:
+        if NUCLEAR_LEFT in str(e):
+            role = "live" if "the live channel" in str(e) else "dead"
+            return (
+                f"{said}, and the channel left for {role} is a nuclear stain or transmitted "
+                f"light, so it cannot be measured until its {role} channel is chosen"
+            )
+    return f"{said}; taken by position, so it may be the wrong stain"
 
 
 def live_dead_channels(
@@ -224,8 +239,8 @@ def live_dead_channels(
             left = ", ".join(channel_names[i] for i in free)
             raise ValueError(
                 f"no channel name identifies the {role} channel among {channel_names}, "
-                f"and the channel left by position ({left}) is a nuclear stain or "
-                f"transmitted light, not a {role} dye; set {role}_channel to choose it"
+                f"and the channel left by position ({left}) {NUCLEAR_LEFT} {role} dye; "
+                f"set {role}_channel to choose it"
             )
         # a one-channel stack has none free: the preferred index, refused below
         default = (stained or [preferred])[0]
