@@ -108,20 +108,24 @@ test("an analysis run takes its process count from More settings", async ({ page
   await expect(page.getByRole("textbox", { name: "Stacks at once" })).toHaveValue("auto");
 });
 
-test("2D coverage is greyed for a folder of z-stacks, warns when it was the one last chosen, and a run refuses a process count the command would refuse", async ({ page }) => {
+test("2D coverage is greyed for a folder of z-stacks, holds Run back when it was the one last chosen, and a run refuses a process count the command would refuse", async ({ page }) => {
   // 2D coverage chosen last on this computer: Experiment opens on it, before the folder says its stacks are z-stacks
   await login(page);
   await page.evaluate(() => window.localStorage.setItem("fluorostats.lastAnalysis", "quant2d"));
   await page.goto(`/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
   await expect(page.getByRole("heading", { level: 2, name: "2D coverage" })).toBeVisible();
-  // the folder filled the experiment: 2D coverage takes no blanks, so each condition's blank.tif is a sample, and the
-  // two are byte-identical copies: whether they are blanks is asked first, before which copy to keep
+  // every stack is a z-stack, which 2D coverage cannot measure: Run waits (never Ready, then a failed run), saying
+  // why, and offers the analysis of z-stacks
   const run = page.getByRole("button", { name: "Run the experiment" });
+  await expect(page.getByText(/is a z-stack of \d+ planes, and this analysis measures single 2D images/).first()).toBeVisible({ timeout: 15_000 });
   await expect(run).toBeDisabled();
+  await page.getByRole("button", { name: "Use 3D network and coverage" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "3D network and coverage" })).toBeVisible();
+  // it takes no blanks, so each condition's blank.tif is a sample, and the two are byte-identical copies: whether they
+  // are blanks is asked first, before which copy to keep
   await page.getByRole("button", { name: "Use as blanks" }).click();
-  // left out as blanks, they are no copies to ask about; the notes the question folded show again
+  // left out as blanks, they are no copies to ask about
   await expect(page.getByText(/The same image is filed under Control and Treated/)).toHaveCount(0);
-  await expect(page.getByText(/\w+\.tif is a z-stack of \d+ slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks\.$/)).toBeVisible();
   await expect(run).toBeEnabled();
 
   await page.getByRole("button", { name: /more settings/ }).click();
@@ -134,8 +138,6 @@ test("2D coverage is greyed for a folder of z-stacks, warns when it was the one 
   await expect(run).toBeEnabled();
 
   // once another analysis is chosen, the menu greys 2D coverage for these z-stacks, saying why
-  await page.getByRole("button", { name: /^Analysis: / }).click();
-  await page.getByRole("menuitemradio", { name: "3D network and coverage" }).click();
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await expect(page.getByRole("menuitemradio", { name: "2D coverage (needs 2D images)" })).toBeDisabled();
 });
