@@ -103,8 +103,8 @@ export const LONG_NAME = 40;
 const NAME_HEAD = 26;
 const NAME_TAIL = 14;
 
-/** A long condition name with its middle left out ("A very long condition name…37 °C, day 14"); a short one as it is. */
-export const shortName = (name: string) => (name.length <= LONG_NAME ? name : `${name.slice(0, NAME_HEAD).trimEnd()}…${name.slice(-NAME_TAIL).trimStart()}`);
+/** A long condition name with its middle left out ("A very long condition name…37 °C, day 14"); a short one as it is; either isolated when it is written right to left. */
+export const shortName = (name: string) => isolate(name.length <= LONG_NAME ? name : `${name.slice(0, NAME_HEAD).trimEnd()}…${name.slice(-NAME_TAIL).trimStart()}`);
 
 /** The conditions' names in full, one a line, for the tooltip of a sentence that shortens them; undefined when none is long. */
 export function longNames(groups: readonly Pick<StripGroup, "name">[]): string | undefined {
@@ -161,7 +161,7 @@ const RTL = /(?=[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Th
  * A right-to-left name set apart from the sentence around it (Unicode first-strong isolate),
  * so its value in brackets, "vs" and the numbers after it keep their places; any other name as it is.
  */
-export const isolate = (name: string) => (RTL.test(name) ? `\u2068${name}\u2069` : name);
+export const isolate = (name: string) => (RTL.test(name) && !name.startsWith("\u2068") ? `\u2068${name}\u2069` : name);
 
 /**
  * One test as a results-sheet line, as a graphing app's results sheet lists it: "A vs B · δ +1.00 ·

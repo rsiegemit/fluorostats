@@ -22,7 +22,7 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from . import cli_options, cli_paths, plots, preprocess, pubfig, report, table_stats
+from . import cli_options, cli_paths, figure_fit, plots, preprocess, pubfig, report, table_stats
 from . import io as iq_io
 from .natural_order import natural_sorted
 from .table_io import read_table
@@ -215,6 +215,9 @@ def _strip(df, o, title, figsize):
             ax.set_title(title)
         fig = figure_of(ax)
         pubfig.tight_layout(fig)
+        # names that would run into each other are wrapped or angled; names that fit stay as drawn
+        if figure_fit.fit_names(fig, ax):
+            pubfig.tight_layout(fig)
         out.append((f"strip_{report.safe_name(metric)}", fig))
     return out
 

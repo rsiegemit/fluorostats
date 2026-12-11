@@ -10,6 +10,7 @@ const tile = (over: Partial<Parameters<typeof StackTile>[0]>) =>
   render(
     <StackTile
       stack={{ id: "s", path: "/d/B/flat.tif", label: null, role: "primary", suggestion: null }}
+      shortName="flat"
       selected={false}
       lifted={false}
       slotBefore={false}
