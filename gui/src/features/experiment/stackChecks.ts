@@ -36,7 +36,7 @@ export interface BlankNote {
   swap?: { blanks: Record<string, string[]>; names: string[] } | null;
   /** The note of blanks ending above their stacks. */
   short?: boolean;
-  /** What `items` lists, as the control that opens them says it ("Each blank and condition"). */
+  /** The control that opens `items`, saying what they are ("Show the 6 blanks in each condition"). */
   more?: string;
 }
 
@@ -89,6 +89,8 @@ function blanksSubject(hits: readonly Hit[], verb: [string, string], conditions:
 }
 /** "of their condition", unless the blanks are shared (then each stack's condition goes without saying). */
 const ofCondition = (hits: readonly Hit[]) => (shared(hits) ? "" : " of their condition");
+/** "Show the 2 blanks"; blanks shared by conditions are listed once per condition: "Show the 6 blanks in each condition". */
+const showBlanks = (hits: readonly Hit[]) => (shared(hits) ? `Show the ${plural(blanksOf(hits), "blank", "blanks")} in each condition` : `Show the ${plural(hits.length, "blank", "blanks")}`);
 
 /** Blanks whose last slice is above some of their condition's stacks' (the run holds the last level below it): one note. */
 function shortNote(conditions: readonly ConditionStacks[]): BlankNote[] {
@@ -108,7 +110,7 @@ function shortNote(conditions: readonly ConditionStacks[]): BlankNote[] {
   return [{
     text: `${blanksSubject(hits, ["ends", "end"], conditions)} above ${plural(stacksOf(hits), "stack", "stacks")}${ofCondition(hits)}, ${short}. Below a blank's last slice, that slice's level will be subtracted; blanks imaged as deep as their stacks measure the background there.`,
     items: hits.map(line),
-    more: "Each blank and condition",
+    more: showBlanks(hits),
     tone,
     short: true,
   }];
@@ -126,7 +128,7 @@ function sizeNote(conditions: readonly ConditionStacks[]): BlankNote[] {
   return [{
     text: `${blanksSubject(hits, ["was", "were"], conditions)} imaged at another size than ${plural(stacksOf(hits), "stack", "stacks")}${ofCondition(hits)}. Only a blank's level in each slice is subtracted, so the run uses them and says so.`,
     items: hits.map(line),
-    more: "Each blank and condition",
+    more: showBlanks(hits),
     tone: "warn",
   }];
 }
