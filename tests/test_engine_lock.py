@@ -39,7 +39,9 @@ def test_every_engine_library_and_the_freezer_is_pinned_within_its_range():
     for req in _needed():
         name = canonicalize_name(req.name)
         assert name in pins, f"{req.name} is not in the engine's lock file"
-        assert req.specifier.contains(pins[name]), f"{req.name}=={pins[name]} is outside {req.specifier}"
+        assert req.specifier.contains(pins[name]), (
+            f"{req.name}=={pins[name]} is outside {req.specifier}"
+        )
 
 
 def test_the_build_and_its_test_run_install_the_lock():

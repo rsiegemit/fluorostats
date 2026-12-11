@@ -78,3 +78,14 @@ export function windowsReachSentence(r: RecordView, windows: unknown, analysis: 
   if (d && full && d.deepest - d.shallowest > 0.05 * d.deepest) sentences.push(`The full-depth window spans each stack's own depth (${pyG(d.shallowest)}–${pyG(d.deepest)} µm), so its areas are over different depths.`);
   return sentences.join(" ");
 }
+
+/** A short stack's reference, when some stack has no more slices than the reference asks: depth.normalize_to_surface keeps
+    at least one slice beyond it, so averages the first (slices − 1); "" when every stack is deeper, or its slices are unknown. */
+export function shortReference(nSurf: number | null, fewest: number | null | undefined): string {
+  if (nSurf === null || fewest == null || fewest > nSurf) return "";
+  const used = Math.max(1, fewest - 1);
+  return ` (the first ${used === 1 ? "slice" : `${used} slices`} on the shortest stacks, of ${fewest} slices, so that a depth beyond the reference remains)`;
+}
+
+/** Whether a depth run's per-stack table, when read, holds no accepted λ: every stack's fit not accepted or beyond the stack. */
+export const noAcceptedFit = (r: RecordView) => r.rejected != null && r.rejected.of - r.rejected.n - (r.censored ?? 0) <= 0;
