@@ -231,18 +231,18 @@ describe("RunPanel: files that look like blanks", () => {
     expect(run).not.toHaveBeenCalled();
     expect(screen.getByText("Before the run:")).toBeInTheDocument();
     expect(screen.getByText("3 files look like blanks (Control 1.tif, Control 2.tif, …).")).toBeInTheDocument();
-    expect(screen.getByText("Blanks or samples? Nothing is assumed from a name.")).toBeInTheDocument();
+    expect(screen.getByText("Blanks or samples? Nothing is assumed from a name. As blanks, they are left out of the samples.")).toBeInTheDocument();
     const files = within(screen.getByRole("list", { name: "Files that look like blanks" })).getAllByRole("listitem");
     expect(files.map((li) => li.textContent)).toEqual(["Vehicle/Control 1.tif", "Vehicle/Control 2.tif", "Treated/blank.tif"]);
     const ns = within(screen.getByRole("list", { name: "Samples per condition" })).getAllByRole("listitem");
     expect(ns.map((li) => li.textContent)).toEqual(["Vehicle: 2 samples if kept, no samples if used as blanks", "Treated: 2 samples if kept, 1 sample if used as blanks"]);
-    expect(screen.getByRole("button", { name: "Keep them as samples" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Keep as samples" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Run" })).toHaveAttribute("aria-describedby", "run-blanks");
     // each answer carries the question, so a screen reader reads it with the button
-    for (const name of ["Keep them as samples", "Use them as blanks (left out of the samples)"])
-      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("3 files look like blanks (Control 1.tif, Control 2.tif, …). Blanks or samples? Nothing is assumed from a name.");
+    for (const name of ["Keep as samples", "Use as blanks"])
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("3 files look like blanks (Control 1.tif, Control 2.tif, …). Blanks or samples? Nothing is assumed from a name. As blanks, they are left out of the samples.");
 
-    await userEvent.click(screen.getByRole("button", { name: "Keep them as samples" }));
+    await userEvent.click(screen.getByRole("button", { name: "Keep as samples" }));
     expect(run).toHaveBeenCalledWith([], {});
     // answered: the next run asks nothing
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
@@ -256,7 +256,7 @@ describe("RunPanel: files that look like blanks", () => {
     // pressing Run again never answers for the user
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Use them as blanks (left out of the samples)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use as blanks" }));
     expect(run).toHaveBeenCalledWith(["/d/Vehicle/Control 1.tif", "/d/Vehicle/Control 2.tif", "/d/Treated/blank.tif"], {});
   });
 
@@ -266,7 +266,7 @@ describe("RunPanel: files that look like blanks", () => {
     act(() => runCommand(() => {}));
     expect(run).not.toHaveBeenCalled();
     expect(screen.queryByText(/Suggested:/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Use it as a blank (left out of the samples)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use as a blank" })).toBeInTheDocument();
   });
 
   it("in an experiment, makes the files their condition's blanks (or leaves them out), then goes on to the run", async () => {
@@ -277,7 +277,7 @@ describe("RunPanel: files that look like blanks", () => {
     const ex = (blanksUsed: boolean) => ({ ...experiment(run, draft), counts: { conditions: 1, suggestions: 0 }, blanksUsed, dispatch, blankAsk: blankQuestion(stacks) }) as unknown as Experiment;
     const { unmount } = render(<RunPanel ex={ex(true)} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
-    await userEvent.click(screen.getByRole("button", { name: "Use it as a blank (subtracted as their condition's background)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use as a blank" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "stacksToBlanks", paths: ["/d/Control 1.tif"] });
     // one Run, however many questions: the answer's change in, the run goes on
     expect(run).toHaveBeenCalledOnce();
@@ -285,7 +285,7 @@ describe("RunPanel: files that look like blanks", () => {
 
     render(<RunPanel ex={ex(false)} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
-    await userEvent.click(screen.getByRole("button", { name: "Use it as a blank (left out of the run)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use as a blank" }));
     expect(dispatch).toHaveBeenLastCalledWith({ type: "removeStacks", stackIds: ["Control 1"], why: { "Control 1": "named like a blank (no-dye) stack, and this analysis takes no blank" } });
     expect(run).toHaveBeenCalledTimes(2);
   });
@@ -297,7 +297,7 @@ describe("RunPanel: files that look like blanks", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await userEvent.click(screen.getByRole("button", { name: "Run anyway" }));
     expect(run).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Keep it as a sample" }));
+    await userEvent.click(screen.getByRole("button", { name: "Keep as a sample" }));
     expect(run).toHaveBeenCalledWith([], {});
   });
 
@@ -314,7 +314,7 @@ describe("RunPanel: files that look like blanks", () => {
     // counted on, never back to an unnumbered line mid-way
     expect(screen.getByText("Question 2 of 2 before the run:")).toBeInTheDocument();
     expect(run).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Keep it as a sample" }));
+    await userEvent.click(screen.getByRole("button", { name: "Keep as a sample" }));
     expect(run).toHaveBeenCalledOnce();
   });
 
@@ -340,10 +340,10 @@ describe("RunPanel: files that look like blanks", () => {
     const ex = { ...experiment(run), ...copiedBlank(), dispatch } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
     // asked at once, Run waiting; the copies question folded under the notes until it is answered
-    expect(screen.getByRole("button", { name: "Use them as blanks (left out of the run)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use as blanks" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Keep in Gel A" })).not.toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Use them as blanks (left out of the run)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use as blanks" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "removeStacks", stackIds: ["A/blank", "B/blank"], why: { "A/blank": "named like a blank (no-dye) stack, and this analysis takes no blank", "B/blank": "named like a blank (no-dye) stack, and this analysis takes no blank" } });
     expect(run).not.toHaveBeenCalled();
   });
@@ -352,7 +352,7 @@ describe("RunPanel: files that look like blanks", () => {
     const run = vi.fn(() => Promise.resolve());
     const ex = { ...experiment(run), ...copiedBlank(), manifestKind: null, sheetKind: "quant3d", analysis: { id: "quant3d", title: "3D", summary: "" } } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    await userEvent.click(screen.getByRole("button", { name: "Use them as blanks (left out of the samples)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use as blanks" }));
     expect(run).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Keep in Gel A" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
