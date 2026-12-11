@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimate, fmtRemaining, projectRemaining, recall, remember } from "./eta";
+import { countdown, estimate, fmtRemaining, leftAt, projectRemaining, recall, remember } from "./eta";
 
 function memoryStorage(): Storage {
   const m = new Map<string, string>();
@@ -90,5 +90,18 @@ describe("remember / recall", () => {
     st.setItem("fluorostats.durations", "{not json");
     expect(recall("preview:domains", st)).toBeNull();
     expect(recall("y", undefined)).toBeNull();
+  });
+});
+
+describe("the countdown between items (r10 dextran M7)", () => {
+  it("never puts the time left back up while it still runs, and takes a new projection once it ran out", () => {
+    // 1 of 4 done at 10 s: 30 s left
+    const first = countdown(null, 1, 4, 10, 10);
+    expect(first?.left).toBe(30);
+    // 2 of 4 done at 40 s, slower than projected: never more than the 28 s the countdown still had
+    const second = countdown(first, 2, 4, 40, 12);
+    expect(second?.left).toBe(leftAt(first, 12));
+    // the countdown ran out long ago: the new projection stands
+    expect(countdown({ done: 1, at: 0, left: 5 }, 2, 4, 40, 100)?.left).toBe(40);
   });
 });
