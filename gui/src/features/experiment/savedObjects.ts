@@ -6,7 +6,7 @@ import type { SettingValues } from "@/components";
 import type { Draft } from "./model";
 
 /** The setting that saves a run's objects as label images. */
-const SAVE_LABELS = "save_labels";
+export const SAVE_LABELS = "save_labels";
 
 /** Said when the setting was turned on for the label images found. */
 export const SAVED_OBJECTS_NOTE = "Label images were found with the stacks, so “Save the objects as label images” is on: the run can be scored against them.";
