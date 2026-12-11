@@ -31,8 +31,22 @@ def test_links_and_byte_identical_copies_are_found_and_nothing_else(env):
         str(real / "other.oib"), str(linked / "top6.oib"), str(root / "Day 14"),
     ]  # fmt: skip
     found = c.post("/api/files/duplicates", json={"paths": paths}).json()
-    assert {"paths": [str(real / "top6.oib"), str(linked / "top6.oib")], "how": "link"} in found
-    assert {"paths": [str(real / "top3.oib"), str(real / "top5.oib")], "how": "copy"} in found
+    link = {"paths": [str(real / "top6.oib"), str(linked / "top6.oib")], "how": "link"}
+    assert {**link, "real": str(real / "top6.oib")} in found  # the file itself, not the link
+    copy = {"paths": [str(real / "top3.oib"), str(real / "top5.oib")], "how": "copy"}
+    assert {**copy, "real": None} in found
     assert len(found) == 2
     assert c.post("/api/files/duplicates", json={"paths": paths}).json() == found  # digests kept
     assert c.post("/api/files/duplicates", json={"paths": ["/etc/hosts"]}).status_code == 403
+
+
+def test_links_with_no_one_actual_file_name_none(env):
+    """Two links to a file outside the paths asked: neither given path is the file itself."""
+    c, root = env["client"], env["root"]
+    (root / "stacks").mkdir()
+    (root / "stacks" / "s.tif").write_bytes(b"s" * 10)
+    for name in ("link_1", "link_2"):
+        os.symlink(root / "stacks", root / name)
+    paths = [str(root / "link_1" / "s.tif"), str(root / "link_2" / "s.tif")]
+    found = c.post("/api/files/duplicates", json={"paths": paths}).json()
+    assert found == [{"paths": paths, "how": "link", "real": None}]
