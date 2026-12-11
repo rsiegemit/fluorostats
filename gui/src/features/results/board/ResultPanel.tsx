@@ -6,7 +6,7 @@ import { ICON_LG } from "@/components/icon";
 import { ActionMenu, defaultValues, type ActionItem } from "@/components";
 import { useApp } from "@/app/store";
 import { useAnalyses } from "@/api/hooks";
-import { labelWithUnit } from "@/lib/metrics";
+import { labelWithUnit, windowedParts } from "@/lib/metrics";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { dirname } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
@@ -51,6 +51,8 @@ export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
  * before and after it, and the unit's own text (" (µm)", ", %"), "" when the name says its unit already.
  */
 export function unitParts(label: string, unit: string | null | undefined): [string, string, string] {
+  // a name that ends in brackets takes its unit after them, never inside ("Viability (by area)" + grey "%", aes 17 / huv L1)
+  if (unit && /\)\s*$/.test(label) && !label.includes(unit) && !windowedParts(label)) return [label, `\u00a0${unit}`, ""];
   const full = labelWithUnit(label, unit);
   let head = 0;
   while (head < label.length && label[head] === full[head]) head++;
