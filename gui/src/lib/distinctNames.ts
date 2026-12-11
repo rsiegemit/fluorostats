@@ -56,3 +56,31 @@ export function withoutSharedPrefix(names: readonly string[]): string[] {
 export function distinctNames(names: readonly string[], max: number): string[] {
   return names.map((n, i) => (n.length <= max ? n : distinct(names, i, max)));
 }
+
+/** Characters a name may be cut after or before without splitting a word. */
+const WORD_BREAK = /[\s›/_.-]/;
+const EDGE_BREAKS = { head: /[\s›/_.-]+$/, tail: /^[\s›/_.-]+/ };
+
+/**
+ * `label` within `maxChars` characters with one ellipsis in the middle, cut at word breaks
+ * where that keeps at least half of each side: "final_0000_region_12 (3)" at 16 with
+ * `keepTail` 4 → "final…12 (3)". The last `keepTail` characters (a count such as " (3)")
+ * are always kept whole; a label that fits is returned unchanged.
+ */
+export function middleTruncate(label: string, maxChars: number, keepTail = 0): string {
+  if (label.length <= maxChars) return label;
+  const fixed = label.slice(label.length - Math.min(Math.max(keepTail, 0), label.length));
+  const body = label.slice(0, label.length - fixed.length);
+  const room = maxChars - fixed.length - 1;
+  if (room <= 0) return `${label.slice(0, Math.max(0, maxChars - 1))}…`;
+  const headLen = Math.ceil((room * 2) / 3);
+  const tailLen = room - headLen;
+  let head = body.slice(0, headLen);
+  let headBreak = -1;
+  for (let i = head.length - 1; i > 0 && headBreak < 0; i--) if (WORD_BREAK.test(head[i]!)) headBreak = i;
+  if (headBreak >= headLen / 2) head = head.slice(0, headBreak);
+  let tail = tailLen > 0 ? body.slice(body.length - tailLen) : "";
+  const tailBreak = tail.search(WORD_BREAK);
+  if (tailBreak >= 0 && tail.length - tailBreak - 1 >= tailLen / 2) tail = tail.slice(tailBreak + 1);
+  return `${head.replace(EDGE_BREAKS.head, "")}…${tail.replace(EDGE_BREAKS.tail, "")}${fixed}`;
+}

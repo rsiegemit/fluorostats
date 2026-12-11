@@ -1,5 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { distinctNames } from "./distinctNames";
+import { distinctNames, middleTruncate } from "./distinctNames";
+
+describe("one name cut in the middle at a word", () => {
+  it("leave a name that fits", () => {
+    expect(middleTruncate("deep2 (1)", 12, 4)).toBe("deep2 (1)");
+  });
+
+  it("keep the count whole and cut at word breaks", () => {
+    expect(middleTruncate("final_0000_region_12 (3)", 16, 4)).toBe("final…12 (3)");
+    expect(middleTruncate("Hollow tube 14 days region three", 20)).toBe("Hollow tube…three");
+  });
+
+  it("never pass the width and use exactly one ellipsis, for long, unicode and numeric names", () => {
+    for (const name of ["Ωμέγα_δείγμα_πολύ_μεγάλο_ένα (12)", "000123456789012345678 (2)", "a".repeat(60), "x (9)"]) {
+      for (const max of [3, 6, 10, 18, 30]) {
+        const cut = middleTruncate(name, max, 4);
+        expect(cut.length).toBeLessThanOrEqual(Math.max(max, name.length <= max ? name.length : max));
+        if (cut !== name) expect(cut.split("…").length).toBe(2);
+      }
+    }
+  });
+
+  it("keep siblings apart by their tails", () => {
+    expect(middleTruncate("deep stack in the gel 1", 14)).not.toBe(middleTruncate("deep stack in the gel 2", 14));
+  });
+});
 
 describe("names cut short to a width", () => {
   it("keep a short name whole", () => {
