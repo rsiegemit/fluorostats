@@ -103,6 +103,12 @@ _COUNTERS = {
     "maxima": _Counter(_count_maxima, smoothed=True),
 }
 COUNT_METHODS = tuple(_COUNTERS)
+# Each counting mode in words, for the reason a run records with its counts.
+COUNT_METHOD_WORDS = {
+    "cc": "connected pieces counted",
+    "watershed": "touching cells split along their distance ridges, then counted",
+    "maxima": "intensity peaks counted",
+}
 
 
 # Well-known Live/Dead dyes, matched in channel names when a run does not give its
@@ -404,6 +410,8 @@ def _count_every_method(live: np.ndarray, dead: np.ndarray, count_one, rseg: dic
         out["consensus"] = out["viability"] = float(np.median(vals))
     if len(vals) > 1:  # one viability has no spread
         out["spread"] = float(max(vals) - min(vals))
+    every = "every counting method run; the viability is their median"
+    out["reason_live"] = out["reason_dead"] = every
     return out
 
 
@@ -454,7 +462,8 @@ def live_dead_by_count(
       ``spread`` — max − min of those viabilities, NaN when fewer than two methods
       gave one (a single method ran, or ``all`` found cells with only one);
     - ``method_live``, ``method_dead``, ``reason_live``, ``reason_dead`` — the
-      method used on each channel and (``auto``) why ("" for ``all``);
+      method used on each channel and why (the regime for ``auto``, the mode asked for,
+      or every method for ``all``);
     - ``n_live_<m>``, ``n_dead_<m>``, ``viability_<m>`` for every ``m`` in
       `COUNT_METHODS` — the per-method counts that were computed.
     """
@@ -476,10 +485,11 @@ def live_dead_by_count(
     out = _count_record()
 
     def _count(ch):
-        m, sig, reason = method, smooth_sigma, ""
         if method == "auto":
             info = choose_count_method(ch, **rseg)
             m, sig, reason = info["method"], info["smooth_sigma"], info["reason"]
+        else:
+            m, sig, reason = method, smooth_sigma, f"{COUNT_METHOD_WORDS[method]}, as the run asked"
         return _count_one(ch, m, sig), m, reason
 
     n_live, ml, rl = _count(live)
