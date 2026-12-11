@@ -1,0 +1,29 @@
+{
+ "config": {
+  "tool": "join",
+  "status": "complete",
+  "table": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 1.csv",
+  "other": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 2.csv",
+  "rows_matched": 6,
+  "rows_unmatched": 2,
+  "renamed": {
+   "condition": "condition_manual_counts"
+  },
+  "files_read": {
+   "table": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 1.csv",
+   "other": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 2.csv",
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder10/folder11/folder12/folder13"
+  },
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [],
+  "censored": null
+ }
+}

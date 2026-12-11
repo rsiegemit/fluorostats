@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
 import type { Analysis, ChannelInfo, StackMeta } from "@/api/types";
@@ -9,6 +9,8 @@ import { defaultAnalysis } from "@/lib/defaultAnalysis";
 import { stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes, withFieldScale } from "@/lib/domainScale";
 import { basename, fileStem } from "@/lib/format";
+import { setPixelUnits } from "@/lib/metrics";
+import { uncalibratedAxes } from "@/features/viewer/maths";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
@@ -84,6 +86,14 @@ const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined) =>
 /** Each channel's name at its index ("" where the stack names none). */
 const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
 
+/** Whether the open stack records no pixel size: it is measured in pixels, and every unit shown says so while it is open, as a run of it does. */
+function useStackUnits(meta: StackMeta | undefined): boolean {
+  const uncalibrated = !!meta && uncalibratedAxes(meta.voxel_size_source).has("x");
+  setPixelUnits(uncalibrated);
+  useEffect(() => () => setPixelUnits(false), []);
+  return uncalibrated;
+}
+
 function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
   const navigate = useNavigate();
   const setPendingRun = useApp((st) => st.setPendingRun);
@@ -109,8 +119,8 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
 
-  const channelNames = namesByIndex(meta.data?.channels ?? []);
-  const record = analyzeRecord(analysis, values, { channelNames, blank, version: health.data?.version ?? null, result: preview.result });
+  const uncalibrated = useStackUnits(meta.data) ? stackPath : null;
+  const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, version: health.data?.version ?? null, result: preview.result, uncalibrated });
   const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
