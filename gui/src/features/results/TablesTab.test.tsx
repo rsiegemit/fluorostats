@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type { RunFile, Table } from "@/api/types";
@@ -46,24 +46,24 @@ async function compareTarget(): Promise<string | null> {
 describe("a table's column widths", () => {
   it("change from each heading's edge, by keyboard as by dragging, on the heading and every cell, and go back on Home", async () => {
     render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
-    const edges = screen.getAllByRole("separator", { name: /^Width of / });
-    expect(edges).toHaveLength(3);
-    const edge = edges[1]!;
-    edge.focus();
+    const heads = within(screen.getByRole("table")).getAllByRole("button");
+    expect(heads).toHaveLength(3);
+    // one tab stop per column: its heading; the edge is for the pointer only
+    expect(document.querySelectorAll("th [tabindex='0']")).toHaveLength(0);
+    const head = heads[1]!;
+    expect(head).toHaveAccessibleDescription(/(Option|Alt) with the left and right arrows/);
+    head.focus();
     // jsdom lays nothing out (width 0): the first press sets the narrowest width, each next one steps 8 px
-    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
-    expect(edge).toHaveAttribute("aria-valuenow", "56");
-    const column = [edge.closest("th")!, ...screen.getAllByRole("cell").filter((c) => (c as HTMLTableCellElement).cellIndex === 1)];
+    await userEvent.keyboard("{Alt>}{ArrowRight}{ArrowRight}{/Alt}");
+    const column = [head.closest("th")!, ...screen.getAllByRole("cell").filter((c) => (c as HTMLTableCellElement).cellIndex === 1)];
     for (const cell of column) expect(cell.style.width).toBe("56px");
-    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
-    expect(edge).toHaveAttribute("aria-valuenow", "48"); // never narrower than its heading's first letters
-    await userEvent.keyboard("{Home}");
-    // back to its own width, which it still states (a separator always has a value: axe aria-required-attr)
-    expect(edge).toHaveAttribute("aria-valuenow", "48");
-    expect(edge).toHaveAttribute("aria-valuemax");
-    // the heading reads before its width in the Tab order
-    expect(edge.previousElementSibling?.tagName).toBe("BUTTON");
-    expect(edge.closest("th")!.style.width).toBe("");
+    await userEvent.keyboard("{Alt>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Alt}");
+    expect(head.closest("th")!.style.width).toBe("48px"); // never narrower than its heading's first letters
+    // arrows alone leave the width (and the page's scrolling) alone
+    await userEvent.keyboard("{ArrowRight}");
+    expect(head.closest("th")!.style.width).toBe("48px");
+    await userEvent.keyboard("{Alt>}{Home}{/Alt}");
+    expect(head.closest("th")!.style.width).toBe("");
   });
 });
 

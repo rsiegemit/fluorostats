@@ -250,6 +250,40 @@ const unreachable = (page: Page) =>
     return [...new Set(out)];
   });
 
+/** Pairs of the Tables toolbar's controls whose boxes overlap, as "a ⨯ b" lines. */
+async function toolbarOverlaps(page: Page): Promise<string[]> {
+  return page.getByRole("group", { name: "Table", exact: true }).evaluate((bar) => {
+    const els = Array.from(bar.querySelectorAll<HTMLElement>("button, a, select, [role=radio]")).filter((e) => e.getBoundingClientRect().width > 0);
+    const out: string[] = [];
+    els.forEach((a, i) =>
+      els.slice(i + 1).forEach((b) => {
+        if (a.contains(b) || b.contains(a)) return;
+        const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+        const x = Math.min(p.right, q.right) - Math.max(p.left, q.left);
+        const y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+        if (x > 1 && y > 1) out.push(`${a.textContent?.trim()} ⨯ ${b.textContent?.trim()}`);
+      }),
+    );
+    return out;
+  });
+}
+
+// The Tables toolbar at 200 % and 400 % zoom of a 1280 × 512 window: its controls wrap, never overlap (WCAG 1.4.10).
+for (const viewport of [
+  { width: 640, height: 400 },
+  { width: 320, height: 256 },
+]) {
+  test(`the Tables toolbar keeps its controls apart at ${viewport.width} px`, async ({ page }) => {
+    test.setTimeout(JOB_TIMEOUT + 60_000);
+    await page.setViewportSize(viewport);
+    const id = await runExperimentJob(`E2E tables zoom ${viewport.width} ${Date.now()}`, JOB_TIMEOUT);
+    await login(page, `/results?job=${id}`);
+    await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Tables/ }).click();
+    await expect(page.getByRole("group", { name: "Table", exact: true }).getByRole("button", { name: /^Columns/ })).toBeVisible();
+    expect(await toolbarOverlaps(page)).toEqual([]);
+  });
+}
+
 // A 1280 × 800 window at 300 % and at 400 % (427 × 267 and 320 × 200 CSS px): nothing is lost.
 for (const [zoom, viewport] of [
   ["300 %", { width: 427, height: 267 }],
