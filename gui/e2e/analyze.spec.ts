@@ -45,7 +45,7 @@ test("Bright regions in a material previews on b1: 2 structures, their share of 
   await expect(page.getByRole("region", { name: "Viewer" }).getByText("Found per depth", { exact: true })).toBeVisible();
 
   // The methods sentence states the settings and the version.
-  const methods = panel.getByText(/^Domains brighter than their surroundings were segmented with fluorostats \S+ using its domain analysis\./);
+  const methods = panel.getByText(/^Regions brighter than the material around them were segmented with fluorostats \S+ using its bright-region analysis\./);
   await expect(methods).toBeVisible();
   // the channel by its dye, or "first channel" when the file names none; never "channel 0"
   await expect(methods).toContainText(/Each z-stack \([^)]+\)/);
@@ -73,7 +73,7 @@ test("changing Brighter than surroundings by re-runs the preview with the new va
   await enrich.press("Enter");
   await rerun;
   await expect(panel.getByRole("slider", { name: "Brighter than surroundings by" })).toHaveValue("3");
-  await expect(panel.getByText(/Domains brighter than their surroundings/)).toContainText("enrichment threshold 3×");
+  await expect(panel.getByText(/Regions brighter than the material around them/)).toContainText("enrichment threshold 3×");
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
   await expect(stat(readout(page), "Structures found")).toHaveText(/^Structures found\s*\d+$/);
   // One sentence says what the change did, with the old and new values.
