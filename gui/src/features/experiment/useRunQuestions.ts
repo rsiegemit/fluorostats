@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import type { BlankAnswer } from "./blankQuestion";
 import type { Draft } from "./model";
@@ -22,7 +23,7 @@ export interface Unblanked {
 /** The conditions a blank-subtracting run would leave unsubtracted beside subtracted ones (none when all or none have a blank). */
 export function unblanked(draft: Draft, blanksUsed: boolean): Unblanked[] {
   if (!blanksUsed) return [];
-  const measured = draft.conditions.filter((c) => c.stacks.some((st) => st.role === "primary"));
+  const measured = draft.conditions.filter((c) => c.stacks.some((st) => st.role === ROLE.primary));
   const without = measured.filter((c) => !c.blanks.length);
   return without.length && without.length < measured.length ? without.map((c) => ({ id: c.id, name: c.name })) : [];
 }
@@ -129,7 +130,7 @@ export function useRunQuestions(ex: Experiment) {
   const answerLabels = labelAnswerer(ex, labels, next, goOn);
   const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), goOn("extras"));
   // kept out of the statistics as extra fields: still measured and listed, so the run says what was set aside
-  const keepOutOdd = () => (ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: "aux" }), goOn("channels"));
+  const keepOutOdd = () => (ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: ROLE.aux }), goOn("channels"));
 
   // detecting goes on with the surface detected; running from the first slice is not asked again
   const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => goOn("surface")), onRun: () => firstSlice.accept(() => next("surface")) };
@@ -144,7 +145,7 @@ export function useRunQuestions(ex: Experiment) {
     extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
     // keeping them all out would leave nothing to count: then counting them is the answer offered first
-    channels: { odd, all: odd.length >= flatStacks(ex.draft).filter(({ stack }) => stack.role === "primary").length, onKeepOut: keepOutOdd, onRun: () => next("channels") },
+    channels: { odd, all: odd.length >= flatStacks(ex.draft).filter(({ stack }) => stack.role === ROLE.primary).length, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
     surface,
     time: imaging.time((set) => next("time", set), () => setStep(null)),

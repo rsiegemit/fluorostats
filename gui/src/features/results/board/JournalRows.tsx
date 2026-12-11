@@ -11,7 +11,8 @@ import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { Dot, Key } from "./chartMarks";
-import { bareValue, boxOf, colorOf, countLines, missingValue, tickText } from "./dotScales";
+import { bareValue, boxOf, colorOf, countLines, journalSides, missingValue, tickText } from "./dotScales";
+import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, ellipsis } from "./labelLayout";
 import { DOT_R } from "./meanLabels";
@@ -27,6 +28,13 @@ const MEAN_GAP_EM = 1.2;
 const TICKS_EM = 2;
 const LINE_EM = 1.4;
 const KEY_EM = 1.6;
+/** In ems: the tick values' middle below the axis; the axis title (or caption) below the ticks' room; the "mean" heading above the first row; a name's mark left of the name. */
+const TICK_EM = 1.2;
+const TITLE_EM = 0.9;
+const MEAN_HEAD_EM = 0.6;
+const MARK_EM = 0.8;
+/** In ems: the caption's left edge before the names' marks. */
+const CAPTION_INSET_EM = 1.2;
 /** The names take at most this share of the width; a longer name is cut, whole on hover. */
 const NAME_SHARE = 0.36;
 /** A mean's tick reaches this share of the row above and below its centre. */
@@ -57,8 +65,7 @@ interface Props {
 
 /** The chart's frame at width `w`: its text sizes, the name, plot and mean columns, and its height. */
 function rowsLayout({ metric, groups, pair = null, bracket = null, options, figure = null }: Props, w: number) {
-  const em = figure ? figure.fontPx : 11;
-  const namePx = figure ? figure.fontPx * 1.08 : 12;
+  const { em, namePx } = journalSides(figure ? figure.fontPx : null);
   // a glyph may overhang its advance by a little (one engine's fonts more than another's): the text keeps an edge inside the chart
   const edge = EDGE_EM * em;
   const markW = edge + (figure ? 0 : 1.2 * em);
@@ -120,7 +127,7 @@ export function JournalRows(props: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [focus, setFocus] = useState(0);
-  const w = props.width ?? Math.min(MOST_WIDTH, chartWidth(measured, 260));
+  const w = props.width ?? Math.min(MOST_WIDTH, chartWidth(measured, MIN_WIDTH.journal));
   const L = rowsLayout(props, w);
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
@@ -147,7 +154,7 @@ export function JournalRows(props: Props) {
       >
         <RowAxis x={x} L={L} format={metric.format} figure={figure} />
         {L.values.length > 0 && (
-          <text className={s.count} x={L.meanRight} y={L.top - 0.6 * L.em} textAnchor="end">
+          <text className={s.count} x={L.meanRight} y={L.top - MEAN_HEAD_EM * L.em} textAnchor="end">
             mean
           </text>
         )}
@@ -155,7 +162,7 @@ export function JournalRows(props: Props) {
           <Row key={g.name} g={g} i={i} y={yOf(i)} x={x} L={L} props={props} faded={faded(g.name)} focus={focus} move={move} start={starts[i]!} onTip={setTip} />
         ))}
         {L.caption && (
-          <text className={s.count} x={Math.max(0, L.markW - 1.2 * L.em)} y={L.base + (TICKS_EM + 0.9) * L.em + (figure ? LINE_EM * L.em : 0)}>
+          <text className={s.count} x={Math.max(0, L.markW - CAPTION_INSET_EM * L.em)} y={L.base + (TICKS_EM + TITLE_EM) * L.em + (figure ? LINE_EM * L.em : 0)}>
             {L.caption}
           </text>
         )}
@@ -176,7 +183,7 @@ function RowAxis({ x, L, format, figure }: { x: ScaleLinear<number, number>; L: 
       {ticks.map((t) => (
         <g key={t}>
           {(!figure || figure.grid) && <line className={s.grid} x1={x(t)} x2={x(t)} y1={L.top} y2={L.base} />}
-          <text className={s.tick} x={x(t)} y={L.base + 1.2 * L.em} dy="0.32em" textAnchor="middle">
+          <text className={s.tick} x={x(t)} y={L.base + TICK_EM * L.em} dy="0.32em" textAnchor="middle">
             {tickText(t, format, decimals)}
           </text>
         </g>
@@ -185,7 +192,7 @@ function RowAxis({ x, L, format, figure }: { x: ScaleLinear<number, number>; L: 
       <line className={figure ? s.axis : s.axisLine} x1={L.plot.left} x2={L.plot.right} y1={L.base} y2={L.base} />
       {figure && (
         <>
-          <text className={s.axisTitle} x={(L.plot.left + L.plot.right) / 2} y={L.base + (TICKS_EM + 0.9) * L.em} textAnchor="middle">
+          <text className={s.axisTitle} x={(L.plot.left + L.plot.right) / 2} y={L.base + (TICKS_EM + TITLE_EM) * L.em} textAnchor="middle">
             {figure.axisTitle}
           </text>
         </>
@@ -255,7 +262,7 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
         {!figure && (
-          <text className={s.nameMark} x={L.markW - 0.8 * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
+          <text className={s.nameMark} x={L.markW - MARK_EM * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
             <tspan className={s.nameDot} style={{ fill: color }} aria-hidden="true">
               {seriesGlyph(g.series)}
             </tspan>
@@ -274,11 +281,12 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
 function RowBox({ g, y, x, color, half }: { g: StripGroup; y: number; x: ScaleLinear<number, number>; color: string; half: number }) {
   const b = boxOf(g.points.filter((p) => !p.aux).map((p) => p.value));
   if (!b) return null;
+  const tall = 2 * half;
   return (
     <g className={s.box} style={{ stroke: color }}>
       <line x1={x(b.low)} x2={x(b.q1)} y1={y} y2={y} />
       <line x1={x(b.q3)} x2={x(b.high)} y1={y} y2={y} />
-      <rect y={y - half} height={2 * half} x={x(b.q1)} width={Math.max(1, x(b.q3) - x(b.q1))} />
+      <rect y={y - half} height={tall} x={x(b.q1)} width={Math.max(1, x(b.q3) - x(b.q1))} />
       <line className={s.median} y1={y - half} y2={y + half} x1={x(b.median)} x2={x(b.median)} />
     </g>
   );

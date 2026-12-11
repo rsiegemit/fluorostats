@@ -4,6 +4,7 @@ import { Button, IconButton, Menu } from "@/components";
 import type { Action, Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import s from "./BulkBar.module.css";
+import { ROLE } from "@/api/types";
 
 interface BulkBarProps {
   draft: Draft;
@@ -17,7 +18,7 @@ interface BulkBarProps {
 /** What to do with the selected stacks: move them, mark them as extra fields, or leave them out. */
 export function BulkBar({ draft, ids, usesExtras, dispatch, onClear, onLeaveOut }: BulkBarProps) {
   const chosen = flatStacks(draft).filter(({ stack }) => ids.includes(stack.id));
-  const allExtra = chosen.every(({ stack }) => stack.role === "aux");
+  const allExtra = chosen.every(({ stack }) => stack.role === ROLE.aux);
   const n = ids.length;
   return (
     <div className={s.bar} role="toolbar" aria-label="Selected stacks">
@@ -36,7 +37,7 @@ export function BulkBar({ draft, ids, usesExtras, dispatch, onClear, onLeaveOut 
         Move to
       </Menu>
       {usesExtras && (
-        <Button variant="quiet" onClick={() => dispatch({ type: "setRoles", stackIds: ids, role: allExtra ? "primary" : "aux" })}>
+        <Button variant="quiet" onClick={() => dispatch({ type: "setRoles", stackIds: ids, role: allExtra ? ROLE.primary : ROLE.aux })}>
           {allExtra ? "Count as stacks" : "Mark as extra field"}
         </Button>
       )}

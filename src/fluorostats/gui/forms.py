@@ -167,10 +167,20 @@ def option_default(p: click.Parameter) -> Any:
     return d if isinstance(d, (bool, int, float, str)) else None
 
 
+def _accepted(p: click.Parameter) -> dict[str, Any]:
+    """The values an option accepts, as its click range type states them."""
+    return {
+        "lowest": getattr(p.type, "min", None),
+        "highest": getattr(p.type, "max", None),
+        "lowest_open": getattr(p.type, "min_open", False),
+        "highest_open": getattr(p.type, "max_open", False),
+    }
+
+
 def _number(p: click.Parameter, t: Text, common: dict[str, Any]) -> Param:
     integer = isinstance(p.type, click.types.IntParamType)
-    lowest, highest = getattr(p.type, "min", None), getattr(p.type, "max", None)
-    lo, hi, step = t.range or (lowest, highest, None)
+    accepted = _accepted(p)
+    lo, hi, step = t.range or (accepted["lowest"], accepted["highest"], None)
     kind: ParamKind = "numbers" if p.nargs > 1 else ("integer" if integer else "number")
     count = p.nargs if p.nargs > 1 else None
     return Param(
@@ -178,10 +188,7 @@ def _number(p: click.Parameter, t: Text, common: dict[str, Any]) -> Param:
         default=option_default(p),
         min=lo,
         max=hi,
-        lowest=lowest,
-        highest=highest,
-        lowest_open=getattr(p.type, "min_open", False),
-        highest_open=getattr(p.type, "max_open", False),
+        **accepted,
         step=step,
         count=count,
         **common,
@@ -206,7 +213,7 @@ def click_param(p: click.Parameter, t: Text) -> Param:
         else None,
     }
     if t.kind is not None:
-        return Param(kind=t.kind, default=option_default(p), **common)
+        return Param(kind=t.kind, default=option_default(p), **_accepted(p), **common)
     if isinstance(p.type, click.Choice):
         choices = [str(c) for c in p.type.choices]
         kind: ParamKind = "choices" if p.multiple else "choice"

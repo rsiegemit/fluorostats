@@ -10,7 +10,7 @@ import { downloadBlob } from "@/lib/download";
 import type { MetricSpec } from "../summaryModel";
 import type { Pair } from "./compare";
 import { axisTitle } from "@/lib/metrics";
-import { FIGURE_DPI, figureCaption, FIGURE_WIDTHS, figureSize, kindApplies, startWidth, widerFigure, type FigureOptions } from "./figure";
+import { EXPORT_DPI, figureCaption, FIGURE_WIDTHS, figureSize, kindApplies, startWidth, widerFigure, type FigureOptions } from "./figure";
 import { parentRunOf } from "./runFacts";
 import { useWidth } from "../hooks";
 import { JournalDots } from "./JournalDots";
@@ -28,7 +28,7 @@ async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOpt
   // every format at the printed size: the SVG in millimetres, the PNG with its 600 dpi written in
   if (format === "svg") await saveSvg(svg, title, (size.ptScale * 25.4) / 72);
   else if (format === "pdf") await savePdf(svg, title, size.ptScale);
-  else await savePng(svg, title, size.pngScale, FIGURE_DPI);
+  else await savePng(svg, title, size.pngScale, EXPORT_DPI);
   // a moment apart: a browser may refuse a second download that follows at once
   await new Promise((resolve) => window.setTimeout(resolve, CAPTION_AFTER_MS));
   await downloadBlob(new Blob([caption], { type: "text/plain" }), `${chartFileName(title)} caption.txt`);

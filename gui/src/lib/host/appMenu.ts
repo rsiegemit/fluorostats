@@ -3,6 +3,7 @@
 // run the same handlers; the menu's accelerators are the shortcuts' keys.
 
 import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
+import { APP_NAME } from "@/lib/appName";
 import { basename, dirname, fileStem } from "../format";
 import { isMac, SHORTCUTS, type ShortcutId } from "../shortcuts";
 import { CLOSE_WINDOW, ZOOM_KEYS } from "./menuKeys";
@@ -107,7 +108,7 @@ export function appMenu(a: MenuActions): AppMenu {
       shortcut("palette", "Find Stack or Command…", a.press),
       { id: "library", label: "Show Library", accelerator: "CmdOrCtrl+L", run: a.showLibrary },
     ],
-    help: [{ id: "help", label: "FluoroStats Help", run: a.help }, shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
+    help: [{ id: "help", label: `${APP_NAME} Help`, run: a.help }, shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
   };
 }
 
@@ -131,7 +132,7 @@ export function menuShortcuts(mac: boolean): MenuShortcut[] {
   const listed = (title: string, entries: readonly (MenuEntry | { label: string; accelerator?: string })[]) =>
     entries.flatMap((e) => (e === "separator" || !e.accelerator ? [] : [{ label: `${title} › ${e.label}`, keys: e.accelerator.split(/\+(?=.)/).map((k) => (k === "CmdOrCtrl" ? "mod" : k)) }]));
   return [
-    ...(mac ? listed("FluoroStats", menu.app) : []),
+    ...(mac ? listed(APP_NAME, menu.app) : []),
     ...listed("File", [...menu.file, ...(mac ? [CLOSE_WINDOW] : menu.app)]),
     ...listed("View", [...menu.view, ...ZOOM_KEYS]),
     ...listed("Help", menu.help),

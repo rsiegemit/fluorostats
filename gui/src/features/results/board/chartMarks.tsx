@@ -4,11 +4,14 @@
 import { SeriesMark } from "../SeriesMark";
 import type { MetricSpec, StripPoint } from "../summaryModel";
 import type { Tip } from "./DotTip";
+import { JOURNAL } from "./dotScales";
 import { DOT_R } from "./meanLabels";
 import { sampleName, valueWithUnit } from "./words";
 import s from "./JournalDots.module.css";
 
 const R = DOT_R;
+/** The key's words: right of its hollow dot by a dot's width and the key's gap. */
+const KEY_TEXT = 2 * R + JOURNAL.keyGap;
 
 /** Where a chart's single tab stop is among its samples, and how the arrows move it. */
 export interface Roving {
@@ -55,7 +58,7 @@ export function Dot({ p, x, y, color, series, group, summary, metric, pointer, o
           className={s.hit}
           cx={x}
           cy={y}
-          r={9}
+          r={JOURNAL.hit}
           role="button"
           tabIndex={index === roving.focus ? 0 : -1}
           data-dot={index}
@@ -85,7 +88,7 @@ export function Key({ x, y }: { x: number; y: number }) {
   return (
     <g>
       <circle className={s.keyDot} cx={x + R} cy={y - R + 1} r={R - 0.5} />
-      <text className={s.key} x={x + 2 * R + 6} y={y}>
+      <text className={s.key} x={x + KEY_TEXT} y={y}>
         extra field, not in means or tests
       </text>
     </g>

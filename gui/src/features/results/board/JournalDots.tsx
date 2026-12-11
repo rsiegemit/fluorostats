@@ -5,7 +5,8 @@ import type { ScaleLinear } from "d3-scale";
 import { chartWidth, useWidth } from "../hooks";
 import { jitter, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
-import { bareValue, boxOf, colorOf, countLines, dotScales, tickText, type Margins } from "./dotScales";
+import { JOURNAL, bareValue, boxOf, colorOf, columnBand, countLines, dotScales, journalSides, tickText, type Margins } from "./dotScales";
+import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { ANGLE, CHAR_EM, countCaption, MOST_COLUMNS, MOST_PITCH, nameLayout, type NameLayout } from "./labelLayout";
 import { DOT_R, placeMeans, type MeanLabel } from "./meanLabels";
@@ -24,12 +25,19 @@ export interface DotOptions {
 
 const SCREEN: DotOptions = { kind: "dots", dots: true, values: true, counts: true };
 const R = DOT_R;
+/** In ems: the first count line's baseline below the axis, before the name's depth. */
+const COUNT_TOP = 3.2;
+/** An angled name: its anchor right of the column's centre (ems) and its hanging baseline (also its mark's); a wrapped name's mark gap. */
+const ANGLED = { shiftEm: 0.3, dy: "0.71em" } as const;
+const WRAPPED_MARK_GAP = "0.35em";
 /** In ems: one line of the count under a condition, the key line, and the room below the plot before either (two lines). */
 const LINE = 1.4;
 const KEY = 1.6;
 const BASE_BOTTOM = 4;
 /** In ems: how far an angled name hangs below the row of colour marks under the columns. */
 const MARK_ROW = 1.1;
+/** In ems: an angled name's mark (and, without one, the name) hangs this far above the names' baseline. */
+const ANGLED_TOP = 0.6;
 /** On screen, room under the last count line, so "1 no value" does not sit on the panel's edge (px, the 8-pt grid's step). */
 const FOOT_PAD = 8;
 
@@ -58,15 +66,16 @@ interface Props {
  * counts and the key below the plot, which keeps its height.
  */
 function chartLayout({ metric, groups, control, pair = null, options = SCREEN, figure = null, height: plot }: Props, w: number) {
-  const em = figure ? figure.fontPx : 11; // label spacing follows the text size
-  const namePx = figure ? figure.fontPx * 1.08 : 12;
+  // label spacing follows the text size
+  const { em, namePx, left, right } = journalSides(figure ? figure.fontPx : null);
   const counts = options.counts ? groups.map((g) => countLines(g, g.name === control, metric.missingWhy)) : [];
   // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
   const keyed = !!figure && groups.some((g) => g.nAux > 0);
   // the value axis holds its widest tick ("4,000,000"), never cuts it at the chart's edge
   const tickChars = widestTick(groups, metric.format);
-  const side = { left: figure ? Math.max(5.2 * em + 4, (tickChars * CHAR_EM + 2.6) * em) : Math.max(44, tickChars * CHAR_EM * em + 10), right: 12 };
-  const band = (w - side.left - side.right) / Math.max(1, groups.length);
+  const tickRoom = figure ? (tickChars * CHAR_EM + JOURNAL.figure.tickRoomEm) * em : tickChars * CHAR_EM * em + JOURNAL.tickLabel;
+  const side = { left: Math.max(left, tickRoom), right };
+  const band = columnBand(w, groups.length, side);
   const names = nameLayout(
     groups.map((g) => g.name),
     band,
@@ -139,7 +148,7 @@ function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, 
 export function JournalDots(props: Props) {
   // its place's width, measured here (the columns' own measure is gone while rows are drawn)
   const [ref, measured] = useWidth<HTMLDivElement>();
-  const rows = props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width ?? chartWidth(measured, 260)) === "angled";
+  const rows = props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width ?? chartWidth(measured, MIN_WIDTH.journal)) === "angled";
   // names that would have to lean (long, or many for the width) read level in rows instead: never angled
   return <div ref={ref}>{rows ? <JournalRows {...props} options={props.options ?? SCREEN} /> : <JournalColumns {...props} />}</div>;
 }
@@ -154,7 +163,7 @@ function JournalColumns(props: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [focus, setFocus] = useState(0);
-  const w = props.width ?? pitched(props, chartWidth(measured, 260));
+  const w = props.width ?? pitched(props, chartWidth(measured, MIN_WIDTH.journal));
   const { em, keyed, names, namePx, nameDepth, caption, height, m } = chartLayout(props, w);
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
@@ -194,7 +203,7 @@ function JournalColumns(props: Props) {
           />
         ))}
         {caption && (
-          <text className={s.count} x={m.left} y={height - m.bottom + 3.2 * em + nameDepth}>
+          <text className={s.count} x={m.left} y={height - m.bottom + COUNT_TOP * em + nameDepth}>
             {caption}
           </text>
         )}
@@ -223,8 +232,8 @@ function Axis({ sc, w, m, format, figure, height }: AxisProps) {
       {sc.ticks.map((t) => (
         <g key={t}>
           {(!figure || figure.grid) && <line className={s.grid} x1={m.left} x2={w - m.right} y1={sc.y(t)} y2={sc.y(t)} />}
-          {figure && <line className={s.axis} x1={m.left - 4} x2={m.left} y1={sc.y(t)} y2={sc.y(t)} />}
-          <text className={s.tick} x={m.left - 10} y={sc.y(t)} dy="0.32em" textAnchor="end">
+          {figure && <line className={s.axis} x1={m.left - JOURNAL.tick} x2={m.left} y1={sc.y(t)} y2={sc.y(t)} />}
+          <text className={s.tick} x={m.left - JOURNAL.tickLabel} y={sc.y(t)} dy="0.32em" textAnchor="end">
             {tickText(t, format, sc.decimals)}
           </text>
         </g>
@@ -296,7 +305,7 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
             an exported figure has none: there the column's place already says the condition */}
         <Name g={g} cx={cx} y={h - m.bottom + 1.8 * em} em={em} name={name} color={pointer ? color : null} tip={name.layout.mode === "angled" ? summary : null} />
         {options.counts && name.layout.mode !== "angled" && (
-          <text className={s.count} x={cx} y={h - m.bottom + (3.2 - LINE) * em + name.depth} textAnchor="middle">
+          <text className={s.count} x={cx} y={h - m.bottom + (COUNT_TOP - LINE) * em + name.depth} textAnchor="middle">
             {counts.map((line, i) => (
               <tspan key={line} x={cx} dy={`${LINE}em`}>
                 {line}
@@ -327,15 +336,15 @@ function Name({ g, cx, y, em, name, color, tip }: { g: StripGroup; cx: number; y
   const title = name.layout.cut || tip ? <title>{tip ? `${g.name}: ${tip}` : g.name}</title> : null;
   if (name.layout.mode === "angled") {
     // the mark stands upright under its column, a row of them like a key; the name hangs from it
-    const top = y - 0.6 * em + (mark ? MARK_ROW * em : 0);
+    const top = y - ANGLED_TOP * em + (mark ? MARK_ROW * em : 0);
     return (
       <g>
         {mark && (
-          <text className={s.nameMark} x={cx} y={y - 0.6 * em} dy="0.71em" textAnchor="middle" aria-hidden="true">
+          <text className={s.nameMark} x={cx} y={y - ANGLED_TOP * em} dy={ANGLED.dy} textAnchor="middle" aria-hidden="true">
             {mark}
           </text>
         )}
-        <text className={s.name} x={cx + 0.3 * em} y={top} dy="0.71em" textAnchor="end" transform={`rotate(${-ANGLE} ${cx + 0.3 * em} ${top})`}>
+        <text className={s.name} x={cx + ANGLED.shiftEm * em} y={top} dy={ANGLED.dy} textAnchor="end" transform={`rotate(${-ANGLE} ${cx + ANGLED.shiftEm * em} ${top})`}>
           {title}
           {name.lines[0]}
         </text>
@@ -348,7 +357,7 @@ function Name({ g, cx, y, em, name, color, tip }: { g: StripGroup; cx: number; y
       {name.lines.map((line, i) => (
         <tspan key={line} x={cx} dy={i === 0 ? undefined : `${LINE * (em / name.px)}em`}>
           {i === 0 && mark}
-          {i === 0 && mark ? <tspan dx="0.35em">{line}</tspan> : line}
+          {i === 0 && mark ? <tspan dx={WRAPPED_MARK_GAP}>{line}</tspan> : line}
         </tspan>
       ))}
     </text>
@@ -379,8 +388,8 @@ function Box({ g, cx, y, color }: { g: StripGroup; cx: number; y: ScaleLinear<nu
     <g className={s.box} style={{ stroke: color }}>
       <line x1={cx} x2={cx} y1={y(b.low)} y2={y(b.q1)} />
       <line x1={cx} x2={cx} y1={y(b.q3)} y2={y(b.high)} />
-      <rect x={cx - 16} width={32} y={y(b.q3)} height={Math.max(1, y(b.q1) - y(b.q3))} />
-      <line className={s.median} x1={cx - 16} x2={cx + 16} y1={y(b.median)} y2={y(b.median)} />
+      <rect x={cx - JOURNAL.boxW / 2} width={JOURNAL.boxW} y={y(b.q3)} height={Math.max(1, y(b.q1) - y(b.q3))} />
+      <line className={s.median} x1={cx - JOURNAL.boxW / 2} x2={cx + JOURNAL.boxW / 2} y1={y(b.median)} y2={y(b.median)} />
     </g>
   );
 }
@@ -393,7 +402,7 @@ function Bracket({ pair, sc, label }: { pair: Pair; sc: ReturnType<typeof dotSca
   return (
     <g className={s.bracket}>
       <path d={`M${x1} ${top + 10}V${top}H${x2}V${top + 10}`} />
-      <text x={(x1 + x2) / 2} y={top - 7} textAnchor="middle">
+      <text x={(x1 + x2) / 2} y={top - JOURNAL.bracketRise} textAnchor="middle">
         {label}
       </text>
     </g>

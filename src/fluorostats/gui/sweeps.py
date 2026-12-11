@@ -25,6 +25,7 @@ from pydantic import BaseModel
 
 from .. import report, stats
 from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
+from ..manifest import ROLE_PRIMARY
 from ..stats_trend import spearman_trend
 from .catalog import Analysis, catalog
 from .forms import Param
@@ -226,7 +227,7 @@ def measures_of(tool: str, columns: list[str]) -> list[str]:
 
 
 def _primary(per_sample: pd.DataFrame) -> pd.DataFrame:
-    return per_sample[per_sample["role"] == "primary"] if "role" in per_sample else per_sample
+    return per_sample[per_sample["role"] == ROLE_PRIMARY] if "role" in per_sample else per_sample
 
 
 def _samples(per_sample: pd.DataFrame, measure: str) -> pd.DataFrame:

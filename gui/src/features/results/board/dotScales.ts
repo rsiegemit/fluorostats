@@ -6,6 +6,36 @@ import { seriesVar } from "@/lib/color";
 import { shownUnits } from "@/lib/metrics";
 import { sigText } from "./words";
 import { tickDecimals, type StripGroup, type ValueFormat } from "../summaryModel";
+import { DOMAIN_PAD, TICKS } from "../chartMargins";
+
+/** The journal chart's fixed geometry (px; ems where named so). */
+export const JOURNAL = {
+  /** On screen: the label spacing's em, and the names' size. */
+  screen: { em: 11, namePx: 12, left: 44 },
+  /** On a figure the names are this much larger than its text, and the left gutter is `leftEm` ems of it plus `leftPx`,
+      or the widest tick value and `tickRoomEm` ems more (on screen, that value and `tickLabel` px). */
+  figure: { nameScale: 1.08, leftEm: 5.2, leftPx: 4, tickRoomEm: 2.6 },
+  right: 12,
+  /** A tick mark's length out from the axis, and its label's right edge left of the axis. */
+  tick: 4,
+  tickLabel: 10,
+  /** The mean's value right of its bar; a box's width; the hover target round a dot; the key's words right of its dot; the bracket's label above it. */
+  meanGap: 6,
+  boxW: 32,
+  hit: 9,
+  keyGap: 6,
+  bracketRise: 7,
+} as const;
+
+/** The journal chart's text sizes and side gutters: on screen (`fontPx` null), or on a figure with text `fontPx` px tall. One layout for the chart and the figure's width chooser (figure.ts). */
+export function journalSides(fontPx: number | null): { em: number; namePx: number; left: number; right: number } {
+  if (fontPx === null) return { em: JOURNAL.screen.em, namePx: JOURNAL.screen.namePx, left: JOURNAL.screen.left, right: JOURNAL.right };
+  const f = JOURNAL.figure;
+  return { em: fontPx, namePx: fontPx * f.nameScale, left: f.leftEm * fontPx + f.leftPx, right: JOURNAL.right };
+}
+
+/** The width of each condition's column between the gutters. */
+export const columnBand = (w: number, n: number, sides: { left: number; right: number }) => (w - sides.left - sides.right) / Math.max(1, n);
 
 export interface Margins {
   top: number;
@@ -26,15 +56,15 @@ export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w:
   const all = groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean])]);
   const lo = Math.min(...all);
   const hi = Math.max(...all);
-  const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
+  const pad = (hi - lo || Math.abs(hi) || 1) * DOMAIN_PAD.journal;
   const y = scaleLinear()
     .domain([lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad])
     .range([h - m.bottom, m.top])
-    .nice(4);
+    .nice(TICKS.journal);
   // a share never passes 100 %: its axis stops there rather than at 120 %
   const [d0, d1] = y.domain() as [number, number];
   if (format === "percent" && lo >= 0 && hi <= 1 && d1 > 1) y.domain([d0, 1]);
-  const ticks = y.ticks(4);
+  const ticks = y.ticks(TICKS.journal);
   const x = scaleBand<string>()
     .domain(groups.map((g) => g.name))
     .range([m.left, w - m.right]);

@@ -324,7 +324,7 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
     ``labels/``, ``run_config.json``), so an earlier run's
     results never sit next to this run's and nothing else in the folder is removed.
     """
-    plot_dir = output_path / "plots"
+    plot_dir = output_path / report.PLOTS_DIR
     owned = [
         plot_dir / f"{m}_{kind}.png"
         for m in {*report.METRICS_2D, *report.METRICS_3D}
@@ -340,8 +340,8 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
         plot_dir / "omnibus.csv",
         output_path / "run_config.json",
     ]
-    owned += (output_path / "overlays").rglob("*_overlay.png")
-    owned += (output_path / "labels").rglob("*.tif")
+    owned += (output_path / report.OVERLAYS_DIR).rglob("*_overlay.png")
+    owned += (output_path / report.LABELS_DIR).rglob("*.tif")
     removed = claim_folder(output_path, tool, owned, overwrite)
     if mark:
         report.mark_output_dir(output_path, tool)

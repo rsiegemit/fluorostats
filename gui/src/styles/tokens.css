@@ -71,7 +71,7 @@
   --warn: #e0b066;
   --err: #e58a7a;
 
-  /* Conditions: the control is always neutral grey; the rest after Okabe–Ito, lifted for dark:
+  /* Conditions: the control is always neutral grey; the rest after Okabe–Ito, lifted for dark (each slot's name: lib/color.ts SERIES):
      sky blue, bluish green, reddish purple, vermillion, yellow, then a lime in place of Okabe–Ito's
      orange (it sat too close to the vermillion and the yellow, ΔE 29 and 31). No violet or indigo:
      that is every web framework's default accent, and a third condition is on almost every board.
@@ -87,7 +87,7 @@
   --c-4: #e3743c;
   --c-5: #e8dc5a;
   --c-6: #b9e280;
-  /* Conditions 7 to 12, past the six above, each a hue family of its own: coral, amber, green,
+  /* Conditions 7 to 12, past the six above (named in lib/color.ts SERIES), each a hue family of its own: coral, amber, green,
      aqua, blue, rose, set in the gaps between the first six (CIELAB hue ≥ 18° from every other
      slot, so no two read as one family). Each is ≥ 4.5:1 on --paper and CIELAB ΔE ≥ 10 from every
      other slot, the grey included, as seen and under simulated deuteranopia, protanopia and
@@ -139,11 +139,19 @@
   --lut-violet: #b49cff;
   --lut-gray: #ffffff;
 
+  /* The 3D view's lights: the sky and ground colours of its hemisphere light, and the key and
+     fill lights the camera carries */
+  --light-sky: #ffffff;
+  --light-ground: #404048;
+  --light-key: #ffffff;
+
   /* Type: the platform's own UI face (SF Pro on macOS, Segoe UI Variable on Windows).
      Nothing to download: works offline. No serif, no monospace. */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  /* Exported figures: the face journals expect, the same list the figure code draws with */
-  --fig-font: Helvetica, Arial, sans-serif;
+  /* Exported figures: the face journals expect, the list the figure code draws with
+     (pubfig.FIGURE_FONTS), then its fallbacks for CJK and emoji (figure_text.FALLBACK_FONTS);
+     tests/test_pubfig.py holds them equal */
+  --fig-font: "Helvetica Neue", Helvetica, Arial, "DejaVu Sans", "Hiragino Sans", "Hiragino Sans GB", "PingFang SC", "Noto Sans CJK SC", "Noto Sans CJK JP", "Source Han Sans SC", "Microsoft YaHei", "Arial Unicode MS", "Apple Color Emoji", "Noto Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Apple Symbols", sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   /* The only sizes. Pair each with its line height. */
   --text-xs: 11px; /* axis ticks and chart annotations only */

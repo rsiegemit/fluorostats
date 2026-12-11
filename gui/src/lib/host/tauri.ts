@@ -13,6 +13,7 @@ import { ask, message, open } from "@tauri-apps/plugin-dialog";
 import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { CLOSE_WINDOW, ZOOM_KEYS, type ZoomStep } from "./menuKeys";
 import { platformOf } from "./browser";
+import { APP_NAME } from "@/lib/appName";
 import { loadPrefs, PrefsStorage, sendPrefs } from "./prefsStorage";
 import type { AppMenu, Host, MenuEntry, Platform } from "./types";
 
@@ -63,7 +64,7 @@ async function macAppMenu(own: MenuEntry[]) {
   const about = await predefined({ About: null });
   const mine = own.length ? await Promise.all(["separator" as const, ...own].map(entryItem)) : [];
   const rest = await Promise.all((["Separator", "Services", "Separator", "Hide", "HideOthers", "ShowAll", "Separator", "Quit"] as Predefined[]).map(predefined));
-  return Submenu.new({ text: "FluoroStats", items: [about, ...mine, ...rest] });
+  return Submenu.new({ text: APP_NAME, items: [about, ...mine, ...rest] });
 }
 
 const zoom = (step: ZoomStep) => void invoke(IPC.zoom, { step });
@@ -186,7 +187,7 @@ export function tauriHost(): Host {
       void take();
       return () => void listening.then((stop) => stop());
     },
-    notify: (text) => message(text, { title: "FluoroStats", kind: "info" }).then(() => undefined),
+    notify: (text) => message(text, { title: APP_NAME, kind: "info" }).then(() => undefined),
     confirm: (q) => thenRefocus(ask(q.message, { title: q.title, kind: "warning", okLabel: q.ok, cancelLabel: q.cancel })),
   };
 }

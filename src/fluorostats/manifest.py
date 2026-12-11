@@ -14,10 +14,12 @@ relative paths relative to the working directory.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 
 from . import notes
-from .depth import parse_window, window_label
+from .depth import FULL_WINDOW, parse_window, window_label
 from .stats import REDUCERS
 
 
@@ -29,6 +31,72 @@ def is_int(v: object) -> bool:
 def is_number(v: object) -> bool:
     """An int or float, not a bool."""
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+class FieldBounds(TypedDict, total=False):
+    """`Bound.field`: pydantic ``Field`` keywords."""
+
+    ge: float
+    gt: float
+    le: float
+    lt: float
+
+
+class ParamBounds(TypedDict):
+    """`Bound.param`: the GUI catalog's ``Param`` keywords."""
+
+    lowest: float | None
+    highest: float | None
+    lowest_open: bool
+    highest_open: bool
+
+
+@dataclass(frozen=True)
+class Bound:
+    """The values a numeric manifest setting accepts (None: no bound; ``*_open``: strictly
+    above / below). The one definition the driver's validator, the GUI catalog
+    (`param`) and the live preview's request model (`field`) all read."""
+
+    lowest: float | None = None
+    highest: float | None = None
+    lowest_open: bool = False
+    highest_open: bool = False
+
+    def accepts(self, v: object) -> bool:
+        """``v`` is a number within the bounds (a NaN is within none)."""
+        if not is_number(v):
+            return False
+        x = float(v)  # type: ignore[arg-type]
+        lo, hi = self.lowest, self.highest
+        above = lo is None or (x > lo if self.lowest_open else x >= lo)
+        below = hi is None or (x < hi if self.highest_open else x <= hi)
+        return above and below
+
+    def field(self) -> FieldBounds:
+        """The bounds as pydantic ``Field`` keywords (``ge``/``gt``, ``le``/``lt``)."""
+        kw: FieldBounds = {}
+        if self.lowest is not None:
+            kw["gt" if self.lowest_open else "ge"] = self.lowest
+        if self.highest is not None:
+            kw["lt" if self.highest_open else "le"] = self.highest
+        return kw
+
+    def param(self) -> ParamBounds:
+        """The bounds as the GUI catalog's ``Param`` keywords."""
+        return ParamBounds(
+            lowest=self.lowest,
+            highest=self.highest,
+            lowest_open=self.lowest_open,
+            highest_open=self.highest_open,
+        )
+
+
+NON_NEGATIVE = Bound(0)
+POSITIVE = Bound(0, lowest_open=True)
+AT_LEAST_ONE = Bound(1)
+UNIT_INTERVAL = Bound(0, 1)
+# A channel index: the first channel is 0.
+CHANNEL_BOUND = NON_NEGATIVE
 
 
 def not_strings(m: dict, keys: Iterable[str]) -> list[str]:
@@ -276,7 +344,7 @@ def _stack_problems(group: str | None, st, roles, stack_keys) -> list[str]:
             f"group {group!r}: stack {st['label']!r} time_point must be a whole number "
             f"from 0, got {tp!r}"
         )
-    if roles is not None and st.get("role", "primary") not in roles:
+    if roles is not None and st.get("role", ROLE_PRIMARY) not in roles:
         problems.append(
             f"group {group!r}: stack {st['label']!r} role must be one of "
             f"{roles}, got {st['role']!r}"
@@ -284,9 +352,14 @@ def _stack_problems(group: str | None, st, roles, stack_keys) -> list[str]:
     return problems
 
 
-# Depth manifests (`depth_batch`): the stack roles, and every field a manifest, group
-# and stack may have (anything else is refused).
-_DEPTH_ROLES = ("primary", "aux")
+# A stack's role in a manifest group: a sample the tests count (the default), or an
+# extra field measured and drawn beside them but left out of the comparisons.
+ROLE_PRIMARY = "primary"
+ROLE_AUX = "aux"
+STACK_ROLES = (ROLE_PRIMARY, ROLE_AUX)
+
+# Depth manifests (`depth_batch`): every field a manifest, group and stack may have
+# (anything else is refused).
 DEPTH_FIELDS = (
     "title",
     "signal_label",
@@ -306,6 +379,12 @@ DEPTH_FIELDS = (
 SURFACE_MODES = ("first_slice", "detect")
 DEPTH_GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
 _DEPTH_STACK_FIELDS = ("label", "path", "role", "time_point")
+# The values each numeric depth field accepts.
+DEPTH_BOUNDS = {
+    "channel": CHANNEL_BOUND,
+    "n_surface": AT_LEAST_ONE,
+    "fit_r2_threshold": UNIT_INTERVAL,
+}
 
 
 # A run repeated at another value of one setting records it (`sweep_problems`).
@@ -332,7 +411,7 @@ def sweep_problems(m: dict) -> list[str]:
 
 def channel_problems(channel) -> list[str]:
     """Problems with a depth or domains manifest's tracer ``channel`` (an index)."""
-    if is_int(channel) and channel >= 0:
+    if is_int(channel) and CHANNEL_BOUND.accepts(channel):
         return []
     return [f"channel must be a non-negative integer, got {channel!r}"]
 
@@ -364,7 +443,7 @@ def check_depth(m: dict) -> list[str]:
     reducers = tuple(REDUCERS)
     if m["reducer"] not in reducers:
         problems.append(f"reducer must be one of {reducers}, got {m['reducer']!r}")
-    if not is_int(m["n_surface"]) or m["n_surface"] < 1:
+    if not is_int(m["n_surface"]) or not DEPTH_BOUNDS["n_surface"].accepts(m["n_surface"]):
         problems.append(f"n_surface must be a positive integer, got {m['n_surface']!r}")
     problems += surface_problems(m["surface"])
     problems += depth_reducer_problems(m["surface"], m["reducer"])
@@ -375,13 +454,13 @@ def check_depth(m: dict) -> list[str]:
     ]
     problems += not_strings(m, ("title", "signal_label", "output_dir"))
     r2 = m["fit_r2_threshold"]
-    if not (is_number(r2) and 0 <= r2 <= 1):
+    if not DEPTH_BOUNDS["fit_r2_threshold"].accepts(r2):
         problems.append(f"fit_r2_threshold must be a number in [0, 1], got {r2!r}")
     problems += window_problems(m["auc_windows_um"])
     problems += retention_problems(m.get("retention_depths_um", []))
     return problems + check_groups(
         m["groups"],
-        roles=_DEPTH_ROLES,
+        roles=STACK_ROLES,
         group_keys=DEPTH_GROUP_FIELDS,
         stack_keys=_DEPTH_STACK_FIELDS,
     )
@@ -422,7 +501,7 @@ def window_problems(windows) -> list[str]:
         return [f"auc_windows_um must be {form}; a single window is [{windows!r}], not {windows!r}"]
     problems = []
     for w in windows:
-        if isinstance(w, str) and w.lower() == "full":
+        if isinstance(w, str) and w.lower() == FULL_WINDOW:
             continue
         if not (isinstance(w, list) and len(w) == 2 and all(is_number(v) for v in w)):
             problems.append(

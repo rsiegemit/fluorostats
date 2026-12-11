@@ -6,6 +6,7 @@
   "previewable": true,
   "manifest_fields": [],
   "group_fields": [],
+  "roles": [],
   "outputs": {
    "per_sample": "per_file.csv",
    "group_summary": "per_condition.csv",
@@ -206,6 +207,7 @@
   "previewable": true,
   "manifest_fields": [],
   "group_fields": [],
+  "roles": [],
   "outputs": {
    "per_sample": "per_file.csv",
    "group_summary": "per_condition.csv",
@@ -391,6 +393,10 @@
    "control",
    "stacks"
   ],
+  "roles": [
+   "primary",
+   "aux"
+  ],
   "outputs": {
    "per_sample": "viability_per_stack.csv",
    "group_summary": "viability_group_summary.csv",
@@ -517,6 +523,10 @@
    "control",
    "stacks"
   ],
+  "roles": [
+   "primary",
+   "aux"
+  ],
   "outputs": {
    "stack_profiles": "depth_profiles_long.csv",
    "per_sample": "auc_per_stack.csv",
@@ -632,6 +642,10 @@
    "background",
    "control",
    "stacks"
+  ],
+  "roles": [
+   "primary",
+   "aux"
   ],
   "outputs": {
    "per_sample": "domains_per_stack.csv",

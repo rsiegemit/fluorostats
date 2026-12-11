@@ -48,6 +48,30 @@ def test_figures_draw_each_stack_and_each_compared_measure(tmp_path):
     assert not any((out / "figures").glob("*.png"))
 
 
+def test_box_plots_draw_each_condition_in_its_manifest_colour(tmp_path, monkeypatch):
+    """A group's ``color`` (the interface gives every condition its own) colours its box;
+    with none, the board's colours (no colour given)."""
+    from fluorostats import plots
+
+    seen = []
+    real = plots.boxplot_by_condition
+    monkeypatch.setattr(
+        plots, "boxplot_by_condition", lambda *a, **kw: seen.append(kw["palette"]) or real(*a, **kw)
+    )
+    mp = _with(tmp_path, figures=True)
+    m = json.loads(mp.read_text())
+    m["groups"][0]["color"] = "#112233"
+    mp.write_text(json.dumps(m))
+    viability_batch.run(mp)
+    assert seen[-1] == {m["groups"][0]["name"]: "#112233"}
+    viability_batch.run(_with(tmp_path, figures=True))
+    assert not seen[-1]
+    m["groups"][0]["color"] = "not a colour"
+    mp.write_text(json.dumps(m))
+    with pytest.raises(ValueError, match="is not a matplotlib colour"):
+        viability_batch.run(mp)
+
+
 def test_2d_shortcuts_are_the_slices_of_the_3d_live_mask(tmp_path):
     out = viability_batch.run(_with(tmp_path, shortcuts_2d=True))
     rows = pd.read_csv(out / "viability_per_stack.csv")

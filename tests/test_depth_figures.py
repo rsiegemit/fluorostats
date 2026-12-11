@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
+from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES  # noqa: E402
 from fluorostats.depth import PenetrationFit, parse_window, window_label  # noqa: E402
 from fluorostats.depth_figures import (
     group_colours,
@@ -52,8 +53,6 @@ def _saved(out_base):
 def test_depth_groups_take_the_boards_colours_the_control_grey_and_the_manifests_first():
     # W38b (figures follow screen): the depth figures drew the old house palette, a group
     # named GelMA in its legacy blue, and no grey for the control
-    from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES
-
     groups = [
         {"name": "GelMA"},
         {"name": "Blank gel", "control": True},
@@ -309,6 +308,8 @@ def test_depth_groups_get_distinct_colours_unless_the_manifest_sets_them():
     colours = group_colours(groups)
     assert colours["Alginate"] == "#123456"
     assert len(set(colours.values())) == 4
+    marked = group_colours([{"name": "PEG"}, {"name": "GelMA", "control": True}])
+    assert marked == {"PEG": FIGURE_SERIES[0], "GelMA": FIGURE_SERIES[CONTROL_SLOT]}
 
 
 def _auc_names(tmp_path, last_axes, names, stem):

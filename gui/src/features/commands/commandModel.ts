@@ -3,11 +3,12 @@
 // what they start at, what a table offers its column settings, and where the
 // outputs go. Pure functions; the catalog (`GET /api/commands`) owns every fact.
 
-import type { AnalysisId, Command, CommandId, Param, Table, Variant } from "@/api/types";
+import { type AnalysisId, type Command, type CommandId, type Param, ROLE, type Table, type Variant } from "@/api/types";
 import { defaultValues, type SettingValues, type TableContext } from "@/components";
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
+import { joinItems, splitItems } from "@/lib/listItems";
 import { axisTitle, columnMetric, inProse, isKnownMeasure, measureValidityFilters, metricInfo, validityFilters } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
@@ -116,19 +117,31 @@ export function orderedSeries(groups: readonly string[], control: string | null)
   return new Set(numbered.filter((q) => !(q.kind === "plain" && q.value === 0)).map((q) => q.kind)).size <= 1 ? trendOrder(groups, control) : null;
 }
 
+/** The column whose values a figure's colours name: a kind that labels rows and takes no groups (a lollipop) colours its labels; any other, its groups. */
+export function colourColumnOf(cmd: Command, variant: Variant | null, values: SettingValues, columns: readonly string[]): string | null {
+  if (!variant || variant.takes.includes("group") || !variant.takes.includes("label")) return groupColumnOf(cmd, values, columns);
+  const label = [values.label, variant.defaults.label].find((v): v is string => typeof v === "string" && v !== "");
+  return label ?? firstPresent(cmd.column_defaults.label ?? [], columns);
+}
+
 /** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */
 export const orderStart = (cmd: Command, groups: readonly string[], control: string | null = null): SettingValues =>
-  Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, trendOrder(groups, control).join(", ")]));
+  Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, joinItems(trendOrder(groups, control))]));
 
 /**
  * A figure's --order and --colors from the run its table is of: the table's groups in the
  * run's order, each in its condition colour (`figureCommandColors`), so the PDF matches the
- * screen. Every figure the GUI starts takes them here. None outside a run, when no group is
- * one of the run's conditions, or for another command.
+ * screen. Every figure the GUI starts takes them here. Outside a run, or when no group is one
+ * of the run's conditions, the colours alone: each group in the board's colour for its name,
+ * so the library's own palette never draws a figure the GUI starts. None for another command.
  */
 export function runColorsStart(cmd: Command, groups: readonly string[], run: Pick<ParentRun, "order" | "control" | "recolour"> | undefined, paper?: readonly string[]): SettingValues {
   const order = run?.order ?? [];
-  if (cmd.id !== "figure" || !run || !groups.some((g) => order.includes(g))) return {};
+  if (cmd.id !== "figure" || groups.length === 0) return {};
+  if (!run || !groups.some((g) => order.includes(g))) {
+    const own = conditionSeries(groups);
+    return { colors: figureCommandColors(groups.map((name, i) => ({ name, series: own[i]! })), paper).colors };
+  }
   const names = groupOrder(groups, order);
   const series = conditionSeries(names, run.control, order);
   const recoloured = (name: string) => (run.recolour && name === run.control ? run.recolour : undefined);
@@ -139,7 +152,7 @@ export function runColorsStart(cmd: Command, groups: readonly string[], run: Pic
 }
 
 /** The role column of a run's per-sample tables: its extra fields, and the samples its tests count. */
-const ROLE = { column: "role", extra: "aux", counted: "primary" } as const;
+const ROLE_COLUMN = { column: "role", extra: ROLE.aux, counted: ROLE.primary } as const;
 
 /** The measures a form's values choose: its metrics (a figure's metric), and Agreement's two methods. */
 const chosenMeasures = (values: SettingValues): string[] =>
@@ -169,8 +182,8 @@ const filterList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((f): f
 export function rowFilterStart(cmd: Command, table: Table, values: SettingValues = {}): SettingValues {
   const filter = cmd.params.find((p) => p.kind === "filters");
   if (!filter) return {};
-  const i = table.columns.indexOf(ROLE.column);
-  const role = i >= 0 && table.rows.some((r) => r[i] === ROLE.extra) ? [`${ROLE.column}=${ROLE.counted}`] : [];
+  const i = table.columns.indexOf(ROLE_COLUMN.column);
+  const role = i >= 0 && table.rows.some((r) => r[i] === ROLE_COLUMN.extra) ? [`${ROLE_COLUMN.column}=${ROLE_COLUMN.counted}`] : [];
   const perMeasure = cmd.params.find((p) => p.kind === "measure_filters");
   const measures = chosenMeasures(values);
   const own = perMeasure ? measureValidityFilters(measures, table.columns) : [];
@@ -245,7 +258,7 @@ export function emptyGroups(table: Table, values: SettingValues): string[] {
 /** A form's values with `groups` taken out of its order. */
 export function withoutGroups(values: SettingValues, groups: readonly string[]): SettingValues {
   if (typeof values.order !== "string" || !groups.length) return values;
-  return { ...values, order: values.order.split(",").map((g) => g.trim()).filter((g) => g && !groups.includes(g)).join(", ") };
+  return { ...values, order: joinItems(splitItems(values.order).filter((g) => !groups.includes(g))) };
 }
 
 const andList = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -276,7 +289,7 @@ export function censoredNote(table: Table, values: SettingValues): string | null
   const hit = chosenMeasures(values).flatMap((m) => {
     const c = columnMetric(m).info.censored;
     const ci = c ? table.columns.indexOf(c.above) : -1;
-    return ci < 0 ? [] : [{ m, rows: table.rows.filter((r) => r[ci] === "above" && (ri < 0 || r[ri] !== "aux")) }];
+    return ci < 0 ? [] : [{ m, rows: table.rows.filter((r) => r[ci] === "above" && (ri < 0 || r[ri] !== ROLE.aux)) }];
   });
   const rows = hit.flatMap((h) => h.rows);
   if (!rows.length) return null;
@@ -380,7 +393,7 @@ export function tableName(path: string): string {
 }
 
 /** Whether a form's row filters leave a run's extra fields out (`rowFilterStart`), for the dialog to say so. */
-export const leavesExtraOut = (values: SettingValues): boolean => Object.values(values).some((v) => Array.isArray(v) && v.includes(`${ROLE.column}=${ROLE.counted}`));
+export const leavesExtraOut = (values: SettingValues): boolean => Object.values(values).some((v) => Array.isArray(v) && v.includes(`${ROLE_COLUMN.column}=${ROLE_COLUMN.counted}`));
 
 /** Whether a stats form runs the trend alone. */
 const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";
@@ -399,7 +412,7 @@ function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Recor
   const name = (c: unknown) => (typeof c === "string" ? (labels[c] ?? metricInfo(c).label) : "");
   if (cmd.id === "agreement") return values.method_a && values.method_b ? `${name(values.method_a)} and ${name(values.method_b)}` : null;
   const metrics = Array.isArray(values.metrics) ? values.metrics : [];
-  const order = typeof values.order === "string" ? values.order.split(",").map((g) => g.trim()).filter(Boolean) : [];
+  const order = typeof values.order === "string" ? splitItems(values.order) : [];
   const series = trendOnly(values) && order.length >= 2 ? ` across ${order[0]} → ${order[order.length - 1]}` : null;
   // a trend in several measures at once (the board's "Test a trend in all 4 measures") is named by its count and series
   if (metrics.length > 1 && series) return `${metrics.length} measures${series}`;

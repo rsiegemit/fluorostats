@@ -39,6 +39,11 @@ fn main() {
         "tauri.conf.json bundle.resources must list {}/ (shell.env ENGINE_DIR)",
         name("ENGINE_DIR")
     );
+    // the bundle's name is the app's
+    assert!(
+        conf.contains(&format!("\"productName\": \"{}\"", name("APP_NAME"))),
+        "tauri.conf.json productName must be shell.env APP_NAME"
+    );
 
     // The splash page reads the interface's own tokens, logo and the shell's state names
     // (git-ignored copies, written before Tauri embeds the page).
@@ -51,9 +56,10 @@ fn main() {
     )
     .expect("could not copy the brand's logo to the splash page");
     let states = format!(
-        "// Written by src-tauri/build.rs from desktop/shell.env; do not edit.\nconst SPLASH = {{ starting: \"{}\", stopped: \"{}\", restart: \"{}\" }};\n",
+        "// Written by src-tauri/build.rs from desktop/shell.env; do not edit.\nconst SPLASH = {{ starting: \"{}\", stopped: \"{}\", why: \"{}\", restart: \"{}\" }};\n",
         name("SPLASH_STARTING"),
         name("SPLASH_STOPPED"),
+        name("SPLASH_WHY"),
         name("CMD_RESTART")
     );
     fs::write("../splash/shell.js", states).expect("could not write splash/shell.js");

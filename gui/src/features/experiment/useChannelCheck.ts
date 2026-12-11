@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
-import type { StackMeta } from "@/api/types";
+import { ROLE, type StackMeta } from "@/api/types";
 import { basename } from "@/lib/format";
 import { channelOutliers } from "@/lib/channels";
 import type { ManifestKind } from "./manifest";
@@ -60,7 +60,7 @@ type ChannelMeta = Pick<StackMeta, "live_dead_note"> & { channels?: readonly { n
  */
 export function oddChannels(draft: Draft, meta: ReadonlyMap<string, ChannelMeta>, explicit = false): OddChannels[] {
   if (explicit) return [];
-  const counted = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => ({ st, condition: c.name })));
+  const counted = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary).map((st) => ({ st, condition: c.name })));
   const named = counted.flatMap(({ st }) => {
     const names = meta.get(st.path)?.channels?.map((ch) => ch.name) ?? [];
     return informativeNames(names) ? [{ label: st.id, names }] : [];
@@ -80,7 +80,7 @@ export function oddChannels(draft: Draft, meta: ReadonlyMap<string, ChannelMeta>
 export function positionNote(draft: Draft, meta: ReadonlyMap<string, ChannelMeta>, odd: readonly OddChannels[], explicit = false, oneStain: string | null = null): string | null {
   if (explicit) return null;
   const flagged = new Set(odd.map((o) => o.stackId));
-  const unflagged = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary" && !flagged.has(st.id) && meta.get(st.path)?.live_dead_note));
+  const unflagged = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && !flagged.has(st.id) && meta.get(st.path)?.live_dead_note));
   if (!unflagged.length) return null;
   const channels = unflagged.map((st) => meta.get(st.path)?.channels?.length ?? 2);
   // one channel per stack: no channel choice can help, the data is not Live/Dead (each stack's own problem says so too)

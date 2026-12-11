@@ -32,8 +32,7 @@ import click
 from pydantic import BaseModel
 
 from .. import parallel
-from ..report import STACK_LINE
-from ..validate_batch import RUN_LABELS
+from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE
 from .commands import COMMAND_KINDS, SECOND_INPUTS
 
 Kind = Literal[
@@ -532,8 +531,8 @@ class JobManager:
                         "finished": time.time(),
                         "returncode": code,
                         "error": error,
-                        "record": (out / "run_config.json").is_file(),
-                        "labels": (out / RUN_LABELS).is_dir(),
+                        "record": (out / RUN_RECORD).is_file(),
+                        "labels": (out / LABELS_DIR).is_dir(),
                     }
                 )
             )

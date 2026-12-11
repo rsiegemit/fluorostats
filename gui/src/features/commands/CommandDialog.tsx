@@ -6,7 +6,8 @@ import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needs
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { censoredNote, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { splitItems } from "@/lib/listItems";
+import { censoredNote, colourColumnOf, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
@@ -86,20 +87,27 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
     const empty = emptyGroups(table, { ...v, group });
     return tableContext(table, group).groups.filter((g) => !empty.includes(g));
   };
-  // a figure of another group column starts again from its groups: the run's colours, else the command's own
-  const colorsOf = (v: SettingValues) => (cmd.id === "figure" ? { order: "", colors: "", ...runColorsStart(cmd, groupsOf(v), parent) } : {});
+  // what a figure's colours name: its groups, or a lollipop's labels
+  const coloured = (v: SettingValues, vt: Variant | null) => {
+    const column = colourColumnOf(cmd, vt, v, columns);
+    return column === groupColumnOf(cmd, v, columns) ? groupsOf(v) : table ? tableContext(table, column).groups : [];
+  };
+  const colours = (v: SettingValues, vt: Variant | null) => runColorsStart(cmd, coloured(v, vt), parent);
+  // a figure of another group column starts again from its groups: the run's colours, else the board's for their names
+  const colorsOf = (v: SettingValues) => (cmd.id === "figure" ? { order: "", colors: "", ...colours(v, variant) } : {});
   // the control first in a trend; a figure in the run's colours; extra fields and rejected values left out of the tests, as the run's own tests do
   // a table with no column named like a group's: the likeliest one, said to be a guess for the user to check
   const guessed = table && cmd.column_defaults.group && !groupColumnOf(cmd, given ?? {}, columns) ? guessGroupColumn(table) : null;
   const filters = { ...(table ? rowFilterStart(cmd, table, given) : {}), ...(guessed ? { group: guessed } : {}) };
   const startGroups = groupsOf({ ...given, ...filters });
-  const starts = { ...orderStart(cmd, startGroups, control), ...runColorsStart(cmd, startGroups, parent), ...filters, ...figureLook(cmd, given ?? {}, parent?.tool) };
-  const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts);
+  const starts = (vt: Variant | null) => ({ ...orderStart(cmd, startGroups, control), ...colours({ ...given, ...filters }, vt), ...filters, ...figureLook(cmd, given ?? {}, parent?.tool) });
+  const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts(vt));
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>
     setValues((x) => {
       const next = table ? followMeasures(cmd, table, x, { ...x, [name]: v }, parent?.tool) : { ...x, [name]: v };
-      return name === "group" ? { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) } : next;
+      if (name === "group") return { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) };
+      return name === "label" ? { ...next, ...colours(next, variant) } : next;
     });
   return { values, change, reset: (vt: Variant | null) => setValues(start(vt)), guessed };
 }
@@ -131,7 +139,7 @@ const headingOf = ({ title, summary }: { title: string; summary: string }, on: s
 function leftOutGroups(cmd: Command, table: Table | null, values: SettingValues, groups: number) {
   const empty = table && (cmd.id === "stats" || cmd.id === "power") ? emptyGroups(table, { ...values, group: groupColumnOf(cmd, values, table.columns) }) : [];
   const sent = withoutGroups(values, empty);
-  const left = typeof sent.order === "string" ? sent.order.split(",").filter((g) => g.trim()).length : groups - empty.length;
+  const left = typeof sent.order === "string" ? splitItems(sent.order).length : groups - empty.length;
   const censored = table && (cmd.id === "stats" || cmd.id === "power") ? censoredNote(table, { ...values, group: groupColumnOf(cmd, values, table.columns) }) : null;
   return { sent, leftOut: emptyGroupsNote(empty, values, left), censored };
 }

@@ -29,7 +29,13 @@ const SPLASH_STARTING: &str = env!("SPLASH_STARTING");
 const SPLASH_STOPPED: &str = env!("SPLASH_STOPPED");
 /// The engine's own folder for its jobs and remembered state, when set (the engine reads
 /// it); debug builds use the shell's app-data folder, so they never touch a user's session.
-const DATA_DIR_ENV: &str = "FLUOROSTATS_DATA_DIR";
+const DATA_DIR_ENV: &str = env!("DATA_DIR_ENV");
+/// The engine's lasting cache folder, which it reads (desktop/shell.env).
+const CACHE_ENV: &str = env!("CACHE_ENV");
+/// The line on the engine's stdin that stops it (desktop/shell.env).
+const STOP_LINE: &str = concat!(env!("STOP_LINE"), "\n");
+/// The splash page's query parameter saying why the engine stopped (desktop/shell.env).
+const SPLASH_WHY: &str = env!("SPLASH_WHY");
 
 /// The running engine's process group (its pid), 0 when there is none: read by the
 /// signal handler, which may not take locks.
@@ -55,9 +61,16 @@ struct Ready {
 
 /// Why the engine stopped, when the splash can say more than that it did: it never started,
 /// or it stopped before it was ready (so pressing Restart engine again may not help).
-const WHY_NOT_STARTED: &str = "It could not be started. Quit FluoroStats and open it again.";
-const WHY_NOT_READY: &str =
-    "It stopped while starting. If it does so again, quit FluoroStats and open it again.";
+const WHY_NOT_STARTED: &str = concat!(
+    "It could not be started. Quit ",
+    env!("APP_NAME"),
+    " and open it again."
+);
+const WHY_NOT_READY: &str = concat!(
+    "It stopped while starting. If it does so again, quit ",
+    env!("APP_NAME"),
+    " and open it again."
+);
 
 /// The splash page, showing why the engine is not there (`#stopped`, with `why` when known)
 /// or that it is starting.
@@ -77,7 +90,7 @@ fn splash_url(app: &AppHandle, state: &str, why: Option<&str>) -> Option<Url> {
     url.set_fragment(Some(state));
     url.set_query(None);
     if let Some(why) = why {
-        url.query_pairs_mut().append_pair("why", why);
+        url.query_pairs_mut().append_pair(SPLASH_WHY, why);
     }
     Some(url)
 }
@@ -136,7 +149,7 @@ fn engine_command(app: &AppHandle) -> Result<Command, String> {
         .map_err(|e| e.to_string())?;
     let mut command = app.shell().command(program).set_process_group(true);
     if let Ok(cache) = app.path().app_cache_dir() {
-        command = command.env("FLUOROSTATS_CACHE", cache);
+        command = command.env(CACHE_ENV, cache);
     }
     if cfg!(debug_assertions) && std::env::var_os(DATA_DIR_ENV).is_none() {
         if let Ok(data) = app.path().app_data_dir() {
@@ -156,7 +169,7 @@ pub fn start(app: &AppHandle) {
     let (mut events, child) = match spawned {
         Ok(pair) => pair,
         Err(e) => {
-            eprintln!("FluoroStats: the engine could not start: {e}");
+            eprintln!("{}: the engine could not start: {e}", crate::APP_TITLE);
             show_splash(app, SPLASH_STOPPED, Some(WHY_NOT_STARTED));
             return;
         }
@@ -204,7 +217,7 @@ pub fn stop(app: &AppHandle) {
     let Some(mut child) = engine.child.lock().unwrap().take() else {
         return;
     };
-    let _ = child.write(b"stop\n");
+    let _ = child.write(STOP_LINE.as_bytes());
     let (done, signal) = &*engine.exited;
     let guard = done.lock().unwrap();
     let (guard, _) = signal

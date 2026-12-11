@@ -164,6 +164,52 @@ def test_lollipop_draws_whiskers_only_when_both_bounds_are_columns(tmp_path, tab
     assert seen["los"] == [1.2, 0.3] and seen["colors"] == list(
         board_colors(["volume_fraction", "length_um"]).values()
     )
+    # the colours a caller passes (the interface passes the run's) are the lollipop's too
+    given = ["--colors", "length_um=#112233", "--output", tmp_path / "c"]
+    assert run("figure", "lollipop", tables / "ci.csv", *given).exit_code == 0
+    assert seen["colors"] == list(
+        board_colors(["volume_fraction", "length_um"], None, {"length_um": "#112233"}).values()
+    )
+
+
+def test_list_options_take_names_holding_a_comma_or_an_equals_sign_quoted():
+    from fluorostats.cli_options import parse_colors, split_items
+
+    assert split_items(None) == split_items("") == []
+    assert split_items("A, B,, C ") == ["A", "B", "C"]
+    assert split_items('"1,5 mM", Control, "say ""hi"""') == ["1,5 mM", "Control", 'say "hi"']
+    assert split_items("A,\nB") == ["A", "B"]  # a wrapped line
+    assert parse_colors('"1,5 mM"=#112233, a=b=#445566, B=#5e5a54') == {
+        "1,5 mM": "#112233",
+        "a=b": "#445566",
+        "B": "#5e5a54",
+    }
+
+
+def test_a_quoted_order_and_colours_reach_the_library(tmp_path, monkeypatch):
+    seen = {}
+    real = plots.condition_strip
+    monkeypatch.setattr(
+        plots, "condition_strip", lambda *a, **kw: seen.update(kw) or real(*a, **kw)
+    )
+    t = tmp_path / "t.csv"
+    pd.DataFrame({"group": ["1,5 mM", "x=y"] * 2, "v": [1.0, 2.0, 3.0, 4.0]}).to_csv(t, index=False)
+    given = ["--order", '"1,5 mM", x=y', "--colors", '"1,5 mM"=#112233, x=y=#445566']
+    r = run(
+        "figure",
+        "strip",
+        t,
+        "--metric",
+        "v",
+        "--group",
+        "group",
+        *given,
+        "--output",
+        tmp_path / "o",
+    )
+    assert r.exit_code == 0, r.output
+    assert seen["order"] == ["1,5 mM", "x=y"]
+    assert seen["palette"] == {"1,5 mM": "#112233", "x=y": "#445566"}
 
 
 @pytest.mark.parametrize(

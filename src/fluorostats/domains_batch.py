@@ -67,10 +67,14 @@ from . import domains, notes, objects, parallel, report, surface
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import frame_of, load_volume
 from .manifest import (
+    AT_LEAST_ONE,
+    ROLE_PRIMARY,
+    STACK_ROLES,
+    CHANNEL_BOUND,
+    POSITIVE,
     channel_problems,
     check_groups,
     is_int,
-    is_number,
     not_strings,
     note_repeated_samples,
     require_groups,
@@ -96,13 +100,22 @@ FIELDS = (
 )  # fmt: skip
 GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role", "time_point")
-_ROLES = ("primary", "aux")
 _NUMBER_PARAMS = (
     "enrich", "n_sigma", "min_signal_fraction", "min_diameter_um",
     "background_sigma_um", "split_min_distance_um",
 )  # fmt: skip
 # The `segment_domains` settings a manifest's ``params`` object may hold.
 PARAM_FIELDS = (*_NUMBER_PARAMS, "smooth_sigma_um")
+# The roles a stack may take (`manifest.STACK_ROLES`): samples and extra fields.
+ROLES = STACK_ROLES
+# The values each numeric field accepts (``params`` fields included; for
+# ``smooth_sigma_um``, each of its three numbers).
+BOUNDS = {
+    "channel": CHANNEL_BOUND,
+    "downsample_xy": AT_LEAST_ONE,
+    "large_diameter_um": POSITIVE,
+    **{k: POSITIVE for k in PARAM_FIELDS},
+}
 CONTRAST_METRICS = ("volume_fraction", "density_per_mm3", "median_enrichment")
 # Every table a run writes, by what it holds (the GUI reads them by role).
 OUTPUT_FILES = {
@@ -132,9 +145,9 @@ def _validate(m: dict) -> None:
     problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
     problems += channel_problems(m["channel"]) + surface_problems(m["surface"])
     problems += sweep_problems(m)
-    if not is_int(m["downsample_xy"]) or m["downsample_xy"] < 1:
+    if not is_int(m["downsample_xy"]) or not BOUNDS["downsample_xy"].accepts(m["downsample_xy"]):
         problems.append(f"downsample_xy must be a positive integer, got {m['downsample_xy']!r}")
-    if not is_number(m["large_diameter_um"]) or m["large_diameter_um"] <= 0:
+    if not BOUNDS["large_diameter_um"].accepts(m["large_diameter_um"]):
         problems.append(
             f"large_diameter_um must be a positive number, got {m['large_diameter_um']!r}"
         )
@@ -142,7 +155,7 @@ def _validate(m: dict) -> None:
         problems.append(f"figures must be true or false, got {m['figures']!r}")
     problems += param_problems(m["params"])
     problems += check_groups(
-        m["groups"], roles=_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
+        m["groups"], roles=ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
     )
     if problems:
         raise ValueError("invalid domains manifest:\n  - " + "\n  - ".join(problems))
@@ -155,10 +168,12 @@ def param_problems(params) -> list[str]:
     problems += [
         f"params.{k} must be a positive number, got {params[k]!r}"
         for k in _NUMBER_PARAMS
-        if k in params and not (is_number(params[k]) and params[k] > 0)
+        if k in params and not BOUNDS[k].accepts(params[k])
     ]
     s = params.get("smooth_sigma_um", [1.0, 1.0, 1.0])
-    if not (isinstance(s, list) and len(s) == 3 and all(is_number(v) and v > 0 for v in s)):
+    if not (
+        isinstance(s, list) and len(s) == 3 and all(BOUNDS["smooth_sigma_um"].accepts(v) for v in s)
+    ):
         problems.append(f"params.smooth_sigma_um must be three positive numbers, got {s!r}")
     return problems
 
@@ -301,7 +316,7 @@ def run(
     channel_names: list[str] = []
     for (grp, st, _), res in zip(jobs, results):
         channel_names = channel_names or res["channel_names"]
-        tag = {"group": grp["name"], "stack": st["label"], "role": st.get("role", "primary")}
+        tag = {"group": grp["name"], "stack": st["label"], "role": st.get("role", ROLE_PRIMARY)}
         rows.append({**tag, **res["row"]})
         tables.append((tag, res["table"]))
         parts.append((tag, res["partition"]))
@@ -310,7 +325,7 @@ def run(
     _write_tagged(out / OUTPUT_FILES["per_object"], tables)
     _write_tagged(out / OUTPUT_FILES["partition"], parts)
     groups = [g["name"] for g in m["groups"]]
-    primary = [r for r in rows if r["role"] == "primary"]
+    primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     report.write_group_mean_sem_csv(
         out / OUTPUT_FILES["group_summary"], primary, groups, ("group", "stack", "role")
     )

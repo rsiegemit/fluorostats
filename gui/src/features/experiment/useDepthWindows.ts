@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
-import type { Param } from "@/api/types";
+import { type Param, ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { deepWindowNotes, stackDepthUm, windowsSet, withDepthWindows } from "@/lib/aucWindows";
 import { type Draft, stackName } from "./model";
@@ -37,7 +37,7 @@ export function useSignalLabel(depth: boolean, settings: SettingValues, channels
  * catalog's until every counted stack has been read.
  */
 export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined): { settings: SettingValues; deep: string[] } {
-  const stacks = depth ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary").map((st) => ({ path: st.path, name: inCondition(stackName(st), c.name) }))) : [];
+  const stacks = depth ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary).map((st) => ({ path: st.path, name: inCondition(stackName(st), c.name) }))) : [];
   const metas = useQueries({ queries: stacks.map((s) => ({ queryKey: keys.meta(s.path), queryFn: () => api.meta(s.path), staleTime: Infinity })) });
   const settled = stacks.length > 0 && metas.every((m) => m.data || m.isError);
   const depths = settled ? stacks.flatMap((s, i) => (metas[i]?.data ? [{ name: s.name, depthUm: stackDepthUm(metas[i].data) }] : [])) : [];

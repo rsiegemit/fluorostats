@@ -19,7 +19,7 @@ use tauri_plugin_window_state::StateFlags;
 /// The one window's label (capabilities/main.json grants it its permissions by this name).
 pub const MAIN_WINDOW: &str = "main";
 /// The window's title when it names no document (the interface sets "<dataset> — FluoroStats").
-pub const APP_TITLE: &str = "FluoroStats";
+pub const APP_TITLE: &str = env!("APP_NAME");
 /// The window's first size, in logical pixels.
 const DEFAULT_WINDOW: (f64, f64) = (1440.0, 900.0);
 /// The smallest window the interface is laid out for (the quality bar's 1280 × 800).
@@ -105,7 +105,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("FluoroStats could not start");
+        .expect(concat!(env!("APP_NAME"), " could not start"));
 
     app.run(|handle, event| match event {
         RunEvent::WindowEvent {

@@ -2,6 +2,7 @@ import { useCallback, type ReactNode } from "react";
 import { create } from "zustand";
 import { useHealth } from "@/api/hooks";
 import { Button, Dialog } from "@/components";
+import { APP_NAME } from "@/lib/appName";
 import { host } from "@/lib/host";
 import { pressShortcut } from "@/lib/host/appMenu";
 import { FILES_AND_FOLDERS } from "@/lib/host/openPaths";
@@ -64,7 +65,7 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
     pressShortcut("shortcuts");
   };
   return (
-    <Dialog title="FluoroStats Help" subtitle={version ? `Version ${version}` : undefined} onClose={onClose} wide scrollLabel="Help">
+    <Dialog title={`${APP_NAME} Help`} subtitle={version ? `Version ${version}` : undefined} onClose={onClose} wide scrollLabel="Help">
       <div className={s.parts}>
         <Part title="Open your data">
           <p>

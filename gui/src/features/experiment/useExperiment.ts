@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMeta } from "@/api/hooks";
 import { useApp } from "@/app/store";
-import type { Analysis } from "@/api/types";
+import { type Analysis, ROLE } from "@/api/types";
 import { settingProblems } from "@/components";
 import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
 import { dataFolder, joinPath, outputFolderName } from "./naming";
@@ -58,7 +58,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const settings = useSignalLabel(kind === "depth", fitted, meta.data?.channels, overrides, choice.params);
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
-  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary" && readable.has(st.path)).map((st) => st.path));
+  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && readable.has(st.path)).map((st) => st.path));
   const { above: aboveGel, checking: surfaceChecking } = useStartsAboveGel(samples, settings, kind === "depth");
   const effectiveInput = inputDir ?? draft.folder;
 

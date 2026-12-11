@@ -8,13 +8,15 @@ import { ChartActions } from "./ChartFrame";
 import { extent } from "./chartModel";
 import { formatTick, jitter, tickDecimals, withUnit, type MetricSpec, type StripGroup } from "./summaryModel";
 import s from "./charts.module.css";
-import { frame } from "./chartMargins";
+import { AXIS, DOMAIN_PAD, LEGEND, MARK_R, MIN_WIDTH, TICKS, frame } from "./chartMargins";
 import { SeriesMark } from "./SeriesMark";
 
 const H = 216;
 const M = frame(56);
 /** Dot radius (px). */
-const R = 4.5;
+const R = MARK_R.dot;
+/** Under the axis (px): the condition name's and its count's centres; the gap between a name and its swatch. */
+const UNDER = { name: 17, count: 33, swatchGap: 5 } as const;
 
 export function formatValue(v: number | null, format: MetricSpec["format"], unit?: string): string {
   if (v === null) return "—";
@@ -44,12 +46,12 @@ interface StripScales {
 /** The value (y) and condition (x) scales for a plot `w` px wide; `all` is every dot's value. */
 function stripScales(groups: StripGroup[], all: number[], metric: MetricSpec, w: number): StripScales {
   const [lo, hi] = extent(all);
-  const pad = (hi - lo || Math.abs(hi) || 1) * 0.12;
+  const pad = (hi - lo || Math.abs(hi) || 1) * DOMAIN_PAD.strip;
   const y = scaleLinear()
     .domain([lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad])
     .range([H - M.bottom, M.top])
-    .nice(5);
-  const ticks = y.ticks(5);
+    .nice(TICKS.value);
+  const ticks = y.ticks(TICKS.value);
   const decimals = tickDecimals(ticks, metric.format === "percent" ? 100 : 1);
   const x = scaleBand<string>()
     .domain(groups.map((g) => g.name))
@@ -63,7 +65,7 @@ function stripScales(groups: StripGroup[], all: number[], metric: MetricSpec, w:
 export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: StripGroup[] }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<Hover | null>(null);
-  const w = chartWidth(width, 240);
+  const w = chartWidth(width, MIN_WIDTH.strip);
   const all = groups.flatMap((g) => g.points.map((p) => p.value));
 
   if (all.length === 0) {
@@ -88,7 +90,7 @@ export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: Stri
           {ticks.map((t) => (
             <g key={t}>
               <line className={s.grid} x1={M.left} x2={w - M.right} y1={y(t)} y2={y(t)} />
-              <text className={s.tick} x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end">
+              <text className={s.tick} x={M.left - AXIS.yLabelGap} y={y(t)} dy="0.32em" textAnchor="end">
                 {formatTick(t, metric.format, decimals)}
               </text>
             </g>
@@ -140,18 +142,18 @@ function StripGroupMarks({
               className={s.hit}
               cx={px}
               cy={py}
-              r={11}
+              r={MARK_R.hit}
               onMouseEnter={() => onHover({ x: px, y: py, group: g.name, label: p.label, value: p.value, aux: p.aux })}
             />
           </g>
         );
       })}
-      <SeriesMark series={g.series} className={s.swatch} cx={cx - textHalf(name) - 5} cy={H - M.bottom + 17} r={4} style={{ fill: color }} />
-      <text className={s.category} x={cx + 5} y={H - M.bottom + 17} dy="0.32em" textAnchor="middle">
+      <SeriesMark series={g.series} className={s.swatch} cx={cx - textHalf(name) - UNDER.swatchGap} cy={H - M.bottom + UNDER.name} r={LEGEND.r} style={{ fill: color }} />
+      <text className={s.category} x={cx + UNDER.swatchGap} y={H - M.bottom + UNDER.name} dy="0.32em" textAnchor="middle">
         {name !== g.name && <title>{g.name}</title>}
         {name}
       </text>
-      <text className={s.n} x={cx} y={H - M.bottom + 33} dy="0.32em" textAnchor="middle">
+      <text className={s.n} x={cx} y={H - M.bottom + UNDER.count} dy="0.32em" textAnchor="middle">
         {nText(g)}
       </text>
     </g>

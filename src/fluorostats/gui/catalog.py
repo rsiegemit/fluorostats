@@ -18,10 +18,20 @@ from pydantic import BaseModel
 from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment
 from .. import viability as viab
 from .. import viability_batch
-from ..cli import QUANT3D_TESTED, QUANT_OUTPUTS
+from ..cli import QUANT3D_TESTED
+from ..cli_quant import QUANT_OUTPUTS
 from ..cli import cli as _cli
-from ..manifest import DEPTH_FIELDS, DEPTH_GROUP_FIELDS, SURFACE_MODES
+from ..manifest import (
+    CHANNEL_BOUND,
+    DEPTH_BOUNDS,
+    DEPTH_FIELDS,
+    DEPTH_GROUP_FIELDS,
+    STACK_ROLES,
+    SURFACE_MODES,
+    Bound,
+)
 from ..report import METRICS_2D, OBJECT_METRICS, OPTIONAL_METRICS
+from .budget import MAX_DOWNSAMPLE
 from .forms import (
     OPENING_LABELS,
     SEGMENTATION_TEXT,
@@ -45,6 +55,7 @@ class Analysis(BaseModel):
     tested_metrics: list[str] = []  # the per-stack metrics the run compares between conditions
     manifest_fields: list[str] = []  # the top-level keys its batch manifest accepts
     group_fields: list[str] = []  # the keys each manifest group accepts
+    roles: list[str] = []  # the roles a manifest stack may take (`manifest.STACK_ROLES`)
     # the settings its live preview takes (the request model's fields; the API fills them in)
     preview_fields: list[str] = []
     # the tables a run writes, by what each holds ("per_sample", "comparisons", ...)
@@ -211,7 +222,7 @@ QUANT_TEXT: dict[str, Text] = {
         "Averages this many pixels across before measuring: far less memory and time for "
         "very large stacks. 1 keeps every pixel. Changes the results.",
         True,
-        range=(1.0, 8.0, 1.0),
+        range=(1.0, float(MAX_DOWNSAMPLE), 1.0),
     ),
     "workers": WORKERS_TEXT,
     **READING_TEXT,
@@ -241,6 +252,21 @@ def click_defaults(command: str) -> dict[str, Any]:
     cmd = _cli.commands[command]
     ctx = click.Context(cmd)
     return {p.name: p.get_default(ctx, call=False) for p in cmd.params if p.name}
+
+
+def click_bounds(command: str) -> dict[str, Bound]:
+    """The values every numeric option of a CLI command accepts, by parameter name, as
+    its click range type states them (no bound for an unranged option)."""
+    return {
+        p.name: Bound(
+            getattr(p.type, "min", None),
+            getattr(p.type, "max", None),
+            getattr(p.type, "min_open", False),
+            getattr(p.type, "max_open", False),
+        )
+        for p in _cli.commands[command].params
+        if p.name
+    }
 
 
 # The domains settings the GUI shows: label, help, advanced, unit, min, max, step.
@@ -317,8 +343,7 @@ def _domain_params() -> list[Param]:
             default=sig[n].default,
             unit=u,
             min=lo,
-            lowest=0.0,  # the manifest takes any positive number
-            lowest_open=True,
+            **domains_batch.BOUNDS[n].param(),
             max=hi,
             step=st,
             advanced=adv,
@@ -336,6 +361,7 @@ SURFACE_LABELS = {
 
 
 _DOM = domains_batch.DEFAULTS
+_DOM_BOUNDS = domains_batch.BOUNDS
 
 
 def _domains_run_params() -> list[Param]:
@@ -351,8 +377,7 @@ def _domains_run_params() -> list[Param]:
             default=_DOM["large_diameter_um"],
             unit="µm",
             min=5.0,
-            lowest=0.0,
-            lowest_open=True,
+            **_DOM_BOUNDS["large_diameter_um"].param(),
             max=500.0,
             step=5.0,
             advanced=True,
@@ -365,8 +390,8 @@ def _domains_run_params() -> list[Param]:
             kind="integer",
             default=_DOM["downsample_xy"],
             min=1,
-            lowest=1,
-            max=8,
+            **_DOM_BOUNDS["downsample_xy"].param(),
+            max=MAX_DOWNSAMPLE,
             advanced=True,
         ),
         Param(
@@ -379,8 +404,7 @@ def _domains_run_params() -> list[Param]:
             default=list(smooth),
             unit="µm",
             min=0.1,
-            lowest=0.0,
-            lowest_open=True,
+            **_DOM_BOUNDS["smooth_sigma_um"].param(),
             advanced=True,
             group="params",
         ),
@@ -408,6 +432,7 @@ def _domains_analysis() -> Analysis:
                 label="Signal channel",
                 help="The channel to measure.",
                 kind="channel",
+                **CHANNEL_BOUND.param(),
                 default=domains_batch.DEFAULTS["channel"],
             ),
             Param(
@@ -428,6 +453,7 @@ def _domains_analysis() -> Analysis:
         tested_metrics=list(domains_batch.CONTRAST_METRICS),
         manifest_fields=list(domains_batch.FIELDS),
         group_fields=list(domains_batch.GROUP_FIELDS),
+        roles=list(domains_batch.ROLES),
         outputs=domains_batch.OUTPUT_FILES,
     )
 
@@ -436,7 +462,11 @@ _DEPTH = depth_batch.DEFAULTS
 # The GUI's AUC windows (``auc_windows_um``; a "windows" setting): three rather than
 # the driver's one, so near-surface and whole-depth uptake both show. A GUI choice,
 # not the driver's default; the live preview's default too.
-GUI_AUC_WINDOWS: list[list[float] | str] = [[0, 100], [0, 200], "full"]
+GUI_AUC_WINDOWS: list[list[float] | str] = [[0, 100], [0, 200], depth.FULL_WINDOW]
+# The windows as the form takes them typed: "0-100, 0-200, full".
+_TYPED_WINDOWS = ", ".join(
+    w if isinstance(w, str) else f"{w[0]:g}-{w[1]:g}" for w in GUI_AUC_WINDOWS
+)
 
 
 def _depth_run_params() -> list[Param]:
@@ -468,8 +498,7 @@ def _depth_run_params() -> list[Param]:
             kind="number",
             default=_DEPTH["fit_r2_threshold"],
             min=0.0,
-            lowest=0.0,
-            highest=1.0,
+            **DEPTH_BOUNDS["fit_r2_threshold"].param(),
             max=1.0,
             step=0.01,
             advanced=True,
@@ -499,6 +528,7 @@ def _depth_analysis() -> Analysis:
                 label="Dye channel",
                 help="The channel with the dye.",
                 kind="channel",
+                **CHANNEL_BOUND.param(),
                 default=_DEPTH["channel"],
             ),
             Param(
@@ -513,8 +543,8 @@ def _depth_analysis() -> Analysis:
             Param(
                 name="auc_windows_um",
                 label="Depth ranges for the area under the curve",
-                help="Ranges below the surface in µm, separated by commas, e.g. 0-100, 0-200, full; "
-                "full is each stack's whole depth.",
+                help=f"Ranges below the surface in µm, separated by commas, e.g. {_TYPED_WINDOWS}; "
+                f"{depth.FULL_WINDOW} is each stack's whole depth.",
                 kind="windows",
                 default=GUI_AUC_WINDOWS,
                 unit="µm",
@@ -536,7 +566,7 @@ def _depth_analysis() -> Analysis:
                 kind="integer",
                 default=_DEPTH["n_surface"],
                 min=1,
-                lowest=1,
+                **DEPTH_BOUNDS["n_surface"].param(),
                 max=20,
                 advanced=True,
             ),
@@ -557,6 +587,7 @@ def _depth_analysis() -> Analysis:
         tested_metrics=list(depth_contrasts.CONTRAST_METRICS),
         manifest_fields=list(DEPTH_FIELDS),
         group_fields=list(DEPTH_GROUP_FIELDS),
+        roles=list(STACK_ROLES),
         outputs=depth_batch.OUTPUT_FILES,
     )
 
@@ -641,6 +672,7 @@ def _viability_analysis() -> Analysis:
                 label="Live channel",
                 help="Calcein or similar; leave empty to choose from channel names.",
                 kind="channel",
+                **CHANNEL_BOUND.param(),
                 default=None,
             ),
             Param(
@@ -648,6 +680,7 @@ def _viability_analysis() -> Analysis:
                 label="Dead channel",
                 help="Propidium iodide or similar; leave empty to choose from channel names.",
                 kind="channel",
+                **CHANNEL_BOUND.param(),
                 default=None,
             ),
             Param(
@@ -676,7 +709,7 @@ def _viability_analysis() -> Analysis:
                 kind="integer",
                 default=viab.AREA_MIN_SIZE,
                 min=0,
-                lowest=0,
+                **viability_batch.BOUNDS["min_size"].param(),
                 unit="px",
                 advanced=True,
             ),
@@ -687,8 +720,7 @@ def _viability_analysis() -> Analysis:
                 kind="number",
                 default=_BINARIZE["threshold_scale"].default,
                 min=0.1,
-                lowest=0.0,
-                lowest_open=True,
+                **viability_batch.BOUNDS["threshold_scale"].param(),
                 max=3.0,
                 step=0.05,
                 advanced=True,
@@ -711,6 +743,7 @@ def _viability_analysis() -> Analysis:
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
         manifest_fields=list(viability_batch.FIELDS),
         group_fields=list(viability_batch.GROUP_FIELDS),
+        roles=list(viability_batch.STACK_ROLES),
         outputs=viability_batch.OUTPUT_FILES,
     )
     # its segmentation settings are nested under ``seg`` in the manifest

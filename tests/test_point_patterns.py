@@ -72,6 +72,21 @@ def test_quant2d_point_pattern_adds_the_columns_of_the_counted_objects(tmp_path)
     assert "morisita_index" not in pd.read_csv(tmp_path / "p" / "per_file.csv").columns
 
 
+def test_the_tile_grid_is_one_constant():
+    """The object and signal homogeneity tiles and the quadrats are `spatial.DEFAULT_TILES`."""
+    import inspect
+
+    from fluorostats import cli_objects, morphometry, objects, spatial
+
+    def tiles(f):
+        return inspect.signature(f).parameters["tiles"].default
+
+    assert spatial.DEFAULT_TILES == 8
+    assert tiles(objects.centroid_homogeneity) == spatial.DEFAULT_TILES
+    assert tiles(morphometry.lateral_homogeneity) == spatial.DEFAULT_TILES
+    assert point_patterns.QUADRATS == cli_objects.HOMOGENEITY_TILES == spatial.DEFAULT_TILES
+
+
 def test_too_few_centres_for_a_pattern_give_nan():
     # M3: three centres gave Ripley's L - r = -r and Morisita 0: noise, not a pattern
     few = np.array([[10.0 * i, 10.0 * i] for i in range(point_patterns.MIN_POINTS - 1)])

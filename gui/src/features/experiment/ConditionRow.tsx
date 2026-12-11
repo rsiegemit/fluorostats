@@ -16,6 +16,7 @@ import { StackTile } from "./StackTile";
 import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
+import { ROLE } from "@/api/types";
 import { shownConditionNames, withoutCondition, withoutSharedWords } from "./naming";
 import { distinctNames } from "@/lib/distinctNames";
 
@@ -167,7 +168,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
             drag={drag}
             onSelect={(mods) => selection.click(st.id, mods)}
             onMove={(key) => move(st.id, key)}
-            onExtra={(extra) => dispatch({ type: "setRole", id: c.id, stackId: st.id, role: extra ? "aux" : "primary" })}
+            onExtra={(extra) => dispatch({ type: "setRole", id: c.id, stackId: st.id, role: extra ? ROLE.aux : ROLE.primary })}
             onKeep={() => dispatch({ type: "dismissSuggestion", id: c.id, stackId: st.id })}
             onLabel={(label) => dispatch({ type: "setLabel", id: c.id, stackId: st.id, label })}
             onLeaveOut={() => onLeaveOut([st.id])}

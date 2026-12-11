@@ -9,6 +9,7 @@ import { DotChart, KeyItem } from "./DotChart";
 import { ScatterChart, type ReferenceLine } from "./ScatterChart";
 import { agreementRows, agreementVerdict, apByCondition, apRows, batchVerdict, pairingNote, biasRows, blandAltmanGroups, concordanceRows, inPoints, pointsInPercent, correlationRows, estimateText, isBatch, methodName, objectCounts, pairedRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedVerdict, scoreRows, signed, summaryScoreRows, validationVerdict, type Agreement } from "./methodsModel";
 import { fileNamed } from "./summaryModel";
+import { columnLabel } from "./columnNames";
 import { useSourceConditions, type Conditions } from "./TrendSection";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
@@ -140,8 +141,8 @@ function Ranking({ table, tool }: { table: Table; tool: AnalysisId | null }) {
     <section className={st.section} aria-label="Methods ranked against the reference">
       <h2 className={st.h2}>{title}</h2>
       <p className={st.verdict}>{rankingVerdict(table, tool)}</p>
-      <ChartFrame title="Mean absolute error" help="Each method's mean absolute error against the reference, best first; the line spans ± the SD of its errors. Filled: no bias detected, neither by the one-sample t-test at a Bonferroni level nor by the 95% CI of the mean error (not proof of none). Hollow: a bias by either." data={tableData(table)}>
-        <DotChart rows={rows} axis={{ title: "Mean absolute error", format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
+      <ChartFrame title={columnLabel("mae", null)} help="Each method's mean absolute error against the reference, best first; the line spans ± the SD of its errors. Filled: no bias detected, neither by the one-sample t-test at a Bonferroni level nor by the 95% CI of the mean error (not proof of none). Hollow: a bias by either." data={tableData(table)}>
+        <DotChart rows={rows} axis={{ title: columnLabel("mae", null), format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
       <PlainTable table={rankingTable(table, tool)} tool={tool} />
     </section>
@@ -188,7 +189,7 @@ function ApChart({ table }: { table: Table }) {
   const title = "Average precision by overlap";
   return (
     <ChartFrame title={title} help="Found objects over found, missed and extra ones, when a match needs at least this overlap (IoU)." data={tableData(table)}>
-      <DotChart rows={rows} axis={{ title: "Average precision", format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
+      <DotChart rows={rows} axis={{ title: columnLabel("ap", null), format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
     </ChartFrame>
   );
 }
@@ -210,7 +211,7 @@ function ApByCondition({ table }: { table: Table }) {
   const title = "Average precision by overlap";
   return (
     <ChartFrame title={title} help="Found objects over found, missed and extra ones when a match needs at least this overlap (IoU), averaged over each condition's images." data={tableData(table)}>
-      <DotChart rows={rows} axis={{ title: "Average precision", format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
+      <DotChart rows={rows} axis={{ title: columnLabel("ap", null), format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
     </ChartFrame>
   );
 }
@@ -222,7 +223,7 @@ function PairedScores({ table }: { table: Table }) {
   return (
     <>
       <p className={st.verdict}>{pairedVerdict(table)}</p>
-      <ChartFrame title={title} help="Each score's mean difference, image by image (this segmentation minus the other); the line through it is its 95% bootstrap interval, and 0 is no difference." data={tableData(table)} legend={<IntervalKey value="Mean difference" />}>
+      <ChartFrame title={title} help="Each score's mean difference, image by image (this segmentation minus the other); the line through it is its 95% bootstrap interval, and 0 is no difference." data={tableData(table)} legend={<IntervalKey value={columnLabel("mean_difference", null)} />}>
         <DotChart rows={rows} axis={{ title: "Difference in score", format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
     </>

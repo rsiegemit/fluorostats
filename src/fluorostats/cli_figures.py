@@ -125,7 +125,7 @@ def _need(df: pd.DataFrame, cols: Iterable[str], numeric: Iterable[str] = ()) ->
 
 
 def _colors(given: str | None) -> dict[str, str]:
-    """``--colors`` ("GelMA=#5e5a54, Hybrid=#3584c9") as group -> colour; empty when unset."""
+    """``--colors`` ("A=#5e5a54, B=#3584c9") as group -> colour; empty when unset."""
     return cli_options.parse_colors(given)
 
 
@@ -139,7 +139,7 @@ def _groups(df: pd.DataFrame, o: dict) -> tuple[pd.DataFrame, list[str], dict]:
     _need(df, [group], numeric=o["metric"])
     df = df[df[group].notna()].assign(**{group: lambda d: d[group].astype(str)})
     present = natural_sorted(df[group].unique())  # "Day 2" before "Day 14"
-    order = [g.strip() for g in o["order"].split(",")] if o["order"] else run_order(present)
+    order = cli_options.split_items(o["order"]) if o["order"] else run_order(present)
     unknown = [g for g in order if g not in present]
     if unknown:
         raise click.UsageError(
@@ -188,7 +188,7 @@ def _lollipop(df, o, title, figsize):
     _need(df, [o["label"]], numeric=[o["value"], *whiskers])
     df = df.dropna(subset=[o["value"]])
     labels = df[o["label"]].astype(str).tolist()
-    colors = board_colors(dict.fromkeys(labels))
+    colors = board_colors(dict.fromkeys(labels), None, _colors(o["colors"]))
     fig, ax = plt.subplots(figsize=figsize or (6, max(2, 0.4 * len(df))))
     pubfig.lollipop(
         ax,
@@ -310,7 +310,7 @@ KINDS: dict[str, tuple[Callable, dict]] = {
         },
     ),
     "forest": (_forest, {**_CI, "reference": (_FOREST, "reference"), "linear": None}),
-    "lollipop": (_lollipop, _CI),
+    "lollipop": (_lollipop, {**_CI, "colors": None}),
     "strip": (_strip, {**_GROUPED, **_AXES, "center": (plots.condition_strip, "center")}),
     "box": (_box, {**_GROUPED, **_AXES}),
     "modality": (_modality, {**_GROUPED, "modality": (_MODALITY, "modality_col")}),
@@ -386,7 +386,8 @@ def _col(name: str, text: str):
 )
 @_option(
     "order",
-    "Groups to draw, comma-separated, in order (default: all, sorted; a base before its doses)",
+    "Groups to draw, comma-separated, in order; quote a name holding a comma "
+    "(default: all, sorted; a base before its doses)",
 )
 @_option(
     "colors",
@@ -406,13 +407,7 @@ def _col(name: str, text: str):
 )
 @_option("xlabel", "X-axis title (default: strip, the group column's name; box, none)")
 @_option("ylabel", "Y-axis title (default: the metric's name and unit)")
-@click.option(
-    "--where",
-    multiple=True,
-    metavar="COLUMN=VALUE",
-    help="Draw only rows whose COLUMN equals VALUE (repeatable), e.g. role=primary to "
-    "leave out reference stacks; COLUMN!=VALUE keeps the rows that differ",
-)
+@cli_options.where_option("Draw")
 @_col("modality", "the staining modality, one panel row each")
 @_col("rows", "the heatmap rows")
 @_col("columns", "the heatmap columns (absent from the table: one column)")

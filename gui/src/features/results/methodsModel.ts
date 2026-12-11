@@ -3,7 +3,7 @@
 // truth (validation.csv, validation_ap.csv) and a trend across ordered groups
 // (trend.csv, trend_means.csv). Pure functions; every number is the table's own.
 
-import type { AnalysisId, Scalar, Table } from "@/api/types";
+import { type AnalysisId, ROLE, type Scalar, type Table } from "@/api/types";
 import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
 import { asFinite, fmtValue } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
@@ -11,6 +11,7 @@ import { deltaText, isClear, qText, sigText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
+import { columnLabel } from "./columnNames";
 
 /** A number as `fmtValue` gives it, with the real minus: "−0.079"; a value that rounds to zero is "0", with no sign. */
 export function signed(v: number | null | undefined): string {
@@ -114,7 +115,7 @@ export function biasRows(rows: readonly Agreement[]): DotRow[] {
 /** Pearson's r and Spearman's ρ of each subset, two rows each. */
 export function correlationRows(rows: readonly Agreement[]): DotRow[] {
   return rows.flatMap((r) =>
-    ([["Pearson r", r.pearson], ["Spearman ρ", r.spearman]] as const).map(([sub, value]) => ({
+    ([[columnLabel("pearson", null), r.pearson], [columnLabel("spearman", null), r.spearman]] as const).map(([sub, value]) => ({
       key: `${sub}-${r.subset}`,
       label: r.subset,
       sub,
@@ -163,15 +164,8 @@ export function concordanceRows(rows: readonly Agreement[], which: "ccc" | "icc"
   }));
 }
 
-/** The scores of validation.csv, each a share from 0 to 1, in reading order. */
-const SCORES: { column: string; label: string }[] = [
-  { column: "dice", label: "Dice (foreground overlap)" },
-  { column: "f1", label: "F1 (objects found)" },
-  { column: "precision", label: "Precision" },
-  { column: "recall", label: "Recall" },
-  { column: "mean_iou", label: "Mean IoU of matches" },
-  { column: "mAP", label: "Mean average precision" },
-];
+/** The scores of validation.csv, each a share from 0 to 1, in reading order, named as the tables name them. */
+const SCORES: { column: string; label: string }[] = ["dice", "f1", "precision", "recall", "mean_iou", "mAP"].map((column) => ({ column, label: columnLabel(column, null) }));
 
 export function scoreRows(t: Table): DotRow[] {
   const r = t.rows[0];
@@ -211,7 +205,7 @@ export function censoredSamples(t: Table, metrics: unknown): number {
   const tested = Array.isArray(metrics) ? metrics.map(String) : [];
   const columns = tested.flatMap((m) => (CENSORED_BY[m] ? [t.columns.indexOf(CENSORED_BY[m]!)] : [])).filter((i) => i >= 0);
   const role = t.columns.indexOf("role");
-  return t.rows.filter((r) => (role < 0 || r[role] !== "aux") && columns.some((i) => r[i] === "above")).length;
+  return t.rows.filter((r) => (role < 0 || r[role] !== ROLE.aux) && columns.some((i) => r[i] === "above")).length;
 }
 
 /** The note on a stats run whose λ values lie beyond the depths sampled in `n` samples: left out of its tests and trends. */

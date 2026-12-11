@@ -4,7 +4,7 @@
 // those), extra fields are suggested (never applied without a click) and everything is in
 // natural order.
 
-import type { Entry, Listing } from "@/api/types";
+import { type Entry, type Listing, ROLE } from "@/api/types";
 import { basename, fileStem, listed } from "@/lib/format";
 import { isBlankName, isLabelName, isLoneControl, looksLikeBlank, mayBeBlankName, naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries, seriesNumbers } from "@/features/commands/commandModel";
@@ -421,7 +421,7 @@ export const labelsNote = (n: number) =>
 export function keepBlanksImagedLike(filled: Filled, imaging: ReadonlyMap<string, Imaging>): Filled {
   const notes: string[] = [];
   const conditions = filled.draft.conditions.map((c) => {
-    const stacks = c.stacks.filter((st) => st.role === "primary").map((st) => imaging.get(st.path));
+    const stacks = c.stacks.filter((st) => st.role === ROLE.primary).map((st) => imaging.get(st.path));
     const blanks = c.blanks.map((path) => ({ path, im: imaging.get(path) }));
     if (stacks.some((st) => !st) || blanks.some((b) => !b.im)) return c;
     const kept = blanksImagedLike(stacks as Imaging[], blanks.map((b) => ({ ...b.im!, path: b.path })));

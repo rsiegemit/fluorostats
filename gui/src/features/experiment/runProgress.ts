@@ -2,7 +2,7 @@
 // every stack as it is analysed ("  [group/role] label", report.print_stack_line),
 // and the job carries its status. Pure, so the Running screen only draws it.
 
-import type { Job } from "@/api/types";
+import { type Job, ROLE } from "@/api/types";
 import { isIncomplete, PARTIAL_ERROR, progress } from "@/features/jobs/jobModel";
 import type { PlannedStack } from "./runPlan";
 import { plainWarning } from "@/features/analyze/labels";
@@ -66,7 +66,7 @@ export function readableLog(log: string): string {
       const m = STACK_LINE.exec(line.replace(/\r$/, ""));
       if (!m) return line;
       const [group, role] = m[1]!.split("/");
-      return `Measured ${m[2]!.trim()} (${group}${role === "aux" ? ", extra field" : ""})`;
+      return `Measured ${m[2]!.trim()} (${group}${role === ROLE.aux ? ", extra field" : ""})`;
     })
     .join("\n");
 }

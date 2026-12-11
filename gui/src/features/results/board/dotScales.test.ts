@@ -1,4 +1,4 @@
-import { bareValue, countLines, dotScales, tickText } from "./dotScales";
+import { bareValue, columnBand, countLines, dotScales, journalSides, tickText } from "./dotScales";
 import type { StripGroup } from "../summaryModel";
 
 const g = (n: number, nAux = 0, missing = 0): StripGroup => ({ name: "A", series: 0, points: [], mean: 1, n, nPrimary: n + missing, nAux, missing });
@@ -38,5 +38,16 @@ describe("the dot chart's numbers", () => {
     expect(tickText(-200, "number", 0)).toBe("−200");
     expect(bareValue(1.834, "fold")).toBe("1.83");
     expect(bareValue(0.211, "percent")).toBe("21.1");
+  });
+});
+
+describe("the journal chart's one layout", () => {
+  it("sets the screen's and a figure's text and gutters, which the chart and the figure's width chooser share", () => {
+    expect(journalSides(null)).toEqual({ em: 11, namePx: 12, left: 44, right: 12 });
+    const fig = journalSides(10);
+    expect(fig.left).toBeCloseTo(56);
+    expect(fig.namePx).toBeCloseTo(10.8);
+    expect(columnBand(268, 2, fig)).toBeCloseTo(100);
+    expect(columnBand(100, 0, fig)).toBeCloseTo(32);
   });
 });

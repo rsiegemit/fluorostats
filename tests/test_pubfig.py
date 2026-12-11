@@ -24,6 +24,35 @@ def test_apply_style_sets_compact_rcparams():
     plt.rcdefaults()
 
 
+def test_the_figure_typeface_is_one_list():
+    """The themes draw with `FIGURE_FONTS` (the compact one bundled-first), and the
+    interface's exported figures (`--fig-font`) name the same list, then the CJK and
+    emoji fallbacks a figure's text gets here (`figure_text.FALLBACK_FONTS`)."""
+    import re
+    from pathlib import Path
+
+    from fluorostats import figure_text
+
+    assert pubfig._HOUSE_RC["font.sans-serif"] == list(pubfig.FIGURE_FONTS)
+    assert pubfig._compact_rc(1.0)["font.sans-serif"] == ["DejaVu Sans", "Arial", "Helvetica"]
+    names = dict.fromkeys([*pubfig.FIGURE_FONTS, *figure_text.FALLBACK_FONTS])
+    stack = ", ".join(f'"{n}"' if " " in n else n for n in names) + ", sans-serif"
+    tokens = Path(__file__).parents[1] / "gui" / "src" / "styles" / "tokens.css"
+    css = re.search(r"--fig-font:\s*([^;]+);", tokens.read_text(encoding="utf-8"))
+    assert css is not None and css.group(1) == stack
+
+
+def test_the_export_resolution_is_the_interfaces():
+    """The PNG resolution the library exports at is the interface's figures' too."""
+    import re
+    from pathlib import Path
+
+    figure = Path(__file__).parents[1] / "gui/src/features/results/board/figure.ts"
+    ts = re.search(r"export const EXPORT_DPI = (\d+);", figure.read_text(encoding="utf-8"))
+    assert ts is not None and int(ts.group(1)) == pubfig.EXPORT_DPI
+    assert pubfig._compact_rc(1.0)["savefig.dpi"] == pubfig.EXPORT_DPI
+
+
 def test_unknown_theme_is_refused():
     with pytest.raises(ValueError, match="theme must be one of \\('compact', 'house'\\)"):
         pubfig.apply_style("poster")
@@ -159,20 +188,20 @@ def test_palette_keys():
     assert {"mesh", "background"} <= set(pubfig.DARK_PALETTE)
 
 
-def test_material_color_exact_name_else_fallback():
-    assert pubfig.material_color("GelMA") == pubfig.MATERIAL_COLORS["GelMA"]
-    # GEN-1: a substring match gave "GelMA-CMCMA" GelMA's colour
-    assert pubfig.material_color("GelMA-CMCMA") == pubfig.PALETTE["muted"]
-    assert pubfig.material_color("totally unknown", "#123456") == "#123456"
-
-
-def test_group_colors_keep_known_names_and_give_every_other_group_its_own_colour():
-    names = ["GelMA", "GelMA-CMCMA", "PEG", "Alginate", "Hybrid", "Collagen"]
+def test_group_colors_go_by_order_whatever_the_names():
+    names = ["Sample A", "Control", "Gel 2", "Alginate", "Hybrid", "Collagen"]
     colors = pubfig.group_colors(names)
     assert list(colors) == names
-    assert colors["GelMA"] == pubfig.MATERIAL_COLORS["GelMA"]
-    assert colors["Hybrid"] == pubfig.MATERIAL_COLORS["Hybrid"]
-    assert len(set(colors.values())) == len(names)  # all distinct
+    assert list(colors.values()) == list(pubfig.GROUP_CYCLE[: len(names)])  # no name is special
+    renamed = pubfig.group_colors(["Hybrid", "GelMA"]).values()
+    assert list(pubfig.group_colors(["x", "y"]).values()) == list(renamed)
+
+
+def test_group_colors_grey_the_control_only():
+    colors = pubfig.group_colors(["Day 1", "Day 3", "Day 7"], control="Day 3")
+    assert colors["Day 3"] == pubfig.PALETTE["muted"]
+    assert [colors["Day 1"], colors["Day 7"]] == list(pubfig.GROUP_CYCLE[:2])
+    assert pubfig.group_colors(["A"], {"A": "#123456"}, control="A") == {"A": "#123456"}
 
 
 def test_group_colors_overrides_win_and_are_not_reused():

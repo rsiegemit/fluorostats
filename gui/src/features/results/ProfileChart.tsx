@@ -9,7 +9,7 @@ import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { formatTick, nearestPoints, tickDecimals, withUnit, type ProfileSeries, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
-import { frame } from "./chartMargins";
+import { AXIS, LABEL_GAP, MARK_R, MIN_WIDTH, SWATCH, TICKS, frame } from "./chartMargins";
 
 const H = 300;
 const LABEL_W = 104;
@@ -76,7 +76,7 @@ function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat
     .domain(domains.y)
     .range([H - M.bottom, M.top])
     .nice();
-  const yTicks = y.ticks(5);
+  const yTicks = y.ticks(TICKS.value);
   const yDecimals = tickDecimals(yTicks, format === "percent" ? 100 : 1);
   // Direct end labels (up to four lines), kept only if they do not collide.
   const ends = series
@@ -127,7 +127,7 @@ export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, form
   const xAxis: XAxis = { ...given, title: shownUnits(given.title), read: (d) => shownUnits(given.read(d)) };
   const [ref, width] = useWidth<HTMLDivElement>();
   const [depth, setDepth] = useState<number | null>(null);
-  const w = chartWidth(width, 320);
+  const w = chartWidth(width, MIN_WIDTH.chart);
   const pts = series.flatMap((sr) => sr.points);
   if (pts.length === 0) return <p className={s.noData}>The profiles have no values to draw.</p>;
 
@@ -178,8 +178,8 @@ function LegendKey({ series, dash }: { series: number; dash?: string }) {
   const color = series < 0 ? "var(--ink-2)" : seriesVar(series);
   if (dash === undefined) return <span className={s.key} style={{ background: color }} aria-hidden="true" />;
   return (
-    <svg width={22} height={10} aria-hidden="true">
-      <line x1={1} x2={21} y1={5} y2={5} className={s.line} style={{ stroke: color }} strokeDasharray={dash} />
+    <svg width={SWATCH.line.w} height={SWATCH.line.h} aria-hidden="true">
+      <line x1={1} x2={SWATCH.line.w - 1} y1={SWATCH.line.h / 2} y2={SWATCH.line.h / 2} className={s.line} style={{ stroke: color }} strokeDasharray={dash} />
     </svg>
   );
 }
@@ -207,21 +207,21 @@ function ProfileAxes({ geo, w, axis, xAxis }: { geo: ProfileGeometry; w: number;
       {yTicks.map((t) => (
         <g key={`y${t}`}>
           <line className={s.grid} x1={M.left} x2={w - right} y1={y(t)} y2={y(t)} />
-          <text className={s.tick} x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end">
+          <text className={s.tick} x={M.left - AXIS.yLabelGap} y={y(t)} dy="0.32em" textAnchor="end">
             {formatTick(t, format, yDecimals)}
           </text>
         </g>
       ))}
-      {(xAxis.ticks ?? x.ticks(6)).map((t) => (
-        <text key={`x${t}`} className={s.tick} x={x(t)} y={H - M.bottom + 16} textAnchor="middle">
+      {(xAxis.ticks ?? x.ticks(TICKS.along)).map((t) => (
+        <text key={`x${t}`} className={s.tick} x={x(t)} y={H - M.bottom + AXIS.xLabelDrop} textAnchor="middle">
           {fmtNumber(t)}
         </text>
       ))}
       <line className={s.axis} x1={M.left} x2={w - right} y1={H - M.bottom} y2={H - M.bottom} />
-      <text className={s.axisLabel} x={(M.left + w - right) / 2} y={H - 6} textAnchor="middle">
+      <text className={s.axisLabel} x={(M.left + w - right) / 2} y={H - AXIS.titleInset} textAnchor="middle">
         {xAxis.title}
       </text>
-      <text className={s.axisLabel} transform={`translate(14 ${(M.top + H - M.bottom) / 2}) rotate(-90)`} textAnchor="middle">
+      <text className={s.axisLabel} transform={`translate(${AXIS.yTitleX} ${(M.top + H - M.bottom) / 2}) rotate(-90)`} textAnchor="middle">
         {withUnit(axis, format)}
       </text>
     </>
@@ -251,8 +251,8 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
       {labelsFit &&
         ends.map((e) => (
           <g key={`e-${e.sr.name}`}>
-            <circle className={s.end} cx={x(e.last.depth)} cy={e.y} r={4} style={{ fill: seriesVar(e.sr.series) }} />
-            <text className={s.endLabel} x={x(e.last.depth) + 9} y={e.y} dy="0.32em">
+            <circle className={s.end} cx={x(e.last.depth)} cy={e.y} r={MARK_R.point} style={{ fill: seriesVar(e.sr.series) }} />
+            <text className={s.endLabel} x={x(e.last.depth) + MARK_R.point + LABEL_GAP} y={e.y} dy="0.32em">
               {e.sr.name.length > 14 ? `${e.sr.name.slice(0, 13)}…` : e.sr.name}
             </text>
           </g>
@@ -269,7 +269,7 @@ function ProfileCrosshair({ geo, at, read }: { geo: ProfileGeometry; at: number;
       {read.map(
         (r) =>
           r.point && (
-            <circle key={r.name} className={s.end} cx={x(r.point.depth)} cy={y(r.point.mean)} r={4} style={{ fill: seriesVar(r.series) }} />
+            <circle key={r.name} className={s.end} cx={x(r.point.depth)} cy={y(r.point.mean)} r={MARK_R.point} style={{ fill: seriesVar(r.series) }} />
           ),
       )}
     </g>
