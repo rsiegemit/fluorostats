@@ -246,3 +246,11 @@
     grid-column: auto;
   }
 }
+
+/* a dimmed header action inside its tooltip: the pointer reaches the tooltip, which says why */
+.why {
+  display: inline-flex;
+}
+.why button:disabled {
+  pointer-events: none;
+}

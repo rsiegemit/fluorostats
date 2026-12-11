@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Plus } from "lucide-react";
 import { ICON } from "@/components/icon";
-import { Button } from "@/components";
+import { Button, Tooltip } from "@/components";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { datasetName } from "@/lib/runName";
 import { useModKey } from "@/lib/useModKey";
@@ -81,6 +81,13 @@ const subtitleOf = (ex: Experiment) =>
     ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
     : null;
 
+/** Why "Save experiment…" is dimmed, or null when it is not. */
+export function saveWhyNot(ex: Pick<Experiment, "counts" | "manifestKind" | "analysis">): string | null {
+  if (!ex.counts.conditions) return "Add a condition first: there is nothing to save yet.";
+  if (ex.manifestKind) return null;
+  return `${ex.analysis?.title ?? "This analysis"} is not saved as an experiment file. To run it again, open its run in Results and choose Repeat….`;
+}
+
 interface SheetHeaderProps {
   ex: Experiment;
   libraryToggle?: ReactNode;
@@ -103,9 +110,12 @@ function SheetHeader({ ex, libraryToggle, refill, onToggleRefill, saveOpen, onTo
           <Button variant="quiet" onClick={onToggleRefill} aria-expanded={refill}>
             Fill from a folder…
           </Button>
-          <Button variant="quiet" disabled={!ex.counts.conditions || !ex.manifestKind} onClick={onToggleSave} aria-expanded={saveOpen}>
-            Save experiment…
-          </Button>
+          {/* a dimmed Save says why: only an analysis that reads a manifest saves the experiment as one */}
+          <Tooltip content={saveWhyNot(ex)} className={s.why}>
+            <Button variant="quiet" disabled={!ex.counts.conditions || !ex.manifestKind} onClick={onToggleSave} aria-expanded={saveOpen}>
+              Save experiment…
+            </Button>
+          </Tooltip>
           {/* one quiet style for the whole bar: the emphasis is the inspector's Run the experiment */}
           <Button variant="quiet" icon={<Plus {...ICON} />} onClick={() => ex.dispatch({ type: "addCondition" })}>
             New condition
