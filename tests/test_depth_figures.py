@@ -10,12 +10,11 @@ import pytest  # noqa: E402
 
 from fluorostats.depth import PenetrationFit, parse_window, window_label  # noqa: E402
 from fluorostats.depth_figures import (
-    group_color,
+    group_colours,
     plot_auc,
     plot_depth_curves,  # noqa: E402
     plot_retention_multiwindow,
 )
-from fluorostats.pubfig import material_color  # noqa: E402
 
 
 @pytest.fixture
@@ -50,9 +49,27 @@ def _saved(out_base):
     return [(out_base.parent / f"{out_base.name}{ext}").exists() for ext in (".png", ".pdf")]
 
 
-def test_group_color_uses_override_else_palette():
-    assert group_color("GelMA", "#123456") == "#123456"
-    assert group_color("GelMA", None) == material_color("GelMA")
+def test_depth_groups_take_the_boards_colours_the_control_grey_and_the_manifests_first():
+    # W38b (figures follow screen): the depth figures drew the old house palette, a group
+    # named GelMA in its legacy blue, and no grey for the control
+    from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES
+
+    groups = [
+        {"name": "GelMA"},
+        {"name": "Blank gel", "control": True},
+        {"name": "Hybrid"},
+        {"name": "PEG", "color": "#123456"},
+    ]
+    colours = group_colours(groups)
+    assert colours == {
+        "GelMA": FIGURE_SERIES[0],
+        "Blank gel": FIGURE_SERIES[CONTROL_SLOT],
+        "Hybrid": FIGURE_SERIES[1],
+        "PEG": "#123456",
+    }
+    # a colour the manifest gives the control wins over the grey
+    groups[1]["color"] = "#abcdef"
+    assert group_colours(groups)["Blank gel"] == "#abcdef"
 
 
 def test_plot_depth_curves_with_none_agg(tmp_path, last_axes):
@@ -290,7 +307,6 @@ def test_depth_groups_get_distinct_colours_unless_the_manifest_sets_them():
         {"name": "Alginate", "color": "#123456"},
     ]
     colours = group_colours(groups)
-    assert colours["GelMA"] == material_color("GelMA")
     assert colours["Alginate"] == "#123456"
     assert len(set(colours.values())) == 4
 
@@ -386,12 +402,17 @@ def test_groups_past_the_palette_take_a_marker_and_a_hatch_as_well(tmp_path, las
     windows = [parse_window([0, 10]), parse_window("full")]
     names = [f"G{i}" for i in range(22)]
     rows = [_auc_row(n, 0, windows, 0.5) for n in names]
-    colors = dict.fromkeys(names, "#3F6AB3")
+    colors = group_colours([{"name": n} for n in names])  # 12 colours, then they repeat
     plot_retention_multiwindow(rows, colors, windows, tmp_path / "ret", title="t")
     bars = last_axes().containers[::2]  # each group's bars, then its error bars
     hatches = [b.patches[0].get_hatch() for b in bars if hasattr(b, "patches")]
-    assert hatches[:10] == [None] * 10  # the palette's groups draw as always
-    assert hatches[10:20] == ["//"] * 10 and hatches[20:] == [".."] * 2
+    assert hatches[:12] == [None] * 12  # a colour of its own draws as always
+    assert hatches[12:] == ["//"] * 10
+    # one colour given to many: each repeat takes the next round's mark
+    same = dict.fromkeys(names[:3], "#3F6AB3")
+    plot_retention_multiwindow(rows[:3], same, windows, tmp_path / "same", title="t")
+    bars = last_axes().containers[::2]
+    assert [b.patches[0].get_hatch() for b in bars if hasattr(b, "patches")] == [None, "//", ".."]
     z = np.linspace(0, 10, 8)
     aggs = {
         n: {"depth_um": z, "norm_mean": np.exp(-z / 5), "norm_sem": np.zeros(8), "n": 1}
@@ -412,7 +433,5 @@ def test_groups_past_the_palette_take_a_marker_and_a_hatch_as_well(tmp_path, las
         for line in last_axes().get_lines()
         if line.get_label() and not line.get_label().startswith("_")
     ]
-    assert [m.get_marker() for m in means[:10]] == ["None"] * 10
-    assert {m.get_marker() for m in means[10:20]} == {"o"} and {
-        m.get_marker() for m in means[20:]
-    } == {"s"}
+    assert [m.get_marker() for m in means[:12]] == ["None"] * 12
+    assert {m.get_marker() for m in means[12:]} == {"o"}
