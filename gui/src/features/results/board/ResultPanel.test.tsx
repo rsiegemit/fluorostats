@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { MetricSpec, StripGroup } from "../summaryModel";
 import { metricInfo } from "@/lib/metrics";
-import { ResultPanel } from "./ResultPanel";
+import { ResultPanel, unitParts } from "./ResultPanel";
 import type { Board } from "./useBoard";
 
 // The dots need a laid-out width (jsdom has none): stand in for them.
@@ -29,6 +29,16 @@ function moreItems(): string[] {
 }
 
 const metric = (over: Partial<MetricSpec>): MetricSpec => ({ column: "m", label: "Measure", unit: "", format: "number", help: "", ...over }) as MetricSpec;
+
+describe("a panel head's unit", () => {
+  it("is split out where labelWithUnit puts it, so it can be drawn in grey and the words stay one form (r10 aesthetic 12)", () => {
+    expect(unitParts("Normalised AUC, 0–200 µm", "µm")).toEqual(["Normalised AUC", " (µm)", ", 0–200 µm"]);
+    expect(unitParts("Viability (by area)", "%")).toEqual(["Viability (by area", ", %", ")"]);
+    expect(unitParts("Network length", "µm")).toEqual(["Network length", " (µm)", ""]);
+    expect(unitParts("Structures found", "")).toEqual(["Structures found", "", ""]);
+    expect(unitParts("Live cells per mm²", "/mm²")).toEqual(["Live cells per mm²", " (/mm²)", ""]);
+  });
+});
 
 describe("a board panel", () => {
   it("draws an angle measure as a rose, so 178° sits beside 2°", () => {

@@ -46,10 +46,35 @@ export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
   };
 }
 
-/** The panel's head: the measure and its unit, one pattern for every measure ("Penetration constant λ (µm)", "Normalised AUC (µm), 0–100 µm"), as its axis reads. */
-export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricSpec; onTitle?: () => void }) {
+/**
+ * A measure's name with its unit as `labelWithUnit` writes it everywhere, split where the unit goes in: the name
+ * before and after it, and the unit's own text (" (µm)", ", %"), "" when the name says its unit already.
+ */
+export function unitParts(label: string, unit: string | null | undefined): [string, string, string] {
+  const full = labelWithUnit(label, unit);
+  let head = 0;
+  while (head < label.length && label[head] === full[head]) head++;
+  let tail = 0;
+  while (tail < label.length - head && label[label.length - 1 - tail] === full[full.length - 1 - tail]) tail++;
+  return [label.slice(0, head), full.slice(head, full.length - tail), label.slice(label.length - tail)];
+}
+
+/** A measure's name with its unit in one form wherever the board names it (panel heads, the results list), the unit in grey. */
+export function MeasureName({ metric, className, unitClass }: { metric: Pick<MetricSpec, "label" | "format" | "unit">; className?: string; unitClass?: string }) {
   const unitText = metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit;
-  const title = <span className={s.title}>{labelWithUnit(metric.label, unitText)}</span>;
+  const [before, unit, after] = unitParts(metric.label, unitText);
+  return (
+    <span className={className}>
+      {before}
+      {unit && <span className={unitClass}>{unit}</span>}
+      {after}
+    </span>
+  );
+}
+
+/** The panel's head: the measure and its unit, one pattern for every measure ("Penetration constant λ (µm)", "Normalised AUC (µm), 0–100 µm"), as its axis reads; the unit in grey. */
+export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricSpec; onTitle?: () => void }) {
+  const title = <MeasureName metric={metric} className={s.title} unitClass={s.unit} />;
   return (
     <h2 id={id} className={s.head}>
       {onTitle ? (

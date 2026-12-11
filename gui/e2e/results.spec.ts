@@ -271,6 +271,17 @@ test.describe("a finished domains run", () => {
     await expect(tabPanel(page).getByRole("heading", { name: "Every test in this run" })).toBeInViewport();
   });
 
+  test("the charts of one board row start on one line, however their leads wrap (r10 aesthetic N24)", async ({ page }) => {
+    await page.setViewportSize({ width: 1680, height: 1050 });
+    const panels = tabPanel(page).locator("section[id^='result-']");
+    await expect(panels.first().locator("svg").first()).toBeVisible();
+    const tops = await panels.evaluateAll((all) => all.map((p) => ({ row: Math.round(p.getBoundingClientRect().top), chart: Math.round(p.querySelector("svg")?.getBoundingClientRect().top ?? -1) })));
+    const rows = new Map<number, number[]>();
+    for (const t of tops) if (t.chart >= 0) rows.set(t.row, [...(rows.get(t.row) ?? []), t.chart]);
+    expect([...rows.values()].some((r) => r.length > 1)).toBe(true);
+    for (const charts of rows.values()) expect(new Set(charts).size).toBe(1);
+  });
+
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 1680, height: 1050 },
