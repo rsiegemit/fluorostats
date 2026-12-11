@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blankNotes, type ConditionStacks, type Imaged } from "./stackChecks";
+import { blankNotes, deeperBlanks, type ConditionStacks, type Imaged } from "./stackChecks";
 
 const imaged = (name: string, slices: number, yx: number, zStep = 1.6): Imaged => ({ name, slices, zStep, yx: [yx, yx] });
 const primary = (name: string, slices: number, yx: number) => ({ ...imaged(name, slices, yx), role: "primary" as const });
@@ -32,6 +32,7 @@ describe("what a depth run will say of its blanks", () => {
         text: "The blank Lab Gel blank 30.tif of Lab Gel has 30 slices, fewer than its 2 primaries (100 slices) and its extra field (100 slices). Below its last slice, that slice's level will be subtracted; a blank imaged as deep as its stacks measures the background there.",
         items: [],
         tone: "warn",
+        short: true,
       },
     ]);
   });
@@ -61,6 +62,18 @@ describe("what a depth run will say of its blanks", () => {
   it("compares depth in µm, as the run does: a blank with fewer but coarser slices reaches as deep", () => {
     const c: ConditionStacks = { name: "A", stacks: [primary("a", 101, 64)], blanks: [{ ...imaged("b.tif", 51, 64), zStep: 3.2 }] };
     expect(blankNotes([c])).toEqual([]);
+  });
+
+  it("offers the deep blanks set aside once the short stacks are left out, for each condition that has one", () => {
+    const deep = (name: string, path: string) => ({ ...imaged(name, 100, 512), path });
+    const short = (name: string, path: string) => ({ ...imaged(name, 30, 512), path });
+    const gel = { id: "g", name: "Gel", stacks: [imaged("deep 1", 100, 512)], blanks: [short("gel no dye 30", "/g30")], setAside: [deep("gel no dye", "/g100")] };
+    // a deep blank of another field does not stand in
+    const other = { id: "o", name: "Other", stacks: [imaged("deep 2", 100, 512)], blanks: [short("o 30", "/o30")], setAside: [{ ...imaged("o wide", 100, 1024), path: "/o100" }] };
+    // blanks as deep as the stacks: nothing to swap
+    const fine = { id: "f", name: "Fine", stacks: [imaged("deep 3", 100, 512)], blanks: [deep("f", "/f100")], setAside: [deep("f2", "/f2")] };
+    expect(deeperBlanks([gel, other, fine])).toEqual({ blanks: { g: ["/g100"] }, names: ["gel no dye"] });
+    expect(deeperBlanks([other, fine, { ...gel, setAside: [] }, { ...gel, stacks: [] }])).toBeNull();
   });
 
   it("say nothing before the stacks are read, or without a blank", () => {

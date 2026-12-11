@@ -6,7 +6,7 @@ import { basename } from "@/lib/format";
 import { channelOutliers } from "@/lib/channels";
 import type { ManifestKind } from "./manifest";
 import { type Draft, stackName } from "./model";
-import { blankNotes, type BlankNote, type Imaged } from "./stackChecks";
+import { blankNotes, deeperBlanks, type BlankNote, type Imaged } from "./stackChecks";
 
 /** The analyses that read a live and a dead channel from every stack. */
 const TWO_CHANNEL: readonly ManifestKind[] = ["viability"];
@@ -130,9 +130,30 @@ export function useChannelCheck(draft: Draft, kind: ManifestKind | null, explici
   return { notes: [...groupedNotes(odd), ...(position ? [position] : [])], odd };
 }
 
-/** For a depth run with blanks: blanks that end above their condition's stacks or were imaged at another size, a note per kind. */
+/** Each condition's primary stacks and the blanks it has and set aside, as read so far (`deeperBlanks`). */
+function blankChoices(draft: Draft, meta: Metas) {
+  const read = (paths: readonly string[]) => paths.flatMap((path) => {
+    const i = imaged(path, meta);
+    return i ? [{ ...i, path }] : [];
+  });
+  return draft.conditions.map((c) => ({
+    id: c.id,
+    name: c.name,
+    stacks: read(c.stacks.filter((st) => st.role === "primary").map((st) => st.path)),
+    blanks: read(c.blanks),
+    setAside: read(c.setAside ?? []),
+  }));
+}
+
+/**
+ * For a depth run with blanks: blanks that end above their condition's stacks or were imaged at another size, a note per
+ * kind; the first note offers the blanks set aside at the fill that reach as deep as the stacks (`deeperBlanks`), e.g.
+ * after the short stacks were left out.
+ */
 export function useBlankCheck(draft: Draft, kind: ManifestKind | null, blanksUsed: boolean): BlankNote[] {
   const blanks = blanksUsed && kind === "depth";
-  const meta = useMetas(blanks ? [...new Set(draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...c.blanks]))] : []);
-  return blanks ? depthBlankNotes(draft, meta) : [];
+  const meta = useMetas(blanks ? [...new Set(draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...c.blanks, ...(c.setAside ?? [])]))] : []);
+  if (!blanks) return [];
+  const swap = deeperBlanks(blankChoices(draft, meta));
+  return depthBlankNotes(draft, meta).map((n) => (n.short ? { ...n, swap } : n));
 }

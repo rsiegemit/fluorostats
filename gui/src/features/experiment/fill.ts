@@ -408,7 +408,8 @@ export function keepBlanksImagedLike(filled: Filled, imaging: ReadonlyMap<string
     const aside = c.blanks.filter((b) => !kept.some((k) => k.path === b)).map(nameOf);
     const was = aside.length === 1 ? "was" : "were";
     notes.push(`${c.name} takes ${listed(kept.map((k) => nameOf(k.path)))}, imaged like most of its stacks (${imagingWords(kept[0]!)}); ${listed(aside)} ${was} set aside.`);
-    return { ...c, blanks: kept.map((k) => k.path) };
+    // kept with the condition, to offer back should its stacks change (`deeperBlanks`)
+    return { ...c, blanks: kept.map((k) => k.path), setAside: c.blanks.filter((b) => !kept.some((k) => k.path === b)) };
   });
   return notes.length ? { ...filled, draft: { ...filled.draft, conditions }, notes: [...filled.notes, ...notes] } : filled;
 }
