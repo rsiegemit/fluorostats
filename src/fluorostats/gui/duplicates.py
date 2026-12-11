@@ -30,10 +30,26 @@ class DuplicatesIn(BaseModel):
 
 class Duplicate(BaseModel):
     """Files that are one stack: ``link`` when they resolve to one file, ``copy`` when
-    distinct files hold the same bytes. In the order asked."""
+    distinct files hold the same bytes. In the order asked. ``real``: of a ``link`` group,
+    the one path given that is the file itself, reached through fewer links than every
+    other; none when no one path is (two links to a file not asked about, or copies)."""
 
     paths: list[str]
     how: Literal["link", "copy"]
+    real: str | None = None
+
+
+def _links(path: str) -> int:
+    """How many of the folders and file along ``path`` are symbolic links."""
+    p = Path(path)
+    return sum(q.is_symlink() for q in (p, *p.parents))
+
+
+def _real(paths: list[str]) -> str | None:
+    """The one path of ``paths`` through the fewest links, or none on a tie."""
+    counts = [_links(p) for p in paths]
+    fewest = min(counts)
+    return paths[counts.index(fewest)] if counts.count(fewest) == 1 else None
 
 
 def _digest(p: Path) -> str:
@@ -55,7 +71,7 @@ def duplicates(paths: list[str], files: list[Path]) -> list[Duplicate]:
     for given, f in zip(paths, files):
         if f.is_file():
             by_real[f.resolve()].append(given)
-    found = [Duplicate(paths=v, how="link") for v in by_real.values() if len(v) > 1]
+    found = [Duplicate(paths=v, how="link", real=_real(v)) for v in by_real.values() if len(v) > 1]
     by_size: dict[int, list[Path]] = defaultdict(list)
     for real in by_real:
         by_size[real.stat().st_size].append(real)

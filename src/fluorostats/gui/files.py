@@ -260,10 +260,13 @@ def start_folder(
 # Folders a tool or a system leaves beside data, never data: a Python cache, an unzipped
 # archive's resource forks, Windows' recycle bin and volume records.
 SYSTEM_FOLDERS = frozenset({"__pycache__", "__MACOSX", "$RECYCLE.BIN", "System Volume Information"})
+# Folders macOS shows as one item, an application or a plug-in: never data.
+PACKAGE_SUFFIXES = frozenset({".app", ".bundle"})
 
 
 def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
-    """The visible entries of ``folder`` (no dotfiles, no system folders, no OIF companion folders),
+    """The visible entries of ``folder`` (no dotfiles, no system folders or applications, no
+    OIF companion folders),
     folders first then by name; ``parent`` is None at a root. A network volume is
     listed by name, without reading it."""
     entries = []
@@ -278,7 +281,11 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
                 Entry(name=p.name, path=str(p), kind="folder", modified=0.0, network=True)
             )
             continue
-        if p.is_dir() and (p.name in SYSTEM_FOLDERS or is_companion_folder(p)):
+        if p.is_dir() and (
+            p.name in SYSTEM_FOLDERS
+            or p.suffix.lower() in PACKAGE_SUFFIXES
+            or is_companion_folder(p)
+        ):
             continue
         try:
             st = p.stat()
