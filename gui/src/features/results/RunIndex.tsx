@@ -1,7 +1,7 @@
 import { StopRun } from "@/features/jobs/StopRun";
 import { Fragment, useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, CircleMinus, Download, TriangleAlert } from "lucide-react";
+import { ChevronDown, CircleMinus, Download, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ICON_SM } from "@/components/icon";
 import { ICON } from "@/components/icon";
@@ -27,6 +27,7 @@ import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import { land } from "@/lib/focusRescue";
+import { filesPerCondition } from "./board/findings";
 import { blankWarnings, channelFlagWarnings, conditionOrder, filesReadOf, leftOutOfRecord, stackPaths, stackWarnings } from "./board/runFacts";
 import { dataNoteWarnings } from "@/lib/dataNotes";
 import { fileLabel } from "./columnNames";
@@ -62,7 +63,10 @@ const counted = (n: number, noun: string) => `${NUMBER_WORDS[n] ?? n} ${noun}${n
     conditions and stacks are its per-sample table's (`perSample`, its condition column `group`): the samples
     it measured, by the folders it read them from (a linked file is recorded at its target, in another folder).
     "three conditions, one with nothing measured" when the table holds no row of some of the record's conditions. */
-export function runSize(config: Run["config"] | null, perSample: Table | null = null, group: string | null = null): string | null {
+/** Whether a run counted a time-lapse's time points as samples (its notes say so). */
+const timePointsCounted = (config: Run["config"] | null) => Array.isArray(config?.notes) && config.notes.some((n) => (n as { code?: unknown } | null)?.code === "time_points_as_samples");
+
+export function runSize(config: Run["config"] | null, perSample: Table | null = null, group: string | null = null, label: string | null = null): string | null {
   const gi = perSample && group ? perSample.columns.indexOf(group) : -1;
   // a table too long to read whole still says how many rows it has (`total`), but not every condition's name
   const whole = !!perSample && !perSample.truncated;
@@ -78,7 +82,9 @@ export function runSize(config: Run["config"] | null, perSample: Table | null = 
   const seen = new Set(names);
   // only a table read whole can say a condition measured nothing
   const empty = names.length && whole ? order.filter((c) => !seen.has(c)).length : 0;
-  const head = of || (stacks ? `${stacks} ${stacks === 1 ? "stack" : "stacks"} in ` : "");
+  // a time-lapse whose time points were counted as samples: its files, and the time points they hold (corr L7)
+  const files = timePointsCounted(config) && whole && label && perSample.columns.includes(label) && group ? [...filesPerCondition(perSample, group, label).values()].reduce((a, n) => a + n, 0) : 0;
+  const head = of || (files && stacks ? `${files} ${files === 1 ? "file" : "files"} (${stacks} time points) in ` : stacks ? `${stacks} ${stacks === 1 ? "stack" : "stacks"} in ` : "");
   return `${head}${counted(order.length, "condition")}${empty ? `, ${NUMBER_WORDS[empty] ?? empty} with nothing measured` : ""}`;
 }
 
@@ -87,14 +93,17 @@ function usePerSample(run: Run | null, tool: string | null) {
   const catalog = useAnalyses();
   const spec = tool && isAnalysisId(tool) ? summarySpec(tool, catalog.data) : null;
   const file = spec && run ? fileNamed(run.files, spec.perSample) : null;
-  return { table: useTable(file?.path ?? null).data ?? null, group: spec?.groupColumn ?? null };
+  const fitsWindows = !!catalog.data?.find((a) => a.id === tool)?.fits_windows;
+  return { table: useTable(file?.path ?? null).data ?? null, group: spec?.groupColumn ?? null, label: spec?.labelColumn ?? null, fitsWindows };
 }
 
 /** A depth run's per-stack profiles (depth_profiles_long.csv), read only when it measured from the first slice. */
 function useStackProfiles(run: Run | null, tool: string | null) {
   const catalog = useAnalyses();
-  const firstSlice = tool === "depth" && (run?.config?.resolved as { surface?: unknown } | undefined)?.surface === "first_slice";
-  const spec = firstSlice ? summarySpec("depth", catalog.data) : null;
+  // an analysis whose stacks' surface is checked (a catalog flag), measured from the first slice
+  const checked = !!tool && isAnalysisId(tool) && !!catalog.data?.find((a) => a.id === tool)?.surface_check;
+  const firstSlice = checked && (run?.config?.resolved as { surface?: unknown } | undefined)?.surface === "first_slice";
+  const spec = firstSlice && isAnalysisId(tool) ? summarySpec(tool, catalog.data) : null;
   const file = spec?.stackProfiles && run ? fileNamed(run.files, spec.stackProfiles) : null;
   return useTable(file?.path ?? null).data ?? null;
 }
@@ -148,14 +157,14 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   // the stacks a run measured on other channels than the rest are said here, never only in the log
   const perSample = usePerSample(run, tool);
-  const facts = [job ? null : folderFact(title, path), gist, runSize(run?.config ?? null, perSample.table, perSample.group), status, timing].filter((f): f is string => !!f);
+  const facts = [job ? null : folderFact(title, path), gist, runSize(run?.config ?? null, perSample.table, perSample.group, perSample.label), status, timing].filter((f): f is string => !!f);
   // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
   const unnamed = channelFlagWarnings(run?.config ?? null);
   const odd = perSample.table && !unnamed.length ? channelTableWarning(perSample.table) : null;
   // a depth run from the first slice of stacks that seem to start above the sample: said with its results, not only before the run
   const profiles = useStackProfiles(run, tool);
   const resolved = run?.config?.resolved as { surface?: unknown } | undefined;
-  const notes = [...stackWarnings(job ?? leftOutOfRecord(run?.config ?? null)), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
+  const notes = [...stackWarnings(job ?? leftOutOfRecord(run?.config ?? null)), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table, perSample.fitsWindows), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.
@@ -181,9 +190,8 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
         <details key={n.summary} className={s.stackNote}>
           <summary>
             {"chosen" in n && n.chosen ? <CircleMinus {...ICON_SM} className={s.noteGlyph} aria-hidden="true" /> : <TriangleAlert {...ICON_SM} className={s.warnGlyph} aria-hidden="true" />}
+            {/* one chevron, the app's own on every summary (base.css), never a second after the words (aes 28, huv L13) */}
             {n.summary}
-            {/* one chevron in every engine: the browser's own marker is hidden (WebKit draws a triangle, Chromium none here) */}
-            <ChevronRight {...ICON_SM} className={s.chevron} aria-hidden="true" />
           </summary>
           <p>{n.detail}</p>
         </details>

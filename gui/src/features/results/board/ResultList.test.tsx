@@ -1,8 +1,20 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { MetricSpec } from "../summaryModel";
-import { ResultList } from "./ResultList";
+import { ResultList, testedElsewhere } from "./ResultList";
 import type { Board } from "./useBoard";
+
+describe("a measure the run tested in other units (paper 15)", () => {
+  it("is listed as tested in those units, never counted among the untested", () => {
+    const area = metric("mean_cluster_area_um2", "Mean cluster area");
+    const share = metric("volume_fraction", "Share of gel volume");
+    const b = board({ shown: [share, area], all: [share, area], testedNames: ["Mean cluster area"], testedUnits: new Map([["Mean cluster area", "px"]]) });
+    expect(testedElsewhere(b, area)).toBe("Tested in px");
+    expect(testedElsewhere(b, share)).toBeNull();
+    render(<ResultList board={b} onShow={vi.fn()} />);
+    expect(within(screen.getByRole("button", { name: /^Mean cluster area/ })).getByText("Tested in px")).toBeInTheDocument();
+  });
+});
 
 const metric = (column: string, label: string): MetricSpec => ({ column, label, unit: "", format: "number", help: "" }) as MetricSpec;
 const SHARE = metric("volume_fraction", "Share of gel volume");

@@ -4,8 +4,7 @@ import { ChevronLeft, ChevronRight, Download, FileText, ImageOff, Maximize2, X }
 import { ICON_LG, ICON_SM, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
 import { host } from "@/lib/host";
-import { SaveLink } from "@/lib/host/SaveLink";
-import { SAVE_VERB } from "@/lib/download";
+import { SAVE_VERB, downloadUrl } from "@/lib/download";
 import type { RunFile } from "@/api/types";
 import { IconButton } from "@/components";
 import { groupFigures, neighbour, savedName, sheetCaption, type Figure, type FigureGroup, type FigureOrder } from "./figures";
@@ -182,13 +181,18 @@ const openPdf = (path: string) => (e: MouseEvent) => {
   void host.openFile(path, api.rawUrl(path));
 };
 
-/** A figure's file to save, named by its shown title ("Absolute AUC, 0–40 µm.png", r10 desktop L1). */
+/**
+ * A figure's file to save, named by its shown title ("Absolute AUC, 0–40 µm.png", r10 desktop L1): a button, as it acts
+ * (the Save dialog in the desktop app, a download in a browser), never a link to nowhere (ud R18).
+ */
 function DownloadLink({ file, title, label }: { file: RunFile; title: string; label: string }) {
+  const name = savedName(title, file.name);
+  const save = () => void downloadUrl(api.rawUrl(file.path, true), name).catch((err: unknown) => void host.notify(`${name} could not be saved: ${err instanceof Error ? err.message : String(err)}`));
   return (
-    <SaveLink className={s.dl} href={api.rawUrl(file.path, true)} filename={savedName(title, file.name)} title={`${SAVE_VERB} ${file.name}`}>
+    <button type="button" className={s.dl} title={`${SAVE_VERB} ${file.name}`} onClick={save}>
       <Download {...ICON_SM} aria-hidden="true" />
       {label}
-    </SaveLink>
+    </button>
   );
 }
 

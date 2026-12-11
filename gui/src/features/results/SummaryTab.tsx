@@ -35,6 +35,12 @@ const THREE_COLUMNS_W = 1320;
  * column, never a narrow chart in a stretched card (r10 cells A-d). A measure whose values can lie beyond the stack
  * (`full`: λ, its bound and censored arrows) takes a whole row wherever it falls; the grid fills the gap it leaves.
  */
+/** Panels up to this many sit two a row on any width: four in three columns would leave a lone card beside a 2/3-wide hole (aes A18, huv A-d). */
+const TWO_ROWS_UP_TO = 4;
+
+/** The board's columns: three on a wide board of more than `TWO_ROWS_UP_TO` panels, else two. */
+export const boardColumns = (width: number, panels: number) => (width >= THREE_COLUMNS_W && panels > TWO_ROWS_UP_TO ? 3 : 2);
+
 export const lastSpan = (i: number, n: number, cols: number, wide = true, full = false) => (full ? cols : i === n - 1 && wide ? cols - (i % cols) : 1);
 
 /** Each measure whose value equals that of a measure before it in every row of `table`, with that measure. */
@@ -53,19 +59,28 @@ export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map
   return out;
 }
 
-/** Whether a measure has anything to draw or say on a panel: a value, a value beyond the depths sampled, or a test. */
-export const hasPanel = (groups: readonly StripGroup[], tests: readonly Contrast[]) => tests.length > 0 || groups.some((g) => g.points.length > 0 || (g.censoredAbove ?? 0) > 0);
+/** Whether a measure has anything to draw or say on a panel: a value, a value beyond the depths sampled, or a test that ran (never a panel only to say it has no value). */
+export const hasPanel = (groups: readonly StripGroup[], tests: readonly Contrast[]) => tests.some((t) => t.q !== null) || groups.some((g) => g.points.length > 0 || (g.censoredAbove ?? 0) > 0);
+
+/**
+ * The measures of the one-sample table: the board's panels, then every other measure the run measured (an Euler number,
+ * branches: paper supp 3), since with one sample a condition the table is the result; none twice (`same`).
+ */
+function oneSampleMeasures(panels: readonly MetricSpec[], board: Board, same: ReadonlyMap<string, MetricSpec>): MetricSpec[] {
+  const rest = board.all.filter((m) => !panels.some((p) => p.column === m.column) && board.groupsOf(m.column).some((g) => g.n > 0));
+  return [...panels, ...rest].filter((m) => !same.has(m.column));
+}
 
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
 export function SummaryTab({ board }: { board: Board }) {
   const [boardRef, boardW] = useWidth<HTMLDivElement>();
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
   const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn);
-  const cols = boardW >= THREE_COLUMNS_W ? 3 : 2;
   // the panels in the results list's order (strongest first), so the board and its index read alike; a measure no
   // sample has a value for and no test is no panel (an empty card): its line in the results list says so (r10 ood L1)
   const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null).filter((m) => hasPanel(board.groupsOf(m.column), board.testsOf(m.column)));
   const n = panels.length;
+  const cols = boardColumns(boardW, n);
   // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
   const same = sameAsEarlier(primaryRows(board.table), panels);
   // the view open below the board, also opened by the figure sheet's link to the effect-size charts
@@ -77,9 +92,11 @@ export function SummaryTab({ board }: { board: Board }) {
   return (
     <div className={s.page}>
       <BoardBar board={board} />
+      {/* the spatial statistics, when the run measured spread and clustering, right under the board's header: never behind 14 cards (paper 4) */}
+      <SpreadSection table={board.table} tool={board.tool} spec={board.spec} order={board.order} control={board.control} />
       {board.trend === EVERY_MEASURE && metrics.length > 0 && <TrendSetup board={board} metrics={metrics} />}
       {/* one sample per condition: nothing to test, so the values lead, side by side (r9 paper supp 7) */}
-      {n > 0 && oneSampleEach(board.groupsOf(board.spec.labelColumn)) && <OneSampleTable metrics={panels.filter((m) => !same.has(m.column))} groupsOf={board.groupsOf} />}
+      {n > 0 && oneSampleEach(board.groupsOf(board.spec.labelColumn)) && <OneSampleTable metrics={oneSampleMeasures(panels, board, same)} groupsOf={board.groupsOf} />}
       {n === 0 ? (
         <p className={s.empty}>{board.shown.length ? "No sample has a value for the measures on the board; add another from the list on the left." : "No measure is on the board; add one from the list on the left."}</p>
       ) : (
@@ -101,8 +118,6 @@ function moreViews(board: Board): MoreView[] {
   const { run, tool, spec, table, order, control } = board;
   const all = [...board.shown, ...board.all.filter((m) => !board.shown.some((s) => s.column === m.column))];
   return [
-    // the spatial statistics first when the run measured them: the question a reader of spread and clustering asks next
-    { key: "spread", label: "Spatial statistics", node: <SpreadSection table={table} tool={tool} spec={spec} order={order} control={control} /> },
     { key: "profiles", label: "Depth profiles", node: spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} control={control} /> },
     { key: "means", label: "Means", node: <GroupSummarySection run={run} tool={tool} spec={spec} order={order} control={control} /> },
     { key: "fit", label: "Fit quality", node: <FitSection table={table} order={order} config={run.config} /> },
