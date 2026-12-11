@@ -4,7 +4,7 @@ null distributions and hand-computed values."""
 from __future__ import annotations
 
 import math
-from itertools import permutations
+from itertools import combinations, permutations
 
 import numpy as np
 import pytest
@@ -148,8 +148,8 @@ def test_a_design_too_large_to_walk_quickly_is_sampled_and_a_large_one_approxima
     rng = np.random.default_rng(5)
     walked = [rng.normal(0.3 * i, 1, 6) for i in range(4)]
     assert stats_trend.spearman_trend(walked)["p_method"] == stats_trend.SPEARMAN_EXACT
-    wide = [rng.normal(0.3 * i, 1, 4) for i in range(7)]  # more states than SPEARMAN_MAX_STATES
-    assert stats_trend._exact_spearman_p(wide, stats_trend.SPEARMAN_MAX_STATES) is None
+    wide = [rng.normal(0.3 * i, 1, 4) for i in range(7)]  # more work than SPEARMAN_MAX_WORK
+    assert stats_trend._exact_spearman_p(wide, stats_trend.SPEARMAN_MAX_WORK) is None
     assert stats_trend.spearman_trend(wide)["p_method"] == stats_trend.SPEARMAN_PERMUTATION
     # the scipy method keeps scipy's t approximation, as before the exact policy
     r = stats_trend.spearman_trend(wide, method="scipy")
@@ -162,10 +162,10 @@ def test_a_design_too_large_to_walk_quickly_is_sampled_and_a_large_one_approxima
 
 
 def test_a_small_design_too_wide_to_walk_has_a_seeded_permutation_p_never_below_its_floor():
-    # 7 conditions of 3, perfectly ordered: rho = 1, where the t approximation claims p = 0
-    ordered = [np.arange(3.0) + 10 * i for i in range(7)]
+    # 7 conditions of 4, perfectly ordered: rho = 1, where the t approximation claims p = 0
+    ordered = [np.arange(4.0) + 10 * i for i in range(7)]
     r = stats_trend.spearman_trend(ordered)
-    labellings = math.factorial(21) // math.factorial(3) ** 7
+    labellings = math.factorial(28) // math.factorial(4) ** 7
     assert r["p_method"] == stats_trend.SPEARMAN_PERMUTATION and r["p_bound"]
     assert r["p"] >= 2 / labellings and r["p"] >= 1.1e-14
     assert r["p"] == pytest.approx(2 / (stats_trend.RESAMPLES + 1))
@@ -188,3 +188,93 @@ def test_every_spearman_p_is_at_least_the_smallest_the_design_allows():
     assert r["p"] == pytest.approx(floor, rel=1e-9) and r["p"] > 0  # rho 1: t claims 0
     exact = stats_trend.spearman_trend([[1.0], [2.0], [3.0], [4.0]])
     assert not exact["p_bound"] and exact["p"] == pytest.approx(2 / 24)
+
+
+def _brute_force_spearman_p(groups):
+    """The two-sided permutation p of Spearman's ρ by listing every distinct assignment of
+    the pooled values to groups of these sizes (each once) and computing ρ of each."""
+    sizes = [len(g) for g in groups]
+    pooled = np.concatenate(groups)
+    position = np.repeat(np.arange(len(sizes)), sizes)
+    observed = sps.spearmanr(position, pooled).statistic
+    value_rank, position_rank = sps.rankdata(pooled), sps.rankdata(position)
+    rhos = []
+
+    def assign(left, labels):
+        if not left:
+            # rho: Pearson's r of the ranks, each value's beside its assigned group's
+            order = np.argsort(labels, kind="stable")
+            rhos.append(np.corrcoef(position_rank, value_rank[order])[0, 1])
+            return
+        g = len(sizes) - len(left)
+        for chosen in combinations([i for i in range(pooled.size) if labels[i] < 0], left[0]):
+            nxt = labels.copy()
+            nxt[list(chosen)] = g
+            assign(left[1:], nxt)
+
+    assign(sizes, np.full(pooled.size, -1))
+    rhos = np.array(rhos)
+    assert rhos.size == math.factorial(pooled.size) // math.prod(map(math.factorial, sizes))
+    greater = np.mean(rhos >= observed - 1e-12)
+    less = np.mean(rhos <= observed + 1e-12)
+    return min(1.0, 2 * min(greater, less))
+
+
+def test_the_exact_spearman_p_of_unequal_tied_groups_matches_brute_force():
+    # 3/2/2/3 values (the time course's unequal-size shape, smaller), ties within and
+    # across groups: 10! / (3! 2! 2! 3!) = 25,200 assignments, each listed
+    groups = [
+        np.array([1.0, 3.0, 3.0]),
+        np.array([2.0, 5.0]),
+        np.array([3.0, 7.0]),
+        np.array([5.0, 8.0, 9.0]),
+    ]
+    want = _brute_force_spearman_p(groups)
+    assert stats_trend._exact_spearman_p(groups) == pytest.approx(want, rel=1e-12)
+    falling = [g[::-1] for g in groups[::-1]]
+    assert stats_trend._exact_spearman_p(falling) == pytest.approx(
+        _brute_force_spearman_p(falling), rel=1e-12
+    )
+
+
+# A 4-point time course of 7/6/6/7 stacks (a normalised 0-200 µm penetration AUC).
+TIME_COURSE = [
+    [105.617, 137.165, 167.816, 160.329, 165.389, 147.406, 128.859],
+    [160.768, 160.34, 162.771, 161.407, 161.445, 163.201],
+    [178.442, 181.844, 181.5, 181.603, 182.177, 182.194],
+    [193.249, 187.869, 188.536, 192.48, 195.067, 197.029, 193.659],
+]
+
+
+def test_the_time_course_has_its_exact_spearman_p_in_a_batch_run_and_a_preview():
+    r = stats_trend.spearman_trend(TIME_COURSE, max_work=stats_trend.SPEARMAN_BATCH_MAX_WORK)
+    assert r["rho"] == pytest.approx(0.9133, abs=1e-4)
+    assert r["p_method"] == stats_trend.SPEARMAN_EXACT and not r["p_bound"]
+    assert r["p"] == pytest.approx(9.73e-10, rel=1e-3)
+    assert stats_trend.spearman_trend(TIME_COURSE)["p"] == r["p"]  # a quick count either way
+
+
+def test_a_batch_run_counts_exactly_what_a_preview_samples_and_bounds_the_rest():
+    ordered = [np.arange(4.0) + 10 * i for i in range(7)]  # rho = 1: one assignment each way
+    preview = stats_trend.spearman_trend(ordered)
+    batch = stats_trend.spearman_trend(ordered, max_work=stats_trend.SPEARMAN_BATCH_MAX_WORK)
+    assert preview["p_method"] == stats_trend.SPEARMAN_PERMUTATION and preview["p_bound"]
+    labellings = math.factorial(28) // math.factorial(4) ** 7
+    assert batch["p_method"] == stats_trend.SPEARMAN_EXACT and not batch["p_bound"]
+    assert batch["p"] == pytest.approx(2 / labellings, rel=1e-9)
+    # past the walk's arrangements (6^10) or one step's memory: sampled whatever the budget
+    rng = np.random.default_rng(2)
+    ten = [rng.normal(size=5) for _ in range(10)]
+    assert stats_trend._exact_spearman_p(ten) is None
+    six = [rng.normal(size=8) for _ in range(6)]
+    assert stats_trend._exact_spearman_p(six) is None
+
+
+def test_more_assignments_than_62_bits_are_counted_in_floats():
+    rng = np.random.default_rng(3)
+    groups = [rng.normal(0.15 * i, 1, 12) for i in range(4)]  # 48! / 12!^4 ~ 1e26
+    p = stats_trend._exact_spearman_p(groups)
+    position = np.repeat(np.arange(4), 12)
+    sampled = stats_trend._permutation_spearman_p(groups)[0]
+    assert p == pytest.approx(sampled, abs=0.01)
+    assert p == pytest.approx(sps.spearmanr(position, np.concatenate(groups)).pvalue, abs=0.02)

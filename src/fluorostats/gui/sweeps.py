@@ -588,7 +588,8 @@ def _read_run(
                 rho=_num(t["rho"]),
                 p=_num(t["p"]),
                 n=t["n"],
-                method=t.get("p_method"),
+                # a permutation p no arrangement reached is only an upper bound: say so
+                method=f"{t['p_method']}, upper bound" if t.get("p_bound") else t.get("p_method"),
             )
         )
     tests_file = folder / outputs["comparisons"]
