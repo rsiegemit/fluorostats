@@ -272,6 +272,35 @@ export function strongestMeasures<T extends { column: string }>(metrics: readonl
     .map(({ m }) => m);
 }
 
+/** A time point's mark in a sample's name ("s1.tif [t 3]", "s1_t3"): the file it is a time point of is the name without it. */
+const TIME_POINT = /(\s*\[t \d+\]|_t\d+)$/;
+
+/** The independent files behind each condition's samples when time points were counted as samples (their names without the time point). */
+export function filesPerCondition(table: { columns: string[]; rows: unknown[][] }, group: string, label: string): Map<string, number> {
+  const [gi, li] = [table.columns.indexOf(group), table.columns.indexOf(label)];
+  const files = new Map<string, Set<string>>();
+  for (const r of table.rows) {
+    const g = String(r[gi] ?? "");
+    files.set(g, (files.get(g) ?? new Set()).add(String(r[li] ?? "").replace(TIME_POINT, "")));
+  }
+  return new Map([...files].map(([g, f]) => [g, f.size]));
+}
+
+/**
+ * A run's tests when it counted a time-lapse's time points as samples: none is read as clear or not, since the
+ * time points of one file are repeated measures, not independent samples (pseudo-replication). Each says why, and
+ * what a test of the files themselves could reach: with 2 files against 2 no exact p goes below 0.33.
+ */
+export function pseudoReplicated(tests: readonly Contrast[], files: ReadonlyMap<string, number>): Contrast[] {
+  return tests.map((t) => {
+    if (t.q === null) return t;
+    const [fa, fb] = [files.get(t.a) ?? 0, files.get(t.b) ?? 0];
+    const floor = minimumP(fa, fb);
+    const reach = fa && fb ? `: ${fa} and ${fb} independent files, whose own test cannot go below p ${statText(floor)}${floor >= SIGNIFICANT ? ", so none can be clear" : ""}` : "";
+    return { ...t, q: null, reason: `its time points were counted as samples, but they are repeated measures of one file${reach}` };
+  });
+}
+
 /** Two or three words for the results list. */
 export function gist(groups: readonly StripGroup[], tests: readonly Contrast[]): string {
   const ran = strongestFirst(tests);

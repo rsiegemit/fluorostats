@@ -78,7 +78,7 @@ export function BoardBar({ board }: { board: Board }) {
 
 /** The measures on the board the run did not test (switched on, or added), in one line, and those of them a test can compare; null when every one is tested. */
 function outsideTests(board: Board) {
-  const untested = board.shown.filter((m) => !board.testsOf(m.column).some((t) => t.q !== null));
+  const untested = board.shown.filter((m) => !board.testsOf(m.column).some((t) => t.p !== null));
   const text = outsideTestsText(
     untested.map((m) => m.label),
     board.testedNames,

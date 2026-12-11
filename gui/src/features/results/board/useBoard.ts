@@ -9,6 +9,7 @@ import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts"
 import { useChosenMetrics } from "./useChosenMetrics";
 import { defaultPair, type Pair } from "./compare";
 import { familyOf, testsOf, type TestFamily } from "./words";
+import { filesPerCondition, pseudoReplicated } from "./findings";
 
 /** A tool opened in place on one result's panel. */
 export type PanelTool = "compare" | "plan";
@@ -97,8 +98,10 @@ export function useBoardState(args: BoardTables): Board {
     gi < 0 ? [] : table.rows.map((r) => String(r[gi] ?? "")),
   );
   const control = controlOf(run.config);
-  // every view reads a test treated against control
-  const tests = orientContrasts(args.tests, order, control);
+  // every view reads a test treated against control; a run that counted time points as samples has none to read
+  const oriented = orientContrasts(args.tests, order, control);
+  const pseudo = Array.isArray(run.config?.notes) && run.config.notes.some((n) => (n as { code?: unknown } | null)?.code === "time_points_as_samples");
+  const tests = pseudo ? pseudoReplicated(oriented, filesPerCondition(table, spec.groupColumn, spec.labelColumn)) : oriented;
   const all = chartableMetrics(tool, table);
   const optional = useAnalyses().data?.find((a) => a.id === tool)?.optional_metrics;
   const { shown, choose, toggle } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, optional));
