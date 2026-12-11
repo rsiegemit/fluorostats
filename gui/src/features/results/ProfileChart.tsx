@@ -42,10 +42,15 @@ export interface XAxis {
 
 const DEPTH_AXIS: XAxis = { title: "Depth below the surface (µm)", noun: "depth", read: (d) => `${fmtNumber(d)} µm deep` };
 
+/** A series' colour: its own (a step of an ordered series), else its condition colour. */
+const colorOf = (sr: { series: number; color?: string }) => sr.color ?? seriesVar(sr.series);
+
 /** A legend entry: a colour (condition) and, when lines differ by pattern, the pattern. */
 export interface LegendItem {
   name: string;
   series: number;
+  /** Its own colour, used instead of `series` (a step of an ordered series). */
+  color?: string;
   dash?: string;
   n?: number;
   /** Where the count drops with depth, after the count: "2 below 139 µm". */
@@ -162,7 +167,7 @@ export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, form
   const at = read.find((r) => r.point)?.point?.depth ?? null;
   // a small multiple leaves "± SEM" to its section, which says it once
   const banded = !domains && pts.some((p) => p.sem !== null);
-  const items = legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n, drop: drops?.get(sr.name) }));
+  const items = legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, color: sr.color, dash: sr.dash, n: sr.n, drop: drops?.get(sr.name) }));
   // a small multiple is saved with its set (its section's SVG / PNG), named by its legend
   const multiple = domains ? items.map((it) => (it.n === undefined ? it.name : `${it.name}, ${samplesText(it.n)}`)).join("; ") : undefined;
 
@@ -194,8 +199,8 @@ export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, form
 }
 
 /** A legend key: the line's pattern in its colour when it has one, else a colour square; series −1 is a neutral (pattern-only) key. */
-function LegendKey({ series, dash }: { series: number; dash?: string }) {
-  const color = series < 0 ? "var(--ink-2)" : seriesVar(series);
+function LegendKey({ series, color: own, dash }: { series: number; color?: string; dash?: string }) {
+  const color = series < 0 ? "var(--ink-2)" : colorOf({ series, color: own });
   if (dash === undefined) return <span className={s.key} style={{ background: color }} aria-hidden="true" />;
   return (
     <svg width={SWATCH.line.w} height={SWATCH.line.h} aria-hidden="true">
@@ -209,7 +214,7 @@ function ProfileLegend({ items, banded }: { items: LegendItem[]; banded: boolean
     <ul className={s.legend} aria-label="Legend">
       {items.map((it) => (
         <li key={it.name}>
-          <LegendKey series={it.series} dash={it.dash} />
+          <LegendKey series={it.series} color={it.color} dash={it.dash} />
           {it.name}
           {it.n !== undefined && <span className={s.legendN}>{it.drop ? `${samplesText(it.n)} → ${it.drop}` : samplesText(it.n)}</span>}
         </li>
@@ -256,7 +261,7 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
       {series.map(
         (sr) =>
           sr.points.some((p) => p.sem !== null) && (
-            <path key={`b-${sr.name}`} d={band(sr.points) ?? ""} className={s.band} style={{ fill: seriesVar(sr.series) }} />
+            <path key={`b-${sr.name}`} d={band(sr.points) ?? ""} className={s.band} style={{ fill: colorOf(sr) }} />
           ),
       )}
       {series.map((sr) => (
@@ -264,7 +269,7 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
           key={`l-${sr.name}`}
           d={path(sr.points) ?? ""}
           className={s.line}
-          style={{ stroke: seriesVar(sr.series) }}
+          style={{ stroke: colorOf(sr) }}
           strokeDasharray={sr.dash || undefined}
         />
       ))}
@@ -274,16 +279,16 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
           // a value of one sample is hollow: no mean of several, no band (r10 timecourse P22)
           sr.points.map((p) =>
             p.n === 1 ? (
-              <circle key={`m-${sr.name}-${p.depth}`} data-value-mark="" data-one="" className={s.hollowMark} cx={x(p.depth)} cy={geo.y(p.mean)} r={MARK_R.point} style={{ stroke: seriesVar(sr.series) }} />
+              <circle key={`m-${sr.name}-${p.depth}`} data-value-mark="" data-one="" className={s.hollowMark} cx={x(p.depth)} cy={geo.y(p.mean)} r={MARK_R.point} style={{ stroke: colorOf(sr) }} />
             ) : (
-              <circle key={`m-${sr.name}-${p.depth}`} data-value-mark="" className={s.end} cx={x(p.depth)} cy={geo.y(p.mean)} r={MARK_R.point} style={{ fill: seriesVar(sr.series) }} />
+              <circle key={`m-${sr.name}-${p.depth}`} data-value-mark="" className={s.end} cx={x(p.depth)} cy={geo.y(p.mean)} r={MARK_R.point} style={{ fill: colorOf(sr) }} />
             ),
           ),
       )}
       {labelsFit &&
         ends.map((e) => (
           <g key={`e-${e.sr.name}`}>
-            <circle className={s.end} cx={x(e.last.depth)} cy={e.y} r={MARK_R.point} style={{ fill: seriesVar(e.sr.series) }} />
+            <circle className={s.end} cx={x(e.last.depth)} cy={e.y} r={MARK_R.point} style={{ fill: colorOf(e.sr) }} />
             <text className={s.endLabel} x={x(e.last.depth) + MARK_R.point + LABEL_GAP} y={e.y} dy="0.32em">
               {e.sr.name.length > 14 ? `${e.sr.name.slice(0, 13)}…` : e.sr.name}
             </text>
@@ -301,7 +306,7 @@ function ProfileCrosshair({ geo, at, read }: { geo: ProfileGeometry; at: number;
       {read.map(
         (r) =>
           r.point && (
-            <circle key={r.name} className={s.end} cx={x(r.point.depth)} cy={y(r.point.mean)} r={MARK_R.point} style={{ fill: seriesVar(r.series) }} />
+            <circle key={r.name} className={s.end} cx={x(r.point.depth)} cy={y(r.point.mean)} r={MARK_R.point} style={{ fill: colorOf(r) }} />
           ),
       )}
     </g>
@@ -316,7 +321,7 @@ function ProfileTooltip({ left, heading, read, format }: { left: number; heading
         (r) =>
           r.point && (
             <span key={r.name} className={s.tipRow}>
-              <span className={s.key} style={{ background: seriesVar(r.series) }} />
+              <span className={s.key} style={{ background: colorOf(r) }} />
               <span className={s.tipName}>{r.name}</span>
               <span className={s.tipValue}>
                 {readValue(r.point.mean, format)}

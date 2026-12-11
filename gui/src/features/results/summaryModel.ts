@@ -273,6 +273,8 @@ export interface ProfileSeries {
   points: { depth: number; mean: number; sem: number | null; n?: number }[];
   /** SVG stroke-dasharray: a second cue beside colour (condition of a stack's curve, or compartment). */
   dash?: string;
+  /** Its own colour, used instead of `series` (a step of an ordered series, as the board draws it). */
+  color?: string;
 }
 
 /** Line patterns that tell series apart without colour, by index (solid first). */
@@ -319,7 +321,7 @@ export function nearestPoints(series: readonly ProfileSeries[], depth: number) {
   return series.map((s) => {
     let best = s.points[0] ?? null;
     for (const p of s.points) if (best && Math.abs(p.depth - depth) < Math.abs(best.depth - depth)) best = p;
-    return { name: s.name, series: s.series, point: best };
+    return { name: s.name, series: s.series, color: s.color, point: best };
   });
 }
 
