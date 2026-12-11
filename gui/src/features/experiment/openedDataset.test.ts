@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { openedDataset } from "./StartPanel";
 import { draftToOffer } from "./savedDrafts";
-import { libraryFolder, libraryRoots, usableDataset } from "./openDataset";
+import { fillStart, libraryFolder, libraryRoots, usableDataset } from "./openDataset";
+
+describe("where Fill from a folder… opens", () => {
+  it("at the dataset open now, never the previous experiment's; else that one, else the first root", () => {
+    expect(fillStart("/srv/HUVEC", "/srv/Time course", "/srv")).toBe("/srv/HUVEC");
+    // a dataset served as the root itself
+    expect(fillStart("/srv/HUVEC", null, "/srv/HUVEC")).toBe("/srv/HUVEC");
+    expect(fillStart(null, "/srv/Time course", "/srv")).toBe("/srv/Time course");
+    expect(fillStart(null, null, "/srv")).toBe("/srv");
+  });
+});
 
 describe("a place that holds datasets, never one", () => {
   it("is a library root, a home folder or a folder directly in it, on any system", () => {

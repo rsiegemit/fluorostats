@@ -16,7 +16,7 @@ import { useMemoryNote } from "./useMemoryNote";
 import { blankQuestion, controlName, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { useDuplicateQuestion } from "./Duplicates";
-import { useOpenDataset } from "./openDataset";
+import { fillStart, useOpenDataset } from "./openDataset";
 import { useLeaveOutFiles, useStackChecks } from "./useStackChecks";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
@@ -100,7 +100,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
-    startFolder: dataFolder(draft) ?? firstRoot,
+    startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
   };
 }
