@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { CONSENSUS, separations, spearman, spreadCorrelations, withConsensus } from "./spreadModel";
+import { CONSENSUS, alignedRho, separations, spearman, spreadCorrelations, withConsensus } from "./spreadModel";
+import { rhoNote } from "./SpreadSection";
 
 describe("spread statistics against the Gini", () => {
   it("ranks with ties averaged, as scipy's spearmanr", () => {
@@ -67,5 +68,15 @@ describe("spread statistics against the Gini", () => {
     expect(separations(t, ["gini"], "condition", ["regular", "gone"])).toEqual([{ column: "gini", auc: null, n: 2 }]);
     expect(separations(t, ["gini"], "condition", ["regular"])).toEqual([]);
     expect(separations(t, ["gini"], "nope", ["a", "b"])).toEqual([]);
+  });
+});
+
+describe("a signed ρ with its sign-aligned value beside it (paper 4)", () => {
+  it("turns a statistic that falls as objects cluster, and leaves the others", () => {
+    expect(alignedRho("clark_evans_r", -0.9)).toBe(0.9);
+    expect(alignedRho("morisita_index", -0.4)).toBe(-0.4);
+    expect(alignedRho("clark_evans_r", null)).toBeNull();
+    expect(rhoNote("clark_evans_r", -0.913, 12)).toBe("ρ −0.913 (aligned +0.913), n = 12");
+    expect(rhoNote("morisita_index", 0.5, 12)).toBe("ρ 0.500, n = 12");
   });
 });

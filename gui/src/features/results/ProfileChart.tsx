@@ -53,7 +53,7 @@ export interface LegendItem {
   color?: string;
   dash?: string;
   n?: number;
-  /** Where the count drops with depth, after the count: "2 below 139 µm". */
+  /** Where the count drops with depth, after the count: "2 reach deeper than 139 µm". */
   drop?: string;
 }
 

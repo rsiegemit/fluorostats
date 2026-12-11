@@ -11,6 +11,14 @@
   overflow: clip;
   flex-shrink: 0;
 }
+/* part of the dialog it is in: a hairline frame, never a raised window inside a window */
+.inDialog {
+  box-shadow: none;
+}
+.inDialog .head {
+  min-height: var(--control-sm);
+  padding-bottom: var(--space-1);
+}
 .head {
   display: flex;
   align-items: center;
@@ -36,6 +44,14 @@
 }
 .sep {
   padding: 0 var(--space-half);
+}
+/* a folder's name in the trail is cut at its end, never broken inside a word across two lines */
+.crumb,
+.here {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .crumb {
   padding: 1px var(--space-1);

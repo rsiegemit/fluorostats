@@ -124,12 +124,6 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
     <div className={s.main}>
       <TableToolbar picker={picker} file={file} tool={tool} perSample={perSample} run={run} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
       {data && columns.length > 0 && <TableCaption said={said} rows={data.rows.length} columns={columns.length} />}
-      {oriented && oriented.swapped > 0 && (
-        <p className={s.orientNote}>
-          Each pair reads as on Summary: the control (or the earlier condition) second, so δ above 0 means the first condition tends higher. {file.name} lists{" "}
-          {oriented.swapped === 1 ? "one pair" : `${oriented.swapped} pairs`} the other way round, with the opposite sign.
-        </p>
-      )}
       {charting && data && (
         <div className={s.chart} role="region" aria-label={`Chart of ${file.name}`}>
           <TableChart table={data} tool={tool} conditions={run} />
@@ -362,6 +356,12 @@ interface SortProps {
 }
 
 /** A heading's words, sorting its column (ascending, descending, off) when pressed; with Option (Alt), ← and → narrow or widen it and Home gives it its own width. */
+/** How a test table's pairs read (as on Summary: the control or the earlier condition second): said once, as the Cliff's δ header's tooltip. */
+export const DELTA_READ = "δ > 0: first condition higher";
+
+/** A column header's tooltip: its name in the file, and for Cliff's δ which way it reads. */
+export const headTitle = (name: string) => (name === "cliffs_delta" ? `${name} · ${DELTA_READ}` : name);
+
 function SortButton({ c, tool, on, sort, onSort, width, onResize }: SortProps) {
   const hint = useId();
   const alt = isMac() ? "Option" : "Alt";
@@ -376,7 +376,7 @@ function SortButton({ c, tool, on, sort, onSort, width, onResize }: SortProps) {
   };
   return (
     <>
-      <button type="button" className={s.sortButton} title={c.name} aria-describedby={hint} onClick={() => onSort(nextSort(sort, c.index))} onKeyDown={onKeyDown}>
+      <button type="button" className={s.sortButton} title={headTitle(c.name)} aria-describedby={hint} onClick={() => onSort(nextSort(sort, c.index))} onKeyDown={onKeyDown}>
         <span className={s.headText}>{c.label ?? columnLabel(c.name, tool)}</span>
         {on && (sort!.dir === "asc" ? <ArrowUp {...ICON_SM_STRONG} aria-hidden="true" /> : <ArrowDown {...ICON_SM_STRONG} aria-hidden="true" />)}
       </button>

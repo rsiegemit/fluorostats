@@ -81,6 +81,8 @@ export interface RecordView {
   leftOut?: readonly string[];
   /** How many of a depth run's measured stacks had λ beyond the depths sampled (right-censored); null when not read. Not in run_config.json. */
   censored?: number | null;
+  /** The fewest z slices of a depth run's measured stacks (its per-stack table's `n_slices`); null when not read. Not in run_config.json. */
+  fewestSlices?: number | null;
   /** How many of a depth run's measured stacks had no accepted λ fit (λ beyond the stack aside), of how many; null when not read. Not in run_config.json. */
   rejected?: { n: number; of: number } | null;
   /** Each condition's n as the run's per-sample table counts it (primary rows); a folder run's record does not say. Not in run_config.json. */
@@ -137,7 +139,11 @@ export const RECORD_LABELS: Record<string, string> = {
   ch_override: "Channel override",
   count_seg_method: "Counting threshold",
   input_dir: "Input folder",
+  pred: "Segmentation",
 };
+
+/** Settings whose empty value means none was used: "None", never "Automatic". */
+const NONE_WHEN_EMPTY = new Set(["against"]);
 
 /** Driver-recorded keys whose value is a choice of a catalog setting: said in that setting's words ("otsu" → "Otsu"). */
 const CHOICE_OF: Record<string, string> = { count_seg_method: "method" };
@@ -156,8 +162,12 @@ const UNITS: Record<string, string> = {
   bg_radius: "px",
 };
 
+/** Steps a 0 switches off (no smoothing, no background subtraction, no splitting, no pruning): said "Off", never "0 µm". */
+const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smooth_sigma_um", "min_branch_length"]);
+
 /** Keys that are not settings: identity, inputs, outputs, bookkeeping. */
 const NOT_SETTINGS = new Set([
+  "unmatched", // a scoring run's images with no partner: said with its scores (`pairingNote`), never as a setting
   "tool",
   "status",
   "manifest",
@@ -209,7 +219,8 @@ export function settingValue(key: string, v: Json): string {
   const unit = UNITS[leaf] ?? (leaf.endsWith("_um") ? "µm" : "");
   // in pixels while a run of uncalibrated files shows (`shownUnits`)
   const withUnit = (s: string) => (unit ? `${s} ${shownUnits(unit)}` : s);
-  if (v === null) return "Automatic";
+  if (v === null) return NONE_WHEN_EMPTY.has(leaf) ? "None" : "Automatic";
+  if (v === 0 && ZERO_IS_OFF.has(leaf)) return "Off";
   if (typeof v === "boolean") {
     const phrase = SWITCH_PHRASES[leaf];
     return phrase ? phrase[v ? 0 : 1] : v ? "Yes" : "No";
@@ -228,7 +239,11 @@ export function settingValue(key: string, v: Json): string {
 /** The analysis form's settings by name (to label a record as the form did). */
 export type ParamsByName = ReadonlyMap<string, Param>;
 
-const channelText = (v: Json, names: readonly string[]): string => {
+/** Channel settings whose empty value switches the measure off, not leaves the channel to the run. */
+const OFF_WHEN_EMPTY = new Set(["associate_channel"]);
+
+const channelText = (v: Json, names: readonly string[], leaf = ""): string => {
+  if (v === null && OFF_WHEN_EMPTY.has(leaf)) return "Off";
   // the quant commands record --channel as typed: "1" is a channel's place, not a name
   if (typeof v === "string" && /^\d+$/.test(v)) return channelText(Number(v), names);
   if (typeof v !== "number") return v === null ? "Chosen automatically" : settingValue("channel", v);
@@ -244,16 +259,32 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   const chosen = params?.get(CHOICE_OF[leaf] ?? "")?.choice_labels?.[typeof v === "string" ? v : ""];
   if (!param && chosen) return { key, label: settingLabel(key, params), value: chosen.replace(/\s*\(.*\)$/, "") };
   if (!param) {
-    const value = /(^|_)channel$/.test(leaf) ? channelText(v, channelNames) : settingValue(key, v);
+    const value = /(^|_)channel$/.test(leaf) ? channelText(v, channelNames, leaf) : settingValue(key, v);
     return { key, label: settingLabel(key, params), value };
   }
   let value: string;
-  if (param.kind === "channel") value = channelText(v, channelNames);
+  if (param.kind === "channel") value = channelText(v, channelNames, leaf);
   else if (param.kind === "boolean" && typeof v === "boolean") value = (param.invert ? !v : v) ? "Yes" : "No";
   else if (param.kind === "choice" && typeof v === "string") value = param.choice_labels?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
+  else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = "Off";
   else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${param.unit}`;
   else value = settingValue(key, v);
   return { key, label: param.label, value };
+}
+
+/** The Live/Dead channel settings a run left to itself ("Chosen automatically"), named by the channels its per-stack table
+    says each stack used (`live_channel_name`, `dead_channel_name`), and how: by name, or by position in the stacks its
+    notes flag (`ChannelFlag`); `settings` itself when the table was not read. */
+export function withChosenChannels(settings: Setting[], used: { live: readonly string[]; dead: readonly string[] } | null, flags: readonly ChannelFlag[]): Setting[] {
+  if (!used) return settings;
+  return settings.map((s) => {
+    const role = s.key === "live_channel" ? "live" : s.key === "dead_channel" ? "dead" : null;
+    const names = role ? used[role] : [];
+    if (!role || s.value !== "Chosen automatically" || names.length === 0) return s;
+    const byPlace = flags.filter((f) => !f.roles.length || f.roles.includes(role)).length;
+    const how = byPlace ? `taken by position in ${byPlace} ${byPlace === 1 ? "stack" : "stacks"}` : `chosen by ${names.length === 1 ? "its name" : "their names"}`;
+    return { ...s, value: `${names.join(", ")} (${how})` };
+  });
 }
 
 export function flatten(obj: Obj, prefix = ""): [string, Json][] {

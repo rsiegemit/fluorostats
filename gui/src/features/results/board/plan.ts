@@ -21,10 +21,16 @@ export const neededN = (points: readonly CurvePoint[], target: number): number |
 /** The planned sizes the power command simulates: 3 to 12 per condition. */
 export const PLAN_NS = "3,4,5,6,7,8,9,10,11,12";
 
-const pct = (v: number) => fmtPercent(v, 0).replace(" %", "\u202f%");
+const pct = (v: number) => fmtPercent(v, 0).replace(" %", "\u00a0%");
+
+/** From this simulated chance a clear result is all but certain: said so, never "about a 100 % chance" (ext L4). */
+const ALMOST_SURE = 0.99;
 
 /** "a 60 % chance", "an 80 % chance". */
 const chance = (v: number) => `${/^(8|11|18)/.test(pct(v)) ? "an" : "a"} ${pct(v)} chance`;
+
+/** "would give about a 60 % chance of a clear result", or from 99 % "would almost certainly (≥ 99 %) give a clear result". */
+const wouldGive = (v: number, only = "") => (v >= ALMOST_SURE ? `would almost certainly (≥\u00a0${pct(ALMOST_SURE)}) give a clear result` : `would give ${only}about ${chance(v)} of a clear result`);
 
 const WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const count = (n: number) => WORDS[n] ?? String(n);
@@ -100,11 +106,11 @@ export function planVerdict(points: readonly CurvePoint[], target: number): stri
   const n = neededN(points, target);
   // the simulated chance at that size, never the target it passed (r10 cells I-k: "80 %" where the simulation gave 100 %)
   const at = points.find((p) => p.n === n)?.power ?? target;
-  if (n !== null && atSmallest(points, n)) return `${count(n)} or fewer samples per condition would give about ${chance(at)} of a clear result (already at the smallest size tried), if the difference is as large as the one measured.`;
-  if (n !== null) return `${count(n)} samples per condition would give about ${chance(at)} of a clear result, if the difference is as large as the one measured.`;
+  if (n !== null && atSmallest(points, n)) return `${count(n)} or fewer samples per condition ${wouldGive(at)} (already at the smallest size tried), if the difference is as large as the one measured.`;
+  if (n !== null) return `${count(n)} samples per condition ${wouldGive(at)}, if the difference is as large as the one measured.`;
   const last = points[points.length - 1];
   if (!last) return "The simulation gave no estimate.";
-  return `Even ${last.n} samples per condition would give only about ${chance(last.power)} of a clear result, if the difference is as large as the one measured.`;
+  return `Even ${last.n} samples per condition ${wouldGive(last.power, "only ")}, if the difference is as large as the one measured.`;
 }
 
 /**
@@ -143,5 +149,6 @@ export function planFacts(points: readonly CurvePoint[], target: number, nA: num
 function chanceNow(points: readonly CurvePoint[], nA: number, nB: number, alpha: number): Fact[] {
   if (minimumP(nA, nB) >= alpha) return [{ value: pct(0), label: `chance now: with ${nA} and ${nB} samples no test can reach p < ${statText(alpha)}` }];
   const now = nA === nB ? points.find((p) => p.n === nA) : undefined;
-  return now ? [{ value: pct(now.power), label: `chance now, with ${nA} samples each (${simulationError(now.power)})` }] : [];
+  // a simulated chance, never an exact one: "about", with its Monte Carlo error (corr 15.2)
+  return now ? [{ value: `about ${pct(now.power)}`, label: `chance now, with ${nA} samples each (${simulationError(now.power)})` }] : [];
 }

@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { Analysis } from "@/api/types";
+import { measureCommands } from "./boardMeasures";
 import { actionCommands } from "./paletteCommands";
-import { rank } from "./paletteModel";
+import { groupRanked, rank } from "./paletteModel";
+import { withMoreRows } from "./usePaletteResults";
 
 const commands = actionCommands(() => () => {});
 const found = (query: string) => rank(commands, query).map((r) => r.item.id);
@@ -31,5 +34,62 @@ describe("the palette's commands", () => {
     for (const id of ["compare", "plan", "make-figure"]) actionCommands(go, "job=7").find((c) => c.id === id)!.run();
     actionCommands(go).find((c) => c.id === "plan")!.run();
     expect(to).toEqual(["/results?job=7&tool=compare", "/results?job=7&tool=plan", "/results?job=7&tool=figure", "/results?tool=plan"]);
+  });
+
+  it("names the latest run in the address from Explore, so the tool asked for is never dropped on the way, and says which run", () => {
+    const to: string[] = [];
+    const go = (t: string) => () => void to.push(t);
+    const fromExplore = actionCommands(go, "job=latest", false);
+    fromExplore.find((c) => c.id === "plan")!.run();
+    expect(to).toEqual(["/results?job=latest&tool=plan"]);
+    expect(fromExplore.find((c) => c.id === "plan")!.detail).toBe("On the latest run's board, its strongest measure");
+    expect(actionCommands(go, "job=7", true).find((c) => c.id === "plan")!.detail).toBe("On this run's board, its strongest measure");
+  });
+});
+
+describe("the palette's measures of a run", () => {
+  const depth = { id: "depth", title: "Dye penetration with depth", tested_metrics: ["lambda_um", "auc_normalized"], optional_metrics: {} } as unknown as Analysis;
+  const measures = measureCommands(depth, "job=4", "Measures of the latest run", () => () => {});
+  const ids = (query: string) => rank(measures, query).map((r) => r.item.id);
+
+  it("finds λ by the words people type for it, and the AUC by its own, each its card's measure", () => {
+    expect(ids("lambda")[0]).toBe("measure:lambda_um");
+    expect(ids("censored")[0]).toBe("measure:lambda_um");
+    expect(ids("auc")[0]).toBe("measure:auc_normalized");
+    expect(ids("area under")[0]).toBe("measure:auc_normalized");
+  });
+
+  it("lists nothing without a finished run to open", () => {
+    expect(measureCommands(depth, null, "x", () => () => {})).toEqual([]);
+    expect(measureCommands(undefined, "job=4", "x", () => () => {})).toEqual([]);
+  });
+
+  it("opens the run's board and scrolls its card into view once drawn, with focus on it", async () => {
+    const to: string[] = [];
+    const [lambda] = measureCommands(depth, "job=4", "x", (t) => () => void to.push(t));
+    lambda!.run();
+    expect(to).toEqual(["/results?job=4"]);
+    const card = document.createElement("section");
+    card.id = "result-lambda_um";
+    card.scrollIntoView = vi.fn();
+    document.body.append(card);
+    await vi.waitFor(() => expect(card.scrollIntoView).toHaveBeenCalled());
+    expect(document.activeElement).toBe(card);
+    card.remove();
+  });
+});
+
+describe("a group cut short", () => {
+  it("ends in an “and N more” row that shows the rest, and keeps the palette open", () => {
+    const show = vi.fn();
+    const items = Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, group: "Stacks in Gel A", title: `sample ${i}`, icon: null, run: () => {} }));
+    const [group] = withMoreRows(groupRanked(rank(items, "sample"), "sample"), show);
+    const last = group!.entries.at(-1)!.item;
+    expect(group!.entries).toHaveLength(9);
+    expect(last.title).toBe("and 1 more");
+    expect(last.keepOpen).toBe(true);
+    last.run();
+    expect(show).toHaveBeenCalledWith("Stacks in Gel A");
+    expect(withMoreRows(groupRanked(rank(items, "sample"), "sample", 5, new Set(["Stacks in Gel A"])), show)[0]!.entries).toHaveLength(9);
   });
 });

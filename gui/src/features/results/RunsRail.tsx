@@ -7,6 +7,7 @@ import { Badge, IconButton, PanelHeader, Skeleton, ProgressLine } from "@/compon
 import { fmtWhen, isActive, progress, progressText, runStart, jobStatusLabel, jobStatusTone } from "@/features/jobs/jobModel";
 import { groupRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { basename, dirname } from "@/lib/format";
+import { middleTruncate } from "@/lib/distinctNames";
 import { OpenRunFolder } from "./OpenRunFolder";
 import { opensMenu } from "@/features/experiment/TileMenu";
 import { RunRowMenu, runRowItems } from "./RunRowMenu";
@@ -106,6 +107,22 @@ function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps)
   );
 }
 
+/** The most characters of a run's name the rail shows on its line. */
+const RAIL_CHARS = 30;
+
+/**
+ * A run's name as the rail shows it: cut in the middle, never its distinguishing end, the part after its last " · "
+ * ("· Sensitivity 1.3") or a window after its last comma (", 0–10 µm"), so runs of one name stay told apart (aes A11,
+ * huv L9, paper 13); whole on hover.
+ */
+export function railTitle(title: string, max = RAIL_CHARS): string {
+  const dot = title.lastIndexOf(" · ");
+  const comma = title.lastIndexOf(", ");
+  const at = dot >= 0 ? dot : comma >= 0 && /\d/.test(title.slice(comma)) ? comma : -1;
+  const tail = at >= 0 ? Math.min(title.length - at, max - 4) : 0;
+  return middleTruncate(title, max, tail);
+}
+
 function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: boolean; label: ReturnType<typeof useRunLabel>; onSelect: Props["onSelect"] }) {
   const p = progress(job);
   const { title, detail } = label(job);
@@ -137,7 +154,11 @@ function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: b
         }}
       >
         <span className={s.row}>
-          <span className={s.name}>{title}</span>
+          {/* read out whole; shown cut in its middle when long */}
+          <span className={s.name} aria-hidden={railTitle(title) !== title || undefined}>
+            {railTitle(title)}
+          </span>
+          {railTitle(title) !== title && <span className="visually-hidden">{title}</span>}
           {job.status !== "succeeded" && <Badge tone={jobStatusTone(job)}>{jobStatusLabel(job)}</Badge>}
           {/* on the title line, so two runs of one name are told apart even when the detail is cut */}
           {!active && <span className={s.when}>{fmtWhen(runStart(job))}</span>}

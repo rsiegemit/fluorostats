@@ -52,7 +52,7 @@ describe("changeSentence", () => {
     const prev = snap({ surface: "detect" }, "2", "1.0");
     const next = snap({ surface: "first_slice" }, "5", "1.5");
     expect(changeSentence(prev, next, PARAMS)).toBe(
-      "With gel surface at first slice instead of detect automatically, 3 more structures found and share of gel volume rose from 1.0\u202f% to 1.5\u202f%.",
+      "With gel surface set to “First slice” instead of “Detect automatically”, 3 more structures found and share of gel volume rose from 1.0\u202f% to 1.5\u202f%.",
     );
     const blank = { ...next, request: { ...next.request, body: { ...next.request.body, blank: "/d/blank 2.oib" } } };
     expect(changeSentence(next, blank, PARAMS)).toBe("With the blank at blank 2.oib instead of control.oib, the readout did not change.");

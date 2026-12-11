@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Analysis } from "@/api/types";
 import { datasetChannels, defaultAnalysis, holdsBlanks, rememberAnalysis } from "./defaultAnalysis";
 
-const analyses = ["quant3d", "quant2d", "depth", "viability"].map((id) => ({ id, title: id }) as Analysis);
+// as the catalog serves them: what each does is in its flags, which the rule reads (never the ids of the suited ones)
+const flags: Record<string, Partial<Analysis>> = { depth: { fits_windows: true }, viability: { found_classes: ["live", "dead"] } };
+const analyses = ["quant3d", "quant2d", "depth", "viability"].map((id) => ({ id, title: id, ...flags[id] }) as Analysis);
 
 describe("the analysis Explore and Experiment open on", () => {
   beforeEach(() => window.localStorage.clear());
@@ -26,10 +28,13 @@ describe("the analysis Explore and Experiment open on", () => {
     expect(defaultAnalysis(analyses.filter((a) => a.id !== "depth"), 40, ["FITC"], true)?.id).toBe("quant3d");
   });
 
-  it("says whether a folder holds stacks named as having no dye, never taking a control for one", () => {
-    const vol = (name: string) => ({ name, path: `/d/${name}`, kind: "volume" as const });
+  it("sees a blank wherever the Explore rail lists one under Blanks: named as having no dye, or just “control” beside the samples", () => {
+    const vol = (name: string) => ({ name, path: `/d/Gel 5%/${name}`, kind: "volume" as const });
     expect(holdsBlanks([vol("s1.tif"), vol("no fluo 2.tif")])).toBe(true);
-    expect(holdsBlanks([vol("s1.tif"), vol("control.tif")])).toBe(false);
+    // a condition folder of dye stacks and a lone "control" stack, as the rail shows it (one rule: looksLikeBlank)
+    expect(holdsBlanks([vol("dextran 1.oib"), vol("dextran 2.oib"), vol("control.oib")])).toBe(true);
+    // a sample whose name only includes the word is a condition's stack, never a blank
+    expect(holdsBlanks([vol("s1.tif"), vol("control 2.tif")])).toBe(false);
     expect(holdsBlanks([vol("s1.tif"), { ...vol("blank"), kind: "folder" as const }])).toBe(false);
     expect(holdsBlanks([])).toBe(false);
   });

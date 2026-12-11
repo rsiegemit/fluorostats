@@ -15,9 +15,9 @@ describe("a plan from a small pilot", () => {
   });
 
   it("says “or fewer” when the target is reached already at the smallest size tried", () => {
-    expect(planVerdict(curve, 0.8)).toMatch(/^Three or fewer samples per condition would give about an? \d+\u202f% chance of a clear result \(already at the smallest size tried\), if the difference is as large as the one measured\.$/);
+    expect(planVerdict(curve, 0.8)).toMatch(/^Three or fewer samples per condition would give about an? \d+\u00a0% chance of a clear result \(already at the smallest size tried\), if the difference is as large as the one measured\.$/);
     expect(planVerdict(curve, 0.95)).toMatch(/^Four samples per condition would give/);
-    expect(planFacts(curve, 0.8, 3, 3)[0]).toEqual({ value: "3 or fewer", label: "samples per condition for 80 %" });
+    expect(planFacts(curve, 0.8, 3, 3)[0]).toEqual({ value: "3 or fewer", label: "samples per condition for 80 %" });
   });
 });
 

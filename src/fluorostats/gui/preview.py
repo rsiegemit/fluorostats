@@ -40,6 +40,7 @@ from ..notes import collecting
 from ..manifest import DEPTH_BOUNDS, Bound, depth_reducer_problems, window_problems
 from ..colors import DEAD_RGB, LIVE_RGB
 from ..qc import FOUND_RGB
+from ..render3d import _laplacian_smooth
 from ..report import OBJECT_DIAMETERS
 from .catalog import GUI_AUC_WINDOWS, click_bounds, click_defaults
 from .security import confine
@@ -739,6 +740,11 @@ def get_overlay(request: Request, key: str, axis: Axis = "z", index: int = 0):
     return png(rgba)
 
 
+# Below this many slices a surface's slice steps are smoothed, by this many passes.
+THIN_SLICES = 20
+THIN_SMOOTHING = 3
+
+
 @router.get("/{key}/mesh")
 def get_mesh(request: Request, key: str, max_vertices: int = 400_000, label: int | None = None):
     """An isosurface of everything found (or of one class, ``label``, of a two-class
@@ -759,6 +765,11 @@ def get_mesh(request: Request, key: str, max_vertices: int = 400_000, label: int
         if len(verts) <= max_vertices or step >= 8:
             break
         step *= 2
+    # a stack of few slices: each slice is a thick step, and the staircase reads as extruded
+    # columns; a few smoothing passes round it as the structures are (`render3d`'s, which keep
+    # every face, so nothing found is lost)
+    if found.shape[0] < THIN_SLICES:
+        verts = _laplacian_smooth(verts, faces, n_iter=THIN_SMOOTHING)
     # unpad, and place a central region's surface where the region is in the stack
     shift = np.array(res.voxel_size_um) * (1, 1 - res.origin[0], 1 - res.origin[1])
     verts = (verts - shift).astype("<f4")[:, ::-1]  # to x, y, z

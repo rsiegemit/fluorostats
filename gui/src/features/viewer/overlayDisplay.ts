@@ -1,3 +1,5 @@
+import type { Analysis } from "@/api/types";
+import { useAnalyses } from "@/api/hooks";
 import type { Overlay } from "@/app/store";
 import type { FoundToken } from "@/features/volume3d/renderer";
 
@@ -18,18 +20,36 @@ export interface FoundClass {
   token: FoundToken;
 }
 
+/** A class the catalog says an analysis's preview outlines (`Analysis.found_classes`). */
+export type FoundClassName = NonNullable<Analysis["found_classes"]>[number];
+
 const ONE_CLASS: FoundClass[] = [{ label: null, name: null, token: "--found" }];
 // Live in the pale green ink and dead in the magenta, as the live and dead dyes glow (calcein
 // green, EthD/PI red) and as the saved projections draw them (colors.py LIVE_RGB / DEAD_RGB).
-const LIVE_DEAD: FoundClass[] = [
-  { label: 1, name: "Live", token: "--found-2" },
-  { label: 2, name: "Dead", token: "--found" },
-];
+const CLASS: Record<FoundClassName, Pick<FoundClass, "name" | "token">> = {
+  found: { name: "Found", token: "--found" },
+  live: { name: "Live", token: "--found-2" },
+  dead: { name: "Dead", token: "--found" },
+};
+// one list per set of classes, so a component's effects see the same classes as the same list
+const lists = new Map<string, FoundClass[]>();
 
-/** The classes an overlay draws: live and dead apart for a Live/Dead preview (`preview.py`
-    labels them as bits, 1 and 2; a surface of one class takes every voxel with its bit), one
-    class for every other analysis. */
-export const foundClasses = (overlay: Pick<Overlay, "analysis">): FoundClass[] => (overlay.analysis === "viability" ? LIVE_DEAD : ONE_CLASS);
+/** The classes an overlay draws, from the catalog's `found_classes` in the overlay's order: one
+    class, unnamed, when the analysis outlines one (or the catalog has not said); else each class
+    apart (`preview.py` labels them as bits, 1, 2, …; a surface of one class takes every voxel
+    with its bit). */
+export function foundClasses(classes: readonly FoundClassName[] | undefined): FoundClass[] {
+  if (!classes || classes.length < 2) return ONE_CLASS;
+  const id = classes.join(",");
+  if (!lists.has(id)) lists.set(id, classes.map((c, i) => ({ label: 2 ** i, ...CLASS[c] })));
+  return lists.get(id)!;
+}
+
+/** The classes the catalog says the overlay's analysis outlines (undefined until it has loaded). */
+export function useFoundClassNames(overlay: Pick<Overlay, "analysis"> | null): readonly FoundClassName[] | undefined {
+  const { data } = useAnalyses();
+  return overlay ? data?.find((a) => a.id === overlay.analysis)?.found_classes : undefined;
+}
 
 /** One entry of an outline key: its name and the CSS background of its swatch. */
 export interface KeyEntry {
@@ -37,13 +57,13 @@ export interface KeyEntry {
   swatch: string;
 }
 
-// A pixel in both masks counts in both coverages, so the overlay draws it in both inks, alternating.
-const BOTH: KeyEntry = { name: "Both", swatch: "conic-gradient(var(--found-2) 0 50%, var(--found) 0)" };
-
 /** The key of a 2D overlay of several classes (none for one class): each class in its ink and,
-    for Live/Dead, the pixels in both masks (`preview.py` label 3). */
-export const overlayKey = (overlay: Pick<Overlay, "analysis">): KeyEntry[] => {
-  const named = foundClasses(overlay).filter((c) => c.name);
+    for two classes, the pixels in both masks (`preview.py` label 3), which count in both
+    coverages, so the overlay draws them in both inks, alternating. */
+export const overlayKey = (classes: readonly FoundClassName[] | undefined): KeyEntry[] => {
+  const named = foundClasses(classes).filter((c) => c.name);
   if (named.length < 2) return [];
-  return [...named.map((c) => ({ name: c.name!, swatch: `var(${c.token})` })), ...(overlay.analysis === "viability" ? [BOTH] : [])];
+  const [a, b] = named;
+  const both = named.length === 2 ? [{ name: "Both", swatch: `conic-gradient(var(${a!.token}) 0 50%, var(${b!.token}) 0)` }] : [];
+  return [...named.map((c) => ({ name: c.name!, swatch: `var(${c.token})` })), ...both];
 };

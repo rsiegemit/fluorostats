@@ -42,36 +42,42 @@ def test_no_legend_is_nothing_to_fit(axes):
     assert fit_legend(fig, ax) is False
 
 
-def test_a_legend_over_the_lines_goes_beside_the_plot_and_the_figure_widens(axes):
+def _below_the_plot(fig, ax):
+    """Whether the legend of ``ax`` sits under the plot and its x-axis title, within the
+    figure's width."""
+    renderer = fig.canvas.get_renderer()
+    box = ax.get_legend().get_window_extent(renderer)
+    return box.y1 <= ax.xaxis.get_tightbbox(renderer).y0 and box.width <= fig.bbox.width
+
+
+def test_a_legend_over_the_lines_goes_below_the_plot_and_the_figure_grows_taller(axes):
+    # tc aes 9: beside the plot a legend took 45 % of the figure's width
     fig, ax = axes
     long = "A very long condition name that keeps going well past any reasonable chart label width"
     _curves(ax, ["Cond 1", "Cond 2", "Cond 3", "Cond 4", "Cond 5", "Cond 6", f"{long}\nλ=21 µm"])
+    ax.set_xlabel("Depth (µm)")
     ax.legend()
     fig.canvas.draw()  # as the figure is laid out before it is fitted
     assert fit_legend(fig, ax) is True
     legend = ax.get_legend()
-    renderer = fig.canvas.get_renderer()
-    assert legend.get_window_extent(renderer).x0 >= ax.get_window_extent(renderer).x1
-    assert fig.get_figwidth() > 4.6
+    assert _below_the_plot(fig, ax)
+    assert fig.get_figwidth() == pytest.approx(4.6) and fig.get_figheight() > 3.6
     texts = [t.get_text() for t in legend.get_texts()]
     assert texts[:6] == [f"Cond {i}" for i in range(1, 7)]
     first, second = texts[6].split("\n")
     assert first == "A very long condition name that keeps…" and second == "λ=21 µm"
 
 
-def test_a_legend_taller_than_the_plot_takes_columns(axes):
+def test_a_legend_of_many_entries_takes_as_many_columns_as_the_width_holds(axes):
     fig, ax = axes
     _curves(ax, [f"Group {i:02d} (n=2)\nλ=21±0 µm" for i in range(1, 13)])
     ax.legend()
     fig.canvas.draw()  # as the figure is laid out before it is fitted
     assert fit_legend(fig, ax) is True
-    legend = ax.get_legend()
-    renderer = fig.canvas.get_renderer()
-    assert legend._ncols > 1
-    assert legend.get_window_extent(renderer).height <= ax.get_window_extent(renderer).height
+    assert ax.get_legend()._ncols > 1 and _below_the_plot(fig, ax)
 
 
-def test_a_legend_over_bars_or_scattered_points_goes_beside_the_plot(axes):
+def test_a_legend_over_bars_or_scattered_points_goes_below_the_plot(axes):
     # W38b: the retention chart's legend sat over its bars (only lines were checked)
     fig, ax = axes
     for i, name in enumerate(["Glass deep", "Hollow deep", "Glass short", "Hollow short"]):
@@ -79,8 +85,7 @@ def test_a_legend_over_bars_or_scattered_points_goes_beside_the_plot(axes):
     ax.legend(loc="lower left")
     fig.canvas.draw()
     assert fit_legend(fig, ax) is True
-    renderer = fig.canvas.get_renderer()
-    assert ax.get_legend().get_window_extent(renderer).x0 >= ax.get_window_extent(renderer).x1
+    assert _below_the_plot(fig, ax)
     fig2, ax2 = plt.subplots(figsize=(4.6, 3.6))
     grid = np.mgrid[0:2:21j, 0:0.3:16j].reshape(2, -1)  # points over the whole lower band
     ax2.scatter(grid[0], grid[1], label="points")

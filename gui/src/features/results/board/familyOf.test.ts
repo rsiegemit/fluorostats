@@ -43,10 +43,10 @@ const g = (name: string): StripGroup => ({ name, series: 0, points: [], mean: 1,
 
 describe("a measure's correction family", () => {
   it("counts only the tests corrected together with the measure's, never the whole run's", () => {
-    expect(familyOf(tests, "auc_normalized_0_100um")).toEqual({ n: 18, ofRun: false });
+    expect(familyOf(tests, "auc_normalized_0_100um")).toEqual({ n: 18, ofRun: false, measure: "normalised AUC" });
     expect(familyOf(tests, "lambda_um")).toEqual({ n: 1, ofRun: false });
     expect(familyOf(tests, "no_such_column")).toEqual({ n: 0, ofRun: false });
-    expect(familyOf(tests.slice(0, 18), "auc_normalized_full")).toEqual({ n: 18, ofRun: true });
+    expect(familyOf(tests.slice(0, 18), "auc_normalized_full")).toEqual({ n: 18, ofRun: true, measure: "normalised AUC" });
   });
 
   it("puts the family's own size in Compare, the figure caption and Plan", () => {
@@ -55,7 +55,8 @@ describe("a measure's correction family", () => {
     expect(facts[2]!.label).toBe("p = 0.4 from a single test");
     const auc = familyOf(tests, "auc_normalized_0_100um");
     const aucFacts = compareFacts(lambda, g("Gel A"), g("Gel B 1%"), tests.slice(0, 6), auc);
-    expect(aucFacts[2]!.label).toBe("p = 0.03 before the Benjamini–Hochberg correction over the 18 tests of the run that tested it");
+    // the run's own family named by its measure, never "the tests of the run that tested it" (tc L8)
+    expect(aucFacts[2]!.label).toBe("p = 0.03 before the Benjamini–Hochberg correction over this run's 18 normalised AUC tests");
     const caption = figureCaption(lambda, [g("Gel B 1%"), g("Gel B 1.5%")], tests[18]!, lam);
     expect(caption).toContain("(a single test, not corrected)");
     expect(caption).not.toMatch(/19|1 group pairs/);

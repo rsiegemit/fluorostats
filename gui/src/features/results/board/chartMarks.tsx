@@ -91,7 +91,10 @@ const HEAD = { half: 0.9, long: 1.8 } as const;
  * bound to the value axis's end (`to`), an arrowhead there, never as a dot at a value it does not have. Along the
  * axis `along` ("x" in rows, "y" in columns); `at` is its place across the axis. With no recorded bound, the head alone.
  */
-export function CensoredArrow({ g, bound, from, to, at, along, color }: { g: Pick<StripGroup, "name">; bound: number | null; from: number | null; to: number; at: number; along: "x" | "y"; color: string }) {
+/** How far a row's censored count sits above its arrow. */
+const COUNT_RISE = "-0.4em";
+
+export function CensoredArrow({ g, bound, from, to, at, along, color, count = 1 }: { g: Pick<StripGroup, "name">; bound: number | null; from: number | null; to: number; at: number; along: "x" | "y"; color: string; count?: number }) {
   // the head points the way the axis grows: right in rows, up in columns (to is above from)
   const dir = along === "x" ? 1 : -1;
   const [h, l] = [HEAD.half * R, HEAD.long * R];
@@ -100,9 +103,15 @@ export function CensoredArrow({ g, bound, from, to, at, along, color }: { g: Pic
   const line = along === "x" ? { x1: start, x2: to - l, y1: at, y2: at } : { x1: at, x2: at, y1: start, y2: to + l };
   return (
     <g className={s.censored} data-censored="" style={{ stroke: color, fill: color }}>
-      <title>{censoredText(g, bound)}</title>
+      <title>{count > 1 ? `${count} samples beyond: ${censoredText(g, bound)}` : censoredText(g, bound)}</title>
       <line {...line} />
       <path d={head} />
+      {/* several censored samples of one row: one arrow, their count at its start ("6 >"), never a sawtooth of heads (tc L18) */}
+      {count > 1 && along === "x" && (
+        <text className={s.censoredCount} x={start} y={at} dy={COUNT_RISE} textAnchor="start" aria-hidden="true">
+          {`${count} >`}
+        </text>
+      )}
     </g>
   );
 }

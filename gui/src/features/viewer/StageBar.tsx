@@ -11,7 +11,7 @@ import { folderStacks, positionText, stepStack } from "@/features/library/stackM
 import { basename, dirname, fileStem } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { DisplayPanel } from "./DisplayPanel";
-import { overlayKey } from "./overlayDisplay";
+import { overlayKey, useFoundClassNames } from "./overlayDisplay";
 import s from "./StageBar.module.css";
 
 
@@ -116,6 +116,7 @@ const outlinesTip = (preview: boolean, projection: boolean) =>
 /** Over the image: the stack's name and place on the left, the view's tools on the right. */
 export function StageBar(p: StageBarProps) {
   const overlay = useApp((st) => st.overlay);
+  const key = overlayKey(useFoundClassNames(overlay));
   const { place, neighbour } = usePlace(p.meta.path);
   const setCompare = useApp((st) => st.setCompare);
   const compare = neighbour ? { key: "compare", label: `Compare with ${fileStem(basename(neighbour))}`, onSelect: () => setCompare([p.meta.path, neighbour]) } : null;
@@ -149,9 +150,9 @@ export function StageBar(p: StageBarProps) {
         <Tooltip content={outlinesTip(!!overlay, p.mip && p.mode !== "3d")} shortcut="outlines">
           <Switch label="Outlines" showLabel checked={!!overlay?.visible} disabled={!overlay || (p.mip && p.mode !== "3d")} onChange={p.onOutlines} />
         </Tooltip>
-        {overlay?.visible && overlayKey(overlay).length > 0 && (
+        {overlay?.visible && key.length > 0 && (
           <ul className={s.key} aria-label="Outline colours">
-            {overlayKey(overlay).map((c) => (
+            {key.map((c) => (
               <li key={c.name}>
                 <span className={s.swatch} style={{ background: c.swatch }} aria-hidden="true" />
                 {c.name}

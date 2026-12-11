@@ -41,8 +41,22 @@ export function countsPath(counts: readonly number[], width: number, height: num
 }
 
 /** A depth preview's mean signal above the blank per slice, top first, for the column's area (below the blank, or none, as 0). */
-export function profileSignal(profile: { bg_subtracted: readonly (number | null)[] }): number[] {
-  return profile.bg_subtracted.map((v) => (v !== null && Number.isFinite(v) && v > 0 ? v : 0));
+export function profileSignal(profile: { bg_subtracted: readonly (number | null)[]; depth_um?: readonly number[] }, planes?: { slices: number; zStepUm: number; surfaceUm: number | null }): number[] {
+  const signal = profile.bg_subtracted.map((v) => (v !== null && Number.isFinite(v) && v > 0 ? v : 0));
+  if (!planes || signal.length === planes.slices || !profile.depth_um || planes.zStepUm <= 0) return signal;
+  // a profile measured from the detected surface, not from the first slice: each slice takes the profile's value at its
+  // depth below that surface (the nearest within half a slice), and nothing above the surface or past the profile's end.
+  // Depth 0 is the first slice wholly below the surface's slice (`surface.surface_registered_profile`), one step past it.
+  const depths = profile.depth_um;
+  const offset = (planes.surfaceUm ?? 0) + planes.zStepUm;
+  return Array.from({ length: planes.slices }, (_, i) => {
+    const d = i * planes.zStepUm - offset;
+    let best = -1;
+    depths.forEach((x, k) => {
+      if (Math.abs(x - d) <= planes.zStepUm / 2 && (best < 0 || Math.abs(x - d) < Math.abs(depths[best]! - d))) best = k;
+    });
+    return best < 0 ? 0 : (signal[best] ?? 0);
+  });
 }
 
 /** The plane where the most was found (the first of a tie), or null when nothing was found. */

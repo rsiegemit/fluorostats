@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { Button, Notice, NoticeActions } from "@/components";
-import { APP_NAME } from "@/lib/appName";
+import { RUNS_FOLDER } from "@/lib/copy";
 
 const TITLE = "Write into your data?";
 
@@ -22,7 +22,7 @@ export function DataFolderAsk({ text, folder, busy, onWrite, onKeep }: { text: s
         <span id={id}>{text}</span>
         <NoticeActions alert>
           <Button size="sm" ref={keep} onClick={onKeep}>
-            Keep with {APP_NAME}'s runs
+            Keep in “{RUNS_FOLDER}”
           </Button>
           <Button size="sm" loading={busy} onClick={onWrite}>
             Write into “{folder}”

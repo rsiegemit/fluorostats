@@ -19,12 +19,15 @@ export function JobRow({
   cancelling,
   onCancel,
   onOpen,
+  side = false,
 }: {
   job: Job;
   now: number;
   cancelling: boolean;
   onCancel: () => void;
   onOpen: () => void;
+  /** A side analysis (a trend, a plan) listed under its run: set in under it. */
+  side?: boolean;
 }) {
   const label = useRunLabel()(job);
   const active = isActive(job.status);
@@ -33,7 +36,7 @@ export function JobRow({
   const detail = active ? progressText(job) : fmtWhen(runStart(job));
   const eta = remainingText(job, now);
   return (
-    <li className={s.item}>
+    <li className={side ? `${s.item} ${s.itemSide}` : s.item}>
       <div className={s.itemTop}>
         <button type="button" className={s.label} title={job.label} aria-label={`${openWords(job)}: ${label.title}`} onClick={onOpen}>
           {label.title}

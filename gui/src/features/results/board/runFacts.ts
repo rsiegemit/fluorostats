@@ -7,7 +7,7 @@ import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { CONTROL_SERIES, figureSeriesHex, seriesHex } from "@/lib/color";
+import { CONTROL_SERIES, cssVar, figureSeriesHex, seriesHex } from "@/lib/color";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries } from "@/features/commands/commandModel";
 
@@ -55,12 +55,11 @@ export function controlOf(config: Config): string | null {
   return typeof marked?.name === "string" ? marked.name : null;
 }
 
-/** The control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker. */
-const LEGACY_CONTROL_GREY = "#a39e95"; // token-exempt: a value old run files hold
 /** The paper grey (--fig-c-ctrl) runs wrote before the figure palette's 2026-12 contrast check moved it. */
 const LEGACY_PAPER_GREY = "#5e5a54"; // token-exempt: a value old run files hold
 /** The control's default greys as Experiment writes them when the user keeps it: the paper grey (--fig-c-ctrl), the screen grey (--c-ctrl) runs wrote before, and the older ones. */
-const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], LEGACY_CONTROL_GREY, LEGACY_PAPER_GREY];
+// --legacy-control: the control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker (hc H-R1)
+const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], cssVar("--legacy-control").toLowerCase(), LEGACY_PAPER_GREY];
 
 /**
  * The colour the user chose for the control, when it is not the default grey; null
@@ -177,13 +176,16 @@ function anyLambda(perSample: Pick<Table, "columns" | "rows"> | null): boolean {
   return i < 0 || perSample!.rows.some((r) => typeof r[i] === "number" && Number.isFinite(r[i]));
 }
 
-/** Warnings on the run's blanks; "λ is biased high" only when the run has a λ to bias (`perSample`'s accepted fits). */
-export function blankWarnings(config: Config, perSample: Pick<Table, "columns" | "rows"> | null = null): { summary: string; detail: string }[] {
+/**
+ * Warnings on the run's blanks; "λ is biased high" only when the run has a λ to bias (`perSample`'s accepted fits).
+ * `fitsWindows`: the run's analysis fits each stack's profile over depth (its catalog flag), where a missing blank biases the fit.
+ */
+export function blankWarnings(config: Config, perSample: Pick<Table, "columns" | "rows"> | null = null, fitsWindows = false): { summary: string; detail: string }[] {
   const groups = groupsOf(config);
   const has = (g: Record<string, unknown>) => (Array.isArray(g.background) ? g.background.length > 0 : typeof g.background === "string" && g.background !== "");
   const without = groups.filter((g) => !has(g)).map((g) => String(g.name ?? ""));
   // a depth run with no blank at all: the background stays in every profile, and λ reads long
-  if (without.length && without.length === groups.length && config?.tool === "depth")
+  if (without.length && without.length === groups.length && fitsWindows)
     return anyLambda(perSample) ? [{ summary: "No blank: λ is biased high", detail: NO_BLANK_LAMBDA }] : [{ summary: "No blank subtracted", detail: NO_BLANK_AUC }];
   if (!without.length || without.length === groups.length) return [];
   const one = without.length === 1;

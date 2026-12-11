@@ -11,6 +11,9 @@ describe("LiveReadout", () => {
     expect(unbroken("Normalised AUC, 0–100 µm")).toBe("Normalised AUC, 0⁠–⁠100 µm");
     expect(unbroken("Signal left at 240 px")).toBe("Signal left at 240 px");
     expect(unbroken("Structures found")).toBe("Structures found");
+    // a symbol at the end keeps to the word before it
+    expect(unbroken("Penetration constant λ")).toBe("Penetration constant λ");
+    expect(unbroken("Fold change ×")).toBe("Fold change ×");
   });
 
   it("shows a placeholder, not a verdict, for a value the computing preview has not given yet", () => {
@@ -37,5 +40,17 @@ describe("LiveReadout", () => {
     const { container } = render(<LiveReadout rows={rows} computing={false} />);
     expect(container.querySelector("[data-none]")!.textContent).toBe("—");
     expect(screen.getByText("Not measured on this stack.")).toBeVisible();
+  });
+
+  it("says a reason every unmeasured number shares once, under them all, not under each", () => {
+    const why = "No structure lies inside the usable depth.";
+    const none = ["a", "b", "c"].map((key) => ({ key, label: key, value: "—", reason: why }));
+    const { container } = render(<LiveReadout rows={[...none, rows[1]!]} computing={false} />);
+    expect(screen.getAllByText(why)).toHaveLength(1);
+    expect(container.querySelector("dl")!.textContent).not.toContain(why);
+    // different reasons stay with their own rows
+    render(<LiveReadout rows={[{ ...none[0]!, reason: "One." }, { ...none[1]!, reason: "Two." }]} computing={false} />);
+    expect(screen.getByText("One.")).toBeInTheDocument();
+    expect(screen.getByText("Two.")).toBeInTheDocument();
   });
 });

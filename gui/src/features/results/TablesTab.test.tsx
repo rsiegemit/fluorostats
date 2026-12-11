@@ -84,6 +84,12 @@ describe("TablesTab", () => {
     expect(screen.getByRole("menuitemcheckbox", { name: "Chart this table" })).toHaveAttribute("aria-checked", "true");
   });
 
+  it("says which way Cliff's δ reads once, as its header's tooltip, never as a sentence over the table (aes T4 #3)", async () => {
+    render(<TablesTab files={[file("contrasts.csv")]} tool="domains" run={{ path: "/run", order: ["Treated", "Control"], control: "Control" }} />);
+    expect(screen.getByRole("button", { name: /^Cliff's δ/ })).toHaveAttribute("title", "cliffs_delta · δ > 0: first condition higher");
+    expect(screen.queryByText(/reads as on Summary/)).not.toBeInTheDocument();
+  });
+
   it("names a table without its format", () => {
     render(<TablesTab files={[file("domains_per_stack.csv"), file("contrasts.csv")]} tool="domains" />);
     expect(screen.getByRole("radiogroup", { name: "Tables" })).toHaveTextContent(/^Per stack.*Comparisons/);

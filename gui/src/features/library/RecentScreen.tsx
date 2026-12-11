@@ -3,7 +3,7 @@ import { ChartColumn, Folder, FolderOpen } from "lucide-react";
 import { ICON_LG, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
 import { useQueries } from "@tanstack/react-query";
-import { keys, useFiles, useJobs, useRoots } from "@/api/hooks";
+import { keys, useDataset, useFiles, useJobs, useRoots } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { Button, Tooltip } from "@/components";
 import { useApp } from "@/app/store";
@@ -33,11 +33,15 @@ function useThumbsOf(paths: readonly string[]) {
 /** A stack opened recently: its picture, name and folder; one that could not be read says so. */
 function RecentStack({ path, thumb, onOpen }: { path: string; thumb: string | undefined; onOpen: () => void }) {
   const unreadable = useThumbFailed(path);
+  // its dataset by the engine's rule: a stack straight in its dataset's folder names the dataset alone, one in a
+  // condition's folder "dataset › condition"; the folder above until the engine has answered
+  const dataset = useDataset(path).data?.path ?? dirname(dirname(path));
+  const where = dataset === dirname(path) ? datasetName(dataset) : `${datasetName(dataset)} › ${basename(dirname(path))}`;
   return (
     <button type="button" className={s.stack} title={path} onClick={onOpen}>
       <span className={s.stackThumb}>{thumb && <img src={thumb} alt="" draggable={false} />}</span>
       <span className={s.stackName}>{fileStem(basename(path))}</span>
-      <span className={s.stackFolder}>{unreadable ? "Could not be read" : `${datasetName(dirname(dirname(path)))} › ${basename(dirname(path))}`}</span>
+      <span className={s.stackFolder}>{unreadable ? "Could not be read" : where}</span>
     </button>
   );
 }
@@ -120,10 +124,10 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
 
 /** Every folder FluoroStats may read, always listed, as Finder lists its locations: each with what
     it holds (the desktop app reads none before it is opened: a home folder may hold network
-    volumes); a click browses it. */
-function RootCards({ onBrowse }: { onBrowse: (path: string) => void }) {
+    volumes); a click browses it. One already a Recent card (`shown`) is not shown twice under another name. */
+function RootCards({ onBrowse, shown }: { onBrowse: (path: string) => void; shown: readonly string[] }) {
   const { data } = useRoots();
-  const roots = data?.roots ?? [];
+  const roots = (data?.roots ?? []).filter((r) => !shown.includes(r));
   if (roots.length === 0) return null;
   return (
     <>
@@ -137,19 +141,21 @@ function RootCards({ onBrowse }: { onBrowse: (path: string) => void }) {
   );
 }
 
-/** The dataset of each folder of stacks opened before, by the engine's rule (`GET /api/dataset`, of its last stack), as
-    far as it has answered. */
+/** The dataset of each card's folder, by the engine's rule (`GET /api/dataset`, of its last stack opened, or of a file
+    in a folder a run read: a one-condition run read its condition's folder, whose dataset is the folder above), as far
+    as it has answered. */
 function useDatasetsOf(cards: readonly RecentCard[]): ReadonlyMap<string, string> {
-  const asked = cards.filter((c) => c.opened.length);
-  const answers = useQueries({ queries: asked.map((c) => ({ queryKey: keys.dataset(c.opened[0]!), queryFn: () => api.dataset(c.opened[0]!), staleTime: Infinity, retry: false })) });
-  return new Map(asked.flatMap((c, i) => (answers[i]?.data ? [[c.path, answers[i]!.data!.path] as const] : [])));
+  const asked = cards.map((c) => c.opened[0] ?? `${c.path}/_`);
+  const answers = useQueries({ queries: asked.map((p) => ({ queryKey: keys.dataset(p), queryFn: () => api.dataset(p), staleTime: Infinity, retry: false })) });
+  return new Map(cards.flatMap((c, i) => (answers[i]?.data ? [[c.path, answers[i]!.data!.path] as const] : [])));
 }
 
 /** Explore with nothing open:the datasets and stacks worked on last, newest first, and a way to open another. */
 export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => void }) {
   const [recent] = useState(() => readRecent(safeLocalStorage()));
   const { data: jobs } = useJobs();
-  const cards = byDataset(recentCards(recent, jobs ?? []), useDatasetsOf(recentCards(recent, [])));
+  const listed = recentCards(recent, jobs ?? []);
+  const cards = byDataset(listed, useDatasetsOf(listed));
   const thumbs = useThumbs();
   const openStack = useApp((st) => st.openStack);
   const stacks = recent.slice(0, STACKS_SHOWN);
@@ -168,12 +174,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
         </Tooltip>
       </div>
       {/* the first launch: what FluoroStats does with a folder, in the order the workspaces go */}
-      {recent.length === 0 && cards.length === 0 && (
-        <p className={s.firstRun}>
-          Open the folder that holds your stacks: one sub-folder per condition, or stacks named by condition (A_1, A_2, B_1). Tune an analysis on one stack in Explore, set up the conditions in Experiment and run them, then read the
-          answers in Results.
-        </p>
-      )}
+      {recent.length === 0 && cards.length === 0 && <p className={s.firstRun}>Open the folder that holds your stacks: one sub-folder per condition, or stacks named by condition (A_1, A_2, B_1).</p>}
       {host.desktop && <p className={s.dropHint}>Or drop a dataset folder or a stack anywhere on this window.</p>}
       {cards.length > 0 && (
         <>
@@ -185,7 +186,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
           </ul>
         </>
       )}
-      <RootCards onBrowse={onBrowse} />
+      <RootCards onBrowse={onBrowse} shown={cards.map((c) => c.path)} />
       <RecentRuns jobs={jobs ?? []} />
       {stacks.length > 0 && (
         <>

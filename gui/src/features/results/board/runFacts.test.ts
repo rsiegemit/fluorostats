@@ -24,9 +24,10 @@ describe("what a run's record says it read", () => {
 describe("a depth run with no blank (r9 OOD P31)", () => {
   it("says λ is biased high only when some λ fit was accepted", () => {
     const config = { tool: "depth", resolved: { groups: [{ name: "A" }, { name: "B" }] } } as never;
-    expect(blankWarnings(config)[0]!.summary).toBe("No blank: λ is biased high");
-    expect(blankWarnings(config, { columns: ["lambda_um"], rows: [[42]] })[0]!.summary).toBe("No blank: λ is biased high");
-    expect(blankWarnings(config, { columns: ["lambda_um"], rows: [[null], [null]] })[0]!.summary).toBe("No blank subtracted");
+    expect(blankWarnings(config, null, true)[0]!.summary).toBe("No blank: λ is biased high");
+    expect(blankWarnings(config, null, false)).toEqual([]);
+    expect(blankWarnings(config, { columns: ["lambda_um"], rows: [[42]] }, true)[0]!.summary).toBe("No blank: λ is biased high");
+    expect(blankWarnings(config, { columns: ["lambda_um"], rows: [[null], [null]] }, true)[0]!.summary).toBe("No blank subtracted");
   });
 });
 

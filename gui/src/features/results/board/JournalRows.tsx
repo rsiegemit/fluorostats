@@ -11,7 +11,7 @@ import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { CensoredArrow, Dot, Key } from "./chartMarks";
-import { JOURNAL, boxOf, colorOf, countLines, drawnValues, journalSides, meanText, missingValue, shareFloor, spreadAt, tickText, valuePad } from "./dotScales";
+import { JOURNAL, boxOf, chartNumbers, colorOf, countLines, drawnValues, journalSides, meanText, missingValue, shareFloor, tickText, valuePad } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, shortNames } from "./labelLayout";
@@ -64,6 +64,13 @@ interface Props {
 }
 
 
+/** A row's censored samples as one arrow (tc L18): from the shallowest bound any of them lies beyond, or the stack's end when none is known; null for none. */
+export function rowArrow(bounds: readonly (number | null)[]): { bound: number | null } | null {
+  if (!bounds.length) return null;
+  const known = bounds.filter((b): b is number => b !== null);
+  return { bound: known.length ? Math.min(...known) : null };
+}
+
 /** The chart's frame at width `w`: its text sizes, the name, plot and mean columns, and its height. */
 function rowsLayout({ metric, groups, pair = null, bracket = null, options, figure = null }: Props, w: number) {
   const { em, namePx } = journalSides(figure ? figure.fontPx : null);
@@ -74,7 +81,9 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   const nameChars = Math.max(4, Math.min(longest, Math.floor((w * NAME_SHARE - markW) / (CHAR_EM * namePx))));
   const nameW = markW + nameChars * CHAR_EM * namePx;
   // a condition with samples but no mean says why in the mean column, in the muted count style
-  const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? missingValue(g, metric.missingWhy) : "") : meanText(g, metric.format))) : [];
+  // one notation and precision for the chart's means and ticks (`chartNumbers`)
+  const numbers = chartNumbers(groups, metric.format);
+  const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? missingValue(g, metric.missingWhy) : "") : meanText(g, metric.format, numbers))) : [];
   const meanW = values.length ? Math.max(4, ...values.map((v) => v.length)) * CHAR_EM * em : 0;
   // on screen the bracket alone, its q in Compare's facts beside the chart (and on hover): the plot keeps its width
   // (r10 injection N8); a figure writes the q beside its bracket
@@ -96,6 +105,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   const bottom = TICKS_EM * em + titled + (caption ? LINE_EM * em : 0) + (keyed ? KEY_EM * em : 0) + (figure ? 0 : FOOT_PAD);
   const height = top + groups.length * row + bottom;
   return {
+    numbers,
     em,
     namePx,
     nameChars,
@@ -214,14 +224,14 @@ export function JournalRows(props: Props) {
 /** The value axis under the rows: gridlines and tick values; on a figure also the axis line and its title, and gridlines only when asked. */
 function RowAxis({ x, L, format, figure }: { x: ScaleLinear<number, number>; L: ReturnType<typeof rowsLayout>; format: MetricSpec["format"]; figure: Props["figure"] }) {
   const ticks = x.ticks(4);
-  const decimals = tickDecimals(ticks, format === "percent" ? 100 : 1);
+  const decimals = tickDecimals(ticks, (format === "percent" ? 100 : 1) / L.numbers.div);
   return (
     <g>
       {ticks.map((t) => (
         <g key={t}>
           {(!figure || figure.grid) && <line className={s.grid} x1={x(t)} x2={x(t)} y1={L.top} y2={L.base} />}
           <text className={s.tick} x={x(t)} y={L.base + TICK_EM * L.em} dy="0.32em" textAnchor="middle">
-            {tickText(t, format, decimals)}
+            {tickText(t, format, decimals, L.numbers)}
           </text>
         </g>
       ))}
@@ -259,6 +269,7 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
   const counts = countLines(g, g.name === control, metric.missingWhy);
   const summary = `${g.mean === null ? "No mean" : `Mean ${valueWithUnit(g.mean, metric)}`}, ${counts.join(", ")}`;
   const name = shortNames(props.groups.map((o) => o.name), L.nameChars)[i] ?? g.name;
+  const arrow = rowArrow(g.censoredBounds ?? []);
   const offsets = jitter(
     g.points.map((p) => x(p.value)),
     DOT_R,
@@ -287,11 +298,11 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
             />
           ))}
         {/* its censored samples: arrows from each one's bound to the axis's end, spread across the row as its dots are */}
-        {options.dots && (g.censoredBounds ?? []).map((b, j, all) => <CensoredArrow key={`c${j}`} g={g} bound={b} from={b === null ? null : x(b)} to={x.range()[1]!} at={y + spreadAt(j, all.length, L.row * SPREAD)} along="x" color={color} />)}
+        {options.dots && arrow && <CensoredArrow g={g} bound={arrow.bound} from={arrow.bound === null ? null : x(arrow.bound)} to={x.range()[1]!} at={y} along="x" color={color} count={(g.censoredBounds ?? []).length} />}
         {/* one sample is its own mean: the dot alone, no tick over it */}
         {options.kind === "dots" && g.mean !== null && g.n > 1 && (
           <line className={s.mean} x1={x(g.mean)} x2={x(g.mean)} y1={y - L.row * TICK_REACH} y2={y + L.row * TICK_REACH}>
-            {!L.values[i] && <title>{`Mean ${meanText(g, metric.format)}`}</title>}
+            {!L.values[i] && <title>{`Mean ${meanText(g, metric.format, L.numbers)}`}</title>}
           </line>
         )}
         {L.values[i] && (

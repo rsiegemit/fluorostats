@@ -36,7 +36,7 @@ describe("blank subtraction, per condition", () => {
 
   it("says that λ without any blank is biased high, on the run and in Methods, never calling the profile background-subtracted", () => {
     const none = { ...run([group("Glass"), group("Hollow")]), files_read: { stacks: [], backgrounds: [] } };
-    expect(blankWarnings(none)).toEqual([{ summary: "No blank: λ is biased high", detail: expect.stringContaining("λ comes out longer than the dye's own") }]);
+    expect(blankWarnings(none, null, true)).toEqual([{ summary: "No blank: λ is biased high", detail: expect.stringContaining("λ comes out longer than the dye's own") }]);
     const text = methodsParagraph(none);
     expect(text).toContain("without blank subtraction");
     expect(text).toContain("was fitted to each profile to give the penetration constant λ");

@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from . import figure_fit, measures, stats
-from .colors import PAPER, board_colors, manifest_colors
+from .colors import CONDITION_COLOURS, PAPER, board_colors, manifest_colors
 from .depth import window_label, window_title
 from .manifest import ROLE_PRIMARY
 from .pubfig import EXPORT_DPI, PALETTE, ROW_IN, lighten, save_figure, tight_layout
@@ -46,7 +46,13 @@ _RETENTION_FRAME_IN, _RETENTION_WINDOW_IN, _RETENTION_ROWS_WINDOW_IN = 1.6, 1.3,
 _MODEL_SHARE = 0.5
 # What the marks are, said once under each plot (the Methods says the same: mean ± SEM, no
 # whisker under `_SEM_MIN_N` stacks).
-_CAPTION_DOTS = f"Line: mean ± SEM (whisker from {_SEM_MIN_N} stacks)"
+_CAPTION_DOTS = f"Line: mean ± SEM (no whisker under {_SEM_MIN_N} stacks)"
+# Past `CONDITION_COLOURS` groups the depth curves are a small panel per group: at most
+# this many panels across, each this many inches square, in a frame this many inches wide.
+_PANEL_COLS = 6
+_PANEL_IN, _PANEL_FRAME_IN = 1.7, 1.2
+# The room kept between a legend below the plot and the caption under it, in points.
+_GAP_PX = 6
 _CAPTION_CURVES = "Line and band: mean ± SEM of the stacks; faint: each stack"
 _CAPTION_EXTRA = "open circles: extra fields, not in the mean"
 
@@ -91,53 +97,16 @@ def plot_depth_curves(
     accepted fits, I0·exp(−z/λ) + floor), and its legend entry says how many fits were
     accepted and how many λ lie beyond the stack.
     """
+    faint = any(r["role"] != ROLE_PRIMARY for r in rows)
+    caption = _CAPTION_CURVES + ("; dashed: extra fields, not in the mean" if faint else "")
+    if len(aggregates) > CONDITION_COLOURS:
+        fig = _curves_panels(rows, aggregates, colors, ykey, ylabel, title, auc_window, unit)
+        _save(fig, out_base, caption=caption)
+        return
     fig, ax = plt.subplots(figsize=_CURVES_IN)
-    if auc_window is not None:
-        # the axis spans the data's depth: a window reaching past the deepest stack is
-        # shaded to that depth, with no end line, instead of stretching the axis
-        deepest = max((float(np.max(r["result"]["depth_um"])) for r in rows), default=np.inf)
-        end = min(auc_window[1], deepest)
-        ax.axvspan(auc_window[0], end, color=PALETTE["highlight"], alpha=0.08, lw=0, zorder=0)
-        if auc_window[1] <= deepest:
-            ax.axvline(auc_window[1], color=PALETTE["muted"], lw=0.8, ls=":", zorder=0)
+    _shade_window(ax, rows, auc_window)
     for g, agg in aggregates.items():
-        c = colors[g]
-        mine = [r for r in rows if r["group"] == g]
-        for r in mine:  # individual stacks
-            res = r["result"]
-            faint = r["role"] != ROLE_PRIMARY
-            ax.plot(
-                res["depth_um"],
-                res[ykey],
-                color=c,
-                lw=0.8,
-                alpha=0.35,
-                ls="--" if faint else "-",
-                zorder=1,
-            )
-        if agg is None:
-            continue
-        mean = agg["sub_mean"] if ykey == "bg_subtracted" else agg["norm_mean"]
-        sem = agg["sub_sem"] if ykey == "bg_subtracted" else agg["norm_sem"]
-        ax.fill_between(
-            agg["depth_um"],
-            mean - sem,
-            mean + sem,
-            color=lighten(c, 0.25),
-            alpha=0.35,
-            lw=0,
-            zorder=2,
-        )
-        lab = f"{g} (n={agg['n']})"
-        if ykey == "bg_subtracted":
-            fits = [
-                r["result"]["fit"]
-                for r in mine
-                if r["role"] == ROLE_PRIMARY and "fit" in r["result"]
-            ]
-            _plot_lambda_model(ax, agg, fits, c)
-            lab += _lambda_note(agg, fits, unit)
-        ax.plot(agg["depth_um"], mean, color=c, lw=2.2, zorder=3, label=lab)
+        _group_curves(ax, rows, g, agg, colors[g], ykey, unit, label=True)
     ax.set_xlabel(f"Depth ({unit})")
     ax.set_ylabel(ylabel)
     figure_fit.thousands(ax.yaxis)
@@ -145,9 +114,89 @@ def plot_depth_curves(
     if ax.get_legend_handles_labels()[1]:  # no legend for a plot with no named curve
         ax.legend()
     _depth_axis(ax, rows)
-    faint = any(r["role"] != ROLE_PRIMARY for r in rows)
-    caption = _CAPTION_CURVES + ("; dashed: extra fields, not in the mean" if faint else "")
     _save(fig, out_base, legend_on=ax, ylabel_on=ax, caption=caption)
+
+
+def _curves_panels(rows, aggregates, colors, ykey, ylabel, title, auc_window, unit):
+    """`plot_depth_curves` past `CONDITION_COLOURS` groups: a small panel per group, named
+    over it, on shared axes, so no legend of thirty swatches has to tell them apart."""
+    groups = list(aggregates)
+    ncols = min(_PANEL_COLS, int(np.ceil(np.sqrt(len(groups)))))
+    nrows = int(np.ceil(len(groups) / ncols))
+    fig, axes = plt.subplots(
+        nrows,
+        ncols,
+        sharex=True,
+        sharey=True,
+        squeeze=False,
+        figsize=(_PANEL_FRAME_IN + _PANEL_IN * ncols, _PANEL_FRAME_IN + _PANEL_IN * nrows),
+    )
+    shown, said = figure_fit.short_names(groups, figure_fit.ROW_CHARS)
+    for ax, g, name in zip(axes.flat, groups, shown):
+        _shade_window(ax, rows, auc_window)
+        n = _group_curves(ax, rows, g, aggregates[g], colors[g], ykey, unit, label=False)
+        ax.set_title(f"{name} (n={n})" if n else name, fontsize="small")
+        _depth_axis(ax, rows)
+    for ax in axes.flat[len(groups) :]:
+        ax.set_axis_off()
+    figure_fit.thousands(axes[0][0].yaxis)
+    fig.supxlabel(f"Depth ({unit})" + (f"; {said}" if said else ""))
+    fig.supylabel(ylabel)
+    fig.suptitle(title)
+    return fig
+
+
+def _shade_window(ax, rows: list[dict], auc_window: tuple[float, float] | None) -> None:
+    """Shade the AUC window: the axis spans the data's depth, so a window reaching past
+    the deepest stack is shaded to that depth, with no end line, instead of stretching it."""
+    if auc_window is None:
+        return
+    deepest = max((float(np.max(r["result"]["depth_um"])) for r in rows), default=np.inf)
+    end = min(auc_window[1], deepest)
+    ax.axvspan(auc_window[0], end, color=PALETTE["highlight"], alpha=0.08, lw=0, zorder=0)
+    if auc_window[1] <= deepest:
+        ax.axvline(auc_window[1], color=PALETTE["muted"], lw=0.8, ls=":", zorder=0)
+
+
+def _group_curves(ax, rows, g, agg, c: str, ykey: str, unit: str, label: bool) -> int:
+    """Draw group ``g``: each stack faint, its mean ± SEM band and line, and on the
+    absolute curves its λ model; the line takes its legend entry when ``label``. How many
+    stacks its mean is of (0 when none)."""
+    mine = [r for r in rows if r["group"] == g]
+    for r in mine:  # individual stacks
+        res = r["result"]
+        faint = r["role"] != ROLE_PRIMARY
+        ax.plot(
+            res["depth_um"],
+            res[ykey],
+            color=c,
+            lw=0.8,
+            alpha=0.35,
+            ls="--" if faint else "-",
+            zorder=1,
+        )
+    if agg is None:
+        return 0
+    mean = agg["sub_mean"] if ykey == "bg_subtracted" else agg["norm_mean"]
+    sem = agg["sub_sem"] if ykey == "bg_subtracted" else agg["norm_sem"]
+    ax.fill_between(
+        agg["depth_um"],
+        mean - sem,
+        mean + sem,
+        color=lighten(c, 0.25),
+        alpha=0.35,
+        lw=0,
+        zorder=2,
+    )
+    lab = f"{g} (n={agg['n']})"
+    if ykey == "bg_subtracted":
+        fits = [
+            r["result"]["fit"] for r in mine if r["role"] == ROLE_PRIMARY and "fit" in r["result"]
+        ]
+        _plot_lambda_model(ax, agg, fits, c)
+        lab += _lambda_note(agg, fits, unit)
+    ax.plot(agg["depth_um"], mean, color=c, lw=2.2, zorder=3, label=lab if label else None)
+    return int(agg["n"])
 
 
 def _depth_axis(ax, rows: list[dict]) -> None:
@@ -415,32 +464,39 @@ def _retained(auc: dict) -> float:
     return auc["normalized"] / auc["covered_um"] if auc["covered_um"] > 0 else float("nan")
 
 
-def _caption(fig, text: str) -> dict:
-    """Write ``text`` under the plot, at the figure's foot, and the layout room it keeps
-    (`tight_layout`'s ``rect``)."""
+def _caption(fig, text: str):
+    """Write ``text`` under the plot, at the figure's foot; the text."""
     note = fig.text(
         0.01, 0.01, text, ha="left", va="bottom", fontsize="small", color=PALETTE["ink"]
     )
     note.set_wrap(True)
-    renderer = fig.canvas.get_renderer()
-    return {"rect": (0, note.get_window_extent(renderer).height / fig.bbox.height + 0.01, 1, 1)}
+    return note
 
 
-def _save(
-    fig, out_base: Path, names_on=None, legend_on=None, ylabel_on=None, caption: str = ""
-) -> None:
+def _room(fig, note) -> dict:
+    """The layout room the caption ``note`` keeps at the figure's foot (`tight_layout`'s
+    ``rect``), at the figure's present height."""
+    height = note.get_window_extent(fig.canvas.get_renderer()).height
+    return {"rect": (0, height / fig.bbox.height + 0.01, 1, 1)}
+
+
+def _save(fig, out_base: Path, *, caption: str, names_on=None, legend_on=None, ylabel_on=None):
+    """Lay out and save ``fig`` as ``<out_base>.png`` and ``.pdf``, ``caption`` under it."""
     # Append, not with_suffix: a fractional window label ("0.5_100um") has a dot.
-    room = _caption(fig, caption) if caption else {}
-    tight_layout(fig, **room)
+    note = _caption(fig, caption)
+    tight_layout(fig, **_room(fig, note))
     # names that run into each other are wrapped or angled, a legend that would cover the
-    # plot goes beside it, a y title taller than the plot is wrapped; only then is the
-    # figure laid out again (one that fits is untouched)
+    # plot goes below it, a y title taller than the plot is wrapped; only then is the
+    # figure laid out again (one that fits is untouched), the caption's room measured at
+    # the figure's new size
     names = names_on is not None and figure_fit.fit_names(fig, names_on)
     legend = legend_on is not None and figure_fit.fit_legend(fig, legend_on)
     ylabel = ylabel_on is not None and figure_fit.fit_ylabel(fig, ylabel_on)
     numbers = any([figure_fit.fit_value_ticks(fig, ax) for ax in fig.axes])
     if names or legend or ylabel or numbers:
-        tight_layout(fig, **room)
+        tight_layout(fig, **_room(fig, note))
+    if legend:
+        _close_gap(fig, legend_on.get_legend(), note)
     save_figure(
         fig,
         {
@@ -448,3 +504,14 @@ def _save(
             out_base.parent / f"{out_base.name}.pdf": None,
         },
     )
+
+
+def _close_gap(fig, legend, note) -> None:
+    """Take out the empty band a legend moved below the plot leaves under itself, above
+    the caption, so the figure is no taller than its marks."""
+    renderer = fig.canvas.get_renderer()
+    floor = note.get_window_extent(renderer).y1
+    gap = legend.get_window_extent(renderer).y0 - floor - _GAP_PX * fig.dpi / 72
+    if gap > 0:
+        fig.set_figheight(fig.get_figheight() - gap / fig.dpi)
+        tight_layout(fig, **_room(fig, note))

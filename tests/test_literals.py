@@ -170,3 +170,81 @@ def test_a_refused_file_is_refused_in_one_wording():
         "export const OUTSIDE_READABLE = `outside the folders ${APP_NAME} may read`;" in _copy_ts()
     )
     assert f"outside the folders {APP_NAME} may read" in refusal(Path("/elsewhere/a.tif"), ())
+
+
+def test_the_apps_runs_folder_is_named_alike_by_the_refusal_and_the_interface():
+    # the server's question about writing into the data tells the user to keep the files in the
+    # folder the interface's button of that name ("Keep in “FluoroStats runs”") keeps them in
+    from fluorostats.gui.dataguard import RUN_REMEDY
+    from fluorostats.gui_defaults import APP_NAME
+
+    assert "export const RUNS_FOLDER = `${APP_NAME} runs`;" in _copy_ts()
+    assert f"‘{APP_NAME} runs’" in RUN_REMEDY[1]
+
+
+# Two people's names joined in a test's or a ratio's name are joined by an en dash in prose
+# ("Mann–Whitney"), as the interface writes them; the tables keep their ASCII hyphen in
+# the ``test`` column (a value scripts match), so only docstrings and comments are held.
+_HYPHENATED_NAMES = re.compile(
+    r"\b(Mann-Whitney|Benjamini-Hochberg|Kruskal-Wallis|Jonckheere-Terpstra|Clark-Evans"
+    r"|Shapiro-Wilk|Kolmogorov-Smirnov)\b"
+)
+# The modules held to it so far: the figure and colour modules. The lead adds each other
+# module once its owner has spelled its prose (hardcoded r11 H-L5).
+_DASH_MODULES = (
+    "colors",
+    "cli_figures",
+    "cli_methods",
+    "depth_batch",
+    "depth_figures",
+    "domains_figures",
+    "figure_fit",
+    "figure_text",
+    "gui/catalog",
+    "plots",
+    "point_patterns",
+    "projections",
+    "pubfig",
+    "stats",
+    "table_power",
+    "table_stats",
+    "viability_batch",
+    "__init__",
+)
+
+
+def _prose(path: Path) -> list[tuple[int, str]]:
+    """Every docstring and comment of a module, with its line."""
+    import io
+    import tokenize
+
+    source = path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    docs = [
+        (node.body[0].lineno, node.body[0].value.value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+        and isinstance(node.body[0].value.value, str)
+    ]
+    comments = [
+        (tok.start[0], tok.string)
+        for tok in tokenize.generate_tokens(io.StringIO(source).readline)
+        if tok.type == tokenize.COMMENT
+    ]
+    return docs + comments
+
+
+def test_prose_joins_two_names_with_an_en_dash():
+    found = [
+        f"{name}.py:{line}: {m[0]}"
+        for name in _DASH_MODULES
+        for line, text in _prose(SRC / f"{name}.py")
+        for m in _HYPHENATED_NAMES.finditer(text)
+    ]
+    assert not found, found
+    # the rule itself: a hyphen is caught in prose, an en dash and a table's value are not
+    assert _HYPHENATED_NAMES.search("two-sided Mann-Whitney U")
+    assert not _HYPHENATED_NAMES.search("two-sided Mann–Whitney U")

@@ -25,7 +25,16 @@ export interface FigureGroup {
   figures: Figure[];
 }
 
-const GROUPS: { id: string; title: string; description: string; test: (stem: string) => boolean }[] = [
+/** A file stem's last part, its name in its folder. */
+const baseOf = (stem: string) => stem.split("/").pop() ?? stem;
+
+/**
+ * A figure of one stack (a sample's image the run wrote, never a chart of the run's measures): one the run named after a
+ * sample (`figure_labels`), or a per-stack live/dead image. Listed after the charts, by condition (aes 16, ud R19).
+ */
+const perStack = (stem: string, names: ReadonlyMap<string, string>) => names.has(baseOf(stem)) || LIVEDEAD.test(baseOf(stem));
+
+const GROUPS: { id: string; title: string; description: string; test: (stem: string, names: ReadonlyMap<string, string>) => boolean }[] = [
   {
     id: "qc",
     title: "Quality-control overlays",
@@ -43,6 +52,12 @@ const GROUPS: { id: string; title: string; description: string; test: (stem: str
     title: "Segmentation overlays",
     description: "",
     test: (s) => /overlay/i.test(s),
+  },
+  {
+    id: "stack",
+    title: "Per-stack images",
+    description: "",
+    test: perStack,
   },
   {
     id: "figures",
@@ -130,6 +145,8 @@ const SUFFIX: Record<string, { re: RegExp; what: string }> = {
 export function figureCaption(stem: string, groupId: string, names: ReadonlyMap<string, string>): string {
   const base = stem.split("/").pop() ?? stem;
   if (groupId === "overlay") return overlayCaption(stem);
+  // a stack's image under "Per-stack images" by its sample's name alone, the kind said by the group's title
+  if (groupId === "stack") return names.get(base) ?? figureTitle(stem).replace(/, live\/dead$/, "");
   const suffix = SUFFIX[groupId];
   const key = suffix ? base.replace(suffix.re, "") : base;
   const name = names.get(key);
@@ -167,7 +184,7 @@ export function savedName(title: string, file: string): string {
 }
 
 /** The list's order: the summary figures first, as the board reads, then each kind of per-stack image. */
-const LIST_ORDER = ["figures", "qc", "3d", "overlay"];
+const LIST_ORDER = ["figures", "qc", "3d", "overlay", "stack"];
 
 /** What orders the list: the board's measures (columns, in its order) and the run's conditions, in its order. */
 export interface FigureOrder {
@@ -227,7 +244,7 @@ export function groupFigures(files: readonly RunFile[], names: ReadonlyMap<strin
   const taken = new Set<string>();
   const groups = GROUPS.map((g) => {
     const figures = all
-      .filter((f) => !taken.has(f.stem) && g.test(f.stem))
+      .filter((f) => !taken.has(f.stem) && g.test(f.stem, names))
       .map((f) => placed({ ...f, title: figureCaption(f.stem, g.id, names) }, g.id, conditions));
     figures.forEach((f) => taken.add(f.stem));
     const sorted =

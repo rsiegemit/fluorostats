@@ -10,26 +10,41 @@ const parentRun = (source: string, jobs: readonly Job[]) =>
     return !!dir && (source.startsWith(`${dir}/`) || source.startsWith(`${dir}\\`));
   });
 
-/** The name of a run's document: an analysis's data folder; a command's, the run that wrote its table (a
-    run's table is named after its run's data, never "viability_per_stack"), else its file; a run that
-    recorded no source, its own name. */
-function runDocumentName(job: Job, jobs: readonly Job[], seen: ReadonlySet<string> = new Set()): string | null {
-  if (!job.source) return job.label || null;
-  if (isAnalysisId(job.kind)) return datasetName(job.source);
+/** The analysis run whose data a job's document is named after: itself, or for a command the run that wrote its
+    table (through a table of a table too); null for a run that recorded no source or a command whose run is gone. */
+function dataRun(job: Job, jobs: readonly Job[], seen: ReadonlySet<string> = new Set()): Job | null {
+  if (!job.source) return null;
+  if (isAnalysisId(job.kind)) return job;
   const parent = parentRun(job.source, jobs);
-  return parent && !seen.has(parent.id) ? runDocumentName(parent, jobs, new Set([...seen, job.id])) : fileStem(basename(job.source));
+  return parent && !seen.has(parent.id) ? dataRun(parent, jobs, new Set([...seen, job.id])) : null;
 }
 
-/** The document Results shows, for the top bar and the window title: the table opened on its own
-    page, else the open run's (`runDocumentName`), else a results folder opened from disk; null while
-    nothing is open or the run is not yet listed. */
-export function resultsDocumentName(params: URLSearchParams, jobs: readonly Job[] | undefined): string | null {
+/** The open run of Results (`?job=`), once listed. */
+const openJob = (params: URLSearchParams, jobs: readonly Job[] | undefined) => {
+  const id = params.get("job");
+  return id && !params.get("tablePath") ? (jobs?.find((j) => j.id === id) ?? null) : null;
+};
+
+/** The data folder the open run read (its own, or the run's that wrote its table): what the engine is asked the
+    dataset of (`/api/dataset`), so a one-condition run is named after its dataset, never its condition's folder. */
+export function resultsDataFolder(params: URLSearchParams, jobs: readonly Job[] | undefined): string | null {
+  const job = openJob(params, jobs);
+  return (job && jobs && dataRun(job, jobs)?.source) || null;
+}
+
+/** The document Results shows, for the top bar and the window title: the table opened on its own page, else the open
+    run's data's dataset (`dataset`, the engine's dataset folder of `resultsDataFolder`, once known; else that folder),
+    a command whose run is gone by its file, a run that recorded no source by its own name; else a results folder
+    opened from disk; null while nothing is open or the run is not yet listed. */
+export function resultsDocumentName(params: URLSearchParams, jobs: readonly Job[] | undefined, dataset: string | null = null): string | null {
   const table = params.get("tablePath");
   if (table) return fileStem(basename(table));
-  const id = params.get("job");
-  if (id) {
-    const job = jobs?.find((j) => j.id === id);
-    return job && jobs ? runDocumentName(job, jobs) : null;
+  if (params.get("job")) {
+    const job = openJob(params, jobs);
+    if (!job || !jobs) return null;
+    const run = dataRun(job, jobs);
+    if (run?.source) return datasetName(dataset ?? run.source);
+    return job.source ? fileStem(basename(job.source)) : job.label || null;
   }
   const path = params.get("path");
   return path ? datasetName(path) : null;

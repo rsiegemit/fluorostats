@@ -12,7 +12,7 @@ pure per-stack functions). Nothing here is specific to any one experiment:
 all inputs — file paths, grouping, channel, background blanks,
 normalisation slices, AUC windows — come from a JSON manifest, so the same
 tool serves any probe-penetration / permeability study. With two or more
-groups, the Mann-Whitney contrasts of every pair of groups (normalised AUC per
+groups, the Mann–Whitney contrasts of every pair of groups (normalised AUC per
 window, BH-corrected across windows — with more than two groups across the
 window × pair grid — and λ) are printed and written to ``contrasts.csv``
 (:mod:`fluorostats.depth_contrasts`).
@@ -37,7 +37,7 @@ Manifest schema (all fields except groups/stacks are optional)::
       "surface": "first_slice",    # "first_slice" | "detect" (see below)
       "fit_offset": false,         # true → 3-parameter exp fit with additive floor
       "fit_r2_threshold": 0.85,    # minimum R² for fit_ok (default depth.FIT_R2_THRESHOLD)
-      "parametric": false,         # true → also print Welch t-tests (Mann-Whitney always)
+      "parametric": false,         # true → also print Welch t-tests (Mann–Whitney always)
       "auc_windows_um": [[0, 100], [0, 200], "full"],  # one or more windows
       "retention_depths_um": [],   # opt-in: [240] adds retention_240um, the normalised
                                    # profile at 240 µm (NaN past the stack); text "96, 240" too

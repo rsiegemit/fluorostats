@@ -13,7 +13,8 @@
   gap: var(--space-2);
   min-width: 0;
   max-width: var(--popover-w);
-  height: var(--control-sm);
+  /* one line, or two for a failure's reason: both inside the top bar */
+  min-height: var(--control-sm);
   padding: 0 var(--space-half) 0 var(--space-2);
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
@@ -35,24 +36,25 @@
 .iconError {
   color: var(--err);
 }
-/* the title cut short before the word saying how the run ended, never that word */
+/* how the run ended, whole; a failure's first sentence under it, cut at the notice's width (whole on hover) */
 .line {
   display: flex;
+  flex-direction: column;
   min-width: 0;
-  color: var(--ink-2);
+  margin: 0;
   font-size: var(--text-sm);
+  line-height: var(--leading-sm);
   white-space: nowrap;
 }
-.line strong {
-  min-width: 0;
-  overflow: hidden;
+.end {
   color: var(--ink);
   font-weight: var(--weight-medium);
-  text-overflow: ellipsis;
 }
-.verb {
-  flex: none;
-  white-space: pre;
+.reason {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
 }
 .open {
   flex: none;

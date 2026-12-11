@@ -3,10 +3,12 @@
 // decimals. And the lookups the sentences share: a measure's tests, a pair's test.
 
 import { ALPHA } from "@/lib/copy";
-import { isFiniteNumber, sciText } from "@/lib/format";
+import { fmtSig, isFiniteNumber, sciText } from "@/lib/format";
+import { inProse, metricInfo } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 
-const THIN = "\u202f";
+/** Between a value and its unit: a no-break space (U+00A0), one everywhere. */
+const THIN = "\u00a0";
 const MINUS = "−";
 
 const minus = (text: string) => text.replace(/^-/, MINUS);
@@ -18,20 +20,8 @@ export const capitalFirst = (text: string) => text.replace(/^condition /, "Condi
 /** `said` at the start of a sentence. */
 export const saidFirst = (name: string) => capitalFirst(said(name));
 
-/** From a million, a value is written with its SI multiple to three significant figures: "1.15 M", never seven digits. */
-const SI: readonly [number, string][] = [
-  [1e9, "G"],
-  [1e6, "M"],
-];
-
-/** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 1,000 as the axes do, and an SI multiple from a million ("1.15 M"). */
-export function sigText(v: number): string {
-  const a = Math.abs(v);
-  const si = SI.find(([at]) => a >= at);
-  if (si) return `${minus(Number((v / si[0]).toPrecision(3)).toString())}${THIN}${si[1]}`;
-  const digits = a >= 100 || a === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(a)));
-  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 1000 }).format(v));
-}
+/** The one number style for a measured value (lib/format `fmtSig`): three significant figures, "368,000" never "1.15 M" beside full numbers. */
+export const sigText = (v: number): string => fmtSig(v);
 
 /**
  * Mann–Whitney U as the statistic is: a count of pairs, a whole number, or a half when samples
@@ -109,7 +99,11 @@ export function statCeil(v: number | null): string {
   if (!isFiniteNumber(v) || v <= 0) return statText(v);
   const step = 10 ** (Math.floor(Math.log10(v)) - 1);
   // a tiny margin keeps a value already on two figures (0.012) where it is
-  return statText(Math.ceil(v / step - 1e-9) * step);
+  const up = (s: number) => Math.ceil(v / s - 1e-9) * s;
+  // a bound rounded up to the clear level or past it while every value is below it takes one more digit
+  // ("q ≤ 0.0492", never "q ≤ 0.05" for values that are all clear)
+  if (v < ALPHA && up(step) >= ALPHA) return String(Number(up(step / 10).toPrecision(3)));
+  return statText(up(step));
 }
 
 /** "q = 0.094", "q = 7.6×10⁻¹¹" or "q < 10⁻¹⁵". */
@@ -162,6 +156,10 @@ export const deltaOf = (t: Pick<Contrast, "a" | "b">): string => `Cliff's δ of 
 export interface TestFamily {
   n: number;
   ofRun: boolean;
+  /** The one measure every test of the family is of (its windows), in prose: "normalised AUC"; absent for a mixed family. */
+  measure?: string;
+  /** The family is a side run's (a test chosen after the run, on its table). */
+  side?: boolean;
 }
 
 /**
@@ -172,15 +170,25 @@ export interface TestFamily {
 export function familyOf(tests: readonly Contrast[], column: string): TestFamily {
   const first = testsOf(tests, column)[0];
   const ran = tests.filter((t) => t.p !== null);
-  const n = first ? ran.filter((t) => t.test === first.test && t.correction === first.correction).length : 0;
-  return { n, ofRun: n > 0 && n === ran.length };
+  const members = first ? ran.filter((t) => t.test === first.test && t.correction === first.correction && (t.family ?? "") === (first.family ?? "")) : [];
+  const n = members.length;
+  const metrics = new Set(members.map((t) => t.metric));
+  const measure = metrics.size === 1 && members.some((t) => t.window) ? inProse(metricInfo(first!.metric).label) : undefined;
+  return { n, ofRun: n > 0 && n === ran.length, ...(measure && { measure }), ...(members.some((t) => t.afterRun) && { side: true }) };
 }
 
 /** A family's correction in words: Benjamini–Hochberg across its tests, or none for a single test. */
 /** The tests a correction ran over, named for what they are: "this run's 18 tests", "the 3 tests of the side run that tested it". */
-export const familyText = (f: TestFamily): string => (f.ofRun ? `this run's ${f.n} tests` : `the ${f.n} tests of the run that tested it`);
+export const familyText = (f: TestFamily): string =>
+  f.side ? `the ${f.n} tests of the run that tested it` : f.ofRun ? `this run's ${f.n} tests` : f.measure ? `this run's ${f.n} ${f.measure} tests` : `${f.n} of this run's tests`;
 
 export const correctionPhrase = (f: TestFamily): string => (f.n > 1 ? `Benjamini–Hochberg FDR across ${f.n} tests` : "a single test, not corrected");
+
+/** The family name the run gives a measure switched on for it and tested apart from its main measures (A1: main-family q unchanged). */
+export const SECONDARY = "secondary";
+
+/** Whether a test is in the run's secondary family: tested apart, with its own correction. */
+export const isSecondary = (t: Pick<Contrast, "family">) => t.family === SECONDARY;
 
 /** The tests that ran, strongest first: smallest q, then largest |δ|. */
 export function strongestFirst(tests: readonly Contrast[]): Contrast[] {

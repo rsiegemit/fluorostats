@@ -5,6 +5,7 @@
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
+import { TAB_CONTROLS } from "../src/lib/webkitTab";
 import { dataRoot, expect, fileRow, image, libraryList, login, openStack, runExperimentJob, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
@@ -23,7 +24,7 @@ test.describe("axe", () => {
     await expect(page.getByRole("complementary", { name: "Inspector" }).getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
     expect(await violations(page)).toEqual([]);
     await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-    await expect(page.getByRole("dialog", { name: "Keyboard" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Keyboard Shortcuts" })).toBeVisible();
     expect(await violations(page)).toEqual([]);
   });
 
@@ -69,9 +70,9 @@ test.describe("the keyboard", () => {
     const help = page.getByRole("button", { name: "Keyboard shortcuts" });
     await help.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: "Keyboard" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Keyboard Shortcuts" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Keyboard" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Keyboard Shortcuts" })).toHaveCount(0);
     await expect(help).toBeFocused();
   });
 
@@ -136,7 +137,7 @@ test.describe("the keyboard", () => {
     await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
 
     await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-    await page.getByRole("dialog", { name: "Keyboard" }).getByRole("switch", { name: "Single-key shortcuts" }).click();
+    await page.getByRole("dialog", { name: "Keyboard Shortcuts" }).getByRole("switch", { name: "Single-key shortcuts" }).click();
     await page.keyboard.press("Escape");
     await image(page).press("q");
     await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
@@ -223,6 +224,34 @@ test.describe("focus shows", () => {
     expect(await focusShows(page, box)).toBe(true);
     // an outline, which WebKit paints on a native control where it ignores a shadow
     expect(await box.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+    // plain Tab, without Option, walks from one box to the next in every engine (WebKit, the desktop app's, included)
+    const boxes = page.getByRole("dialog", { name: "Choose columns" }).getByRole("checkbox");
+    await boxes.first().focus();
+    await page.keyboard.press("Tab");
+    await expect(boxes.nth(1)).toBeFocused();
+  });
+});
+
+test.describe("plain Tab in a chooser (WebKit, the desktop app's, included)", () => {
+  test("reaches every control of the blank chooser, then past its last closes it back to its trigger", async ({ page }) => {
+    await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
+    const trigger = page.getByRole("region", { name: /^Condition / }).first().getByRole("button", { name: /^Blank of / });
+    await trigger.click();
+    const chooser = page.getByRole("dialog", { name: /^Blank of / });
+    await expect(chooser).toBeVisible();
+    // what Tab must reach: every control of the kinds WebKit's plain Tab leaves out unless given a tabindex (the shim's list)
+    const controls = await chooser.evaluate((el, kinds) => el.querySelectorAll(kinds.map((k) => `${k}:not([disabled])`).join(", ")).length, [...TAB_CONTROLS]);
+    expect(controls).toBeGreaterThan(2); // two blanks' boxes and the buttons
+    await expect.poll(() => chooser.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    const reached = new Set<string>();
+    for (let i = 0; i < controls + 2 && (await chooser.count()); i++) {
+      reached.add(await page.evaluate(() => `${document.activeElement?.tagName} ${document.activeElement?.closest("label")?.textContent ?? document.activeElement?.textContent ?? ""}`));
+      await page.keyboard.press("Tab");
+    }
+    expect(reached.size).toBe(controls);
+    // past the last: closed, and focus is back on "Blank of …", never on the page's end
+    await expect(chooser).toHaveCount(0);
+    await expect(trigger).toBeFocused();
   });
 });
 
@@ -355,7 +384,7 @@ for (const [zoom, viewport, phoneWide] of [
       await expect(page).toHaveURL(/\/experiment$/);
       await menuButton.click();
       await menu.getByRole("menuitem", { name: /^Keyboard shortcuts/ }).click();
-      await expect(page.getByRole("dialog", { name: "Keyboard" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Keyboard Shortcuts" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(menuButton).toBeFocused();
       await menuButton.click();

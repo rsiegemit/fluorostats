@@ -6,6 +6,8 @@ import { dirname } from "@/lib/format";
 import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
 import { Button } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
+import { trendDefaults } from "@/features/commands/trendDefaults";
+import { TOOLS } from "./board/tools";
 import { comparesAcross, headlineTests, mixedDepthNote, runCaveatParts } from "./board/findings";
 import { EXTRA_KEY } from "./board/chartMarks";
 
@@ -21,6 +23,15 @@ const SERIES_SHOWN = 4;
 export function seriesText(series: readonly string[]): string {
   if (series.length <= SERIES_SHOWN) return series.join(" → ");
   return `${series[0]} → … → ${series[series.length - 1]} (${series.length} conditions)`;
+}
+
+/**
+ * The trend button's words: the count of measures the trend dialog will tick (`trendDefaults`), said "comparable" when it
+ * leaves some of the board's out (right-censored samples), and the tool's one name for a single measure.
+ */
+export function trendButtonText(ticked: number, offered: number): string {
+  if (ticked <= 1) return TOOLS.trend.name;
+  return `${TOOLS.trend.name} in the ${ticked} ${ticked < offered ? "comparable " : ""}measures`;
 }
 
 /**
@@ -74,7 +85,7 @@ export function BoardBar({ board }: { board: Board }) {
               {/* once tested, the board leads to that trend run; testing again is the quieter offer */}
               {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
               <Button size="sm" variant={last ? "quiet" : undefined} onClick={() => board.setTrend(EVERY_MEASURE)}>
-                {last ? "Test again" : metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
+                {last ? "Test again" : trendButtonText(trendDefaults(metrics, board.table).length, metrics.length)}
               </Button>
             </span>
           )}

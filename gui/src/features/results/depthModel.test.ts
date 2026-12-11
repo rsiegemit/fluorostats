@@ -149,7 +149,7 @@ describe("where a condition's count drops with depth (r10 injection FA3)", () =>
     const curve = (name: string, series: number, end: number) => ({ name, series, n: 1, points: [{ depth: 0, mean: 1, sem: null }, { depth: end, mean: 0.5, sem: null }] });
     const curves = [curve("s1 (A)", 0, 139.2), curve("s2 (A)", 0, 475), curve("s3 (A)", 0, 470), curve("s4 (B)", 1, 300), curve("s5 (B)", 1, 300.5), curve("x (B, extra field)", 1, 50)];
     const drops = depthDrops(curves, ["A", "B"], [0, 1], "µm");
-    expect(drops.get("A")).toBe("2 below 139 µm");
+    expect(drops.get("A")).toBe("2 reach deeper than 139 µm");
     expect(drops.has("B")).toBe(false);
   });
 });

@@ -133,7 +133,7 @@ test.describe("shell", () => {
   });
 
   test('"?" and the top bar\'s button open the keyboard shortcuts; Escape closes them', async ({ page }) => {
-    const sheet = page.getByRole("dialog", { name: "Keyboard" });
+    const sheet = page.getByRole("dialog", { name: "Keyboard Shortcuts" });
     await page.getByRole("banner").getByRole("button", { name: "Keyboard shortcuts" }).click();
     await expect(sheet).toBeVisible();
     await expect(sheet.getByText("Find a stack or command")).toBeVisible();
@@ -188,25 +188,39 @@ test.describe("shell", () => {
     await page.goto("/experiment");
     await expect(workspaceLink(page, "Experiment")).toHaveAttribute("aria-current", "page");
     await page.mouse.move(0, 400); // away from the top bar
-    await page.keyboard.press("g");
-    await page.keyboard.press("r");
-    await expect(workspaceLink(page, "Results")).toHaveAttribute("aria-current", "page");
+    // G then R from the page itself, never into a field the page may have focused while it loaded; pressed again
+    // only if the page had not yet taken its keys
+    await expect(async () => {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press("g");
+      await page.keyboard.press("r");
+      await expect(workspaceLink(page, "Results")).toHaveAttribute("aria-current", "page", { timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
     const links = page.getByRole("navigation", { name: "Workspaces" }).getByRole("link");
     for (const link of await links.all()) {
       expect(await link.evaluate((el) => getComputedStyle(el).transitionDuration.split(",").every((d) => parseFloat(d) === 0))).toBe(true);
     }
-    const [experiment, results] = await Promise.all(["Experiment", "Results"].map((n) => workspaceLink(page, n).evaluate((el) => getComputedStyle(el).backgroundColor)));
-    expect(experiment).not.toBe(results);
+    // the mark is on the new workspace and off the old one, read as the styles settle, not after a fixed wait
+    const background = (n: string) => workspaceLink(page, n).evaluate((el) => getComputedStyle(el).backgroundColor);
+    await expect.poll(async () => (await background("Experiment")) !== (await background("Results"))).toBe(true);
   });
 
   test("Escape closes the Runs popover and hands focus back to its button", async ({ page }) => {
     await page.goto("/");
+    // the button is the quiet one or the pill, as other tests' runs start and end on the shared server: found afresh
     const runs = page.getByRole("banner").getByRole("button", { name: /^Runs/ });
-    await runs.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: "Runs" })).toBeVisible();
+    const popover = page.getByRole("dialog", { name: "Runs" });
+    // opened by the keyboard; again if the button was swapped for the other between focus and Enter
+    await expect(async () => {
+      await runs.focus();
+      await page.keyboard.press("Enter");
+      await expect(popover).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    // Escape from inside it, once it has taken focus
+    await expect.poll(() => popover.evaluate((el) => el.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Runs" })).toHaveCount(0);
+    await expect(popover).toHaveCount(0);
+    // focus is back on the Runs button, whichever of the two is shown now (the locator finds it afresh each try)
     await expect(runs).toBeFocused();
   });
 

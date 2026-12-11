@@ -19,6 +19,9 @@ describe("a place that holds datasets, never one", () => {
       expect([p, libraryFolder(p, ["/srv/data"])]).toEqual([p, true]);
     for (const p of ["/Users/me/Downloads/Live Dead", "/home/ana/datos/Gel A", "D:\\scans\\day 1", "/srv/data/set"])
       expect([p, libraryFolder(p, ["/srv/data"])]).toEqual([p, false]);
+    // a dataset kept directly in the home folder is one: only the system's own places there hold datasets
+    for (const p of ["/Users/me/Gel study", "/home/ana/Proyecto", "C:\\Users\\me\\Scans 2026"]) expect([p, libraryFolder(p, [])]).toEqual([p, false]);
+    for (const p of ["/Users/me/Pictures", "/home/ana/Descargas", "/home/jo/Téléchargements", "C:\\Users\\me\\OneDrive"]) expect([p, libraryFolder(p, [])]).toEqual([p, true]);
     expect(usableDataset("/Users/me/Downloads", [])).toBeNull();
     expect(usableDataset("/Users/me/Downloads/Set", [])).toBe("/Users/me/Downloads/Set");
     expect(usableDataset(null, [])).toBeNull();

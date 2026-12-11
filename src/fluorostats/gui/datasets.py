@@ -4,12 +4,14 @@ The dataset is the nearest folder whose sub-folders are alike: its conditions (e
 stacks directly), or batches and replicates of the same conditions (the same sub-folder
 names, stacks at the same depth). Climbing stops at a folder beside unlike ones (a library
 of datasets), at a root, at a folder the user opened as a dataset, and below a home folder
-or a folder directly in it (Downloads), which hold datasets rather than being one.
+or a system place directly in it (Downloads), which hold datasets rather than being one; any
+other folder directly in the home folder is a dataset kept there.
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from pathlib import Path
 
 from fastapi import APIRouter, Request
@@ -29,6 +31,20 @@ LEVELS = 3
 MAX_FOLDERS = 64
 # A table beside stacks is a sample sheet: its folder is a dataset by itself.
 TABLE_SUFFIXES = frozenset({".csv", ".tsv", ".xlsx", ".xls"})
+# The places the system (or a sync app) makes in a home folder, in the languages it names them
+# in: each holds datasets, never is one (lower case, normalised: `_is_home_or_system_place`).
+# The interface's list (gui/src/features/experiment/openDataset.ts SYSTEM_PLACES) is held equal
+# by tests/test_gui_datasets.py.
+SYSTEM_PLACES = frozenset(
+    unicodedata.normalize("NFC", name)
+    for name in (
+        *("desktop", "documents", "downloads", "pictures", "movies", "music", "videos"),
+        *("public", "library", "onedrive", "dropbox", "google drive", "icloud drive"),
+        *("escritorio", "documentos", "descargas", "imágenes", "bureau", "téléchargements"),
+        *("images", "schreibtisch", "dokumente", "bilder", "scrivania", "documenti"),
+        *("scaricati", "immagini", "área de trabalho", "transferências", "imagens"),
+    )
+)
 
 
 def _entries(folder: Path) -> list[Path]:
@@ -115,8 +131,14 @@ def _alike(up: Path, here: Path) -> bool:
     return _series([k.name for k in kids]) or _series(list(next(iter(inner))))
 
 
-def _is_home_or_child(folder: Path, home: Path) -> bool:
-    return folder in (home, *home.parents) or folder.parent == home
+def _is_home_or_system_place(folder: Path, home: Path) -> bool:
+    """Whether ``folder`` is the home folder, one above it, or a system place directly in it
+    (`SYSTEM_PLACES`): a place that holds datasets, never one. Any other folder directly in the
+    home folder ("Gel study") is a dataset kept at home."""
+    if folder in (home, *home.parents):
+        return True
+    name = unicodedata.normalize("NFC", folder.name).lower()
+    return folder.parent == home and name in SYSTEM_PLACES
 
 
 def dataset_folder(
@@ -130,7 +152,12 @@ def dataset_folder(
             break
         up = folder.parent
         readable = any(up == r or r in up.parents for r in roots)
-        if up == folder or not readable or _is_home_or_child(up, home) or not _alike(up, folder):
+        if (
+            up == folder
+            or not readable
+            or _is_home_or_system_place(up, home)
+            or not _alike(up, folder)
+        ):
             break
         folder = up
     return folder
