@@ -10,6 +10,12 @@ describe("a share's axis (r9 aesthetic A16)", () => {
     expect(dotScales([pts([0.31, 0.42])], "percent", 300, 200, m).y.domain()[0]).toBe(0);
     expect(dotScales([pts([310, 420])], "number", 300, 200, m).y.domain()[0]).toBeGreaterThan(0);
   });
+
+  it("never zooms near-equal values into ticks of the third decimal (carry-over dext r7#24)", () => {
+    const pts = (vs: number[]): StripGroup => ({ name: "A", series: 0, points: vs.map((value) => ({ label: "s", value, aux: false })), mean: vs[0]!, n: vs.length, nPrimary: vs.length, nAux: 0, missing: 0 });
+    const [lo, hi] = dotScales([pts([59.001, 59.009])], "number", 300, 200, { top: 10, right: 10, bottom: 10, left: 10 }).y.domain() as [number, number];
+    expect(hi - lo).toBeGreaterThan(1);
+  });
 });
 
 describe("what each condition's count counts", () => {
