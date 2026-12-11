@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Listing } from "@/api/types";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionsFromFolders, controlQuestion, fillSummary, isControlName, noteHolds, suggestExtras } from "./fill";
+import { conditionsFromFolders, controlQuestion, fillSummary, isControlName, labelsNote, noteHolds, suggestExtras } from "./fill";
 
 const ROOT = "/data/Dextran";
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({
@@ -314,6 +314,14 @@ describe("the fill's notes, while they still hold", () => {
     expect(noteHolds(ask, draft)).toBe(true);
     expect(noteHolds(ask, { ...draft, control: "a" })).toBe(false);
     expect(noteHolds("2 folders have no stacks, so they were left out.", { ...draft, control: "a" })).toBe(true);
+  });
+
+  it("drop the note on label images once none is left among the conditions", () => {
+    const note = labelsNote(2);
+    const withLabels = { ...draft, conditions: [{ ...cond("a", "4h"), stacks: [{ id: "s", path: "/d/a_mask.tif", label: null, role: "primary" as const, suggestion: null, labels: true }] }] };
+    expect(noteHolds(note, withLabels)).toBe(true);
+    expect(noteHolds(note, draft)).toBe(false);
+    expect(noteHolds(labelsNote(1), withLabels)).toBe(true);
   });
 
   it("drop the note on folders read through their sub-folders once none of their conditions is left", () => {

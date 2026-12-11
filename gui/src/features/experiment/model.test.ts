@@ -263,6 +263,10 @@ describe("summaries", () => {
     const asked = d.conditions.flatMap((c) => c.stacks.slice(0, 1).map((st) => st.path));
     expect(sheetSentence(d, uses, 0, 0, 0, asked)).toBe("4 stacks and 2 files named like blanks from Lab Gel Dextran, in two conditions.");
     expect(sheetSentence(d, uses, 0, 0, 0, asked.slice(0, 1))).toBe("5 stacks and a file named like a blank from Lab Gel Dextran, in two conditions.");
+    // label images are ground truth, counted apart from the stacks measured
+    const labelled = { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: c.stacks.map((st, i) => (i === 2 ? { ...st, labels: true } : st)) })) };
+    expect(sheetSentence(labelled, uses)).toBe("4 stacks and 2 label images from Lab Gel Dextran, in two conditions.");
+    expect(sheetSentence(labelled, uses, 0, 0, 0, asked)).toBe("2 stacks, 2 label images and 2 files named like blanks from Lab Gel Dextran, in two conditions.");
     expect(sheetSentence(d, uses, 0, 1)).toBe("6 stacks, and a file that cannot be read, from Lab Gel Dextran, in two conditions.");
     // readable files the analysis cannot measure (a 2D image for a z-stack analysis, a blank image) are said so
     expect(sheetSentence(d, uses, 0, 2, 2)).toBe("6 stacks, and 2 files that cannot be measured, from Lab Gel Dextran, in two conditions.");

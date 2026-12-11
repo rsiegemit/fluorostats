@@ -92,10 +92,8 @@ const TOPICS: Record<Step, string> = {
   surface: "stacks above the sample",
 };
 
-/** The questions still to come, the one shown first (the footer never says "one" of several), and all Run will ask when
-    pressed (it never says "Ready" before them), with what they are about. */
-const countsOf = (due: Record<Step, boolean>, shown: Step | null) => ({
-  asked: shown ? ORDER.slice(ORDER.indexOf(shown)).filter((st) => due[st]).length : 0,
+/** All Run will ask when pressed (it never says "Ready" before them), with what they are about. */
+const countsOf = (due: Record<Step, boolean>) => ({
   due: ORDER.filter((st) => due[st]).length,
   topics: ORDER.filter((st) => due[st]).map((st) => TOPICS[st]),
 });
@@ -118,6 +116,8 @@ export function useRunQuestions(ex: Experiment) {
   const odd = ex.manifestKind ? (ex.oddChannels ?? []) : [];
   const noBlank = ex.manifestKind ? unblanked(ex.draft, ex.blanksUsed) : [];
   const [step, setStep] = useState<Step | null>(null);
+  // the questions shown since Run was pressed, in order: "Question 2 of 3" counts on while answers change the experiment
+  const [seen, setSeen] = useState<Step[]>([]);
   const [answer, setAnswer] = useState<{ key: string; choice: BlankAnswer } | null>(null);
   const labels = labelFiles(ex);
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
@@ -128,6 +128,7 @@ export function useRunQuestions(ex: Experiment) {
   const due: Record<Step, boolean> = { labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null, set: SettingValues = {}) => {
     setStep(null);
+    setSeen([]);
     // a folder analysis's run leaves the files chosen as blanks out of its samples (--leave-out); settings a question
     // just set go with it
     void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : [], { ...imaging.remembered, ...set });
@@ -141,6 +142,7 @@ export function useRunQuestions(ex: Experiment) {
   const press = () => {
     if (step === "extras") return next("extras");
     if (step && due[step]) return undefined;
+    setSeen([]);
     return next(null);
   };
 
@@ -166,10 +168,14 @@ export function useRunQuestions(ex: Experiment) {
   const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => goOn("surface")), onRun: () => firstSlice.accept(() => next("surface")) };
 
   const shown = step && due[step] ? step : due.blanks && blanksAmongCopies(ex) ? "blanks" : null;
+  if (shown && !seen.includes(shown)) setSeen([...seen, shown]);
+  const counted = shown && !seen.includes(shown) ? [...seen, shown] : seen;
   return {
     shown,
+    // which question this is of all this Run asks: those shown so far and those still to come
+    of: shown ? { at: counted.indexOf(shown) + 1, total: counted.length + ORDER.filter((st) => due[st] && !counted.includes(st)).length } : null,
     aside: !ex.manifestKind && blanks && answered === "blanks" ? blanks.files : [], // left out as blanks: no copies to ask about
-    ...countsOf(due, shown),
+    ...countsOf(due),
     press,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
     extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },

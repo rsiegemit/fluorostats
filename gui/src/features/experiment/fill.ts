@@ -511,8 +511,13 @@ export function noteHolds(note: string, draft: Draft): boolean {
   // the folders read through their sub-folders: while a condition of one of them is left
   const nested = NESTED_NOTE.exec(note);
   if (nested) return draft.conditions.some((c) => nested[1]!.includes(c.name.split(" › ")[0]!.trim()) && c.name.trim() !== "");
+  // the label images asked about: while any is still among the conditions (left out, the left-out list names them)
+  if (LABELS_NOTE.test(note)) return draft.conditions.some((c) => c.stacks.some((st) => st.labels));
   return note !== CONTROL_QUESTION || controlQuestion(draft) !== null;
 }
+
+/** The note `labelsNote` writes, whatever its count. */
+const LABELS_NOTE = /named like a label image or mask \(ground truth for scoring, not a sample\); Run asks whether to leave/;
 
 const CONTROL_QUESTION = "No condition is named as the control (such as Control, WT, vehicle or 0 nM): choose one under Control condition to read the others against it and draw it in grey, or leave none.";
 
