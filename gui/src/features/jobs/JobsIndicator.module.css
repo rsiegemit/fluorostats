@@ -147,8 +147,19 @@
   border-radius: var(--radius-md);
   transition: background-color var(--dur-fast) var(--ease-out);
 }
-.item + .item {
+.item + .item,
+.group + .item,
+.item + .group {
   margin-top: var(--space-half);
+}
+/* a run and its side analyses: one entry of the list, the side ones set in under it on a hairline */
+.group {
+  list-style: none;
+}
+.itemSide {
+  margin-left: var(--space-3);
+  border-left: 1px solid var(--line-soft);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 .item:hover,
 .item:focus-within {

@@ -230,7 +230,7 @@ function JobsPopover({ anchor, all, jobs, total, loading, failed, onClose }: Job
           {today && <span className={s.today}>{today}</span>}
         </p>
       )}
-      <JobsList jobs={jobs} loading={loading} failed={failed} now={now} cancelling={cancelling} cancelError={cancelError} onCancel={cancel} onOpen={open} />
+      <JobsList jobs={jobs} all={all} loading={loading} failed={failed} now={now} cancelling={cancelling} cancelError={cancelError} onCancel={cancel} onOpen={open} />
       <div className={s.foot}>
         <Button variant="quiet" size="sm" icon={<ArrowRight {...ICON} />} onClick={() => open("/results")}>
           {total > RECENT ? `All ${total} runs in Results` : "Open Results"}
