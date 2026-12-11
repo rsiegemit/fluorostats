@@ -1,15 +1,17 @@
 import clsx from "clsx";
 import { useRef, useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Popover } from "@/components";
-import { basename } from "@/lib/format";
+import { basename, dirname } from "@/lib/format";
 import type { Action, Condition } from "./model";
 import { Thumb } from "./Thumb";
 import s from "./ConditionRow.module.css";
 
 interface BlankLineProps {
   condition: Condition;
+  /** Every blank of the experiment (`experimentBlanks`): the ones this condition may take. */
+  pool: readonly string[];
   dispatch: (a: Action) => void;
   /** A library stack is being dragged over the line. */
   over: boolean;
@@ -18,45 +20,64 @@ interface BlankLineProps {
   onChoose: () => void;
 }
 
-/** "Blank", its thumbnail and file name; the name opens a menu to choose or remove blanks. */
-export function BlankLine({ condition: c, dispatch, over, drop, onChoose }: BlankLineProps) {
-  const [open, setOpen] = useState(false);
+/** The blanks by name, with their folder when the names alone are alike ("4h/blank.tif" and "72h/blank.tif"). */
+const namesOf = (paths: readonly string[]) => {
+  const names = paths.map(basename);
+  return new Set(names).size < names.length ? paths.map((p) => `${basename(dirname(p))}/${basename(p)}`) : names;
+};
+
+/** "Blank", its thumbnail and file name; the name opens a chooser: a box per blank of the experiment, ticked for the
+    ones this condition subtracts, another chosen from disk, and this choice for every condition. */
+export function BlankLine({ condition: c, pool, dispatch, over, drop, onChoose }: BlankLineProps) {
+  const [shown, setShown] = useState<string[] | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const label = c.blanks.length === 0 ? "None" : c.blanks.length === 1 ? basename(c.blanks[0]!) : `${c.blanks.length} blanks`;
+  const name = c.name || "this condition";
+  // the boxes stay put while it is open: one unticked is still there to tick again
+  const open = () => setShown([...new Set([...pool, ...c.blanks])]);
+  const close = () => setShown(null);
+  const names = namesOf(shown ?? []);
   return (
     <div className={clsx(s.blankLine, over && s.blankOver)} {...drop}>
       <span className={s.blankLabel}>Blank</span>
       {c.blanks.length > 0 && <Thumb path={c.blanks[0]!} size="row" />}
-      <button ref={trigger} type="button" className={s.blankPick} aria-haspopup="dialog" aria-expanded={open} aria-label={`Blank of ${c.name || "this condition"}: ${label}`} onClick={() => setOpen(!open)}>
+      <button ref={trigger} type="button" className={s.blankPick} aria-haspopup="dialog" aria-expanded={!!shown} aria-label={`Blank of ${name}: ${label}`} onClick={() => (shown ? close() : open())}>
         <span>{label}</span>
         <ChevronDown {...ICON} aria-hidden="true" />
       </button>
-      {open && (
-        <Popover anchor={trigger} onClose={() => setOpen(false)} label={`Blank of ${c.name || "this condition"}`} className={s.blankMenu}>
-          {c.blanks.map((b) => (
-            <span key={b} className={s.blankItem} title={b}>
-              <span className={s.blankName}>{basename(b)}</span>
-              <button type="button" className={s.blankRemove} aria-label={`Remove blank ${basename(b)}`} onClick={() => dispatch({ type: "removeBlank", id: c.id, path: b })}>
-                <X {...ICON} aria-hidden="true" />
-              </button>
-            </span>
-          ))}
+      {shown && (
+        <Popover anchor={trigger} onClose={close} label={`Blank of ${name}`} className={s.blankMenu}>
+          {shown.length > 0 && (
+            <fieldset className={s.blankSet}>
+              <legend className={s.blankLegend}>{`Subtracted from ${name}`}</legend>
+              {shown.map((b, i) => (
+                <label key={b} className={s.blankItem} title={b}>
+                  <input
+                    type="checkbox"
+                    checked={c.blanks.includes(b)}
+                    onChange={(ev) => dispatch(ev.target.checked ? { type: "addBlank", id: c.id, path: b } : { type: "removeBlank", id: c.id, path: b })}
+                  />
+                  <span className={s.blankName}>{names[i]}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <button
             type="button"
             className={s.blankChoose}
             onClick={() => {
-              setOpen(false);
+              close();
               onChoose();
             }}
           >
-            {c.blanks.length ? "Add another blank…" : "Choose a blank…"}
+            {shown.length ? "Add another blank…" : "Choose a blank…"}
           </button>
           {c.blanks.length > 0 && (
             <button
               type="button"
               className={s.blankChoose}
               onClick={() => {
-                setOpen(false);
+                close();
                 dispatch({ type: "blanksToAll", id: c.id });
               }}
             >
