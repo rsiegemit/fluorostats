@@ -179,6 +179,9 @@ describe("whether a conclusion holds across the sweep", () => {
       broken: false,
       sentence: "No pair of conditions differs clearly at this run's own value (the highest mean against the lowest, q 0.20), so there is no conclusion to test. The highest mean is High 1.5% at 1.3 and 1.5; Mid 1% at 2.",
     });
+    // Regression (corr L8): the run's own Kruskal–Wallis q, not clear either, is stated beside the pair's
+    const kwNotClear = { ...unclear, omnibus: [{ value: 1.5, measure: "volume_fraction", h: 2, p: 0.33, q: 0.33 }] };
+    expect(verdict(readings(kwNotClear, "volume_fraction"), 1.5, true).sentence).toMatch(/^No pair of conditions differs clearly at this run's own value \(the highest mean against the lowest, q 0\.20; Kruskal–Wallis q 0\.33\), so there/);
     const same = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 6] }, flat, undefined, { 1.3: 0.2, 1.5: 0.2, 2: 0.2 });
     expect(verdict(readings(same, "volume_fraction"), 1.5, false).sentence).toMatch(/The highest mean stays High 1\.5% at all 3 values\.$/);
     // clear at the run's own value, not at another: the conclusion breaks there
