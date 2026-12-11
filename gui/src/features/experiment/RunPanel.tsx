@@ -42,7 +42,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
               Settings
             </h3>
             {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, !!ex.analysis?.fits_windows && !ex.counts.samples)}</p>}
-            <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.tuned && ex.tuneLine ? { values: ex.tuned, from: "Explore" } : undefined} />
+            <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} />
             {/* one condition is read against nothing: no control to choose */}
             {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
           </section>
