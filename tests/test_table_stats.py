@@ -3,6 +3,8 @@ calls on the same data, and bad tables and options are refused with a message.""
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -462,13 +464,22 @@ def test_omnibus_is_the_librarys_and_pairs_of_three_groups_add_it():
 
 
 def test_a_trend_names_its_method_and_a_bound():
+    # 10 groups of 5, perfectly ordered: too wide to count exactly even in a batch run
     wide = pd.DataFrame(
-        {"group": np.repeat([f"g{i}" for i in range(7)], 3), "m1": np.arange(21.0), "m2": 1.0}
+        {"group": np.repeat([f"g{i}" for i in range(10)], 5), "m1": np.arange(50.0), "m2": 1.0}
     )
-    d = _design(wide, order=tuple(f"g{i}" for i in range(7)))
+    d = _design(wide, order=tuple(f"g{i}" for i in range(10)))
     rows = table_stats.trend(d)["trend.csv"]
     assert rows.loc[0, "test"] == table_stats.SPEARMAN_BOUND_TEST
     assert rows.loc[0, "p"] == pytest.approx(2 / (stats_trend.RESAMPLES + 1))
+    # 7 groups of 4, ordered: a preview's permutation bound, the batch run's exact p
+    seven = pd.DataFrame(
+        {"group": np.repeat([f"g{i}" for i in range(7)], 4), "m1": np.arange(28.0), "m2": 1.0}
+    )
+    rows = table_stats.trend(_design(seven, order=tuple(f"g{i}" for i in range(7))))["trend.csv"]
+    assert rows.loc[0, "test"] == table_stats.SPEARMAN_EXACT_TEST
+    labellings = math.factorial(28) // math.factorial(4) ** 7
+    assert rows.loc[0, "p"] == pytest.approx(2 / labellings, rel=1e-9)
 
 
 def test_summary_line():
