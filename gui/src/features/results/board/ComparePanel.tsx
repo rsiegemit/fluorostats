@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { colorOf } from "./dotScales";
 import { useCopy } from "@/lib/useCopy";
 import { findingSentence, longNames } from "./findings";
-import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
+import { compareFacts, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
 import { useOpenInExplore, WidePanel, type PanelContext } from "./ResultPanel";
@@ -30,7 +29,9 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const { board, metric, groups } = ctx;
   const tests = board.testsOf(metric.column);
   const names = groups.map((g) => g.name);
-  const [pair, setPair] = useState<Pair | null>(() => defaultPair(tests, names, board.control));
+  // the pair Plan was opened on, or Compare's default: the two tools never open on different pairs
+  const pair = board.pairOf(metric.column);
+  const setPair = (p: Pair | null) => board.setPair(metric.column, p);
   const { copy, label } = useCopy();
   const onOpen = useOpenInExplore(board);
   const a = groups.find((g) => g.name === pair?.a);

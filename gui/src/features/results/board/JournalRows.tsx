@@ -11,7 +11,7 @@ import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { Dot, Key } from "./chartMarks";
-import { bareValue, boxOf, colorOf, countLines, NO_VALUE, tickText } from "./dotScales";
+import { bareValue, boxOf, colorOf, countLines, missingValue, tickText } from "./dotScales";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, ellipsis } from "./labelLayout";
 import { DOT_R } from "./meanLabels";
@@ -65,7 +65,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   const nameChars = Math.max(4, Math.min(longest, Math.floor((w * NAME_SHARE - markW) / (CHAR_EM * namePx))));
   const nameW = markW + nameChars * CHAR_EM * namePx;
   // a condition with samples but no mean says why in the mean column, in the muted count style
-  const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? (metric.missingWhy ?? NO_VALUE) : "") : bareValue(g.mean, metric.format))) : [];
+  const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? missingValue(g, metric.missingWhy) : "") : bareValue(g.mean, metric.format))) : [];
   const meanW = values.length ? Math.max(4, ...values.map((v) => v.length)) * CHAR_EM * em : 0;
   const bracketW = pair && bracket !== null ? (bracket.length * CHAR_EM + 1.8) * em : 0;
   const row = ROW_EM * em;

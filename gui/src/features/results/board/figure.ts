@@ -71,15 +71,22 @@ export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number;
 }
 
 /** The caption saved beside the figure: what is drawn, the sizes, and the marked test as the run reported it. */
-export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[], test: Contrast | null, family: TestFamily): string {
+export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[], test: Contrast | null, family: TestFamily, o: Pick<FigureOptions, "kind" | "dots"> = { kind: "dots", dots: true }): string {
   const size = (g: StripGroup) => {
     const lacking = g.nPrimary - g.n;
-    const counted = lacking > 0 ? `${g.n} of ${samplesText(g.nPrimary)} (${lacking} without a value)` : samplesText(g.n);
+    // a value beyond the depths sampled is right-censored, not missing: said apart, with its bound
+    const censored = Math.min(lacking, g.censoredAbove ?? 0);
+    const why = [censored ? `${censored} beyond the stack${g.censorBound != null ? `, λ > ${Number(g.censorBound.toPrecision(3))} µm` : ""}` : "", lacking - censored ? `${lacking - censored} without a value` : ""].filter(Boolean).join("; ");
+    const counted = lacking > 0 ? `${g.n} of ${samplesText(g.nPrimary)} (${why})` : samplesText(g.n);
     return `${g.name}, ${counted}${g.nAux ? `, and ${g.nAux} extra field${g.nAux === 1 ? "" : "s"}` : ""}`;
   };
   const title = axisTitle(metric);
-  const hollow = groups.some((g) => g.nAux > 0) ? "; hollow dots are extra fields, drawn but not in the means or tests" : "";
-  const lines = [`${title}. Each dot is one sample (one stack); bars are the condition means${hollow}. ${groups.map(size).join("; ")}.`];
+  const hollow = groups.some((g) => g.nAux > 0) && o.dots ? "; hollow dots are extra fields, drawn but not in the means or tests" : "";
+  // say what the marks are: a box plot's boxes, a dot plot's mean bars
+  const marks = o.kind === "box" ? "boxes span the first to third quartile with the median across, whiskers reach the furthest sample within 1.5 box heights" : "bars are the condition means";
+  const dots = o.dots ? "Each dot is one sample (one stack); " : "";
+  const lead = `${dots}${marks}${hollow}`;
+  const lines = [`${title}. ${lead.charAt(0).toUpperCase()}${lead.slice(1)}. ${groups.map(size).join("; ")}.`];
   if (test) {
     lines.push(`${test.a} against ${test.b}: ${test.test || "Mann-Whitney U, two-sided"}, Cliff's δ ${deltaText(test.delta)}, ${qText(test.p, "p")}, ${qText(test.q)} (${correctionPhrase(family)}).`);
   }

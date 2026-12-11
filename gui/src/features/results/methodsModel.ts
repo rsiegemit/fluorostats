@@ -4,7 +4,7 @@
 // (trend.csv, trend_means.csv). Pure functions; every number is the table's own.
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
-import { conditionSeries } from "@/lib/color";
+import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
 import { asFinite, fmtValue } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, isClear, qText, sigText } from "./board/words";
@@ -54,14 +54,30 @@ export interface Agreement {
  * 95% interval leaves out 0, and the limits of agreement, between which about 95% of samples' differences fall.
  * `a` and `b` are the two methods' names; every number is agreement.csv's own.
  */
-export function agreementVerdict(all: Agreement | undefined, a: string, b: string): string {
+export function agreementVerdict(all: Agreement | undefined, a: string, b: string, unit = ""): string {
   if (!all || all.bias.value === null) return "Too few samples to measure how the two methods agree.";
   const { value, low, high } = all.bias;
-  const ci = low !== null && high !== null ? `, 95% CI ${signed(low)} to ${signed(high)}` : "";
+  const u = unit ? ` ${unit}` : "";
+  const ci = low !== null && high !== null ? `, 95% CI ${signed(low)} to ${signed(high)}${u}` : "";
   const clear = low !== null && high !== null && (low > 0 || high < 0);
-  const bias = clear ? `${a} reads ${value > 0 ? "higher" : "lower"} than ${b} on average (bias ${signed(value)}${ci}).` : `No clear bias between ${inProse(a)} and ${inProse(b)} (bias ${signed(value)}${ci}).`;
-  const limits = all.lower.value !== null && all.upper.value !== null ? ` For about 95% of samples, the two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)} (limits of agreement, n = ${all.n ?? "—"}).` : "";
+  const bias = clear ? `${a} reads ${value > 0 ? "higher" : "lower"} than ${b} on average (bias ${signed(value)}${u}${ci}).` : `No clear bias between ${inProse(a)} and ${inProse(b)} (bias ${signed(value)}${u}${ci}).`;
+  const limits = all.lower.value !== null && all.upper.value !== null ? ` For about 95% of samples, the two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)}${u} (limits of agreement, n = ${all.n ?? "—"}).` : "";
   return `${bias}${limits}`;
+}
+
+/** Times `k` an estimate and its interval. */
+const scaled = (e: Estimate, k: number): Estimate => ({ ...e, value: e.value === null ? null : e.value * k, low: e.low === null ? null : e.low * k, high: e.high === null ? null : e.high * k });
+
+/**
+ * An agreement of two measures every other screen shows as a percentage (fractions in the table), in
+ * percentage points: its bias and limits times 100. The concordance and correlations have no unit.
+ */
+export const inPoints = (r: Agreement): Agreement => ({ ...r, bias: scaled(r.bias, 100), lower: scaled(r.lower, 100), upper: scaled(r.upper, 100) });
+
+/** agreement_points.csv with its means and differences in percent (`inPoints`). */
+export function pointsInPercent(t: Table): Table {
+  const cols = ["mean", "difference"].map((c) => t.columns.indexOf(c));
+  return { ...t, rows: t.rows.map((r) => r.map((v, i) => (cols.includes(i) && typeof v === "number" ? v * 100 : v))) };
 }
 
 /** agreement.csv's name for every sample together (`table_agreement.ALL`), and what the screen calls it. */
@@ -116,12 +132,17 @@ export function estimateText(e: Estimate): string {
 }
 
 /** agreement_points.csv as one scatter group per subset: x the mean of the two methods, y their difference. */
-export function blandAltmanGroups(t: Table): ScatterGroup[] {
+export function blandAltmanGroups(t: Table, conditions: { order: readonly string[]; control: string | null } = { order: [], control: null }): ScatterGroup[] {
   const names: string[] = [];
   for (const r of t.rows) if (!names.includes(str(t, r, "subset"))) names.push(str(t, r, "subset"));
-  return names.map((name, series) => ({
+  // a condition keeps the colour the run it was read from gives it (its control grey); every sample together takes the next
+  const named = names.filter((n) => n !== ALL_ROWS);
+  const colours = conditionSeries(named, conditions.control, conditions.order);
+  const free = [...Array(colours.length + 2).keys()].find((i) => i !== CONTROL_SERIES && !colours.includes(i)) ?? 0;
+  const seriesOf = (name: string) => (name === ALL_ROWS ? free : colours[named.indexOf(name)]!);
+  return names.map((name) => ({
     name,
-    series,
+    series: seriesOf(name),
     points: t.rows.flatMap((r, i) => {
       const x = num(t, r, "mean");
       const y = num(t, r, "difference");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingSentence, gist, longNames, runCaveat, runCaveatParts, shortName } from "./findings";
+import { captionLine, findingSentence, gist, longNames, outsideTestsText, runCaveat, runCaveatParts, shortName } from "./findings";
 import { findingPair } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
@@ -162,11 +162,19 @@ describe("finding sentences", () => {
     expect(plain(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high]))).toBe("Strongest pair: ALMA 0.5% vs ALMA 1.5% · δ −0.50 · q 0.2");
   });
 
-  it("says why a measure has no test: it is not one of the main measures the run compares", () => {
-    expect(captionLine([], [gel, high], ["Share of gel volume", "Structures per mm³", "Brightness inside vs outside"])).toBe(
-      "Not tested: not one of the 3 main measures this run compares conditions on (Share of gel volume, Structures per mm³ and Brightness inside vs outside).",
+  it("says why a measure has no test in a few words: the board's header names the main measures once", () => {
+    const main = ["Share of gel volume", "Structures per mm³", "Brightness inside vs outside"];
+    expect(captionLine([], [gel, high], main)).toBe("Not tested: not one of the main measures this run compares conditions on.");
+    expect(captionLine([], [gel, high], ["Share of gel volume"])).toBe("Not tested: not the main measure this run compares conditions on.");
+    expect(outsideTestsText(["Objects counted", "Object density"], main)).toBe(
+      "2 measures here are not among the run's 3 main measures (Share of gel volume, Structures per mm³ and Brightness inside vs outside), so they have no test.",
     );
-    expect(captionLine([], [gel, high], ["Share of gel volume"])).toBe("Not tested: not the main measure this run compares conditions on (Share of gel volume).");
+    expect(outsideTestsText([], main)).toBeNull();
+  });
+
+  it("never says a measure is not a main one when the run tested its name in other units (r8: Mean cluster area)", () => {
+    const units = new Map([["Mean cluster area", "px"]]);
+    expect(captionLine([], [gel, high], ["Mean cluster area", "Coverage"], "Mean cluster area", units)).toBe("Not tested: the run tested Mean cluster area in px, not in these.");
   });
 });
 
@@ -277,7 +285,7 @@ describe("Plan sample size", () => {
       ["measures", "Benjamini–Hochberg across 3 measures, this pair"],
     ]);
     expect(options[0]).toMatchObject({ alpha: 0.05 / 18, fdr: false });
-    expect(options[0]!.meaning).toBe("q < 0.05 after correcting for this run's 18 tests, which at worst means p < 0.0028");
+    expect(options[0]!.meaning).toBe("q < 0.05 after correcting for this run's 18 tests, which at worst (when no other test differs) means p < 0.0028");
     expect(options[1]).toMatchObject({ alpha: 0.05, fdr: false, meaning: "p < 0.05 in a single test" });
     expect(options[2]).toMatchObject({ alpha: 0.05, fdr: true });
     // a run of one test, or one that corrected nothing, starts at a single test

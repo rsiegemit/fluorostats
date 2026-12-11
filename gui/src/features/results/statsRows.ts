@@ -57,16 +57,20 @@ function testWords(t: Contrast, metrics: readonly MetricSpec[]): string {
  * A table's tests answered first, in words: each clear difference (q < 0.05) with the condition
  * that is higher, its Cliff's δ and q; how many are not clear; or, when none is, the closest test.
  */
-export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[]): string {
+export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[], afterRun = false): string {
   const ran = tests.filter((t) => t.q !== null).sort((x, y) => x.q! - y.q!);
   if (ran.length === 0) return "No comparison could be tested.";
+  // a test chosen after seeing a run's results is not one of its tests: its q is corrected across this run's tests only
+  const after = afterRun
+    ? ` ${ran.length === 1 ? "This is a single test" : `These ${ran.length} tests were`} chosen after the run, outside its own tests, so ${ran.length === 1 ? "its q is its p" : `q is corrected across these ${ran.length} only`}: read ${ran.length === 1 ? "it" : "them"} as a lead to confirm, not as a finding.`
+    : "";
   const clear = ran.filter((t) => significant(t.q));
-  if (clear.length === 0) return `No clear difference (every q ≥ ${SIGNIFICANT}; the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}).`;
+  if (clear.length === 0) return `No clear difference (every q ≥ ${SIGNIFICANT}; the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}).${after}`;
   const shown = clear.slice(0, VERDICT_TESTS).map((t) => `${testWords(t, metrics)} (Cliff's δ ${deltaText(t.delta)}, ${qText(t.q)})`);
   const more = clear.length > VERDICT_TESTS ? `; and ${clear.length - VERDICT_TESTS} more` : "";
   const rest = ran.length - clear.length;
   const unclear = rest ? ` Not clear: ${rest} other comparison${rest === 1 ? "" : "s"} (q ≥ ${SIGNIFICANT}).` : "";
-  return `Clear: ${shown.join("; ")}${more}.${unclear}`;
+  return `${afterRun ? `Below q ${SIGNIFICANT}` : "Clear"}: ${shown.join("; ")}${more}.${unclear}${after}`;
 }
 
 /**

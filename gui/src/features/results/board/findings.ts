@@ -173,9 +173,28 @@ const testText = (t: Contrast) =>
 const foldText = (top: StripGroup, bottom: StripGroup) =>
   top.mean !== null && bottom.mean !== null && top.mean > 0 && bottom.mean > 0 ? `${SEP}means ×${sigText(top.mean / bottom.mean)}` : "";
 
-/** Why a measure outside the run's tested ones has no test: it is not one of the main measures the run compares conditions on. */
-const notInFamily = (tested: readonly string[]) =>
-  `${tested.length === 1 ? "not the main measure" : `not one of the ${tested.length} main measures`} this run compares conditions on (${listText(tested)})`;
+/**
+ * Why a measure outside the run's tested ones has no test, in a few words on its panel: the board's
+ * header names the main measures once (`outsideTestsText`). A measure whose name the run tested in other
+ * units ("Mean cluster area" in px, shown in µm²) says so, never that it is not one of them.
+ */
+const notInFamily = (tested: readonly string[], label?: string, testedUnits?: ReadonlyMap<string, string>) =>
+  label && tested.includes(label)
+    ? `the run tested ${label} ${testedUnits?.get(label) ? `in ${testedUnits.get(label)}` : "in other units"}, not in these`
+    : tested.length === 1
+      ? "not the main measure this run compares conditions on"
+      : "not one of the main measures this run compares conditions on";
+
+/**
+ * The board's one line on the measures it shows that the run did not test: "2 measures here are not among
+ * the run's 10 main measures (Volume fraction, …), so they have no test." Null when every one is tested.
+ */
+export function outsideTestsText(untested: readonly string[], tested: readonly string[]): string | null {
+  if (!untested.length || !tested.length) return null;
+  const n = untested.length;
+  const main = tested.length === 1 ? `the run's main measure (${tested[0]})` : `the run's ${tested.length} main measures (${listText(tested)})`;
+  return `${n === 1 ? `${untested[0]} is` : `${n} measures here are`} not among ${main}, so ${n === 1 ? "it has" : "they have"} no test.`;
+}
 
 /**
  * The caption: the test of the pair the finding names (highest against lowest, read
@@ -183,7 +202,7 @@ const notInFamily = (tested: readonly string[]) =>
  * from the run's tables, or that the run tests only `tested` (its measures' names).
  * "" when there is nothing to say that the results list does not.
  */
-export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = []): string {
+export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = [], label?: string, testedUnits?: ReadonlyMap<string, string>): string {
   const tests = shortTests(fullTests);
   const groups = shortGroups(fullGroups);
   const order = ranked(groups);
@@ -191,7 +210,7 @@ export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly
   if (headline && headline.q !== null) return `${testText(headline)}${foldText(order[0]!, order[order.length - 1]!)}`;
   const best = strongestFirst(tests)[0];
   if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}`;
-  const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? notInFamily(tested) : null);
+  const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? notInFamily(tested, label, testedUnits) : null);
   return why ? notTestedText(why) : "";
 }
 

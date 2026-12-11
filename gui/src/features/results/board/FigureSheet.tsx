@@ -133,7 +133,7 @@ function DrawnFigure({ board, metric, kind, footer }: { board: Board; metric: Me
     const svg = art.current?.querySelector<SVGSVGElement>("svg[role='img']");
     if (!svg) return setError("Nothing to export yet.");
     setError(null);
-    exportFigure(svg, metric.label, o.format, size, figureCaption(metric, groups, marked, board.familyOf(metric.column))).catch((e: unknown) =>
+    exportFigure(svg, metric.label, o.format, size, figureCaption(metric, groups, marked, board.familyOf(metric.column), o)).catch((e: unknown) =>
       setError(`Could not export: ${e instanceof Error ? e.message : String(e)}.`),
     );
   };
@@ -161,7 +161,7 @@ function DrawnFigure({ board, metric, kind, footer }: { board: Board; metric: Me
       {wider && <CrowdedNotice label={wider.label} onWiden={() => set("width", wider.width)} />}
       {error && <Notice tone="error">{error}</Notice>}
       <FigureOptionsForm o={o} set={set} tests={tests} />
-      {footer && createPortal(<FigureFooter format={o.format} onFormat={(v) => set("format", v)} onSave={save} />, footer)}
+      {footer && createPortal(<FigureFooter format={o.format} onFormat={(v) => set("format", v)} onSave={save} tested={!!marked} />, footer)}
     </>
   );
 }
@@ -170,7 +170,7 @@ function DrawnFigure({ board, metric, kind, footer }: { board: Board; metric: Me
 type SetOption = <K extends Exclude<keyof FigureOptions, "kind">>(k: K, v: FigureOptions[K]) => void;
 
 /** The sheet's footer: the format (a 600 dpi image, or vector SVG or PDF at the printed size) and the export. */
-function FigureFooter({ format, onFormat, onSave }: { format: FigureOptions["format"]; onFormat: (v: FigureOptions["format"]) => void; onSave: () => void }) {
+function FigureFooter({ format, onFormat, onSave, tested }: { format: FigureOptions["format"]; onFormat: (v: FigureOptions["format"]) => void; onSave: () => void; tested: boolean }) {
   return (
     <>
       <Segmented
@@ -183,7 +183,7 @@ function FigureFooter({ format, onFormat, onSave }: { format: FigureOptions["for
           { value: "pdf", label: "PDF", title: "Vector, at the printed size" },
         ]}
       />
-      <Tooltip content="A caption with the statistics is saved beside it">
+      <Tooltip content={tested ? "A caption with the sample counts and the marked pair's test is saved beside it" : "A caption with the sample counts is saved beside it; mark a pair to add its test"}>
         <Button variant="primary" onClick={onSave}>
           Export figure
         </Button>
