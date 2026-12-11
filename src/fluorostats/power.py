@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import mann_whitney, bh_fdr
+from .stats import ALPHA, bh_fdr, mann_whitney
 
 
 def _sim_pvalues(
@@ -55,7 +55,7 @@ def bootstrap_power(
     samples_b: np.ndarray,
     n: int,
     n_sims: int = 1000,
-    alpha: float = 0.05,
+    alpha: float = ALPHA,
     n_tests_correction: int = 1,
     seed: int = 0,
 ) -> float:
@@ -80,7 +80,7 @@ def power_curve(
     samples_b: np.ndarray,
     ns: list[int],
     n_sims: int = 1000,
-    alpha: float = 0.05,
+    alpha: float = ALPHA,
     n_tests_correction: int = 1,
     seed: int = 0,
 ) -> pd.DataFrame:
@@ -112,7 +112,7 @@ def fdr_power_curve(
     samples_per_metric_b: dict[str, np.ndarray],
     ns: list[int],
     n_sims: int = 500,
-    alpha: float = 0.05,
+    alpha: float = ALPHA,
     seed: int = 0,
 ) -> pd.DataFrame:
     """Per-metric power under joint BH-FDR correction.

@@ -583,9 +583,14 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
     assert read["contrasts"][0].q == 0.01 and read["trends"][0].method == "exact"
     # a preview's permutation p that no arrangement reached is labelled an upper bound
     bound = {"rho": 1.0, "p": 2e-5, "n": 4, "p_method": "permutation", "p_bound": True}
-    monkeypatch.setattr(sweeps, "spearman_trend", lambda samples: bound)
+    work = []
+    monkeypatch.setattr(
+        sweeps, "spearman_trend", lambda samples, max_work: work.append(max_work) or bound
+    )
     read = sweeps._read_run(clean, 1.0, ["A", "B"], ["n_components"])
     assert read["trends"][0].method == "permutation, upper bound"
+    # Regression (corr L2): a finished run counts as a batch run does, not as a preview
+    assert work == [stats_trend.SPEARMAN_BATCH_MAX_WORK]
     # a table that names no file (a manifest analysis's) has no files to count
     assert sweeps.files_per_condition(pd.DataFrame({"group": ["A"]}), "group") == {}
 

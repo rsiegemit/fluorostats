@@ -67,7 +67,7 @@ GROUP_COLUMNS = (
     "グループ", "条件", "群", "组", "組", "그룹", "조건",
 )  # fmt: skip
 # Bootstrap intervals are central 95% intervals (the `stats` default).
-CI = 0.95
+CI = stats.CI
 
 MANN_WHITNEY_TEST = "Mann-Whitney U, two-sided"
 WELCH_TEST = "Welch t-test, two-sided (parametric, requested)"

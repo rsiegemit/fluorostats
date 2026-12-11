@@ -16,9 +16,9 @@ import numpy as np
 import pandas as pd
 from scipy import stats as sps
 
-from . import agreement
+from . import agreement, stats
 
-CI = 0.95  # every interval is a central 95% interval
+CI = stats.CI  # every interval is a central 95% interval
 ALL = "all rows"  # the subset name of every row together
 
 COLUMNS = (
@@ -65,7 +65,7 @@ def agreement_tables(
 
 
 # The level of the one-sample t-test of zero bias, Bonferroni-corrected over the methods ranked.
-RANK_ALPHA = 0.05
+RANK_ALPHA = stats.ALPHA
 RANKING_COLUMNS = (
     "method reference n mae mean_bias residual_sd bias_p bonferroni_alpha unbiased ccc spearman "
     "bias_ci_low bias_ci_high"
