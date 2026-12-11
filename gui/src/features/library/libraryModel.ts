@@ -51,11 +51,11 @@ export const isTableName = (name: string) => /\.(csv|tsv)$/i.test(name);
 /** A plain-text note beside tables (a README, findings): it never hides them. */
 const isNoteName = (name: string) => /\.(txt|md|markdown|rtf)$/i.test(name);
 
-/** A figure saved as a vector file beside its tables (SVG, PDF, EPS): it never hides them either. */
-const isFigureName = (name: string) => /\.(svg|pdf|eps)$/i.test(name);
+/** A figure saved as a vector file beside its tables (SVG, EPS): it never hides them either. A PDF may be any download, so it still does. */
+const isFigureName = (name: string) => /\.(svg|eps)$/i.test(name);
 
 /** Whether a folder's tables are listed by default: a run's, or a folder of results (tables, with only figures, sub-folders
-    (pictures or SVG/PDF/EPS), sub-folders and notes beside them: no 3D stack, and no other kind of file, as a downloads folder's archives and installers). */
+    (pictures or SVG/EPS), sub-folders and notes beside them: no 3D stack, and no other kind of file, as a downloads folder's archives and installers). */
 export const showsTables = (entries: readonly Entry[], inRun: boolean) =>
   inRun || (entries.some((e) => isTableName(e.name)) && entries.every((e) => e.kind !== "volume" && (e.kind !== "other" || isTableName(e.name) || isNoteName(e.name) || isFigureName(e.name))));
 

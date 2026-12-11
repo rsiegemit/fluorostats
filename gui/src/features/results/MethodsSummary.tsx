@@ -14,6 +14,7 @@ import { useSourceConditions, type Conditions } from "./TrendSection";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./charts.module.css";
+import { TOOLS } from "./board/tools";
 
 const IntervalKey = ({ value }: { value: string }) => (
   <ul className={s.keys} aria-label="Key">
@@ -162,8 +163,8 @@ export function AgreementSummary({ run }: { run: Run }) {
   return (
     <div className={st.page}>
       {ranking && <WithTable file={ranking}>{(t) => <Ranking table={t} tool={tool} />}</WithTable>}
-      <section className={st.section} aria-label="Agreement of two methods">
-        <h2 className={st.h2}>Agreement of two methods</h2>
+      <section className={st.section} aria-label={TOOLS.agreement.name}>
+        <h2 className={st.h2}>{TOOLS.agreement.name}</h2>
         {ratio && <WithTable file={ratio}>{(t) => <p className={st.verdict}>{ratioVerdict(t, metricInfo(String(t.rows[0]?.[1] ?? "a"), tool).label, metricInfo(String(t.rows[0]?.[2] ?? "b"), tool).label)}</p>}</WithTable>}
         <WithTable file={summary}>{(t) => (points ? <WithTable file={points}>{(p) => <AgreementCharts summary={t} points={p} tool={tool} conditions={conditions} />}</WithTable> : <AgreementCharts summary={t} points={null} tool={tool} conditions={conditions} />)}</WithTable>
       </section>
