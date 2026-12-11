@@ -10,6 +10,7 @@ import { basename, dirname } from "@/lib/format";
 import { OpenRunFolder } from "./OpenRunFolder";
 import { RunRowMenu, runRowItems } from "./RunRowMenu";
 import s from "./RunsRail.module.css";
+import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
 
 interface Props {
   jobs: Job[];
@@ -33,7 +34,7 @@ export function RunsRail({ jobs, loading, failed, folders, selectedJob, selected
         actions={
           <IconButton
             size="sm"
-            label="Open a results folder"
+            label={OPEN_RESULTS_FOLDER}
             active={browsing}
             icon={<FolderSearch {...ICON_LG} />}
             onClick={() => onBrowse(!browsing)}

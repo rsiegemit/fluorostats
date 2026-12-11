@@ -6,6 +6,7 @@ import { host } from "@/lib/host";
 import { setSingleKeys, singleKeysOn } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import s from "./SettingsSheet.module.css";
+import { SINGLE_KEYS } from "@/lib/copy";
 
 /** Whether the settings sheet is open (FluoroStats › Settings…, ⌘,). */
 export const useSettingsSheet = create<{ open: boolean }>(() => ({ open: false }));
@@ -77,11 +78,11 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       <div className={s.groups}>
         <Group title="Keyboard">
           <Row
-            label="Single-key shortcuts"
+            label={SINGLE_KEYS}
             control={
               <Switch
                 checked={single}
-                label="Single-key shortcuts"
+                label={SINGLE_KEYS}
                 onChange={(on) => {
                   setSingleKeys(on);
                   setSingle(on);
