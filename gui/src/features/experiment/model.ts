@@ -2,6 +2,7 @@
 // reducer that edits it. Everything here is immutable and free of React.
 
 import { basename, fileStem } from "@/lib/format";
+import { naturalCompare } from "@/features/library/libraryModel";
 import { colorAt, editStacks, nextColor, STACK_ACTIONS, type StackAction } from "./stackEdits";
 import { ROLE, type Role } from "@/api/types";
 
@@ -265,6 +266,13 @@ export function leftOutHome(d: Draft, kept: LeftOutStack): Condition | null {
   return d.conditions.find((c) => c.id === kept.from) ?? (name ? d.conditions.find((c) => c.name.trim() === name) : undefined) ?? null;
 }
 
+/** `stacks` with `stack` before the first whose file name comes after its own ("s2" before "s10"), else last. */
+function inNaturalPlace(stacks: readonly DraftStack[], stack: DraftStack): DraftStack[] {
+  const name = fileStem(basename(stack.path));
+  const at = stacks.findIndex((st) => naturalCompare(fileStem(basename(st.path)), name) > 0);
+  return at < 0 ? [...stacks, stack] : [...stacks.slice(0, at), stack, ...stacks.slice(at)];
+}
+
 /** A left-out stack back where it was, or in the condition `intoId` names (`restoreStack`), no longer recorded as left
     out; nothing moves when it has no condition to go to. */
 function restoreStack(d: Draft, path: string, intoId?: string): Draft {
@@ -274,7 +282,7 @@ function restoreStack(d: Draft, path: string, intoId?: string): Draft {
   const rest = { leftOut: (d.leftOut ?? []).filter((p) => p !== path), leftOutStacks: (d.leftOutStacks ?? []).filter((x) => x !== kept) };
   // a fresh id: a restored draft's stacks were numbered again, and one may carry the id this stack had
   const stack = { ...kept.stack, id: newId("s") };
-  return { ...mapCondition(d, into.id, (c) => ({ ...c, stacks: [...c.stacks, stack] })), ...rest };
+  return { ...mapCondition(d, into.id, (c) => ({ ...c, stacks: inNaturalPlace(c.stacks, stack) })), ...rest };
 }
 
 function conditionEdit(d: Draft, a: DraftAction): Draft {
