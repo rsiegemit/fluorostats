@@ -78,6 +78,16 @@ class Analysis(BaseModel):
     fits_field_scale: bool = False
     # its live and dead channels are checked from the stacks' metadata before a run:
     checks_live_dead: bool = False
+    # it integrates and fits each stack's profile over depth windows (AUC windows, the λ fit):
+    fits_windows: bool = False
+    # where each stack's surface lies is checked before a run (a sample that starts above the gel):
+    surface_check: bool = False
+    # what it measures: single 2D images ("2d"), z-stacks ("3d"), or either (None):
+    planes: Literal["2d", "3d"] | None = "3d"
+    # its stacks are checked against their condition's blanks before a run:
+    blank_check: bool = False
+    # the classes its preview outlines, in the overlay's order:
+    found_classes: list[Literal["found", "live", "dead"]] = ["found"]
 
     @model_validator(mode="after")
     def _name_outputs(self) -> Analysis:
@@ -631,6 +641,9 @@ def _depth_analysis() -> Analysis:
         previewable=True,
         blank_is_dye=True,
         several_blanks=True,
+        fits_windows=True,
+        surface_check=True,
+        blank_check=True,
         tested_metrics=list(depth_contrasts.CONTRAST_METRICS),
         manifest_fields=list(DEPTH_FIELDS),
         group_fields=list(DEPTH_GROUP_FIELDS),
@@ -788,6 +801,8 @@ def _viability_analysis() -> Analysis:
         ],
         previewable=True,
         checks_live_dead=True,
+        planes=None,
+        found_classes=["live", "dead"],
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
         manifest_fields=list(viability_batch.FIELDS),
         group_fields=list(viability_batch.GROUP_FIELDS),
@@ -830,6 +845,7 @@ def catalog() -> list[Analysis]:
         Analysis(
             id="quant2d",
             title="2D coverage",
+            planes="2d",
             summary="Area fraction, clusters and coverage uniformity for every 2D image in a folder.",
             input="folder",
             needs="A folder of images, one sub-folder per condition.",

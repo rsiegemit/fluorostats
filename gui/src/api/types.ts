@@ -233,6 +233,16 @@ export interface Analysis {
   fits_field_scale?: boolean;
   /** Its live and dead channels are checked from the stacks' metadata before a run. */
   checks_live_dead?: boolean;
+  /** It integrates and fits each stack's profile over depth windows (AUC windows, the λ fit). */
+  fits_windows?: boolean;
+  /** Where each stack's surface lies is checked before a run (a sample that starts above the gel). */
+  surface_check?: boolean;
+  /** What it measures: single 2D images, z-stacks, or either (null). */
+  planes?: "2d" | "3d" | null;
+  /** Its stacks are checked against their condition's blanks before a run. */
+  blank_check?: boolean;
+  /** The classes its preview outlines, in the overlay's order. */
+  found_classes?: ("found" | "live" | "dead")[];
 }
 
 export type Scalar = number | string | boolean | null;

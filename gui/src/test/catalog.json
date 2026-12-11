@@ -29,6 +29,13 @@
   "stack_figures": false,
   "fits_field_scale": false,
   "checks_live_dead": false,
+  "fits_windows": false,
+  "surface_check": false,
+  "planes": "3d",
+  "blank_check": false,
+  "found_classes": [
+   "found"
+  ],
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -244,6 +251,13 @@
   "stack_figures": false,
   "fits_field_scale": false,
   "checks_live_dead": false,
+  "fits_windows": false,
+  "surface_check": false,
+  "planes": "2d",
+  "blank_check": false,
+  "found_classes": [
+   "found"
+  ],
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -449,6 +463,14 @@
   "stack_figures": false,
   "fits_field_scale": false,
   "checks_live_dead": true,
+  "fits_windows": false,
+  "surface_check": false,
+  "planes": null,
+  "blank_check": false,
+  "found_classes": [
+   "live",
+   "dead"
+  ],
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -594,6 +616,13 @@
   "stack_figures": false,
   "fits_field_scale": false,
   "checks_live_dead": false,
+  "fits_windows": true,
+  "surface_check": true,
+  "planes": "3d",
+  "blank_check": true,
+  "found_classes": [
+   "found"
+  ],
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -729,6 +758,13 @@
   "stack_figures": true,
   "fits_field_scale": true,
   "checks_live_dead": false,
+  "fits_windows": false,
+  "surface_check": false,
+  "planes": "3d",
+  "blank_check": false,
+  "found_classes": [
+   "found"
+  ],
   "preview_fields": [
    "time_points",
    "pixel_size_um",

@@ -521,25 +521,33 @@ class JobManager:
                 self._start(job)
 
     def _start(self, job: Job) -> None:
-        """Start a job's process; one that cannot start fails with the reason."""
-        cmd = [
-            self.python,
-            "-c",
-            "from fluorostats.cli import cli; cli(prog_name='fluorostats')",
-            *self._args.pop(job.id),
-        ]
-        env = job_env(os.environ)
+        """Start a job's process; one that cannot start (no interpreter, no log, no
+        command) fails with the reason, and never stays queued to break later schedules."""
+        args = self._args.pop(job.id, None)
+        proc = None
         try:
+            if args is None:
+                raise ValueError("its command was lost")
+            cmd = [
+                self.python,
+                "-c",
+                "from fluorostats.cli import cli; cli(prog_name='fluorostats')",
+                *args,
+            ]
+            env = job_env(os.environ)
             proc = subprocess.Popen(
                 cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, **_GROUP
             )
-        except (OSError, ValueError) as e:  # e.g. the interpreter is gone
+            log = open(self.dir(job.id) / "log.txt", "wb")
+        except Exception as e:  # e.g. the interpreter is gone, or the log cannot be written
+            if proc is not None:
+                _terminate(proc, _SIGKILL)
+                proc.wait()
             error = f"could not start the analysis: {e}"
             self._save(
                 job.model_copy(update={"status": "failed", "finished": time.time(), "error": error})
             )
             return
-        log = open(self.dir(job.id) / "log.txt", "wb")
         self._procs[job.id] = proc
         total = job.total if job.total is not None or not job.after else self._count(job)
         self._save(
