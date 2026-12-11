@@ -52,7 +52,8 @@ skip() {  # skip NAME WHY: a step that could not run counts as not passed
   printf '%-28s SKIP: %s\n' "$1" "$2"
 }
 
-echo "release check of $(git rev-parse --short HEAD) ($(git rev-parse --abbrev-ref HEAD)); logs in $logs"
+head="$(git rev-parse --short HEAD)"  # the commit checked, named again in the table
+echo "release check of $head ($(git rev-parse --abbrev-ref HEAD)); logs in $logs"
 started=$(date +%s)
 
 step "ruff" bash -c 'ruff check src tests benchmarks examples gui/scripts scripts && ruff format --check src tests scripts'
@@ -74,7 +75,7 @@ step "real-data smoke (engine)" scripts/release_engine_smoke.sh --summary "$logs
 
 total=$(( $(date +%s) - started ))
 echo
-echo "================ release check: $(git rev-parse --short HEAD), $((total / 60)) min $((total % 60)) s ================"
+echo "================ release check: $head, $((total / 60)) min $((total % 60)) s ================"
 failed=0
 for i in "${!names[@]}"; do
   printf '  %-28s %-32s %6s s\n' "${names[$i]}" "${results[$i]}" "${times[$i]}"

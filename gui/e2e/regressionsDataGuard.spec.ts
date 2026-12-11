@@ -65,7 +65,7 @@ test("a one-condition experiment asks before writing into the folder it was fill
 test("the question comes first in the run panel, in view and focused, with no scroll or key", async ({ page }) => {
   const { side, ask } = await askedAboutData(page, path.join(dataRoot(), "experiment"));
   await expect(ask).toBeInViewport({ ratio: 1 });
-  const keep = ask.getByRole("button", { name: "Keep with FluoroStats's runs" });
+  const keep = ask.getByRole("button", { name: "Keep in “FluoroStats runs”" });
   await expect(keep).toBeFocused();
   // above the status line and every note under it, never below them, out of view
   const notes = side.getByRole("region", { name: "Run notes" });
