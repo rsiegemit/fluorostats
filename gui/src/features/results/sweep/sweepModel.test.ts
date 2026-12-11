@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, finishedText, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -144,6 +144,11 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(verdict(readings(s, "volume_fraction"), 1.5, false, { conditions: 2 }).claim).toBe("High 1.5% higher");
     expect(finishedText(2, ["3"])).toBe("the 2 values finished so far");
     expect(finishedText(3, [])).toBe("all 3 values");
+    // Regression (supp 7): two values are "both", and a named value never takes a second pair of parentheses
+    expect(finishedText(2, [])).toBe("both values");
+    expect(runText("Otsu (most stacks)", "", true)).toBe("Otsu (most stacks), the original run");
+    expect(runText("1.5", " ×", true)).toBe("1.5 × (the original run)");
+    expect(runText("2", "", false)).toBe("2");
   });
   it("names the value it breaks at, and how", () => {
     const highest = sweep({ 1.3: [1, 2, 5, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [0.31, 0.21] });

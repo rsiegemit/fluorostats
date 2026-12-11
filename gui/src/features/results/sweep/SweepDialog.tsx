@@ -109,7 +109,9 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
     </>
   );
   const unit = kind === "number" && param?.unit ? ` ${param.unit}` : "";
-  const note = noteText(problem, of, currentName, values.map(named), unit);
+  // nothing to start yet: said beside the disabled Start, never left to guess
+  const none = !count && !problem && kind !== "number" ? "Tick at least one value to start." : "";
+  const note = [noteText(problem, of, currentName, values.map(named), unit), none].filter(Boolean).join(" ");
   return (
     <Dialog title={`Repeat “${runName}” at other values`} subtitle="Each value runs the same analysis again, changing only this setting, so you can see whether the result depends on it." onClose={onClose} footer={footer}>
       {refused || params.length === 0 ? (

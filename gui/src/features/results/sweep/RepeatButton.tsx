@@ -72,7 +72,9 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
   const analysis = useAnalyses().data?.find((a) => a.id === run.tool);
   const jobs = useJobs().data ?? [];
   const runLabel = useRunLabel();
-  const runName = job ? runLabel(job).title : basename(run.path);
+  // the title the run's header gives it: its job's, else its record's, else its folder's name
+  const recorded = (run.config?.resolved as { title?: unknown } | undefined)?.title;
+  const runName = job ? runLabel(job).title : (typeof recorded === "string" && recorded) || basename(run.path);
   const score = lastScore(jobs, run.path);
   const truth = truthOf(useRun(open && score ? score.output_dir : null).data);
   const folderRun = FOLDER_RUNS.includes(job?.kind ?? run.tool ?? "");
