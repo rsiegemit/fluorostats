@@ -83,10 +83,13 @@ function checklistOf({ mapped, draft, validation }: RunState): ChecklistItem[] {
   return validation.state === "error" ? [...problems, { key: "error", text: validation.message }] : problems;
 }
 
-/** Before the run: the conditions a test needs a second sample for (none with two: nothing is tested), else null. One
-    condition alone is never compared, so it says nothing. */
+/** Before the run: one condition alone is summarised and never compared; else the conditions a test needs a second sample
+    for (none with two: nothing is tested), else null. */
+export const ONE_CONDITION = "One condition: each measure is summarised, nothing is compared.";
+
 function designNoteOf(draft: Draft): string | null {
   const measured = draft.conditions.map((c) => ({ name: c.name.trim(), n: c.stacks.filter((st) => st.role === ROLE.primary).length })).filter((c) => c.n > 0);
+  if (measured.length === 1) return ONE_CONDITION;
   if (measured.length < 2) return null;
   const single = measured.filter((c) => c.n === 1).map((c) => c.name);
   if (single.length === measured.length) return "No condition has two samples, so nothing can be tested: the run reports values only.";
