@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { conditionSummary, countDraft, type Draft, eachTimePoint, emptyDraft, leftOutHome, reducer, sharedStems, stackLabel } from "./model";
-import { missingStacks, sheetSentence } from "./ExperimentSheet";
+import { missingStacks, sheetSentence, saveWhyNot } from "./ExperimentSheet";
 
 const withTwo = (): Draft => {
   const d = reducer(emptyDraft(), { type: "addCondition", name: "GelMA" });
@@ -354,5 +354,16 @@ describe("blanks across conditions", () => {
     expect(next.conditions.map((c) => c.blanks)).toEqual([["/d/A/control.oib"], []]);
     expect(next.conditions.map((c) => c.stacks.map((st) => st.path))).toEqual([["/d/A/s1.oib"], ["/d/B/s1.oib"]]);
     expect(next.conditions[1]).toBe(d.conditions[1]);
+  });
+});
+
+describe("Save experiment…, dimmed", () => {
+  it("says why, and where to run the experiment again", () => {
+    const counts = (conditions: number) => ({ conditions, samples: 2, extras: 0, blanks: 0 }) as never;
+    expect(saveWhyNot({ counts: counts(2), manifestKind: "depth", analysis: undefined })).toBeNull();
+    expect(saveWhyNot({ counts: counts(0), manifestKind: "depth", analysis: undefined })).toBe("Add a condition first: there is nothing to save yet.");
+    expect(saveWhyNot({ counts: counts(2), manifestKind: null, analysis: { title: "3D network and coverage" } as never })).toBe(
+      "3D network and coverage is not saved as an experiment file. To run it again, open its run in Results and choose Repeat….",
+    );
   });
 });
