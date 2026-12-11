@@ -133,6 +133,8 @@ export const api = {
   /** The desktop app: make the folders the user chose (its Open dialog, a drop) readable; the roots after. */
   grantRoots: (paths: string[]) => post<Roots>("/roots/grant", { paths }),
   files: (path: string) => get<Listing>("/files", { path }),
+  /** The dataset folder of the stack at `path`, by the engine's one rule (gui/datasets.py). */
+  dataset: (path: string) => get<{ path: string }>("/dataset", { path }),
   formats: () => get<FileFormat[]>("/formats"),
 
   meta: (path: string) => get<StackMeta>("/stack/meta", { path }),

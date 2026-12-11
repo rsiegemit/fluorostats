@@ -13,10 +13,34 @@ use tauri_plugin_dialog::DialogExt;
 /// Header carrying the suggested file name, percent-encoded (`encodeURIComponent`).
 const NAME_HEADER: &str = "x-file-name";
 
+/// The file in the app's data folder keeping the last save's folder for the next launch.
+const KEPT_FILE: &str = "last-save-folder.txt";
+
 /// The folder the last save went to: the next Save dialog opens there, never in the data
 /// folder the last Open dialog showed (macOS shares one remembered folder between them).
+/// Kept across launches in `KEPT_FILE`.
 #[derive(Default)]
 pub struct LastSaved(Mutex<Option<PathBuf>>);
+
+/// The folder kept in `dir` by an earlier launch's last save, if any.
+fn kept_folder(dir: &Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(dir.join(KEPT_FILE)).ok()?;
+    let folder = text.trim_end_matches(['\n', '\r']);
+    (!folder.is_empty()).then(|| PathBuf::from(folder))
+}
+
+/// Keep `folder` in `dir` for the next launch; a failure only loses the memory.
+fn keep_folder(dir: &Path, folder: &Path) {
+    let _ = std::fs::create_dir_all(dir)
+        .and_then(|()| std::fs::write(dir.join(KEPT_FILE), folder.to_string_lossy().as_bytes()));
+}
+
+/// Where the Save dialog opens: the last save's folder while it is still there, else
+/// `fallback` (the Documents folder); never left to the system, which would open the
+/// folder the last Open dialog showed: the raw data.
+fn start_folder(last: Option<PathBuf>, fallback: Option<PathBuf>) -> Option<PathBuf> {
+    last.filter(|p| p.is_dir()).or(fallback)
+}
 
 /// The folder a saved file is in, to open the next Save dialog in.
 fn folder_of(saved: &Path) -> Option<PathBuf> {
@@ -50,8 +74,15 @@ pub async fn save_file(
     if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
         dialog = dialog.set_parent(&window);
     }
-    let start = last.0.lock().unwrap().clone();
-    if let Some(folder) = start {
+    let data = app.path().app_data_dir().ok();
+    let remembered = last.0.lock().unwrap().clone();
+    let remembered = remembered.or_else(|| data.as_deref().and_then(kept_folder));
+    let fallback = app
+        .path()
+        .document_dir()
+        .or_else(|_| app.path().home_dir())
+        .ok();
+    if let Some(folder) = start_folder(remembered, fallback) {
         dialog = dialog.set_directory(folder);
     }
     let Some(chosen) = dialog.blocking_save_file() else {
@@ -59,7 +90,11 @@ pub async fn save_file(
     };
     let path = chosen.into_path().map_err(|e| e.to_string())?;
     std::fs::write(&path, bytes).map_err(|e| format!("could not save {}: {e}", path.display()))?;
-    *last.0.lock().unwrap() = folder_of(&path);
+    let saved_in = folder_of(&path);
+    if let (Some(dir), Some(folder)) = (&data, &saved_in) {
+        keep_folder(dir, folder);
+    }
+    *last.0.lock().unwrap() = saved_in;
     Ok(Some(path.display().to_string()))
 }
 
@@ -74,5 +109,32 @@ mod tests {
             Some(PathBuf::from("/Users/a/figures"))
         );
         assert_eq!(folder_of(Path::new("plot.png")), None);
+    }
+
+    #[test]
+    fn the_first_save_after_launch_opens_in_the_last_launchs_folder_else_documents() {
+        let dir = std::env::temp_dir().join(format!("fluorostats-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let app_data = dir.join("app data");
+        let figures = dir.join("figures");
+        std::fs::create_dir_all(&figures).unwrap();
+        let documents = Some(PathBuf::from("/Users/a/Documents"));
+        // nothing saved yet: Documents, never the folder the last Open dialog showed
+        assert_eq!(kept_folder(&app_data), None);
+        assert_eq!(start_folder(None, documents.clone()), documents);
+        // a save is kept for the next launch, in a data folder made for it
+        keep_folder(&app_data, &figures);
+        assert_eq!(kept_folder(&app_data), Some(figures.clone()));
+        assert_eq!(
+            start_folder(kept_folder(&app_data), documents.clone()),
+            Some(figures.clone())
+        );
+        // a kept folder gone since: Documents again
+        std::fs::remove_dir_all(&figures).unwrap();
+        assert_eq!(
+            start_folder(kept_folder(&app_data), documents.clone()),
+            documents
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
