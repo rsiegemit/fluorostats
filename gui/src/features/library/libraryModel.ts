@@ -1,7 +1,8 @@
 // Pure helpers of the library browser: ordering, filtering, breadcrumbs, the
 // fix for a missing reader and the remembered folder.
 
-import type { Entry, EntryKind, FileFormat } from "@/api/types";
+import type { Entry, EntryKind, FileFormat, Imaging } from "@/api/types";
+import { fmtDate } from "@/lib/dates";
 import { basename, fileStem } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
 
@@ -112,6 +113,24 @@ export const isStack = (e: Entry) => e.kind === "volume" || e.kind === "image";
 
 /** The one rule every count and stack list follows: a stack or image, never a preview snapshot beside a raw stack nor a label image or mask (as the analyses read a folder, `cli_paths.find_samples`). Such a file still opens. */
 export const countsAsStack = (e: Entry) => isStack(e) && !e.derived && !e.labels;
+
+/** A folder of tables to read (results exported elsewhere): a table, and no stack or folder to open instead. */
+export const holdsTablesOnly = (entries: readonly Entry[]) => entries.some((e) => isTableName(e.name)) && !entries.some((e) => isStack(e) || e.kind === "folder");
+
+/** "2 ch · 41 Z · 3 Mar 2026": a stack row's channels, planes (and time points), from its header, and its file's date
+    (`modified`, seconds; 0 when the listing gave none). Only the date until the header is read. */
+export function stackFacts(imaging: Imaging | null, modified: number): string {
+  const [c, z] = imaging?.shape ?? [];
+  const t = imaging?.time_points ?? 1;
+  const facts = [...(c ? [`${c} ch`] : []), ...(z && z > 1 ? [`${z} Z`] : []), ...(imaging && t > 1 ? [`${t} T`] : []), ...(modified ? [fmtDate(new Date(modified * 1000))] : [])];
+  return facts.join(" · ");
+}
+
+/** Characters a name keeps at its end when cut: its extension and what tells it from its neighbours ("…n_A.csv"). */
+const NAME_END = 7;
+
+/** A long name as two parts, the first to be cut short, the second kept whole: [name, ""] when short enough. */
+export const nameEnds = (name: string): [string, string] => (name.length > 2 * NAME_END ? [name.slice(0, -NAME_END), name.slice(-NAME_END)] : [name, ""]);
 
 export interface Crumb {
   name: string;

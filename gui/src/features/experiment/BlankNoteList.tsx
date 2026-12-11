@@ -22,7 +22,7 @@ export function BlankNoteList({ notes, onSwap }: { notes: readonly BlankNote[]; 
       {note.items.length > 0 && (
         // each blank on request: a time course's shared blanks would otherwise fill the sidebar
         <details className={s.noteMore}>
-          <summary>{`${note.more ?? "Each blank"} (${note.items.length})`}</summary>
+          <summary>{note.more ?? `Show the ${note.items.length} blanks`}</summary>
           <ul className={s.askList}>
             {note.items.map((item) => (
               <li key={item}>{item}</li>

@@ -6,7 +6,7 @@ import { useApp } from "@/app/store";
 import { LibrarySheet } from "./LibrarySheet";
 import { StackRail } from "./StackRail";
 
-const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), formats: vi.fn(), thumbUrl: (p: string) => `mip:${p}`, pictureUrl: (p: string) => `mip:${p}` } }));
+const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), formats: vi.fn(), stackHeaders: vi.fn(() => Promise.resolve([])), thumbUrl: (p: string) => `mip:${p}`, pictureUrl: (p: string) => `mip:${p}` } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 const entry = (dir: string, name: string, kind: EntryKind = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });
@@ -125,6 +125,21 @@ describe("LibrarySheet", () => {
     expect(await within(sheet).findByRole("listbox", { name: "Files in Agar 1.5%" })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the folder in view in its path when the head is the allowed-folder picker", async () => {
+    api.roots.mockResolvedValue({ roots: ["/data", "/other"], workdir: "/work" });
+    wrap(<LibrarySheet start={Agar} onClose={() => {}} />);
+    const path = await screen.findByRole("navigation", { name: "Folder path" });
+    await waitFor(() => expect(within(path).getByText("Agar 1.5%")).toHaveAttribute("aria-current", "location"));
+    expect(within(path).getByRole("button", { name: "Exp" })).toBeInTheDocument();
+  });
+
+  it("says what a folder of tables is for", async () => {
+    const dir = "/data/Tables";
+    LISTINGS[dir] = { path: dir, parent: "/data", entries: [entry(dir, "counts.csv", "other"), entry(dir, "samples.csv", "other")] };
+    wrap(<LibrarySheet start={dir} onClose={() => {}} />);
+    expect(await screen.findByText(/^This folder holds tables: choose one to compare groups, plan sample size or make a figure/)).toBeInTheDocument();
   });
 
   it("goes away once a stack is opened from it", async () => {

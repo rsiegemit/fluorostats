@@ -1,40 +1,32 @@
-/* above the bottom 56 px, where panels keep their actions and the run button */
+/* In the top bar, beside the runs button: one line, never over the workspace (the inspector, a chart) */
 .region {
-  position: fixed;
-  right: var(--space-4);
-  bottom: calc(var(--space-4) + var(--sticky-foot-h));
-  z-index: var(--z-toast);
+  /* first in the bar's right end, before the runs button it tells of */
+  order: -1;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
-  pointer-events: none;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
 }
 .toast {
-  display: grid;
-  grid-template-columns: var(--space-4) minmax(0, 1fr) var(--hit-min);
-  gap: var(--space-3);
-  align-items: start;
-  width: 340px;
-  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: var(--popover-w);
+  height: var(--control-sm);
+  padding: 0 var(--space-half) 0 var(--space-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
   background: var(--raise);
-  box-shadow: var(--e3);
-  pointer-events: auto;
   animation: enter var(--dur-slow) var(--ease-out);
-}
-.failed {
-  border-color: var(--line);
 }
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
 }
 .icon {
-  margin-top: var(--space-half);
+  flex: none;
   color: var(--ink-2);
 }
 .iconOk {
@@ -43,29 +35,49 @@
 .iconError {
   color: var(--err);
 }
-.body {
-  display: grid;
-  gap: var(--space-half);
-  min-width: 0;
-}
+/* the title cut short before the word saying how the run ended, never that word */
 .line {
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-.line strong {
-  color: var(--ink);
-  font-weight: var(--weight-medium);
-}
-.error {
-  display: -webkit-box;
-  overflow: hidden;
+  display: flex;
+  min-width: 0;
   color: var(--ink-2);
   font-size: var(--text-sm);
-  overflow-wrap: anywhere;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
+}
+.line strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+}
+.verb {
+  flex: none;
+  white-space: pre;
 }
 .open {
-  justify-self: start;
-  margin-top: var(--space-1);
+  flex: none;
+}
+.failed {
+  border-color: var(--line);
+}
+
+/* phone-wide: the way to the results alone, beside the runs button that says how the run ended; the words are still
+   read, and the notice goes by itself */
+@media (max-width: 480px) {
+  .toast {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .line {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .icon,
+  .dismiss {
+    display: none;
+  }
 }

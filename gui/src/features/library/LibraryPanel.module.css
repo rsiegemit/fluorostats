@@ -153,6 +153,13 @@
   padding: var(--space-3);
   flex: none;
 }
+/* a folder of tables: what they are for, once, above them */
+.tablesHint {
+  margin: var(--space-2) var(--space-4) var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-prose);
+}
 .skeletons {
   display: grid;
   gap: var(--space-4);

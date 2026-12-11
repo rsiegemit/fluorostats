@@ -20,12 +20,12 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
   const label = `E2E run ${Date.now()}`;
   await login(page);
 
-  // Tune on one stack of the experiment, then take the settings to Experiment.
+  // Take one stack's analysis to Experiment; no setting was moved from the stack's own, so none is said to be tuned.
   await openStack(page, ["experiment", "Control"], "c1.tif");
   await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Set up the experiment" }).click();
   await expect(page).toHaveURL(/\/experiment$/);
-  await expect(side(page).getByText("As tuned on c1.tif in Explore")).toBeVisible();
   await expect(side(page).getByRole("heading", { level: 2, name: "Bright regions in a material" })).toBeVisible();
+  await expect(side(page).getByText("As tuned on c1.tif in Explore")).toHaveCount(0);
 
   // Fill from the experiment folder: one condition per sub-folder, the one named Control first as the control.
   await page.getByRole("button", { name: "Fill from a folder" }).click();

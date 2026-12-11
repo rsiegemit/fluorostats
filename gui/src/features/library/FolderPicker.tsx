@@ -56,7 +56,10 @@ const LISTED: Record<Mode["kind"], EntryKind[]> = {
 /** Whether a listed entry belongs in a mode's list (a table picker lists CSV files only). */
 const listed = (kind: Mode["kind"], e: Entry) => LISTED[kind].includes(e.kind) && (kind !== "table" || e.kind === "folder" || isTableName(e.name) || /\.txt$/i.test(e.name));
 
-const asFolder = (path: string): Entry => ({ name: basename(path), path, kind: "folder", size: null, modified: 0, format: null, reader_missing: null });
+const asFolder = (path: string, name = basename(path)): Entry => ({ name, path, kind: "folder", size: null, modified: 0, format: null, reader_missing: null });
+
+/** The work folder's name where runs are picked: what it holds, not its folder's own name ("data", "work"). */
+const RUNS_FOLDER = `${APP_NAME} runs`;
 
 /** The folders a picker may browse: the readable roots, plus the work folder when picking runs. */
 function useRootList(runs: boolean) {
@@ -99,17 +102,19 @@ function useBrowse(start: string | null | undefined, kind: Mode["kind"]) {
   const up = () => go(parent && rootOf(parent, rootList) ? parent : toRoots ? null : parent);
 
   const atRoots = folder === null;
+  const workdir = runs ? roots.data?.workdir : undefined;
+  const nameOf = (p: string) => (p === workdir ? RUNS_FOLDER : basename(p));
   const entries = useMemo(
-    () => (atRoots ? rootList.map(asFolder) : sortEntries((files.data?.entries ?? []).filter((e) => listed(kind, e)))),
-    [atRoots, rootList, files.data, kind],
+    () => (atRoots ? rootList.map((p) => asFolder(p, p === workdir ? RUNS_FOLDER : basename(p))) : sortEntries((files.data?.entries ?? []).filter((e) => listed(kind, e)))),
+    [atRoots, rootList, files.data, kind, workdir],
   );
   const volumes = entries.filter((e) => e.kind === "volume").map((e) => e.path);
-  const crumbs = folder && root ? breadcrumbs(folder, root) : [];
+  const crumbs = folder && root ? breadcrumbs(folder, root).map((c) => ({ ...c, name: nameOf(c.path) === RUNS_FOLDER ? RUNS_FOLDER : c.name })) : [];
   const pending = atRoots ? roots.isPending : files.isPending;
 
   // the folder browsed is itself a results folder (a root that is one, or one opened): it can be opened from inside
   const isRun = !atRoots && !!files.data?.entries.some((e) => e.name === RUN_RECORD);
-  return { folder, atRoots, pending, ticked, setTicked, files, tookFocus, go, canUp, up, entries, volumes, crumbs, isRun };
+  return { folder, atRoots, pending, ticked, setTicked, files, tookFocus, go, canUp, up, entries, volumes, crumbs, isRun, nameOf };
 }
 
 type Browse = ReturnType<typeof useBrowse>;
@@ -194,7 +199,7 @@ const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Fo
 
 /** The folder's listing: loading, failed, empty or the keyboard-driven list. */
 function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOpen: (e: Entry) => void }) {
-  const { folder, atRoots, pending, files, entries, ticked, tookFocus, canUp, up } = browse;
+  const { folder, atRoots, pending, files, entries, ticked, tookFocus, canUp, up, nameOf } = browse;
   const { data: formats } = useFormats();
   if (!atRoots && files.isError)
     return (
@@ -220,7 +225,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
       dense
       singleClickFolders={mode.kind !== "folder"}
       entries={entries}
-      label={atRoots ? READABLE_FOLDERS : `${LIST_WHAT[mode.kind]} in ${folder ? basename(folder) : ""}`}
+      label={atRoots ? READABLE_FOLDERS : `${LIST_WHAT[mode.kind]} in ${folder ? nameOf(folder) : ""}`}
       isSelected={(e) => ticked.includes(e.path)}
       onOpen={onOpen}
       onBack={canUp ? up : undefined}

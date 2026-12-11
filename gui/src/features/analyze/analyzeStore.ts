@@ -32,7 +32,9 @@ interface AnalyzeState {
   settleAnalysis: (dataset: string, id: AnalysisId | null) => void;
   /** Settings per analysis, so switching back returns to what was set. */
   values: Partial<Record<AnalysisId, SettingValues>>;
-  setValues: (id: AnalysisId, v: SettingValues) => void;
+  /** Whether the settings of each analysis were moved from the stack's own (a reset puts them back). */
+  changed: Partial<Record<AnalysisId, boolean>>;
+  setValues: (id: AnalysisId, v: SettingValues, changed?: boolean) => void;
   /** Blank chosen per folder: a path, or null for none. Absent = the suggested one. */
   blanks: Record<string, string | null>;
   setBlank: (folder: string, path: string | null) => void;
@@ -57,10 +59,11 @@ export const useAnalyze = create<AnalyzeState>((set) => ({
       if (s.analysis && s.claim) return { owner: dataset, claim: false, chosenFor: { ...s.chosenFor, [dataset]: s.analysis } };
       const analysis = s.chosenFor[dataset] ?? id;
       if (!analysis) return s;
-      return { analysis, owner: dataset, ...(s.owner !== null ? { values: {}, fromRun: null } : {}) };
+      return { analysis, owner: dataset, ...(s.owner !== null ? { values: {}, changed: {}, fromRun: null } : {}) };
     }),
   values: {},
-  setValues: (id, v) => set((s) => ({ values: { ...s.values, [id]: v }, fromRun: null })),
+  changed: {},
+  setValues: (id, v, changed = true) => set((s) => ({ values: { ...s.values, [id]: v }, changed: { ...s.changed, [id]: changed }, fromRun: null })),
   blanks: {},
   setBlank: (folder, path) => set((s) => ({ blanks: { ...s.blanks, [folder]: path }, fromRun: null })),
   fromRun: null,

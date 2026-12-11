@@ -70,6 +70,37 @@ export function runOnScreen(pathname: string, search: string): string | null {
   return job ? `job=${encodeURIComponent(job)}` : path ? `path=${encodeURIComponent(path)}` : null;
 }
 
+/** A board's tools on the latest run (or the run on screen, `onScreen`), open on its first tested measure (`?tool=`). */
+const boardToolCommands = (go: Go, onScreen: string | null): Command[] => [
+  {
+    id: "compare",
+    group: "Actions",
+    title: `${TOOLS.compare.name}…`,
+    detail: "On the latest run's board, its first tested measure",
+    keywords: "compare conditions pairs groups test difference significant mann whitney cliff delta effect size",
+    icon: <GitCompareArrows {...ICON} />,
+    run: go(`/results?${onScreen ? `${onScreen}&` : ""}tool=compare`),
+  },
+  {
+    id: "plan",
+    group: "Actions",
+    title: `${TOOLS.plan.name}…`,
+    detail: "On the latest run's board, its first tested measure",
+    keywords: "plan power sample size how many samples replicates n per group",
+    icon: <Calculator {...ICON} />,
+    run: go(`/results?${onScreen ? `${onScreen}&` : ""}tool=plan`),
+  },
+  {
+    id: "make-figure",
+    group: "Actions",
+    title: `${TOOLS.figure.name}…`,
+    detail: "Of the latest run's first tested measure, for a paper",
+    keywords: "make a figure plot graph chart publication journal panel",
+    icon: <Image {...ICON} />,
+    run: go(`/results?${onScreen ? `${onScreen}&` : ""}tool=figure`),
+  },
+];
+
 /** What is done to the latest run from anywhere (or to the run on screen, `onScreen`): its figures, or the run again at other values. */
 const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] => [
   {
@@ -81,24 +112,7 @@ const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] =>
     // the latest run's Figures tab, where each figure is saved or made again
     run: go("/results?tab=figures"),
   },
-  {
-    id: "compare",
-    group: "Actions",
-    title: `${TOOLS.compare.name}…`,
-    detail: "Each measure's Compare, on the latest run's board",
-    keywords: "compare conditions pairs groups test difference significant mann whitney cliff delta effect size",
-    icon: <GitCompareArrows {...ICON} />,
-    run: go(`/results${onScreen ? `?${onScreen}` : ""}`),
-  },
-  {
-    id: "plan",
-    group: "Actions",
-    title: `${TOOLS.plan.name}…`,
-    detail: "Each measure's Plan, on the latest run's board",
-    keywords: "plan power sample size how many samples replicates n per group",
-    icon: <Calculator {...ICON} />,
-    run: go(`/results${onScreen ? `?${onScreen}` : ""}`),
-  },
+  ...boardToolCommands(go, onScreen),
   {
     id: "record",
     group: "Actions",

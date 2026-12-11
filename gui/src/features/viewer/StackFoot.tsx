@@ -35,12 +35,12 @@ export function StackFoot({ view, loading, zoom = null, pixels = false, corner =
     <div className={clsx(s.foot, corner && s.footOnPane)} style={place}>
       {loading && <Spinner size={ICON.size} className={s.footSpin} />}
       {zoom !== null && (
-        <span className={s.zoom} aria-label={`Zoom ${zoom} %`}>
+        <span className={s.zoom} role="img" aria-label={`Zoom ${zoom} %`}>
           {zoom} %
         </span>
       )}
       {bar && (
-        <div className={s.scalebar} aria-label={`Scale bar ${bar.label}`}>
+        <div className={s.scalebar} role="img" aria-label={`Scale bar ${bar.label}`}>
           <span className={s.scalebarLabel}>{bar.label}</span>
           <span className={s.scalebarBar} style={{ width: bar.px }} />
         </div>

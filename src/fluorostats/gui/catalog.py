@@ -642,7 +642,7 @@ def _depth_analysis() -> Analysis:
 # The viability ``seg`` defaults the driver leaves to `segment.binarize`.
 _BINARIZE = inspect.signature(segment.binarize).parameters
 COUNT_LABELS = {
-    "all": "All methods, with their consensus",
+    "all": "All, with consensus",
     "auto": "Choose per image",
     "cc": "Separate objects",
     "watershed": "Split touching cells",
@@ -742,8 +742,8 @@ def _viability_analysis() -> Analysis:
             Param(
                 name="count_method",
                 label="How cells are counted",
-                help="All methods reports each count and their consensus; their spread "
-                "shows when crowding makes counting uncertain.",
+                help="All, with consensus reports each method's count and their consensus; "
+                "their spread shows when crowding makes counting uncertain.",
                 kind="choice",
                 default=viability_batch.DEFAULT_COUNT_METHOD,
                 choices=list(viability_batch.COUNT_MODES),
