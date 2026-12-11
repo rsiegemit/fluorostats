@@ -290,6 +290,38 @@ def test_only_warnings_for_the_user_are_shown_and_a_library_deprecation_is_logge
     assert "Setting the shape" in logged and "a later default" in logged and "soon gone" in logged
 
 
+def test_stacks_read_at_once_in_threads_each_keep_only_their_own_notes(tmp_path):
+    import warnings
+
+    import tifffile
+
+    from fluorostats.gui.stacks import load_stack
+
+    # two uncalibrated files, each with notes of its own (no pixel size, one value only)
+    first, second = tmp_path / "Lab A" / "first.tif", tmp_path / "Lab B" / "second.tif"
+    for path, value in ((first, 7), (second, 9)):
+        path.parent.mkdir()
+        tifffile.imwrite(path, np.full((3, 16, 16), value, np.uint16), photometric="minisblack")
+    alone = {p: load_stack(p).warnings for p in (first, second)}
+    assert alone[first] and alone[second] and alone[first] != alone[second]
+
+    def noisy():
+        # another thread warning through the process-wide machinery meanwhile
+        with warnings.catch_warnings(record=True):
+            warnings.simplefilter("always")
+            warnings.warn("someone else's warning", RuntimeWarning)
+
+    paths = [first, second] * 40
+    with ThreadPoolExecutor(8) as pool:
+        noise = [pool.submit(noisy) for _ in range(40)]
+        got = list(pool.map(load_stack, paths))
+        for f in noise:
+            f.result()
+    for path, st in zip(paths, got):
+        assert st.warnings == alone[path], path
+        assert all(path.name in w for w in st.warnings if "no z/y/x" in w or "holds" in w)
+
+
 @pytest.mark.parametrize(
     ("names", "c", "label"),
     [

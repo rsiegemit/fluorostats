@@ -8,7 +8,6 @@ import json
 import os
 import re
 import subprocess
-import warnings
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -455,7 +454,7 @@ def _foreign(out_dir: Path, tool: str, owned: list[Path], overwrite: bool, found
             "did not write. Choose another folder, or pass --overwrite (overwrite=True)."
         )
     names = _names([p for p in owned if os.path.lexists(p)], out_dir)
-    warnings.warn(
+    notes.warn(
         f"{out_dir}: replacing {names}, not written by an earlier fluorostats {tool} run.",
         RuntimeWarning,
         stacklevel=3,

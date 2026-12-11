@@ -94,7 +94,6 @@ from __future__ import annotations
 
 import copy
 import json
-import warnings
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -269,7 +268,7 @@ def _window_aucs(
         z0, z1 = depth.window_bounds(w, max_depth)
         covered = max(min(z1, max_depth) - z0, 0.0)
         if z1 > max_depth:
-            warnings.warn(
+            notes.warn(
                 f"{name}: AUC window {depth.window_title(w)} reaches past the "
                 f"stack's {max_depth:g} µm; only {covered:g} µm of it "
                 "is covered (see window_covered_um).",
@@ -559,7 +558,7 @@ def load_blank(bg, cfg: dict) -> depth.DepthProfile:
     if not valid.all():
         n_drop = int((~valid).sum())
         trailing = int(np.argmax(valid[::-1]))
-        warnings.warn(
+        notes.warn(
             f"blank {names}: dropped {n_drop} "
             f"of {valid.size} slices with mean <= 0 ({n_drop - trailing} mid-stack, "
             f"{trailing} trailing).",
@@ -576,7 +575,7 @@ def _average_blanks(profs: list[depth.DepthProfile]) -> depth.DepthProfile:
     """Slice-by-slice mean (and SEM) of replicate blanks over the shortest one's slices."""
     steps = {float(np.median(np.diff(p.depth_um))) for p in profs if p.depth_um.size > 1}
     if len(steps) > 1:
-        warnings.warn(
+        notes.warn(
             f"replicate blanks have different z-steps {sorted(steps)} µm; they are "
             "averaged slice by slice on the first blank's depth axis.",
             RuntimeWarning,
@@ -585,7 +584,7 @@ def _average_blanks(profs: list[depth.DepthProfile]) -> depth.DepthProfile:
     lengths = sorted({len(p.mean) for p in profs})
     n = lengths[0]
     if len(lengths) > 1:
-        warnings.warn(
+        notes.warn(
             f"replicate blanks have {lengths} slices; they are averaged over the "
             f"first {n} (the shortest).",
             RuntimeWarning,
