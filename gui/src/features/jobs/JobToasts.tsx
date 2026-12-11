@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CircleAlert, CircleCheck, X } from "lucide-react";
-import { ICON, ICON_LG } from "@/components/icon";
+import { ICON } from "@/components/icon";
 import clsx from "clsx";
 import type { Job } from "@/api/types";
 import { Button, IconButton } from "@/components";
@@ -32,13 +32,14 @@ export function useToasts() {
   return { toasts, push, dismiss };
 }
 
-/** Bottom-right notices: "Gel A dextran finished — Open results", failures with the error. */
+/** The newest run's end, one line in the top bar beside the runs button ("Gel A dextran finished — Open results"; a
+    failure's error read with it and shown on hover): never a card over the inspector or a chart. Dismissed, the one
+    before it shows. */
 export function JobToasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (key: string) => void }) {
+  const newest = toasts.at(-1);
   return (
     <div className={s.region} role="status" aria-live="polite">
-      {toasts.map((t) => (
-        <JobToast key={t.key} toast={t} onDismiss={() => onDismiss(t.key)} />
-      ))}
+      {newest && <JobToast key={newest.key} toast={newest} onDismiss={() => onDismiss(newest.key)} />}
     </div>
   );
 }
@@ -61,6 +62,7 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
   const Icon = failed ? CircleAlert : CircleCheck;
   const title = useRunLabel()(job).title;
   const verb = endWord(job);
+  const error = failed && job.error ? job.error : null;
   return (
     <div
       className={clsx(s.toast, failed && s.failed)}
@@ -69,24 +71,23 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <Icon {...ICON_LG} className={clsx(s.icon, ok && s.iconOk, failed && s.iconError)} aria-hidden="true" />
-      <div className={s.body}>
-        <p className={s.line}>
-          <strong>{title}</strong> {verb}
-        </p>
-        {failed && job.error && <p className={s.error}>{job.error}</p>}
-        <Button
-          size="sm"
-          className={s.open}
-          onClick={() => {
-            onDismiss();
-            navigate(resultsHref(job.id));
-          }}
-        >
-          {openWords(job)}
-        </Button>
-      </div>
-      <IconButton size="sm" label="Dismiss" icon={<X {...ICON} />} onClick={onDismiss} />
+      <Icon {...ICON} className={clsx(s.icon, ok && s.iconOk, failed && s.iconError)} aria-hidden="true" />
+      <p className={s.line} title={`${title} ${verb}${error ? `: ${error}` : ""}`}>
+        <strong>{title}</strong>
+        <span className={s.verb}>{` ${verb}`}</span>
+        {error && <span className="visually-hidden">{`: ${error}`}</span>}
+      </p>
+      <Button
+        size="sm"
+        className={s.open}
+        onClick={() => {
+          onDismiss();
+          navigate(resultsHref(job.id));
+        }}
+      >
+        {openWords(job)}
+      </Button>
+      <IconButton size="sm" className={s.dismiss} label="Dismiss" icon={<X {...ICON} />} onClick={onDismiss} />
     </div>
   );
 }

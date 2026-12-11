@@ -85,6 +85,9 @@
 .right {
   justify-self: end;
   display: flex;
+  /* a run's finish notice shrinks into what the bar leaves, never over the workspaces */
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-2);
 }
