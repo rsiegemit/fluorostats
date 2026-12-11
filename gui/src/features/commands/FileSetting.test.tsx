@@ -41,16 +41,39 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe("FileSetting", () => {
-  it("offers the app's own finished runs that saved labels, except the one being scored", async () => {
+  it("offers the app's own finished runs, those on the same images first; one without labels is listed, not chosen", async () => {
     const onChange = vi.fn();
+    api.jobs.mockResolvedValue([
+      job("a", "Nuclei CC", { source: "/data/img" }),
+      job("b", "Nuclei watershed", { source: "/data/other" }),
+      job("e", "Nuclei Otsu", { source: "/data/img", created: 3 }),
+      job("c", "No labels", { labels: false, source: "/data/img" }),
+      job("d", "Failed", { status: "failed" }),
+    ]);
     wrap(<FileSetting param={AGAINST} folder value={undefined} onChange={onChange} start="/data" exclude="/work/jobs/a/output" />);
     const select = await screen.findByRole("combobox", { name: "Or one of your runs" });
     await screen.findByRole("option", { name: /Nuclei watershed/ });
+    const same = screen.getByRole("group", { name: "On the same images" });
+    expect(same.textContent).toMatch(/^Nuclei Otsu.*No labels.*saved no label images$/);
+    expect(screen.getByRole("option", { name: /No labels/ })).toBeDisabled();
+    expect(screen.getByRole("group", { name: "On other images" }).textContent).toMatch(/^Nuclei watershed/);
     const names = screen.getAllByRole("option").map((o) => o.textContent ?? "");
-    expect(names.some((n) => n.startsWith("Nuclei watershed"))).toBe(true);
-    expect(names.some((n) => /Nuclei CC|No labels|Failed/.test(n))).toBe(false);
+    expect(names.some((n) => /Nuclei CC|Failed/.test(n))).toBe(false);
     fireEvent.change(select, { target: { value: "/work/jobs/b/output" } });
     expect(onChange).toHaveBeenCalledWith("/work/jobs/b/output");
+  });
+
+  it("says why no run can be chosen yet", async () => {
+    api.jobs.mockResolvedValue([job("c", "No labels", { labels: false })]);
+    wrap(<FileSetting param={AGAINST} folder value={undefined} onChange={() => {}} start="/data" />);
+    expect(await screen.findByText(/None of these runs saved its objects as label images/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Or one of your runs" })).toBeDisabled();
+  });
+
+  it("says how to make a run to compare with when there is none", async () => {
+    api.jobs.mockResolvedValue([]);
+    wrap(<FileSetting param={AGAINST} folder value={undefined} onChange={() => {}} start="/data" />);
+    expect(await screen.findByText(/None of your runs is a 2D or 3D analysis yet/)).toBeInTheDocument();
   });
 
   it("names a chosen run by its title, not its output folder", async () => {
