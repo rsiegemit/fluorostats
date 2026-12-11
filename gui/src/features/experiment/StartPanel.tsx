@@ -106,7 +106,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
       {picking && (
         <div className={s.picker}>
           <FolderPicker
-            title="Folder with one sub-folder per condition"
+            title="Folder holding the conditions"
             tall
             start={experimentFolder ?? startFolder}
             mode={{
