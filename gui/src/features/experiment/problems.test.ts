@@ -7,7 +7,7 @@ function draft(): Draft {
   d = reducer(d, { type: "addCondition", name: "it's B" });
   const a = d.conditions[0]!;
   d = reducer(d, { type: "addStacks", id: a.id, paths: ["/x/a.oib", "/x/b.oib"] });
-  return reducer(d, { type: "setLabel", id: a.id, stackId: d.conditions[0]!.stacks[1]!.id, label: "A a" });
+  return reducer(d, { type: "setLabel", id: a.id, stackId: d.conditions[0]!.stacks[1]!.id, label: "a" });
 }
 
 describe("mapProblem", () => {
@@ -39,9 +39,9 @@ describe("mapProblem", () => {
   });
 
   it("pins duplicate labels to both stacks", () => {
-    const p = mapProblem("group 'A': stack label 'A a' is used by more than one stack; labels must be unique within a group", d);
+    const p = mapProblem("group 'A': stack label 'a' is used by more than one stack; labels must be unique within a group", d);
     expect(p.stackIds).toEqual(a!.stacks.map((s) => s.id));
-    expect(p.text).toMatch(/Two samples are labelled “A a”/);
+    expect(p.text).toMatch(/Two samples are labelled “a”/);
   });
 
   it("handles names with apostrophes, empty groups, duplicate and missing names", () => {
@@ -60,7 +60,7 @@ describe("mapProblem", () => {
     const p = mapProblem("group 'A': stack 'A b' role must be one of ('primary', 'aux'), got 'bad'", d);
     expect(p.stackIds).toEqual([]);
     expect(p.text).toBe("A b: role must be one of ('primary', 'aux'), got 'bad'");
-    const q = mapProblem("group 'A': stack 'A a' role must be one of ('primary', 'aux'), got 'bad'", d);
+    const q = mapProblem("group 'A': stack 'a' role must be one of ('primary', 'aux'), got 'bad'", d);
     expect(q.stackIds).toEqual(a!.stacks.map((s) => s.id));
     expect(mapProblem("channel must be an integer", d)).toEqual({ text: "channel must be an integer", conditionId: null, conditionIds: [], stackIds: [], blank: false });
     expect(mapProblem("group 'Z': color 'q' is not a matplotlib colour", d)).toMatchObject({ conditionId: null, text: "Color 'q' is not a matplotlib colour" });

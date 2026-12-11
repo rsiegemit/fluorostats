@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, vi } from "vitest";
-import { imagingAsks } from "./ImagingQuestions";
+import { imagingAsks, TimeLapseQuestion } from "./ImagingQuestions";
 import { RunPanel } from "./RunPanel";
 import type { Imaging } from "./thumbs";
 import type { Experiment } from "./useExperiment";
@@ -175,5 +175,17 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await userEvent.click(screen.getByRole("button", { name: "Each time point, as a sample" }));
     expect(ex.run).toHaveBeenCalledWith([], { time_points: "each" });
+  });
+});
+
+describe("Run's question on time-lapses", () => {
+  it("says what each answer measures, with time as the condition where the analysis can make it", () => {
+    const view = render(<TimeLapseQuestion n={1} points={12} onChoose={() => {}} />);
+    expect(screen.getByText(/the maximum over time measure each file once; each time point as a sample counts one file several times/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Time as the condition" })).toBeNull();
+    view.unmount();
+    render(<TimeLapseQuestion n={2} points={12} onChoose={() => {}} asConditions series />);
+    expect(screen.getByRole("button", { name: "Time as the condition" })).toHaveFocus();
+    expect(screen.getByText(/Time as the condition makes each time point a condition/)).toBeInTheDocument();
   });
 });

@@ -22,11 +22,11 @@ const analysis = (id: string) => CATALOG.find((a) => a.id === id)!;
 const COLORS = ["#e69f00", "#56b4e9", "#2fbf8f", "#f0e442", "#4c8fd6", "#e2703a", "#d58bb5", "#a2abb5"];
 
 function draft(): Draft {
-  let d = reducer(emptyDraft(), { type: "addCondition", name: "GelMA" });
-  d = reducer(d, { type: "addCondition", name: "ALMA 1%" });
+  let d = reducer(emptyDraft(), { type: "addCondition", name: "Gelatin" });
+  d = reducer(d, { type: "addCondition", name: "Alginate 1%" });
   const [g, a] = d.conditions;
-  d = reducer(d, { type: "addStacks", id: g!.id, paths: ["/d/GelMA/dextran 1.oib", "/d/GelMA/dextran 2.oib"] });
-  d = reducer(d, { type: "addBlank", id: g!.id, path: "/d/GelMA/control.oib" });
+  d = reducer(d, { type: "addStacks", id: g!.id, paths: ["/d/Gelatin/dextran 1.oib", "/d/Gelatin/dextran 2.oib"] });
+  d = reducer(d, { type: "addBlank", id: g!.id, path: "/d/Gelatin/control.oib" });
   d = reducer(d, { type: "addStacks", id: a!.id, paths: ["/d/A/dextran 1.oib", "/d/A/dextran 1_2.oib"] });
   d = reducer(d, { type: "setRole", id: a!.id, stackId: d.conditions[1]!.stacks[1]!.id, role: "aux" });
   d = reducer(d, { type: "addBlank", id: a!.id, path: "/d/A/control.oib" });
@@ -50,7 +50,7 @@ describe("buildManifest", () => {
     let d = reducer(emptyDraft(), { type: "addCondition", name: "   leading spaces" });
     d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/   leading spaces/s 1.tif"] });
     const m = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: d, settings: DOMAIN_SETTINGS, title: "T", colors: COLORS });
-    expect(m.groups).toEqual([expect.objectContaining({ name: "leading spaces", stacks: [{ label: "leading spaces s 1", path: "/d/   leading spaces/s 1.tif", role: "primary" }] })]);
+    expect(m.groups).toEqual([expect.objectContaining({ name: "leading spaces", stacks: [{ label: "s 1", path: "/d/   leading spaces/s 1.tif", role: "primary" }] })]);
   });
 
   it("writes exactly the domains keys, with hex colours and blanks", () => {
@@ -61,21 +61,21 @@ describe("buildManifest", () => {
     expect(m.params).toEqual({ enrich: 1.5, n_sigma: 3, min_signal_fraction: 0.25, min_diameter_um: 20, background_sigma_um: 150, split_min_distance_um: 16 });
     expect(m.groups).toEqual([
       {
-        name: "GelMA",
+        name: "Gelatin",
         color: "#e69f00",
-        background: "/d/GelMA/control.oib",
+        background: "/d/Gelatin/control.oib",
         stacks: [
-          { label: "GelMA dextran 1", path: "/d/GelMA/dextran 1.oib", role: "primary" },
-          { label: "GelMA dextran 2", path: "/d/GelMA/dextran 2.oib", role: "primary" },
+          { label: "Gelatin dextran 1", path: "/d/Gelatin/dextran 1.oib", role: "primary" },
+          { label: "dextran 2", path: "/d/Gelatin/dextran 2.oib", role: "primary" },
         ],
       },
       {
-        name: "ALMA 1%",
+        name: "Alginate 1%",
         color: "#56b4e9",
         background: ["/d/A/control.oib", "/d/A/control 2.oib"],
         stacks: [
-          { label: "ALMA 1% dextran 1", path: "/d/A/dextran 1.oib", role: "primary" },
-          { label: "ALMA 1% dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
+          { label: "Alginate 1% dextran 1", path: "/d/A/dextran 1.oib", role: "primary" },
+          { label: "dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
         ],
       },
     ]);
@@ -88,7 +88,7 @@ describe("buildManifest", () => {
     expect(m.auc_windows_um).toEqual([[0, 100], [0, 384], "full"]);
     // a loaded file's windows become the form's setting
     expect(loadManifest(m, null, "depth", analysis("depth")).settings.auc_windows_um).toEqual([[0, 100], [0, 384], "full"]);
-    expect(m.groups[0]!.background).toBe("/d/GelMA/control.oib");
+    expect(m.groups[0]!.background).toBe("/d/Gelatin/control.oib");
   });
 
   it("writes viability without blanks, colours or empty channels, and with roles (an extra field is kept out of the statistics)", () => {
@@ -99,17 +99,17 @@ describe("buildManifest", () => {
       seg: { method: "otsu", min_size: 32 },
       groups: [
         {
-          name: "GelMA",
+          name: "Gelatin",
           stacks: [
-            { label: "GelMA dextran 1", path: "/d/GelMA/dextran 1.oib", role: "primary" },
-            { label: "GelMA dextran 2", path: "/d/GelMA/dextran 2.oib", role: "primary" },
+            { label: "Gelatin dextran 1", path: "/d/Gelatin/dextran 1.oib", role: "primary" },
+            { label: "dextran 2", path: "/d/Gelatin/dextran 2.oib", role: "primary" },
           ],
         },
         {
-          name: "ALMA 1%",
+          name: "Alginate 1%",
           stacks: [
-            { label: "ALMA 1% dextran 1", path: "/d/A/dextran 1.oib", role: "primary" },
-            { label: "ALMA 1% dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
+            { label: "Alginate 1% dextran 1", path: "/d/A/dextran 1.oib", role: "primary" },
+            { label: "dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
           ],
         },
       ],

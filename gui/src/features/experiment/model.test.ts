@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionSummary, countDraft, type Draft, emptyDraft, leftOutHome, reducer, stackLabel } from "./model";
-import { missingStacks, sheetSentence } from "./ExperimentSheet";
+import { conditionSummary, countDraft, type Draft, eachTimePoint, emptyDraft, leftOutHome, reducer, sharedStems, stackLabel } from "./model";
+import { missingStacks, sheetSentence, saveWhyNot } from "./ExperimentSheet";
 
 const withTwo = (): Draft => {
-  const d = reducer(emptyDraft(), { type: "addCondition", name: "GelMA" });
+  const d = reducer(emptyDraft(), { type: "addCondition", name: "Gelatin" });
   return reducer(d, { type: "addCondition" });
 };
 
@@ -12,7 +12,7 @@ describe("reducer", () => {
   it("adds conditions with fresh names and the next free colour", () => {
     const d = withTwo();
     expect(d.conditions.map((c) => [c.name, c.color])).toEqual([
-      ["GelMA", 0],
+      ["Gelatin", 0],
       ["Condition 2", 1],
     ]);
     // colours follow run order, as Results and the run's figures draw them: the one left moves up to the first
@@ -77,6 +77,20 @@ describe("reducer", () => {
     const chosen = reducer(lost, { type: "restoreStack", path: "/x/a.oib", into: "new0" });
     expect(chosen.conditions.map((c) => c.stacks.map((s) => s.path))).toEqual([["/x/a.oib"], []]);
     expect(chosen.leftOutStacks).toEqual([]);
+  });
+
+  it("puts a stack back under an id no other stack has, whatever ids a restart gave the rest", () => {
+    let d = withTwo();
+    const id = d.conditions[0]!.id;
+    d = reducer(d, { type: "addStacks", id, paths: Array.from({ length: 13 }, (_, i) => `/x/${i + 1}.oib`) });
+    const gone = d.conditions[0]!.stacks[12]!;
+    d = reducer(d, { type: "removeStacks", stackIds: [gone.id] });
+    // a restart numbers the remaining stacks afresh: one of them now carries the left-out stack's old id
+    const restarted = { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: c.stacks.map((st, i) => (i === 0 ? { ...st, id: gone.id } : st)) })) };
+    const back = reducer(restarted, { type: "restoreStack", path: gone.path });
+    const ids = back.conditions[0]!.stacks.map((st) => st.id);
+    expect(ids).toHaveLength(13);
+    expect(new Set(ids).size).toBe(13);
   });
 
   it("never mutates the previous draft", () => {
@@ -152,21 +166,56 @@ describe("reducer", () => {
     d = reducer(d, { type: "addStacks", id, paths: ["/x/dextran 1.oib", "/x/dextran 2.oib"] });
     const s2 = d.conditions[0]!.stacks[1]!;
     d = reducer(d, { type: "setLabel", id, stackId: s2.id, label: "Best" });
-    d = reducer(d, { type: "renameCondition", id, name: "ALMA 1%" });
+    d = reducer(d, { type: "renameCondition", id, name: "Alginate 1%" });
     const c = d.conditions[0]!;
-    expect(stackLabel(c, c.stacks[0]!)).toBe("ALMA 1% dextran 1");
-    expect(stackLabel(c, c.stacks[1]!)).toBe("Best");
+    // unique stems: the stem alone, whatever the condition is called
+    expect(stackLabel(c, c.stacks[0]!, sharedStems(d))).toBe("dextran 1");
+    expect(stackLabel(c, c.stacks[1]!, sharedStems(d))).toBe("Best");
+  });
+
+  it("labels a stack by its stem alone unless another file in the run has the same stem", () => {
+    let d = withTwo();
+    const [a, b] = d.conditions.map((c) => c.id);
+    d = reducer(d, { type: "renameCondition", id: a!, name: "Day 1" });
+    d = reducer(d, { type: "renameCondition", id: b!, name: "Tag 5 – Gel B, 1 %" });
+    d = reducer(d, { type: "addStacks", id: a!, paths: ["/x/d1/Gel B 1 day (1).png", "/x/d1/1.tif", "/x/d1/Ünïcødé, ünd 2.tif", "/x/d1/" + "long".repeat(30) + ".tif"] });
+    d = reducer(d, { type: "addStacks", id: b!, paths: ["/x/d5/1.tif", "/x/d5/5.tif", "/x/d5/ÜNÏCØDÉ, ÜND 2.tif"] });
+    const shared = sharedStems(d);
+    const labels = d.conditions.flatMap((c) => c.stacks.map((s) => stackLabel(c, s, shared)));
+    expect(labels).toEqual([
+      "Gel B 1 day (1)",
+      "Day 1 1",
+      "Day 1 Ünïcødé, ünd 2",
+      "long".repeat(30),
+      "Tag 5 – Gel B, 1 % 1",
+      "5",
+      "Tag 5 – Gel B, 1 % ÜNÏCØDÉ, ÜND 2",
+    ]);
+    // unique, also as file names on a case-blind disk
+    expect(new Set(labels.map((l) => l.toLowerCase())).size).toBe(labels.length);
+    // the same name decomposed (as some disks store it) is the same file name
+    const café = reducer(withTwo(), { type: "addCondition", name: "C" });
+    const twice = reducer(reducer(café, { type: "addStacks", id: café.conditions[0]!.id, paths: ["/p/Café.tif"] }), { type: "addStacks", id: café.conditions[2]!.id, paths: ["/q/" + "Café".normalize("NFD") + ".tif"] });
+    expect(sharedStems(twice)).toEqual(new Set(["café"]));
+    // the same file split into time points is one file, not a collision
+    const two = withTwo();
+    const one = reducer(two, { type: "addStacks", id: two.conditions[0]!.id, paths: ["/x/s.tif"] });
+    const split = eachTimePoint(one, { "/x/s.tif": 2 });
+    const c = split.conditions[0]!;
+    expect(c.stacks.map((s) => stackLabel(c, s, sharedStems(split)))).toEqual(["s t1", "s t2"]);
   });
 
   it("never repeats the condition when the file is named after it", () => {
     let d = withTwo();
     const id = d.conditions[0]!.id;
-    d = reducer(d, { type: "renameCondition", id, name: "GelMA 1 day" });
-    d = reducer(d, { type: "addStacks", id, paths: ["/x/GelMA 1 day (1).oib", "/x/gelma 1 day_2.oib", "/x/4h_2.tif"] });
+    d = reducer(d, { type: "renameCondition", id, name: "Gelatin 1 day" });
+    d = reducer(d, { type: "addStacks", id, paths: ["/x/Gelatin 1 day (1).oib", "/x/gelatin 1 day_2.oib", "/x/4h_2.tif"] });
     const c = d.conditions[0]!;
-    expect(c.stacks.map((s) => stackLabel(c, s))).toEqual(["GelMA 1 day (1)", "gelma 1 day_2", "GelMA 1 day 4h_2"]);
+    // the same stems in another condition: each keeps its condition once
+    const shared = new Set(["gelatin 1 day (1)", "gelatin 1 day_2", "4h_2"]);
+    expect(c.stacks.map((s) => stackLabel(c, s, shared))).toEqual(["Gelatin 1 day (1)", "gelatin 1 day_2", "Gelatin 1 day 4h_2"]);
     const h = { ...c, name: "4h" };
-    expect(stackLabel(h, c.stacks[2]!)).toBe("4h_2");
+    expect(stackLabel(h, c.stacks[2]!, shared)).toBe("4h_2");
   });
 
   it("accepts every suggestion as extra; a role change or dismissal clears one", () => {
@@ -222,6 +271,14 @@ describe("summaries", () => {
     expect(sheetSentence(d, uses, 2)).toBe("6 stacks (2 missing) from Lab Gel Dextran, in two conditions.");
     // files that cannot be read are not counted: the draft passed is the readable one
     expect(sheetSentence(d, uses, 0, 3)).toBe("6 stacks, and 3 files that cannot be read, from Lab Gel Dextran, in two conditions.");
+    // files named like blanks, which Run asks about, are not counted as stacks
+    const asked = d.conditions.flatMap((c) => c.stacks.slice(0, 1).map((st) => st.path));
+    expect(sheetSentence(d, uses, 0, 0, 0, asked)).toBe("4 stacks and 2 files named like blanks from Lab Gel Dextran, in two conditions.");
+    expect(sheetSentence(d, uses, 0, 0, 0, asked.slice(0, 1))).toBe("5 stacks and a file named like a blank from Lab Gel Dextran, in two conditions.");
+    // label images are ground truth, counted apart from the stacks measured
+    const labelled = { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: c.stacks.map((st, i) => (i === 2 ? { ...st, labels: true } : st)) })) };
+    expect(sheetSentence(labelled, uses)).toBe("4 stacks and 2 label images from Lab Gel Dextran, in two conditions.");
+    expect(sheetSentence(labelled, uses, 0, 0, 0, asked)).toBe("2 stacks, 2 label images and 2 files named like blanks from Lab Gel Dextran, in two conditions.");
     expect(sheetSentence(d, uses, 0, 1)).toBe("6 stacks, and a file that cannot be read, from Lab Gel Dextran, in two conditions.");
     // readable files the analysis cannot measure (a 2D image for a z-stack analysis, a blank image) are said so
     expect(sheetSentence(d, uses, 0, 2, 2)).toBe("6 stacks, and 2 files that cannot be measured, from Lab Gel Dextran, in two conditions.");
@@ -296,5 +353,16 @@ describe("blanks across conditions", () => {
     expect(next.conditions.map((c) => c.blanks)).toEqual([["/d/A/control.oib"], []]);
     expect(next.conditions.map((c) => c.stacks.map((st) => st.path))).toEqual([["/d/A/s1.oib"], ["/d/B/s1.oib"]]);
     expect(next.conditions[1]).toBe(d.conditions[1]);
+  });
+});
+
+describe("Save experiment…, dimmed", () => {
+  it("says why, and where to run the experiment again", () => {
+    const counts = (conditions: number) => ({ conditions, samples: 2, extras: 0, blanks: 0 }) as never;
+    expect(saveWhyNot({ counts: counts(2), manifestKind: "depth", analysis: undefined })).toBeNull();
+    expect(saveWhyNot({ counts: counts(0), manifestKind: "depth", analysis: undefined })).toBe("Add a condition first: there is nothing to save yet.");
+    expect(saveWhyNot({ counts: counts(2), manifestKind: null, analysis: { title: "3D network and coverage" } as never })).toBe(
+      "3D network and coverage is not saved as an experiment file. To run it again, open its run in Results and choose Repeat….",
+    );
   });
 });

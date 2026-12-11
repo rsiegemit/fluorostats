@@ -3,8 +3,8 @@ import { runErrorWords } from "./runErrors";
 
 describe("why a run stopped, in the app's words", () => {
   it("says a file in two conditions by name and condition, with what to do", () => {
-    expect(runErrorWords("--conditions /w/jobs/j1/conditions.json: /data/Gel 14D/middle.oib is in both Gel 7D and Hybrid 14D")).toBe(
-      "middle.oib is in two conditions (Gel 7D and Hybrid 14D). Leave one copy out in Experiment and run again.",
+    expect(runErrorWords("--conditions /w/jobs/j1/conditions.json: /data/Gel 14D/middle.oib is in both Gel 7D and Hydrogel 14D")).toBe(
+      "middle.oib is in two conditions (Gel 7D and Hydrogel 14D). Leave one copy out in Experiment and run again.",
     );
   });
 

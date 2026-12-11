@@ -64,7 +64,7 @@ export const MIN_SAMPLES = 3;
 const REPLICATE = /[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\p{Nd}+$/iu;
 
 /** The words of a name that name its condition: without its replicate number
-    ("12 h (2)" → "12 h", "4h_3" → "4h", "Sample_A_rep1" → "Sample_A", "Hybrid 14D middle new1" → "Hybrid 14D middle new"). */
+    ("12 h (2)" → "12 h", "4h_3" → "4h", "Sample_A_rep1" → "Sample_A", "Hydrogel 14D middle new1" → "Hydrogel 14D middle new"). */
 function groupOfStem(stem: string): string {
   // one replicate number: "(2)" at the end, else a trailing number
   const numbered = /\(\p{Nd}+\)\s*$/u.test(stem);
@@ -141,6 +141,30 @@ function splitByName(samples: string[]): [string, string[]][] | null {
   return groupsBy(samples, (p) => wordBag(group(p)), group) ?? byWordPlace(samples);
 }
 
+/**
+ * A lone condition's samples that look like different samples, not replicates of one ("a1", "b7", "c3"; never
+ * "d1 (1)", "d1 (2)" nor "1", "2", "3"): two or more, each named apart (`sampleGroups`). Each with the condition it
+ * would make, named by its file; null when they look like replicates, or the draft has other conditions, extra fields or label images.
+ */
+export function differentSamples(draft: Draft): [string, string][] | null {
+  if (draft.conditions.length !== 1) return null;
+  const stacks = draft.conditions[0]!.stacks;
+  if (stacks.length < 2 || stacks.some((st) => st.role !== ROLE.primary || st.labels || st.timePoint !== undefined)) return null;
+  const groups = sampleGroups(stacks.map((st) => st.path));
+  const names = stacks.map((st) => groups.get(st.path)!);
+  if (names.some((n) => !n) || new Set(names.map(wordBag)).size !== names.length) return null;
+  return stacks.map((st, i) => [st.path, names[i]!]);
+}
+
+/** The lone condition's samples each a condition of its own, named by its file and with the condition's blanks (`differentSamples`). */
+export function eachSampleACondition(draft: Draft): Draft {
+  const samples = differentSamples(draft);
+  if (!samples) return draft;
+  const [c] = draft.conditions;
+  const conditions = samples.map(([path, name], i) => ({ id: newId("c"), name, color: colorAt(i), blanks: [...c!.blanks], stacks: c!.stacks.filter((st) => st.path === path) }));
+  return { ...draft, conditions, control: null };
+}
+
 /** The stacks of one folder that a fill takes for blanks. */
 type BlanksOf = (paths: readonly string[]) => string[];
 
@@ -181,6 +205,8 @@ export interface Filled {
   levels?: string[][];
   /** A sample sheet beside the stacks that names each one's condition: its file name, offered as another way to fill. */
   sheet?: string;
+  /** The data folder holds sub-folders of stacks: only then can folders, first or deeper, name the conditions. */
+  folders?: boolean;
 }
 
 function conditionFrom(name: string, color: number, volumes: string[], sharedBlanks: string[], blanksOf: BlanksOf): Condition {
@@ -309,7 +335,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   const notes: string[] = [];
   const byPath = new Map(subs.map((l) => [l.path, l]));
   const sorted = foldersOf(root);
-  // a dose or time series (a base gel, ALMA 0.5 %, 1 %, 1.5 %) in its own order, the base first, as its trend and every board read it
+  // a dose or time series (a base gel, Alginate 0.5 %, 1 %, 1.5 %) in its own order, the base first, as its trend and every board read it
   const series = orderedSeries(sorted.map((f) => f.name), null);
   const folders = series ? series.map((name) => sorted.find((f) => f.name === name)!) : sorted;
   const topVolumes = volumesOf(root);
@@ -485,8 +511,13 @@ export function noteHolds(note: string, draft: Draft): boolean {
   // the folders read through their sub-folders: while a condition of one of them is left
   const nested = NESTED_NOTE.exec(note);
   if (nested) return draft.conditions.some((c) => nested[1]!.includes(c.name.split(" › ")[0]!.trim()) && c.name.trim() !== "");
+  // the label images asked about: while any is still among the conditions (left out, the left-out list names them)
+  if (LABELS_NOTE.test(note)) return draft.conditions.some((c) => c.stacks.some((st) => st.labels));
   return note !== CONTROL_QUESTION || controlQuestion(draft) !== null;
 }
+
+/** The note `labelsNote` writes, whatever its count. */
+const LABELS_NOTE = /named like a label image or mask \(ground truth for scoring, not a sample\); Run asks whether to leave/;
 
 const CONTROL_QUESTION = "No condition is named as the control (such as Control, WT, vehicle or 0 nM): choose one under Control condition to read the others against it and draw it in grey, or leave none.";
 

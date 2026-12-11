@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildManifest, loadManifest } from "./manifest";
-import { eachTimePoint, makeStack, stackLabel, timeAsCondition, type Draft } from "./model";
+import { eachTimePoint, makeStack, sharedStems, stackLabel, timeAsCondition, type Draft } from "./model";
 import { catalogEntry } from "@/test/catalog";
 
 const depth = { ...catalogEntry("depth"), manifest_fields: ["title", "groups"], group_fields: ["name", "stacks"] };
@@ -21,7 +21,7 @@ describe("each time point of a time-lapse as a sample", () => {
       ["/d/A/s1.tif", 2],
       ["/d/A/s2.tif", undefined],
     ]);
-    expect(c.stacks.map((st) => stackLabel(c, st))).toEqual(["A s1 t1", "A s1 t2", "A s1 t3", "A s2"]);
+    expect(c.stacks.map((st) => stackLabel(c, st, sharedStems(d)))).toEqual(["s1 t1", "s1 t2", "s1 t3", "s2"]);
     // already split: as it is
     expect(eachTimePoint(d, { "/d/A/s1.tif": 3 }).conditions[0]!.stacks).toHaveLength(4);
   });
@@ -30,8 +30,8 @@ describe("each time point of a time-lapse as a sample", () => {
     const d = timeAsCondition({ ...draft(), control: "c1" }, { "/d/A/s1.tif": 2, "/d/A/s2.tif": 2 });
     expect(d.conditions.map((c) => c.name)).toEqual(["t1", "t2"]);
     expect(d.conditions.map((c) => c.stacks.map((st) => [st.label, st.timePoint]))).toEqual([
-      [["A s1", 0], ["A s2", 0]],
-      [["A s1", 1], ["A s2", 1]],
+      [["s1", 0], ["s2", 0]],
+      [["s1", 1], ["s2", 1]],
     ]);
     expect(d.control).toBeNull(); // the control's stacks all moved
     // several conditions of time-lapses keep their name before the time; stacks that are no time-lapse stay

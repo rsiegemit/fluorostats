@@ -93,8 +93,11 @@ export function LeftOutList({ draft, onPutBack }: { draft: Draft; onPutBack: (pa
 /** The bar after stacks were left out: what went, and Undo. */
 export function UndoBar({ text, onUndo, onDismiss }: { text: string; onUndo: () => void; onDismiss: () => void }) {
   return (
-    <div className={s.bar} role="status">
-      <span className={s.count}>{text}</span>
+    <div className={s.bar}>
+      {/* only the words are the status: a screen reader hears "3 stacks left out", not the buttons after it */}
+      <span className={s.count} role="status">
+        {text}
+      </span>
       <Button variant="quiet" onClick={onUndo}>
         Undo
       </Button>

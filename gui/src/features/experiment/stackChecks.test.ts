@@ -7,14 +7,14 @@ const extra = (name: string, slices: number, yx: number) => ({ ...imaged(name, s
 
 describe("what a depth run will say of its blanks", () => {
   it("names the extra fields of another size, not the primaries, in the extrusion layout (100-slice blank and primaries, 30-slice 1024² extra fields)", () => {
-    const gelma: ConditionStacks = {
-      name: "GelMA",
+    const gelatin: ConditionStacks = {
+      name: "Gelatin",
       stacks: [primary("deep 1", 100, 512), primary("deep 2", 100, 512), extra("1_1", 30, 1024), extra("1_2", 30, 1024), extra("1_3", 30, 1024)],
       blanks: [imaged("1 no fluo2.oib", 100, 512)],
     };
-    expect(blankNotes([gelma])).toEqual([
+    expect(blankNotes([gelatin])).toEqual([
       {
-        text: "The blank 1 no fluo2.oib of GelMA is 512 × 512 pixels, unlike its 3 extra fields (1024 × 1024 pixels). Only its level in each slice is subtracted, so the run uses it and says so.",
+        text: "The blank 1 no fluo2.oib of Gelatin is 512 × 512 pixels, unlike its 3 extra fields (1024 × 1024 pixels). Only its level in each slice is subtracted, so the run uses it and says so.",
         items: [],
         tone: "warn",
       },

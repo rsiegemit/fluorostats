@@ -6,10 +6,13 @@ import { Button, Notice, NoticeActions } from "@/components";
 import { basename, dirname, listed } from "@/lib/format";
 import type { Draft } from "./model";
 import ws from "./ExperimentWorkspace.module.css";
+import rp from "./RunPanel.module.css";
 
 export interface DuplicateGroup {
   paths: string[];
   how: "link" | "copy";
+  /** Of a link's paths, the one that is the file itself (not reached through a link), when the server can tell. */
+  real?: string | null;
 }
 
 /** The files of a run that are one stack (links to one file, byte-identical copies), asked of the server once the list
@@ -20,8 +23,14 @@ export function useDuplicates(paths: readonly string[]): { groups: DuplicateGrou
   return { groups: q.data ?? [], pending: enabled && q.isPending };
 }
 
-/** Every file of each group but its first: the copies a run would count again. */
-export const copiesOf = (groups: readonly DuplicateGroup[]) => groups.flatMap((g) => g.paths.slice(1));
+/** Every file of each group but the one kept (where a linked file lives, else the first): the copies a run would count again. */
+export const copiesOf = (groups: readonly DuplicateGroup[]) => groups.flatMap((g) => (g.real && g.paths.includes(g.real) ? g.paths.filter((p) => p !== g.real) : g.paths.slice(1)));
+
+/** The links across conditions, when the server says where each file lives: one answer keeps every file there. */
+export const linksLive = (across: readonly AcrossBucket[]): DuplicateGroup[] | null => {
+  const groups = across.filter((b) => b.how === "link").flatMap((b) => b.groups.map(({ group }) => group));
+  return groups.length > 0 && groups.every((g) => g.real && g.paths.includes(g.real)) ? groups : null;
+};
 
 /** Copies that sit in more than one condition, with the condition of each path. */
 export interface AcrossGroup {
@@ -100,33 +109,56 @@ export function setAside(q: DuplicateQuestion, aside: readonly string[]): Duplic
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
-/** One sentence and its files, then the answers. */
-function Asked({ id, text, items, children }: { id: string; text: string; items: string[]; children: ReactNode }) {
+/** One sentence and its answers, then its files on request ("Show the 12 files"): ten such lists would bury the answers. */
+function Asked({ id, text, items, noun = "files", children }: { id: string; text: string; items: string[]; noun?: string; children: ReactNode }) {
   return (
     <Notice tone="warn">
       <span id={id}>{text}</span>
-      {items.length > 0 && (
-        <ul className={ws.failedFiles}>
-          {items.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      )}
       <NoticeActions>{children}</NoticeActions>
+      {items.length > 0 && (
+        <details className={rp.noteMore}>
+          <summary>{items.length === 1 ? `Show the ${noun.replace(/s$/, "")}` : `Show the ${items.length} ${noun}`}</summary>
+          <ul className={ws.failedFiles}>
+            {items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </details>
+      )}
     </Notice>
+  );
+}
+
+/** Copies across conditions in a sentence, counted by image: the same image under two conditions means a label is
+    probably wrong ("in A, B and C" past two); a file reached through a link from another condition's folder is read once. */
+export function acrossText({ groups, conditions, how }: AcrossBucket): string {
+  const n = groups.length;
+  const where = listed(conditions);
+  if (how === "link") return `${n === 1 ? "A file is" : `${n} files are`} in ${where} through a link: a run reads each file once, so keep ${n === 1 ? "it" : "each"} in one condition.`;
+  const what = n === 1 ? "The same image is filed under" : `${n} images are each filed under`;
+  return `${what} ${where}: at least one of these labels is probably wrong. Check before choosing the condition ${n === 1 ? "it stays" : "they stay"} in.`;
+}
+
+/** Links across conditions, when the server says where each file lives: one answer keeps every file in its own folder. */
+function LinksLiveQuestion({ groups, onLeaveOut }: { groups: DuplicateGroup[]; onLeaveOut: (paths: string[]) => void }) {
+  const gone = copiesOf(groups);
+  const text = `${gone.length === 1 ? "A file is" : `${gone.length} files are`} also in another condition through a link: a run reads each file once.`;
+  return (
+    <Asked id="run-duplicates-live" text={text} items={groups.map((g) => listed(namesOf(g.paths)))}>
+      <Button size="sm" onClick={() => onLeaveOut(gone)} aria-describedby="run-duplicates-live">
+        Keep each where the file actually lives
+      </Button>
+    </Asked>
   );
 }
 
 /** Copies across conditions: each named in its condition, kept in the one the user picks. */
 function AcrossQuestion({ bucket, index, onLeaveOut }: { bucket: AcrossBucket; index: number; onLeaveOut: (paths: string[]) => void }) {
-  const n = bucket.groups.length;
-  const how = bucket.how === "link" ? ", the same file reached through a link" : ", as byte-identical copies";
-  const text = `${n === 1 ? "A stack is" : `${n} stacks are`} in both ${listed(bucket.conditions)}${how}: keep ${n === 1 ? "it" : "each"} in one condition.`;
-  const items = bucket.groups.map(({ at }) => listed(namesOf(at.map(([p]) => p)).map((name, i) => `${name} (${at[i]![1]})`)));
   const id = `run-duplicates-across-${index}`;
+  const items = bucket.groups.map(({ at }) => listed(namesOf(at.map(([p]) => p)).map((name, i) => `${name} (${at[i]![1]})`)));
   const keepIn = (condition: string) => onLeaveOut(bucket.groups.flatMap(({ at }) => at.flatMap(([p, c]) => (c === condition ? [] : [p]))));
   return (
-    <Asked id={id} text={text} items={items}>
+    <Asked id={id} text={acrossText(bucket)} items={items} noun={bucket.how === "link" ? "files" : "images"}>
       {bucket.conditions.map((c) => (
         <Button key={c} size="sm" onClick={() => keepIn(c)} aria-describedby={id}>
           {`Keep in ${c}`}
@@ -174,9 +206,13 @@ function CopiesQuestion({ copies, onLeaveOut, onKeep }: { copies: DuplicateGroup
 /** Run's questions about stacks that are in the experiment more than once: only answers that can run are offered. */
 export function DuplicatesQuestion({ question, onLeaveOut }: { question: DuplicateQuestion; onLeaveOut: (paths: string[]) => void }) {
   if (!question.open) return null;
+  // links across conditions whose files' homes are known: one answer for them all, not one per pair of conditions
+  const live = linksLive(question.across);
+  const asked = live ? question.across.filter((b) => b.how !== "link") : question.across;
   return (
     <>
-      {question.across.map((bucket, i) => (
+      {live && <LinksLiveQuestion groups={live} onLeaveOut={onLeaveOut} />}
+      {asked.map((bucket, i) => (
         <AcrossQuestion key={bucket.conditions.join("\n") + bucket.how} bucket={bucket} index={i} onLeaveOut={onLeaveOut} />
       ))}
       {question.links.length > 0 && <LinksQuestion links={question.links} onLeaveOut={onLeaveOut} />}

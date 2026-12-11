@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import { folderOptions, jobOptions, withLeftOut } from "./useSubmitRun";
+import { folderOptions, jobOptions, runTraits, withLeftOut } from "./useSubmitRun";
+import { makeStack } from "./model";
 
 describe("jobOptions", () => {
   it("sends a manifest run's command options that are set, and none of its manifest settings", () => {
@@ -28,5 +29,16 @@ describe("folderOptions", () => {
     // quant3d refuses --min-branch-length with --no-skeleton even at its default: branches off must still run
     expect(folderOptions(params, { no_skeleton: false, min_branch_length: 5, channel: 1 })).toEqual({ no_skeleton: false, channel: 1 });
     expect(folderOptions(params, { no_skeleton: true, min_branch_length: 8, channel: null })).toEqual({ min_branch_length: 8 });
+  });
+});
+
+describe("runTraits", () => {
+  it("names the control among several conditions and the stacks left out", () => {
+    const conditions = [
+      { id: "a", name: "4 h", color: 0, blanks: [], stacks: [makeStack("/d/a.tif")] },
+      { id: "b", name: "12 h", color: 1, blanks: [], stacks: [makeStack("/d/b.tif")] },
+    ];
+    expect(runTraits({ conditions, folder: "/d", control: "a", leftOut: ["/d/c.tif"] })).toEqual(["4 h as control", "1 left out"]);
+    expect(runTraits({ conditions: conditions.slice(0, 1), folder: "/d", control: "a" })).toEqual([]);
   });
 });
