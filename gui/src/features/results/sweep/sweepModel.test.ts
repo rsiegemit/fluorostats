@@ -276,18 +276,18 @@ describe("a sweep of choices or folders, and its scores", () => {
     const pending = { ...named, runs: named.runs.map((r, i) => ({ ...r, score: i === 2 ? "queued" : "succeeded" })) };
     expect(bestScore({ ...pending, scores: [score(0, 0.9), score(1, 0.7)] }, "f1", 1)).toBeNull();
     expect(bestScore({ ...named, scores: [score(0, 0.9, 0.85, 0.95), score(1, 0.7, 0.6, 0.8)] }, "f1", 1)).toBe(
-      "Highest at Otsu: 0.90 (95% CI 0.85–0.95); the run's own Li: 0.70 (95% CI 0.60–0.80). Their 95% intervals do not overlap.",
+      "Highest at Otsu: 0.900 (95% CI 0.850–0.950); the run's own Li: 0.700 (95% CI 0.600–0.800). Their 95% intervals do not overlap.",
     );
-    expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.85)] }, "f1", 1)).toBe("Highest at Otsu: 0.90; the run's own Li: 0.85. Their 95% intervals overlap: these images do not tell the two apart.");
-    expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.9)] }, "f1", 1)).toBe("Highest at Otsu and Li: 0.90.");
-    expect(bestScore({ ...named, scores: [score(1, 0.9), score(2, 0.5)] }, "f1", 1)).toBe("Highest at Li: 0.90, the run's own value.");
-    expect(bestScore({ ...named, scores: [score(0, 0.9), score(2, null)] }, "f1", 1)).toBe("Highest at Otsu: 0.90.");
+    expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.85)] }, "f1", 1)).toBe("Highest at Otsu: 0.900; the run's own Li: 0.850. Their 95% intervals overlap: these images do not tell the two apart.");
+    expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.9)] }, "f1", 1)).toBe("Highest at Otsu and Li: 0.900.");
+    expect(bestScore({ ...named, scores: [score(1, 0.9), score(2, 0.5)] }, "f1", 1)).toBe("Highest at Li: 0.900, the run's own value.");
+    expect(bestScore({ ...named, scores: [score(0, 0.9), score(2, null)] }, "f1", 1)).toBe("Highest at Otsu: 0.900.");
   });
   it("says while scores are still being computed, and which did not finish", () => {
     const runs = (scores: (string | null)[]) => ({ ...named, runs: named.runs.map((r, i) => ({ ...r, score: scores[i] })) });
     expect(scoringText(runs([null, null, null]))).toBeNull();
     expect(scoringText(runs(["succeeded", "succeeded", "succeeded"]))).toBeNull();
-    expect(scoringText(runs(["succeeded", "queued", "failed"]))).toBe("1 of 3 scores are still being computed; the score at Triangle did not finish.");
+    expect(scoringText(runs(["succeeded", "queued", "failed"]))).toBe("1 of 3 scores is still being computed; the score at Triangle did not finish.");
   });
 });
 

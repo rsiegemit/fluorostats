@@ -39,6 +39,8 @@ export const MAX_VALUES = 12;
 const VALUE_DIGITS = 4;
 /** A condition's name in a sentence of the sweep, cut in its middle past this many characters (as the board cuts names). */
 const NAME_CHARS = 40;
+/** Decimals of a score (0 to 1), in the chart, the verdict and the table alike, as the score page writes them. */
+export const SCORE_DECIMALS = 3;
 /** Most digits a p or q is written with to tell it from 0.05. */
 const MAX_P_DECIMALS = 6;
 
@@ -344,12 +346,12 @@ export function scoringText(sweep: Sweep): string | null {
   const asked = sweep.runs.filter((r) => r.score);
   const waiting = scoresWaiting(sweep).length;
   const failed = asked.filter((r) => ENDED.includes(r.score!)).map((r) => nameOf(sweep, r.value));
-  const notes = [waiting ? `${waiting} of ${asked.length} scores are still being computed` : "", failed.length ? `the score at ${listNames(failed)} did not finish` : ""].filter(Boolean);
+  const notes = [waiting ? `${waiting} of ${asked.length} scores ${waiting === 1 ? "is" : "are"} still being computed` : "", failed.length ? `the score at ${listNames(failed)} did not finish` : ""].filter(Boolean);
   return notes.length ? `${notes.join("; ")}.`.replace(/^./, (c) => c.toUpperCase()) : null;
 }
 
 /** A score with its interval: "0.91 (95% CI 0.88–0.94)". */
-export const scoreText = (s: SweepScore) => `${s.mean!.toFixed(2)}${isFiniteNumber(s.ci_low) && isFiniteNumber(s.ci_high) ? ` (95% CI ${s.ci_low.toFixed(2)}–${s.ci_high.toFixed(2)})` : ""}`;
+export const scoreText = (s: SweepScore) => `${s.mean!.toFixed(SCORE_DECIMALS)}${isFiniteNumber(s.ci_low) && isFiniteNumber(s.ci_high) ? ` (95% CI ${s.ci_low.toFixed(SCORE_DECIMALS)}–${s.ci_high.toFixed(SCORE_DECIMALS)})` : ""}`;
 
 /**
  * Where `measure` scores highest (a higher score is better for every score), against the run's own value
