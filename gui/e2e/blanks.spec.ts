@@ -95,7 +95,8 @@ test("filling an experiment keeps the numbered Control stacks as samples, and Ru
   await expect(side(page).getByText("Blanks or samples? Nothing is assumed from a name.")).toBeVisible();
   await expect(side(page).getByRole("button", { name: "Keep them as samples" })).toBeFocused();
   await expect(page).toHaveURL(/\/experiment\?folder=/); // nothing runs before the answer
-  // used as blanks, they become the Control condition's blanks, and nothing runs until Run is pressed again
+  // used as blanks, they become the Control condition's blanks; that leaves Control with no samples, so the run
+  // the answer would go on to waits on the check instead of starting (M4)
   await side(page).getByRole("button", { name: "Use them as blanks (subtracted as their condition's background)" }).click();
   await expect(control).toContainText("The control, no stacks yet");
   await expect(side(page).getByText("One question before the run:")).toHaveCount(0);

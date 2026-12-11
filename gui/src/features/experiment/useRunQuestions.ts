@@ -59,20 +59,28 @@ function labelAnswerer(ex: Experiment, labels: readonly LabelFile[], answer: { c
   };
 }
 
-/** Go on (`onResume`) from a question whose answer changed the experiment once that change has rendered: asking the
-    next question, or running, with the old experiment would drop it. */
-function useGoOn(setStep: (step: Step | null) => void, onResume: (from: Step) => void) {
-  const [resume, setResume] = useState<Step | null>(null);
+/** Go on (`onResume`) from a question whose answer changed the experiment once that change is in and checked: asking
+    the next question, or running, with the old experiment would drop it, and a change that leaves something to fix
+    (a condition with no samples left) stops there, Run saying why. `check`: the experiment's check, as this render has it. */
+function useGoOn(setStep: (step: Step | null) => void, check: { checking: boolean; blocked: string | null }, onResume: (from: Step) => void) {
+  // `settled`: a render has passed since the change, so a check it started shows as `checking`
+  const [resume, setResume] = useState<{ from: Step; settled: boolean } | null>(null);
   useEffect(() => {
     if (!resume) return;
+    if (check.blocked) return setResume(null);
+    if (check.checking) return;
+    if (!resume.settled) {
+      const t = window.setTimeout(() => setResume((r) => r && { ...r, settled: true }), 0);
+      return () => window.clearTimeout(t);
+    }
     setResume(null);
-    onResume(resume);
+    onResume(resume.from);
     // this render's `onResume` carries the change; nothing else starts it
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resume]);
+  }, [resume, check.checking, check.blocked]);
   return (from: Step) => {
     setStep(null);
-    setResume(from);
+    setResume({ from, settled: false });
   };
 }
 
@@ -104,8 +112,7 @@ export function useRunQuestions(ex: Experiment) {
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
   const firstSlice = useFirstSliceAsk(ex);
   const imaging = useImagingAsk(ex);
-  // the change left something to fix: Run waits, saying why
-  const goOn = useGoOn(setStep, (from) => !ex.blocked && next(from));
+  const goOn = useGoOn(setStep, { checking: ex.checking, blocked: ex.blocked }, (from) => next(from));
 
   const due: Record<Step, boolean> = { labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null, set: SettingValues = {}) => {
