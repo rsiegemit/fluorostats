@@ -426,12 +426,14 @@ def labels_path(fpath: Path, input_root: Path, labels_dir: Path) -> Path:
 def save_labels(labels: np.ndarray, shape, window: tuple[slice, ...], path: Path) -> None:
     """Write ``labels`` (the field at ``window`` of an image of ``shape``, e.g. what
     auto-crop kept) as a ``shape`` label image at ``path``: 16-bit, 32-bit past
-    65,535 objects, its axes named so that a stack reads back as slices."""
+    65,535 objects, its axes named so that a stack reads back as slices (grey levels: a
+    stack of 3 or 4 slices is otherwise stored as one RGB(A) image)."""
     dtype = np.uint16 if labels.max(initial=0) <= np.iinfo(np.uint16).max else np.uint32
     full = np.zeros(shape, dtype)
     full[window] = labels
     path.parent.mkdir(parents=True, exist_ok=True)
-    tifffile.imwrite(path, full, metadata={"axes": "ZYX" if full.ndim == 3 else "YX"})
+    axes = "ZYX" if full.ndim == 3 else "YX"
+    tifffile.imwrite(path, full, photometric="minisblack", metadata={"axes": axes})
 
 
 def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses):

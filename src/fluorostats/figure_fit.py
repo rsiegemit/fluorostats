@@ -294,18 +294,24 @@ class _Grouped(ticker.ScalarFormatter):
     need, as the board writes them; smaller values as matplotlib writes them. Grouped
     ticks are whole values: no "1e6" multiplier is drawn over the axis beside them."""
 
+    # the ticks as last set, kept here: matplotlib 3.11 makes the formatter's own private
+    _ticks: list = []
+
     def set_locs(self, locs):
+        self._ticks = list(locs)
+        # grouped ticks get no "1e6" multiplier (public API; the order of magnitude itself
+        # became private in matplotlib 3.11)
+        self.set_scientific(not self._grouped())
         super().set_locs(locs)
-        if len(self.locs) and max(abs(v) for v in self.locs) >= 1000:
-            self.orderOfMagnitude = 0
-            self.offset = 0
+
+    def _grouped(self) -> bool:
+        return bool(self._ticks) and max(abs(v) for v in self._ticks) >= 1000
 
     def __call__(self, x, pos=None):
-        locs = [abs(v) for v in self.locs]
-        if not locs or max(locs) < 1000:
+        if not self._grouped():
             return super().__call__(x, pos)
         places = next(
-            (d for d in range(7) if all(abs(round(v, d) - v) < 1e-9 for v in self.locs)), 6
+            (d for d in range(7) if all(abs(round(v, d) - v) < 1e-9 for v in self._ticks)), 6
         )
         return f"{x:,.{places}f}".replace("-", "−")
 

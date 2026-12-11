@@ -112,15 +112,17 @@ def recorded_options(kind: str, record: dict) -> dict[str, Any]:
     as the interface names them (a switch it shows inverted flipped back), and the
     files it left out (``blanks_left_out``, its --leave-out)."""
     from ..cli import cli
-    from .catalog import catalog
+    from .catalog import catalog, click_defaults
 
     inverted = {p.name for a in catalog() if a.id == kind for p in a.params if p.invert}
+    # as click resolves them: newer click holds a flag given no default as an unset marker
+    defaults = click_defaults(kind)
     out: dict[str, Any] = {}
     for p in cli.commands[kind].params:
         if not isinstance(p, click.Option) or p.name in NOT_GIVEN or p.name not in record:
             continue
         v = record[p.name]
-        if v is None or v == p.default:
+        if v is None or v == defaults[p.name]:
             continue
         out[str(p.name)] = (not v) if p.name in inverted else v
     left = record.get("blanks_left_out")

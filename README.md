@@ -351,9 +351,14 @@ server, its engine. No release is published yet; to build it you need Node.js, R
 (`cargo`) and [uv](https://docs.astral.sh/uv/):
 
 ```bash
-desktop/scripts/build-sidecar.sh   # build the interface, freeze the engine into desktop/src-tauri/engine/
+desktop/scripts/build-sidecar.sh   # test, build the interface, freeze the engine into desktop/src-tauri/engine/
 cd desktop && npm ci && npx tauri build
 ```
+
+The engine is frozen with its libraries' latest releases, which can be newer than your
+own install's, so `build-sidecar.sh` first runs the test suite against exactly those
+versions (`desktop/scripts/test-engine-deps.sh`, which also runs alone and takes pytest's
+arguments; `SKIP_ENGINE_TESTS=1` skips it).
 
 On macOS this makes `FluoroStats.app` and a `.dmg` under
 `desktop/src-tauri/target/release/bundle/`. The builds are not signed, so the first launch
