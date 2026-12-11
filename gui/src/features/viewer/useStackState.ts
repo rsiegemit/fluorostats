@@ -28,9 +28,10 @@ export function useOpenDefaults(meta: StackMeta) {
   }, [meta, nc, setChannels, setIndex]);
 }
 
-/** Once a stack's first preview lands, show the plane where it found the most structures, or a depth preview's
-    brightest slice (the middle plane until then, which may be dark below a dye's reach), unless the user has moved
-    off the middle since. */
+/** Once a stack's first preview that found anything lands, show the plane where it found the most structures, or a
+    depth preview's brightest slice, near the surface the dye entered (the middle plane until then, which may be dark
+    below a dye's reach), unless the user has moved off the middle since. A preview that found nothing settles
+    nothing: a dye's profile asked for next still moves it. */
 export function usePeakSlice(meta: StackMeta) {
   const found = useApp((st) => st.overlay?.perSlice ?? null);
   const signal = useApp((st) => st.signal);
@@ -40,8 +41,9 @@ export function usePeakSlice(meta: StackMeta) {
   useEffect(() => {
     const nz = meta.shape[1];
     if (settled.current === meta.path || !perSlice || perSlice.length !== nz) return;
-    settled.current = meta.path;
     const peak = peakPlane(perSlice);
-    if (peak !== null && useApp.getState().index.z === Math.floor(nz / 2)) setIndex("z", peak);
+    if (peak === null) return;
+    settled.current = meta.path;
+    if (useApp.getState().index.z === Math.floor(nz / 2)) setIndex("z", peak);
   }, [meta, perSlice, setIndex]);
 }
