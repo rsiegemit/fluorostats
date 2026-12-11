@@ -268,6 +268,30 @@ def test_lambda_summary_says_which_side_a_rejected_lambda_fell(capsys):
     assert "WARNING λ is longer than the stack in some stacks of a:" in text  # not aux c
 
 
+def test_a_lambda_pair_with_a_censored_group_is_refused_and_out_of_the_family():
+    # Regression (corr L5): a group with a λ beyond its stack was still compared on its
+    # accepted fits, as the omnibus refuses to (LAMBDA_CENSORED)
+    import dataclasses
+
+    rows = [_row(g, i, 1.0 + i, 5.0 + 4 * gi + i) for gi, g in enumerate("abc") for i in range(3)]
+    beyond = _row("c", 5, 1.0, np.nan, fit_ok=False)
+    beyond["result"]["fit"] = dataclasses.replace(
+        beyond["result"]["fit"], censored="above", bound_um=40.0
+    )
+    lam = [
+        c for c in depth_contrasts.contrasts([*rows, beyond], WINDOWS) if c["metric"] == "lambda_um"
+    ]
+    pairs = {(c["group_a"], c["group_b"]): c for c in lam}
+    for pair in (("a", "c"), ("b", "c")):
+        c = pairs[pair]
+        assert np.isnan(c["p"]) and np.isnan(c["q"]) and np.isnan(c["U"])
+        assert c["reason"] == depth_contrasts.LAMBDA_CENSORED
+    ab = pairs[("a", "b")]
+    ref = stats.mann_whitney([5.0, 6.0, 7.0], [9.0, 10.0, 11.0])
+    assert ab["p"] == pytest.approx(ref["p"]) and ab["q"] == ab["p"]
+    assert {c["correction"] for c in lam} == {"none (single test; q = p)"}
+
+
 def test_three_groups_write_the_omnibus_of_each_window_and_of_lambda(tmp_path):
     import dataclasses
 

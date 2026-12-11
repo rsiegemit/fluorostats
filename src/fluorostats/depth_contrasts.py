@@ -174,9 +174,33 @@ def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
         {**c, "n_partial": _n_partial(rows, by_label[c["window"]], (c["group_a"], c["group_b"]))}
         for c in mann_whitney_contrasts(auc, across=across_pairs("windows", n_groups))
     ]
+    return auc_rows + _lambda_contrasts(rows)
+
+
+def _censored_groups(rows) -> set[str]:
+    """Groups with a primary stack whose λ lies beyond what it can measure (`write_omnibus_csv`'s rule)."""
+    return {
+        r["group"]
+        for r in rows
+        if r["role"] == ROLE_PRIMARY and r["result"]["fit"].bound_um is not None
+    }
+
+
+def _lambda_contrasts(rows) -> list[dict]:
+    """The λ rows of `contrasts`: a pair with a censored group is listed not tested
+    (`LAMBDA_CENSORED`, as the omnibus) and left out of the BH family across the pairs
+    (two groups: a single test, q = p)."""
     lam = _lambda_by_group(rows)
-    lam_across = None if len(lam) <= 2 else "group pairs"
-    return auc_rows + mann_whitney_contrasts([(LAMBDA_METRIC, "", lam)], across=lam_across)
+    censored = _censored_groups(rows)
+    untested = {"U": np.nan, "p": np.nan, "cliffs_delta": np.nan, "reason": LAMBDA_CENSORED}
+    tests = [
+        {**c, **untested} if {c["group_a"], c["group_b"]} & censored else c
+        for c in mann_whitney_contrasts([(LAMBDA_METRIC, "", lam)])
+    ]
+    qs = stats.bh_fdr([c["p"] for c in tests])
+    n_tested = sum(c["p"] == c["p"] for c in tests)
+    correction = family_correction(n_tested, "group pairs")
+    return [{**c, "q": float(q), "correction": correction} for c, q in zip(tests, qs)]
 
 
 _CONTRAST_COLUMNS = [

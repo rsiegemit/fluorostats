@@ -181,7 +181,7 @@ def omnibus_table(
     for m in metrics:
         values = pd.to_numeric(labelled[m], errors="coerce")
         r = kruskal_wallis([values[labelled[group] == c] for c in conditions], method)
-        if refused and m in refused:
+        if refused and m in refused and not r["reason"]:  # else the test's own reason
             r = _refused(r, refused[m])
         rows.append(
             {

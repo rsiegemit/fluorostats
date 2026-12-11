@@ -205,6 +205,11 @@ def test_a_measure_refused_is_listed_untested_and_kept_out_of_the_correction():
     # nothing tested: no correction, said as such (never "across 0 measures")
     none = stats_omnibus.omnibus_table(df, ["m1"], "condition", refused={"m1": "x"})
     assert set(none.correction) == {"none (no test had a p-value)"}
+    # Regression (corr L7): a measure the test itself cannot run keeps its own reason
+    # rather than the refusal's (values in two conditions are not a censoring problem)
+    df["m3"] = np.where(df["condition"] == "c", np.nan, 1.0 + df["m1"])
+    t = stats_omnibus.omnibus_table(df, ["m3"], "condition", refused={"m3": "censored"})
+    assert t.loc[0, "reason"] == "values in fewer than 3 conditions"
 
 
 def test_the_omnibus_file_is_written_only_with_three_conditions(tmp_path):
