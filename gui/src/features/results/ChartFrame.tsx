@@ -5,6 +5,7 @@ import { Button } from "@/components";
 import { composeSvg, savePng, saveSvg, type ChartSource } from "@/lib/chartExport";
 import s from "./charts.module.css";
 import ct from "./ContrastsTable.module.css";
+import { useTallied } from "./chartTally";
 
 /** The chart's SVG: the first drawing with an image role inside the nearest chart frame (`data-chart`). */
 const chartSvg = (e: MouseEvent<HTMLElement>) => e.currentTarget.closest("[data-chart]")?.querySelector<SVGSVGElement>("svg[role='img']") ?? null;
@@ -66,6 +67,7 @@ interface ChartFrameProps {
 
 /** A chart card: title and help, save buttons, the plot, its key, and a data table the keyboard can open. */
 export function ChartFrame({ title, help, controls, legend, data, children }: ChartFrameProps) {
+  useTallied(title);
   const [open, setOpen] = useState(false);
   const id = useId();
   return (

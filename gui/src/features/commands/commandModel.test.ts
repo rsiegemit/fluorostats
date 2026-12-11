@@ -4,7 +4,7 @@ import { fileLabels } from "@/features/results/columnNames";
 import { TEST_CATALOG } from "@/test/catalog";
 
 const FILES = fileLabels(TEST_CATALOG);
-import { colourColumnOf, commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { colourColumnOf, commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -111,6 +111,12 @@ describe("command forms", () => {
     expect(trendOrder(["B", "A"], null)).toEqual(["B", "A"]);
     const stats: Command = { ...figure, id: "stats", variants: [], params: [param("order", "order")] };
     expect(orderStart(stats, series, "GelMA")).toEqual({ order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%" });
+    // the dialog says why the group with no number starts the order, so the user can move it
+    expect(baseFirstNote({ order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%" }, null)).toBe("“GelMA” has no number in its name, so the order starts with it, as the base the numbered groups build on. Move it if it is not.");
+    expect(baseFirstNote({ order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%" }, "GelMA")).toBeNull();
+    expect(baseFirstNote({ order: "Day 2, Day 7, Day 14" }, null)).toBeNull();
+    expect(baseFirstNote({ order: "B, A" }, null)).toBeNull();
+    expect(baseFirstNote({}, null)).toBeNull();
   });
 
   it("leaves extra fields out of every test unless the user takes the filter away", () => {
@@ -168,6 +174,14 @@ describe("command forms", () => {
     expect(jobLabel(validate, "/d/labels/pred.tif")).toBe("Segmentation scored against ground truth: pred.tif");
   });
 
+  it("names a ranking of several methods by its reference and count, never by its first pair alone", () => {
+    const agreement = { id: "agreement" as const, title: "Agreement of two methods" };
+    const labels = { auto: "Auto count", manual: "Manual count", other: "Other count", third: "Third count" };
+    expect(jobLabel(agreement, "/d/t.csv", null, { method_a: "auto", method_b: "manual" }, labels)).toBe("Agreement of two methods: Auto count and Manual count");
+    expect(jobLabel(agreement, "/d/t.csv", null, { method_a: "auto", method_b: "manual", also: ["other", "third"] }, labels)).toBe("Methods ranked against Manual count (3 methods)");
+    expect(jobLabel(agreement, "/d/t.csv", null, { method_a: "auto", method_b: "manual", also: [] }, labels)).toBe("Agreement of two methods: Auto count and Manual count");
+  });
+
   it("names a side run by the table in words", () => {
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, {}, {}, undefined, FILES)).toBe("Compare groups: Per stack");
   });
@@ -181,6 +195,10 @@ describe("command forms", () => {
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv", null, { analyses: ["pairs"], metrics: ["density_per_mm3"] }, labels)).toBe("Compare groups: Structures per mm³");
     const stats = { id: "stats" as const, title: "Compare groups", summary: "Tests between groups." };
     expect(commandHeading(stats, { analyses: ["trend"] }).title).toBe("Test a trend");
+    // a finished trend run is called a trend wherever its kind is named, never "Compare groups"
+    expect(sideRunKind("stats", { analyses: ["trend"] }, () => "Compare groups")).toBe("Trend across groups");
+    expect(sideRunKind("stats", { analyses: ["pairs", "trend"] }, () => "Compare groups")).toBe("Compare groups");
+    expect(sideRunKind("power", null, () => "Plan sample size")).toBe("Plan sample size");
     expect(commandHeading(stats, { analyses: ["pairs", "trend"] })).toEqual({ title: "Compare groups", summary: "Tests between groups." });
     const every = { analyses: ["trend"], metrics: ["density_per_mm3", "a", "b", "c"], order: "4 h, 12 h, 24 h, 72 h" };
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/auc_per_stack.csv", null, every, labels)).toBe("Trend: 4 measures across 4 h → 72 h");

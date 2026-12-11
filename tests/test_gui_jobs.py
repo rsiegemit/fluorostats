@@ -909,6 +909,18 @@ def test_a_run_runs_again_without_the_stacks_it_could_not_measure(tmp_path, slee
     )
     assert kept["args"] == ["--no-skeleton"] and kept["params"] == {"no_skeleton": False}
 
+    # run again saving its objects: the same stacks and settings, the one setting changed
+    saving = {"skip": [], "settings": {"save_labels": True}}
+    again = c.post(f"/api/jobs/{folder.id}/rerun", json=saving).json()
+    spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
+    assert spec["params"] == {"leave_out": [p["blank"]], "save_labels": True}
+    again = c.post(f"/api/jobs/{g.id}/rerun", json=saving).json()
+    spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
+    assert spec["params"]["save_labels"] is True and len(spec["groups"]) == 2
+    # a manifest run's settings live in its manifest: none is changed this way
+    r = c.post(f"/api/jobs/{first.id}/rerun", json=saving)
+    assert r.status_code == 422 and "cannot be changed" in r.json()["detail"]
+
     def refused(job_id, skip):
         r = c.post(f"/api/jobs/{job_id}/rerun", json={"skip": skip})
         assert r.status_code == 422

@@ -148,10 +148,24 @@ def match_pairs(
     pairs by `match_stems` instead. Each image's condition is its sub-folder, or for an
     image straight in the folder that folder's name, except in a run's ``labels/``,
     where the run's per-file table names it (`run_conditions`)."""
+    truth_root = own_truths(pred_root, truth_root)
     pairs, lone_p, lone_t = (
         match_stems(pred_root, truth_root) if by == "stem" else _match_names(pred_root, truth_root)
     )
     return _run_conditions(pairs, pred_root), lone_p, lone_t
+
+
+def own_truths(pred_root: Path, truth_root: Path) -> Path:
+    """``truth_root``, or its sub-folder named as the one condition of the run whose
+    ``labels/`` ``pred_root`` is: a run of one condition folder scored against the folder
+    holding every condition's folder reads its own folder's truths, not every
+    condition's truths of the same names."""
+    conditions = set(run_conditions(pred_root).values())
+    if len(conditions) == 1:
+        own = truth_root / next(iter(conditions))
+        if own.is_dir():
+            return own
+    return truth_root
 
 
 def run_conditions(pred_root: Path) -> dict[str, str]:
@@ -292,6 +306,7 @@ __all__ = [
     "match_pairs",
     "match_stems",
     "run_conditions",
+    "own_truths",
     "name_key",
     "paired",
     "prediction_root",

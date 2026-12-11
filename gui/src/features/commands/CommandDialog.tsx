@@ -8,7 +8,7 @@ import { toolOfTable } from "@/lib/analyses";
 import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
-import { censoredNote, colourColumnOf, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
@@ -186,7 +186,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
         .map((p) => (
           <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} exclude={input} />
         ))}
-      <FormNotes values={values} notes={[guessed && values.group === guessed ? guessedNote(guessed) : null, leftOut.note, censored]} />
+      <FormNotes values={values} notes={[guessed && values.group === guessed ? guessedNote(guessed) : null, baseFirstNote(values, parent?.control ?? null), leftOut.note, censored]} />
       {/* a forest plot or heatmap drawn live from the table, as the command will draw it, while it is set up */}
       {cmd.id === "figure" && variant && table && PREVIEWED.has(variant.id) && <FigurePreview kind={variant.id} table={table} values={values} />}
       <SettingsForm params={params.filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />

@@ -5,6 +5,7 @@ import { asFinite, basename } from "./format";
 import { fallbackSentence, list, versionPhrase } from "./methods";
 import { inProse, metricInfo } from "./metrics";
 import { str, type Obj, type RecordView } from "./record";
+import { columnLabel } from "@/features/results/columnNames";
 import { pyG } from "./windows";
 
 /** The most groups a sentence names one by one. */
@@ -14,16 +15,37 @@ const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is st
 const measureWords = (v: unknown) => list(strs(v).map((c) => inProse(metricInfo(c).label)));
 const fileWord = (v: unknown) => (str(v) ? `“${basename(str(v)!)}”` : "a table");
 
-/** The rows a table command kept: how many, by which column's groups, and the filters it applied. */
+/** A yes/no cell as a filter compares it ("1", "True") in words; any other value as written. */
+const valueWords = (v: string) => (/^(1|true)$/i.test(v) ? "yes" : /^(0|false)$/i.test(v) ? "no" : v);
+
+/** A row filter as the command line takes it ("role=primary", "group!=Blank") in words: “Sample or extra field” is “primary”. */
+function filterWords(spec: string): string {
+  const [column, value] = [spec.slice(0, spec.indexOf("=")), spec.slice(spec.indexOf("=") + 1)];
+  const differs = column.endsWith("!");
+  return `“${columnLabel(column.replace(/!$/, ""), null)}” ${differs ? "is not" : "is"} “${valueWords(value)}”`;
+}
+
+/** One measure's filter ("lambda_um:lambda_fit_ok=1") in words: on the measure's accepted values when the column is its
+    validity column, else the measure only where the filter holds. */
+function measureFilterWords(spec: string): string {
+  const [metric, rest] = [spec.slice(0, spec.indexOf(":")), spec.slice(spec.indexOf(":") + 1)];
+  const info = metricInfo(metric);
+  const valid = info.validWhen && rest.replace(/=.*$/, "") === info.validWhen && valueWords(rest.replace(/^[^=]*=/, "")) === "yes";
+  return valid ? `${inProse(info.label)} on its accepted values alone` : `${inProse(info.label)} only where ${filterWords(rest)}`;
+}
+
+/** The rows a table command kept: how many, by which column's groups, and the filters it applied, in words. */
 function rowsPhrase(c: Obj): string {
   const n = asFinite(c.rows_used);
   const groups = strs(c.groups);
-  const where = [...strs(c.where), ...strs(c.measure_where)];
+  const where = strs(c.where).filter((w) => w.includes("="));
+  const each = strs(c.measure_where).filter((w) => w.includes(":") && w.includes("="));
   return [
     n !== null ? `${n} ${n === 1 ? "row" : "rows"}` : "",
     // a long list of groups is counted: each named would bury the sentence
-    str(c.group) && groups.length ? `groups from the column “${str(c.group)}”${groups.length > MAX_NAMED ? ` (${groups.length} groups)` : `: ${list(groups)}`}` : "",
-    where.length ? `rows kept where ${list(where)}` : "",
+    str(c.group) && groups.length ? `groups from the column “${columnLabel(str(c.group)!, null)}”${groups.length > MAX_NAMED ? ` (${groups.length} groups)` : `: ${list(groups)}`}` : "",
+    where.length ? `rows kept where ${list(where.map(filterWords))}` : "",
+    each.length ? list(each.map(measureFilterWords)) : "",
   ]
     .filter(Boolean)
     .join("; ");

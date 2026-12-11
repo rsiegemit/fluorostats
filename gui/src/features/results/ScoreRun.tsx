@@ -1,7 +1,11 @@
-import { useSearchParams } from "react-router-dom";
-import { useRoots } from "@/api/hooks";
+import { useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import { keys, useJobs, useRoots } from "@/api/hooks";
 import type { Run } from "@/api/types";
 import { dirname } from "@/lib/format";
+import { runningHref } from "@/features/experiment/useSubmitRun";
 import { Button, Dialog, Notice } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { parentRunOf } from "./board/runFacts";
@@ -36,20 +40,74 @@ function NotScorable({ onClose }: { onClose: () => void }) {
 /** Whether `path` is `root` or lies inside it. */
 const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${root.replace(/[\\/]+$/, "")}\\`);
 
-/** Where the ground-truth chooser opens: the folder holding the data folder the run read, so a truth folder beside it
-    and the data folder itself (truths named apart from their images) both show; the data folder itself when the folder
-    above it cannot be browsed (a data folder at the top of an allowed folder); else the picker's own start. */
+/** Where the ground-truth chooser opens: the folder holding the data folder the run read, so a truth folder beside it and
+    the data folder itself both show, and taking the folder as it opens works too (a run of one condition folder reads its
+    own folder's truths, `validate_batch.own_truths`); the data folder itself when the folder above it cannot be browsed. */
 export function truthStart(read: string | null, roots: readonly string[]): string | undefined {
   if (!read) return undefined;
   const up = dirname(read);
   return roots.some((r) => within(up, r)) ? up : read;
 }
 
+/** Run the job again as it was set up, saving its objects as label images, and show it running. */
+function useRunSaving(jobId: string | null) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const again = async () => {
+    if (!jobId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const job = await api.rerunJob(jobId, [], { save_labels: true });
+      void queryClient.invalidateQueries({ queryKey: keys.jobs });
+      navigate(runningHref(job.id));
+    } catch (e) {
+      setError(`The run did not start again: ${(e as Error).message}.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { again, error, busy };
+}
+
+/** Asked to score a 2D or 3D run that saved no label images: the way on, one click when this app ran it. */
+function NotSaved({ path, onClose }: { path: string; onClose: () => void }) {
+  const job = useJobs().data?.find((j) => j.output_dir === path) ?? null;
+  const { again, error, busy } = useRunSaving(job?.id ?? null);
+  return (
+    <Dialog
+      title="Score against ground truth"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant={job ? "secondary" : "primary"} onClick={onClose}>
+            {job ? "Cancel" : "OK"}
+          </Button>
+          {job && (
+            <Button variant="primary" loading={busy} onClick={() => void again()}>
+              Run again, saving the objects
+            </Button>
+          )}
+        </>
+      }
+    >
+      <Notice title="This run did not save its objects">
+        {job
+          ? `Scoring compares a run's objects, saved as label images, with true label images. Run it again with the same settings and “Save the objects as label images” on; then choose “${TITLE}” on the new run.`
+          : `To score a segmentation against a ground truth, run the analysis again with “Save the objects as label images” on (under More settings), then choose “${TITLE}” on that run.`}
+      </Notice>
+      {error && <p role="alert">{error}</p>}
+    </Dialog>
+  );
+}
+
 /**
  * A 2D or 3D run's "Score against ground truth…", above its results when it saved its objects:
  * every label image it saved, scored against a folder of true label images matched by name
  * (`validate --batch`). Asked for (`?score=1`, the palette's) on a run that saved none, it says
- * how to make one that does.
+ * how to make one that does, and runs it again saving them when this app ran it.
  */
 export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const [params, setParams] = useSearchParams();
@@ -71,7 +129,7 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const close = () => setOpen(false);
   if (!scorable) return <NotScorable onClose={close} />;
   const saved = run.config?.save_labels === true;
-  // the truth is looked for beside, or in, the data folder the run read (`truthStart`)
+  // the chooser opens beside the data folder the run read (`truthStart`)
   const read = typeof run.config?.input_dir === "string" ? run.config.input_dir : null;
   return (
     <>
@@ -84,21 +142,7 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
         </p>
       )}
       {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true, pair_by: "stem" }} run={parentRunOf(run)} browseFrom={truthStart(read, roots)} onClose={close} />}
-      {open && !saved && (
-        <Dialog
-          title="Score against ground truth"
-          onClose={close}
-          footer={
-            <Button variant="primary" onClick={close}>
-              OK
-            </Button>
-          }
-        >
-          <Notice title="This run did not save its objects">
-            To score a segmentation against a ground truth, run the analysis again with “Save the objects as label images” on (under More settings), then choose “{TITLE}” on that run.
-          </Notice>
-        </Dialog>
-      )}
+      {open && !saved && <NotSaved path={path} onClose={close} />}
     </>
   );
 }

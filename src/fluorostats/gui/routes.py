@@ -351,6 +351,8 @@ class Skipped(BaseModel):
 
 class RerunIn(BaseModel):
     skip: list[Skipped]
+    # settings changed for the new run (a folder run's, e.g. {"save_labels": true})
+    settings: dict[str, Any] = {}
 
 
 @router.post("/jobs/{job_id}/rerun", response_model=Job, status_code=201)
@@ -361,7 +363,8 @@ def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
     jobs = request.app.state.jobs
     try:
         spec = json.loads((jobs.dir(job_id) / SPEC_FILE).read_text(encoding="utf-8"))
-        again, gone = rerun_spec(job.kind, spec, [(s.condition, s.file) for s in body.skip])
+        skipped = [(s.condition, s.file) for s in body.skip]
+        again, gone = rerun_spec(job.kind, spec, skipped, body.settings)
     except OSError as e:
         raise HTTPException(
             422, "this run's settings were not kept, so it cannot be run again"

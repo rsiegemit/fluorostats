@@ -202,6 +202,16 @@ describe("failure advice", () => {
     expect(failureAdvice({ status: "interrupted", error: null })).toMatch(/closed while this ran/);
   });
 
+  it("tells a score that found no ground truth which folder to choose, never to look for a column", () => {
+    const error = "no label image in labels could be paired with a ground truth in data";
+    const advice = failureAdvice({ status: "failed", error, kind: "validate" });
+    expect(advice).toBe("No saved label image matched a ground truth in the folder chosen. Score again and choose the folder that holds the true label images: the data folder the run read, or a folder beside it.");
+    expect(advice).not.toMatch(/column/);
+    expect(failureAdvice({ status: "failed", error: "no label image in p has a ground truth of the same name in t", kind: "validate" })).toMatch(/^No saved label image matched/);
+    // any other scoring failure is not a column either
+    expect(failureAdvice({ status: "failed", error: "boom", kind: "validate" })).not.toMatch(/column/);
+  });
+
   it("never sends a side run (a trend, a plan, a figure) back to Experiment", () => {
     for (const status of ["failed", "cancelled", "interrupted"] as const) {
       const advice = failureAdvice({ status, error: "--order 24 h: no such group", kind: "stats" });

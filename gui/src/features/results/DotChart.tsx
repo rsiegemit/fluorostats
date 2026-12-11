@@ -45,21 +45,43 @@ export interface Zone {
 const M = FRAME;
 const CHAR_W = 6.4;
 const NOTE_W = 260;
-/** A row's label inset from the chart's left (px); a second line's drop below the row's centre, the first's rise above it (a two-line note's too); a median tick's half-height. */
-const ROW = { inset: 8, subDrop: 8, labelRise: 6, medianHalf: 7 } as const;
+/** A row's label inset from the chart's left (px); a second line's drop below the row's centre, the first's rise above it (each extra line of a note's too); a median tick's half-height; a row with a three-line note. */
+const ROW = { inset: 8, subDrop: 8, labelRise: 6, medianHalf: 7, tall: 44 } as const;
 /** The width of one character of a row's note (its small text), for fitting it. */
 const NOTE_CHAR_W = 5.6;
 const cut = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
+/** The most lines a row's note takes. */
+const NOTE_LINES = 3;
+
+/** Where a note may break: after a comma, a semicolon or a colon. */
+function breakAt(text: string, n: number): number {
+  return Math.max(...[", ", "; ", ": "].map((b) => text.lastIndexOf(b, n - 1)));
+}
+
 /**
- * A row's note in at most two lines of `n` characters, broken after a comma, so the statistic at its end
- * ("q = 0.012", "95% CI −0.004 to 0.011") is read whole, never cut; a second line still too long is cut.
+ * A row's note in at most three lines of `n` characters, broken after a comma or semicolon, so the statistic at its
+ * end ("q = 0.012", "95% CI −0.004 to 0.011") is read whole, never cut; only a last line still too long is cut.
  */
 export function noteLines(note: string, n: number): string[] {
-  if (note.length <= n) return [note];
-  const at = note.lastIndexOf(", ", n);
-  if (at <= 0) return [cut(note, n)];
-  return [note.slice(0, at + 1), cut(note.slice(at + 2), n)];
+  const lines: string[] = [];
+  let rest = note;
+  while (rest.length > n && lines.length < NOTE_LINES - 1) {
+    const at = breakAt(rest, n);
+    if (at <= 0) break;
+    lines.push(rest.slice(0, at + 1));
+    rest = rest.slice(at + 2);
+  }
+  return [...lines, cut(rest, n)];
+}
+
+/** The widest a row label's column may be on a narrow chart, and its share of a wide one. */
+const LABEL_MAX = { px: 220, share: 0.4 } as const;
+
+/** The row labels' column: as wide as the longest label needs, from 80 px up to 220 px, or 40% of a wide chart. */
+export function labelWidth(labels: readonly string[], w: number): number {
+  const need = Math.max(0, ...labels.map((l) => l.length)) * CHAR_W + 16;
+  return Math.min(Math.max(LABEL_MAX.px, w * LABEL_MAX.share), Math.max(80, need));
 }
 
 /** The value axis over the plot's width: fixed, or padded round every value, interval end and reference. */
@@ -78,14 +100,14 @@ function valueScale(rows: readonly DotRow[], axis: DotAxis, x0: number, x1: numb
 export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]; axis: DotAxis; zones?: Zone[]; ariaLabel: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const w = chartWidth(width, MIN_WIDTH.dots);
-  const left = Math.min(220, Math.max(80, Math.max(...rows.map((r) => Math.max(r.label.length, (r.sub ?? "").length))) * CHAR_W + 16));
   const notes = w >= 600 && rows.some((r) => r.note);
-  // the notes' column as wide as its longest note needs, up to a third of the chart; a longer note takes two lines
+  // the notes' column as wide as its longest note needs, up to a third of the chart; a longer note wraps (`noteLines`)
   const longest = Math.max(0, ...rows.map((r) => (r.value === null ? 0 : (r.note ?? "").length)));
   const noteW = notes ? Math.max(NOTE_W * 0.6, Math.min(longest * NOTE_CHAR_W + 14, Math.max(NOTE_W, w / 3))) : 0;
+  const left = labelWidth(rows.flatMap((r) => [r.label, r.sub ?? ""]), w - noteW);
   const noteChars = Math.floor((noteW - 14) / NOTE_CHAR_W);
-  const twoLines = notes && rows.some((r) => r.value !== null && noteLines(r.note ?? "", noteChars).length > 1);
-  const rowH = rows.some((r) => r.sub) || twoLines ? 34 : 26;
+  const lineCount = notes ? Math.max(1, ...rows.map((r) => (r.value === null ? 1 : noteLines(r.note ?? "", noteChars).length))) : 1;
+  const rowH = lineCount > 2 ? ROW.tall : rows.some((r) => r.sub) || lineCount > 1 ? 34 : 26;
   const right = w - M.right - noteW;
   const h = M.top + rows.length * rowH + M.bottom;
   const x = valueScale(rows, axis, left, right);
@@ -147,7 +169,7 @@ function DotLine({ row: r, y, x, maxChars, noteX, noteChars }: { row: DotRow; y:
         </>
       )}
       {noteX !== null && r.note && r.value !== null && (
-        <text className={s.rowNote} x={noteX} y={lines.length > 1 ? y - ROW.labelRise : y}>
+        <text className={s.rowNote} x={noteX} y={y - (lines.length - 1) * ROW.labelRise}>
           {lines.map((l, i) => (
             <tspan key={i} x={noteX} dy={i === 0 ? "0.32em" : "1.15em"}>
               {l}

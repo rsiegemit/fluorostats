@@ -604,12 +604,12 @@ def _note_common_depth(profs: list[depth.DepthProfile], names: list[str], n: int
     each = [f"{name} (0–{r:g} µm)" for name, r in zip(names, reach, strict=True)]
     listed = ", ".join(each[:-1]) + f" and {each[-1]}"
     deepest = int(np.argmax(reach))
-    notes.warn(
+    notes.note(  # recorded with the run, so its Methods says it
         f"blanks {listed} are averaged over their common depth, "
         f"0–{float(profs[0].depth_um[n - 1]):g} µm; to cover 0–{reach[deepest]:g} µm, use "
         f"{names[deepest]} alone.",
-        RuntimeWarning,
-        stacklevel=4,
+        "blanks_common_depth",
+        stacklevel=3,
     )
 
 
