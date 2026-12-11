@@ -24,7 +24,7 @@ def _seg(shape=(12, 40, 40)):
 
 
 def test_the_qc_overlay_names_its_marks_plainly_in_type_that_reads(tmp_path, monkeypatch):
-    # dex M2: "domains (magenta), depleted (cyan)" named one analysis three ways, in 9 pt
+    # "domains (magenta), depleted (cyan)" named one analysis three ways, in 9 pt
     # type on a 17-inch strip the Figures tab shows a third of its size
     kept = []
     monkeypatch.setattr(domains_figures, "save_figure", lambda fig, outs, **k: kept.append(fig))
