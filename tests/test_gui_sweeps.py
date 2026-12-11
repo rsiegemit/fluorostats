@@ -48,6 +48,17 @@ def two_by_two(paths):
     return m
 
 
+def finished(jobs, job_id: str) -> Job:
+    """A job once it has ended. One that did not succeed, or is still running after the
+    wait, fails the test with its status, error and log, so a failure names its cause."""
+    try:
+        job = jobs.wait(job_id, timeout=300)
+    except TimeoutError:
+        pytest.fail(f"job {job_id} still running after 300 s; log:\n{jobs.log(job_id)[0][-3000:]}")
+    assert job.status == "succeeded", f"{job.status}: {job.error}\n{jobs.log(job_id)[0][-3000:]}"
+    return job
+
+
 def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
     c = env["client"]
     jobs = c.app.state.jobs
@@ -62,8 +73,8 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
             "confirm_output": str(out),
         },
     )
-    parent = jobs.wait(r.json()["id"], timeout=300)
-    assert parent.status == "succeeded"
+    assert r.status_code == 201, r.text
+    parent = finished(jobs, r.json()["id"])
     # the run's own value (the default 1.5) is not run again; a repeat is never repeated
     r = c.post(
         f"/api/jobs/{parent.id}/sweep", json={"setting": "enrich", "values": [1.3, 1.5, 2.0, 1.3]}
@@ -79,7 +90,7 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
         out.with_name("enrich · Brighter than surroundings by 1.3")
     )
     for j in started:
-        assert jobs.wait(j["id"], timeout=300).status == "succeeded"
+        finished(jobs, j["id"])
     record = json.loads(
         (
             out.with_name("enrich · Brighter than surroundings by 1.3") / "run_config.json"
