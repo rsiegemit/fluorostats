@@ -1,5 +1,5 @@
 import type { MetricSpec, StripGroup } from "../summaryModel";
-import { sampleName, valueText } from "./words";
+import { sampleName, sampleValue, valueText } from "./words";
 import { oneSampleRows } from "./oneSample";
 import s from "./Board.module.css";
 
@@ -42,9 +42,10 @@ export function OneSampleTable({ metrics, groupsOf }: { metrics: readonly Metric
                 <th scope="row">{r.condition}</th>
                 {/* whole: with one sample a condition, a name cut to what tells it apart ("(1)") says nothing */}
                 <td>{r.sample}</td>
+                {/* a count as the whole number it is ("3", never "3.00": paper supp 3) */}
                 {r.values.map((v, i) => (
                   <td key={metrics[i]!.column} className={s.num}>
-                    {valueText(v, metrics[i]!)}
+                    {v === null ? valueText(v, metrics[i]!) : sampleValue(v, metrics[i]!)}
                   </td>
                 ))}
               </tr>
