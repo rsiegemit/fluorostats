@@ -15,7 +15,7 @@ import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSour
 import { useSubmitRun } from "./useSubmitRun";
 import { useBlankCheck, useChannelCheck } from "./useChannelCheck";
 import { useMemoryNote } from "./useMemoryNote";
-import { blankQuestion, controlName, runStacks } from "./blankQuestion";
+import { blankQuestion, controlName, runStacks, type UsedBlank } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { useDuplicateQuestion } from "./Duplicates";
 import { useOpenDataset } from "./openDataset";
@@ -33,6 +33,13 @@ import { useFieldScale } from "./useFieldScale";
 function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null) {
   const openStack = useApp((st) => st.stackPath);
   return useMeta(firstStack ?? setup.tunedOn ?? openStack);
+}
+
+/** The blank Explore subtracted where the experiment was tuned (`UsedBlank`): chosen there, or left to its default; null without a tune. */
+function useExploreBlank(tunedOn: string | null): UsedBlank | null {
+  const chosen = useAnalyze((st) => st.blanks);
+  const folder = tunedOn ? dirname(tunedOn) : null;
+  return folder === null ? null : { folder, path: chosen[folder] };
 }
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
@@ -82,12 +89,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   const plan = describeRun({
     analysis, sheetKind, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, firstStack,
-    settingProblems: [
-      ...settingProblems(choice.params, settings),
-      ...(liveDead.setting ? [liveDead.setting] : []),
-      // a depth range inside the slices each profile is normalised to reads the same for every sample: refused before the run
-      ...(kind === "depth" ? [windowInReference(settings.auc_windows_um, imaging, samples)].filter((x): x is string => x !== null) : []),
-    ],
+    // a depth range inside the slices each profile is normalised to reads the same for every sample: refused before the run
+    settingProblems: [...settingProblems(choice.params, settings), liveDead.setting, kind === "depth" ? windowInReference(settings.auc_windows_um, imaging, samples) : null].filter((x): x is string => !!x),
     firstPlanes: analysis?.id === "quant2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
   // each stack's metadata is asked for once the server has read it for its thumbnail: never one it cannot read
@@ -99,11 +102,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // several blanks short of their stacks, or of another size: one note per kind, each blank on request
   const blankNotes = useBlankCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
-  // the blank Explore subtracted where the experiment was tuned: a file used so is suggested as a blank, never asked cold
-  const exploreBlanks = useAnalyze((st) => st.blanks);
-  const tunedFolder = setup.tunedOn ? dirname(setup.tunedOn) : null;
-  const used = tunedFolder === null ? null : { folder: tunedFolder, path: exploreBlanks[tunedFolder] };
-  const blankAsk = blankQuestion(runStacks(draft), blanksUsed, controlName(draft), used);
+  // a file Explore used as the blank where the experiment was tuned is suggested as one, never asked cold
+  const blankAsk = blankQuestion(runStacks(draft), blanksUsed, controlName(draft), useExploreBlank(setup.tunedOn));
   // the conditions being filled again for another analysis: Run waits for them, and says so
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
   // stacks left out because they cannot be read or measured: the run's record says so (incomplete), never a choice
