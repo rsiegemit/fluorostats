@@ -5,6 +5,7 @@ import { compareFacts, otherPairs, smallSampleNote, verdict, type Fact, type Pai
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
 import { useOpenInExplore, WidePanel, type PanelContext } from "./ResultPanel";
+import { stackKey } from "./runFacts";
 import { above, correctionPhrase, runTest, qText } from "./words";
 import { COPY_SENTENCE, PANEL_CHART_H, TOOLS } from "./tools";
 import { Button } from "@/components";
@@ -49,7 +50,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
       <p className={s.finding} title={longNames(groups)}>
         {findingSentence(metric, groups, tests)}
       </p>
-      <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} pair={pair} bracket={bracket} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
+      <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} pair={pair} bracket={bracket} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
       <p className={`${s.caption} ${s.whole}`}>Each dot is one sample (one stack), each bar a mean. The bracket marks the pair being compared.</p>
     </>
   );

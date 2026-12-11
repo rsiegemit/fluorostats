@@ -49,7 +49,8 @@ interface Props {
   bracket?: string | null;
   options: DotOptions;
   figure?: { axisTitle: string; fontPx: number; grid?: boolean } | null;
-  stackOf?: (label: string) => string | undefined;
+  /** A sample's stack, by its label and condition. */
+  stackOf?: (label: string, group: string) => string | undefined;
   onOpen?: (path: string) => void;
 }
 
@@ -161,7 +162,7 @@ export function JournalRows(props: Props) {
         {L.keyed && <Key x={L.plot.left} y={L.height - (figure ? 0.6 * L.em : FOOT_PAD + 0.2 * L.em)} />}
         {pair && bracket !== null && <RowBracket a={groups.findIndex((g) => g.name === pair.a)} b={groups.findIndex((g) => g.name === pair.b)} yOf={yOf} x={L.meanRight + 0.4 * L.em} label={bracket} em={L.em} />}
       </svg>
-      {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
+      {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label, tip.group)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
     </div>
   );
 }
@@ -255,7 +256,7 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
       <g className={clsx(faded && s.fadedLabel)}>
         {!figure && (
           <text className={s.nameMark} x={L.markW - 0.8 * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
-            <tspan className={s.nameDot} style={{ fill: color }}>
+            <tspan className={s.nameDot} style={{ fill: color }} aria-hidden="true">
               {seriesGlyph(g.series)}
             </tspan>
           </text>

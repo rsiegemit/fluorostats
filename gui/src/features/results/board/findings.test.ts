@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingSentence, gist, longNames, outsideTestsText, runCaveat, runCaveatParts, shortName } from "./findings";
+import { captionLine, effectText, findingSentence, gist, longNames, outsideTestsText, runCaveat, runCaveatParts, shortName } from "./findings";
 import { findingPair } from "./findings";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
@@ -170,6 +170,17 @@ describe("finding sentences", () => {
       "2 measures here are not among the run's 3 main measures (Share of gel volume, Structures per mm³ and Brightness inside vs outside), so they have no test.",
     );
     expect(outsideTestsText([], main)).toBeNull();
+  });
+
+  it("gives the results list the effect of the pair the panel is about, never another pair's (r8 extrusion N6)", () => {
+    const tests = [test("ALMA 1.5%", "GelMA", 0.3, 0.6), test("ALMA 0.5%", "GelMA", 0.01, 1)];
+    expect(effectText(tests, [gel, low, high])).toBe("largest effect large");
+    expect(effectText(tests)).toBe("samples don't overlap");
+  });
+
+  it("gives an older run's p when it recorded no q, never 'could not be run' (r8 extrusion N10)", () => {
+    const old = { ...test("GelMA", "ALMA 1.5%", 0.4, -1), q: null, p: 0.00004 };
+    expect(captionLine([old], [gel, high])).toBe("Not tested: this older run recorded p 4×10⁻⁵ but no q, so it is not read as clear or not.");
   });
 
   it("never says a measure is not a main one when the run tested its name in other units (r8: Mean cluster area)", () => {

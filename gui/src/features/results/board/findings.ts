@@ -71,6 +71,8 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   if (few) return `${said(few.name)} has ${few.n === 1 ? "one sample" : "no sample"}, and a test needs at least two in each condition`;
   if (test?.reason === TIED) return allZero(groups) ? "every sample measured 0" : "every sample has the same value";
   if (test?.reason) return test.reason.startsWith("n<") ? "too few samples" : test.reason;
+  // an older run's tests hold p but no q (no correction across its tests): its p said, never "could not be run"
+  if (test && test.p !== null && test.q === null) return `this older run recorded p ${statText(test.p)} but no q, so it is not read as clear or not`;
   return test ? "the test could not be run" : null;
 }
 
@@ -214,7 +216,7 @@ export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly
   if (headline && headline.q !== null) return `${testText(headline)}${foldText(order[0]!, order[order.length - 1]!)}`;
   const best = strongestFirst(tests)[0];
   if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}`;
-  const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? notInFamily(tested, label, testedUnits) : null);
+  const why = whyUntested(groups, headline ?? tests[0] ?? null) ?? (tested.length ? notInFamily(tested, label, testedUnits) : null);
   return why ? notTestedText(why) : "";
 }
 
@@ -245,8 +247,11 @@ export function runCaveatParts(tests: readonly Contrast[]): { head: string; why:
 }
 
 /** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "largest effect medium"); "" when none ran. */
-export function effectText(tests: readonly Contrast[]): string {
-  const deltas = tests.filter((t) => t.q !== null && t.delta !== null).map((t) => Math.abs(t.delta!));
+export function effectText(tests: readonly Contrast[], groups: readonly StripGroup[] = []): string {
+  // the pair the panel's finding is about (highest against lowest), so the list never says "don't overlap" beside a panel that says they do
+  const pair = findingPair(groups);
+  const headline = pair ? runTest(tests, pair.a, pair.b) : null;
+  const deltas = (headline && headline.q !== null && headline.delta !== null ? [headline] : tests.filter((t) => t.q !== null && t.delta !== null)).map((t) => Math.abs(t.delta!));
   if (!deltas.length) return "";
   // in words, as the panel explains Cliff's δ: the largest it can be is samples that never overlap
   const largest = Math.max(...deltas);

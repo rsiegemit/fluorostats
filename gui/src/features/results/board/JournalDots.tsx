@@ -47,7 +47,8 @@ interface Props {
   /** An exported figure: light paper, an axis line, a y-axis title, no pointer; gridlines only when asked. */
   figure?: { axisTitle: string; fontPx: number; grid?: boolean } | null;
   /** The stack file of a sample, when it can be opened in Explore. */
-  stackOf?: (label: string) => string | undefined;
+  /** A sample's stack, by its label and condition. */
+  stackOf?: (label: string, group: string) => string | undefined;
   onOpen?: (path: string) => void;
 }
 
@@ -200,7 +201,7 @@ function JournalColumns(props: Props) {
         {keyed && <Key x={m.left} y={height - 0.6 * em} />}
         {pair && bracket !== null && <Bracket pair={pair} sc={sc} label={bracket} />}
       </svg>
-      {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
+      {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label, tip.group)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
     </div>
   );
 }
@@ -296,9 +297,11 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
         <Name g={g} cx={cx} y={h - m.bottom + 1.8 * em} em={em} name={name} color={pointer ? color : null} tip={name.layout.mode === "angled" ? summary : null} />
         {options.counts && name.layout.mode !== "angled" && (
           <text className={s.count} x={cx} y={h - m.bottom + (3.2 - LINE) * em + name.depth} textAnchor="middle">
-            {counts.map((line) => (
+            {counts.map((line, i) => (
               <tspan key={line} x={cx} dy={`${LINE}em`}>
                 {line}
+                {/* read as a list ("2 samples, 3 extra stop short"), never run together; no width on the chart */}
+                {i < counts.length - 1 && <tspan fontSize={0}>, </tspan>}
               </tspan>
             ))}
           </text>
@@ -316,7 +319,7 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
  */
 function Name({ g, cx, y, em, name, color, tip }: { g: StripGroup; cx: number; y: number; em: number; name: ColumnName; color: string | null; tip: string | null }) {
   const mark = color && (
-    <tspan className={s.nameDot} style={{ fill: color }}>
+    <tspan className={s.nameDot} style={{ fill: color }} aria-hidden="true">
       {seriesGlyph(g.series)}
     </tspan>
   );
