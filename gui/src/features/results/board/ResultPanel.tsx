@@ -186,7 +186,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
   const tests = board.testsOf(metric.column);
   const tested = tests.some((t) => t.q !== null);
   // a measure the run did not test (e.g. a quant run's object counts): a side run of Compare groups tests it
-  const testable = !tested && groups.filter((g) => g.n >= 2).length >= 2;
+  const testable = tests.length === 0 && groups.filter((g) => g.n >= 2).length >= 2;
   const setTool = (t: PanelTool) => board.setOpen(t === open ? null : { column: metric.column, tool: t });
   const actions = (
     <>

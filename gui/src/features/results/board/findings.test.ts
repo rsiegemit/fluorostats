@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { captionLine, effectText, findingSentence, gist, longNames, outsideTestsText, runCaveat, runCaveatParts, shortName } from "./findings";
-import { findingPair } from "./findings";
+import { filesPerCondition, findingPair, pseudoReplicated } from "./findings";
+
+describe("a run that counted time points as samples (r8 correctness M1)", () => {
+  it("reads none of its tests as clear, and says what a test of its files could reach", () => {
+    const table = { columns: ["file", "condition"], rows: ["A", "B"].flatMap((c) => ["s1.tif", "s2.tif"].flatMap((f) => [1, 2, 3, 4, 5].map((t) => [`${f} [t ${t}]`, c]))) };
+    const files = filesPerCondition(table, "condition", "file");
+    expect([...files]).toEqual([["A", 2], ["B", 2]]);
+    const clear: Contrast = { metric: "volume_fraction", window: "", a: "B", b: "A", nA: 10, nB: 10, p: 0.0004, q: 0.0019, delta: 1, test: "", correction: "", reason: "" };
+    const [t] = pseudoReplicated([clear], files);
+    expect(t!.q).toBeNull();
+    expect(t!.reason).toBe("its time points were counted as samples, but they are repeated measures of one file: 2 and 2 independent files, whose own test cannot go below p 0.33, so none can be clear");
+    expect(captionLine([t!], [group("A", 0, [1, 2]), group("B", 1, [5, 6])])).toMatch(/^Not tested: its time points were counted as samples/);
+    expect(filesPerCondition({ columns: ["stack", "group"], rows: [["s1_t1", "A"], ["s1_t2", "A"], ["s2_t1", "A"]] }, "group", "stack").get("A")).toBe(2);
+  });
+});
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
 import { deltaText, qText, statText, testsOf, valueText } from "./words";
