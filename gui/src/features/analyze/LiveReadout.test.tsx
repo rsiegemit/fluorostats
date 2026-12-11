@@ -21,4 +21,21 @@ describe("LiveReadout", () => {
     expect(screen.getByText("Not measured")).toBeInTheDocument();
     expect(screen.getByText("22.4")).toBeInTheDocument();
   });
+
+  it("puts a dash in the value's own type for a value not measured, with the reason under it in words", () => {
+    const why = "The stack ends before the signal falls to 37 %.";
+    const { container } = render(<LiveReadout rows={[{ ...rows[0]!, reason: why }, rows[1]!]} computing={false} />);
+    const dd = container.querySelector("dd")!;
+    expect(dd.querySelector("[data-none]")!.textContent).toBe("—");
+    expect(screen.getByText(why)).toBeInTheDocument();
+    // read out as words, not as a dash, and the unit never follows a dash
+    expect(dd.textContent).toContain("Not measured");
+    expect(dd.textContent).not.toContain("µm");
+  });
+
+  it("says why when the analysis gave no reason: the value was not measured on this stack", () => {
+    const { container } = render(<LiveReadout rows={rows} computing={false} />);
+    expect(container.querySelector("[data-none]")!.textContent).toBe("—");
+    expect(screen.getByText("Not measured")).toBeVisible();
+  });
 });

@@ -16,8 +16,7 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
       {rows.map((r) => (
         <div key={r.key} className={s.liveCell} title={r.hint}>
           <dt className={s.liveLabel}>{unbroken(r.label)}</dt>
-          {/* a number this preview has none for is said in words at body size, never a large dash that reads as a glitch */}
-          <dd className={clsx(s.liveValue, r.value === NONE && s.liveNone)}>
+          <dd className={s.liveValue}>
             {/* while the preview computes, a value not yet had is a placeholder bar, as Results shows, not a verdict */}
             {r.value === NONE ? (
               computing ? (
@@ -26,9 +25,14 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
                   <span className="visually-hidden">Computing</span>
                 </>
               ) : (
+                // a number this preview has none for: a quiet dash in the value's own slot, so the row of numbers
+                // keeps its line, and under it in words why (or that it was not measured)
                 <>
-                  Not measured
-                  {r.reason && <span className={s.liveReason}>{r.reason}</span>}
+                  <span className={s.liveNone} data-none="" aria-hidden="true">
+                    {NONE}
+                  </span>
+                  {r.reason ? <span className="visually-hidden">Not measured. </span> : null}
+                  <span className={s.liveReason}>{r.reason ?? "Not measured"}</span>
                 </>
               )
             ) : (

@@ -22,7 +22,7 @@ export function PreviewHeader({ id, preview, error, paused, change }: PreviewHea
   return (
     <>
       <PreviewStatus startedAt={preview.startedAt} expected={preview.expected} seconds={preview.result?.out.seconds ?? null} hasResult={!!preview.result} failed={!!error} onUpdate={preview.update} paused={paused} />
-      <LiveReadout rows={liveReadout(id, preview.result?.out ?? null)} computing={preview.computing} />
+      <LiveReadout rows={liveReadout(id, preview.result?.out ?? null)} computing={preview.computing || (!preview.result && !error && !paused)} />
       {caveat && <p className={s.changeSentence}>{caveat}</p>}
       {change && (
         <p className={s.changeSentence} aria-live="polite">
