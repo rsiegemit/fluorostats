@@ -25,6 +25,15 @@ function Harness({ seen }: { seen: unknown[] }) {
 }
 
 describe("SettingsForm windows setting", () => {
+  it("puts the standard windows back in one click when they were fitted to a shallower stack, and offers nothing when they are in use", () => {
+    const seen: unknown[] = [];
+    const { rerender } = render(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 70], [0, 140], "full"] }} onChange={(_, v) => seen.push(v)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use 0–100, full" }));
+    expect(seen).toEqual([[[0, 100], "full"]]);
+    rerender(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 100], "full"] }} onChange={() => {}} />);
+    expect(screen.queryByRole("button", { name: /^Use / })).toBeNull();
+  });
+
   it("shows the windows as text, keeps what is typed and sends the parsed windows", () => {
     const seen: unknown[] = [];
     render(<Harness seen={seen} />);

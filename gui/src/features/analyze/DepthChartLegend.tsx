@@ -12,8 +12,8 @@ export function LineSwatch({ width, series, hidden }: { width: number; series: "
   );
 }
 
-/** Above the depth chart: which line is which, and what the y axis is. */
-export function DepthChartLegend({ hasFit }: { hasFit: boolean }) {
+/** Above the depth chart: which line is which, and what the y axis is (`unit`). */
+export function DepthChartLegend({ hasFit, unit }: { hasFit: boolean; unit: string }) {
   return (
     <div className={s.legendRow} aria-hidden="true">
       <span className={s.key}>
@@ -26,7 +26,7 @@ export function DepthChartLegend({ hasFit }: { hasFit: boolean }) {
           Exponential fit
         </span>
       )}
-      <span className={s.yUnit}>Intensity, surface = 1</span>
+      <span className={s.yUnit}>{unit}</span>
     </div>
   );
 }
