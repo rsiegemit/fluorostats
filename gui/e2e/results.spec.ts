@@ -91,12 +91,15 @@ test.describe("a finished domains run", () => {
     const panel = tabPanel(page);
     const share = panel.getByRole("region", { name: /Share of material volume/ });
     await expect(share.getByRole("group", { name: /^Share of material volume\. Control: mean .*, 2 samples; Treated: mean .*, 2 samples$/ })).toBeVisible();
-    // The lead reads the run's own numbers in one line; with two samples each no q can be below 0.05, so it never claims a difference.
-    const finding = share.getByText(/^Higher in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)( · (samples overlap|no overlap, not clear))?$/);
+    // The lead reads the run's own numbers in one line, its q last; with two samples each no q can be below 0.05, so it
+    // never claims a difference (the board's header says none is clear, so the lead does not say it again)
+    const finding = share.getByText(/^(Control|Treated) higher · (samples overlap|no overlap) · q \S+$/);
     await expect(finding).toBeVisible();
-    await expect(finding).not.toContainText(/significan|differs|;/i);
-    // the statistics on one results-sheet line under the chart
-    await expect(share.getByText(/^\u2068?(Control|Treated)\u2069? vs \u2068?(Control|Treated)\u2069? · δ [+−]?\d\.\d\d · (U \d+ · )?q /)).toBeVisible();
+    await expect(finding).not.toContainText(/significan|differs|clear|;/i);
+    await expect(tabPanel(page).getByText(/^No difference in this run is clear/)).toBeVisible();
+    // the statistics as a results-sheet line, on the lead's hover: never a second line saying its q again
+    await expect(finding).toHaveAttribute("title", /^\u2068?(Control|Treated)\u2069? vs \u2068?(Control|Treated)\u2069? · δ [+−]?\d\.\d\d · (U \d+ · )?q /);
+    await expect(share.getByText(/ vs .* · δ /)).toHaveCount(0);
     // one action as a word, the rest in the "⋯" menu, both on the head's line
     const actions = share.getByRole("group", { name: "What to do with Share of material volume" });
     await expect(actions.getByRole("button")).toHaveText(["Compare", ""]);
