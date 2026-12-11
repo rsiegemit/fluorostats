@@ -7,7 +7,7 @@ import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
 import { basename, dirname } from "@/lib/format";
-import { CONTROL_SERIES, figureSeriesHex, seriesHex } from "@/lib/color";
+import { CONTROL_SERIES, cssVar, figureSeriesHex, seriesHex } from "@/lib/color";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries } from "@/features/commands/commandModel";
 
@@ -55,12 +55,11 @@ export function controlOf(config: Config): string | null {
   return typeof marked?.name === "string" ? marked.name : null;
 }
 
-/** The control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker. */
-const LEGACY_CONTROL_GREY = "#a39e95"; // token-exempt: a value old run files hold
 /** The paper grey (--fig-c-ctrl) runs wrote before the figure palette's 2026-12 contrast check moved it. */
 const LEGACY_PAPER_GREY = "#5e5a54"; // token-exempt: a value old run files hold
 /** The control's default greys as Experiment writes them when the user keeps it: the paper grey (--fig-c-ctrl), the screen grey (--c-ctrl) runs wrote before, and the older ones. */
-const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], LEGACY_CONTROL_GREY, LEGACY_PAPER_GREY];
+// --legacy-control: the control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker (hc H-R1)
+const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], cssVar("--legacy-control").toLowerCase(), LEGACY_PAPER_GREY];
 
 /**
  * The colour the user chose for the control, when it is not the default grey; null
