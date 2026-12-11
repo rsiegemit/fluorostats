@@ -64,7 +64,7 @@ export const MIN_SAMPLES = 3;
 const REPLICATE = /[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\p{Nd}+$/iu;
 
 /** The words of a name that name its condition: without its replicate number
-    ("12 h (2)" → "12 h", "4h_3" → "4h", "Sample_A_rep1" → "Sample_A", "Hybrid 14D middle new1" → "Hybrid 14D middle new"). */
+    ("12 h (2)" → "12 h", "4h_3" → "4h", "Sample_A_rep1" → "Sample_A", "Hydrogel 14D middle new1" → "Hydrogel 14D middle new"). */
 function groupOfStem(stem: string): string {
   // one replicate number: "(2)" at the end, else a trailing number
   const numbered = /\(\p{Nd}+\)\s*$/u.test(stem);
@@ -335,7 +335,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   const notes: string[] = [];
   const byPath = new Map(subs.map((l) => [l.path, l]));
   const sorted = foldersOf(root);
-  // a dose or time series (a base gel, ALMA 0.5 %, 1 %, 1.5 %) in its own order, the base first, as its trend and every board read it
+  // a dose or time series (a base gel, Alginate 0.5 %, 1 %, 1.5 %) in its own order, the base first, as its trend and every board read it
   const series = orderedSeries(sorted.map((f) => f.name), null);
   const folders = series ? series.map((name) => sorted.find((f) => f.name === name)!) : sorted;
   const topVolumes = volumesOf(root);

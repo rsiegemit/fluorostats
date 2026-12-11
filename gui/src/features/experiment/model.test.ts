@@ -4,7 +4,7 @@ import { conditionSummary, countDraft, type Draft, eachTimePoint, emptyDraft, le
 import { missingStacks, sheetSentence, saveWhyNot } from "./ExperimentSheet";
 
 const withTwo = (): Draft => {
-  const d = reducer(emptyDraft(), { type: "addCondition", name: "GelMA" });
+  const d = reducer(emptyDraft(), { type: "addCondition", name: "Gelatin" });
   return reducer(d, { type: "addCondition" });
 };
 
@@ -12,7 +12,7 @@ describe("reducer", () => {
   it("adds conditions with fresh names and the next free colour", () => {
     const d = withTwo();
     expect(d.conditions.map((c) => [c.name, c.color])).toEqual([
-      ["GelMA", 0],
+      ["Gelatin", 0],
       ["Condition 2", 1],
     ]);
     // colours follow run order, as Results and the run's figures draw them: the one left moves up to the first
@@ -167,7 +167,7 @@ describe("reducer", () => {
     d = reducer(d, { type: "addStacks", id, paths: ["/x/dextran 1.oib", "/x/dextran 2.oib"] });
     const s2 = d.conditions[0]!.stacks[1]!;
     d = reducer(d, { type: "setLabel", id, stackId: s2.id, label: "Best" });
-    d = reducer(d, { type: "renameCondition", id, name: "ALMA 1%" });
+    d = reducer(d, { type: "renameCondition", id, name: "Alginate 1%" });
     const c = d.conditions[0]!;
     // unique stems: the stem alone, whatever the condition is called
     expect(stackLabel(c, c.stacks[0]!, sharedStems(d))).toBe("dextran 1");
@@ -209,12 +209,12 @@ describe("reducer", () => {
   it("never repeats the condition when the file is named after it", () => {
     let d = withTwo();
     const id = d.conditions[0]!.id;
-    d = reducer(d, { type: "renameCondition", id, name: "GelMA 1 day" });
-    d = reducer(d, { type: "addStacks", id, paths: ["/x/GelMA 1 day (1).oib", "/x/gelma 1 day_2.oib", "/x/4h_2.tif"] });
+    d = reducer(d, { type: "renameCondition", id, name: "Gelatin 1 day" });
+    d = reducer(d, { type: "addStacks", id, paths: ["/x/Gelatin 1 day (1).oib", "/x/gelatin 1 day_2.oib", "/x/4h_2.tif"] });
     const c = d.conditions[0]!;
     // the same stems in another condition: each keeps its condition once
-    const shared = new Set(["gelma 1 day (1)", "gelma 1 day_2", "4h_2"]);
-    expect(c.stacks.map((s) => stackLabel(c, s, shared))).toEqual(["GelMA 1 day (1)", "gelma 1 day_2", "GelMA 1 day 4h_2"]);
+    const shared = new Set(["gelatin 1 day (1)", "gelatin 1 day_2", "4h_2"]);
+    expect(c.stacks.map((s) => stackLabel(c, s, shared))).toEqual(["Gelatin 1 day (1)", "gelatin 1 day_2", "Gelatin 1 day 4h_2"]);
     const h = { ...c, name: "4h" };
     expect(stackLabel(h, c.stacks[2]!, shared)).toBe("4h_2");
   });
