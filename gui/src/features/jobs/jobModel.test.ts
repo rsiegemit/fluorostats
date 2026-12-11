@@ -205,7 +205,7 @@ describe("failure advice", () => {
   it("tells a score that found no ground truth which folder to choose, never to look for a column", () => {
     const error = "no label image in labels could be paired with a ground truth in data";
     const advice = failureAdvice({ status: "failed", error, kind: "validate" });
-    expect(advice).toBe("No saved label image matched a ground truth in the folder chosen. Score again and choose the folder that holds the true label images: usually the data folder the run read, which the chooser opens in.");
+    expect(advice).toBe("No saved label image matched a ground truth in the folder chosen. Score again and choose the folder that holds the true label images: the data folder the run read, or a folder beside it.");
     expect(advice).not.toMatch(/column/);
     expect(failureAdvice({ status: "failed", error: "no label image in p has a ground truth of the same name in t", kind: "validate" })).toMatch(/^No saved label image matched/);
     // any other scoring failure is not a column either

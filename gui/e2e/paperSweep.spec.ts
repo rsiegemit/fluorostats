@@ -99,7 +99,8 @@ test.describe("a scored 2D run", () => {
 
   test("has its score's figures as charts to save", async ({ page }) => {
     await login(page, `/results?job=${score.id}&tab=figures`);
-    await expect(panel(page).getByText(/its figures are these charts of them/)).toBeVisible();
+    // the figure the score wrote, then its charts of its tables
+    await expect(panel(page).getByText(/The figures this run wrote, then its charts of its tables/)).toBeVisible();
     // their legend: the run's Methods
     await expect(panel(page).getByRole("region", { name: "Methods of these figures" })).not.toBeEmpty();
     await expect(panel(page).getByRole("button", { name: /^Save .* as SVG$/ }).first()).toBeVisible();
