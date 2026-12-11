@@ -242,7 +242,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
       <Button variant="quiet" onClick={() => setTab("record")}>
         Run record
       </Button>
-      {job && <RepeatButton job={job} run={run} variant="quiet" autoOpen />}
+      {job && <RepeatButton job={job} run={run} footer autoOpen />}
     </>
   );
   return (

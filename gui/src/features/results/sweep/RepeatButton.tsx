@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys, useAnalyses, useJobs, useRun } from "@/api/hooks";
 import type { Job, Run } from "@/api/types";
-import { Button, type ButtonVariant } from "@/components";
+import { Button } from "@/components";
 import { isIncomplete } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { SWEEP_TITLE, SweepDialog } from "./SweepDialog";
@@ -29,7 +29,7 @@ function truthOf(score: Run | undefined): string | null {
  * a run scored against a ground truth can have each repeat scored too. Then its Sweep tab. `autoOpen`:
  * the palette's request (`?sweep=1`) opens it at once, on one button only.
  */
-export function RepeatButton({ job, run, autoOpen = false, variant = "secondary" }: { job: Job; run: Run; autoOpen?: boolean; variant?: ButtonVariant }) {
+export function RepeatButton({ job, run, autoOpen = false, footer = false }: { job: Job; run: Run; autoOpen?: boolean; footer?: boolean }) {
   const [params, setParams] = useSearchParams();
   const asked = autoOpen && params.get("sweep") === "1";
   const [open, setOpen] = useState(asked);
@@ -66,8 +66,8 @@ export function RepeatButton({ job, run, autoOpen = false, variant = "secondary"
   };
   return (
     <>
-      <Button size="sm" variant={variant} onClick={() => setOpen(true)}>
-        {SWEEP_TITLE}
+      <Button size={footer ? "md" : "sm"} variant={footer ? "quiet" : "secondary"} aria-label={footer ? SWEEP_TITLE : undefined} title={footer ? SWEEP_TITLE : undefined} onClick={() => setOpen(true)}>
+        {footer ? "Repeat…" : SWEEP_TITLE}
       </Button>
       {open && (
         <SweepDialog

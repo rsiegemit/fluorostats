@@ -44,6 +44,10 @@ function useSiblings(folder: string | null, on: boolean) {
   return { folders: names.map((e) => e.path), loading: listing.isPending && on, error: listing.error };
 }
 
+/** The setting the dialog opens on: the first everyday number setting, else the first everyday choice, else the first. */
+const defaultSetting = (params: readonly Param[]) =>
+  (params.find((p) => !p.advanced && (p.kind === "number" || p.kind === "integer")) ?? params.find((p) => !p.advanced) ?? params[0])?.name ?? "";
+
 /** Start the runs, then close; a refusal is kept to show. */
 function useStart(onStart: Props["onStart"], onClose: () => void) {
   const [busy, setBusy] = useState(false);
@@ -66,7 +70,7 @@ function useStart(onStart: Props["onStart"], onClose: () => void) {
 /** Choose one setting (a number, a choice such as the threshold method, or a folder run's folder) and its values: one linked run per value, same everything else. */
 export function SweepDialog({ analysis, resolved, of, runName, folder, truth, onClose, onStart }: Props) {
   const params = [...sweepable(analysis), ...(folder ? [FOLDER_PARAM] : [])];
-  const [setting, setSetting] = useState(params.find((p) => !p.advanced)?.name ?? params[0]?.name ?? "");
+  const [setting, setSetting] = useState(defaultSetting(params));
   const [text, setText] = useState("");
   const [ticked, setTicked] = useState<string[]>([]);
   const [score, setScore] = useState(true);
