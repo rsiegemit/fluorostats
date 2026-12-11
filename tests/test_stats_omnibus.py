@@ -51,6 +51,22 @@ def test_a_larger_small_design_is_sampled_with_a_seed_and_a_large_one_approximat
     assert stats_omnibus.kruskal_wallis(groups, method="scipy")["p_method"] == stats_omnibus.CHI2
 
 
+def test_a_p_no_random_arrangement_reaches_is_only_an_upper_bound():
+    # seven groups of four, entirely apart: H at its largest, met by no random split
+    apart = [np.arange(4.0) + 10 * i for i in range(7)]
+    r = stats_omnibus.kruskal_wallis(apart)
+    assert r["p_method"] == stats_omnibus.PERMUTATION and r["p_bound"]
+    assert r["p"] == pytest.approx(1 / (stats_omnibus.RESAMPLES + 1))
+    rng = np.random.default_rng(2)
+    reached = stats_omnibus.kruskal_wallis([rng.normal(0.4 * i, 1, 4) for i in range(7)])
+    assert reached["p_method"] == stats_omnibus.PERMUTATION and not reached["p_bound"]
+    df = pd.DataFrame({"condition": np.repeat(list("abcdefg"), 4), "m": np.concatenate(apart)})
+    row = stats_omnibus.omnibus_table(df, ["m"], "condition").iloc[0]
+    assert bool(row["p_is_upper_bound"]) and row["q"] == pytest.approx(row["p"])
+    # the chi-squared approximation, far off in this tail, claims a p well above even the bound
+    assert sps.chi2.sf(r["H"], 6) > 10 * r["p"]
+
+
 def test_what_cannot_be_tested_says_why():
     assert stats_omnibus.kruskal_wallis([[1.0], [np.nan]])["reason"] == "fewer than 2 groups"
     tied = stats_omnibus.kruskal_wallis([[2.0, 2.0], [2.0], [2.0]])
@@ -119,7 +135,7 @@ def test_the_interface_tests_the_samples_its_board_draws(tmp_path):
     assert got.status_code == 200, got.text
     vf, flat = got.json()
     assert vf["measure"] == "vf" and vf["p"] == pytest.approx(6 / 1680)
-    assert vf["q"] == pytest.approx(6 / 1680) and vf["p_method"] == "exact"
+    assert vf["q"] == pytest.approx(6 / 1680) and vf["p_method"] == "exact" and not vf["p_bound"]
     assert (vf["n"], vf["n_groups"], vf["df"]) == (9, 3, 2)
     assert flat["p"] is None and flat["q"] is None and flat["reason"] == "all values tied"
     assert client.post("/api/stats/omnibus", json={"measures": []}).json() == []

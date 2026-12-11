@@ -74,7 +74,7 @@ describe("a board panel", () => {
   });
 
   it("says the Kruskal–Wallis test across all its conditions beside the pairwise tests", () => {
-    const omnibus = { measure: "m", h: 21.84, df: 6, p: 0.0013, q: 0.0041, p_method: "permutation", n: 29, n_groups: 7, reason: "" };
+    const omnibus = { measure: "m", h: 21.84, df: 6, p: 0.0013, q: 0.0041, p_method: "permutation", p_bound: false, n: 29, n_groups: 7, reason: "" };
     render(<ResultPanel board={{ ...board(), omnibusOf: () => omnibus } as unknown as Board} metric={metric({})} />, { wrapper: MemoryRouter });
     expect(screen.getByText("Across all 7 conditions: Kruskal–Wallis H = 21.8 (df 6), p = 0.0013, q = 0.0041 (permutation p, seeded).")).toBeInTheDocument();
   });

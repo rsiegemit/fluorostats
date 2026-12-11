@@ -132,6 +132,24 @@ export function shellNumber(column: string): number | null {
 const shellInfo = (k: number): MetricInfo =>
   share(`Objects in ring ${k}`, `Share of the objects in ring ${k} round the centre; the rings are of equal width, from the centre (ring 1) out to the farthest object.`);
 
+/**
+ * Readouts that compare a stack's 3D segmentation with its 2D shortcuts (a projection, the middle or brightest
+ * slice): on single planes they only repeat the 2D readouts, so they are not shown. The engine's preview leaves out
+ * the same ones (`gui/preview.py` VIABILITY_3D).
+ */
+export const DEPTH_ONLY: ReadonlySet<string> = new Set([
+  "live_frac_mip",
+  "live_frac_3d",
+  "overestimate_mip",
+  "live_frac_midplane",
+  "live_frac_brightest",
+  "viability_3d",
+  "viability_mip",
+  "viability_midplane",
+  "viability_brightest",
+  "viability_mean_slices",
+]);
+
 // "<analysis>:<column>" only where an analysis writes a column under a name
 // another analysis uses for something else (domains' volume_fraction).
 const METRICS: Record<string, MetricInfo> = {
