@@ -32,6 +32,8 @@ export interface FigureOptions {
   pair: Pair | null;
   /** Gridlines behind the data: off by default, as journals print. */
   grid: boolean;
+  /** Every value as a fold of the reference condition's mean (the control, else the first): the paper's fold-change view. */
+  fold: boolean;
   format: "png" | "svg" | "pdf";
 }
 
@@ -79,6 +81,20 @@ export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number;
   const k = Math.min(PX_PER_MM, PREVIEW_MAX_W / mm);
   const w = Math.round(mm * k);
   return { w, h: Math.round(w * FIGURE_ASPECT), fontPx: o.pt * MM_PER_PT * k, pngScale: EXPORT_DPI / MM_PER_INCH / k, ptScale: mm / MM_PER_PT / w };
+}
+
+/**
+ * The measure as a fold of `reference`'s mean: each sample and mean divided by it, the axis named so ("Volume
+ * fraction ÷ mean of GelMA"). Null when the reference has no mean above 0, where a fold means nothing.
+ */
+export function foldOn(metric: MetricSpec, groups: readonly StripGroup[], reference: string | null): { metric: MetricSpec; groups: StripGroup[] } | null {
+  const ref = groups.find((g) => g.name === reference && g.mean !== null) ?? groups.find((g) => g.mean !== null);
+  const base = ref?.mean ?? null;
+  if (!ref || base === null || !(base > 0)) return null;
+  return {
+    metric: { ...metric, format: "fold", unit: "", label: `${metric.label} ÷ mean of ${ref.name}` },
+    groups: groups.map((g) => ({ ...g, mean: g.mean === null ? null : g.mean / base, points: g.points.map((p) => ({ ...p, value: p.value / base })) })),
+  };
 }
 
 /** The caption saved beside the figure: what is drawn, the sizes, and the marked test as the run reported it. */
