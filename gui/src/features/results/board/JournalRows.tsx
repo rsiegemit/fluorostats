@@ -45,8 +45,9 @@ const SPREAD = 0.26;
 const BRACKET_EM = { labelled: 1.8, bare: 1.2 } as const;
 /** On screen, room under the last line so it does not sit on the panel's edge (px, the 8-pt grid's step). */
 const FOOT_PAD = 8;
-/** In ems: the edge kept between the text and the chart's sides. */
+/** In ems: the edge kept between the text and the chart's sides; a saved figure keeps about 2 mm of paper round its text (r10 aesthetic 14, OOD P56). */
 const EDGE_EM = 0.5;
+const FIGURE_EDGE_EM = 1;
 
 interface Props {
   metric: MetricSpec;
@@ -67,7 +68,7 @@ interface Props {
 function rowsLayout({ metric, groups, pair = null, bracket = null, options, figure = null }: Props, w: number) {
   const { em, namePx } = journalSides(figure ? figure.fontPx : null);
   // a glyph may overhang its advance by a little (one engine's fonts more than another's): the text keeps an edge inside the chart
-  const edge = EDGE_EM * em;
+  const edge = (figure ? FIGURE_EDGE_EM : EDGE_EM) * em;
   const markW = edge + (figure ? 0 : 1.2 * em);
   const longest = Math.max(...groups.map((g) => g.name.length));
   const nameChars = Math.max(4, Math.min(longest, Math.floor((w * NAME_SHARE - markW) / (CHAR_EM * namePx))));
@@ -82,7 +83,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   // the counts differ between rows (or some samples have no value): each row's own count beside its name, under "samples"
   const counts = options.counts ? rowCounts(groups) : [];
   const countW = counts.length ? Math.max(COUNT_HEAD.length, ...counts.map((c) => c.length)) * CHAR_EM * em : 0;
-  const top = values.length || counts.length ? 1.6 * em : 0.6 * em;
+  const top = (values.length || counts.length ? 1.6 * em : 0.6 * em) + (figure ? FIGURE_EDGE_EM * em : 0);
   const plot = {
     left: nameW + (countW ? countW + NAME_GAP_EM * em : 0) + NAME_GAP_EM * em,
     right: w - meanW - (meanW ? MEAN_GAP_EM * em : 0.5 * em) - bracketW - edge,
