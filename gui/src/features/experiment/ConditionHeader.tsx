@@ -110,10 +110,10 @@ function UnreadableActions({ condition: c, stackIds, onLeaveOut }: { condition: 
   const paths = c.stacks.filter((st) => stackIds.includes(st.id)).map((st) => st.path);
   return (
     <NoticeActions>
-      <Button size="sm" onClick={() => onLeaveOut(stackIds)}>
+      <Button size="sm" onClick={() => onLeaveOut(stackIds)} aria-describedby={unreadableNoteId(c.id)}>
         {stackIds.length === 1 ? "Leave it out" : "Leave them out"}
       </Button>
-      <Button size="sm" onClick={() => recheck(paths)}>
+      <Button size="sm" onClick={() => recheck(paths)} aria-describedby={unreadableNoteId(c.id)}>
         Check again
       </Button>
     </NoticeActions>

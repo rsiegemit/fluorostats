@@ -195,6 +195,7 @@ function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (con
           {unreadable.length > 0 && (
             <Button
               size="sm"
+              aria-describedby="run-blocked"
               onClick={() => {
                 ex.leaveOutUnreadable(unreadable);
                 onLeftOut();
@@ -204,7 +205,7 @@ function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (con
             </Button>
           )}
           {first && (
-            <Button size="sm" onClick={() => onJump(first.id)}>
+            <Button size="sm" onClick={() => onJump(first.id)} aria-describedby="run-blocked">
               Show {first.name || "it"}
             </Button>
           )}

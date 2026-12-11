@@ -388,6 +388,26 @@
   color: var(--ink);
   box-shadow: 0 1px 0 var(--accent-line);
 }
+/* the field holds the whole label; out of focus its short caption is drawn over it (hidden from screen readers) */
+.tileNameBox {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.tileNameUnder {
+  color: transparent;
+}
+.tileCaption {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--hit-min);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
 .add {
   display: grid;
   place-items: center;
@@ -500,6 +520,17 @@
   }
   .tileName:focus {
     background: var(--sunk);
+  }
+  /* the caption sits where the compact field does, at the tile's foot */
+  .tileNameBox {
+    display: contents;
+  }
+  .tileCaption {
+    inset: auto 0 0;
+    height: var(--hit-min);
+    padding: 0 var(--space-1);
+    color: var(--ink);
+    font-size: var(--text-xs);
   }
   .addText {
     position: absolute;

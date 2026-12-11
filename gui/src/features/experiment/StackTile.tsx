@@ -138,16 +138,25 @@ export function StackTile({ stack, shortName, selected, lifted, slotBefore, uses
 /** A tile's label: its caption without the condition's name while not edited, whole while it is. */
 function TileName({ name, caption, file, onLabel }: { name: string; caption: string; file: string; onLabel: (label: string) => void }) {
   const [editing, setEditing] = useState(false);
+  const short = !editing && caption !== name;
   return (
-    <input
-      className={s.tileName}
-      value={editing ? name : caption}
-      title={caption === name ? undefined : name}
-      aria-label={`Label for ${file}`}
-      spellCheck={false}
-      onFocus={() => setEditing(true)}
-      onBlur={() => setEditing(false)}
-      onChange={(ev) => onLabel(ev.target.value)}
-    />
+    <span className={s.tileNameBox}>
+      <input
+        className={clsx(s.tileName, short && s.tileNameUnder)}
+        value={name}
+        title={caption === name ? undefined : name}
+        aria-label={`Label for ${file}`}
+        spellCheck={false}
+        onFocus={() => setEditing(true)}
+        onBlur={() => setEditing(false)}
+        onChange={(ev) => onLabel(ev.target.value)}
+      />
+      {/* the caption a screen reader never reads as the value: the field holds the whole label */}
+      {short && (
+        <span className={s.tileCaption} aria-hidden="true">
+          {caption}
+        </span>
+      )}
+    </span>
   );
 }
