@@ -67,6 +67,20 @@ describe("reducer", () => {
     expect(chosen.leftOutStacks).toEqual([]);
   });
 
+  it("puts a stack back under an id no other stack has, whatever ids a restart gave the rest", () => {
+    let d = withTwo();
+    const id = d.conditions[0]!.id;
+    d = reducer(d, { type: "addStacks", id, paths: Array.from({ length: 13 }, (_, i) => `/x/${i + 1}.oib`) });
+    const gone = d.conditions[0]!.stacks[12]!;
+    d = reducer(d, { type: "removeStacks", stackIds: [gone.id] });
+    // a restart numbers the remaining stacks afresh: one of them now carries the left-out stack's old id
+    const restarted = { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: c.stacks.map((st, i) => (i === 0 ? { ...st, id: gone.id } : st)) })) };
+    const back = reducer(restarted, { type: "restoreStack", path: gone.path });
+    const ids = back.conditions[0]!.stacks.map((st) => st.id);
+    expect(ids).toHaveLength(13);
+    expect(new Set(ids).size).toBe(13);
+  });
+
   it("never mutates the previous draft", () => {
     const d = withTwo();
     const snapshot = JSON.stringify(d);
