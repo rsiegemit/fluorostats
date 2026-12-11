@@ -1,6 +1,6 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { Job } from "@/api/types";
 import { host } from "@/lib/host";
@@ -18,6 +18,15 @@ describe("a run that ends", () => {
     rerender({ jobs: [job("succeeded")] });
     expect(host.runFinished).toHaveBeenCalledWith("j1", "Gel dextran finished", "Open FluoroStats to see its results.");
     // on screen: the page says so itself, no toast
+    expect(result.current.toasts).toEqual([]);
+  });
+
+  it("offers no notice for a run that is opened after it ended", () => {
+    const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={["/"]}>{children}</MemoryRouter>;
+    const { rerender, result } = renderHook(({ jobs }) => ({ ...useFinishToasts(jobs), navigate: useNavigate() }), { wrapper, initialProps: { jobs: [job("running")] } });
+    rerender({ jobs: [job("succeeded")] });
+    expect(result.current.toasts.map((t) => t.job.id)).toEqual(["j1"]);
+    act(() => result.current.navigate("/results?job=j1"));
     expect(result.current.toasts).toEqual([]);
   });
 

@@ -35,5 +35,7 @@ export function useFinishToasts(jobs: Job[] | undefined) {
     seen.current = new Map(jobs.map((j) => [j.id, j.status]));
   }, [jobs, push]);
 
-  return { toasts, dismiss };
+  // a run opened since it ended needs no notice offering to open it
+  const shown = toasts.filter((t) => t.job.id !== viewing.current);
+  return { toasts: shown.length === toasts.length ? toasts : shown, dismiss };
 }
