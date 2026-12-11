@@ -112,7 +112,9 @@ function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat
   const path = line<Pt>()
     .x((p) => x(p.depth))
     .y((p) => y(p.mean));
+  // the band stops at a value of one sample, which has no spread to shade
   const band = area<Pt>()
+    .defined((p) => p.n !== 1)
     .x((p) => x(p.depth))
     .y0((p) => y(bandLow(p, format)))
     .y1((p) => y(p.mean + (p.sem ?? 0)));
@@ -269,7 +271,14 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
       {series.map(
         (sr) =>
           sr.points.length <= MARKED_POINTS &&
-          sr.points.map((p) => <circle key={`m-${sr.name}-${p.depth}`} data-value-mark="" className={s.end} cx={x(p.depth)} cy={geo.y(p.mean)} r={MARK_R.point} style={{ fill: seriesVar(sr.series) }} />),
+          // a value of one sample is hollow: no mean of several, no band (r10 timecourse P22)
+          sr.points.map((p) =>
+            p.n === 1 ? (
+              <circle key={`m-${sr.name}-${p.depth}`} data-value-mark="" data-one="" className={s.hollowMark} cx={x(p.depth)} cy={geo.y(p.mean)} r={MARK_R.point} style={{ stroke: seriesVar(sr.series) }} />
+            ) : (
+              <circle key={`m-${sr.name}-${p.depth}`} data-value-mark="" className={s.end} cx={x(p.depth)} cy={geo.y(p.mean)} r={MARK_R.point} style={{ fill: seriesVar(sr.series) }} />
+            ),
+          ),
       )}
       {labelsFit &&
         ends.map((e) => (
