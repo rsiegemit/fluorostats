@@ -29,7 +29,7 @@ import { FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
-import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
+import { conditionOrder, controlOf, filesReadOf, parentRunOf, tableFolderOf } from "./board/runFacts";
 import { SweepView } from "./sweep/SweepView";
 import { RepeatButton } from "./sweep/RepeatButton";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
@@ -97,14 +97,11 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   // side run (a trend, a figure) of a run's table, every stack of that run.
   const setFolderPath = useApp((st) => st.setFolderPath);
   const parentJob = useJobs().data?.find((j) => j.id === job?.parent && j.record);
-  const parentRun = useRun(parentJob?.output_dir ?? null);
+  // a side run opened as a folder (no job to say its parent): the run whose table it read, by that table's folder
+  const parentRun = useRun(parentJob?.output_dir ?? tableFolderOf(run.data));
   useEffect(() => {
-    const stacksOf = (r: Run | undefined) => {
-      const read = (r?.config as { files_read?: { stacks?: unknown } } | null | undefined)?.files_read?.stacks;
-      return Array.isArray(read) ? read.filter((p): p is string => typeof p === "string") : [];
-    };
-    const own = stacksOf(run.data);
-    const stacks = own.length ? own : stacksOf(parentRun.data);
+    const own = filesReadOf(run.data?.config ?? null);
+    const stacks = own.length ? own : filesReadOf(parentRun.data?.config ?? null);
     if (stacks.length) setFolderPath(commonFolder(stacks));
   }, [run.data, parentRun.data, setFolderPath]);
 

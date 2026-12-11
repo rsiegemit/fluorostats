@@ -409,3 +409,13 @@ export function mixedDepthNote(table: { columns: string[]; rows: unknown[][] }, 
   const span = boundSpan(lo, hi, (v) => valueText(v, { format: "number", unit: shownUnits("µm") }));
   return `The full depth spans ${span} across the samples, so a deeper stack sums more: these values do not compare between stacks.`;
 }
+
+/** Whether a measure's values compare between samples: not a full-depth window over stacks of different depths (`mixedDepthNote`). */
+export const comparesAcross = (table: { columns: string[]; rows: unknown[][] }, column: string) => mixedDepthNote(table, column) === null;
+
+/**
+ * The tests the run's headline may lead with: those of measures whose values compare between samples. A full-depth
+ * window over stacks of different depths keeps its tests on its panel, with its note, never in the headline.
+ */
+export const headlineTests = (tests: readonly Contrast[], table: { columns: string[]; rows: unknown[][] }) =>
+  tests.filter((t) => comparesAcross(table, t.window ? `${t.metric}_${t.window}` : t.metric));

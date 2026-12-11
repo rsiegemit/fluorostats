@@ -6,7 +6,7 @@ import { dirname } from "@/lib/format";
 import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
 import { Button } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
-import { runCaveatParts } from "./board/findings";
+import { comparesAcross, headlineTests, runCaveatParts } from "./board/findings";
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 
@@ -27,8 +27,9 @@ export function seriesText(series: readonly string[]): string {
 export function BoardBar({ board }: { board: Board }) {
   const [why, setWhy] = useState(false);
   // the test across all conditions of each measure the run tested: the caveat never says "every q ≥ 0.05" beside a clear one
-  const overall = board.all.map((m) => ({ label: m.label, q: board.omnibusOf(m.column)?.q ?? null }));
-  const caveat = board.shown.length > 0 ? runCaveatParts(board.tests, overall) : null;
+  // a full-depth window over stacks of different depths does not compare between them: never the run's headline
+  const overall = board.all.filter((m) => comparesAcross(board.table, m.column)).map((m) => ({ label: m.label, q: board.omnibusOf(m.column)?.q ?? null }));
+  const caveat = board.shown.length > 0 ? runCaveatParts(headlineTests(board.tests, board.table), overall) : null;
   const series = orderedSeries(
     board.groupsOf(board.spec.labelColumn).map((g) => g.name),
     board.control,
@@ -55,10 +56,11 @@ export function BoardBar({ board }: { board: Board }) {
           {trend && series && (
             <span className={s.barItem} title={series.join(" → ")}>
               <span>May form an ordered series: {seriesText(series)}</span>
-              <Button size="sm" onClick={() => board.setTrend(EVERY_MEASURE)}>
-                {metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
-              </Button>
+              {/* once tested, the board leads to that trend run; testing again is the quieter offer */}
               {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
+              <Button size="sm" variant={last ? "quiet" : undefined} onClick={() => board.setTrend(EVERY_MEASURE)}>
+                {last ? "Test again" : metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
+              </Button>
             </span>
           )}
           {keyed && (
