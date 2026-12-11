@@ -1,0 +1,193 @@
+{
+ "config": {
+  "tool": "domains",
+  "status": "complete",
+  "manifest": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/file 1.json",
+  "workers": 8,
+  "resolved": {
+   "title": "Experiment",
+   "channel": 0,
+   "surface": "detect",
+   "large_diameter_um": 50,
+   "downsample_xy": 2,
+   "figures": true,
+   "params": {
+    "enrich": 1.75,
+    "n_sigma": 3,
+    "min_signal_fraction": 0.25,
+    "min_diameter_um": 20,
+    "background_sigma_um": 150,
+    "split_min_distance_um": 16,
+    "smooth_sigma_um": [
+     5,
+     7.5,
+     7.5
+    ]
+   },
+   "groups": [
+    {
+     "name": "Condition A",
+     "stacks": [
+      {
+       "label": "Stack 1",
+       "path": "/folder11/folder12/folder13/folder14/folder15/file 2.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 2",
+       "path": "/folder11/folder12/folder13/folder14/folder15/file 3.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 3",
+       "path": "/folder11/folder12/folder13/folder14/folder15/file 4.oib",
+       "role": "primary"
+      }
+     ],
+     "color": "#3584c9",
+     "background": "/folder11/folder12/folder13/folder14/folder15/file 5.oib"
+    },
+    {
+     "name": "Condition B",
+     "stacks": [
+      {
+       "label": "Stack 4",
+       "path": "/folder11/folder12/folder13/folder14/folder16/file 2.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 5",
+       "path": "/folder11/folder12/folder13/folder14/folder16/file 3.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 6",
+       "path": "/folder11/folder12/folder13/folder14/folder16/file 4.oib",
+       "role": "aux"
+      },
+      {
+       "label": "Stack 7",
+       "path": "/folder11/folder12/folder13/folder14/folder16/file 6.oib",
+       "role": "primary"
+      }
+     ],
+     "color": "#009e73",
+     "background": "/folder11/folder12/folder13/folder14/folder16/file 5.oib"
+    },
+    {
+     "name": "Condition C",
+     "stacks": [
+      {
+       "label": "Stack 8",
+       "path": "/folder11/folder12/folder13/folder14/folder17/file 2.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 9",
+       "path": "/folder11/folder12/folder13/folder14/folder17/file 7.oib",
+       "role": "aux"
+      },
+      {
+       "label": "Stack 10",
+       "path": "/folder11/folder12/folder13/folder14/folder17/file 3.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 11",
+       "path": "/folder11/folder12/folder13/folder14/folder17/file 8.oib",
+       "role": "aux"
+      },
+      {
+       "label": "Stack 12",
+       "path": "/folder11/folder12/folder13/folder14/folder17/file 4.oib",
+       "role": "primary"
+      }
+     ],
+     "color": "#5a52d5",
+     "background": "/folder11/folder12/folder13/folder14/folder17/file 5.oib"
+    },
+    {
+     "name": "Condition D",
+     "stacks": [
+      {
+       "label": "Stack 13",
+       "path": "/folder11/folder12/folder13/folder14/folder18/file 2.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 14",
+       "path": "/folder11/folder12/folder13/folder14/folder18/file 3.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 15",
+       "path": "/folder11/folder12/folder13/folder14/folder18/file 4.oib",
+       "role": "primary"
+      }
+     ],
+     "color": "#5e5a54",
+     "background": "/folder11/folder12/folder13/folder14/folder18/file 5.oib",
+     "control": true
+    }
+   ],
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder19"
+  },
+  "files_read": {
+   "stacks": [
+    "/folder11/folder12/folder13/folder14/folder15/file 2.oib",
+    "/folder11/folder12/folder13/folder14/folder15/file 3.oib",
+    "/folder11/folder12/folder13/folder14/folder15/file 4.oib",
+    "/folder11/folder12/folder13/folder14/folder16/file 2.oib",
+    "/folder11/folder12/folder13/folder14/folder16/file 3.oib",
+    "/folder11/folder12/folder13/folder14/folder16/file 4.oib",
+    "/folder11/folder12/folder13/folder14/folder16/file 6.oib",
+    "/folder11/folder12/folder13/folder14/folder17/file 2.oib",
+    "/folder11/folder12/folder13/folder14/folder17/file 7.oib",
+    "/folder11/folder12/folder13/folder14/folder17/file 3.oib",
+    "/folder11/folder12/folder13/folder14/folder17/file 8.oib",
+    "/folder11/folder12/folder13/folder14/folder17/file 4.oib",
+    "/folder11/folder12/folder13/folder14/folder18/file 2.oib",
+    "/folder11/folder12/folder13/folder14/folder18/file 3.oib",
+    "/folder11/folder12/folder13/folder14/folder18/file 4.oib"
+   ],
+   "backgrounds": [
+    "/folder11/folder12/folder13/folder14/folder15/file 5.oib",
+    "/folder11/folder12/folder13/folder14/folder16/file 5.oib",
+    "/folder11/folder12/folder13/folder14/folder17/file 5.oib",
+    "/folder11/folder12/folder13/folder14/folder18/file 5.oib"
+   ],
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder19"
+  },
+  "channel_names": [
+   "Alexa Fluor 488"
+  ],
+  "figure_labels": {
+   "stack_1": "Stack 1",
+   "stack_2": "Stack 2",
+   "stack_3": "Stack 3",
+   "stack_4": "Stack 4",
+   "stack_5": "Stack 5",
+   "stack_6": "Stack 6",
+   "stack_7": "Stack 7",
+   "stack_8": "Stack 8",
+   "stack_9": "Stack 9",
+   "stack_10": "Stack 10",
+   "stack_11": "Stack 11",
+   "stack_12": "Stack 12",
+   "stack_13": "Stack 13",
+   "stack_14": "Stack 14",
+   "stack_15": "Stack 15"
+  },
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [],
+  "censored": null
+ }
+}

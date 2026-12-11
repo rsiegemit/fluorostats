@@ -1,0 +1,153 @@
+{
+ "config": {
+  "tool": "quant3d",
+  "status": "complete",
+  "input_dir": "/folder1/folder2/folder3/folder4/folder5",
+  "output_dir": "/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14",
+  "condition_from": "parent",
+  "conditions": "/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder15/folder16/folder17/file 1.json",
+  "label_images": "none",
+  "channel": null,
+  "threshold": "otsu",
+  "threshold_scale": 0.9,
+  "min_size": 64,
+  "sigma": 1.0,
+  "bg_radius": 0,
+  "opening": "ball",
+  "downsample_xy": 1,
+  "no_overlays": false,
+  "no_plots": false,
+  "no_skeleton": false,
+  "prune": false,
+  "min_branch_length": 5.0,
+  "count_objects": true,
+  "split_min_distance_um": 0.0,
+  "save_labels": false,
+  "object_spacing": false,
+  "object_homogeneity": false,
+  "point_pattern": false,
+  "radial_centre": "off",
+  "exclude_border_objects": false,
+  "associate_channel": null,
+  "texture": false,
+  "intensity_morphometry": false,
+  "tile_grid": "5,5",
+  "tile_reducer": "mean",
+  "densities": false,
+  "plot_order": null,
+  "plot_colors": null,
+  "plot_percent": true,
+  "overwrite": false,
+  "workers": 6,
+  "pruning": false,
+  "input_path": "/folder1/folder2/folder3/folder4/folder5",
+  "output_path": "/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14",
+  "ch_override": null,
+  "files_read": {
+   "files": [
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 2.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 3.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder19/file 4.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder19/file 5.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder19/file 6.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder20/file 7.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder20/file 8.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder20/file 9.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder21/file 10.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder21/file 11.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder21/file 12.oib"
+   ],
+   "output_dir": "/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14"
+  },
+  "resolved": {
+   "groups": [
+    {
+     "name": "Condition A",
+     "color": "#3584c9",
+     "stacks": [
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder18/file 2.oib"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder18/file 3.oib"
+      }
+     ]
+    },
+    {
+     "name": "Condition B",
+     "color": "#009e73",
+     "stacks": [
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder19/file 4.oib"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder19/file 5.oib"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder19/file 6.oib"
+      }
+     ]
+    },
+    {
+     "name": "Condition C",
+     "color": "#cc79a7",
+     "stacks": [
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder20/file 7.oib"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder20/file 8.oib"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder20/file 9.oib"
+      }
+     ]
+    },
+    {
+     "name": "Condition D",
+     "color": "#bc4f00",
+     "stacks": [
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder21/file 10.oib"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder21/file 11.oib"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder21/file 12.oib"
+      }
+     ]
+    }
+   ]
+  },
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [],
+  "censored": null,
+  "conditions": [
+   [
+    "Condition A",
+    2
+   ],
+   [
+    "Condition B",
+    3
+   ],
+   [
+    "Condition C",
+    3
+   ],
+   [
+    "Condition D",
+    3
+   ]
+  ]
+ }
+}

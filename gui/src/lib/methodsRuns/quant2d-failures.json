@@ -1,0 +1,114 @@
+{
+ "config": {
+  "tool": "quant2d",
+  "status": "complete",
+  "input_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9",
+  "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder10",
+  "condition_from": "parent",
+  "conditions": null,
+  "label_images": "beside",
+  "channel": null,
+  "threshold": "li",
+  "threshold_scale": 1.0,
+  "min_size": 64,
+  "sigma": 1.0,
+  "bg_radius": 15,
+  "auto_crop": true,
+  "no_overlays": true,
+  "no_plots": true,
+  "count_objects": false,
+  "split_min_distance_um": 0.0,
+  "save_labels": false,
+  "object_shape": false,
+  "object_spacing": false,
+  "object_homogeneity": false,
+  "point_pattern": false,
+  "radial_centre": "off",
+  "exclude_border_objects": false,
+  "associate_channel": null,
+  "texture": false,
+  "ring": false,
+  "tile_grid": "5,5",
+  "tile_reducer": "mean",
+  "plot_order": null,
+  "plot_colors": null,
+  "plot_percent": false,
+  "overwrite": false,
+  "workers": 7,
+  "input_path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9",
+  "output_path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder10",
+  "ch_override": null,
+  "condition_of": "parent",
+  "files_read": {
+   "files": [
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder11/file 1.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder11/file 2.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder11/file 3.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder12/file 4.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder12/file 1.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder12/file 2.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder12/file 3.tif"
+   ],
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder10"
+  },
+  "failures": [
+   {
+    "file": "file 4.tif",
+    "condition": "Condition A",
+    "error": "ValueError: file 4.tif: not a TIFF file (it has no TIFF header)"
+   }
+  ],
+  "notes": [
+   {
+    "code": "uncalibrated",
+    "text": "folder11/file 1.tif: no y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   },
+   {
+    "code": "uncalibrated",
+    "text": "folder11/file 2.tif: no y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   },
+   {
+    "code": "uncalibrated",
+    "text": "folder11/file 3.tif: no y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   },
+   {
+    "code": "uncalibrated",
+    "text": "folder12/file 1.tif: no y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   },
+   {
+    "code": "uncalibrated",
+    "text": "folder12/file 2.tif: no y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   },
+   {
+    "code": "uncalibrated",
+    "text": "folder12/file 3.tif: no y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   }
+  ],
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [
+  {
+   "condition": "Condition A",
+   "file": "file 4.tif"
+  }
+ ],
+ "facts": {
+  "leftOut": [],
+  "censored": null,
+  "conditions": [
+   [
+    "Condition B",
+    3
+   ],
+   [
+    "Condition A",
+    3
+   ]
+  ]
+ }
+}
