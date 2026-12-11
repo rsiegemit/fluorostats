@@ -238,3 +238,31 @@ def test_the_omnibus_file_is_written_only_with_three_conditions(tmp_path):
     assert list(t.metric) == ["m"] and t.loc[0, "n_groups"] == 3
     assert not stats_omnibus.write_omnibus_csv(tmp_path / "two.csv", rows[:4], ["m"])
     assert not (tmp_path / "two.csv").exists()
+
+
+def test_switched_on_measures_are_tested_in_their_own_labelled_family(tmp_path):
+    # Regression (paper 2, huv U-k): the main family's q unchanged; the switched-on
+    # measures corrected among themselves only, each row naming its family
+    rng = np.random.default_rng(5)
+    df = pd.DataFrame({"condition": np.repeat(list("abc"), 4)})
+    for m in ("m1", "m2", "x1", "x2", "x3"):
+        df[m] = rng.normal(np.repeat([0.0, 1.0, 2.0], 4), 0.7)
+    main = stats_omnibus.omnibus_table(df, ["m1", "m2"], "condition")
+    both = stats_omnibus.omnibus_table(
+        df, ["m1", "m2"], "condition", secondary=["x1", "x2", "m2", "x3"]
+    )
+    first = both[both["family"] == "main"].drop(columns="family").reset_index(drop=True)
+    pd.testing.assert_frame_equal(first, main)
+    extra = both[both["family"] == "secondary"]
+    alone = stats_omnibus.omnibus_table(df, ["x1", "x2", "x3"], "condition")
+    assert list(extra["metric"]) == ["x1", "x2", "x3"]
+    assert np.allclose(extra["q"], alone["q"])
+    assert set(extra["correction"]) == {"Benjamini-Hochberg FDR across 3 switched-on measures"}
+    assert (
+        "family"
+        not in stats_omnibus.omnibus_table(df, ["m1"], "condition", secondary=["m1"]).columns
+    )
+    # a manifest run's file carries them too
+    rows = df.rename(columns={"condition": "group"}).to_dict("records")
+    assert stats_omnibus.write_omnibus_csv(tmp_path / "o.csv", rows, ["m1"], secondary=["x1"])
+    assert list(pd.read_csv(tmp_path / "o.csv")["family"]) == ["main", "secondary"]
