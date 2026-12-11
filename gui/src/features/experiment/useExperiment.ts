@@ -18,6 +18,7 @@ import { useLeaveOut } from "./LeaveOut";
 import { useDuplicateQuestion } from "./Duplicates";
 import { useOpenDataset } from "./openDataset";
 import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
+import { withSavedObjects } from "./savedObjects";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
@@ -60,7 +61,10 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
   const settingsMeta = useSettingsMeta(setup, firstStack);
-  const settings = useSignalLabel(kind === "depth", fitted, meta.data?.channels, overrides, choice.params);
+  const labelled = useSignalLabel(kind === "depth", fitted, meta.data?.channels, overrides, choice.params);
+  // label images among the stacks: the run saves its objects as label images, so it can be scored against them
+  const saved = useMemo(() => withSavedObjects(labelled, draft, choice.params, overrides), [labelled, draft, choice.params, overrides]);
+  const settings = saved.settings;
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && readable.has(st.path)).map((st) => st.path));
@@ -99,7 +103,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
     checking: plan.checking || surfaceChecking || duplicatesPending || stackProgress.done < stackProgress.total,
     stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
-    analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     // an experiment of another dataset than the one open: pickers start in the one open
