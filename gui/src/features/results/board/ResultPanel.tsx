@@ -270,7 +270,7 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
   const depthNote = mixedDepthNote(board.table, metric.column);
   return (
     <>
-      <Lead lead={findingLead(metric, groups, tests)} full={findingSentence(metric, groups, tests)} groups={groups} title={longNames(groups)} />
+      <Lead lead={findingLead(metric, groups, tests, o?.q ?? null)} full={findingSentence(metric, groups, tests)} groups={groups} title={longNames(groups)} />
       {depthNote && <p className={clsx(s.caption, s.whole)}>{depthNote}</p>}
       {!plotted ? null : metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°

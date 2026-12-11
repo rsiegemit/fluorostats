@@ -70,8 +70,8 @@ describe("the exported figure's width", () => {
     expect(widerFigure({ width: "one" }, () => false)).toBeNull();
     expect(widerFigure({ width: "one" }, (w) => w === "one")).toEqual({ width: "wide", label: "1.5 columns, 114 mm" });
     expect(widerFigure({ width: "one" }, (w) => w !== "two")).toEqual({ width: "two", label: "Two columns, 174 mm" });
-    // cut at every width: the widest is offered; at the widest already, nothing to offer
-    expect(widerFigure({ width: "wide" }, () => true)).toEqual({ width: "two", label: "Two columns, 174 mm" });
+    // cut at every width: no wider figure would help, so none is offered
+    expect(widerFigure({ width: "wide" }, () => true)).toBeNull();
     expect(widerFigure({ width: "two" }, () => true)).toBeNull();
   });
 });

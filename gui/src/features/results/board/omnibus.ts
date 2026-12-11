@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import type { Omnibus, Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
 import type { StripGroup } from "../summaryModel";
-import { primaryValues, said, statText } from "./words";
+import { primaryValues, said, statCeil, statText } from "./words";
 
 /** The fewest conditions an omnibus test is for: two are the pairwise test itself. */
 export const OMNIBUS_MIN = 3;
@@ -46,8 +46,9 @@ export function omnibusText(o: Omnibus | undefined, groups: readonly StripGroup[
   const across = `Kruskal–Wallis across ${o.n_groups} conditions`;
   if (o.p === null || o.h === null) return `${across}: not tested${o.reason ? ` (${o.reason})` : ""}.`;
   // no random arrangement reached H: p is at most 1 / (arrangements + 1), its q at most its value too
-  const at = o.p_bound ? " ≤ " : " ";
-  return [across, `p${at}${statText(o.p)}`, `q${at}${statText(o.q)}`].join(" · ");
+  // a bound is rounded up, never down, so it stays true
+  const [at, text] = o.p_bound ? [" ≤ ", statCeil] : [" ", statText];
+  return [across, `p${at}${text(o.p)}`, `q${at}${text(o.q)}`].join(" · ");
 }
 
 /** The test behind the line, for its tooltip: H, its degrees of freedom, how p was found and the correction. */

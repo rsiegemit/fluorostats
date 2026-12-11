@@ -46,14 +46,13 @@ export const startWidth = (n: number): FigureOptions["width"] => (n <= HOLDS.one
 /**
  * A wider figure to suggest when the chart, as laid out at this width, draws its names cut
  * short (`cutAt`: the chart's own layout, in columns or in rows), with its label: the first
- * wider one where they are whole, else the widest. Null when they are whole, or at the widest already.
+ * wider one where they are whole. Null when they are whole here, or whole at no wider width.
  */
 export function widerFigure(o: Pick<FigureOptions, "width">, cutAt: (width: FigureOptions["width"]) => boolean): { width: FigureOptions["width"]; label: string } | null {
   const order = Object.keys(FIGURE_WIDTHS) as FigureOptions["width"][];
   const fits = (width: FigureOptions["width"]) => !cutAt(width);
   if (fits(o.width)) return null;
-  const wider = order.slice(order.indexOf(o.width) + 1);
-  const to = wider.find(fits) ?? wider.at(-1);
+  const to = order.slice(order.indexOf(o.width) + 1).find(fits);
   return to ? { width: to, label: FIGURE_WIDTHS[to].label } : null;
 }
 

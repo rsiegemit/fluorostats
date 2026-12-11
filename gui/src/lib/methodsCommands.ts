@@ -58,6 +58,8 @@ function statsAnalysisWords(name: string, c: Obj): string {
   switch (name) {
     case "pairs":
       return "two-sided Mann–Whitney U tests between every pair of groups with Cliff's δ as the effect size, Benjamini–Hochberg false-discovery-rate correction across every measure and pair";
+    case "omnibus":
+      return "a Kruskal–Wallis test of each measure across all the groups at once (exact or seeded permutation p, the χ² approximation above 50 values), Benjamini–Hochberg-corrected across the measures";
     case "welch":
       return "Welch's t-tests (parametric) of the difference of the means, with its 95% confidence interval";
     case "stratified":
@@ -73,6 +75,13 @@ function statsAnalysisWords(name: string, c: Obj): string {
   }
 }
 
+/** The analyses a stats run made: those it was asked for, and the Kruskal–Wallis test the pairs analysis adds with three or more groups (`table_stats.ANALYSES`). */
+function statsAnalyses(c: Obj): string[] {
+  const asked = strs(c.analyses);
+  const groups = strs(c.groups).length;
+  return asked.includes("pairs") && !asked.includes("omnibus") && groups >= 3 ? [...asked.slice(0, asked.indexOf("pairs") + 1), "omnibus", ...asked.slice(asked.indexOf("pairs") + 1)] : asked;
+}
+
 /**
  * The Methods sentences of a command run on a table or a stack (Compare groups, trend, agreement, scoring a segmentation,
  * sample size, joining tables, a figure, a projection): what its record states, never "images were analysed".
@@ -83,7 +92,7 @@ export function commandSentences(r: RecordView, c: Obj): string[] {
   const from = `${fileWord(c.table)}${rows ? ` (${rows})` : ""}`;
   switch (r.tool) {
     case "stats":
-      return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${list(strs(c.analyses).map((a) => statsAnalysisWords(a, c)))}.`];
+      return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${list(statsAnalyses(c).map((a) => statsAnalysisWords(a, c)))}.`];
     case "agreement": {
       const ci = asFinite(c.ci);
       const level = ci !== null ? `${pyG(ci * 100)}%` : "";
