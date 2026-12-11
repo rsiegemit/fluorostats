@@ -291,7 +291,14 @@ def name_axis(axis, said: str) -> None:
 
 class _Grouped(ticker.ScalarFormatter):
     """Tick values from 1,000 up with thousands separators and the decimals the ticks
-    need, as the board writes them; smaller values as matplotlib writes them."""
+    need, as the board writes them; smaller values as matplotlib writes them. Grouped
+    ticks are whole values: no "1e6" multiplier is drawn over the axis beside them."""
+
+    def set_locs(self, locs):
+        super().set_locs(locs)
+        if len(self.locs) and max(abs(v) for v in self.locs) >= 1000:
+            self.orderOfMagnitude = 0
+            self.offset = 0
 
     def __call__(self, x, pos=None):
         locs = [abs(v) for v in self.locs]
