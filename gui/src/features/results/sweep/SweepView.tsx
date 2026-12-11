@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Job, Sweep } from "@/api/types";
@@ -16,12 +16,9 @@ import { ProfileChart, type LegendItem, type XAxis } from "../ProfileChart";
 import type { ProfileSeries } from "../summaryModel";
 import { ScoresSweep } from "./ScoresSweep";
 import { SweepTable } from "./SweepTable";
-import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, scoreMeasures, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
+import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, scoreMeasures, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
-
-/** How often a sweep with runs still going is read again. */
-const POLL_MS = 3000;
 
 interface Props {
   /** The run on screen: the repeated run or one of its repeats. */
@@ -32,18 +29,16 @@ interface Props {
   jobs: readonly Job[];
 }
 
-/** Whether every run of the sweep, and every score asked of one, has ended: until then the sweep is read again. */
-const finished = (sw: Sweep | undefined) => !!sw && sw.runs.every((r) => ![r.status, r.score].some((s) => s === "queued" || s === "running"));
-
 /** A run repeated at other values of one setting: each main measure against the setting, and whether the conclusion holds. */
 export function SweepView({ path, order, control, jobs }: Props) {
   // a dose or time series is read along its order (a base gel first), so its trend is the series'
   const series = orderedSeries(order, control);
   const along = series ?? order;
+  // read again once per change of its runs' jobs (a value started or finished), the last reading shown meanwhile
   const q = useQuery({
-    queryKey: ["sweep", path, along],
+    queryKey: ["sweep", path, along, sweepJobs(jobs, path)],
     queryFn: () => api.sweep(path, along),
-    refetchInterval: (query) => (finished(query.state.data) ? false : POLL_MS),
+    placeholderData: keepPreviousData,
   });
   if (q.isPending) return <Skeleton height={PLACEHOLDER.sweep} />;
   if (q.isError)

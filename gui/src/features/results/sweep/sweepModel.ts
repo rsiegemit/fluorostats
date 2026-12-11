@@ -3,7 +3,7 @@
 // run's conclusion holds at every value, and which value scores best against a ground truth
 // (`gui/sweeps.py` reads the runs).
 
-import type { Analysis, Param, Run, Sweep, SweepRun, SweepScore } from "@/api/types";
+import type { Analysis, Job, Param, Run, Sweep, SweepRun, SweepScore } from "@/api/types";
 import { isManifestKind } from "@/features/experiment/manifest";
 import { isAnalysisId } from "@/lib/analyses";
 import { isFiniteNumber } from "@/lib/format";
@@ -385,4 +385,19 @@ export function bestScore(sweep: Sweep, measure: string, parentValue: number | n
   const apart = isFiniteNumber(best.ci_low) && isFiniteNumber(own.ci_high) && best.ci_low > own.ci_high;
   const overlap = apart ? `Their ${CI_WORDS} intervals do not overlap.` : `Their ${CI_WORDS} intervals overlap: these images do not tell the two apart.`;
   return `${head}; the run's own ${nameOf(sweep, own.value)}: ${scoreText(own)}. ${overlap}`;
+}
+
+/**
+ * The state of the jobs a sweep is read from (the repeated run, its repeats and their scores), as one key: the Sweep
+ * view reads the sweep again when it changes (a repeat started or finished), never on a timer or for another job.
+ * `path` is the run on screen, the repeated run or one of its repeats.
+ */
+export function sweepJobs(jobs: readonly Job[], path: string): string {
+  const parent = jobs.find((j) => j.output_dir === path && j.sweep)?.sweep?.parent ?? path;
+  const runs = new Set([parent, ...jobs.filter((j) => j.sweep?.parent === parent).map((j) => j.output_dir)]);
+  const mine = jobs.filter((j) => runs.has(j.output_dir) || (j.kind === "validate" && !!j.source && runs.has(j.source)));
+  return mine
+    .map((j) => `${j.id}:${j.status}`)
+    .sort()
+    .join(" ");
 }

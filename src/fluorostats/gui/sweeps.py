@@ -18,6 +18,7 @@ already computed (Cliff's δ and q), Spearman's ρ along the conditions' order
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
@@ -598,6 +599,15 @@ def files_per_condition(per_sample: pd.DataFrame, col: str) -> dict[str, int]:
     return {str(c): int(n) for c, n in counts.items()}
 
 
+@functools.lru_cache(maxsize=4096)
+def _batch_trend(samples: tuple[tuple[float, ...], ...]) -> dict:
+    """A finished run's trend of ``samples`` (each condition's values in order), as the
+    batch run counts it (trend.csv's exact count), counted once: the Sweep view reads a
+    sweep again while its other repeats run, and an exact count can take seconds. Read
+    only: the same dict is returned for the same samples."""
+    return spearman_trend([list(v) for v in samples], max_work=SPEARMAN_BATCH_MAX_WORK)
+
+
 def _read_run(
     folder: Path,
     value: float,
@@ -635,7 +645,7 @@ def _read_run(
                 )  # fmt: skip
             )
         # a finished run's trend: the batch run's exact count, as trend.csv's
-        t = spearman_trend([v.to_numpy() for v in by], max_work=SPEARMAN_BATCH_MAX_WORK)
+        t = _batch_trend(tuple(tuple(v.astype(float)) for v in by))
         trends.append(
             Trend(
                 value=value,
