@@ -198,7 +198,7 @@ def test_stats_and_power_jobs_write_their_tables(env):
     c, root, table = env["client"], env["root"], env["table"]
     params = {"metrics": ["area"], "analyses": ["pairs", "welch"]}
     job = _run(c, {"kind": "stats", "input_file": str(table), "params": params,
-                   "output_dir": str(root / "stats")})  # fmt: skip
+                   "output_dir": str(root / "stats"), "confirm_output": str(root / "stats")})  # fmt: skip
     assert job["status"] == "succeeded" and job["done"] == 2  # one line per comparison
     pairwise = pd.read_csv(root / "stats" / "pairwise.csv")
     assert list(pairwise["metric"]) == ["area"] and (root / "stats" / "welch.csv").exists()
