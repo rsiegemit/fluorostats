@@ -69,3 +69,18 @@ describe("blankQuestion", () => {
     expect(questionLine(four, 2)).toBe("4 files named control.oib look like blanks.");
   });
 });
+
+describe("a file Explore used as the blank", () => {
+  const files = ["A", "B", "C", "D"].flatMap((c) => [at(`/d/${c}/control.oib`), at(`/d/${c}/dextran 1.oib`), at(`/d/${c}/dextran 2.oib`)]);
+  it("is suggested as a blank, named, whether chosen in Explore or left to its default", () => {
+    expect(blankQuestion(files, true, null, { folder: "/d/B" })!.suggestBlanks).toBe("you used control.oib as the blank in Explore");
+    expect(blankQuestion(files, true, null, { folder: "/d/B", path: "/elsewhere/control.oib" })!.suggestBlanks).toBe("you used control.oib as the blank in Explore");
+  });
+
+  it("is asked cold when Explore used none, another file, or the analysis takes no blanks", () => {
+    expect(blankQuestion(files, true, null, { folder: "/d/B", path: null })!.suggestBlanks).toBeNull();
+    expect(blankQuestion(files, true, null, { folder: "/d/B", path: "/d/B/other.oib" })!.suggestBlanks).toBeNull();
+    expect(blankQuestion(files, true, null, { folder: "/d/E" })!.suggestBlanks).toBeNull();
+    expect(blankQuestion(files, false, null, { folder: "/d/B" })!.suggestBlanks).toBeNull();
+  });
+});
