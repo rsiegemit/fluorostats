@@ -5,6 +5,7 @@ import { ICON, ICON_SM_STRONG } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
+import { isMac } from "@/lib/shortcuts";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
@@ -34,17 +35,56 @@ export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?
   return <DataTable key={file.path} file={file} tool={tool} perSample={perSample} run={run} picker={picker} />;
 }
 
+/**
+ * Whether the segments, `natural` px wide, fit the room the picker's box `box` has: measured as
+ * the window (or its zoom) changes. Until measured (or where nothing is laid out) they fit.
+ */
+function useSegmentsFit(box: RefObject<HTMLElement | null>, on: boolean): [boolean, (el: HTMLElement | null) => void] {
+  const [room, setRoom] = useState<number | null>(null);
+  const [natural, setNatural] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!on || !el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setRoom(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [box, on]);
+  // the segments' own width, taken while they are shown; kept once the pop-up takes their place
+  const measure = useCallback((el: HTMLElement | null) => {
+    if (el && el.scrollWidth > 0) setNatural(el.scrollWidth);
+  }, []);
+  return [room === null || natural === null || natural <= room, measure];
+}
+
 /** The tables a run wrote, chosen in the toolbar as Numbers chooses a sheet: a segmented control while
-    they fit in one (2–4), a pop-up button past that, the open table's name alone when there is one. */
+    they fit in one (2–4, and the toolbar's width at any zoom), a pop-up button past that, the open
+    table's name alone when there is one. */
 function TablePicker({ files, chosen, onChoose }: { files: RunFile[]; chosen: RunFile; onChoose: (path: string) => void }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const few = files.length > 1 && files.length <= TABLE_SEGMENTS;
+  const [fits, measure] = useSegmentsFit(box, few);
   if (files.length === 1)
     return (
       <span className={s.name} title={chosen.name}>
         {fileLabel(chosen.name)}
       </span>
     );
-  if (files.length <= TABLE_SEGMENTS)
-    return <Segmented size="sm" label="Tables" value={chosen.path} onChange={onChoose} options={files.map((f) => ({ value: f.path, label: fileLabel(f.name), title: f.name }))} />;
+  if (few && fits)
+    return (
+      <span ref={box} className={s.picker}>
+        <span ref={measure} className={s.segments}>
+          <Segmented size="sm" label="Tables" value={chosen.path} onChange={onChoose} options={files.map((f) => ({ value: f.path, label: fileLabel(f.name), title: f.name }))} />
+        </span>
+      </span>
+    );
+  return (
+    <span ref={box} className={s.picker}>
+      <TableSelect files={files} chosen={chosen} onChoose={onChoose} />
+    </span>
+  );
+}
+
+function TableSelect({ files, chosen, onChoose }: { files: RunFile[]; chosen: RunFile; onChoose: (path: string) => void }) {
   return (
     <Select quiet aria-label="Tables" className={s.tableSelect} value={chosen.path} onChange={(e) => onChoose(e.target.value)}>
       {files.map((f) => (
@@ -154,7 +194,7 @@ interface ToolbarProps {
 /** One row: the choice of table, then the Analyse menu, the column picker and the download link. */
 function TableToolbar({ picker, file, tool, perSample, run, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
   return (
-    <div className={s.toolbar}>
+    <div className={s.toolbar} role="group" aria-label="Table">
       <div className={s.what}>{picker}</div>
       {data && <AnalyseMenu file={file} table={data} run={run} target={commandTarget(file, data, perSample)} charting={charting} onChart={onChart} />}
       {data && <ColumnPicker columns={columns.map((c) => ({ ...c, label: columnLabel(c.name, tool) }))} hidden={hidden} onChange={onHide} />}
@@ -255,9 +295,9 @@ function TableHead({ visible, tool, sort, onSort, widths, onResize }: HeadProps)
               className={clsx(s.headCell, c.type === "number" && s.num)}
               aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
             >
-              {/* the heading first, then its width: Tab reads "Condition", then "Width of Condition" */}
-              <SortButton c={c} tool={tool} on={on} sort={sort} onSort={onSort} />
-              <ResizeEdge label={columnLabel(c.name, tool)} width={widths.get(c.name)} onResize={(w) => onResize(c.name, w)} />
+              {/* one tab stop per column: the heading sorts on Enter and resizes with Option (Alt) and the arrows; the edge is the pointer's */}
+              <SortButton c={c} tool={tool} on={on} sort={sort} onSort={onSort} onResize={(w) => onResize(c.name, w)} width={widths.get(c.name)} />
+              <ResizeEdge width={widths.get(c.name)} onResize={(w) => onResize(c.name, w)} />
             </th>
           );
         })}
@@ -266,18 +306,24 @@ function TableHead({ visible, tool, sort, onSort, widths, onResize }: HeadProps)
   );
 }
 
+/** A column's width now: as resized, else as drawn (its heading cell's). */
+const widthOf = (width: number | undefined, inCell: Element | null) => width ?? inCell?.closest("th")?.getBoundingClientRect().width ?? MIN_COL_W;
+
+/** The width ← / → with Option (Alt) step a column to, Home with it back to its own (null); undefined for any other key. */
+function keyedWidth(e: ReactKeyboardEvent, now: number): number | null | undefined {
+  if (!e.altKey || e.metaKey || e.ctrlKey) return undefined;
+  const step = e.key === "ArrowRight" ? COL_STEP : e.key === "ArrowLeft" ? -COL_STEP : 0;
+  if (step) return Math.min(MAX_COL_W, Math.max(MIN_COL_W, now + step));
+  return e.key === "Home" ? null : undefined;
+}
+
 /**
- * A column's right edge: drag it to make the column wider or narrower, double-click it for the
- * column's own width again; from the keyboard, ← and → step it by 8 px and Home gives the
- * column's own width back (a separator a screen reader names with the column).
+ * A column's right edge, for the pointer: drag it to make the column wider or narrower,
+ * double-click it for the column's own width again. The keyboard resizes from the heading.
  */
-function ResizeEdge({ label, width, onResize }: { label: string; width: number | undefined; onResize: (w: number | null) => void }) {
+function ResizeEdge({ width, onResize }: { width: number | undefined; onResize: (w: number | null) => void }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const hint = useId();
-  // the column's width as drawn until it is resized, so the separator always states its value
-  const [drawn, setDrawn] = useState<number | null>(null);
-  useLayoutEffect(() => setDrawn(ref.current?.parentElement?.getBoundingClientRect().width ?? null), [width]);
-  const current = () => width ?? ref.current?.parentElement?.getBoundingClientRect().width ?? MIN_COL_W;
+  const current = () => widthOf(width, ref.current);
   const onPointerDown = (e: ReactPointerEvent<HTMLSpanElement>) => {
     e.preventDefault();
     e.stopPropagation();
@@ -292,47 +338,39 @@ function ResizeEdge({ label, width, onResize }: { label: string; width: number |
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
   };
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLSpanElement>) => {
-    const step = e.key === "ArrowRight" ? COL_STEP : e.key === "ArrowLeft" ? -COL_STEP : 0;
-    if (step) onResize(Math.min(MAX_COL_W, Math.max(MIN_COL_W, current() + step)));
-    else if (e.key === "Home") onResize(null);
-    else return;
-    e.preventDefault();
-  };
-  const now = Math.round(width ?? drawn ?? MIN_COL_W);
-  return (
-    <>
-      <span
-        ref={ref}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={`Width of ${label}`}
-        aria-valuenow={Math.min(MAX_COL_W, Math.max(MIN_COL_W, now))}
-        aria-valuemin={MIN_COL_W}
-        aria-valuemax={MAX_COL_W}
-        aria-describedby={hint}
-        tabIndex={0}
-        className={s.resize}
-        title="Drag to resize; double-click for the column's own width"
-        onPointerDown={onPointerDown}
-        onDoubleClick={() => onResize(null)}
-        onKeyDown={onKeyDown}
-      />
-      {/* hidden: read as the separator's description, never as part of the heading's name */}
-      <span id={hint} hidden>
-        Left and right arrows narrow or widen the column; Home gives it its own width.
-      </span>
-    </>
-  );
+  return <span ref={ref} aria-hidden="true" className={s.resize} title="Drag to resize; double-click for the column's own width" onPointerDown={onPointerDown} onDoubleClick={() => onResize(null)} />;
 }
 
-/** A heading's words, sorting its column (ascending, descending, off) when pressed. */
-function SortButton({ c, tool, on, sort, onSort }: { c: Column; tool: AnalysisId | null; on: boolean; sort: Sort | null; onSort: (sort: Sort | null) => void }) {
+interface SortProps {
+  c: Column;
+  tool: AnalysisId | null;
+  on: boolean;
+  sort: Sort | null;
+  onSort: (sort: Sort | null) => void;
+  width: number | undefined;
+  onResize: (w: number | null) => void;
+}
+
+/** A heading's words, sorting its column (ascending, descending, off) when pressed; with Option (Alt), ← and → narrow or widen it and Home gives it its own width. */
+function SortButton({ c, tool, on, sort, onSort, width, onResize }: SortProps) {
+  const hint = useId();
+  const alt = isMac() ? "Option" : "Alt";
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const next = keyedWidth(e, widthOf(width, e.currentTarget));
+    if (next === undefined) return;
+    e.preventDefault();
+    onResize(next);
+  };
   return (
-    <button type="button" className={s.sortButton} title={c.name} onClick={() => onSort(nextSort(sort, c.index))}>
-      <span className={s.headText}>{columnLabel(c.name, tool)}</span>
-      {on && (sort!.dir === "asc" ? <ArrowUp {...ICON_SM_STRONG} aria-hidden="true" /> : <ArrowDown {...ICON_SM_STRONG} aria-hidden="true" />)}
-    </button>
+    <>
+      <button type="button" className={s.sortButton} title={c.name} aria-describedby={hint} onClick={() => onSort(nextSort(sort, c.index))} onKeyDown={onKeyDown}>
+        <span className={s.headText}>{columnLabel(c.name, tool)}</span>
+        {on && (sort!.dir === "asc" ? <ArrowUp {...ICON_SM_STRONG} aria-hidden="true" /> : <ArrowDown {...ICON_SM_STRONG} aria-hidden="true" />)}
+      </button>
+      <span id={hint} hidden>
+        {alt} with the left and right arrows narrows or widens the column; {alt} with Home gives it its own width.
+      </span>
+    </>
   );
 }
 
