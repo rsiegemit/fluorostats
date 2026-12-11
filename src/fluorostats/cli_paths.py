@@ -9,6 +9,7 @@ outputs before a rerun).
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
@@ -56,15 +57,21 @@ def get_condition(fpath: Path, mode: str | Mapping[Path, str]) -> str:
     return mode[fpath] if isinstance(mode, Mapping) else CONDITION_FROM[mode](fpath)
 
 
+# The roles a --conditions stack may take: a sample, measured, or an extra field (``aux``),
+# recorded with its condition and not measured.
+STACK_ROLES = ("primary", "aux")
+
+
 def condition_groups(
     source: Path, files: list[Path]
 ) -> tuple[list[Path], dict[Path, str], list[dict]]:
-    """``--conditions``: a JSON file ``{"groups": [{"name", "stacks": [{"path"}], "control"?,
-    "color"?}]}`` (a manifest's groups) naming each condition's files, a relative path from
-    the file's own folder. Returns the files to measure in the groups' order, each file's
-    condition, and the groups as recorded (name, control, colour, absolute paths). A file
-    named that is not one of ``files``, or named twice, is a usage error; the files the
-    groups do not name are not measured, and are named on the console."""
+    """``--conditions``: a JSON file ``{"groups": [{"name", "stacks": [{"path", "role"?}],
+    "control"?, "color"?}]}`` (a manifest's groups) naming each condition's files, a relative
+    path from the file's own folder. Returns the files to measure in the groups' order, each
+    file's condition, and the groups as recorded (name, control, colour, absolute paths, and
+    ``role: "aux"`` for an extra field, which is recorded and named on the console, never
+    measured). A file named that is not one of ``files``, or named twice, is a usage error;
+    the files the groups do not name are not measured, and are named on the console."""
 
     def refuse(why: str) -> click.UsageError:
         return click.UsageError(f"--conditions {source}: {why}")
@@ -75,6 +82,7 @@ def condition_groups(
         raise refuse(f"not a JSON object with a list of groups ({e})") from e
     found = {f.resolve(): f for f in files}
     of: dict[Path, str] = {}
+    extras: dict[Path, str] = {}  # extra fields (role aux): recorded with their group, not measured
     recorded: list[dict] = []
     for g in groups if isinstance(groups, list) else [None]:
         if not isinstance(g, dict):
@@ -84,21 +92,33 @@ def condition_groups(
             raise refuse("every group needs a name and a list of stacks")
         if any(r["name"] == name for r in recorded):
             raise refuse(f"two groups are named {name}")
-        paths = []
+        recorded_stacks = []
         for st in stacks:
             raw = st.get("path") if isinstance(st, dict) else None
             if not isinstance(raw, str):
                 raise refuse(f"a stack of {name} has no path")
+            role = st.get("role", "primary")
+            if role not in STACK_ROLES:
+                raise refuse(f"a stack of {name} has an unknown role {role}")
             f = found.get((source.parent / raw).resolve())
             if f is None:
                 raise refuse(f"{raw} is not one of the files found to measure")
-            if f in of:
-                raise refuse(f"{raw} is in both {of[f]} and {name}")
-            of[f] = name
-            paths.append(str(f.resolve()))
+            if f in of or f in extras:
+                raise refuse(f"{raw} is in both {of.get(f) or extras[f]} and {name}")
+            if role == "aux":
+                extras[f] = name
+                recorded_stacks.append({"path": str(f.resolve()), "role": "aux"})
+            else:
+                of[f] = name
+                recorded_stacks.append({"path": str(f.resolve())})
         kept = {k: g[k] for k in ("control", "color") if k in g}
-        recorded.append({"name": name, **kept, "stacks": [{"path": p} for p in paths]})
-    unnamed = [f for f in files if f not in of]
+        recorded.append({"name": name, **kept, "stacks": recorded_stacks})
+    if extras:
+        # each by its path in the folder read (every extra field is one of ``files``)
+        root = Path(os.path.commonpath([f.parent for f in files]))
+        listed = ", ".join(f.relative_to(root).as_posix() for f in extras)
+        click.echo(f"Extra fields, recorded and not measured: {listed}")
+    unnamed = [f for f in files if f not in of and f not in extras]
     if unnamed:
         click.echo(f"Not in --conditions, not measured: {', '.join(f.name for f in unnamed)}")
     return list(of), of, recorded
@@ -330,16 +350,10 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
         for m in {*report.METRICS_2D, *report.METRICS_3D}
         for kind in ("bar", "box")
     ]
-    owned += [
-        output_path / "per_file.csv",
-        output_path / "per_condition.csv",
-        output_path / "failures.csv",
-        output_path / "objects.csv",
-        plot_dir / "summary_panel.png",
-        plot_dir / "pvalues.csv",
-        plot_dir / "omnibus.csv",
-        output_path / "run_config.json",
-    ]
+    from .cli_quant import QUANT_OUTPUTS  # the tables it writes (cli_quant imports this module)
+
+    owned += [output_path / f for f in QUANT_OUTPUTS.values()]
+    owned += [plot_dir / report.SUMMARY_PANEL, output_path / report.RUN_RECORD]
     owned += (output_path / report.OVERLAYS_DIR).rglob("*_overlay.png")
     owned += (output_path / report.LABELS_DIR).rglob("*.tif")
     removed = claim_folder(output_path, tool, owned, overwrite)

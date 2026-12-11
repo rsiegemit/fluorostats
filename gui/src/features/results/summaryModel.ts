@@ -126,6 +126,8 @@ export interface StripGroup {
   censoredAbove?: number;
   /** The smallest bound those samples lie beyond (the shallowest such stack's depth), or null. */
   censorBound?: number | null;
+  /** The deepest of its censored samples' bounds, when they differ (each sample's own stack depth): the bound is then a range. */
+  censorBoundTop?: number | null;
   /** Primary samples with no value because no volume of them could be analysed (usable volume 0). */
   noVolume?: number;
 }
@@ -205,7 +207,7 @@ export function stripGroups(
       nAux: points.length - primary.length,
       missing,
       short: all.length - rows.length,
-      ...(censored.length ? { censoredAbove: censored.length, censorBound: bounds.length ? Math.min(...bounds) : null } : {}),
+      ...(censored.length ? { censoredAbove: censored.length, censorBound: bounds.length ? Math.min(...bounds) : null, censorBoundTop: bounds.length ? Math.max(...bounds) : null } : {}),
       ...(noVolume ? { noVolume } : {}),
     };
   });

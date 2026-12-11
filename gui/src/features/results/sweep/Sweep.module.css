@@ -63,8 +63,15 @@
   font-size: var(--text-md);
 }
 
-.verdict[data-holds="false"] {
+/* orange only where a finished value breaks the conclusion; a neutral sentence keeps the body ink */
+.verdict[data-broken="true"] {
   color: var(--warn);
+}
+
+.again {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
 }
 
 .measureTitle {

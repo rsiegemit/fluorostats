@@ -9,7 +9,7 @@ import { crowded, MOST_COLUMNS } from "./labelLayout";
 import { columnBand, journalSides } from "./dotScales";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
-import { correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
+import { boundSpan, correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
 
 /** A journal's column widths (mm), and how many conditions each starts holding (`startWidth`). */
 const COLUMN_MM = { one: 85, wide: 114, two: 174 } as const;
@@ -32,6 +32,8 @@ export interface FigureOptions {
   pair: Pair | null;
   /** Gridlines behind the data: off by default, as journals print. */
   grid: boolean;
+  /** Every value as a fold of the reference condition's mean (the control, else the first): the paper's fold-change view. */
+  fold: boolean;
   format: "png" | "svg" | "pdf";
 }
 
@@ -65,8 +67,8 @@ export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "wi
 /** Preview pixels per millimetre, at most; wide figures are drawn smaller to fit the sheet. */
 const PX_PER_MM = 6;
 const PREVIEW_MAX_W = 680;
-const MM_PER_INCH = 25.4;
-const PT_PER_INCH = 72;
+export const MM_PER_INCH = 25.4;
+export const PT_PER_INCH = 72;
 const MM_PER_PT = MM_PER_INCH / PT_PER_INCH;
 /** The PNG's resolution: the library's (pubfig.EXPORT_DPI, held equal by tests/test_pubfig.py). */
 export const EXPORT_DPI = 600;
@@ -81,20 +83,34 @@ export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number;
   return { w, h: Math.round(w * FIGURE_ASPECT), fontPx: o.pt * MM_PER_PT * k, pngScale: EXPORT_DPI / MM_PER_INCH / k, ptScale: mm / MM_PER_PT / w };
 }
 
+/**
+ * The measure as a fold of `reference`'s mean: each sample and mean divided by it, the axis named so ("Volume
+ * fraction ÷ mean of GelMA"). Null when the reference has no mean above 0, where a fold means nothing.
+ */
+export function foldOn(metric: MetricSpec, groups: readonly StripGroup[], reference: string | null): { metric: MetricSpec; groups: StripGroup[] } | null {
+  const ref = groups.find((g) => g.name === reference && g.mean !== null) ?? groups.find((g) => g.mean !== null);
+  const base = ref?.mean ?? null;
+  if (!ref || base === null || !(base > 0)) return null;
+  return {
+    metric: { ...metric, format: "fold", unit: "", label: `${metric.label} ÷ mean of ${ref.name}` },
+    groups: groups.map((g) => ({ ...g, mean: g.mean === null ? null : g.mean / base, points: g.points.map((p) => ({ ...p, value: p.value / base })) })),
+  };
+}
+
 /** The caption saved beside the figure: what is drawn, the sizes, and the marked test as the run reported it. */
 export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[], test: Contrast | null, family: TestFamily, o: Pick<FigureOptions, "kind" | "dots"> = { kind: "dots", dots: true }): string {
   const size = (g: StripGroup) => {
     const lacking = g.nPrimary - g.n;
     // a value beyond the depths sampled is right-censored, not missing: said apart, with its bound
     const censored = Math.min(lacking, g.censoredAbove ?? 0);
-    const why = [censored ? `${censored} beyond the stack${g.censorBound != null ? `, λ > ${Number(g.censorBound.toPrecision(3))} µm` : ""}` : "", lacking - censored ? `${lacking - censored} without a value` : ""].filter(Boolean).join("; ");
+    const why = [censored ? `${censored} beyond the stack${g.censorBound != null ? `, λ > ${boundSpan(g.censorBound, g.censorBoundTop, (v) => String(Number(v.toPrecision(3))))} µm` : ""}` : "", lacking - censored ? `${lacking - censored} without a value` : ""].filter(Boolean).join("; ");
     const counted = lacking > 0 ? `${g.n} of ${samplesText(g.nPrimary)} (${why})` : samplesText(g.n);
     return `${g.name}, ${counted}${g.nAux ? `, and ${g.nAux} extra field${g.nAux === 1 ? "" : "s"}` : ""}`;
   };
   const title = axisTitle(metric);
   const hollow = groups.some((g) => g.nAux > 0) && o.dots ? "; hollow dots are extra fields, drawn but not in the means or tests" : "";
   // say what the marks are: a box plot's boxes, a dot plot's mean bars
-  const marks = o.kind === "box" ? "boxes span the first to third quartile with the median across, whiskers reach the furthest sample within 1.5 box heights" : "bars are the condition means";
+  const marks = o.kind === "box" ? "boxes span the first to third quartile with the median across, whiskers reach the furthest sample within 1.5 box heights" : "lines mark the condition means (a condition of one sample has its dot alone)";
   const dots = o.dots ? "Each dot is one sample (one stack); " : "";
   const lead = `${dots}${marks}${hollow}`;
   const lines = [`${title}. ${lead.charAt(0).toUpperCase()}${lead.slice(1)}. ${groups.map(size).join("; ")}.`];

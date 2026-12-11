@@ -19,6 +19,7 @@ import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
 import { RepeatButton } from "./sweep/RepeatButton";
 import s from "./RecordTab.module.css";
+import { APP_NAME } from "@/lib/appName";
 
 /** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without one. */
 function useRecordedTest(run: Run): Tested | null {
@@ -83,7 +84,7 @@ export function RecordTab({ run }: { run: Run }) {
   if (!record) {
     return (
       <EmptyState title="No record in this folder">
-        There is no {RUN_RECORD} here, so the settings and version that made these results are unknown. Results from FluoroStats
+        There is no {RUN_RECORD} here, so the settings and version that made these results are unknown. Results from {APP_NAME}
         always write one; this folder may have been made by hand or copied without it.
       </EmptyState>
     );
@@ -174,7 +175,7 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
           <Badge tone={status.tone}>{status.label}</Badge>
         </Fact>
         {record.title && <Fact label="Title">{record.title}</Fact>}
-        <Fact label="FluoroStats version">{record.version ?? "not recorded"}</Fact>
+        <Fact label={`${APP_NAME} version`}>{record.version ?? "not recorded"}</Fact>
         {record.commit && <Fact label="Source revision">{record.commit}</Fact>}
         {record.python && <Fact label="Python">{record.python}</Fact>}
         {record.manifest && (

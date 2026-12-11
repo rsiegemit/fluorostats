@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState, type RefCallback } from "react";
-import { useAnalyses } from "@/api/hooks";
+import { useCallback, useMemo, useRef, useState, type RefCallback } from "react";
+import { useAnalyses, useCommandCatalog } from "@/api/hooks";
+import { fileLabels, type FileLabels } from "./columnNames";
 import type { AnalysisId } from "@/api/types";
 import { summarySpec, type SummarySpec } from "@/lib/analyses";
 
@@ -7,6 +8,13 @@ import { summarySpec, type SummarySpec } from "@/lib/analyses";
 export function useSummarySpec(tool: AnalysisId | null): SummarySpec | null {
   const { data: catalog } = useAnalyses();
   return tool ? summarySpec(tool, catalog) : null;
+}
+
+/** A run's tables in words, as the analysis and command catalogs name them (`fileLabels`; none until they are read). */
+export function useFileLabels(): FileLabels {
+  const { data: catalog } = useAnalyses();
+  const { data: commands } = useCommandCatalog();
+  return useMemo(() => fileLabels(catalog, commands), [catalog, commands]);
 }
 
 /**

@@ -29,6 +29,8 @@ describe("the line under the image", () => {
   it("says where the pointer is in µm, with the depth only on a side view", () => {
     expect(pointerText({ x: 10, y: 20, z: 3, value: 142 }, META.voxel_size_um, false)).toBe("Pointer at 25, 50 µm, value 142");
     expect(pointerText({ x: 1, y: 2, z: 3, value: null }, META.voxel_size_um, true)).toBe("Pointer at 2.5, 5 µm, 14.4 µm deep");
+    // one precision for the pair, and a reading of a float stack rounded as the others
+    expect(pointerText({ x: 3, y: 5, z: 0, value: 12.345678 }, [1, 3.33, 3.33], false)).toBe("Pointer at 10, 16.7 µm, value 12.35");
   });
 
   it("otherwise gives the stack's size and calibration", () => {

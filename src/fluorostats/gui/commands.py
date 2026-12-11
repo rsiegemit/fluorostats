@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from .. import cli_figures, cli_methods, table_stats
 from ..cli_stats import POWER_OUTPUTS
 from ..cli import cli as _cli
-from .forms import SEGMENTATION_TEXT, Param, Text, click_params
+from .forms import MANN_WHITNEY, SEGMENTATION_TEXT, Param, Text, click_params
 
 CommandId = Literal[
     "stats", "power", "figure", "project", "render", "agreement", "validate", "join"
@@ -80,7 +80,7 @@ class Command(BaseModel):
 
 
 ANALYSIS_LABELS = {
-    "pairs": "Every pair of groups (Mann-Whitney U with Cliff's δ)",
+    "pairs": f"Every pair of groups ({MANN_WHITNEY} U with Cliff's δ)",
     "welch": "Welch t-test (parametric)",
     "stratified": "Within each stratum, pooled (Stouffer)",
     "srh": "Two factors (Scheirer-Ray-Hare)",
@@ -162,7 +162,7 @@ STATS_TEXT = {
     ),
     "analyses": Text(
         "Tests",
-        "Mann-Whitney is the default; Welch's t-test assumes normally distributed values.",
+        f"{MANN_WHITNEY} is the default; Welch's t-test assumes normally distributed values.",
         labels=ANALYSIS_LABELS,
     ),
     "strata": Text(
@@ -530,7 +530,7 @@ def commands() -> list[Command]:
         ),
         Command(
             id="agreement",
-            title="Agreement of two methods",
+            title="Agree with another measure",
             summary="Bland–Altman bias and limits, Lin's CCC and ICC, with 95% intervals.",
             input="table",
             params=_params("agreement", AGREEMENT_TEXT),

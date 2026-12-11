@@ -335,6 +335,25 @@ def test_an_older_record_without_its_analysis_is_read_from_its_tables(env, files
         assert c.get("/api/run", params={"path": str(run)}).json()["tool"] is None
 
 
+def test_a_results_folder_without_its_record_opens_from_its_tables(env):
+    """A results folder from before runs kept a record (or whose record was lost) still
+    opens when its tables say which analysis wrote them; a folder whose tables say
+    nothing stays no run."""
+    c, root = env["client"], env["root"]
+    run = root / "unrecorded"
+    run.mkdir()
+    (run / "auc_per_stack.csv").write_text("stack,condition\na,A\n")
+    info = c.get("/api/run", params={"path": str(run)}).json()
+    assert info["tool"] == "depth" and info["tool_inferred"] is True
+    assert info["config"] == {"tool": "depth"} and "run_config.json" in info["warning"]
+    assert [f["name"] for f in info["files"]] == ["auc_per_stack.csv"]
+    assert c.get("/api/run/zip", params={"path": str(run)}).status_code == 200
+    assert not (run / "run_config.json").exists()  # the folder is only read
+    (run / "auc_per_stack.csv").unlink()
+    assert c.get("/api/run", params={"path": str(run)}).status_code == 404
+    assert c.get("/api/run/zip", params={"path": str(run)}).status_code == 404
+
+
 def test_results_tables_and_raw_files(env):
     c, run = env["client"], env["paths"]["run"]
     info = c.get("/api/run", params={"path": run}).json()
@@ -910,3 +929,40 @@ def test_a_job_waits_for_the_one_it_follows(env):
     assert jobs.wait(behind.id, timeout=60).status == "cancelled"
     (jobs.dir(behind.id) / "spec.json").unlink()
     assert jobs._count(jobs.get(behind.id)) is None
+
+
+def test_the_font_cache_notice_stays_out_of_the_run_log(tmp_path):
+    # matplotlib's first-start notice is about the app, not the run: the log a user
+    # reads keeps only what the analysis printed
+    import subprocess
+
+    from fluorostats.gui.jobs import FONT_CACHE_NOTICE
+
+    jm = JobManager(tmp_path / "w", max_jobs=0)
+    job = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "x")
+    script = f"print({FONT_CACHE_NOTICE!r} + '; this may take a moment.'); print('measured')"
+    proc = subprocess.Popen(
+        [sys.executable, "-c", script], stdout=subprocess.PIPE, start_new_session=True
+    )
+    jm._procs[job.id] = proc
+    jm._save(job.model_copy(update={"status": "running"}))
+    jm._pump(job.id, proc, open(jm.dir(job.id) / "log.txt", "wb"))
+    assert (jm.dir(job.id) / "log.txt").read_text() == "measured\n"
+
+
+def test_jobs_import_the_servers_own_fluorostats(monkeypatch):
+    # an analysis runs the checkout the server runs, never another installed copy
+    import os
+
+    import fluorostats
+    from fluorostats.gui.jobs import job_env
+    from pathlib import Path
+
+    own = str(Path(fluorostats.__file__).resolve().parents[1])
+    env = job_env({"PYTHONPATH": "/elsewhere", "HOME": "/h"})
+    assert env["PYTHONPATH"].split(os.pathsep) == [own, "/elsewhere"]
+    assert env["HOME"] == "/h" and env["MPLBACKEND"] == "Agg"
+    assert job_env({})["PYTHONPATH"] == own
+    # the desktop app's frozen engine carries its own package: nothing to point at
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert "PYTHONPATH" not in job_env({})

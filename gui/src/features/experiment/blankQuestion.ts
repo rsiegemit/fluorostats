@@ -2,7 +2,7 @@
 // Run asks once whether they are blanks or samples, and never decides it from the name.
 // A "Control" condition's "Control 1", "Control 2" are samples; "blank.tif" beside them may not be.
 
-import { basename, dirname, fileStem } from "@/lib/format";
+import { basename, dirname } from "@/lib/format";
 import { isBlankName, isLabelName, isLoneControl, mayBeBlankName, namesControl } from "@/features/library/libraryModel";
 import type { Draft } from "./model";
 import { ROLE } from "@/api/types";
@@ -37,7 +37,8 @@ export interface BlankQuestion {
 export const runStacks = (draft: Draft): RunStack[] =>
   draft.conditions.flatMap((c) => c.stacks.filter((s) => s.role === ROLE.primary).map((s) => ({ path: s.path, condition: c.name })));
 
-/** Why the files are suggested as blanks: alone in a folder named like a blank, or just "control" beside other stacks. */
+/** Why the files are suggested as blanks: alone in a folder named like a blank. A name saying "control" is asked about
+    and never suggested: a control may as well be a sample (an untreated condition) as a no-dye image. */
 function suggestion(stacks: readonly RunStack[], flagged: ReadonlySet<string>): string | null {
   const files = [...flagged];
   const othersIn = (folder: string) => stacks.some((s) => !flagged.has(s.path) && dirname(s.path) === folder);
@@ -45,7 +46,6 @@ function suggestion(stacks: readonly RunStack[], flagged: ReadonlySet<string>): 
   const they = files.length === 1 ? "it is" : "they are";
   // a folder named "Control" is the ambiguous case itself (a Control condition): only "blank" or "no fluo" names a blanks folder
   if (folders.every((f) => isBlankName(f) && !othersIn(f))) return `${they} alone in a folder named like a blank (${folders.map((f) => basename(f)).join(", ")})`;
-  if (files.every((p) => /^control$/i.test(fileStem(basename(p))) && othersIn(dirname(p)))) return `${they} named just “control”, beside other stacks`;
   return null;
 }
 

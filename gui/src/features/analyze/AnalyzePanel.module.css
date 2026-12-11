@@ -178,8 +178,14 @@
   gap: var(--space-3);
   transition: opacity var(--dur) var(--ease-out);
 }
+/* results being recomputed: text turns to the secondary ink, which still reads at 4.5:1; only pictures
+   (charts, thumbnails) fade, so nothing written drops below contrast */
 .stale {
+  color: var(--ink-2);
+}
+.stale :where(svg, canvas, img) {
   opacity: 0.5;
+  transition: opacity var(--dur) var(--ease-out);
 }
 /* the readout keeps its labels readable while the next preview computes: only the numbers dim,
    to the secondary ink, which still reads at 4.5:1 ("Not measured" is in it already) */

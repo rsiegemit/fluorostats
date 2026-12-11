@@ -46,10 +46,11 @@ describe("appMenu", () => {
     run: vi.fn(),
     runBlocked: false,
     canSave: true,
+    canExport: true,
     press: vi.fn(),
     settings: vi.fn(),
     help: vi.fn(),
-    recent: { datasets: [{ path: "/d", label: "Dextran" }], runs: [{ id: "j1", title: "Dextran — rounded structures" }], stacks: ["/d/ALMA 1%/dextran 1.oib"] },
+    recent: { datasets: [{ path: "/d", label: "Dextran" }], runs: [{ id: "j1", title: "Dextran — bright regions" }], stacks: ["/d/ALMA 1%/dextran 1.oib"] },
     open: vi.fn(),
     openRun: vi.fn(),
     clearRecent: vi.fn(),
@@ -94,10 +95,16 @@ describe("appMenu", () => {
     expect(file.find((c) => c.id === "saveExperiment")!.enabled).toBe(false);
   });
 
+  it("dims Export Tables… while no run is shown to export", () => {
+    expect(byId("exportRun").enabled).toBe(true);
+    const none = appMenu({ ...actions, canExport: false }).file.filter((e): e is MenuCommand => e !== "separator");
+    expect(none.find((c) => c.id === "exportRun")!.enabled).toBe(false);
+  });
+
   it("lists recent datasets, runs and stacks under Open Recent, each opening what it names", () => {
     expect(menu.recent.map((g) => [g.title, g.items.map((c) => c.label)])).toEqual([
       ["Datasets", ["Dextran"]],
-      ["Runs", ["Dextran — rounded structures"]],
+      ["Runs", ["Dextran — bright regions"]],
       ["Stacks", ["dextran 1 — ALMA 1%"]],
     ]);
     menu.recent.forEach((g) => g.items[0]!.run());

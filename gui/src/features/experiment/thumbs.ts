@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api } from "@/api/client";
 import { fetchPicture } from "@/lib/thumbPicture";
 import { plainMessage } from "@/lib/plainMessage";
+import { APP_NAME } from "@/lib/appName";
 
 /** Longest side of a thumbnail, in image pixels (a 96 px tile on a 2x screen, rounded up). */
 export const THUMB_PX = 192;
@@ -17,6 +18,8 @@ const AT_ONCE = 2;
 const UNREADABLE_HEADER = "X-Unreadable";
 /** Said when the server gives no reason. */
 const NO_REASON = "it cannot be read";
+/** Why, for the server's refusals of a picture by their HTTP status. */
+const REFUSED: Record<number, string> = { 403: `${APP_NAME} may not read the file it reaches`, 404: "it is no longer there" };
 /** Header of a thumbnail saying how its stack was imaged (`stacks.imaging`), percent-encoded JSON. */
 const IMAGING_HEADER = "X-Imaging";
 
@@ -77,8 +80,9 @@ function noteImaging(path: string, header: string | null) {
 async function fetchThumb(path: string, url: string): Promise<string | null> {
   try {
     const { src, status, headers } = await fetchPicture(url, THUMB_PX);
-    // 204: the server could not read the stack, and its header says why (never a broken picture)
-    const why = status === 204 ? (headers.get(UNREADABLE_HEADER) ?? "") : null;
+    // 204: the server could not read the stack, and its header says why (never a broken picture); any other refusal
+    // (a file gone, or one it may not read) is said too, so the check never waits for it
+    const why = status === 204 ? (headers.get(UNREADABLE_HEADER) ?? "") : status === 200 ? null : (REFUSED[status] ?? "");
     noteUnreadable(path, why === null ? null : plainMessage(decodeURIComponent(why)) || NO_REASON);
     if (status === 200) noteImaging(path, headers.get(IMAGING_HEADER));
     if (status === 200 && !readable.has(path)) {

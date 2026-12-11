@@ -39,7 +39,7 @@ describe("the day's count", () => {
 
 describe("runs and their side runs", () => {
   const plan = job({ id: "plan", kind: "power", parent: "run", total: null, label: "Plan sample size: Density, A against B" });
-  const run = job({ id: "run", label: "Find rounded structures, 2026-12-08", source: "/d/Lab Dextran 19.11.2026" });
+  const run = job({ id: "run", label: "Bright regions in a material, 2026-12-08", source: "/d/Lab Dextran 19.11.2026" });
   const old = job({ id: "old", kind: "depth", label: "Gels" });
   const orphan = job({ id: "orphan", kind: "stats", parent: "gone" });
 
@@ -64,9 +64,9 @@ describe("runs and their side runs", () => {
   });
 
   it("names a run by its dataset with one detail line, and a side run by what it planned", () => {
-    expect(runLabel(run, "Find rounded structures")).toEqual({ title: "Lab Dextran — rounded structures", detail: "15 stacks" });
+    expect(runLabel(run, "Bright regions in a material")).toEqual({ title: "Lab Dextran — bright regions", detail: "15 stacks" });
     expect(runLabel(old, "Dye penetration with depth")).toEqual({ title: "Gels", detail: "Dye penetration · 15 stacks" });
-    expect(runLabel(job({ total: 1, label: "One" }), "Find rounded structures").detail).toBe("Rounded structures · 1 stack");
+    expect(runLabel(job({ total: 1, label: "One" }), "Bright regions in a material").detail).toBe("Bright regions · 1 stack");
     expect(runLabel(plan, "Plan sample size")).toEqual({ title: "Plan sample size", detail: "Density, A against B" });
   });
 });

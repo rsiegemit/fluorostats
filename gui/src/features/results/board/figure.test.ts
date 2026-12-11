@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { figureCaption, kindApplies } from "./figure";
+import { figureCaption, foldOn, kindApplies } from "./figure";
 
 const diameter: MetricSpec = { column: "median_eq_diameter_um", label: "Typical diameter", unit: "µm", format: "number", help: "" };
 const g = (name: string, n: number, nPrimary = n, nAux = 0): StripGroup => ({ name, series: 0, points: [], mean: 1, n, nPrimary, nAux, missing: nPrimary - n });
@@ -9,7 +9,7 @@ const test: Contrast = { metric: "x", window: "", a: "ALMA 1.5%", b: "GelMA", nA
 describe("the caption saved beside a figure", () => {
   it("gives the unit, says a sample is a stack, and counts the stacks without a value and the extra fields drawn", () => {
     expect(figureCaption(diameter, [g("ALMA 1.5%", 4, 5), g("GelMA", 2, 3, 1)], null, { n: 18, ofRun: true })).toBe(
-      "Typical diameter (µm). Each dot is one sample (one stack); bars are the condition means; hollow dots are extra fields, drawn but not in the means or tests. " +
+      "Typical diameter (µm). Each dot is one sample (one stack); lines mark the condition means (a condition of one sample has its dot alone); hollow dots are extra fields, drawn but not in the means or tests. " +
         "ALMA 1.5%, 4 of 5 samples (1 without a value); GelMA, 2 of 3 samples (1 without a value), and 1 extra field.\n",
     );
   });
@@ -42,7 +42,20 @@ describe("the caption of a box plot and of censored values", () => {
     const rej: StripGroup = { name: "4 h", series: 1, points: [], mean: 126, n: 4, nPrimary: 7, nAux: 0, missing: 3 };
     const text = figureCaption(lambda, [rej, cen], null, { n: 18, ofRun: true }, { kind: "box", dots: true });
     expect(text).toContain("boxes span the first to third quartile with the median across");
-    expect(text).not.toContain("bars are the condition means");
+    expect(text).not.toContain("lines mark the condition means");
     expect(text).toContain("4 h, 4 of 7 samples (3 without a value); 24 h, 0 of 6 samples (6 beyond the stack, λ > 475 µm)");
+  });
+});
+
+describe("a figure as fold change (r9 paper main 6)", () => {
+  it("divides every sample and mean by the control's mean, the axis named so", () => {
+    const g = (name: string, values: number[]) => ({ name, series: 0, points: values.map((value) => ({ label: name, value, aux: false })), mean: values.reduce((a, b) => a + b, 0) / values.length, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 });
+    const m = { column: "v", label: "Volume fraction", format: "percent", unit: "", help: "" } as const;
+    const out = foldOn(m, [g("Treated", [4, 8]), g("Control", [2, 2])], "Control")!;
+    expect(out.metric.label).toBe("Volume fraction ÷ mean of Control");
+    expect(out.metric.format).toBe("fold");
+    expect(out.groups[0]!.points.map((p) => p.value)).toEqual([2, 4]);
+    expect(out.groups[0]!.mean).toBe(3);
+    expect(foldOn(m, [g("A", [0, 0]), g("B", [1, 2])], "A")).toBeNull();
   });
 });

@@ -27,15 +27,21 @@ _NUMBER = re.compile(
 # their case ("M", molar, is not "m"): one table with the interface's quantities.ts, so
 # the command line and the interface order a series alike.
 _TABLE = json.loads(Path(__file__).with_name("units.json").read_text(encoding="utf-8"))
+_KINDS = {k: entry for k, entry in _TABLE.items() if isinstance(entry, dict) and "units" in entry}
 _UNITS: dict[str, dict[str, float]] = {
     kind: entry["units"] if entry["case"] else {k.casefold(): v for k, v in entry["units"].items()}
-    for kind, entry in _TABLE.items()
-    if not kind.startswith("_")
+    for kind, entry in _KINDS.items()
 }
-_KEEPS_CASE = {kind for kind, entry in _TABLE.items() if not kind.startswith("_") and entry["case"]}
+_KEEPS_CASE = {kind for kind, entry in _KINDS.items() if entry["case"]}
 # One quantity: a number and its unit, the whole name around them free text.
 _QUANTITY = re.compile(
     r"^(?P<pre>.*?)(?P<num>" + _NUMBER.pattern + r")\s*(?P<unit>°C|%|[A-Za-zµμ]+)(?!\w)"
+)
+# A time word before a number, apart from it ("Day 3", "week_2"; not the label "Day3").
+_LEADING_TIME = re.compile(
+    r"(?<![^\W\d_])(?P<word>" + "|".join(_KINDS["time"]["leading"]) + r")[\s_=:-]+"
+    r"(?P<num>\d+(?:\.\d+)?)(?![\w.])",
+    re.IGNORECASE,
 )
 
 
@@ -63,6 +69,10 @@ def _quantity(name: str) -> tuple[str, float] | None:
     """(family, value in the family's base unit) of a name that is one quantity; the
     family "" for a bare zero."""
     m = _QUANTITY.match(name)
+    leading = _LEADING_TIME.search(name)
+    if m is None and leading is not None:
+        word = leading.group("word").casefold()
+        return "time", _number(leading.group("num")) * _UNITS["time"][word]
     if m is None:
         # a bare zero ("t=0", "0") starts any family's series
         numbers = _NUMBER.findall(name)

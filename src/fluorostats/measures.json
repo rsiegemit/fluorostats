@@ -269,7 +269,8 @@
   "lambda_offset": {
    "label": "Fitted floor",
    "format": "number",
-   "help": "The exponential fit's constant floor, when the fit includes one."
+   "help": "The exponential fit's constant floor, when the fit includes one.",
+   "recordedOnly": true
   },
   "lambda_fit_ok": {
    "label": "Fit accepted",
@@ -297,7 +298,8 @@
   "surface_censored_fraction": {
    "label": "Surface not found",
    "format": "percent",
-   "help": "Share of the field where no sample surface was detected; those pixels are left out of the profile."
+   "help": "Share of the field where no sample surface was detected; those pixels are left out of the profile.",
+   "recordedOnly": true
   },
   "voxel_z_um": {
    "label": "Slice spacing",

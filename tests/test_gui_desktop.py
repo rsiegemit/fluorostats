@@ -338,9 +338,15 @@ def test_the_engine_contract_is_shell_env_wherever_named():
     )
     assert f"<title>{env['APP_NAME']}</title>" in (gui / "index.html").read_text()
     tauri = REPO / "desktop" / "src-tauri"
-    assert json.loads((tauri / "tauri.conf.json").read_text())["productName"] == env["APP_NAME"]
+    conf = json.loads((tauri / "tauri.conf.json").read_text())
+    assert conf["productName"] == env["APP_NAME"]
+    # the executable too, which macOS names in its privacy prompts ("FluoroStats would like
+    # to access files in your Downloads folder"), not the crate's lower-case binary
+    assert conf["mainBinaryName"] == env["APP_NAME"]
     sidecar = (REPO / "desktop" / "sidecar" / "fluorostats_server.py").read_text()
-    assert f'os.environ.get("{env["CACHE_ENV"]}")' in sidecar
+    assert desktop.CACHE_ENV == env["CACHE_ENV"]
+    assert "from fluorostats.gui_defaults import CACHE_ENV" in sidecar
+    assert "os.environ.get(CACHE_ENV)" in sidecar
     rust = "".join(p.read_text() for p in (tauri / "src").glob("*.rs"))
     for key in ("STOP_LINE", "CACHE_ENV", "DATA_DIR_ENV", "SPLASH_WHY", "APP_NAME"):
         assert f'env!("{key}")' in rust, key
@@ -365,3 +371,32 @@ def test_debug_builds_have_their_own_identity():
     assert "tauri.dev.conf.json" in scripts["dev"] and "--debug" in scripts["build:debug"]
     engine = (shell / "src-tauri" / "src" / "engine.rs").read_text()
     assert 'env!("DATA_DIR_ENV")' in engine and "cfg!(debug_assertions)" in engine
+
+
+def test_zoom_steps_are_shell_env_wherever_named():
+    """The zoom steps the interface sends are the ones zoom.rs reads, both from shell.env."""
+    env = _shell_env()
+    steps = {env["ZOOM_IN"], env["ZOOM_OUT"], env["ZOOM_RESET"]}
+    menu = (REPO / "gui" / "src" / "lib" / "host" / "menuKeys.ts").read_text()
+    assert set(re.findall(r'step: "(\w+)"', menu)) == steps
+    assert (
+        set(re.search(r"type ZoomStep = ([^;]*);", menu).group(1).replace('"', "").split(" | "))
+        == steps
+    )
+    zoom = (REPO / "desktop" / "src-tauri" / "src" / "zoom.rs").read_text()
+    for key in ("ZOOM_IN", "ZOOM_OUT", "ZOOM_RESET"):
+        assert f'env!("{key}")' in zoom, key
+    strings = re.findall(r'"(?:[^"\\\n]|\\.)*"', re.sub(r"//[^\n]*", "", zoom))
+    assert not [s for s in strings if s.strip('"') in steps]
+
+
+def test_engine_workers_keep_the_lasting_font_cache():
+    # The freezer's start-up hook points matplotlib at a new temporary folder in every
+    # process, worker processes too, and freeze_support runs a worker and exits: the
+    # lasting cache must be named before it, or 7 workers each re-index the fonts.
+    sidecar = (REPO / "desktop" / "sidecar" / "fluorostats_server.py").read_text()
+    assert sidecar.index('"MPLCONFIGDIR"') < sidecar.index("freeze_support()")
+    smoke = (REPO / "desktop" / "scripts" / "smoke-engine.py").read_text()
+    assert "def worker_cache" in smoke and "worker_cache(" in smoke.split("def check")[1]
+    build = (REPO / "desktop" / "scripts" / "build-sidecar.sh").read_text()
+    assert 'env "$CACHE_ENV=$smoke/cache"' in build
