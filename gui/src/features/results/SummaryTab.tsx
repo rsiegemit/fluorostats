@@ -11,7 +11,7 @@ import { GroupSummarySection } from "./GroupSummarySection";
 import { SampleScatter } from "./SampleCharts";
 import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
-import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
+import { primaryRows, ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import { fileNamed, type Contrast, type MetricSpec } from "./summaryModel";
 import type { Table } from "@/api/types";
 import { FigureSheet } from "./board/FigureSheet";
@@ -22,6 +22,9 @@ import s from "./SummaryTab.module.css";
 
 /** The board's width (px) from which it takes three columns: each panel then still holds a chart of a few conditions at their pitch. */
 const THREE_COLUMNS_W = 1320;
+
+/** The columns panel `i` of `n` spans on a board of `cols`: one, or for the last, every column its row leaves. */
+export const lastSpan = (i: number, n: number, cols: number) => (i === n - 1 ? cols - (i % cols) : 1);
 
 /** Each measure whose value equals that of a measure before it in every row of `table`, with that measure. */
 export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map<string, MetricSpec> {
@@ -48,9 +51,9 @@ export function SummaryTab({ board }: { board: Board }) {
   const cols = boardW >= THREE_COLUMNS_W ? 3 : 2;
   const n = board.shown.length;
   // the panels in the results list's order (strongest first), so the board and its index read alike
-  const panels = strongestMeasures(board.shown, board.testsOf);
+  const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null);
   // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
-  const same = sameAsEarlier(board.table, panels);
+  const same = sameAsEarlier(primaryRows(board.table), panels);
   return (
     <div className={s.page}>
       <BoardBar board={board} />
@@ -59,9 +62,9 @@ export function SummaryTab({ board }: { board: Board }) {
         <p className={s.empty}>No measure is on the board; add one from the list on the left.</p>
       ) : (
         <div ref={boardRef} className={s.board} style={{ "--board-cols": cols } as CSSProperties}>
-          {/* a last panel alone on its row keeps one column, as a graphing app's grid does: never a chart stretched across the row */}
+          {/* the last panel takes what its row leaves, so no half-empty row ends the board (its chart keeps its own pitch) */}
           {panels.map((m, i) => (
-            <ResultPanel key={m.column} board={board} metric={m} index={i} sameAs={same.get(m.column)} />
+            <ResultPanel key={m.column} board={board} metric={m} index={i} span={lastSpan(i, n, cols)} sameAs={same.get(m.column)} />
           ))}
         </div>
       )}

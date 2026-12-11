@@ -70,3 +70,18 @@ describe("a mean's value beside its bar", () => {
     expectClear(cols, placed);
   });
 });
+
+describe("the lead's conditions keep their values (r9 extrusion A4)", () => {
+  it("writes the highest mean's value even when every place near it meets a dot", () => {
+    // a dot sits on every candidate place round the first column's bar
+    const crowd = [];
+    for (let dy = -60; dy <= 60; dy += 4) for (let dx = -40; dx <= 40; dx += 4) crowd.push({ x: 100 + dx, y: 100 + dy });
+    const cols = [
+      { cx: 100, half: 10, y: 100, text: "2,468,489", dots: crowd },
+      { cx: 200, half: 10, y: 150, text: "12", dots: [] },
+    ];
+    const bounds = { left: 0, right: 400, top: 0, bottom: 300 };
+    expect(placeMeans(cols, 11, bounds)[0]).toBeNull();
+    expect(placeMeans(cols, 11, bounds, [0, 1])[0]).not.toBeNull();
+  });
+});

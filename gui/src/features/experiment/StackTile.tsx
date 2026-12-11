@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { opensMenu, type TileAction, TileMenu } from "./TileMenu";
 import clsx from "clsx";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { Check, X } from "lucide-react";
@@ -17,6 +18,26 @@ const MOVE_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 const modifiers = (ev: MouseEvent | KeyboardEvent): Modifiers => ({ shift: ev.shiftKey, toggle: isMac ? ev.metaKey : ev.ctrlKey });
+
+interface ActionsOf {
+  name: string;
+  extra: boolean;
+  usesExtras: boolean;
+  /** The file can be shown in Explore (it was read). */
+  openable: boolean;
+  onOpen: () => void;
+  onLeaveOut: () => void;
+  onExtra: (extra: boolean) => void;
+}
+
+/** A tile's context-menu actions: what its buttons and double-click do, in one place for the keyboard and the pointer. */
+export function tileActions({ name, extra, usesExtras, openable, onOpen, onLeaveOut, onExtra }: ActionsOf): TileAction[] {
+  return [
+    ...(openable ? [{ key: "open", label: "Open in Explore", onSelect: onOpen }] : []),
+    ...(usesExtras ? [{ key: "extra", label: extra ? "Count as a sample" : "Mark as an extra field", onSelect: () => onExtra(!extra) }] : []),
+    { key: "out", label: `Leave ${name} out`, onSelect: onLeaveOut },
+  ];
+}
 
 interface StackTileProps {
   stack: DraftStack;
@@ -57,11 +78,16 @@ interface StackTileProps {
 export function StackTile({ stack, shortName, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
+  const [menu, setMenu] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const extra = usesExtras && stack.role === ROLE.aux;
   const mark = missing ? "missing" : unreadable === undefined ? null : unfit ? "unmeasurable" : "unreadable";
   const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${file}. Double-click to open it in Explore.`;
   const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
-    if (ev.altKey && MOVE_KEYS.includes(ev.key)) {
+    if (opensMenu(ev)) {
+      ev.preventDefault();
+      setMenu(true);
+    } else if (ev.altKey && MOVE_KEYS.includes(ev.key)) {
       ev.preventDefault();
       onMove(ev.key);
     } else if (ev.key === " " || ev.key === "Enter") {
@@ -69,8 +95,10 @@ export function StackTile({ stack, shortName, selected, lifted, slotBefore, uses
       onSelect(modifiers(ev));
     }
   };
+  const actions = tileActions({ name, extra, usesExtras, openable: !mark || mark === "unmeasurable", onOpen, onLeaveOut, onExtra });
   return (
-    <div className={clsx(s.tile, slotBefore && s.slotBefore, selected && s.tileSelected)} data-tile="">
+    <div ref={box} className={clsx(s.tile, slotBefore && s.slotBefore, selected && s.tileSelected)} data-tile="" onContextMenu={(ev) => (ev.preventDefault(), setMenu(true))}>
+      {menu && <TileMenu anchor={box} label={`Actions for ${name}`} actions={actions} onClose={() => setMenu(false)} />}
       <div
         role="button"
         tabIndex={0}

@@ -3,9 +3,12 @@
 // run's conclusion holds at every value, and which value scores best against a ground truth
 // (`gui/sweeps.py` reads the runs).
 
-import type { Analysis, Param, Sweep, SweepScore } from "@/api/types";
+import type { Analysis, Param, Run, Sweep, SweepRun, SweepScore } from "@/api/types";
+import { isManifestKind } from "@/features/experiment/manifest";
+import { isAnalysisId } from "@/lib/analyses";
 import { isFiniteNumber } from "@/lib/format";
-import { isClear } from "../board/words";
+import { ellipsis } from "../board/labelLayout";
+import { isClear, said, SIGNIFICANT } from "../board/words";
 
 const MINUS = "−";
 
@@ -34,16 +37,32 @@ export const FOLDER_PARAM: Param = {
 export const MAX_VALUES = 12;
 /** Significant digits a swept value is written with. */
 const VALUE_DIGITS = 4;
+/** A condition's name in a sentence of the sweep, cut in its middle past this many characters (as the board cuts names). */
+const NAME_CHARS = 40;
+/** Most digits a p or q is written with to tell it from 0.05. */
+const MAX_P_DECIMALS = 6;
 
 /** The settings a run can be repeated at other values of: its number settings and its choices (the threshold method), of an analysis of conditions (a manifest's, or a folder analysis's, whose settings are its command's options). */
 export const sweepable = (analysis: Analysis | undefined): Param[] =>
   (analysis?.params ?? []).filter((p) => (p.kind === "number" || p.kind === "integer" || (p.kind === "choice" && !NOT_SWEPT.has(p.name))) && !JOB_OPTIONS.has(p.name));
+
+/**
+ * Where a run's record keeps the settings it used: a manifest run's resolved manifest; a folder analysis's
+ * record itself (its `resolved` holds only an experiment's conditions, never its settings).
+ */
+export function runSettings(run: Pick<Run, "tool" | "config">): unknown {
+  const config = run.config ?? {};
+  return isAnalysisId(run.tool) && isManifestKind(run.tool) ? (config.resolved ?? config) : config;
+}
 
 /** A choice as the setting names it: "Li (fainter structures)". */
 export const choiceName = (param: Param, value: string) => param.choice_labels?.[value] ?? value;
 
 /** A swept value as people write it: 1.3, 2, 0.25. */
 export const valueText = (v: number) => String(Number(v.toPrecision(VALUE_DIGITS)));
+
+/** A setting's name inside a sentence: its first letter lower case unless the word is an acronym ("accept a fit from R²", "DAPI threshold"). */
+export const inSentence = (label: string) => (/^\p{Lu}\p{Ll}/u.test(label) ? `${label[0]!.toLowerCase()}${label.slice(1)}` : label);
 
 /** The values typed ("1.3, 1.5 2.0"), each once, or why they cannot be run. */
 export function parseValues(text: string): { values: number[]; error: string | null } {
@@ -56,9 +75,9 @@ export function parseValues(text: string): { values: number[]; error: string | n
   return { values, error: null };
 }
 
-/** `param`'s value in a run's resolved manifest (inside its group object when it has one), else its default: a number, or a choice's own value. */
-export function settingValue(resolved: unknown, param: Param): number | string | null {
-  const m = (resolved ?? {}) as Record<string, unknown>;
+/** `param`'s value in a run's settings (`runSettings`; inside its group object when it has one), else its default: a number, or a choice's own value. */
+export function settingValue(settings: unknown, param: Param): number | string | null {
+  const m = (settings ?? {}) as Record<string, unknown>;
   const holder = param.group ? m[param.group] : m;
   const v = holder && typeof holder === "object" ? (holder as Record<string, unknown>)[param.name] : undefined;
   const found = v === undefined ? param.default : v;
@@ -77,6 +96,9 @@ export const listValues = (values: readonly number[]) => listNames(values.map(va
 /** A value of the sweep as people name it: the number, or the choice's or folder's name at that place. */
 export const nameOf = (sweep: Pick<Sweep, "names">, value: number): string => (sweep.names?.length ? (sweep.names[value] ?? valueText(value)) : valueText(value));
 
+/** A condition's name in a sentence: "condition 2" for a bare number, a long name cut in its middle. */
+const conditionText = (name: string) => ellipsis(said(name), NAME_CHARS);
+
 export interface Reading {
   value: number;
   /** The value as people name it (`nameOf`). */
@@ -87,6 +109,8 @@ export interface Reading {
   unknown: "censored" | null;
   /** The samples whose value lies beyond the depths sampled (right-censored), over every condition. */
   censored: number;
+  /** The conditions without a value at this value: a trend along the order leaves them out, so none is read. */
+  missing: string[];
   /** q of the run's own test of the highest mean against the lowest (Benjamini–Hochberg, as on its board); null untested. */
   q: number | null;
   rho: number | null;
@@ -112,15 +136,18 @@ export function readings(sweep: Sweep, measure: string): Reading[] {
     const tied = top ? means.filter((m) => m.mean === top.mean).length > 1 : false;
     // a trend over fewer than three conditions, or one that leaves a condition out (no value, every one beyond the depths
     // sampled), is not a trend along the order: read as none, as the trend test itself says (`partialTrend`)
-    const trend = partialTrend(sweep, measure, value) ? undefined : sweep.trends.find((t) => t.measure === measure && t.value === value);
+    // nor is one over right-censored values (the trend run refuses it too): the means leave them out, biased low
+    const trend = partialTrend(sweep, measure, value) || censored ? undefined : sweep.trends.find((t) => t.measure === measure && t.value === value);
     // a censored condition may lie above every measured mean: never name a highest one then
     const named = top && !tied && !censored ? top.condition : null;
+    const valued = conditionsWithValue(sweep, measure, value);
     return {
       value,
       name: nameOf(sweep, value),
       highest: named,
       unknown: top && censored ? "censored" : null,
       censored,
+      missing: sweep.conditions.filter((c) => !valued.includes(c)),
       q: top && bottom && top !== bottom ? pairQ(sweep, measure, value, top.condition, bottom.condition) : null,
       rho: trend?.rho ?? null,
       p: trend?.p ?? null,
@@ -148,20 +175,50 @@ export function unchangedBySetting(sweep: Sweep, measure: string): boolean {
 
 /** ρ signed, two decimals: "+0.86", "−0.40". */
 export const rhoText = (rho: number | null) => (isFiniteNumber(rho) ? `${rho < 0 ? MINUS : "+"}${Math.abs(rho).toFixed(2)}` : "not computed");
-/** A p in words: "p 0.03", "p < 0.001". */
-export const pText = (p: number | null) => (isFiniteNumber(p) ? (p < 0.001 ? "p < 0.001" : `p ${p.toFixed(p < 0.01 ? 3 : 2)}`) : "no p");
+
+/** A p or q's digits: two decimals (three below 0.01), more when fewer would round it across 0.05 ("0.0502", never "0.05" for one that is not clear). */
+function decidingDigits(v: number): string {
+  let d = v < 0.01 ? 3 : 2;
+  const crosses = (t: string) => Number(t) === SIGNIFICANT ? v !== SIGNIFICANT : Number(t) < SIGNIFICANT !== v < SIGNIFICANT;
+  while (d < MAX_P_DECIMALS && crosses(v.toFixed(d))) d += 1;
+  return v.toFixed(d);
+}
+/** A p in words: "p 0.03", "p 0.0502", "p < 0.001". */
+export const pText = (p: number | null) => (isFiniteNumber(p) ? (p < 0.001 ? "p < 0.001" : `p ${decidingDigits(p)}`) : "no p");
 /** A q in words: "q 0.03", "q < 0.001". */
 const qText = (q: number | null) => pText(q).replace(/^p/, "q").replace(/^no q$/, "not tested");
 
 /** Said once above a sweep: reading the best of several settings tried inflates false positives. */
 export const SWEEP_CAVEAT = "Settings tried after seeing the data are not independent tests: report the setting chosen before the experiment, and treat the others as a check on it.";
 
+/** Said where a trend is claimed: the sweep tests it itself, the run's board does not. */
+export const TREND_NOTE = "The trend is this sweep's own Spearman test along the conditions' order, not one of the board's tests.";
+
+/** Why no conclusion is tested in this sweep (its runs counted time points as samples), with the files behind each condition; null when its tests are read. */
+export function untestedText(sweep: Pick<Sweep, "untested" | "files" | "conditions">): string | null {
+  if (!sweep.untested) return null;
+  const counts = sweep.conditions.map((c) => sweep.files?.[c]).filter(isFiniteNumber);
+  const files = counts.length ? ` (${listNames(counts.map(String))} files)` : "";
+  return `No test is possible: ${sweep.untested}${files}.`;
+}
+
 export interface Verdict {
   /** The conclusion at the run's own value, in a few words; null when there is none to test. */
   claim: string | null;
+  /** Whether it holds at every value, every value having finished. */
   holds: boolean;
+  /** Whether a finished value breaks it: the one case said as a caution. */
+  broken: boolean;
   sentence: string;
 }
+
+/** What else the verdict needs: the values still running (named), and why nothing is tested (`untestedText`). */
+export interface VerdictContext {
+  waiting?: readonly string[];
+  untested?: string | null;
+}
+
+const none = (sentence: string): Verdict => ({ claim: null, holds: false, broken: false, sentence });
 
 /** Where the highest mean lies at a value that does not name one: "not known at 0.95 (3 values beyond the depths sampled)". */
 const noHighest = (r: Reading) => (r.unknown === "censored" ? `which condition is highest is not known at ${r.name} (${r.censored} ${r.censored === 1 ? "value lies" : "values lie"} beyond the depths sampled)` : `no one condition is highest at ${r.name}`);
@@ -169,21 +226,29 @@ const noHighest = (r: Reading) => (r.unknown === "censored" ? `which condition i
 /** Why a reading breaks the claim (the clear difference, the clear trend), or null when it keeps it. */
 function breaks(r: Reading, base: Reading, difference: boolean, trend: boolean): string | null {
   if (difference) {
-    if (r.highest !== base.highest) return r.highest ? `${r.highest} is highest at ${r.name}` : noHighest(r);
+    if (r.highest !== base.highest) return r.highest ? `${conditionText(r.highest)} is highest at ${r.name}` : noHighest(r);
     if (!isClear(r.q)) return `the difference is not clear at ${r.name} (${qText(r.q)})`;
   }
   if (!trend) return null;
+  if (r.censored) return `at ${r.name} ${r.censored} ${r.censored === 1 ? "value lies" : "values lie"} beyond the depths sampled, so no trend is read there`;
+  if (r.missing.length) return `at ${r.name} ${listNames(r.missing.map(conditionText))} ${r.missing.length === 1 ? "has" : "have"} no value, so no trend runs over every condition`;
   if (!isClear(r.trendQ)) return `the trend is not clear at ${r.name} (ρ ${rhoText(r.rho)}, ${qText(r.trendQ)})`;
   if (Math.sign(r.rho ?? 0) !== Math.sign(base.rho ?? 0)) return `the trend reverses at ${r.name} (ρ ${rhoText(r.rho)})`;
   return null;
 }
 
-/** Where the highest mean lies across the sweep, as a description, not a conclusion. */
-function highestAcross(rs: readonly Reading[], base: Reading): string {
+/** " Waiting for Li and Yen." while values are still running. */
+const waitingText = (waiting: readonly string[]) => (waiting.length ? ` Waiting for ${listNames(waiting)}.` : "");
+
+/** Where the highest mean lies across the values finished, as a description, not a conclusion. */
+function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly string[]): string {
+  const top = conditionText(base.highest!);
   const same = rs.filter((r) => r.highest === base.highest).map((r) => r.name);
-  const other = rs.filter((r) => r.highest !== base.highest).map((r) => (r.highest ? `${r.highest} at ${r.name}` : noHighest(r)));
-  if (!other.length) return rs.length === 1 ? `The highest mean is ${base.highest} at the one value finished so far.` : `The highest mean stays ${base.highest} at all ${rs.length} values.`;
-  return `The highest mean is ${base.highest} at ${listNames(same)}; ${other.join("; ")}.`;
+  const other = rs.filter((r) => r.highest !== base.highest).map((r) => (r.highest ? `${conditionText(r.highest)} at ${r.name}` : noHighest(r)));
+  if (rs.length === 1) return `The highest mean is ${top} at the one value finished so far.`;
+  const all = waiting.length ? `the ${rs.length} values finished so far` : `all ${rs.length} values`;
+  if (!other.length) return `The highest mean stays ${top} at ${all}.`;
+  return `The highest mean is ${top} at ${listNames(same)}; ${other.join("; ")}.`;
 }
 
 /**
@@ -191,27 +256,50 @@ function highestAcross(rs: readonly Reading[], base: Reading): string {
  * run's own rules (q < 0.05, as on its board): a clear difference between the highest and the lowest mean
  * keeps the same condition highest and stays clear; when the conditions form an ordered series (`ordered`),
  * a clear trend (its q over the run's measures) stays clear and of the same sign. A highest mean that is
- * not clear is described, never called a conclusion; and none is named where values are right-censored.
+ * not clear is described, never called a conclusion; none is named where values are right-censored; nothing
+ * is tested when the runs counted time points as samples; and nothing is said to hold before a second value
+ * has finished, nor to hold everywhere while values are still running.
  */
-export function verdict(rs: readonly Reading[], parentValue: number, ordered: boolean): Verdict {
+export function verdict(rs: readonly Reading[], parentValue: number, ordered: boolean, context: VerdictContext = {}): Verdict {
+  const waiting = context.waiting ?? [];
+  if (context.untested) return none(context.untested);
   const base = rs.find((r) => r.value === parentValue);
   if (!base || !base.highest) {
     const why = base?.unknown === "censored" ? `${noHighest(base)}. Compare the AUC, which is not censored` : "no one condition is highest";
-    return { claim: null, holds: false, sentence: `There is no conclusion to test at this run's own value: ${why}.` };
+    return none(`There is no conclusion to test at this run's own value: ${why}.`);
   }
   const difference = isClear(base.q);
   const trend = ordered && isClear(base.trendQ) && isFiniteNumber(base.rho) && base.rho !== 0;
   if (!difference && !trend) {
-    return { claim: null, holds: false, sentence: `No difference is clear at this run's own value (${qText(base.q)}), so there is no conclusion to test. ${highestAcross(rs, base)}` };
+    return none(`No pair of conditions differs clearly at this run's own value (the highest mean against the lowest, ${qText(base.q)}), so there is no conclusion to test. ${highestAcross(rs, base, waiting)}${waitingText(waiting)}`);
   }
-  const claim = [difference ? `${base.highest} highest` : "", trend ? `trend ρ ${base.rho! > 0 ? ">" : "<"} 0` : ""].filter(Boolean).join("; ");
+  const claim = [difference ? `${conditionText(base.highest)} highest` : "", trend ? `trend along the conditions' order ρ ${base.rho! > 0 ? ">" : "<"} 0` : ""].filter(Boolean).join("; ");
+  const note = trend ? ` ${TREND_NOTE}` : "";
+  if (rs.length < 2) {
+    const why = waiting.length ? `waiting for ${listNames(waiting)}` : "no other value finished";
+    return { claim, holds: false, broken: false, sentence: `The conclusion (${claim}) is not yet tested at another value: ${why}.${note}` };
+  }
   const why = rs.map((r) => ({ r, why: breaks(r, base, difference, trend) }));
   const kept = why.filter((w) => !w.why).map((w) => w.r.name);
   const lost = why.filter((w) => w.why);
-  if (!lost.length) return { claim, holds: true, sentence: `The conclusion (${claim}) holds at all ${rs.length} values (${listNames(kept)}).` };
+  if (!lost.length) {
+    const where = waiting.length ? `at the ${rs.length} values finished so far (${listNames(kept)})` : `at all ${rs.length} values (${listNames(kept)})`;
+    return { claim, holds: !waiting.length, broken: false, sentence: `The conclusion (${claim}) holds ${where}.${waitingText(waiting)}${note}` };
+  }
   const where = kept.length ? `holds at ${listNames(kept)} but not at ${listNames(lost.map((w) => w.r.name))}` : "holds at no other value";
-  return { claim, holds: false, sentence: `The conclusion (${claim}) ${where}: ${lost.map((w) => w.why).join("; ")}.` };
+  return { claim, holds: false, broken: true, sentence: `The conclusion (${claim}) ${where}: ${lost.map((w) => w.why).join("; ")}.${waitingText(waiting)}${note}` };
 }
+
+/** A job's states that end it without its results. */
+const ENDED = ["failed", "cancelled", "interrupted"];
+const STILL = ["queued", "running"];
+
+/** The values whose runs are still to finish, as people name them. */
+export const waitingFor = (sweep: Sweep): string[] => sweep.runs.filter((r) => STILL.includes(r.status)).map((r) => nameOf(sweep, r.value));
+
+/** The repeats that ended without results (a failed run that still wrote its tables is not one): run again with their own values. */
+export const missingRuns = (sweep: Sweep): SweepRun[] =>
+  sweep.runs.filter((r) => !r.parent && ENDED.includes(r.status) && r.setting_value != null && !sweep.means.some((m) => m.value === r.value));
 
 /** How many of the sweep's runs have finished, said when some are still running or failed. */
 export function progressText(sweep: Sweep): string | null {
@@ -219,32 +307,36 @@ export function progressText(sweep: Sweep): string | null {
   if (done === sweep.runs.length) return null;
   const failed = sweep.runs.filter((r) => ENDED.includes(r.status)).map((r) => nameOf(sweep, r.value));
   const head = `${done} of ${sweep.runs.length} runs ${done === 1 ? "has" : "have"} finished`;
-  return failed.length ? `${head}; the run at ${listNames(failed)} did not finish, so that value is missing.` : `${head}; the rest appear as they finish.`;
+  if (!failed.length) return `${head}; the rest appear as they finish.`;
+  const one = failed.length === 1;
+  return `${head}; the ${one ? "run" : "runs"} at ${listNames(failed)} did not finish, so ${one ? "that value is" : "those values are"} missing.`;
 }
-
-/** A job's states that end it without its results. */
-const ENDED = ["failed", "cancelled", "interrupted"];
 
 /** The scores a sweep's runs were given, in the order the score table lists them. */
 export const scoreMeasures = (sweep: Sweep): string[] => [...new Set((sweep.scores ?? []).map((s) => s.measure))];
 
+/** The runs whose score is still to come (queued behind its run, or being computed). */
+const scoresWaiting = (sweep: Sweep) => sweep.runs.filter((r) => r.score === "queued" || r.score === "running");
+
 /** How many runs of the sweep are still to be scored, said while some are, and which scores did not finish; null otherwise. */
 export function scoringText(sweep: Sweep): string | null {
   const asked = sweep.runs.filter((r) => r.score);
-  const waiting = asked.filter((r) => r.score === "queued" || r.score === "running").length;
+  const waiting = scoresWaiting(sweep).length;
   const failed = asked.filter((r) => ENDED.includes(r.score!)).map((r) => nameOf(sweep, r.value));
   const notes = [waiting ? `${waiting} of ${asked.length} scores are still being computed` : "", failed.length ? `the score at ${listNames(failed)} did not finish` : ""].filter(Boolean);
   return notes.length ? `${notes.join("; ")}.`.replace(/^./, (c) => c.toUpperCase()) : null;
 }
 
 /** A score with its interval: "0.91 (95% CI 0.88–0.94)". */
-const scoreText = (s: SweepScore) => `${s.mean!.toFixed(2)}${isFiniteNumber(s.ci_low) && isFiniteNumber(s.ci_high) ? ` (95% CI ${s.ci_low.toFixed(2)}–${s.ci_high.toFixed(2)})` : ""}`;
+export const scoreText = (s: SweepScore) => `${s.mean!.toFixed(2)}${isFiniteNumber(s.ci_low) && isFiniteNumber(s.ci_high) ? ` (95% CI ${s.ci_low.toFixed(2)}–${s.ci_high.toFixed(2)})` : ""}`;
 
 /**
  * Where `measure` scores highest (a higher score is better for every score), against the run's own value
  * (`parentValue`): whether the best one's 95% interval lies above the run's own, said plainly, never as a test.
+ * Nothing is named highest while a score is still to come: a value not yet scored may score higher.
  */
 export function bestScore(sweep: Sweep, measure: string, parentValue: number | null): string | null {
+  if (scoresWaiting(sweep).length) return null;
   const rows = (sweep.scores ?? []).filter((s) => s.measure === measure && isFiniteNumber(s.mean)).sort((a, b) => b.mean! - a.mean!);
   const best = rows[0];
   if (!best) return null;

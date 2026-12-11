@@ -73,7 +73,7 @@ for (const viewport of [
       expect(body).toMatchObject({ kind: "join", input_file: path.join(dataRoot(), "join", "run_table.csv"), params: { other: path.join(dataRoot(), "join", "manual_counts.csv"), keys: ["stack"] } });
 
       // six of the eight stacks have a manual count; the joined table holds both methods
-      const agreement = await analyseTable(page, "joined.csv", "Agreement of two methods…", "Agreement of two methods");
+      const agreement = await analyseTable(page, "joined.csv", "Agree with another measure…", "Agree with another measure");
       await expect(tabPanel(page).getByText(/^6 rows · 20 columns$/)).toBeVisible();
       await agreement.getByRole("combobox", { name: "First method" }).selectOption("auto_count");
       await agreement.getByRole("combobox", { name: "Second method" }).selectOption("manual_count");

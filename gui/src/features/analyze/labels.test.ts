@@ -1,7 +1,7 @@
 import type { DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { depthChartModel, depthPoints, nearestIndex, surfaceReference } from "./depthGeometry";
 import { channelUsed } from "@/lib/channelName";
-import { aucRows, besideReadout, domainStats, lambdaText, liveReadout, measuredRows, quant3dView, sliceOf, sortStructures, structurePoints, surfaceRows, toStructures, uniqueWarnings } from "./labels";
+import { aucRows, besideReadout, diffuseCaution, domainStats, lambdaText, liveReadout, measuredRows, positionCaveat, quant3dView, sliceOf, sortStructures, structurePoints, surfaceRows, toStructures, uniqueWarnings } from "./labels";
 
 const found = (summary: Record<string, Scalar>) => ({ summary }) as PreviewOut;
 
@@ -271,5 +271,24 @@ describe("structurePoints", () => {
         { x: 55.5, y: 40, label: "Structure 2" },
       ] },
     ]);
+  });
+});
+
+describe("a 3D preview of diffuse signal", () => {
+  it("cautions when most of the stack is signal in thousands of pieces, and only then", () => {
+    expect(diffuseCaution({ volume_fraction: 0.4, n_components: 62000 })).toBe("This looks like diffuse signal, not a network: most of the stack is signal, in thousands of pieces. If a dye fills the sample, try Dye penetration with depth.");
+    expect(diffuseCaution({ volume_fraction: 0.4, n_components: 12 })).toBeNull();
+    expect(diffuseCaution({ volume_fraction: 0.03, n_components: 62000 })).toBeNull();
+    expect(diffuseCaution({})).toBeNull();
+  });
+});
+
+describe("numbers from channels taken by position", () => {
+  it("are marked beside the readout, naming which channel was guessed", () => {
+    const w = (role: string, i: number) => `no channel name identifies the ${role} channel among ['Ch1', 'Ch2']; using channel ${i} by position`;
+    expect(positionCaveat([w("live", 0)])).toBe("These numbers assume the live channel was taken by position: no channel name said which. Check them under Settings.");
+    expect(positionCaveat([w("live", 0), w("dead", 1)])).toContain("live and dead channels were taken");
+    expect(positionCaveat(["other"])).toBeNull();
+    expect(positionCaveat(undefined)).toBeNull();
   });
 });

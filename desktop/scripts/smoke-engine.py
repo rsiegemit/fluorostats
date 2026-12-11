@@ -11,7 +11,9 @@ the app then fails on the user's data. This runs the same small exercise twice:
       in the frozen engine: the same exercise, then imports every recorded module.
 
 The check exits non-zero, naming what is missing, when the frozen engine cannot read a
-fixture, save a figure or import a module the source install used.
+fixture, save a figure or import a module the source install used, or when a worker
+process of it would not use the lasting matplotlib cache under WORK/cache (build-sidecar.sh
+names it, as the app does): a worker that re-indexes the fonts costs seconds per run.
 """
 
 import importlib
@@ -130,6 +132,19 @@ def import_all(names: list[str]) -> list[str]:
     return failed
 
 
+def worker_cache(work: Path) -> list[str]:
+    """A worker process's matplotlib cache folder, which must lie in WORK/cache."""
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(max_workers=1) as pool:
+        found = pool.submit(os.getenv, "MPLCONFIGDIR").result()
+    expected = work / "cache"
+    if found and Path(found).is_relative_to(expected):
+        return []
+    return [f"a worker's matplotlib cache is {found}, not under {expected}"]
+
+
 def loaded() -> list[str]:
     return sorted(name for name in sys.modules if name.split(".")[0] not in IGNORED + EXCLUDED)
 
@@ -155,7 +170,7 @@ def check(work: Path) -> None:
     plan = json.loads((work / "expect.json").read_text())
     problems = read_fixtures(work, plan["fixtures"]) + make_figure(work)
     problems += save_formats(plan["formats"])[1]
-    problems += import_all(plan["modules"])
+    problems += import_all(plan["modules"]) + worker_cache(work)
     if problems:
         sys.exit(
             "smoke: the frozen engine lacks what the source install uses:\n  "

@@ -13,6 +13,9 @@ from typing import Any, Literal, NamedTuple
 import click
 from pydantic import BaseModel
 
+# The rank test every comparison runs, spelt one way wherever the interface names it.
+MANN_WHITNEY = "Mann–Whitney"
+
 ParamKind = Literal[
     "number",
     "integer",

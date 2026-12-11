@@ -94,7 +94,7 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, also, ratio, where,
     mean and difference), the Bland-Altman plot (PNG, PDF, SVG) and run_config.json.
     """
     owned = [output_dir / n for n in (*AGREEMENT_TABLES, *AGREEMENT_EXTRA_TABLES)]
-    owned += [*figure_paths(output_dir, AGREEMENT_FIGURE), output_dir / "run_config.json"]
+    owned += [*figure_paths(output_dir, AGREEMENT_FIGURE), output_dir / report.RUN_RECORD]
     methods = [method_a, *also]
     try:
         df = table_stats.load_table(table, where)
@@ -173,7 +173,7 @@ def join_cmd(table, other, output_dir, keys, overwrite):
     added; one OTHER also has is suffixed with OTHER's file name) and run_config.json.
     A row of TABLE with no match is left out and counted.
     """
-    owned = [output_dir / JOINED_TABLE, output_dir / "run_config.json"]
+    owned = [output_dir / JOINED_TABLE, output_dir / report.RUN_RECORD]
     try:
         joined = table_join.join_tables(
             read_table(table), read_table(other), list(keys), other.stem
@@ -283,7 +283,7 @@ def validate_cmd(pred, truth, output_dir, iou, batch, against, pair_by, overwrit
         return
     if against is not None:
         raise click.UsageError("--against compares two folders of segmentations: add --batch")
-    owned = [output_dir / n for n in (*VALIDATE_TABLES, "run_config.json")]
+    owned = [output_dir / n for n in (*VALIDATE_TABLES, report.RUN_RECORD)]
     try:
         p, t = _pair(pred, truth)
         previous = _claim(output_dir, "validate", owned, [pred, truth], overwrite)
@@ -350,7 +350,7 @@ def _score_folder(pred: Path, truth: Path, iou: float, pair_by: str = "name", ec
 
 def _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by="name"):
     """`validate_cmd` --batch: score two folders image by image (`validate_batch`)."""
-    owned = [output_dir / n for n in (*VALIDATE_TABLES, *BATCH_TABLES, "run_config.json")]
+    owned = [output_dir / n for n in (*VALIDATE_TABLES, *BATCH_TABLES, report.RUN_RECORD)]
     try:
         table, curves, lone_p, lone_t = _score_folder(pred, truth, iou, pair_by)
         other = None if against is None else _score_folder(against, truth, iou, pair_by, False)[0]

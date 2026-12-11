@@ -1,4 +1,5 @@
 import { samplesText } from "./board/words";
+import { NO_SAMPLE_VALUE } from "./board/words";
 import { useState } from "react";
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
@@ -72,7 +73,7 @@ export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: Stri
     return (
       <figure className={s.card}>
         <ChartTitle metric={metric} />
-        <p className={s.noData}>No sample has a value for this measure.</p>
+        <p className={s.noData}>{NO_SAMPLE_VALUE}</p>
       </figure>
     );
   }

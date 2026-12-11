@@ -3,6 +3,7 @@ import { EmptyState, Skeleton } from "@/components";
 import { resultsHref } from "./jobModel";
 import { JobRow } from "./JobRow";
 import s from "./JobsIndicator.module.css";
+import { APP_NAME } from "@/lib/appName";
 
 interface JobsListProps {
   jobs: Job[];
@@ -28,7 +29,7 @@ export function JobsList({ jobs, loading, failed, now, cancelling, cancelError, 
         </div>
       ) : failed && jobs.length === 0 ? (
         <EmptyState title="Runs could not be loaded">
-          The FluoroStats server did not answer. Check that it is still running, then reopen this list.
+          The {APP_NAME} server did not answer. Check that it is still running, then reopen this list.
         </EmptyState>
       ) : jobs.length === 0 ? (
         <EmptyState title="No analyses yet">

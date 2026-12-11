@@ -8,6 +8,7 @@ import { groupRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { basename, dirname } from "@/lib/format";
 import { OpenRunFolder } from "./OpenRunFolder";
 import s from "./RunsRail.module.css";
+import { APP_NAME } from "@/lib/appName";
 
 interface Props {
   jobs: Job[];
@@ -74,7 +75,7 @@ function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps)
     );
   }
   if (failed && jobs.length === 0) {
-    return <p className={s.note}>The list of runs could not be loaded. Check that FluoroStats is still running, then reload the page.</p>;
+    return <p className={s.note}>The list of runs could not be loaded. Check that {APP_NAME} is still running, then reload the page.</p>;
   }
   if (jobs.length === 0) {
     return <p className={s.note}>No runs yet</p>;

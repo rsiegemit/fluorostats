@@ -74,10 +74,10 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
         "Gels · Brighter than surroundings by 1.3",
         "Gels · Brighter than surroundings by 2",
     ]
-    assert started[0]["output_dir"] == str(out.with_name("enrich enrich 1.3"))
+    assert started[0]["output_dir"] == str(out.with_name("enrich_enrich-1.3"))
     for j in started:
         assert jobs.wait(j["id"], timeout=300).status == "succeeded"
-    record = json.loads((out.with_name("enrich enrich 1.3") / "run_config.json").read_text())
+    record = json.loads((out.with_name("enrich_enrich-1.3") / "run_config.json").read_text())
     assert record["sweep"] == {"setting": "enrich", "value": 1.3, "parent": str(out)}
     assert record["resolved"]["params"]["enrich"] == 1.3
     assert "sweep" not in json.loads((out / "run_config.json").read_text())
@@ -87,7 +87,7 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
     assert again.status_code == 422 and "itself a repeat" in again.text
 
     # from the parent or from a repeat, the same sweep
-    for folder in (out, out.with_name("enrich enrich 2")):
+    for folder in (out, out.with_name("enrich_enrich-2")):
         s = c.post("/api/sweep", json={"path": str(folder), "order": ["B", "A", "gone"]})
         assert s.status_code == 200, s.text
         body = s.json()
@@ -150,10 +150,10 @@ def test_a_folder_analysis_is_repeated_and_read_back_as_a_sweep(env, grouped):
     assert child["sweep"] == {"setting": "threshold_scale", "value": 0.8, "parent": str(out)}
     assert jobs.wait(child["id"], timeout=300).record
     record = json.loads(
-        (out.with_name(f"{out.name} threshold_scale 0.8") / "run_config.json").read_text()
+        (out.with_name(f"{out.name}_threshold_scale-0.8") / "run_config.json").read_text()
     )
     assert record["threshold_scale"] == 0.8
-    for folder in (out, out.with_name(f"{out.name} threshold_scale 0.8")):
+    for folder in (out, out.with_name(f"{out.name}_threshold_scale-0.8")):
         body = c.post("/api/sweep", json={"path": str(folder)}).json()
         assert [r["value"] for r in body["runs"]] == [0.8, 0.9]  # the run's own, the default
         assert body["tool"] == "quant3d" and body["setting"] == "threshold_scale"
@@ -354,8 +354,8 @@ def test_a_run_is_repeated_at_each_threshold_method_and_each_repeat_scored(env):
     assert started[1]["after"] == started[0]["id"] and started[1]["total"] is None
     assert started[0]["label"] == "Nuclei · Signal threshold Otsu (most stacks)"
     assert started[1]["label"] == f"Score a segmentation: {started[0]['label']}"
-    assert started[1]["output_dir"] == started[0]["output_dir"] + " scores"
-    assert Path(started[0]["output_dir"]).name == f"{Path(run.output_dir).name} threshold otsu"
+    assert started[1]["output_dir"] == started[0]["output_dir"] + "_scores"
+    assert Path(started[0]["output_dir"]).name == f"{Path(run.output_dir).name}_threshold-otsu"
     for j in started:
         assert jobs.wait(j["id"], timeout=300).status == "succeeded", jobs.log(j["id"])[0]
     assert jobs.get(started[1]["id"]).total == 2  # counted once the repeat wrote its labels
@@ -381,8 +381,8 @@ def test_a_folder_run_is_repeated_on_other_folders_against_each_folders_truth(en
     assert r.status_code == 201, r.text
     started = r.json()
     assert [Path(j["output_dir"]).name for j in started[::2]] == [
-        f"{Path(run.output_dir).name} f50",
-        f"{Path(run.output_dir).name} f25",
+        f"{Path(run.output_dir).name}_f50",
+        f"{Path(run.output_dir).name}_f25",
     ]
     assert started[0]["sweep"]["value"] == str(folders["f50"])
     assert started[0]["label"] == "Nuclei · Folder f50"
@@ -500,3 +500,140 @@ def test_a_measure_the_board_does_not_test_claims_no_trend(tmp_path, monkeypatch
     assert trends["vf"].p is None and trends["vf"].q is None
     exact = stats_trend.spearman_trend([[v] for v in found])["p"]
     assert trends["n_obj"].p == pytest.approx(exact)
+
+
+def write_run(folder: Path, rows: dict, settings: dict, **nested) -> Path:
+    """A finished 2D run's folder as the GUI reads it back: its record (``settings`` at
+    its top, as a folder analysis records them), per-file table and tests."""
+    import pandas as pd
+
+    (folder / "plots").mkdir(parents=True)
+    report.write_run_config(folder, settings, nested, tool="quant2d")
+    pd.DataFrame(rows).to_csv(folder / "per_file.csv", index=False)
+    test = {"metric": "n_components", "condition_a": "A", "condition_b": "B"}
+    test.update({"cliffs_delta": 1.0, "p_value": 0.01, "q_value": 0.01})
+    pd.DataFrame([test]).to_csv(folder / "plots" / "pvalues.csv", index=False)
+    return folder
+
+
+ROWS = {
+    "file": ["a1.tif", "a2.tif", "b1.tif", "b2.tif"],
+    "condition": ["A", "A", "B", "B"],
+    "n_components": [1, 2, 5, 6],
+}
+
+
+def repeat_of(parent: Path, folder: Path, setting: str, value, created: float = 1.0) -> Job:
+    sweep = {"setting": setting, "value": value, "parent": str(parent)}
+    return Job(
+        id=folder.name,
+        kind="quant2d",
+        label="",
+        created=created,
+        status="succeeded",
+        output_dir=str(folder),
+        sweep=sweep,
+    )
+
+
+def test_the_original_run_is_read_at_the_value_it_used_not_the_default(tmp_path):
+    """An experiment's 2D run records its conditions under ``resolved`` and its settings at
+    the top of its record: the original run is the value it used (Otsu), never the default."""
+    groups = [{"name": "B", "stacks": []}, {"name": "A", "stacks": []}]
+    parent = write_run(tmp_path / "run", ROWS, {"threshold": "otsu"}, resolved={"groups": groups})
+    child = write_run(tmp_path / "run li", ROWS, {"threshold": "li"}, resolved={"groups": groups})
+    body = sweeps.sweep_summary(parent, [repeat_of(parent, child, "threshold", "li")])
+    own = next(r for r in body.runs if r.parent)
+    assert body.names[int(own.value)].startswith("Otsu")
+    assert [r.setting_value for r in body.runs] == ["otsu", "li"]
+    assert body.conditions == ["B", "A"]  # the experiment's own order, from resolved
+
+
+def test_a_value_repeated_again_is_read_once_from_its_newest_run(tmp_path):
+    parent = write_run(tmp_path / "run", ROWS, {"threshold_scale": 1.0})
+    gone = repeat_of(parent, tmp_path / "gone", "threshold_scale", 0.8, created=1.0)
+    gone = gone.model_copy(update={"status": "cancelled"})
+    again = write_run(tmp_path / "again", ROWS, {"threshold_scale": 0.8})
+    newest = repeat_of(parent, again, "threshold_scale", 0.8, created=2.0)
+    body = sweeps.sweep_summary(parent, [gone, newest])
+    assert [(r.value, r.status) for r in body.runs] == [(0.8, "succeeded"), (1.0, "succeeded")]
+
+
+def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path):
+    """A run that counted a time-lapse's time points as samples: its tests and trends are
+    pseudo-replicated, so the sweep reads none of them, and says why with the files."""
+    import pandas as pd
+
+    rows = {
+        "file": ["a.tif [t 1]", "a.tif [t 2]", "b.tif [t 1]", "b.tif [t 2]", "c.tif [t 1]"],
+        "condition": ["A", "A", "B", "B", "B"],
+        "n_components": [1, 2, 5, 6, 7],
+    }
+    note = {"code": "time_points_as_samples", "text": "a.tif: its 2 time points are 2 samples"}
+    parent = write_run(tmp_path / "run", rows, {"threshold_scale": 1.0}, notes=[note])
+    child = write_run(tmp_path / "rep", rows, {"threshold_scale": 0.8}, notes=[note])
+    body = sweeps.sweep_summary(parent, [repeat_of(parent, child, "threshold_scale", 0.8)])
+    assert body.contrasts and all(c.p is None and c.q is None for c in body.contrasts)
+    assert body.trends and all(t.p is None and t.q is None for t in body.trends)
+    assert body.files == {"A": 1, "B": 2}
+    assert body.untested and "repeated measures of one file" in body.untested
+    clean = write_run(tmp_path / "clean", ROWS, {"threshold_scale": 1.0})
+    read = sweeps._read_run(clean, 1.0, ["A", "B"], ["n_components"])
+    assert read["contrasts"][0].q == 0.01 and read["trends"][0].method == "exact"
+    # a table that names no file (a manifest analysis's) has no files to count
+    assert sweeps.files_per_condition(pd.DataFrame({"group": ["A"]}), "group") == {}
+
+
+def test_an_experiment_whose_conditions_are_its_folders_is_a_folder_run(tmp_path):
+    """An experiment's conditions that are exactly its folder's own (each subfolder's
+    stacks, under its name) are the folder analysis: it can be repeated on the folders
+    beside it; conditions chosen or named otherwise cannot."""
+    root = tmp_path / "data"
+    for sub in ("A", "B"):
+        (root / sub).mkdir(parents=True)
+    paths = {n: write_stack(root / n[0].upper() / f"{n}.tif", droplets(i)) for i, n in enumerate(["a1", "a2", "b1"])}  # fmt: skip
+    blank = write_stack(root / "B" / "blank.tif", droplets(0))
+    groups = [
+        {"name": "A", "stacks": [{"path": paths["a1"]}, {"path": paths["a2"]}]},
+        {"name": "B", "stacks": [{"path": paths["b1"]}]},
+    ]
+    held = {"input_dir": str(root), "groups": groups, "params": {"leave_out": [blank]}}
+    assert sweeps.whole_folder("quant3d", held)
+    assert not sweeps.whole_folder("quant3d", {**held, "params": {}})  # the blank not chosen
+    assert not sweeps.whole_folder("quant3d", {**held, "groups": groups[:1]})
+    renamed = [{**groups[0], "name": "Gel"}, groups[1]]
+    assert not sweeps.whole_folder("quant3d", {**held, "groups": renamed})
+    assert not sweeps.whole_folder("quant3d", {**held, "input_dir": str(tmp_path / "nope")})
+    assert not sweeps.whole_folder("quant3d", {"groups": groups})  # no folder recorded
+    assert sweeps.whole_folder("quant3d", {"input_dir": str(root)})
+
+
+def test_the_folders_a_run_can_be_repeated_on(env):
+    c = env["client"]
+    jobs = c.app.state.jobs
+    root, p = env["root"], env["paths"]
+    run = jobs.submit("quant3d", {"input_dir": str(root), "params": {}}, None, "q")
+    r = c.get(f"/api/jobs/{run.id}/sweep/folder")
+    assert r.status_code == 200 and r.json() == {"folder": str(root), "why": None}
+    groups = [{"name": "A", "stacks": [{"path": p["a1"]}]}]
+    chosen = jobs.submit("quant3d", {"input_dir": str(root), "groups": groups}, None, "g")
+    why = c.get(f"/api/jobs/{chosen.id}/sweep/folder").json()
+    assert why["folder"] is None and "chosen in the experiment" in why["why"]
+    domains = jobs.submit("domains", {"manifest": two_by_two(p), "params": {}}, None, "d")
+    assert c.get(f"/api/jobs/{domains.id}/sweep/folder").json() == {"folder": None, "why": None}
+    assert c.get("/api/jobs/nope/sweep/folder").status_code == 404
+    (jobs.dir(chosen.id) / "spec.json").unlink()  # a run from before its settings were kept
+    gone = c.get(f"/api/jobs/{chosen.id}/sweep/folder").json()
+    assert gone == {"folder": None, "why": "this run's settings are gone"}
+    # an experiment of the whole of folder A: repeated on B as the folder analysis
+    whole = [{"name": "A", "stacks": [{"path": p["a1"]}, {"path": p["a2"]}]}]
+    exp = jobs.submit("quant3d", {"input_dir": str(root / "A"), "groups": whole}, None, "w")
+    assert c.get(f"/api/jobs/{exp.id}/sweep/folder").json()["folder"] == str(root / "A")
+    asked = {"setting": "input_dir", "values": [str(root / "B")]}
+    r = c.post(f"/api/jobs/{exp.id}/sweep", json=asked)
+    assert r.status_code == 201, r.text
+    child = r.json()[0]
+    spec = json.loads((jobs.dir(child["id"]) / "spec.json").read_text())
+    assert spec["input_dir"] == str(root / "B") and "groups" not in spec
+    for j in (run, chosen, domains, exp, jobs.get(child["id"])):
+        jobs.cancel(j.id)

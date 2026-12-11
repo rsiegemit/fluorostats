@@ -3,6 +3,21 @@ import type { StripGroup } from "../summaryModel";
 
 const g = (n: number, nAux = 0, missing = 0): StripGroup => ({ name: "A", series: 0, points: [], mean: 1, n, nPrimary: n + missing, nAux, missing });
 
+describe("a share's axis (r9 aesthetic A16)", () => {
+  it("starts at 0 %, never at the smallest value's round number", () => {
+    const pts = (vs: number[]): StripGroup => ({ name: "A", series: 0, points: vs.map((value) => ({ label: "s", value, aux: false })), mean: vs[0]!, n: vs.length, nPrimary: vs.length, nAux: 0, missing: 0 });
+    const m = { top: 10, right: 10, bottom: 10, left: 10 };
+    expect(dotScales([pts([0.31, 0.42])], "percent", 300, 200, m).y.domain()[0]).toBe(0);
+    expect(dotScales([pts([310, 420])], "number", 300, 200, m).y.domain()[0]).toBeGreaterThan(0);
+  });
+
+  it("never zooms near-equal values into ticks of the third decimal (carry-over dext r7#24)", () => {
+    const pts = (vs: number[]): StripGroup => ({ name: "A", series: 0, points: vs.map((value) => ({ label: "s", value, aux: false })), mean: vs[0]!, n: vs.length, nPrimary: vs.length, nAux: 0, missing: 0 });
+    const [lo, hi] = dotScales([pts([59.001, 59.009])], "number", 300, 200, { top: 10, right: 10, bottom: 10, left: 10 }).y.domain() as [number, number];
+    expect(hi - lo).toBeGreaterThan(1);
+  });
+});
+
 describe("what each condition's count counts", () => {
   it("names samples, then on short lines of their own the control, the extra fields and the samples without a value", () => {
     expect(countLines(g(3), false)).toEqual(["3 samples"]);

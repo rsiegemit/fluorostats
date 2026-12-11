@@ -4,7 +4,7 @@ import { useWidth } from "./hooks";
 import { ChartFrame } from "./ChartFrame";
 import { circularBins, type RoundBin } from "./chartModel";
 import s from "./charts.module.css";
-import { LEGEND, TICKS } from "./chartMargins";
+import { LEGEND, TICKS, GRID } from "./chartMargins";
 
 /** Angles of one group (a condition): its name, colour index and values in degrees. */
 export interface AngleGroup {
@@ -16,7 +16,7 @@ export interface AngleGroup {
 }
 
 const R = 84;
-const PAD = { x: 46, top: 52, bottom: 24 };
+const PAD = { x: 12 * GRID, top: 13 * GRID, bottom: 6 * GRID };
 const BIN = 15;
 /** A rose's key above it, left of its centre (px); its degree and ring labels' distance out from the rim or below the centre. */
 const KEY_X = 40;

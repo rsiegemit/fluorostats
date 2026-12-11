@@ -4,7 +4,16 @@ import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { stripGroups } from "../summaryModel";
 import { catalogEntry } from "@/test/catalog";
-import { conditionOrder, controlColor, controlOf, parentRunOf, runSettingsFor, stackKey, stackNotes, stackPaths, stackWarnings } from "./runFacts";
+import { blankWarnings, conditionOrder, controlColor, controlOf, parentRunOf, runSettingsFor, stackKey, stackNotes, stackPaths, stackWarnings } from "./runFacts";
+
+describe("a depth run with no blank (r9 OOD P31)", () => {
+  it("says λ is biased high only when some λ fit was accepted", () => {
+    const config = { tool: "depth", resolved: { groups: [{ name: "A" }, { name: "B" }] } } as never;
+    expect(blankWarnings(config)[0]!.summary).toBe("No blank: λ is biased high");
+    expect(blankWarnings(config, { columns: ["lambda_um"], rows: [[42]] })[0]!.summary).toBe("No blank: λ is biased high");
+    expect(blankWarnings(config, { columns: ["lambda_um"], rows: [[null], [null]] })[0]!.summary).toBe("No blank subtracted");
+  });
+});
 
 describe("the settings a run measured a stack with, for Open in Explore", () => {
   it("reads a manifest run's resolved settings and the stack's condition's blanks, the first and all of them", () => {

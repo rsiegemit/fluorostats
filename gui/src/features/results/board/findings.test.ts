@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, effectText, findingSentence, gist, longNames, outsideTestsText, runCaveat, runCaveatParts, shortName } from "./findings";
+import { captionLine, effectText, findingSentence, gist, longNames, runCaveat, runCaveatParts, shortName } from "./findings";
 import { filesPerCondition, findingPair, pseudoReplicated } from "./findings";
 
 describe("a run that counted time points as samples (r8 correctness M1)", () => {
@@ -79,7 +79,7 @@ describe("finding sentences", () => {
   it("sets a right-to-left name apart, so its value in brackets stays after it", () => {
     // Regression (OOD naming/multilingual): "Highest in (9042) مجموعة المعالجة" — the bracket ran into the Arabic name
     const arabic = group("مجموعة المعالجة", 1, [9000, 9084]);
-    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9042) than in GelMA (18.0).");
+    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9,042) than in GelMA (18.0).");
     expect(findingSentence(metric, [gel, low], [])).not.toMatch(/[⁨⁩]/); // a left-to-right name is left as it is
   });
 
@@ -129,7 +129,7 @@ describe("finding sentences", () => {
     expect(plain(captionLine([test("A", "B", 0.5, 0)]))).toBe("A vs B · δ 0.00 · q 0.5");
     // a right-to-left name is set apart, so "vs" and the numbers keep their places beside it
     expect(captionLine([test("ג׳ל א", "B", 0.5, 0)])).toBe("\u2068ג׳ל א\u2069 vs B · δ 0.00 · q 0.5");
-    expect(captionLine([], [gel, high])).toBe(""); // the results list already says "Not tested"
+    expect(captionLine([], [gel, high])).toBe("Not tested: this run saved no tests between conditions.");
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: GelMA has one sample, and a test needs at least two in each condition.");
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
     // a very long name is shortened in its middle in the sentences (the panel's tooltip has it whole), so it never runs on for lines
@@ -147,7 +147,7 @@ describe("finding sentences", () => {
     const oneValue = { ...group("GelMA", 6, [18]), nPrimary: 3, missing: 2 };
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [oneValue, overlap])).toBe("Not tested: only 1 of the 3 samples of GelMA has a value for this measure.");
     expect(gist([gel, high], tests)).toBe("No clear difference");
-    expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest in ALMA 1.5%");
+    expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Higher in ALMA 1.5%");
     // a condition with no value at all (no accepted fit) is never passed over in silence
     const flat = { ...group("24 h", 3, []), nPrimary: 6 };
     expect(gist([gel, high, flat], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest measured in ALMA 1.5%, none in 24 h");
@@ -167,23 +167,19 @@ describe("finding sentences", () => {
   it("captions the pair the finding names, highest against lowest, even when another pair ties on q", () => {
     // the sentence says "Highest in ALMA 1.5%, lowest in GelMA": the caption is that pair, its δ as the run's tables give it
     const ties = [test("ALMA 0.5%", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1.5%", 0.094, -1)];
-    expect(plain(captionLine(ties, [gel, low, high]))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · q 0.094 · means ×17.2");
+    expect(plain(captionLine(ties, [gel, low, high]))).toBe("Highest vs lowest: GelMA vs ALMA 1.5% · δ −1.00 · q 0.094 · means ×0.0583");
     // with the run's U, and no fold change across a sign
     const withU = [{ ...test("GelMA", "ALMA 1.5%", 0.0012, -1), u: 0 }];
-    expect(plain(captionLine(withU, [gel, high]))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · U 0 · q 0.0012 · means ×17.2");
+    expect(plain(captionLine(withU, [gel, high]))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · U 0 · q 0.0012 · means ×0.0583");
     expect(plain(captionLine(withU, [{ ...gel, mean: -1 }, high]))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · U 0 · q 0.0012");
     // the finding's pair was not tested: the strongest pair, named as such
     expect(plain(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high]))).toBe("Strongest pair: ALMA 0.5% vs ALMA 1.5% · δ −0.50 · q 0.2");
   });
 
-  it("says why a measure has no test in a few words: the board's header names the main measures once", () => {
+  it("says why a measure has no test in a few words", () => {
     const main = ["Share of gel volume", "Structures per mm³", "Brightness inside vs outside"];
     expect(captionLine([], [gel, high], main)).toBe("Not tested: not one of the main measures this run compares conditions on.");
     expect(captionLine([], [gel, high], ["Share of gel volume"])).toBe("Not tested: not the main measure this run compares conditions on.");
-    expect(outsideTestsText(["Objects counted", "Object density"], main)).toBe(
-      "2 measures here are not among the run's 3 main measures (Share of gel volume, Structures per mm³ and Brightness inside vs outside), so they have no test.",
-    );
-    expect(outsideTestsText([], main)).toBeNull();
   });
 
   it("gives the results list the effect of the pair the panel is about, never another pair's (r8 extrusion N6)", () => {
@@ -276,11 +272,11 @@ describe("Plan sample size", () => {
 
   it("reads the samples needed off the command's curve", () => {
     expect(planVerdict(curve, 0.8)).toBe("Six samples per condition would give an 80\u202f% chance of a clear result, if the difference is as large as the one measured.");
-    expect(planVerdict(curve, 0.99)).toBe("Even 8 samples per condition would give only a 96\u202f% chance of a clear result, if the difference is as large as the one measured.");
+    expect(planVerdict(curve, 0.99)).toBe("Even 8 samples per condition would give only about a 96\u202f% chance of a clear result, if the difference is as large as the one measured.");
     expect(planFacts(curve, 0.8, 4, 4)).toEqual([
       { value: "6", label: "samples per condition for 80\u202f%" },
       { value: "8", label: "samples per condition for 95\u202f%" },
-      { value: "20\u202f%", label: "chance now, with 4 samples each" },
+      { value: "20\u202f%", label: "chance now, with 4 samples each (± 2.5 points of 1,000 simulated experiments)" },
     ]);
     expect(planFacts(curve, 0.99, 4, 4)[0]!.value).toBe("over 8");
   });
@@ -315,6 +311,8 @@ describe("Plan sample size", () => {
     expect(options[2]).toMatchObject({ alpha: 0.05, fdr: true });
     // a run of one test, or one that corrected nothing, starts at a single test
     expect(planCorrections({ n: 1, ofRun: true }, 1).map((o) => o.id)).toEqual(["single"]);
+    // one test per measure (two conditions): across the measures is the run's own family, offered once
+    expect(planCorrections({ n: 3, ofRun: true }, 3).map((o) => o.id)).toEqual(["run", "single"]);
     expect(planCorrections({ n: 0, ofRun: false }, 3)[0]!.id).toBe("single");
   });
 });
@@ -385,7 +383,7 @@ describe("conditions named by a number", () => {
     expect(verdict(metric, one, two, [test("2", "1", 0.01, 1)])).toBe("Every condition 2 sample is above every condition 1 sample.");
     expect(verdict(metric, one, two, [test("2", "1", 0.3, 1)])).toBe("Every condition 2 sample is above every condition 1 sample, but with 3 samples each the difference isn't clear.");
     expect(verdict(metric, one, two, [])).toBe("Condition 2 has the higher mean (309 against 18.0). Not tested.");
-    expect(gist([one, two], [test("2", "1", 0.01, 1)])).toBe("Highest in condition 2");
+    expect(gist([one, two], [test("2", "1", 0.01, 1)])).toBe("Higher in condition 2");
     expect(findingSentence(metric, [one, two], [test("2", "1", 0.01, 1)])).toContain("Higher mean in condition 2 (309) than in condition 1 (18.0)");
   });
 
