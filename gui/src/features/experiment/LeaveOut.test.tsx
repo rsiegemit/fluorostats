@@ -1,7 +1,7 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Draft } from "./model";
-import { LeftOutList, useLeaveOut } from "./LeaveOut";
+import { LeftOutList, UndoBar, useLeaveOut } from "./LeaveOut";
 
 const draft = {
   conditions: [{ id: "c", name: "A", stacks: [{ id: "s1", path: "/d/A/a1.tif" }, { id: "s2", path: "/d/A/a2.tif" }], blanks: [] }],
@@ -97,5 +97,17 @@ describe("putting a left-out stack back", () => {
     fireEvent.click(screen.getByRole("button", { name: "Put blank in a condition" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "B" }));
     expect(onPutBack).toHaveBeenCalledWith("/d/blank.tif", "d");
+  });
+});
+
+describe("the undo bar", () => {
+  it("announces only its words; Undo and Dismiss sit beside the status, not in it", () => {
+    const onUndo = vi.fn();
+    render(<UndoBar text="a1 left out" onUndo={onUndo} onDismiss={vi.fn()} />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(/^a1 left out$/);
+    expect(status.querySelector("button")).toBeNull();
+    fireEvent.click(screen.getByRole("group", { name: "a1 left out" }).querySelector("button")!);
+    expect(onUndo).toHaveBeenCalled();
   });
 });
