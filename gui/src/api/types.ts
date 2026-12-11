@@ -434,6 +434,8 @@ export interface JobIn {
   kind: JobKind;
   label?: string;
   output_dir?: string | null;
+  /** The output folder the user agreed, in a question that named it, to write although the run reads its data from there. */
+  confirm_output?: string | null;
   manifest?: Manifest | null;
   input_dir?: string | null;
   /** The table or stack of a table or stack command. */
