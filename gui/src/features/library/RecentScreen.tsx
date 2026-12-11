@@ -7,6 +7,7 @@ import { Button, Tooltip } from "@/components";
 import { useApp } from "@/app/store";
 import { readRecent } from "@/features/jobs/paletteModel";
 import { basename, dirname, fileStem } from "@/lib/format";
+import { focusStageNext } from "@/lib/stageFocus";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
 import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbPending, useThumbs } from "@/lib/thumbs";
@@ -84,9 +85,15 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
   const shown = [...card.opened, ...first, ...inside];
   const waiting = useAnyPending(shown) || (peek && !data);
   const opened = card.opened.length ? `, ${card.opened.length} opened before` : "";
+  const open = () => {
+    const last = card.opened[0];
+    if (!last) return onBrowse(card.path);
+    focusStageNext();
+    openStack(last);
+  };
   return (
     <li>
-      <button type="button" className={s.card} title={card.path} onClick={() => (card.opened[0] ? openStack(card.opened[0]) : onBrowse(card.path))}>
+      <button type="button" className={s.card} title={card.path} onClick={open}>
         <Mosaic paths={shown} waiting={waiting} />
         <span className={s.cardText}>
           <span className={s.cardName}>{card.name}</span>

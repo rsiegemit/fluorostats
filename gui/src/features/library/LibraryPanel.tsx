@@ -8,6 +8,7 @@ import type { Entry } from "@/api/types";
 import { Button, EmptyState, IconButton, Notice, Select, Skeleton } from "@/components";
 import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
+import { focusStageNext } from "@/lib/stageFocus";
 import { TableDialog } from "@/features/commands/TableActions";
 import { FileList, type RowAction } from "./FileList";
 import { FOLDER_UNLISTED, formatsText, isStack, isTableName, readerHint } from "./libraryModel";
@@ -41,7 +42,10 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
 
   const open = (e: Entry) => {
     if (e.kind === "folder") go(e.path);
-    else if (isStack(e)) openStack(e.path);
+    else if (isStack(e)) {
+      focusStageNext();
+      openStack(e.path);
+    }
     // a run folder, or its record (run_config.json) seen inside it: the run's results, never an experiment
     else if (e.kind === "run") navigate(`/results?path=${encodeURIComponent(/\.json$/i.test(e.path) ? dirname(e.path) : e.path)}`);
     else if (e.kind === "manifest") navigate(`/experiment?manifest=${encodeURIComponent(e.path)}`);
