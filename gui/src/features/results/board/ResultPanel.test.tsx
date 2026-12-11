@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { MetricSpec, StripGroup } from "../summaryModel";
 import { metricInfo } from "@/lib/metrics";
-import { ResultPanel } from "./ResultPanel";
+import { ResultPanel, unitParts } from "./ResultPanel";
 import type { Board } from "./useBoard";
 
 // The dots need a laid-out width (jsdom has none): stand in for them.
@@ -16,7 +16,7 @@ const group = (name: string, series: number, values: number[]): StripGroup =>
 const GROUPS = [group("Control", 6, [2, 178, 5]), group("Treated", 0, [88, 92, 95])];
 
 function board(): Board {
-  return { open: null, figure: null, control: "Control", table: { columns: [], rows: [] }, stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], omnibusOf: () => undefined, testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
+  return { open: null, figure: null, control: "Control", table: { columns: [], rows: [] }, stacks: new Map(), all: [{ column: "m" }, { column: "other" }], shown: [], tests: [], groupsOf: () => GROUPS, testsOf: () => [], omnibusOf: () => undefined, testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
 }
 
 /** The items of the panel's "⋯" menu, opened as a click (or Enter on it) would. */
@@ -29,6 +29,16 @@ function moreItems(): string[] {
 }
 
 const metric = (over: Partial<MetricSpec>): MetricSpec => ({ column: "m", label: "Measure", unit: "", format: "number", help: "", ...over }) as MetricSpec;
+
+describe("a panel head's unit", () => {
+  it("is split out where labelWithUnit puts it, so it can be drawn in grey and the words stay one form (r10 aesthetic 12)", () => {
+    expect(unitParts("Normalised AUC, 0–200 µm", "µm")).toEqual(["Normalised AUC", " (µm)", ", 0–200 µm"]);
+    expect(unitParts("Viability (by area)", "%")).toEqual(["Viability (by area", ", %", ")"]);
+    expect(unitParts("Network length", "µm")).toEqual(["Network length", " (µm)", ""]);
+    expect(unitParts("Structures found", "")).toEqual(["Structures found", "", ""]);
+    expect(unitParts("Live cells per mm²", "/mm²")).toEqual(["Live cells per mm²", " (/mm²)", ""]);
+  });
+});
 
 describe("a board panel", () => {
   it("draws an angle measure as a rose, so 178° sits beside 2°", () => {
@@ -60,13 +70,10 @@ describe("a board panel", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Penetration constant λ \(µm\)$/);
   });
 
-  it("says 'Not tested' once, in its head, with the reason a click away (r9 aesthetic A1, IA1)", () => {
+  it("says 'Not tested' once, with its reason, as the panel's footer (r9 aesthetic A1, r10 dextran IA1)", () => {
     render(<ResultPanel board={{ ...board(), testedNames: ["Volume fraction"] } as unknown as Board} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
-    const chip = screen.getByRole("button", { name: "Not tested" });
-    expect(screen.getByText(/^Not tested: /)).not.toBeVisible();
-    fireEvent.click(chip);
-    expect(chip).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("note")).toHaveTextContent("Not tested: not the main measure this run compares conditions on.");
+    expect(screen.getByText("Not tested: not the main measure this run compares conditions on.")).toBeVisible();
+    expect(screen.getAllByText(/Not tested/)).toHaveLength(1);
   });
 
   it("draws any other measure as dots per condition", () => {
@@ -87,12 +94,20 @@ describe("a board panel", () => {
     expect(screen.queryByRole("button", { name: "Test the conditions on this measure" })).toBeNull();
   });
 
-  it("says the Kruskal–Wallis test across all its conditions beside the pairwise tests", () => {
-    const omnibus = { measure: "m", h: 21.84, df: 6, p: 0.0013, q: 0.0041, p_method: "permutation", p_bound: false, n: 29, n_groups: 7, reason: "" };
-    const tested = { ...board(), testsOf: () => [{ a: "Control", b: "Treated", q: 0.2, p: 0.2, delta: 1 }], omnibusOf: () => omnibus } as unknown as Board;
-    render(<ResultPanel board={tested} metric={metric({})} />, { wrapper: MemoryRouter });
-    const line = screen.getByText("Kruskal–Wallis across 7 conditions · p 0.0013 · q 0.0041");
-    expect(line).toHaveAttribute("title", expect.stringContaining("H = 21.8 (df 6), permutation p, seeded"));
+  it("says the Kruskal–Wallis test across three or more conditions read with no control, in one line (r10 aesthetic 3)", () => {
+    const omnibus = { measure: "m", h: 21.84, df: 2, p: 0.0013, q: 0.0041, p_method: "permutation", p_bound: false, n: 9, n_groups: 3, reason: "" };
+    const three = [group("A", 0, [1, 2, 3]), group("B", 1, [4, 5, 6]), group("C", 2, [7, 8, 9])].map((g, i) => ({ ...g, nPrimary: 3, mean: 2 + 3 * i }));
+    const tested = { ...board(), control: null, groupsOf: () => three, testsOf: () => [{ a: "C", b: "A", q: 0.2, p: 0.2, delta: 1 }], omnibusOf: () => omnibus } as unknown as Board;
+    const { unmount } = render(<ResultPanel board={tested} metric={metric({})} />, { wrapper: MemoryRouter });
+    const line = screen.getByText("Kruskal–Wallis across 3 conditions · p 0.0013 · q 0.0041");
+    expect(line).toHaveAttribute("title", expect.stringContaining("H = 21.8 (df 2), permutation p, seeded"));
+    // the lead gives its pair's q: the pair's statistics are on its hover, not a second line
+    expect(screen.getByText(/^Highest in C, lowest in A · /)).toHaveAttribute("title", expect.stringMatching(/^Highest vs lowest: C vs A · δ/));
+    expect(screen.queryByText(/^Highest vs lowest: /)).toBeNull();
+    unmount();
+    // with a control each condition is read against it: no test across them all on the panel
+    render(<ResultPanel board={{ ...tested, control: "A" } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
+    expect(screen.queryByText(/^Kruskal–Wallis across/)).toBeNull();
   });
 
   it("offers no test where too few samples leave nothing to compare", () => {

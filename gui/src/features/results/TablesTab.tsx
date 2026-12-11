@@ -25,11 +25,13 @@ const TABLE_SEGMENTS = 4;
 /** Every CSV of the run: pick one, sort, choose columns, chart it, download. */
 /** `run`: the run these tables are of, for the side runs the Analyse menu starts. */
 export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?: AnalysisId | null; run?: ParentRun }) {
-  const [chosen, setChosen] = useState<string | null>(files[0]?.path ?? null);
-  const file = files.find((f) => f.path === chosen) ?? files[0] ?? null;
+  const [chosen, setChosen] = useState<string | null>(null);
   // A table of test results (contrasts.csv) cannot be compared again: the commands then run on the per-sample table.
   const spec = useSummarySpec(tool);
   const perSample = spec ? (fileNamed(files, spec.perSample)?.path ?? null) : null;
+  // a run with tests opens on them, the table a reader of a run looks for first, never its longest (r10 huvec U-j)
+  const tests = spec?.comparisons ? (fileNamed(files, spec.comparisons) ?? null) : null;
+  const file = files.find((f) => f.path === chosen) ?? tests ?? files[0] ?? null;
   if (!file) return <EmptyState title="No tables">This run wrote no CSV files.</EmptyState>;
   const picker = <TablePicker files={files} chosen={file} onChoose={setChosen} />;
   return <DataTable key={file.path} file={file} tool={tool} perSample={perSample} run={run} picker={picker} />;
@@ -357,11 +359,14 @@ interface SortProps {
 function SortButton({ c, tool, on, sort, onSort, width, onResize }: SortProps) {
   const hint = useId();
   const alt = isMac() ? "Option" : "Alt";
+  // a width changed from the keyboard is said aloud, as a slider says its value (r10 a11y N7)
+  const [said, setSaid] = useState("");
   const onKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
     const next = keyedWidth(e, widthOf(width, e.currentTarget));
     if (next === undefined) return;
     e.preventDefault();
     onResize(next);
+    setSaid(next === null ? "Own width" : `Width ${Math.max(MIN_COL_W, Math.round(next))} px`);
   };
   return (
     <>
@@ -371,6 +376,9 @@ function SortButton({ c, tool, on, sort, onSort, width, onResize }: SortProps) {
       </button>
       <span id={hint} hidden>
         {alt} with the left and right arrows narrows or widens the column; {alt} with Home gives it its own width.
+      </span>
+      <span className="visually-hidden" aria-live="polite">
+        {said}
       </span>
     </>
   );

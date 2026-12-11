@@ -6,7 +6,7 @@ import type { MetricSpec, StripGroup, StripPoint } from "../summaryModel";
 import type { Tip } from "./DotTip";
 import { JOURNAL, censoredText } from "./dotScales";
 import { DOT_R } from "./meanLabels";
-import { sampleName, valueWithUnit } from "./words";
+import { sampleName, sampleValue } from "./words";
 import s from "./JournalDots.module.css";
 
 const R = DOT_R;
@@ -62,7 +62,7 @@ export function Dot({ p, x, y, color, series, group, summary, metric, pointer, o
           role="button"
           tabIndex={index === roving.focus ? 0 : -1}
           data-dot={index}
-          aria-label={`${sampleName(p.label, group)}, ${group}${p.aux ? ", extra field, not counted" : ""}: ${valueWithUnit(p.value, metric)}`}
+          aria-label={`${sampleName(p.label, group)}, ${group}${p.aux ? ", extra field, not counted" : ""}: ${sampleValue(p.value, metric)}`}
           onMouseEnter={() => tip(false)}
           onFocus={() => tip(false)}
           onClick={() => tip(true)}
@@ -107,13 +107,16 @@ export function CensoredArrow({ g, bound, from, to, at, along, color }: { g: Pic
   );
 }
 
-/** The key under an exported figure that draws extra fields: what a hollow dot is, in a few words (its caption says the rest). */
-export function Key({ x, y }: { x: number; y: number }) {
+/** What a hollow dot is, in a few words: one wording on the board's header and under a figure (r10 aesthetic 13). */
+export const EXTRA_KEY = "extra field, not in the means or tests";
+
+/** The key under an exported figure that draws extra fields: a hollow dot in the extra points' colour, and what it is (its caption says the rest). */
+export function Key({ x, y, color }: { x: number; y: number; color?: string }) {
   return (
     <g>
-      <circle className={s.keyDot} cx={x + R} cy={y - R + 1} r={R - 0.5} />
+      <circle className={s.keyDot} cx={x + R} cy={y - R + 1} r={R - 0.5} style={color ? { stroke: color } : undefined} />
       <text className={s.key} x={x + KEY_TEXT} y={y}>
-        extra field: drawn, not in the means or tests
+        {EXTRA_KEY}
       </text>
     </g>
   );
