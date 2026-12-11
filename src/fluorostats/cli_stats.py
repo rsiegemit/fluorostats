@@ -17,7 +17,7 @@ import pandas as pd
 from . import cli_options, plots, pubfig, report, table_power, table_stats
 from .table_io import read_table
 
-STATS_OUTPUTS = tuple(f for _, files in table_stats.ANALYSES.values() for f in files) + (
+STATS_OUTPUTS = tuple(dict.fromkeys(f for _, fs in table_stats.ANALYSES.values() for f in fs)) + (
     "run_config.json",
 )
 POWER_OUTPUTS = ("power_curve.csv", "power_summary.csv", "power_curve.png", "run_config.json")
@@ -117,7 +117,8 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     default=("pairs",),
     show_default=True,
     help="Analysis to run (repeatable): pairs (Mann-Whitney U + Cliff's delta, every "
-    "pair of groups, BH-FDR across the grid), welch (Welch t-test, parametric), "
+    "pair of groups, BH-FDR across the grid; with 3 or more groups also omnibus), omnibus "
+    "(Kruskal-Wallis across every group, whether any differs, BH-FDR across the metrics), welch (Welch t-test, parametric), "
     "stratified (Mann-Whitney within each --stratum, plus Stouffer pooling across "
     "strata), srh (Scheirer-Ray-Hare two-way on ranks with --factor), bootstrap "
     "(fold-change and mean 95% intervals), trend (Spearman's rho on the --order and "
@@ -173,7 +174,7 @@ def stats_cmd(
     try:
         df, group_col, groups = _load(table, output_dir, owned, group, where)
         df = table_stats.measure_where(df, measure_where)
-        table_stats.check_options(df, analyses, strata, factor)
+        table_stats.check_options(df, analyses, strata, factor, len(groups))
         emptied = _emptied(table, group_col, groups, order) if where else []
         ordered = table_stats.resolve_order(order, analyses, groups, emptied)
         used = [group_col, *strata, *([factor] if factor else [])]
@@ -195,9 +196,10 @@ def stats_cmd(
     for name in analyses:
         for fname, tab in table_stats.ANALYSES[name][0](design).items():
             tab.to_csv(output_dir / fname, index=False)
+            tag = "omnibus" if fname == table_stats.OMNIBUS_FILE else name
             for row in tab.to_dict("records"):
                 keys = [k for k in design.strata if k in row]
-                report.print_stack_line(name, table_stats.summary_line(row, keys))
+                report.print_stack_line(tag, table_stats.summary_line(row, keys))
     params = {"group": group_col, "factor": factor, "n_boot": n_boot, "seed": seed}
     nested = {"analyses": analyses, "metrics": design.metrics, "groups": groups}
     nested.update(strata=list(strata), where=list(where), rows_used=len(df))

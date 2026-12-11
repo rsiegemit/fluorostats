@@ -81,6 +81,7 @@ class Command(BaseModel):
 
 ANALYSIS_LABELS = {
     "pairs": "Every pair of groups (Mann-Whitney U with Cliff's δ)",
+    "omnibus": "Whether any group differs (Kruskal-Wallis, 3 or more groups)",
     "welch": "Welch t-test (parametric)",
     "stratified": "Within each stratum, pooled (Stouffer)",
     "srh": "Two factors (Scheirer-Ray-Hare)",
@@ -91,7 +92,8 @@ ANALYSIS_LABELS = {
 _CI = f"{table_stats.CI:.0%}"
 # Each stats analysis's tables in words, in the order `table_stats.ANALYSES` writes them.
 STATS_OUTPUT_TITLES: dict[str, tuple[str, ...]] = {
-    "pairs": ("Every pair of groups",),
+    "pairs": ("Every pair of groups", "Across all groups"),
+    "omnibus": ("Across all groups",),
     "welch": (ANALYSIS_LABELS["welch"],),
     "stratified": ("Within each stratum", "Pooled across strata (Stouffer)"),
     "srh": (ANALYSIS_LABELS["srh"],),
@@ -105,11 +107,13 @@ POWER_OUTPUT_TITLES = {"power_curve.csv": "Power curve", "power_summary.csv": "S
 
 
 def _stats_outputs() -> list[Output]:
-    return [
-        Output(file=f, title=t, analysis=a)
-        for a, (_, files) in table_stats.ANALYSES.items()
-        for f, t in zip(files, STATS_OUTPUT_TITLES[a], strict=True)
-    ]
+    """Each table once, under the first analysis that writes it (pairs writes the
+    omnibus table too)."""
+    by_file: dict[str, Output] = {}
+    for a, (_, files) in table_stats.ANALYSES.items():
+        for f, t in zip(files, STATS_OUTPUT_TITLES[a], strict=True):
+            by_file.setdefault(f, Output(file=f, title=t, analysis=a))
+    return list(by_file.values())
 
 
 METHOD_OUTPUT_TITLES = {

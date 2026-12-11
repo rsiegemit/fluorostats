@@ -3,6 +3,7 @@ null distributions and hand-computed values."""
 
 from __future__ import annotations
 
+import math
 from itertools import permutations
 
 import numpy as np
@@ -143,16 +144,47 @@ def test_the_exact_spearman_p_counts_every_arrangement_ties_included():
     assert stats_trend._exact_spearman_p(groups) == pytest.approx(min(1.0, 2 * min(greater, less)))
 
 
-def test_a_design_too_large_to_walk_quickly_has_the_t_approximation():
+def test_a_design_too_large_to_walk_quickly_is_sampled_and_a_large_one_approximated():
     rng = np.random.default_rng(5)
     walked = [rng.normal(0.3 * i, 1, 6) for i in range(4)]
     assert stats_trend.spearman_trend(walked)["p_method"] == stats_trend.SPEARMAN_EXACT
     wide = [rng.normal(0.3 * i, 1, 4) for i in range(7)]  # more states than SPEARMAN_MAX_STATES
     assert stats_trend._exact_spearman_p(wide, stats_trend.SPEARMAN_MAX_STATES) is None
-    r = stats_trend.spearman_trend(wide)
+    assert stats_trend.spearman_trend(wide)["p_method"] == stats_trend.SPEARMAN_PERMUTATION
+    # the scipy method keeps scipy's t approximation, as before the exact policy
+    r = stats_trend.spearman_trend(wide, method="scipy")
     position = np.repeat(np.arange(7), 4)
     assert r["p_method"] == stats_trend.SPEARMAN_T
     assert r["p"] == pytest.approx(sps.spearmanr(position, np.concatenate(wide)).pvalue)
     # beyond the exact policy's size, the t approximation too
     big = [rng.normal(0.1 * i, 1, 20) for i in range(3)]
     assert stats_trend.spearman_trend(big)["p_method"] == stats_trend.SPEARMAN_T
+
+
+def test_a_small_design_too_wide_to_walk_has_a_seeded_permutation_p_never_below_its_floor():
+    # 7 conditions of 3, perfectly ordered: rho = 1, where the t approximation claims p = 0
+    ordered = [np.arange(3.0) + 10 * i for i in range(7)]
+    r = stats_trend.spearman_trend(ordered)
+    labellings = math.factorial(21) // math.factorial(3) ** 7
+    assert r["p_method"] == stats_trend.SPEARMAN_PERMUTATION and r["p_bound"]
+    assert r["p"] >= 2 / labellings and r["p"] >= 1.1e-14
+    assert r["p"] == pytest.approx(2 / (stats_trend.RESAMPLES + 1))
+    assert stats_trend.spearman_trend(ordered)["p"] == r["p"]  # seeded
+    rng = np.random.default_rng(5)
+    wide = [rng.normal(0.3 * i, 1, 4) for i in range(7)]
+    sampled = stats_trend.spearman_trend(wide)
+    position = np.repeat(np.arange(7), 4)
+    assert sampled["p_method"] == stats_trend.SPEARMAN_PERMUTATION and not sampled["p_bound"]
+    t_p = sps.spearmanr(position, np.concatenate(wide)).pvalue
+    assert sampled["p"] == pytest.approx(t_p, abs=0.02)
+
+
+def test_every_spearman_p_is_at_least_the_smallest_the_design_allows():
+    rng = np.random.default_rng(1)
+    big = [np.sort(rng.normal(size=20)) + 50 * i for i in range(3)]  # rho = 1, N = 60
+    r = stats_trend.spearman_trend(big)
+    assert r["p_method"] == stats_trend.SPEARMAN_T and not r["p_bound"]
+    floor = 2 / (math.factorial(60) // math.factorial(20) ** 3)
+    assert r["p"] == pytest.approx(floor, rel=1e-9) and r["p"] > 0  # rho 1: t claims 0
+    exact = stats_trend.spearman_trend([[1.0], [2.0], [3.0], [4.0]])
+    assert not exact["p_bound"] and exact["p"] == pytest.approx(2 / 24)

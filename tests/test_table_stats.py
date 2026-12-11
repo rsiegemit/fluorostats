@@ -436,6 +436,30 @@ def test_every_analysis_writes_the_files_it_registers():
         assert tuple(func(d)) == files
 
 
+def test_omnibus_is_the_librarys_and_pairs_of_three_groups_add_it():
+    from fluorostats import stats_omnibus
+
+    d = _design()
+    assert len(d.groups) >= stats_omnibus.MIN_GROUPS
+    got = table_stats.omnibus(d)["omnibus.csv"]
+    pd.testing.assert_frame_equal(got, stats_omnibus.omnibus_table(d.df, d.metrics, "group"))
+    assert table_stats.pairwise(d)["omnibus.csv"].equals(got)
+    two = _design(_table(groups=("A", "B")))
+    assert list(table_stats.pairwise(two)) == ["pairwise.csv"]
+    with pytest.raises(ValueError, match="--analysis omnibus needs 3 or more groups"):
+        table_stats.check_options(two.df, ["omnibus"], [], None, n_groups=2)
+
+
+def test_a_trend_names_its_method_and_a_bound():
+    wide = pd.DataFrame(
+        {"group": np.repeat([f"g{i}" for i in range(7)], 3), "m1": np.arange(21.0), "m2": 1.0}
+    )
+    d = _design(wide, order=tuple(f"g{i}" for i in range(7)))
+    rows = table_stats.trend(d)["trend.csv"]
+    assert rows.loc[0, "test"] == table_stats.SPEARMAN_BOUND_TEST
+    assert rows.loc[0, "p"] == pytest.approx(2 / (stats_trend.RESAMPLES + 1))
+
+
 def test_summary_line():
     row = {"day": 1, "metric": "m1", "group_a": "A", "group_b": "B", "p": 0.01, "q": float("nan")}
     assert table_stats.summary_line(row, ["day"]) == "day=1 m1 A vs B: p=0.01"
