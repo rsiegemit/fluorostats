@@ -15,6 +15,12 @@ const sentence = (reason: string) => reason.replace(/^[A-Za-z]*Error: /, "").rep
 /** A depth profile whose first slices hold nothing to normalise to (`depth.normalize_to_surface`), as the server says it. */
 const NO_SURFACE_SIGNAL = /^near-surface reference is \S+ \(non-positive or NaN\); cannot normalise/;
 
+/** The depth pre-check's word on the condition's blank itself ("blank b.tif: no slice has a mean > 0 …"): the blank, not the stack, is at fault. */
+const BLANK_REASON = /^blank (.+?): (.*)$/;
+
+/** Whether `reason` blames the condition's blank: it leaves no signal to normalise to, or is itself unusable. */
+const blamesBlank = (reason: string) => NO_SURFACE_SIGNAL.test(reason.trim()) || BLANK_REASON.test(reason.trim());
+
 /** A reason in words: the server's own words for a profile with nothing to normalise to are the engine's, not a reader's. */
 const said = (reason: string, blanks: boolean) =>
   NO_SURFACE_SIGNAL.test(reason.trim())
@@ -34,11 +40,14 @@ function problemText(paths: readonly string[], reasons: ReadonlyMap<string, stri
     : `${named.length} files ${verb}: ${listed(named.map((f) => `${f.name} (${flat(f.why)})`))}. Leave them out to run the rest.`;
 }
 
-/** Every file of a condition fails only for its blank: each by name, and the blank as the one way on. */
-function blanklessText(paths: readonly string[]): string {
+/** The files that fail only for their condition's blank: each by name, why, and the blank as the one way on. */
+function blanklessText(paths: readonly string[], reasons: ReadonlyMap<string, string>): string {
   const one = paths.length === 1;
   const who = one ? basename(paths[0]!) : `${paths.length} files (${listed(paths.map(basename))})`;
-  return `The first slices of ${who} hold no signal after the blank is subtracted, so ${one ? "its profile" : "their profiles"} cannot be normalised. Remove the blank to measure ${one ? "it" : "them"} without it.`;
+  const them = one ? "it" : "them";
+  const blank = paths.map((p) => BLANK_REASON.exec(reasons.get(p)!.trim())).find(Boolean);
+  if (blank) return `${who} cannot be measured with the blank ${basename(blank[1]!)}: ${sentence(blank[2]!)}. Remove the blank to measure ${them} without it.`;
+  return `The first slices of ${who} hold no signal after the blank is subtracted, so ${one ? "its profile" : "their profiles"} cannot be normalised. Remove the blank to measure ${them} without it.`;
 }
 
 /** Nothing in a condition can be measured: why, file by file, and removing the condition as the way on. */
@@ -58,9 +67,9 @@ export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, st
     if (!bad.length) return [];
     const paths = bad.map((s) => s.path);
     const blanks = c.blanks.length > 0;
-    const blankless = blanks && paths.every((p) => NO_SURFACE_SIGNAL.test(reasons.get(p)!.trim()));
+    const blankless = blanks && paths.every((p) => blamesBlank(reasons.get(p)!));
     const whole = !blankless && new Set(paths).size === new Set(c.stacks.map((s) => s.path)).size;
-    const text = blankless ? blanklessText([...new Set(paths)]) : whole ? wholeText(c.name.trim(), analysis, [...new Set(paths)], reasons, blanks) : problemText(paths, reasons, unfit, blanks);
+    const text = blankless ? blanklessText([...new Set(paths)], reasons) : whole ? wholeText(c.name.trim(), analysis, [...new Set(paths)], reasons, blanks) : problemText(paths, reasons, unfit, blanks);
     const base = { text, conditionId: c.id, conditionIds: [c.id], stackIds: bad.map((s) => s.id), blank: false, unreadable: true, unfit: bad.filter((s) => unfit.has(s.path)).length };
     return [{ ...base, ...(whole ? { whole } : {}), ...(blankless ? { blankless } : {}) }];
   });

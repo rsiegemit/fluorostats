@@ -183,7 +183,8 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
 /** Why Run waits, with its one-click ways on: leave out the files that cannot be read, or show the first condition to fix. */
 function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
   const first = ex.checklist.find((item) => item.condition)?.condition;
-  const unreadable = unreadableIds(ex.mapped);
+  // the stacks leaving out lets the rest run: never a whole condition, nor stacks that fail only for their blank
+  const unreadable = unreadableIds(ex.mapped.filter((p) => !p.whole && !p.blankless));
   return (
     <Notice>
       <span id="run-blocked">{ex.blocked}</span>
