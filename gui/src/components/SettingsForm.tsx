@@ -49,11 +49,14 @@ function WindowsInput({ id, value, onChange, standard }: { id: string; value: un
 
 export type { SettingValues };
 
-/** Values the app filled in rather than the person (from the stack's channels, or carried from Explore), and from where. */
+/** Values the app filled in rather than the person (read from the stacks' metadata, fitted to them, named from a
+    channel, or carried from Explore), and from where. None of them is a change, and none offers a Reset. */
 export interface GivenValues {
   values: SettingValues;
   /** "the stack", "Explore": said as "Set from …". */
   from: string;
+  /** Where a value came from when not `from`, by setting ("the channel's name", "the stacks' depth"). */
+  fromEach?: Readonly<Record<string, string>>;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -66,20 +69,25 @@ export const isChanged = (p: Param, values: SettingValues, given?: GivenValues) 
 export const isGiven = (p: Param, values: SettingValues, given?: GivenValues) =>
   !!given && p.name in given.values && p.name in values && same(values[p.name], given.values[p.name]) && !same(values[p.name], p.default);
 
+/** Where the app's value of a setting came from, as "Set from …" says it. */
+export const givenFrom = (p: Param, given: GivenValues) => given.fromEach?.[p.name] ?? given.from;
+
 /** The most changed settings named before "and N more". */
 const NAMED = 2;
 
 /** "8 more settings, all at their defaults", "8 more settings, 1 changed: Stacks at once", "…, 1 set from Explore". */
 export function moreText(advanced: Param[], values: SettingValues, given?: GivenValues): string {
   const changed = advanced.filter((p) => isChanged(p, values, given));
-  const set = advanced.filter((p) => isGiven(p, values, given)).length;
+  const set = advanced.filter((p) => isGiven(p, values, given));
   const n = `${advanced.length} more ${advanced.length === 1 ? "setting" : "settings"}`;
-  if (changed.length === 0 && set === 0) return advanced.length === 1 ? `${n}, at its default` : `${n}, all at their defaults`;
+  if (changed.length === 0 && set.length === 0) return advanced.length === 1 ? `${n}, at its default` : `${n}, all at their defaults`;
   const names = changed.slice(0, NAMED).map((p) => p.label);
   const rest = changed.length - names.length;
+  // the settings the app set, counted by where each came from, in the order the settings come
+  const sources = [...new Set(set.map((p) => givenFrom(p, given!)))];
   const parts = [
     ...(changed.length ? [`${changed.length} changed: ${rest > 0 ? `${names.join(", ")} and ${rest} more` : names.join(", ")}`] : []),
-    ...(set ? [`${set} set from ${given!.from}`] : []),
+    ...sources.map((from) => `${set.filter((p) => givenFrom(p, given!) === from).length} set from ${from}`),
   ];
   return `${n}, ${parts.join(", ")}`;
 }
@@ -122,7 +130,7 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
     isExtra(p) ? (
       <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={{ ...context, values }} />
     ) : (
-      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} note={isGiven(p, values, given) ? `Set from ${given!.from}` : undefined} />
+      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} />
     );
   return (
     <div className={s.form}>

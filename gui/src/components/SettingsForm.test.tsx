@@ -112,6 +112,19 @@ describe("SettingsForm reset", () => {
     expect(screen.getByRole("button", { name: "Reset to defaults" })).toBeInTheDocument();
     expect(screen.queryByText("Set from the stack")).toBeNull();
   });
+  it("never counts a value filled from the channel or fitted to the stacks as changed, and says where each came from", () => {
+    const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true } as unknown as Param;
+    const FITTED = { ...WINDOWS, advanced: true };
+    const given = { values: { dye: "FITC", auc_windows_um: [[0, 50], "full"] }, from: "Explore", fromEach: { dye: "the channel's name", auc_windows_um: "the stacks' depth" } };
+    render(<SettingsForm params={[DYE, FITTED]} values={{ dye: "FITC", auc_windows_um: [[0, 50], "full"] }} onChange={() => {}} onReset={() => {}} given={given} />);
+    expect(screen.queryByRole("button", { name: "Reset to defaults" })).toBeNull();
+    const more = screen.getByRole("button", { name: /^2 more settings/ });
+    expect(more).toHaveTextContent("2 more settings, 1 set from the channel's name, 1 set from the stacks' depth");
+    expect(more).not.toHaveTextContent("changed");
+    fireEvent.click(more);
+    expect(screen.getByText("Set from the channel's name")).toBeInTheDocument();
+    expect(screen.getByText("Set from the stacks' depth")).toBeInTheDocument();
+  });
 });
 
 const WHERE = { name: "where", label: "Only rows where", help: "", kind: "filters", default: [], advanced: false } as unknown as Param;
