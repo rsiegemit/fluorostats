@@ -449,11 +449,6 @@ def _box_figures(
     return paths
 
 
-def _palette(groups: list[dict]) -> dict[str, str] | None:
-    """The manifest's condition colours by name, or None when it gives none."""
-    return {g["name"]: g["color"] for g in groups if g.get("color")} or None
-
-
 def run(
     manifest_path: Path,
     output_override: str | None = None,
