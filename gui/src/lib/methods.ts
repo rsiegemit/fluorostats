@@ -20,13 +20,15 @@ const countWord = (n: number) => WORDS[n] ?? String(n);
 export const list = (items: string[]) =>
   items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 
-function conditionsSentence(conditions: Condition[]): string {
+/** The conditions and their n; extra fields as the analysis treats them: measured but kept out of the means and tests, or (`measured` false, a 2D or 3D run) recorded with their condition and not measured. */
+function conditionsSentence(conditions: Condition[], measured = true): string {
   if (conditions.length === 0) return "";
   const parts = conditions.map((c) => `${c.name} (n = ${c.primary})`);
   const aux = conditions.reduce((a, c) => a + c.aux, 0);
   let text = `Conditions: ${list(parts)}.`;
   if (aux > 0) {
-    text += ` ${countWord(aux)} additional ${aux === 1 ? "field was" : "fields were"} analysed but excluded from the condition means and tests.`;
+    const fate = measured ? "analysed but excluded from the condition means and tests" : "recorded with their condition but not measured";
+    text += ` ${countWord(aux)} additional ${aux === 1 ? "field was" : "fields were"} ${fate}.`;
   }
   return text;
 }
@@ -553,7 +555,7 @@ function quantSentences(is3d: boolean): SentenceFn {
         : `Area fraction, cluster size and coverage uniformity${tilesPhrase(m)} were measured per image.`,
       objectSentence(m, is3d),
       extrasSentence(r, m, is3d),
-      conditionsSentence(conditions),
+      conditionsSentence(conditions, false),
       `Values are reported per ${is3d ? "stack" : "image"} and summarised per condition.`,
       quantTestSentence(analysis, tested),
     ];
