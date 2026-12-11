@@ -266,13 +266,6 @@
 .stackNote summary::marker {
   content: "";
 }
-.chevron {
-  flex: none;
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-.stackNote[open] .chevron {
-  transform: rotate(90deg);
-}
 .stackNote p {
   margin-top: var(--space-1);
   padding-left: var(--space-4);

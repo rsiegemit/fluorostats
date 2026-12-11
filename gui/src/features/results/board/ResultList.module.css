@@ -44,11 +44,15 @@
 .on {
   background: var(--raise);
 }
+/* a long name wraps to a second line, never cut before the part that tells it apart ("…, 0–10 µm", aes A11) */
 .name {
+  display: -webkit-box;
   overflow: hidden;
   padding-right: var(--space-6);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: break-word;
 }
 /* a measure's unit, in grey as on its panel's head */
 .unit {
