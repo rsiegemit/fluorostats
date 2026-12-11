@@ -6,7 +6,7 @@ import { imagingNotes, unmeasurable } from "./imagingChecks";
 import { imagingAsks } from "./ImagingQuestions";
 import type { Imaging, StackHeader } from "@/api/types";
 import { useHeaders } from "./headers";
-import { useImaging, useStackReads } from "./thumbs";
+import { useImaging, useStackReads, useUnreadable } from "./thumbs";
 import type { Draft } from "./model";
 import { useDuplicates } from "./Duplicates";
 
@@ -79,6 +79,16 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   // how many stacks the server has answered for, by header or picture: Run waits for all, never "ready" before
   const progress = { done: reads.answered.size, total: new Set(stackPaths).size };
   return { readable: pictured.readable, unreadable, unfitPaths, notes, duplicates: duplicates.groups, duplicatesPending: duplicates.pending, asks, progress };
+}
+
+/** Of the stacks left out (`paths`), those known to be unreadable (by header or picture) or that `analysis` cannot
+    measure: a run records them as skipped, never as a choice. Asks for nothing but their headers. */
+export function useSkipped(paths: readonly string[], analysis: string | undefined): string[] {
+  const pictured = useUnreadable(paths);
+  const headers = useHeaders(paths);
+  const imaging = headerImaging(useImaging(paths), headers);
+  const unfit = unmeasurable(imaging, analysis);
+  return paths.filter((p) => pictured.has(p) || headers.get(p)?.state === "unreadable" || unfit.has(p));
 }
 
 /** Leaving the experiment's stacks out of the run, each with an Undo (`leaveOutStacks`): by id, or by path (`leaveOutPaths`). */

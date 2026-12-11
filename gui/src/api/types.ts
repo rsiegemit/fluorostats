@@ -445,6 +445,8 @@ export interface JobIn {
   /** What an experiment records beyond its manifest (`runNotes`). */
   flagged?: string[];
   left_out?: string[];
+  /** Those of `left_out` left out because they cannot be read or measured: the run's record says it is incomplete. */
+  skipped?: string[];
   /** A folder analysis run on an experiment's conditions (quant --conditions): its groups, as a manifest's. */
   groups?: ManifestGroup[];
   params?: Record<string, unknown>;
