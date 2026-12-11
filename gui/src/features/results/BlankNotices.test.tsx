@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Run } from "@/api/types";
 import { CATALOG } from "@/test/catalog";
-import { BlankNotices } from "./BlankNotices";
+import { BlankNotices, shortTitle } from "./BlankNotices";
 
 /** Opens every folded notice, as a click on its Show does. */
 const unfold = () => screen.getAllByRole("button", { name: "Show" }).forEach((b) => fireEvent.click(b));
@@ -48,10 +48,18 @@ describe("BlankNotices", () => {
     const short = [{ group: "Short blank", stack: "sample 1", blank_depth_um: 36, stack_depth_um: 91.99999999999999 }];
     render(<BlankNotices analyses={CATALOG} run={run({ tool: "depth", blank_shorter_than_stacks: short })} />);
     unfold();
-    expect(screen.getByText("The blank is shorter than 1 stack.")).toBeInTheDocument();
+    expect(screen.getAllByText(/^Short blank’s blank is shallower than 1 of its stacks \(by 56\sµm\)/).length).toBeGreaterThan(0);
+    // "Show" is described by its note (a11y R12)
+    expect(screen.getByRole("button", { name: "Hide" })).toHaveAccessibleDescription("Short blank\u2019s blank is shallower than 1 of its stacks (by 56\u00a0µm)");
     const item = within(screen.getByRole("list", { name: "Stacks deeper than their blank" })).getByRole("listitem");
     expect(item).toHaveTextContent("Short blank/sample 1blank to 36 µm of 92 µm");
     expect(screen.queryByRole("list", { name: "Files left out as blanks" })).toBeNull();
+  });
+
+  it("names the conditions' blanks and lists each deeper stack once, by how much (paper 11, fd L9)", () => {
+    const row = (group: string, stack: string, blank: number, depth: number) => ({ group, stack, blankDepth: blank, stackDepth: depth });
+    expect(shortTitle([row("Gel A", "a1", 475.2, 480), row("Gel B", "b1", 475.2, 499.2), row("Gel B", "b1", 475.2, 499.2)])).toBe("The blanks are shallower than 2 of the stacks (by 4.8–24\u00a0µm)");
+    expect(shortTitle([row("Gel A", "a1", 400, 480), row("Gel A", "a2", 400, 480)])).toBe("Gel A\u2019s blank is shallower than 2 of its stacks (by 80\u00a0µm)");
   });
 
   it("says a shortfall of 2 % or less in one quiet line, each stack named once", () => {
