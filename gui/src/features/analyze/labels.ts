@@ -15,6 +15,18 @@ export interface StatRow {
   value: string;
   unit?: string;
   hint?: string;
+  /** Why it has no value, said under "Not measured" when the preview knows. */
+  why?: string;
+}
+
+/** The summaries taken over the structures fully inside the stack only (their size and shape). */
+const WHOLE_ONLY = new Set(["median_eq_diameter_um", "median_sphericity", "median_elongation"]);
+
+/** Why a domains summary has no value, when the preview shows it: structures found, but every one cut by an
+    edge of a field narrower than they are (an anisotropic or cropped stack), so none has a size to take. */
+function domainWhy(column: string, summary: Record<string, Scalar>): string | undefined {
+  const cut = WHOLE_ONLY.has(column) && asFinite(summary[column]) === null && (asFinite(summary.n_domains) ?? 0) > 0 && asFinite(summary.n_domains_untruncated) === 0;
+  return cut ? "every structure touches an edge" : undefined;
 }
 
 /** A value and its unit as a row or tile shows them: a fold's "×" set as a unit, like "%" and "µm". */
@@ -53,7 +65,8 @@ export function domainStats(summary: Record<string, Scalar>): StatRow[] {
       return { ...row, hint: `${fmtNumber(whole, 0)} lie fully inside the stack; the rest touch its edges, so their size is a lower bound.` };
     }
     if (column === "n_domains_large" && large !== null) return { ...row, label: `Structures ≥ ${fmtNumber(large)} ${shownUnits("µm")}` };
-    return row;
+    const why = domainWhy(column, summary);
+    return why ? { ...row, why } : row;
   });
 }
 
@@ -294,7 +307,9 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
       return { key: column, label: info.label, value: bound != null ? `> ${fmtNumber(bound)}` : "> stack depth", ...(bound != null && info.unit ? { unit: info.unit } : {}), hint: info.help };
     }
     if (!info.perWindow) {
-      return statRow(column, values[column], kind);
+      const row = statRow(column, values[column], kind);
+      const why = kind === "domains" ? domainWhy(column, values) : undefined;
+      return why ? { ...row, why } : row;
     }
     const value = first ? values[`${column}_${first.label}`] : null;
     return { key: column, label: first ? `${info.label}, ${first.title}` : info.label, ...rowValue(info, value), hint: info.help };
