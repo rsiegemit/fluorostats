@@ -37,6 +37,11 @@ describe("what a depth run will say of its blanks", () => {
     ]);
   });
 
+  it("offers each condition's own short blank by count", () => {
+    const conditions: ConditionStacks[] = ["A", "B"].map((name) => ({ name, stacks: [{ ...primary(`${name} 1`, 101, 64), zStep: 4.8 }], blanks: [imaged(`${name} blank.tif`, 90, 64, 4.8)] }));
+    expect(blankNotes(conditions)[0]!.more).toBe("Show the 2 blanks");
+  });
+
   it("groups blanks shared by a time course's conditions into one note, minor when one slice short, each blank on request", () => {
     const blanks = [1, 2, 3, 4, 5, 6].map((i) => imaged(`no fluoro (${i}).oib`, 100, 64, 4.8));
     const conditions: ConditionStacks[] = ["4h", "12 h", "24 h"].map((name) => ({ name, stacks: [1, 2].map((i) => ({ ...primary(`${name} (${i})`, 101, 64), zStep: 4.8 })), blanks }));
@@ -47,7 +52,7 @@ describe("what a depth run will say of its blanks", () => {
     );
     expect(notes[0]!.tone).toBe("info");
     expect(notes[0]!.items).toHaveLength(18);
-    expect(notes[0]!.more).toBe("Each blank and condition");
+    expect(notes[0]!.more).toBe("Show the 6 blanks in each condition");
     expect(notes[0]!.items[0]).toBe("The blank no fluoro (1).oib of 4h has 100 slices, fewer than its 2 stacks (101 slices).");
     // several slices short is a warning still
     const deep = conditions.map((c) => ({ ...c, stacks: c.stacks.map((s) => ({ ...s, slices: 110 })) }));
