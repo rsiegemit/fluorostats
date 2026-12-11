@@ -132,6 +132,8 @@ export interface StripGroup {
   censoredBounds?: (number | null)[];
   /** Primary samples with no value because no volume of them could be analysed (usable volume 0). */
   noVolume?: number;
+  /** When the run counted a time-lapse's time points as samples: the files those time points are of (the independent samples). */
+  files?: number;
 }
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);

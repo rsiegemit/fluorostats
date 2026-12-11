@@ -157,7 +157,10 @@ export const NO_VALUE = "no value";
  */
 export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun = "samples"): string[] {
   const lacking = Math.max(0, g.nPrimary - g.n); // samples counted that have no value
-  const counted = lacking ? `${g.n} of ${plural(g.nPrimary, noun)}` : plural(g.n, noun);
+  // time points counted as samples are said as what they are: time points of their files (r10 correctness L3)
+  const unit = g.files === undefined ? noun : "time points";
+  const of = g.files === undefined ? "" : ` of ${plural(g.files, "files")}`;
+  const counted = `${lacking ? `${g.n} of ${plural(g.nPrimary, unit)}` : plural(g.n, unit)}${of}`;
   const short = g.short ? `${g.short} extra stop short` : "";
   // a value beyond the depths sampled is censored, not missing: said as its bound (λ's, in µm)
   const censored = Math.min(lacking, g.censoredAbove ?? 0);
