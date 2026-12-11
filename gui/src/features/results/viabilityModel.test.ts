@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { meanDifference, methodWords, pairedRows, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, stacksOnly, VIABILITY_SHORTCUTS } from "./viabilityModel";
+import { meanDifference, meanDifferences, methodWords, pairedRows, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, stacksOnly, VIABILITY_SHORTCUTS } from "./viabilityModel";
 
 const perStack: Table = {
   columns: ["group", "stack", "viability_area", "viability_count_consensus", "regime_snr", "regime_crowding", "regime_method", "viability_count_spread"],
@@ -44,6 +44,14 @@ describe("pairedRows", () => {
     const rows = pairedRows(perStack, ["viability_area", "viability_count_consensus"]);
     expect(meanDifference(rows)).toBeCloseTo(-0.075);
     expect(meanDifference([])).toBeNull();
+  });
+
+  it("gives the difference within each condition too, where the run's average hides a gap (r10 paper 7)", () => {
+    const row = (group: string, a: number, b: number | null) => ({ group, series: 0, stack: "s", a, b });
+    expect(meanDifferences([row("A", 0.5, 0.4), row("A", 0.6, 0.5), row("B", 0.8, 0.5), row("B", 0.7, null)])).toEqual([
+      { group: "A", diff: expect.closeTo(-0.1) },
+      { group: "B", diff: expect.closeTo(-0.3) },
+    ]);
   });
 });
 
