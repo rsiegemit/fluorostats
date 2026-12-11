@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createContext, useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { ICON_LG } from "./icon";
 import { IconButton } from "./Button";
@@ -21,6 +21,10 @@ interface DialogProps {
       reading or a preview with nothing focusable in it. */
   scrollLabel?: string;
 }
+
+/** Whether a control is drawn inside a dialog: a chooser there is part of the dialog, never a second window in it
+    (no close button of its own, no shadow). */
+export const InDialog = createContext(false);
 
 /** A modal panel: opens when mounted, closes on Esc, the close button or a click on the backdrop;
     focus then goes back to the control that opened it. */
@@ -62,13 +66,15 @@ export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet
           </div>
           <IconButton size="sm" label="Close" icon={<X {...ICON_LG} />} onClick={onClose} />
         </div>
-        {scrollLabel ? (
-          <div className={s.body} role="region" aria-label={scrollLabel} tabIndex={0}>
-            {children}
-          </div>
-        ) : (
-          <div className={s.body}>{children}</div>
-        )}
+        <InDialog.Provider value>
+          {scrollLabel ? (
+            <div className={s.body} role="region" aria-label={scrollLabel} tabIndex={0}>
+              {children}
+            </div>
+          ) : (
+            <div className={s.body}>{children}</div>
+          )}
+        </InDialog.Provider>
         {/* a div, not <footer>: inside a dialog a footer would be a second page footer (contentinfo) */}
         {footer && <div className={s.foot}>{footer}</div>}
       </div>
