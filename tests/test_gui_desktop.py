@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 import signal
@@ -39,6 +40,21 @@ def settings(tmp_path):
     static.mkdir()
     (static / "index.html").write_text("<!doctype html><title>t</title>")
     return GuiSettings.create([tmp_path], tmp_path / "work", static_dir=static)
+
+
+def test_a_refused_folder_tells_the_desktop_app_its_menu_and_a_browser_the_command(
+    tmp_path, settings
+):
+    """Outside the readable folders: the desktop app's refusal names File ▸ Open Folder…
+    alone, never a command-line flag; the browser's still says how to start with it."""
+    outside = tmp_path.parent / "elsewhere.tif"
+    url = f"/api/stack/meta?path={outside}"
+    desk = client_for(dataclasses.replace(settings, desktop=True)).get(url)
+    assert desk.status_code == 403
+    said = desk.json()["detail"]
+    assert "Open Folder" in said and "--root" not in said and "fluorostats gui" not in said
+    browser = client_for(settings).get(url).json()["detail"]
+    assert "--root" in browser
 
 
 def test_app_data_dir_per_platform(tmp_path):

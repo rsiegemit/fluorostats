@@ -215,9 +215,12 @@ export function censoredSamples(t: Table, metrics: unknown): number {
   return t.rows.filter((r) => (role < 0 || r[role] !== ROLE.aux) && columns.some((i) => r[i] === "above")).length;
 }
 
-/** The note on a stats run whose λ values lie beyond the depths sampled in `n` samples: left out of its tests and trends. */
-export const censoredNote = (n: number) =>
-  `λ lies beyond the depths sampled in ${n} ${n === 1 ? "sample" : "samples"} of the table (right-censored): ${n === 1 ? "it has" : "they have"} no λ, so the λ tests and trends here rest on the measured samples alone, whose means are biased low, and a λ ranking or trend is not reliable. Compare the AUC, which is not censored.`;
+/** The note on a stats run whose λ values lie beyond the depths sampled in `n` samples: left out of its tests and trends;
+    `notTested`: why its λ trend was not tested (its trend.csv row's reason), said instead. */
+export const censoredNote = (n: number, notTested?: string) =>
+  notTested
+    ? `λ lies beyond the depths sampled in ${n} ${n === 1 ? "sample" : "samples"} of the table (right-censored), and λ was not tested as a trend (${notTested}). Compare the AUC, which is not censored.`
+    : `λ lies beyond the depths sampled in ${n} ${n === 1 ? "sample" : "samples"} of the table (right-censored): ${n === 1 ? "it has" : "they have"} no λ, so the λ tests and trends here rest on the measured samples alone, whose means are biased low, and a λ ranking or trend is not reliable. Compare the AUC, which is not censored.`;
 
 /** How a folder's images were paired with their ground truths, when not all by name: the pairs guessed from their order
     in the folder (validation.csv's `paired_by`), and the images left with no partner (run_config's `unmatched`); "" when none. */

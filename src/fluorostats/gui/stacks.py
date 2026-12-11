@@ -25,6 +25,7 @@ from typing import Literal
 from urllib.parse import quote
 
 import numpy as np
+import tifffile
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from PIL import Image
 from pydantic import BaseModel
@@ -138,15 +139,23 @@ def default_budget() -> int:
     return min(physical // 4, MAX_BUDGET) if physical > 0 else FALLBACK_BUDGET
 
 
+# Failures of the file itself (malformed, truncated, not an image), which reading it again
+# cannot change; a system's (a drive gone, a permission, a missing reader) may pass.
+UNREADABLE_CONTENT: tuple[type[Exception], ...] = (ValueError, tifffile.TiffFileError)
+
+
 class StackCache:
     """Thread-safe LRU of loaded stacks, keyed by (path, mtime) and bounded by
     ``max_bytes`` (`Stack.nbytes`; the newest stack is kept even when larger). A
-    stack requested while it is loading is loaded once: later callers wait for it."""
+    stack requested while it is loading is loaded once: later callers wait for it. A file
+    whose content cannot be read (`UNREADABLE_CONTENT`) is refused again from memory until
+    it changes, never read again for every thumbnail and check that asks."""
 
     def __init__(self, max_bytes: int | None = None):
         self.max_bytes = default_budget() if max_bytes is None else max_bytes
         self._items: OrderedDict[tuple[str, int, str], Stack] = OrderedDict()
         self._loading: dict[tuple[str, int, str], Future[Stack]] = {}
+        self._failed: dict[tuple[str, int, str], Exception] = {}
         self._lock = threading.Lock()
 
     def get(self, path: Path, time_points: str = "first") -> Stack:
@@ -157,6 +166,8 @@ class StackCache:
                 self._items.move_to_end(key)
                 self._trim()  # channel copies made since the last call count now
                 return self._items[key]
+            if key in self._failed:
+                raise self._failed[key].with_traceback(None)  # never a growing traceback
             pending = self._loading.get(key)
             if pending is None:
                 future: Future[Stack] = Future()
@@ -167,6 +178,9 @@ class StackCache:
             stack = load_stack(path, time_points)
         except BaseException as e:
             future.set_exception(e)
+            if isinstance(e, UNREADABLE_CONTENT):
+                with self._lock:
+                    self._failed[key] = e
             raise
         else:
             future.set_result(stack)

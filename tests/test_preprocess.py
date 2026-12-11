@@ -240,6 +240,52 @@ def test_auto_crop_crops_black_padding_beside_a_dark_8_bit_sample():
     assert box == (0, 120, 20, 170)
 
 
+def _cells_on_zero(where: str) -> np.ndarray:
+    """A 512 × 512 field of Poisson-bright cells, one in nearly every line, on a background clipped to exactly 0 (a
+    confocal offset or a low-count detector), the cells placed ``where``."""
+    rng = np.random.default_rng(7)
+    img = np.zeros((512, 512))
+    span = {
+        "centre": ((96, 416), (96, 416)),
+        "left": ((8, 504), (8, 200)),
+        "sparse": ((8, 504), (8, 504)),
+    }
+    (ylo, yhi), (xlo, xhi) = span[where]
+    for cy, cx in zip(rng.integers(ylo, yhi, 900), rng.integers(xlo, xhi, 900), strict=True):
+        img[cy - 4 : cy + 5, cx - 4 : cx + 5] = rng.poisson(200, (9, 9))
+    return img
+
+
+@pytest.mark.parametrize("where", ["centre", "left", "sparse"])
+def test_auto_crop_never_crops_a_zero_background_that_the_sample_itself_has(where):
+    """Exactly-zero empty sample around centred, clustered or sparse cells is the sample's
+    own background, not padding: nothing is cropped, and no note says otherwise."""
+    img = _cells_on_zero(where)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out, box = preprocess.auto_crop(img)
+    assert box == (0, 512, 0, 512) and out.shape == img.shape
+
+
+def test_auto_crop_never_crops_the_zero_background_around_one_round_object():
+    """A spheroid on a zero background: the corners beside it are empty sample, kept."""
+    yy, xx = np.mgrid[:200, :200]
+    img = np.where((yy - 100) ** 2 + (xx - 100) ** 2 < 45**2, 300.0, 0.0)
+    img += np.where(img > 0, np.random.default_rng(9).normal(0, 20, img.shape), 0.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        _, box = preprocess.auto_crop(img)
+    assert box == (0, 200, 0, 200)
+
+
+def test_auto_crop_still_crops_constant_padding_around_a_noisy_image():
+    img = np.full((120, 140), 100.0)
+    img[20:100, 30:110] = np.random.default_rng(8).normal(400, 30, (80, 80))
+    with pytest.warns(notes.DataNote, match="uniform border"):
+        _, box = preprocess.auto_crop(img, margin=0)
+    assert box == (20, 100, 30, 110)
+
+
 def test_select_green_channel():
     arr = np.zeros((2, 8, 8), np.float32)
     arr[1] = 5.0
