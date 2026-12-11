@@ -65,8 +65,8 @@ export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "wi
 /** Preview pixels per millimetre, at most; wide figures are drawn smaller to fit the sheet. */
 const PX_PER_MM = 6;
 const PREVIEW_MAX_W = 680;
-const MM_PER_INCH = 25.4;
-const PT_PER_INCH = 72;
+export const MM_PER_INCH = 25.4;
+export const PT_PER_INCH = 72;
 const MM_PER_PT = MM_PER_INCH / PT_PER_INCH;
 /** The PNG's resolution: the library's (pubfig.EXPORT_DPI, held equal by tests/test_pubfig.py). */
 export const EXPORT_DPI = 600;
@@ -94,7 +94,7 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
   const title = axisTitle(metric);
   const hollow = groups.some((g) => g.nAux > 0) && o.dots ? "; hollow dots are extra fields, drawn but not in the means or tests" : "";
   // say what the marks are: a box plot's boxes, a dot plot's mean bars
-  const marks = o.kind === "box" ? "boxes span the first to third quartile with the median across, whiskers reach the furthest sample within 1.5 box heights" : "bars are the condition means";
+  const marks = o.kind === "box" ? "boxes span the first to third quartile with the median across, whiskers reach the furthest sample within 1.5 box heights" : "lines mark the condition means (a condition of one sample has its dot alone)";
   const dots = o.dots ? "Each dot is one sample (one stack); " : "";
   const lead = `${dots}${marks}${hollow}`;
   const lines = [`${title}. ${lead.charAt(0).toUpperCase()}${lead.slice(1)}. ${groups.map(size).join("; ")}.`];

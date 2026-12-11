@@ -9,7 +9,7 @@ const test: Contrast = { metric: "x", window: "", a: "ALMA 1.5%", b: "GelMA", nA
 describe("the caption saved beside a figure", () => {
   it("gives the unit, says a sample is a stack, and counts the stacks without a value and the extra fields drawn", () => {
     expect(figureCaption(diameter, [g("ALMA 1.5%", 4, 5), g("GelMA", 2, 3, 1)], null, { n: 18, ofRun: true })).toBe(
-      "Typical diameter (µm). Each dot is one sample (one stack); bars are the condition means; hollow dots are extra fields, drawn but not in the means or tests. " +
+      "Typical diameter (µm). Each dot is one sample (one stack); lines mark the condition means (a condition of one sample has its dot alone); hollow dots are extra fields, drawn but not in the means or tests. " +
         "ALMA 1.5%, 4 of 5 samples (1 without a value); GelMA, 2 of 3 samples (1 without a value), and 1 extra field.\n",
     );
   });
@@ -42,7 +42,7 @@ describe("the caption of a box plot and of censored values", () => {
     const rej: StripGroup = { name: "4 h", series: 1, points: [], mean: 126, n: 4, nPrimary: 7, nAux: 0, missing: 3 };
     const text = figureCaption(lambda, [rej, cen], null, { n: 18, ofRun: true }, { kind: "box", dots: true });
     expect(text).toContain("boxes span the first to third quartile with the median across");
-    expect(text).not.toContain("bars are the condition means");
+    expect(text).not.toContain("lines mark the condition means");
     expect(text).toContain("4 h, 4 of 7 samples (3 without a value); 24 h, 0 of 6 samples (6 beyond the stack, λ > 475 µm)");
   });
 });
