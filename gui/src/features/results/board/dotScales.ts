@@ -30,6 +30,10 @@ export const JOURNAL = {
   /** The bracket's bar above the plot, and how far its ends drop toward the columns. */
   bracketTop: 12,
   bracketDrop: 10,
+  /** The plot's top with no bracket above it; the mean labels' top bound inside the plot; the rows' value axis padding, as a share of its span. */
+  topPlain: 14,
+  plotTop: 2,
+  rowsPad: 0.08,
 } as const;
 
 /** The journal chart's text sizes and side gutters: on screen (`fontPx` null), or on a figure with text `fontPx` px tall. One layout for the chart and the figure's width chooser (figure.ts). */

@@ -93,7 +93,7 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth + (figure ? 0 : FOOT_PAD);
   // an angled first name leans left past its column: the plot moves right to keep it in the figure
   const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
-  const m: Margins = { top: pair ? 3 * em : 14, ...side, left: side.left + Math.max(0, lean - side.left - band * JOURNAL.columnAt), bottom };
+  const m: Margins = { top: pair ? 3 * em : JOURNAL.topPlain, ...side, left: side.left + Math.max(0, lean - side.left - band * JOURNAL.columnAt), bottom };
   return { em, keyed, names, namePx, nameDepth, caption, height: plot + Math.max(0, bottom - BASE_BOTTOM * em), m };
 }
 
@@ -148,7 +148,7 @@ function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, 
           dots: options.dots ? g.points.map((p, j) => ({ x: cols[i]!.cx + (cols[i]!.offsets[j] ?? 0), y: sc.y(p.value) })) : [],
         })),
         em,
-        { left: m.left, right: w, top: pair ? m.top : 2, bottom: h - m.bottom },
+        { left: m.left, right: w, top: pair ? m.top : JOURNAL.plotTop, bottom: h - m.bottom },
         extremes(groups),
       )
     : groups.map(() => null);

@@ -11,7 +11,7 @@ import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { CensoredArrow, Dot, Key } from "./chartMarks";
-import { boxOf, colorOf, countLines, drawnValues, journalSides, meanText, missingValue, shareFloor, spreadAt, tickText, valuePad } from "./dotScales";
+import { JOURNAL, boxOf, colorOf, countLines, drawnValues, journalSides, meanText, missingValue, shareFloor, spreadAt, tickText, valuePad } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, shortNames } from "./labelLayout";
@@ -41,6 +41,8 @@ const NAME_SHARE = 0.36;
 const TICK_REACH = 0.34;
 /** Dots of one row spread up and down at most this share of the row. */
 const SPREAD = 0.26;
+/** In ems: the room a bracket takes right of the means, beside its written q (a figure) or alone (on screen). */
+const BRACKET_EM = { labelled: 1.8, bare: 1.2 } as const;
 /** On screen, room under the last line so it does not sit on the panel's edge (px, the 8-pt grid's step). */
 const FOOT_PAD = 8;
 /** In ems: the edge kept between the text and the chart's sides. */
@@ -73,7 +75,9 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   // a condition with samples but no mean says why in the mean column, in the muted count style
   const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? missingValue(g, metric.missingWhy) : "") : meanText(g, metric.format))) : [];
   const meanW = values.length ? Math.max(4, ...values.map((v) => v.length)) * CHAR_EM * em : 0;
-  const bracketW = pair && bracket !== null ? (bracket.length * CHAR_EM + 1.8) * em : 0;
+  // on screen the bracket alone, its q in Compare's facts beside the chart (and on hover): the plot keeps its width
+  // (r10 extrusion N8); a figure writes the q beside its bracket
+  const bracketW = pair && bracket !== null ? (figure ? bracket.length * CHAR_EM + BRACKET_EM.labelled : BRACKET_EM.bare) * em : 0;
   const row = ROW_EM * em;
   // the counts differ between rows (or some samples have no value): each row's own count beside its name, under "samples"
   const counts = options.counts ? rowCounts(groups) : [];
@@ -133,7 +137,7 @@ function rowCounts(groups: readonly StripGroup[]): string[] {
 function valueScale(groups: readonly StripGroup[], format: MetricSpec["format"], from: number, to: number) {
   const all = drawnValues(groups);
   const [lo, hi] = [Math.min(...all), Math.max(...all)];
-  const pad = valuePad(lo, hi) * 0.08;
+  const pad = valuePad(lo, hi) * JOURNAL.rowsPad;
   const x = scaleLinear()
     .domain([shareFloor(format, lo, pad), hi + pad])
     // one dot's radius kept clear of the mean column: a dot at the largest value never runs into its numbers
@@ -199,7 +203,7 @@ export function JournalRows(props: Props) {
           </text>
         )}
         {L.keyed && <Key x={L.plot.left} y={L.height - (figure ? 0.6 * L.em : FOOT_PAD + 0.2 * L.em)} />}
-        {pair && bracket !== null && <RowBracket a={groups.findIndex((g) => g.name === pair.a)} b={groups.findIndex((g) => g.name === pair.b)} yOf={yOf} x={L.meanRight + 0.4 * L.em} label={bracket} em={L.em} />}
+        {pair && bracket !== null && <RowBracket a={groups.findIndex((g) => g.name === pair.a)} b={groups.findIndex((g) => g.name === pair.b)} yOf={yOf} x={L.meanRight + 0.4 * L.em} label={bracket} written={!!figure} em={L.em} />}
       </svg>
       {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label, tip.group)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
     </div>
@@ -339,16 +343,19 @@ function RowBox({ g, y, x, color, half }: { g: StripGroup; y: number; x: ScaleLi
   );
 }
 
-/** The bracket joining the compared pair's rows, at the chart's right edge, its label beside it. */
-function RowBracket({ a, b, yOf, x, label, em }: { a: number; b: number; yOf: (i: number) => number; x: number; label: string; em: number }) {
+/** The bracket joining the compared pair's rows, at the chart's right edge; its label beside it on a figure (`written`), on hover on screen. */
+function RowBracket({ a, b, yOf, x, label, written, em }: { a: number; b: number; yOf: (i: number) => number; x: number; label: string; written: boolean; em: number }) {
   if (a < 0 || b < 0) return null;
   const [y1, y2] = [yOf(a), yOf(b)].sort((p, q) => p - q) as [number, number];
   return (
     <g className={s.bracket}>
+      <title>{label}</title>
       <path d={`M${x} ${y1}H${x + 0.6 * em}V${y2}H${x}`} />
-      <text x={x + 1 * em} y={(y1 + y2) / 2} dy="0.32em">
-        {label}
-      </text>
+      {written && (
+        <text x={x + 1 * em} y={(y1 + y2) / 2} dy="0.32em">
+          {label}
+        </text>
+      )}
     </g>
   );
 }

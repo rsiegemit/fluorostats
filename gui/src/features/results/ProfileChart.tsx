@@ -70,11 +70,14 @@ interface ProfileGeometry {
 /** `[lo, hi]` with HEADROOM of its span (or of `hi` when flat) above `hi`. */
 const withHeadroom = (lo: number, hi: number): [number, number] => [lo, hi + (hi - lo || Math.abs(hi) || 1) * HEADROOM];
 
-/** The value and depth ranges of `series` (the value range from 0, each value ± its SEM). */
-export function profileDomains(series: readonly ProfileSeries[]): Domains {
+/** The lowest a band reaches: a share never below 0 (r10 extrusion N7); any other measure its mean − SEM. */
+const bandLow = (p: Pt, format: ValueFormat) => (format === "percent" ? Math.max(0, p.mean - (p.sem ?? 0)) : p.mean - (p.sem ?? 0));
+
+/** The value and depth ranges of `series` (the value range from 0, each value ± its SEM, a share's band from 0). */
+export function profileDomains(series: readonly ProfileSeries[], format: ValueFormat = "number"): Domains {
   const pts = series.flatMap((sr) => sr.points);
   return {
-    y: withHeadroom(Math.min(0, ...pts.map((p) => p.mean - (p.sem ?? 0))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))),
+    y: withHeadroom(Math.min(0, ...pts.map((p) => bandLow(p, format))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))),
     x: [0, Math.max(...pts.map((p) => p.depth))],
   };
 }
@@ -111,7 +114,7 @@ function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat
     .y((p) => y(p.mean));
   const band = area<Pt>()
     .x((p) => x(p.depth))
-    .y0((p) => y(p.mean - (p.sem ?? 0)))
+    .y0((p) => y(bandLow(p, format)))
     .y1((p) => y(p.mean + (p.sem ?? 0)));
   return { x, y, right, yTicks, yDecimals, ends, labelsFit, path, band, format };
 }
@@ -146,7 +149,7 @@ export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, form
   const pts = series.flatMap((sr) => sr.points);
   if (pts.length === 0) return <p className={s.noData}>The profiles have no values to draw.</p>;
 
-  const own = domains ?? profileDomains(series);
+  const own = domains ?? profileDomains(series, format);
   const geo = profileGeometry(series, w, format, xAxis.domain ? { ...own, x: xAxis.domain } : own);
   const { x, right } = geo;
   const onMove = (e: PointerEvent<SVGRectElement>) => {
