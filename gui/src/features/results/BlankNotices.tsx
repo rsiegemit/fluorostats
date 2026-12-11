@@ -41,9 +41,14 @@ export function extrasNotMeasured(run: Pick<Run, "tool" | "config">, analyses: r
 function Folded({ tone, title, children }: { tone: "info" | "warn"; title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const body = useId();
+  const said = useId();
   return (
     <Notice tone={tone} title={title}>
-      <button type="button" className={x.unfold} aria-expanded={open} aria-controls={body} onClick={() => setOpen(!open)}>
+      {/* "Show" is described by the note it opens, never a bare name to a screen reader (a11y R12) */}
+      <span id={said} hidden>
+        {title}
+      </span>
+      <button type="button" className={x.unfold} aria-expanded={open} aria-controls={body} aria-describedby={said} onClick={() => setOpen(!open)}>
         {open ? "Hide" : "Show"}
       </button>
       {open && <div id={body}>{children}</div>}
@@ -82,6 +87,28 @@ function stackOf(b: Pick<ShortBlank, "group" | "stack">): string {
   return says(b.stack) ? b.stack : `${b.group}/${b.stack}`;
 }
 
+/** Each stack once, by its condition and name (a record may list one twice). */
+const eachOnce = (short: readonly ShortBlank[]) => [...new Map(short.map((b) => [`${b.group}/${b.stack}`, b])).values()];
+
+/** "4.8–24 µm", "24 µm": how much deeper the stacks reach than their blank. */
+function gapSpan(short: readonly ShortBlank[]): string {
+  const gaps = short.map((b) => b.stackDepth - b.blankDepth);
+  const [lo, hi] = [Number(Math.min(...gaps).toPrecision(3)), Number(Math.max(...gaps).toPrecision(3))];
+  return lo === hi ? `${hi}\u00a0µm` : `${lo}–${hi}\u00a0µm`;
+}
+
+/**
+ * The deep stacks' notice, naming the condition whose blank it is: "GelMA's blank is shallower than 2 of its stacks (by
+ * 4.8–24 µm)"; for several conditions "The blanks are shallower than 6 of the stacks (by 4.8–24 µm)" (paper 11, fd L9).
+ */
+export function shortTitle(short: readonly ShortBlank[]): string {
+  const stacks = eachOnce(short);
+  const groups = [...new Set(stacks.map((b) => b.group))];
+  const n = stacks.length;
+  if (groups.length === 1 && groups[0]) return `${groups[0]}\u2019s blank is shallower than ${n} of its stacks (by ${gapSpan(stacks)})`;
+  return `The blanks are shallower than ${n} of the stacks (by ${gapSpan(stacks)})`;
+}
+
 /** Every blank short by a sliver: one quiet line, not a warning. */
 function ShortNote({ short }: { short: ShortBlank[] }) {
   const gap = Math.max(...short.map((b) => b.stackDepth - b.blankDepth));
@@ -108,7 +135,7 @@ export function BlankNotices({ run, analyses, leftOut, className }: { run: Run; 
   if (left.length + kept.length + short.length + sized.length + labels.length + extras.length === 0) return null;
   const shortList = (
     <ul className={x.failures} aria-label="Stacks deeper than their blank">
-      {short.map((b) => (
+      {eachOnce(short).map((b) => (
         <li key={`${b.group}/${b.stack}`}>
           <span className={x.file}>{stackOf(b)}</span>
           <span>{`blank to ${fmtNumber(b.blankDepth, 1)} µm of ${fmtNumber(b.stackDepth, 1)} µm`}</span>
@@ -144,7 +171,7 @@ export function BlankNotices({ run, analyses, leftOut, className }: { run: Run; 
       )}
       {short.length > 0 && short.every(tiny) && <ShortNote short={short} />}
       {short.length > 0 && !short.every(tiny) && (
-        <Folded tone="warn" title={`The blank is shorter than ${plural(short.length, "stack", "stacks")}`}>
+        <Folded tone="warn" title={shortTitle(short)}>
           <p>Below the blank&rsquo;s last slice, that slice&rsquo;s level is subtracted. Image the blank as deep as its samples to measure the background there.</p>
           {/* folded already: the list shows whole once Show opens the notice */}
           {shortList}
