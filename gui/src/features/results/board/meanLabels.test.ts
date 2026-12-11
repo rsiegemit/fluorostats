@@ -81,7 +81,11 @@ describe("the lead's conditions keep their values (r9 extrusion A4)", () => {
       { cx: 200, half: 10, y: 150, text: "12", dots: [] },
     ];
     const bounds = { left: 0, right: 400, top: 0, bottom: 300 };
-    expect(placeMeans(cols, 11, bounds)[0]).toBeNull();
+    // past the column's widest dot, never on one (r10 extrusion L14)
+    expect(placeMeans(cols, 11, bounds)[0]).toMatchObject({ at: "right", anchor: "start" });
+    expect(placeMeans(cols, 11, bounds)[0]!.x).toBeGreaterThan(140 + 4.6);
     expect(placeMeans(cols, 11, bounds, [0, 1])[0]).not.toBeNull();
+    // with no room past the dots either, a value that need not be written is left out
+    expect(placeMeans(cols, 11, { ...bounds, right: 150 })[0]).toBeNull();
   });
 });

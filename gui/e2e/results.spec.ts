@@ -105,12 +105,15 @@ test.describe("a finished domains run", () => {
     const panel = tabPanel(page);
     const share = panel.getByRole("region", { name: /Share of material volume/ });
     await expect(share.getByRole("group", { name: /^Share of material volume\. Control: mean .*, 2 samples; Treated: mean .*, 2 samples$/ })).toBeVisible();
-    // The lead reads the run's own numbers in one line; with two samples each no q can be below 0.05, so it never claims a difference.
-    const finding = share.getByText(/^Higher in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)( · (samples overlap|no overlap, not clear))?$/);
+    // The lead reads the run's own numbers in one line, its q last; with two samples each no q can be below 0.05, so it
+    // never claims a difference (the board's header says none is clear, so the lead does not say it again)
+    const finding = share.getByText(/^(Control|Treated) higher · (samples overlap|no overlap) · q \S+$/);
     await expect(finding).toBeVisible();
-    await expect(finding).not.toContainText(/significan|differs|;/i);
-    // the statistics on one results-sheet line under the chart
-    await expect(share.getByText(/^\u2068?(Control|Treated)\u2069? vs \u2068?(Control|Treated)\u2069? · δ [+−]?\d\.\d\d · (U \d+ · )?q /)).toBeVisible();
+    await expect(finding).not.toContainText(/significan|differs|clear|;/i);
+    await expect(tabPanel(page).getByText(/^No difference in this run is clear/)).toBeVisible();
+    // the statistics as a results-sheet line, on the lead's hover: never a second line saying its q again
+    await expect(finding).toHaveAttribute("title", /^\u2068?(Control|Treated)\u2069? vs \u2068?(Control|Treated)\u2069? · δ [+−]?\d\.\d\d · (U \d+ · )?q /);
+    await expect(share.getByText(/ vs .* · δ /)).toHaveCount(0);
     // one action as a word, the rest in the "⋯" menu, both on the head's line
     const actions = share.getByRole("group", { name: "What to do with Share of material volume" });
     await expect(actions.getByRole("button")).toHaveText(["Compare", ""]);
@@ -196,7 +199,7 @@ test.describe("a finished domains run", () => {
     await expect(share.getByRole("button", { name: "Compare conditions" })).toHaveAttribute("aria-pressed", "true");
     // Two samples each: the verdict names q as not a clear result, and the note gives the floor on p.
     await expect(tool.getByText(/the difference isn't clear\.$|Not tested(: .*)?\.$/)).toBeVisible();
-    await expect(tool.getByText(/^p = .* before correcting for the \d+ tests in this run$/)).toBeVisible();
+    await expect(tool.getByText(/^p = .* before the Benjamini–Hochberg correction over this run's \d+ tests$/)).toBeVisible();
     await expect(tool.getByText(/^2 samples against 2\. The smallest p this test can reach is 0\.33/)).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Results" }).getByText("Comparing conditions")).toBeVisible();
     // Plan sample size from the note opens the planner on the same panel.
@@ -247,7 +250,7 @@ test.describe("a finished domains run", () => {
     expect(body.params).toMatchObject({ group: "group", metrics: ["volume_fraction"], ns: PLAN_NS, where: ["role=primary"] });
     await expect(share.getByRole("img", { name: /^Chance of a clear result against samples per condition: 3: / })).toBeVisible({ timeout: 90_000 });
     const tool = tabPanel(page).getByRole("region", { name: "Plan sample size" });
-    await expect(tool.getByText(/samples per condition would give (a|an) \d+\u202f% chance of a clear result|^Even 12 samples per condition/)).toBeVisible();
+    await expect(tool.getByText(/samples per condition would give about (a|an) \d+\u202f% chance of a clear result|^Even 12 samples per condition/)).toBeVisible();
     await expect(tool.getByRole("slider", { name: "Chance of a clear result" })).toHaveValue(String(Math.round(PLAN_TARGET * 100)));
   });
 
@@ -271,6 +274,48 @@ test.describe("a finished domains run", () => {
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
   });
+
+  test("the figure sheet's effect-size link opens the board's Tests view at its charts", async ({ page }) => {
+    const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });
+    await panelAction(share, "Make a figure…");
+    const sheet = page.getByRole("dialog", { name: "Make a figure" });
+    await sheet.getByRole("button", { name: "Effect-size charts →" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole("radiogroup", { name: "More views" }).getByRole("radio", { name: "Tests", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(tabPanel(page).getByRole("heading", { name: "Every test in this run" })).toBeInViewport();
+  });
+
+  test("the charts of one board row start on one line, however their leads wrap (r10 aesthetic N24)", async ({ page }) => {
+    await page.setViewportSize({ width: 1680, height: 1050 });
+    const panels = tabPanel(page).locator("section[id^='result-']");
+    await expect(panels.first().locator("svg").first()).toBeVisible();
+    const tops = await panels.evaluateAll((all) => all.map((p) => ({ row: Math.round(p.getBoundingClientRect().top), chart: Math.round(p.querySelector("svg")?.getBoundingClientRect().top ?? -1) })));
+    const rows = new Map<number, number[]>();
+    for (const t of tops) if (t.chart >= 0) rows.set(t.row, [...(rows.get(t.row) ?? []), t.chart]);
+    expect([...rows.values()].some((r) => r.length > 1)).toBe(true);
+    for (const charts of rows.values()) expect(new Set(charts).size).toBe(1);
+  });
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1680, height: 1050 },
+  ]) {
+    test(`at ${viewport.width}×${viewport.height} the window never scrolls, on any tab or view`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const still = () => page.evaluate(() => document.scrollingElement!.scrollHeight === window.innerHeight && document.scrollingElement!.scrollWidth === window.innerWidth);
+      const views = page.getByRole("radiogroup", { name: "More views" }).getByRole("radio");
+      await expect(views.first()).toBeVisible();
+      for (const name of await views.allTextContents()) {
+        await showView(page, name);
+        await expect.poll(still, { message: `the ${name} view` }).toBe(true);
+      }
+      for (const name of [/^Tables/, /^Figures/, /^Record/]) {
+        await tab(page, name).click();
+        await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
+        await expect.poll(still, { message: String(name) }).toBe(true);
+      }
+    });
+  }
 
   test("Tables › Make a figure keeps the run's condition colours and waits for a measure", async ({ page }) => {
     await tab(page, /^Tables/).click();

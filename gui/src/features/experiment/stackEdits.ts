@@ -55,7 +55,7 @@ function moveStacks(d: Draft, ids: string[], to: string, index: number): Draft {
 const namedFor = (blank: string, c: Condition) => c.stacks.some((s) => namesMaterialOf(blank, nameOf(s.path)));
 
 /**
- * Blanks follow the stacks whose material they name ("Hybrid no fluo" with the "Hybrid Dextran" stacks moved to a
+ * Blanks follow the stacks whose material they name ("Hydrogel no fluo" with the "Hydrogel Dextran" stacks moved to a
  * condition of their own): of the blanks the conditions in `touched` hold, each of those conditions takes the ones
  * named for its stacks in place of those named for other stacks. A blank whose name names no stack ("blank.tif"),
  * and a condition with no blank named for its stacks, are left as they are.

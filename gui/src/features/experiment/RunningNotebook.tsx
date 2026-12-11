@@ -78,14 +78,22 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
         <section className={s.head} aria-label="Progress">
           <h2 className={s.title}>{analysisTitle}</h2>
           <Readout measured={measured} total={total} time={active ? time : null} starting={starting} />
-          <ProgressLine fraction={starting ? null : p.fraction} active={active} label="Stacks measured" className={s.bar} />
+          {/* only a run under way waits on an unknown total: a finished one's bar is full, or empty, never a still segment */}
+          <ProgressLine fraction={starting ? null : (p.fraction ?? (active ? null : job?.status === "succeeded" ? 1 : 0))} active={active} label="Stacks measured" className={s.bar} />
         </section>
         <section className={s.section} aria-labelledby="run-settings">
           <h3 id="run-settings" className={s.h}>
             This run
           </h3>
-          {plan?.settings.map((row) => <Stat key={row.label} label={row.label} value={row.value} />)}
-          {plan?.control && <Stat label="Control condition" value={plan.control} />}
+          {/* each setting's name over its value: a long value ("Objects by watershed, …") never squeezes its name to three lines */}
+          <dl className={s.settings}>
+            {[...(plan?.settings ?? []), ...(plan?.control ? [{ label: "Control condition", value: plan.control }] : [])].map((row) => (
+              <div key={row.label} className={s.setting}>
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
           <Stat label="Started" value={clock(job?.started)} />
         </section>
       </div>

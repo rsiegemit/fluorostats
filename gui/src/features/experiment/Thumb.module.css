@@ -52,6 +52,8 @@
 }
 .missingWord {
   font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  text-align: center;
 }
 
 /* a short window: Experiment's compact tiles (ConditionRow.module.css) */
@@ -59,5 +61,14 @@
   .tile {
     width: var(--tile-compact);
     height: var(--tile-compact);
+  }
+  /* the caption's plate takes the tile's foot: the mark is its icon alone, in the room above the plate (the tile's
+     name and its condition's note say why in words) */
+  .tile.missing {
+    place-content: start center;
+    padding-top: var(--space-2);
+  }
+  .tile .missingWord {
+    display: none;
   }
 }

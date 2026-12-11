@@ -49,16 +49,24 @@ describe("the results index", () => {
     const tests = { volume_fraction: [t("volume_fraction", 0.3, 0.4)], density_per_mm3: [t("density_per_mm3", 0.094, -1)] } as Record<string, ReturnType<typeof t>[]>;
     render(<ResultList board={board({ shown: [SHARE, COUNT, DENSITY], all: [SHARE, COUNT, DENSITY], testsOf: (c: string) => tests[c] ?? [] })} onShow={vi.fn()} />);
     const names = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-go")).map((b) => b.textContent);
-    expect(names).toEqual(["Structures per mm³No clear difference · samples don't overlap", "Share of gel volumeNo clear difference · largest effect medium", "Structures foundNot tested"]);
+    expect(names).toEqual(["Structures per mm³No clear difference · samples don't overlap", "Share of gel volumeNo clear difference · largest effect medium", "Structures found"]);
     expect(screen.getByText("Strongest first")).toBeInTheDocument();
+    // the untested measure is listed apart, under its own heading, never ranked among the tested (r10 huvec U-h)
+    expect(within(screen.getByRole("list", { name: "Not tested" })).getByRole("button", { name: /^Structures found/ })).toBeInTheDocument();
   });
 
   it("names conditions without the start they all share, so the gist keeps the word that tells them apart (r9 I3)", () => {
     const g = (name: string, values: number[]) => ({ name, series: 0, points: values.map((value) => ({ label: name, value, aux: false })), mean: values.reduce((a, v) => a + v, 0) / values.length, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 });
-    const groups = [g("_immuno_14D › GelMA 14D immuno middle", [1, 2, 3]), g("_immuno_14D › Hybrid 14D immuno middle", [7, 8, 9])];
+    const groups = [g("_stain_14D › Soft gel 14D stain middle", [1, 2, 3]), g("_stain_14D › Stiff gel 14D stain middle", [7, 8, 9])];
     const t = { metric: SHARE.column, window: "", a: groups[1]!.name, b: groups[0]!.name, nA: 3, nB: 3, p: 0.01, q: 0.01, delta: 1, test: "", correction: "", reason: "" };
-    render(<ResultList board={board({ shown: [SHARE], all: [SHARE], groupsOf: () => groups as never, testsOf: (c: string) => (c === SHARE.column ? [t] : []) })} onShow={vi.fn()} />);
-    expect(within(row("Share of gel volume")).getByText("Higher in Hybrid 14D immuno middle")).toBeInTheDocument();
+    const { unmount } = render(<ResultList board={board({ shown: [SHARE], all: [SHARE], groupsOf: () => groups as never, testsOf: (c: string) => (c === SHARE.column ? [t] : []) })} onShow={vi.fn()} />);
+    expect(within(row("Share of gel volume")).getByText("Higher in Stiff gel 14D stain middle")).toBeInTheDocument();
+    unmount();
+    // a shared start that leaves only numbers ("Day 1", "Day 5") is kept: never "Higher in condition 5" beside a panel saying "Day 5"
+    const days = [g("Day 1", [1, 2, 3]), g("Day 5", [7, 8, 9])];
+    const d = { ...t, a: "Day 5", b: "Day 1" };
+    render(<ResultList board={board({ shown: [SHARE], all: [SHARE], groupsOf: () => days as never, testsOf: (c: string) => (c === SHARE.column ? [d] : []) })} onShow={vi.fn()} />);
+    expect(within(row("Share of gel volume")).getByText("Higher in Day 5")).toBeInTheDocument();
   });
 
   it("titles the list 'Measures' when nothing was tested, and says why when the design rules tests out (r9 U8, P32)", () => {

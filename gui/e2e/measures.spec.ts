@@ -43,7 +43,7 @@ test.describe("a 3D network run with the per-object and texture measures", () =>
     const panel = summary(page);
     await showView(page, "Objects");
     await expect(panel.getByRole("heading", { name: "Objects", exact: true })).toBeVisible();
-    await expect(panel.getByRole("img", { name: /^Object diameter\. Day1: \d+ objects, median [\d.,]+ µm; Day5: \d+ objects/ })).toBeVisible();
+    await expect(panel.getByRole("img", { name: /^Object diameter\. Day1: \d+ objects, median of all objects [\d.,]+ µm; Day5: \d+ objects/ })).toBeVisible();
     await showView(page, "Rings");
     await expect(panel.getByRole("heading", { name: "Where objects sit, inner to outer" })).toBeVisible();
     await expect(panel.getByRole("img", { name: "Share of objects against ring for Day1, Day5" })).toBeVisible();

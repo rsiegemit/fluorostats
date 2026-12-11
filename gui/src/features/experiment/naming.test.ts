@@ -82,9 +82,9 @@ describe("shownConditionNames", () => {
   });
 
   it("names a stack with its condition once, never twice", () => {
-    expect(inCondition("GelMA Dextran 1", "GelMA")).toBe("GelMA Dextran 1");
+    expect(inCondition("Gelatin Dextran 1", "Gelatin")).toBe("Gelatin Dextran 1");
     expect(inCondition("1_2", "1")).toBe("1_2");
-    expect(inCondition("dextran 1", "ALMA 1%")).toBe("ALMA 1% dextran 1");
+    expect(inCondition("dextran 1", "Alginate 1%")).toBe("Alginate 1% dextran 1");
     expect(inCondition("s1", "  ")).toBe("s1");
   });
 });

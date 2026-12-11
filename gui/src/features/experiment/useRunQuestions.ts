@@ -80,12 +80,38 @@ function blanksAmongCopies(ex: Experiment): boolean {
 type Step = "labels" | "extras" | "blanks" | "channels" | "time" | "calibration" | "noBlank" | "surface";
 const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "time", "calibration", "noBlank", "surface"];
 
-/** The questions still to come, the one shown first (the footer never says "one" of several), and all Run will ask when
-    pressed (it never says "Ready" before them). */
-const countsOf = (due: Record<Step, boolean>, shown: Step | null) => ({
-  asked: shown ? ORDER.slice(ORDER.indexOf(shown)).filter((st) => due[st]).length : 0,
+/** What each question is about, in a few words, for the footer's "Run asks 2 questions first (extra fields, …)". */
+const TOPICS: Record<Step, string> = {
+  labels: "label images",
+  extras: "extra fields",
+  blanks: "files named like blanks",
+  channels: "channels",
+  time: "time points",
+  calibration: "pixel size",
+  noBlank: "conditions without a blank",
+  surface: "stacks above the sample",
+};
+
+/** All Run will ask when pressed (it never says "Ready" before them), with what they are about. */
+const countsOf = (due: Record<Step, boolean>) => ({
   due: ORDER.filter((st) => due[st]).length,
+  topics: ORDER.filter((st) => due[st]).map((st) => TOPICS[st]),
 });
+
+/** The questions shown since Run was pressed, in order, so "Question 2 of 3" counts on while answers change the experiment:
+    which one shows of all this Run asks (those shown so far and those still due); `reset` at a new Run or the run. */
+function useQuestionOrder() {
+  const [seen, setSeen] = useState<Step[]>([]);
+  return {
+    reset: () => setSeen([]),
+    of: (shown: Step | null, due: Record<Step, boolean>) => {
+      if (!shown) return null;
+      const counted = seen.includes(shown) ? seen : [...seen, shown];
+      if (counted !== seen) setSeen(counted);
+      return { at: counted.indexOf(shown) + 1, total: counted.length + ORDER.filter((st) => due[st] && !counted.includes(st)).length };
+    },
+  };
+}
 
 /**
  * The questions Run asks before it starts, one at a time: files named like label images or masks
@@ -105,13 +131,13 @@ export function useRunQuestions(ex: Experiment) {
   const odd = ex.manifestKind ? (ex.oddChannels ?? []) : [];
   const noBlank = ex.manifestKind ? unblanked(ex.draft, ex.blanksUsed) : [];
   const [step, setStep] = useState<Step | null>(null);
+  const order = useQuestionOrder();
   const [answer, setAnswer] = useState<{ key: string; choice: BlankAnswer } | null>(null);
   const labels = labelFiles(ex);
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
   const firstSlice = useFirstSliceAsk(ex);
   const imaging = useImagingAsk(ex);
   const goOn = useGoOn(setStep, { checking: ex.checking, blocked: ex.blocked }, (from) => next(from));
-
   const due: Record<Step, boolean> = { labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null, set: SettingValues = {}) => {
     setStep(null);
@@ -128,9 +154,9 @@ export function useRunQuestions(ex: Experiment) {
   const press = () => {
     if (step === "extras") return next("extras");
     if (step && due[step]) return undefined;
+    order.reset();
     return next(null);
   };
-
   const answerBlanks = (choice: BlankAnswer) => {
     if (!blanks) return;
     // asked before Run was pressed (the files are among the copies): the answer changes the experiment, and never runs
@@ -143,7 +169,6 @@ export function useRunQuestions(ex: Experiment) {
     ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: stackIdsAt(ex.draft, blanks.files) });
     if (pressed) goOn("blanks");
   };
-
   const answerLabels = labelAnswerer(ex, labels, next, goOn);
   const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), goOn("extras"));
   // kept out of the statistics as extra fields: still measured and listed, so the run says what was set aside
@@ -155,8 +180,9 @@ export function useRunQuestions(ex: Experiment) {
   const shown = step && due[step] ? step : due.blanks && blanksAmongCopies(ex) ? "blanks" : null;
   return {
     shown,
+    of: order.of(shown, due),
     aside: !ex.manifestKind && blanks && answered === "blanks" ? blanks.files : [], // left out as blanks: no copies to ask about
-    ...countsOf(due, shown),
+    ...countsOf(due),
     press,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
     extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },

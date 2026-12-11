@@ -4,22 +4,25 @@ import { useApp } from "@/app/store";
 import { type Analysis, ROLE } from "@/api/types";
 import { settingProblems } from "@/components";
 import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
+import { useAnalyze } from "@/features/analyze/analyzeStore";
+import { dirname } from "@/lib/format";
 import { dataFolder, joinPath, outputFolderName } from "./naming";
-import { describeRun } from "./runReadiness";
+import { describeRun, windowInReference } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import { useExperimentManifest } from "./useExperimentManifest";
-import { tuneHolds, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
+import { tuneHolds, tuneShown, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
 import { useBlankCheck, useChannelCheck } from "./useChannelCheck";
 import { useMemoryNote } from "./useMemoryNote";
-import { blankQuestion, controlName, runStacks } from "./blankQuestion";
+import { blankQuestion, controlName, runStacks, type UsedBlank } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { useDuplicateQuestion } from "./Duplicates";
 import { fillStart, useOpenDataset } from "./openDataset";
 import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
 import { withSavedObjects } from "./savedObjects";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
+import type { MappedProblem } from "./problems";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
 import { useFieldScale } from "./useFieldScale";
@@ -31,6 +34,19 @@ import { useFieldScale } from "./useFieldScale";
 function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null) {
   const openStack = useApp((st) => st.stackPath);
   return useMeta(firstStack ?? setup.tunedOn ?? openStack);
+}
+
+/** The stacks' problems, without those that fail only for a blank the check already names (`checked`): said once, by the blank's own problem. */
+function stackProblems(checked: readonly MappedProblem[], stacks: MappedProblem[]): MappedProblem[] {
+  const blankSaid = new Set(checked.filter((p) => p.blank && !p.missing).map((p) => p.conditionId));
+  return stacks.filter((p) => !(p.blankless && blankSaid.has(p.conditionId)));
+}
+
+/** The blank Explore subtracted where the experiment was tuned (`UsedBlank`): chosen there, or left to its default; null without a tune. */
+function useExploreBlank(tunedOn: string | null): UsedBlank | null {
+  const chosen = useAnalyze((st) => st.blanks);
+  const folder = tunedOn ? dirname(tunedOn) : null;
+  return folder === null ? null : { folder, path: chosen[folder] };
 }
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
@@ -52,7 +68,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
-  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress } = useStackChecks(stackPaths, windowed, analysis?.id, draft);
+  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress, imaging } = useStackChecks(stackPaths, windowed, analysis?.id, draft);
   // stacks in it twice: Run waits until each is answered with a choice that can run
   const duplicateQuestion = useDuplicateQuestion(duplicates, draft);
   // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
@@ -74,13 +90,14 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
-  const mapped = useMemo(() => [...check.mapped, ...unreadableProblems(draft, unreadable, unfitPaths), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, liveDead.problems]);
+  const mapped = useMemo(() => [...check.mapped, ...stackProblems(check.mapped, unreadableProblems(draft, unreadable, unfitPaths, analysis?.title)), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, analysis?.title, liveDead.problems]);
   const out = useLeaveOut(draft, setup.dispatch);
   const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut);
 
   const plan = describeRun({
     analysis, sheetKind, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, firstStack,
-    settingProblems: [...settingProblems(choice.params, settings), ...(liveDead.setting ? [liveDead.setting] : [])],
+    // a depth range inside the slices each profile is normalised to reads the same for every sample: refused before the run
+    settingProblems: [...settingProblems(choice.params, settings), liveDead.setting, kind === "depth" ? windowInReference(settings.auc_windows_um, imaging, samples) : null].filter((x): x is string => !!x),
     firstPlanes: analysis?.id === "quant2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
   // each stack's metadata is asked for once the server has read it for its thumbnail: never one it cannot read
@@ -92,7 +109,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // several blanks short of their stacks, or of another size: one note per kind, each blank on request
   const blankNotes = useBlankCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
-  const blankAsk = blankQuestion(runStacks(draft), blanksUsed, controlName(draft));
+  // a file Explore used as the blank where the experiment was tuned is suggested as one, never asked cold
+  const blankAsk = blankQuestion(runStacks(draft), blanksUsed, controlName(draft), useExploreBlank(setup.tunedOn));
   // the conditions being filled again for another analysis: Run waits for them, and says so
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
   // stacks left out because they cannot be read or measured: the run's record says so (incomplete), never a choice
@@ -106,6 +124,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
+    // "As tuned on …" only for the analysis tuned, and never once its settings are reset
+    tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, kind ? setup.overrides[kind] : undefined),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),

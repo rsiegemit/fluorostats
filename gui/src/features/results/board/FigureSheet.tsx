@@ -75,7 +75,7 @@ const DRAWN_KINDS: Variant[] = [
 /** Make a figure: every kind in one sheet. A dot or box plot is drawn live at its real proportions and saved as it
     looks (PNG, SVG or PDF), its caption one copy away; the other kinds are set up here and drawn by the figure command.
     One dialog throughout: each kind draws its own buttons into the sheet's footer. */
-export function FigureSheet({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
+export function FigureSheet({ board, metric, onClose, onShowTests }: { board: Board; metric: MetricSpec; onClose: () => void; onShowTests: (() => void) | null }) {
   // the kinds this run's table can be drawn as: the two drawn here, and any other whose columns it has
   const columns = useTable(board.perSamplePath).data?.columns ?? [];
   const catalog = useCommandCatalog().data?.find((c) => c.id === "figure")?.variants ?? DRAWN_KINDS;
@@ -89,7 +89,7 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
   return (
     <Dialog sheet title={TOOLS.figure.name} subtitle={`from ${metric.label}`} onClose={onClose} footer={<div ref={setSlot} className={s.slot} />}>
       <VariantPicker variants={kinds} value={kind} onChange={setKind} />
-      {elsewhere.length > 0 && <OtherKinds kinds={elsewhere} onClose={onClose} />}
+      {elsewhere.length > 0 && <OtherKinds kinds={elsewhere} onShow={onShowTests && (() => (onClose(), onShowTests()))} />}
       {drawn ? (
         <DrawnFigure board={board} metric={metric} kind={drawn} footer={slot} />
       ) : (
@@ -113,22 +113,22 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
 
 /**
  * The kinds a per-sample table cannot be drawn as (a forest plot or a heatmap draws a table of effect sizes): one
- * quiet link to every test's effect size, charted on the board under the panels; the kinds named in its tooltip.
+ * line naming them, with a link that opens the board's Tests view, where every test's effect size is charted; a run
+ * with no tests points to Tables instead.
  */
-function OtherKinds({ kinds, onClose }: { kinds: Variant[]; onClose: () => void }) {
+function OtherKinds({ kinds, onShow }: { kinds: Variant[]; onShow: (() => void) | null }) {
   const names = kinds.map((k) => k.label);
   const listed = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  const show = () => {
-    onClose();
-    requestAnimationFrame(() => document.getElementById("tests-title")?.scrollIntoView({ block: "start" }));
-  };
   return (
     <p className={s.kindNote}>
-      <Tooltip content={`${listed} draw a table of effect sizes, not one of samples: open a test’s table in Tables and use Chart.`}>
-        <Button variant="quiet" size="sm" onClick={show}>
-          Effect-size charts
-        </Button>
-      </Tooltip>
+      {listed} draw a table of effect sizes, not one of samples.{" "}
+      {onShow ? (
+        <button type="button" className={s.link} onClick={onShow}>
+          Effect-size charts →
+        </button>
+      ) : (
+        "Open a test’s table in Tables and use Chart."
+      )}
     </p>
   );
 }

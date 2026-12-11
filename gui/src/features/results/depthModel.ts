@@ -39,6 +39,25 @@ export function stackCurves(table: Table, measure: string, order: readonly strin
   return [...curves.values()].map((c) => ({ ...c, points: [...c.points].sort((a, b) => a.depth - b.depth) }));
 }
 
+/**
+ * Where each condition's count of stacks drops with depth, from its stacks' own curves (`stackCurves`): the count
+ * left below the shallowest stack's last depth, "2 below 139 µm", when a stack ends there and others go on (r10 FA3).
+ */
+export function depthDrops(curves: readonly ProfileSeries[], groups: readonly string[], colours: readonly number[], unit: string): Map<string, string> {
+  const out = new Map<string, string>();
+  groups.forEach((g, i) => {
+    const ends = curves.filter((c) => c.series === colours[i] && !c.name.endsWith(", extra field)") && c.points.length > 0).map((c) => c.points[c.points.length - 1]!.depth);
+    if (ends.length < 2) return;
+    const shallow = Math.min(...ends);
+    const deeper = ends.filter((d) => d > shallow * (1 + SAME_END)).length;
+    if (deeper > 0 && deeper < ends.length) out.set(g, `${deeper} below ${fmtNumber(shallow, 0)} ${unit}`);
+  });
+  return out;
+}
+
+/** Stacks whose last depths are within this share of each other end together (a slice's rounding). */
+const SAME_END = 0.01;
+
 export interface FitRow {
   group: string;
   stack: string;

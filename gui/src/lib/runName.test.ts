@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analysisGist, datasetName, defaultRunTitle, fmtWhen, runGist, runTitle, sideRunParts } from "./runName";
+import { analysisGist, datasetName, defaultRunTitle, distinctTitle, fmtWhen, runGist, runTitle, sideRunParts } from "./runName";
 
 const job = (over: Partial<Parameters<typeof runTitle>[0]> = {}) => ({ kind: "domains" as const, label: "", source: null, parent: null, ...over });
 
@@ -50,5 +50,16 @@ describe("run names", () => {
     expect(fmtWhen(at(new Date(2026, 11, 3, 9, 5)), now)).toBe("Thu 09:05");
     expect(fmtWhen(at(new Date(2026, 10, 19, 9, 5)), now)).toBe("19 Nov 2026");
     expect(fmtWhen(undefined, now)).toBe("—");
+  });
+});
+
+describe("a run named like an earlier one", () => {
+  it("is told apart by what it is, and numbered only when that is taken too", () => {
+    const t = "Lab Gel Dextran — dye penetration";
+    expect(distinctTitle(t, [], ["4 h as control"])).toBe(t);
+    expect(distinctTitle(t, [t], ["4 h as control", "1 left out"])).toBe(`${t}, 4 h as control, 1 left out`);
+    expect(distinctTitle(t, [t, `${t}, 1 left out`], ["1 left out"])).toBe(`${t}, 1 left out 2`);
+    // nothing to tell it by: numbered
+    expect(distinctTitle(t, [t], [])).toBe(`${t} 2`);
   });
 });

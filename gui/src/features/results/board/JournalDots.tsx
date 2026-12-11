@@ -5,7 +5,7 @@ import type { ScaleLinear } from "d3-scale";
 import { chartWidth, useWidth } from "../hooks";
 import { jitter, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
-import { JOURNAL, bareValue, boxOf, colorOf, columnBand, countLines, dotScales, journalSides, spreadAt, tickText, type Margins } from "./dotScales";
+import { JOURNAL, boxOf, colorOf, columnBand, countLines, dotScales, journalSides, meanText, spreadAt, tickText, type Margins } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { ANGLE, CHAR_EM, countCaption, MOST_COLUMNS, MOST_PITCH, nameLayout, type NameLayout } from "./labelLayout";
@@ -93,7 +93,8 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth + (figure ? 0 : FOOT_PAD);
   // an angled first name leans left past its column: the plot moves right to keep it in the figure
   const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
-  const m: Margins = { top: pair ? 3 * em : 14, ...side, left: side.left + Math.max(0, lean - side.left - band * JOURNAL.columnAt), bottom };
+  // a saved figure's top value label keeps a label's height of paper above it (r10 aesthetic 14)
+  const m: Margins = { top: (pair ? 3 * em : JOURNAL.topPlain) + (figure ? em : 0), ...side, left: side.left + Math.max(0, lean - side.left - band * JOURNAL.columnAt), bottom };
   return { em, keyed, names, namePx, nameDepth, caption, height: plot + Math.max(0, bottom - BASE_BOTTOM * em), m };
 }
 
@@ -144,11 +145,11 @@ function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, 
           cx: cols[i]!.cx,
           half: barHalf(band),
           y: g.mean === null ? null : sc.y(g.mean),
-          text: g.mean === null ? null : bareValue(g.mean, metric.format),
+          text: g.mean === null ? null : meanText(g, metric.format),
           dots: options.dots ? g.points.map((p, j) => ({ x: cols[i]!.cx + (cols[i]!.offsets[j] ?? 0), y: sc.y(p.value) })) : [],
         })),
         em,
-        { left: m.left, right: w, top: pair ? m.top : 2, bottom: h - m.bottom },
+        { left: m.left, right: w, top: pair ? m.top : JOURNAL.plotTop, bottom: h - m.bottom },
         extremes(groups),
       )
     : groups.map(() => null);
@@ -229,7 +230,7 @@ function JournalColumns(props: Props) {
             {caption}
           </text>
         )}
-        {keyed && <Key x={m.left} y={height - 0.6 * em} />}
+        {keyed && <Key x={m.left} y={height - 0.6 * em} color={colorOf(groups.find((g) => g.nAux > 0))} />}
         {pair && bracket !== null && <Bracket pair={pair} sc={sc} label={bracket} />}
       </svg>
       {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label, tip.group)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
@@ -325,7 +326,7 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
         {/* its censored samples: arrows from each one's bound up to the axis's top, spread across the column as its dots are */}
         {options.dots && (g.censoredBounds ?? []).map((b, j, all) => <CensoredArrow key={`c${j}`} g={g} bound={b} from={b === null ? null : sc.y(b)} to={sc.y.range()[1]!} at={cx + beside + spreadAt(j, all.length, Math.max(0, Math.min(14, band * 0.18)))} along="y" color={color} />)}
         {/* one sample is its own mean: the dot alone, no bar over it */}
-        {options.kind === "dots" && g.mean !== null && g.n > 1 && <MeanBar mean={g.mean} cx={cx} y={sc.y} format={metric.format} half={barHalf(band)} label={place.label} />}
+        {options.kind === "dots" && g.mean !== null && g.n > 1 && <MeanBar mean={g.mean} text={meanText(g, metric.format)} cx={cx} y={sc.y} half={barHalf(band)} label={place.label} />}
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
         {/* the name in ink, on screen with its colour as a dot before it (coloured text is harder to read);
@@ -392,8 +393,7 @@ function Name({ g, cx, y, em, name, color, tip }: { g: StripGroup; cx: number; y
 }
 
 /** The mean as a bar across the column, its value where meanLabels found room (else the bar's tooltip says it). */
-function MeanBar({ mean, cx, y, format, half, label }: { mean: number; cx: number; y: ScaleLinear<number, number>; format: MetricSpec["format"]; half: number; label: MeanLabel | null }) {
-  const text = bareValue(mean, format);
+function MeanBar({ mean, text, cx, y, half, label }: { mean: number; text: string; cx: number; y: ScaleLinear<number, number>; half: number; label: MeanLabel | null }) {
   return (
     <g>
       <line className={s.mean} x1={cx - half} x2={cx + half} y1={y(mean)} y2={y(mean)}>

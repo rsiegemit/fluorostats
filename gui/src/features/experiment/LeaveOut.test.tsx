@@ -109,5 +109,6 @@ describe("the undo bar", () => {
     expect(status.querySelector("button")).toBeNull();
     fireEvent.click(screen.getByRole("group", { name: "a1 left out" }).querySelector("button")!);
     expect(onUndo).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
   });
 });

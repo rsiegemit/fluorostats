@@ -89,6 +89,17 @@ describe("the board's last panel (r9 timecourse P30, huvec A8)", () => {
     expect([0, 1, 2, 3, 4, 5, 6].map((i) => lastSpan(i, 7, 2))).toEqual([1, 1, 1, 1, 1, 1, 2]);
     expect(lastSpan(4, 5, 3)).toBe(2);
     expect(lastSpan(5, 6, 3)).toBe(1);
+    // a chart of a few columns keeps one board column: never a narrow chart in a stretched card (r10 huvec A-d)
+    expect(lastSpan(4, 5, 3, false)).toBe(1);
+  });
+
+  it("draws no panel for a measure with no value and no test, but keeps one whose values lie beyond the stack (r10 ood L1)", async () => {
+    const { hasPanel } = await import("../SummaryTab");
+    const g = (over: object) => ({ name: "A", series: 0, points: [], mean: null, n: 0, nPrimary: 3, nAux: 0, missing: 3, ...over }) as never;
+    expect(hasPanel([g({}), g({ name: "B" })], [])).toBe(false);
+    expect(hasPanel([g({ censoredAbove: 3 })], [])).toBe(true);
+    expect(hasPanel([g({ points: [{ label: "a", value: 1, aux: false }] })], [])).toBe(true);
+    expect(hasPanel([g({})], [{} as never])).toBe(true);
   });
 });
 

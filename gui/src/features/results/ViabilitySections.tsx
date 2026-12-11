@@ -162,6 +162,8 @@ export function ViabilityDepthSection({ run, spec, order, control }: { run: Run;
 }
 
 function RegimeTable({ rows }: { rows: RegimeRow[] }) {
+  // the library's reason for each stack's counting, when the run wrote one (r10 huvec I-g)
+  const reasons = rows.some((r) => r.reason);
   const head = (column: string) => (
     <th scope="col" className={t.r} title={metricInfo(column).help}>
       {metricInfo(column).label}
@@ -183,6 +185,7 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
               {head("regime_snr")}
               {head("regime_crowding")}
               {head("viability_count_spread")}
+              {reasons && <th scope="col">Why</th>}
             </tr>
           </thead>
           <tbody>
@@ -194,6 +197,7 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
                 <td className={t.r}>{metricValue(metricInfo("regime_snr"), r.snr).value}</td>
                 <td className={t.r}>{metricValue(metricInfo("regime_crowding"), r.crowding).value}</td>
                 <td className={t.r}>{fmtPercent(r.spread, 1, true)}</td>
+                {reasons && <td>{r.reason || "—"}</td>}
               </tr>
             ))}
           </tbody>
