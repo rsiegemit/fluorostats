@@ -49,11 +49,12 @@ function useTipDismissal(open: boolean, hide: () => void, anchor: RefObject<HTML
       const t = e.target as Node | null;
       if (t && !anchor.current?.contains(t) && !tip.current?.contains(t)) hide();
     };
-    window.addEventListener("keydown", onKey);
+    // caught on the way down: a popover that closes on Escape stops it from reaching the window
+    window.addEventListener("keydown", onKey, true);
     window.addEventListener("scroll", hide, true);
     document.addEventListener("focusin", onFocus);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("scroll", hide, true);
       document.removeEventListener("focusin", onFocus);
     };

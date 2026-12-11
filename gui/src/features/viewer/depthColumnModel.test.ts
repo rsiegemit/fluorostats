@@ -54,4 +54,12 @@ describe("profileSignal", () => {
     expect(profileSignal({ bg_subtracted: [8, 5, null] })).toEqual([8, 5, 0]);
     expect(profileSignal({ bg_subtracted: [-3, 2] })).toEqual([0, 2]);
   });
+
+  it("places a profile measured from the detected surface at the slices it came from, so the column is never blank", () => {
+    // 6 slices of 2 µm, the surface at slice 1 (2 µm): depth 0 is slice 2, the profile's 3 depths fill slices 2–4
+    const registered = { depth_um: [0, 2, 4], bg_subtracted: [9, 6, 3] };
+    expect(profileSignal(registered, { slices: 6, zStepUm: 2, surfaceUm: 2 })).toEqual([0, 0, 9, 6, 3, 0]);
+    // a profile from the first slice, as long as the stack, is the stack's own
+    expect(profileSignal({ depth_um: [0, 2, 4], bg_subtracted: [9, 6, 3] }, { slices: 3, zStepUm: 2, surfaceUm: null })).toEqual([9, 6, 3]);
+  });
 });

@@ -204,6 +204,14 @@ describe("depth labels", () => {
   it("merges warnings once each", () => {
     expect(uniqueWarnings(["a", "b"], undefined, ["b", "c"])).toEqual(["a", "b", "c"]);
   });
+  it("says a blank's dark slices as a sentence, never a log line", () => {
+    expect(uniqueWarnings(["blank no dye 2.oib: left out 1 of its 55 slices whose mean is zero or below (0 mid-stack, 1 at the end)."])).toEqual([
+      "1 of the 55 slices of the blank no dye 2.oib averages zero or below (1 at its end), so it is left out of the background subtracted.",
+    ]);
+    expect(uniqueWarnings(["blank a.tif, b.tif: left out 3 of its 40 slices whose mean is zero or below (2 mid-stack, 1 at the end)."])).toEqual([
+      "3 of the 40 slices of the blank a.tif, b.tif average zero or below (2 mid-stack, 1 at its end), so they are left out of the background subtracted.",
+    ]);
+  });
 });
 
 describe("depth chart geometry", () => {

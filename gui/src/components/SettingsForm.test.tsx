@@ -25,12 +25,16 @@ function Harness({ seen }: { seen: unknown[] }) {
 }
 
 describe("SettingsForm choices", () => {
-  it("puts a long choice under its label, whole, rather than cutting it beside the label", () => {
+  it("puts a setting with a long choice under its label, whole, and keeps it there whichever choice is made", () => {
     const FROM = { name: "condition_from", label: "Condition comes from", help: "", kind: "choice", default: "parent", choices: ["parent", "name"], choice_labels: { parent: "Folder the file is in", name: "Name" }, advanced: false } as unknown as Param;
     const { rerender } = render(<SettingsForm params={[FROM]} values={{ condition_from: "parent" }} onChange={() => {}} />);
     expect(screen.getByLabelText("Condition comes from").closest(".field")).not.toHaveClass("inline");
+    // no jump to another layout when a short choice is made
     rerender(<SettingsForm params={[FROM]} values={{ condition_from: "name" }} onChange={() => {}} />);
-    expect(screen.getByLabelText("Condition comes from").closest(".field")).toHaveClass("inline");
+    expect(screen.getByLabelText("Condition comes from").closest(".field")).not.toHaveClass("inline");
+    const AXIS = { name: "axis", label: "Axis", help: "", kind: "choice", default: "z", choices: ["z", "y"], choice_labels: { z: "Depth", y: "Height" }, advanced: false } as unknown as Param;
+    rerender(<SettingsForm params={[AXIS]} values={{ axis: "y" }} onChange={() => {}} />);
+    expect(screen.getByLabelText("Axis").closest(".field")).toHaveClass("inline");
   });
 });
 
@@ -111,6 +115,15 @@ describe("SettingsForm reset", () => {
     rerender(<SettingsForm params={[DYE]} values={{ dye: "RFP" }} onChange={() => {}} onReset={() => {}} given={given} />);
     expect(screen.getByRole("button", { name: "Reset to defaults" })).toBeInTheDocument();
     expect(screen.queryByText("Set from the stack")).toBeNull();
+  });
+  it("offers back the windows fitted to the stack, never the catalog's deeper ones it would run past", () => {
+    const fitted = [[0, 20], [0, 40], "full"];
+    const given = { values: { auc_windows_um: fitted }, from: "the stack" };
+    const onChange = vi.fn();
+    render(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 10]] }} onChange={onChange} given={given} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use 0–20, 0–40, full" }));
+    expect(onChange).toHaveBeenCalledWith("auc_windows_um", fitted);
+    expect(screen.queryByRole("button", { name: /0–100/ })).toBeNull();
   });
   it("never counts a value filled from the channel or fitted to the stacks as changed, and says where each came from", () => {
     const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true } as unknown as Param;

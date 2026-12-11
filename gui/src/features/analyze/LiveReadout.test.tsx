@@ -11,6 +11,9 @@ describe("LiveReadout", () => {
     expect(unbroken("Normalised AUC, 0–100 µm")).toBe("Normalised AUC, 0⁠–⁠100 µm");
     expect(unbroken("Signal left at 240 px")).toBe("Signal left at 240 px");
     expect(unbroken("Structures found")).toBe("Structures found");
+    // a symbol at the end keeps to the word before it
+    expect(unbroken("Penetration constant λ")).toBe("Penetration constant λ");
+    expect(unbroken("Fold change ×")).toBe("Fold change ×");
   });
 
   it("shows a placeholder, not a verdict, for a value the computing preview has not given yet", () => {

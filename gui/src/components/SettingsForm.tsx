@@ -130,7 +130,7 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
     isExtra(p) ? (
       <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={{ ...context, values }} />
     ) : (
-      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} />
+      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : p.default} />
     );
   return (
     <div className={s.form}>
@@ -162,9 +162,11 @@ const ROW_CHARS = 32;
 function ChoiceRow({ param: p, value, onChange, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; note?: string }) {
   const id = `setting-${p.name}`;
   const key = String(value ?? "");
-  const shown = p.choice_labels?.[key] ?? (key || (p.choice_labels?.[""] ?? "None"));
+  const said = (c: string) => p.choice_labels?.[c] ?? (c || (p.choice_labels?.[""] ?? "None"));
+  // by its longest choice, not the one chosen: the row keeps its layout as the choice changes, never jumping a line
+  const longest = Math.max(said(key).length, ...(p.choices ?? []).map((c) => said(c).length), p.default === null ? said("").length : 0);
   return (
-    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={p.label.length + shown.length <= ROW_CHARS}>
+    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={p.label.length + longest <= ROW_CHARS}>
       <Select quiet id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
         {p.default === null && <option value="">{p.choice_labels?.[""] ?? "None"}</option>}
         {(p.choices ?? []).map((c) => (
@@ -208,7 +210,7 @@ function ChannelRow({ param: p, value, onChange, channels, note }: { param: Para
   );
 }
 
-function SettingRow({ param: p, value, onChange, channels, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string }) {
+function SettingRow({ param: p, value, onChange, channels, note, standard }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string; standard?: unknown }) {
   const id = `setting-${p.name}`;
   if (p.kind === "number" || p.kind === "integer") {
     const v = typeof value === "number" ? value : Number(p.default ?? 0);
@@ -230,7 +232,7 @@ function SettingRow({ param: p, value, onChange, channels, note }: { param: Para
   return (
     <div>
       <Field label={p.label} help={p.help} inline={p.kind !== "windows"} htmlFor={id} note={note}>
-        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={p.default} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} aria-invalid={!!problem} />}
+        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={standard ?? p.default} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} aria-invalid={!!problem} />}
       </Field>
       {problem && (
         <p className={s.problem} role="alert">
