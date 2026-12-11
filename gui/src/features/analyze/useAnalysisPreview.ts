@@ -11,21 +11,24 @@ import { isProfile, usePreview, type PreviewResult } from "./usePreview";
  * preview found becomes the overlay, and a different analysis clears the one the
  * previous analysis left. `guess`: how long it should take (s), before any was timed.
  */
-export function useAnalysisPreview(request: PreviewRequest | null, scope: string, analysis: Analysis, guess: number | null = null) {
+export function useAnalysisPreview(request: PreviewRequest | null, scope: string, analysis: Analysis, guess: number | null = null, planes: { slices: number; zStepUm: number } | null = null) {
   const setOverlay = useApp((st) => st.setOverlay);
   const setSignal = useApp((st) => st.setSignal);
   const params = analysis.params;
+  const slices = planes?.slices;
+  const zStepUm = planes?.zStepUm;
   const onResult = useCallback(
     (r: PreviewResult, req: PreviewRequest) => {
-      // a depth preview draws no image: its profile goes to the depth column beside the image
-      if (isProfile(r.out)) return setSignal(profileSignal(r.out.profile));
+      // a depth preview draws no image: its profile goes to the depth column beside the image, slice by slice (a
+      // profile from the detected surface placed at the slices it was measured at)
+      if (isProfile(r.out)) return setSignal(profileSignal(r.out.profile, slices && zStepUm ? { slices, zStepUm, surfaceUm: r.out.surface.surface_offset_um } : undefined));
       // Keep the user's Display choices (shown, opacity) while the same analysis
       // re-previews; a new analysis or stack clears the overlay first, so they reset.
       const prev = useApp.getState().overlay;
       const same = prev?.analysis === r.kind ? prev : null;
       setOverlay({ previewId: r.out.id, analysis: r.kind, scale: r.out.scale, visible: same?.visible ?? true, ...(same?.opacity !== undefined && { opacity: same.opacity }), label: overlayLabel(req, params) ?? undefined, perSlice: r.out.per_slice });
     },
-    [setOverlay, setSignal, params],
+    [setOverlay, setSignal, params, slices, zStepUm],
   );
   const preview = usePreview(request, scope, onResult, guess);
 

@@ -60,6 +60,11 @@ function settingClause(prev: PreviewRequest, next: PreviewRequest, params: Param
   const label = name === "blank" ? "the blank" : lower(param?.label ?? name);
   // a switch is turned on or off (as the form shows it: an inverted switch the other way), never "at on instead of off"
   if (typeof after === "boolean") return `Turning ${after !== !!param?.invert ? "on" : "off"} ${label}`;
+  // a choice is named as the menu names it, in quotes: "set to “Detect automatically” instead of “First slice”"
+  if (param?.kind === "choice" || param?.kind === "channel") {
+    const shown = (v: unknown) => param.choice_labels?.[String(v ?? "")] ?? settingText(param, v);
+    return `With ${label} set to “${shown(after)}” instead of “${shown(before)}”`;
+  }
   // "brighter than surroundings by 3 ×" reads on; "smallest structure at 20 µm" needs the "at"
   const at = /\b(by|to|of|from|in)$/.test(label) ? "" : " at";
   return `With ${label}${at} ${settingText(param, after)} instead of ${settingText(param, before)}`;

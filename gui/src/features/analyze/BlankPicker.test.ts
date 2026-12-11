@@ -14,6 +14,10 @@ describe("the blank select's choices", () => {
     // no file named as a blank: every other stack is offered, as before
     expect(blankGroups([vol("s1.tif"), vol("s2.tif")], "/d/s1.tif")).toEqual({ blanks: [], others: [vol("s2.tif")] });
   });
+  it("never offers a file no installed reader opens", () => {
+    const unread = { ...vol("no fluo.czi"), reader_missing: "pylibCZIrw" } as Entry;
+    expect(blankGroups([vol("s1.tif"), unread, vol("s2.tif")], "/d/s1.tif")).toEqual({ blanks: [], others: [vol("s2.tif")] });
+  });
 });
 
 describe("the blank's help", () => {

@@ -32,17 +32,33 @@ export function useToasts() {
   return { toasts, push, dismiss };
 }
 
-/** The newest run's end, one line in the top bar beside the runs button ("Gel A dextran finished — Open results"; a
-    failure's error read with it and shown on hover): never a card over the inspector or a chart. Dismissed, the one
-    before it shows. */
+/** An error's first sentence (the rest is in the notice's tooltip and the run's own page). */
+export const firstSentence = (text: string) => text.trim().split(/(?<=[.!?])\s+/)[0] ?? "";
+
+/** The newest run's end, in the top bar beside the runs button: "Run finished · Open results", never a name cut short
+    (the run's whole title is read, and shown on hover); a failure's first sentence on a second line. Never a card over
+    the inspector or a chart. Dismissed, the one before it shows. Only the sentence is the status region, which stays
+    on the page so each new end is read, never the buttons. */
 export function JobToasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (key: string) => void }) {
   const newest = toasts.at(-1);
   return (
-    <div className={s.region} role="status" aria-live="polite">
+    <div className={s.region}>
+      <span className="visually-hidden" role="status">
+        {newest && <EndSentence key={newest.key} job={newest.job} />}
+      </span>
       {newest && <JobToast key={newest.key} toast={newest} onDismiss={() => onDismiss(newest.key)} />}
     </div>
   );
 }
+
+/** How a run ended, as the status region reads it: its whole name, and a failure's first sentence. */
+function EndSentence({ job }: { job: Job }) {
+  const title = useRunLabel()(job).title;
+  return <>{`${title} ${endWord(job)}${job.status === "failed" && job.error ? `: ${firstSentence(job.error)}` : "."}`}</>;
+}
+
+/** What the notice shows of how a run ended: "Run finished", "Run failed", "Run was stopped". */
+const endLine = (job: Job) => `Run ${endWord(job)}`;
 
 function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
   const navigate = useNavigate();
@@ -72,10 +88,10 @@ function JobToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
       onBlur={() => setPaused(false)}
     >
       <Icon {...ICON} className={clsx(s.icon, ok && s.iconOk, failed && s.iconError)} aria-hidden="true" />
+      {/* announced by the status above; shown here in short, the whole of it on hover */}
       <p className={s.line} title={`${title} ${verb}${error ? `: ${error}` : ""}`}>
-        <strong>{title}</strong>
-        <span className={s.verb}>{` ${verb}`}</span>
-        {error && <span className="visually-hidden">{`: ${error}`}</span>}
+        <span className={s.end}>{endLine(job)}</span>
+        {error && <span className={s.reason}>{firstSentence(error)}</span>}
       </p>
       <Button
         size="sm"

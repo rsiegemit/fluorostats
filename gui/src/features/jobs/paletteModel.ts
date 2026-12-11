@@ -133,16 +133,17 @@ export interface Group<T extends PaletteItem> {
 
 /**
  * Ranked items as groups. With no query, groups keep the given order and each is
- * capped at `perGroup`; with one, groups are ordered by their best match.
+ * capped at `perGroup`; with one, groups are ordered by their best match. A group the
+ * user asked to see whole (`whole`, by name) is never capped.
  */
-export function groupRanked<T extends PaletteItem>(ranked: Ranked<T>[], query: string, perGroup = 6): Group<T>[] {
+export function groupRanked<T extends PaletteItem>(ranked: Ranked<T>[], query: string, perGroup = 6, whole: ReadonlySet<string> = new Set()): Group<T>[] {
   const groups = new Map<string, Ranked<T>[]>();
   for (const r of ranked) {
     const g = groups.get(r.item.group) ?? [];
     groups.set(r.item.group, [...g, r]);
   }
   const limit = query.trim() ? 8 : perGroup;
-  return [...groups.entries()].map(([name, entries]) => ({ name, entries: entries.slice(0, limit), total: entries.length }));
+  return [...groups.entries()].map(([name, entries]) => ({ name, entries: whole.has(name) ? entries : entries.slice(0, limit), total: entries.length }));
 }
 
 /** Text split into plain and highlighted runs for the matched indices. */

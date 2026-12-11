@@ -21,7 +21,8 @@ export function RunCost({ kind, estimate, planes = null }: { kind: string; estim
   const full = [dataset, memory].filter(Boolean).join("; ");
   // the memory alone when known (the line is narrow beside the button), else the count and the time
   // the same bytes the sentence names: the analysis's own when it fits, the peak when it does not
-  const short = estimate ? costLine(estimate) : [count, time].filter(Boolean).join(" · ");
+  // the count first, then the memory each needs when known, else the time: "4 stacks · 231 MB each"
+  const short = [count, estimate ? costLine(estimate) : time].filter(Boolean).join(" · ");
   const sentence = `${full.charAt(0).toUpperCase()}${full.slice(1)}.`;
   // plain text, not a tab stop: the pointer reads the sentence in the tooltip, a screen reader reads it in the line
   return (

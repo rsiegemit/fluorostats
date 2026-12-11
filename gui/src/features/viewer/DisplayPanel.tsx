@@ -9,7 +9,7 @@ import { stackFailure } from "./StackError";
 import { failureText, isMissing } from "@/lib/missing";
 import { describeCalibration } from "./maths";
 import { useKindLabel } from "@/lib/kindLabel";
-import { foundClasses, overlayKey, overlayName, overlayOpacity } from "./overlayDisplay";
+import { foundClasses, overlayKey, overlayName, overlayOpacity, useFoundClassNames } from "./overlayDisplay";
 import s from "./DisplayPanel.module.css";
 import { plainMessage } from "@/lib/plainMessage";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
@@ -104,10 +104,11 @@ function OverlaySection() {
   const setOverlay = useApp((st) => st.setOverlay);
   const kindLabel = useKindLabel();
   const label = overlay ? overlayName(overlay, kindLabel) : null;
+  const names = useFoundClassNames(overlay);
   if (!overlay) return null;
   const set = (patch: Partial<typeof overlay>) => setOverlay({ ...overlay, ...patch });
-  const classes = foundClasses(overlay);
-  const key = overlayKey(overlay);
+  const classes = foundClasses(names);
+  const key = overlayKey(names);
   return (
     <Section title="Analysis overlay">
       <div className={s.channelHead}>

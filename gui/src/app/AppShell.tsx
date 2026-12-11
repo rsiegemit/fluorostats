@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { useFiles, useJobs } from "@/api/hooks";
+import { useDataset, useFiles, useJobs } from "@/api/hooks";
 import { browsedElsewhere, datasetOf } from "@/lib/dataset";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
@@ -13,7 +13,8 @@ import { Menu as MenuIcon, Search, Settings } from "lucide-react";
 import { host } from "@/lib/host";
 import { ICON_LG } from "@/components/icon";
 import { basename, dirname } from "@/lib/format";
-import { datasetName, fmtDate } from "@/lib/runName";
+import { datasetName, fmtDate, isAnalysisKind } from "@/lib/runName";
+import { setDataFolders } from "@/lib/host/dataFolders";
 import { installChromeMenuGuard } from "@/lib/chromeMenu";
 import { installFocusRescue, landOnView, takeOwnMove } from "@/lib/focusRescue";
 import { SavedNotice } from "@/lib/host/SavedNotice";
@@ -23,7 +24,7 @@ import { pressShortcut } from "@/lib/host/appMenu";
 import { openSettings, SettingsHost } from "./SettingsSheet";
 import { HelpHost } from "./HelpSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
-import { resultsDocumentName } from "./resultsDocument";
+import { resultsDataFolder, resultsDocumentName } from "./resultsDocument";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
 
@@ -66,9 +67,24 @@ function useDocumentName(stack: string | null, folder: string | null): { name: s
   const { pathname, search } = useLocation();
   const onResults = pathname.startsWith("/results");
   const { data: jobs } = useJobs();
-  const run = onResults ? resultsDocumentName(new URLSearchParams(search), jobs) : null;
+  const params = new URLSearchParams(search);
+  // the dataset of the run's data, by the engine's rule (a file name under the folder stands for its stacks): a
+  // one-condition run read its condition's folder, and is named after the dataset holding it
+  const read = onResults ? resultsDataFolder(params, jobs) : null;
+  const { data: runDataset } = useDataset(read ? `${read}/_` : null);
+  const run = onResults ? resultsDocumentName(params, jobs, runDataset?.path ?? null) : null;
   if (run) return { name: run, run: true };
   return { name: dataset && !browsedElsewhere(dataset, folder) ? datasetName(dataset) : documentName(null, folder), run: false };
+}
+
+/** Keep the desktop Save dialog told of the folders of data in hand (`setDataFolders`): the open stack's dataset and
+    folder, the folder the library shows, and the data every listed analysis run read. */
+function useKnownDataFolders(stack: string | null, folder: string | null) {
+  const dataset = useDatasetOf(stack);
+  const { data: jobs } = useJobs();
+  const read = (jobs ?? []).flatMap((j) => (isAnalysisKind(j.kind) && j.source ? [j.source] : []));
+  const key = [dataset, stack ? dirname(stack) : null, folder, ...read].join("\n");
+  useEffect(() => setDataFolders(key.split("\n")), [key]);
 }
 
 /** The left of the top bar: the mark, the document's name and its date. */
@@ -142,6 +158,7 @@ export function AppShell() {
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
   useHostShell(useDocumentName(stack, folder).name);
+  useKnownDataFolders(stack, folder);
   const { pathname } = useLocation();
   return (
     <div className={s.shell}>

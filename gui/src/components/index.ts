@@ -10,7 +10,7 @@ export { PanelHeader, Disclosure, Section, Tabs, tabPanelProps, Stat } from "./L
 export { SettingsForm, defaultValues, moreText, type GivenValues, type SettingValues } from "./SettingsForm";
 export { SwatchPicker, type FieldContext } from "./ExtraFields";
 export { columnLabel, needsMet, settingProblems, shownParams, valuesToSend, type TableContext } from "./settingsModel";
-export { Dialog } from "./Dialog";
+export { Dialog, InDialog } from "./Dialog";
 export { Announcer, announce } from "./Announcer";
 export { Popover, Menu, ActionMenu, type MenuItem, type ActionItem } from "./Popover";
 export { usePopoverPosition, usePopoverDismissal } from "./usePopover";

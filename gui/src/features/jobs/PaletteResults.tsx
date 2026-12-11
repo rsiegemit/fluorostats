@@ -29,15 +29,9 @@ export function PaletteResults({ groups, query, listId, activeIndex, onHover, on
       <div className={s.list} id={listId} role="listbox" aria-label="Commands" hidden={!count}>
         {groups.map((g, gi) => (
           <div key={g.name} role="group" aria-labelledby={`${listId}-g${gi}`} className={s.group}>
+            {/* a group cut short ends in its "and N more" row: never a list that silently stops */}
             <div className={s.groupName} id={`${listId}-g${gi}`}>
               {g.name}
-              {/* a group cut short says so, with what to do: never a list that silently stops */}
-              {g.total > g.entries.length && (
-                <span className={s.groupMore}>
-                  {" "}
-                  · {g.entries.length} of {g.total}, type more to narrow
-                </span>
-              )}
             </div>
             {g.entries.map(({ item, match }, ei) => {
               const i = firstIndex(gi) + ei;
@@ -72,7 +66,15 @@ interface PaletteOptionProps {
 /** One command: icon, title with the matched letters marked, detail, badge and shortcut. */
 function PaletteOption({ id, item, match, on, onHover, onChoose }: PaletteOptionProps) {
   return (
-    <div id={id} role="option" aria-selected={on} className={clsx(s.option, on && s.optionOn)} onMouseMove={() => !on && onHover()} onClick={onChoose}>
+    <div
+      id={id}
+      role="option"
+      aria-selected={on}
+      aria-disabled={item.disabled ? true : undefined}
+      className={clsx(s.option, on && s.optionOn, item.disabled && s.optionOff, item.keepOpen && s.optionMore)}
+      onMouseMove={() => !on && onHover()}
+      onClick={onChoose}
+    >
       <span className={s.icon}>{item.icon}</span>
       <span className={s.text}>
         <span className={s.title}>
@@ -86,7 +88,7 @@ function PaletteOption({ id, item, match, on, onHover, onChoose }: PaletteOption
             ),
           )}
         </span>
-        {item.detail && <span className={s.detail}>{item.detail}</span>}
+        {(item.disabled ?? item.detail) && <span className={s.detail}>{item.disabled ?? item.detail}</span>}
       </span>
       {item.badge}
       {item.keys && (
