@@ -380,3 +380,26 @@ for (const viewport of [
     await expect(field).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
   });
 }
+
+// the Output section's "Save in" names the runs folder in full and fits the notebook column, at both sizes
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 1680, height: 1050 },
+]) {
+  test(`Save in names the runs folder and fits its column at ${viewport.width}×${viewport.height}`, async ({ page }, info) => {
+    await page.setViewportSize(viewport);
+    await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "named"))}`);
+    const saveIn = page.getByRole("radiogroup", { name: "Save results in" });
+    await saveIn.scrollIntoViewIfNeeded();
+    await expect(saveIn.getByRole("radio", { name: "FluoroStats runs" })).toBeVisible();
+    const output = page.locator("section", { has: page.getByRole("heading", { name: "Output" }) });
+    const [box, column] = [await saveIn.boundingBox(), await output.boundingBox()];
+    expect(box!.x + box!.width).toBeLessThanOrEqual(column!.x + column!.width);
+    expect(await output.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // in view at the column's end, above the footer and its notes, once the checks are done
+    await expect(page.getByText("Checking the experiment…")).toHaveCount(0);
+    await saveIn.scrollIntoViewIfNeeded();
+    await expect(saveIn).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath(`save-in-${viewport.width}.png`) });
+  });
+}
