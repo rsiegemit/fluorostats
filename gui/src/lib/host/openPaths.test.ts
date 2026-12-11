@@ -10,7 +10,7 @@ const listing = (entries: Entry[]): Listing => ({ path: "/home/me/data", parent:
 describe("targetOf", () => {
   const roots = ["/home/me"];
   const list = vi.fn(async () =>
-    listing([entry("/home/me/data/a.oib", "volume"), entry("/home/me/data/p.png", "image"), entry("/home/me/data/Gels", "folder"), entry("/home/me/data/run", "run"), entry("/home/me/data/n.pdf", "other")]),
+    listing([entry("/home/me/data/a.oib", "volume"), entry("/home/me/data/p.png", "image"), entry("/home/me/data/Gels", "folder"), entry("/home/me/data/run", "run"), entry("/home/me/data/run_config.json", "run"), entry("/home/me/data/n.pdf", "other")]),
   );
 
   it("names what the engine lists at the path", async () => {
@@ -18,6 +18,8 @@ describe("targetOf", () => {
     expect((await targetOf("/home/me/data/p.png", roots, list)).kind).toBe("stack");
     expect((await targetOf("/home/me/data/Gels", roots, list)).kind).toBe("folder");
     expect((await targetOf("/home/me/data/run", roots, list)).kind).toBe("run");
+    // a run's record opens its run's folder (a statistics run's too: never an experiment)
+    expect(await targetOf("/home/me/data/run_config.json", roots, list)).toEqual({ kind: "run", path: "/home/me/data" });
     expect((await targetOf("/home/me/data/n.pdf", roots, list)).kind).toBe("unsupported");
     expect((await targetOf("/home/me/data/gone", roots, list)).kind).toBe("unreadable");
     expect(list).toHaveBeenCalledWith("/home/me/data");
@@ -35,6 +37,21 @@ describe("targetOf", () => {
     expect(await targetOf("/home/me/Downloads/Gels", roots, denied)).toEqual({ kind: "denied", path: "/home/me/Downloads/Gels" });
     const other = async () => Promise.reject(new ApiError(403, "only the desktop app opens folders outside its roots"));
     expect((await targetOf("/home/me/Downloads/Gels", roots, other)).kind).toBe("unreadable");
+  });
+
+  it("opens a granted folder whose own folder may not be read by its own listing", async () => {
+    const granted = ["/home/me", "/Volumes/usb/Gels", "/srv/runs/r1", "/srv/kx/Stack 1"];
+    const own = vi.fn(async (folder: string) => ({ ...listing([]), path: folder, kind: folder.endsWith("r1") ? ("run" as const) : folder.endsWith("1") ? ("volume" as const) : ("folder" as const) }));
+    expect(await targetOf("/Volumes/usb/Gels", granted, own)).toEqual({ kind: "folder", path: "/Volumes/usb/Gels" });
+    expect(own).toHaveBeenCalledWith("/Volumes/usb/Gels");
+    expect(own).not.toHaveBeenCalledWith("/Volumes/usb");
+    expect((await targetOf("/srv/runs/r1", granted, own)).kind).toBe("run");
+    expect((await targetOf("/srv/kx/Stack 1", granted, own)).kind).toBe("stack");
+  });
+
+  it("opens a chosen folder by its own listing when the system refuses its parent", async () => {
+    const own = async (folder: string) => (folder === "/home/me/Downloads" ? Promise.reject(new ApiError(403, "no", [], "permission")) : { ...listing([]), path: folder });
+    expect(await targetOf("/home/me/Downloads/Gels", ["/home/me"], own)).toEqual({ kind: "folder", path: "/home/me/Downloads/Gels" });
   });
 });
 

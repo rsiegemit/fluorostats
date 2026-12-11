@@ -16,7 +16,7 @@ import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
 import { analyzeRecord } from "./methods";
 import { PreviewHeader } from "./PreviewHeader";
-import { buildPreviewRequest, sliceMismatch } from "./requests";
+import { buildPreviewRequest, stackMismatch } from "./requests";
 import { PreviewSurfaceHint } from "./SurfaceHint";
 import { ResultsSection } from "./ResultsSection";
 import { RegionNote } from "./RegionNote";
@@ -102,7 +102,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const health = useHealth();
 
   const { analysis: chosen, setAnalysis, values: allValues, setValues, blanks, setBlank, fromRun } = useAnalyze();
-  const analysis = analyses.find((a) => a.id === chosen) ?? defaultAnalysis(analyses, meta.data?.shape[1] ?? null)!;
+  const analysis = analyses.find((a) => a.id === chosen) ?? defaultAnalysis(analyses, meta.data?.shape[1] ?? null, meta.data?.channels.map((c) => c.name))!;
   const id = analysis.id;
   const values = useMemo(() => allValues[id] ?? stackDefaults(analysis, meta.data), [allValues, id, analysis, meta.data]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
@@ -113,7 +113,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   // opened from a run whose condition had several blanks: their mean, as the run subtracted it (until the blank is changed here)
   const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
   const runBlanks = ofRun?.blanks ?? [];
-  const mismatch = sliceMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1]);
+  const mismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0]);
   const request = withRegion(blankSettled && budget.settled && mismatch === null ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
@@ -134,7 +134,7 @@ function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   return (
     <div className={s.panel}>
       <div className={s.top}>
-        <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} />
+        <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         <RegionNote budget={budget} analysis={analysis} />

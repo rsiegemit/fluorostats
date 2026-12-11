@@ -110,7 +110,9 @@ export function readings(sweep: Sweep, measure: string): Reading[] {
     const means = all.filter((m) => isFiniteNumber(m.mean)).sort((x, y) => y.mean! - x.mean!);
     const [top, bottom] = [means[0], means[means.length - 1]];
     const tied = top ? means.filter((m) => m.mean === top.mean).length > 1 : false;
-    const trend = sweep.trends.find((t) => t.measure === measure && t.value === value);
+    // a trend over fewer than three conditions, or one that leaves a condition out (no value, every one beyond the depths
+    // sampled), is not a trend along the order: read as none, as the trend test itself says (`partialTrend`)
+    const trend = partialTrend(sweep, measure, value) ? undefined : sweep.trends.find((t) => t.measure === measure && t.value === value);
     // a censored condition may lie above every measured mean: never name a highest one then
     const named = top && !tied && !censored ? top.condition : null;
     return {
@@ -125,6 +127,23 @@ export function readings(sweep: Sweep, measure: string): Reading[] {
       trendQ: trend?.q ?? null,
     };
   });
+}
+
+/** The conditions with a mean for `measure` at `value`, of every condition of the sweep. */
+export const conditionsWithValue = (sweep: Sweep, measure: string, value: number) =>
+  sweep.conditions.filter((c) => sweep.means.some((m) => m.measure === measure && m.value === value && m.condition === c && isFiniteNumber(m.mean)));
+
+/** Whether a trend at `value` covers only part of the order (a condition without a value, or fewer than three with one). */
+export const partialTrend = (sweep: Sweep, measure: string, value: number) => {
+  const n = conditionsWithValue(sweep, measure, value).length;
+  return n < 3 || n < sweep.conditions.length;
+};
+
+/** Whether `measure` came out the same at every value, in every condition: the swept setting does not change it. */
+export function unchangedBySetting(sweep: Sweep, measure: string): boolean {
+  const means = sweep.means.filter((m) => m.measure === measure);
+  if (new Set(means.map((m) => m.value)).size < 2) return false;
+  return sweep.conditions.every((c) => new Set(means.filter((m) => m.condition === c).map((m) => (isFiniteNumber(m.mean) ? m.mean.toPrecision(12) : "none"))).size <= 1);
 }
 
 /** ρ signed, two decimals: "+0.86", "−0.40". */
@@ -163,7 +182,7 @@ function breaks(r: Reading, base: Reading, difference: boolean, trend: boolean):
 function highestAcross(rs: readonly Reading[], base: Reading): string {
   const same = rs.filter((r) => r.highest === base.highest).map((r) => r.name);
   const other = rs.filter((r) => r.highest !== base.highest).map((r) => (r.highest ? `${r.highest} at ${r.name}` : noHighest(r)));
-  if (!other.length) return `The highest mean stays ${base.highest} at all ${rs.length} values.`;
+  if (!other.length) return rs.length === 1 ? `The highest mean is ${base.highest} at the one value finished so far.` : `The highest mean stays ${base.highest} at all ${rs.length} values.`;
   return `The highest mean is ${base.highest} at ${listNames(same)}; ${other.join("; ")}.`;
 }
 
@@ -199,7 +218,7 @@ export function progressText(sweep: Sweep): string | null {
   const done = sweep.runs.filter((r) => r.status === "succeeded").length;
   if (done === sweep.runs.length) return null;
   const failed = sweep.runs.filter((r) => ENDED.includes(r.status)).map((r) => nameOf(sweep, r.value));
-  const head = `${done} of ${sweep.runs.length} runs have finished`;
+  const head = `${done} of ${sweep.runs.length} runs ${done === 1 ? "has" : "have"} finished`;
   return failed.length ? `${head}; the run at ${listNames(failed)} did not finish, so that value is missing.` : `${head}; the rest appear as they finish.`;
 }
 

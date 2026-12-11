@@ -109,8 +109,15 @@ describe("figure titles and navigation", () => {
     expect(figureCaption("figures/GelMA_1_day_GelMA_1_day_1_livedead", "stack", sampleNames(config))).toBe("GelMA 1 day (1)");
   });
 
-  it("titles a box, bar or strip plot of one measure by the measure", () => {
-    expect(["figures/live_cov_frac_box", "figures/viability_area_box", "figures/live_frac_3d_box", "strip_live_density_permm2"].map(figureTitle)).toEqual(["Live coverage", "Viability (by area)", "Live volume fraction (3D)", "Live cells per mm²"]);
+  it("titles a box, bar or strip plot of one measure by the measure and its kind, so a bar and a box never share a name", () => {
+    expect(["figures/live_cov_frac_box", "figures/viability_area_box", "figures/live_frac_3d_box", "strip_live_density_permm2"].map(figureTitle)).toEqual([
+      "Live coverage, box plot",
+      "Viability (by area), box plot",
+      "Live volume fraction (3D), box plot",
+      "Live cells per mm², dot plot",
+    ]);
+    expect(["coverage_morans_i_bar", "coverage_morans_i_box"].map(figureTitle)).toEqual(["Coverage clustering, bar chart", "Coverage clustering, box plot"]);
+    expect(figureTitle("plots/euler_number_bar")).toBe("Euler number, bar chart");
   });
 
   it("names a summary figure by the measure it draws, as the dictionary does, not by its file name", () => {

@@ -169,6 +169,44 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     assert c.get("/api/stack/thumb", params={"path": str(root / "nope.tif")}).status_code == 404
 
 
+def test_a_refused_or_undecodable_stack_is_said_in_words(env, monkeypatch):
+    # Regression (H2, H3): a file macOS refused showed "[Errno 1] Operation not permitted"
+    # and blamed its format; a decoder missing from the app showed the ImportError
+    from urllib.parse import unquote
+
+    from fluorostats.gui.stacks import MISSING_PART
+    from fluorostats.io_vendors import MissingReader
+
+    c, a1 = env["client"], env["paths"]["a1"]
+    stacks = c.app.state.stacks
+
+    def raising(error):
+        def get(*_a, **_k):
+            raise error
+
+        return get
+
+    monkeypatch.setattr(stacks, "get", raising(PermissionError(1, "Operation not permitted")))
+    r = c.get("/api/stack/meta", params={"path": a1})
+    assert r.status_code == 403 and r.json()["detail"]["reason"] == "permission"
+    assert "Errno" not in r.text
+    thumb = c.get("/api/stack/thumb", params={"path": a1})
+    assert thumb.status_code == 204
+    assert "did not let FluoroStats read it" in unquote(thumb.headers["X-Unreadable"])
+
+    monkeypatch.setattr(stacks, "get", raising(ImportError("could not import name 'lzw_decode'")))
+    r = c.get("/api/stack/meta", params={"path": a1})
+    assert r.status_code == 422 and r.json()["detail"]["reason"] == "missing-part"
+    assert MISSING_PART in r.json()["detail"]["message"] and "lzw" not in r.text
+    thumb = c.get("/api/stack/thumb", params={"path": a1})
+    assert unquote(thumb.headers["X-Unreadable"]) == MISSING_PART
+
+    # a reader package the user can install keeps its own words (how to install it)
+    monkeypatch.setattr(stacks, "get", raising(MissingReader("needs the 'oiffile' package")))
+    r = c.get("/api/stack/meta", params={"path": a1})
+    assert r.status_code == 422 and "oiffile" in r.json()["detail"]
+
+
 def test_stack_cache_is_lru_and_flat_channels_get_a_range(env, tmp_path):
     from gui_data import write_stack
 
@@ -288,6 +326,38 @@ def test_only_warnings_for_the_user_are_shown_and_a_library_deprecation_is_logge
         assert user_notes(caught) == ["no voxel size: 1 um assumed", "skeleton_metrics failed"]
     logged = caplog.text
     assert "Setting the shape" in logged and "a later default" in logged and "soon gone" in logged
+
+
+def test_stacks_read_at_once_in_threads_each_keep_only_their_own_notes(tmp_path):
+    import warnings
+
+    import tifffile
+
+    from fluorostats.gui.stacks import load_stack
+
+    # two uncalibrated files, each with notes of its own (no pixel size, one value only)
+    first, second = tmp_path / "Lab A" / "first.tif", tmp_path / "Lab B" / "second.tif"
+    for path, value in ((first, 7), (second, 9)):
+        path.parent.mkdir()
+        tifffile.imwrite(path, np.full((3, 16, 16), value, np.uint16), photometric="minisblack")
+    alone = {p: load_stack(p).warnings for p in (first, second)}
+    assert alone[first] and alone[second] and alone[first] != alone[second]
+
+    def noisy():
+        # another thread warning through the process-wide machinery meanwhile
+        with warnings.catch_warnings(record=True):
+            warnings.simplefilter("always")
+            warnings.warn("someone else's warning", RuntimeWarning)
+
+    paths = [first, second] * 40
+    with ThreadPoolExecutor(8) as pool:
+        noise = [pool.submit(noisy) for _ in range(40)]
+        got = list(pool.map(load_stack, paths))
+        for f in noise:
+            f.result()
+    for path, st in zip(paths, got):
+        assert st.warnings == alone[path], path
+        assert all(path.name in w for w in st.warnings if "no z/y/x" in w or "holds" in w)
 
 
 @pytest.mark.parametrize(

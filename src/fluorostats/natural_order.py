@@ -10,8 +10,10 @@ different families, names without a number) keeps the plain reading order.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
+from pathlib import Path
 
 __all__ = ["natural_key", "natural_sorted"]
 
@@ -21,29 +23,20 @@ _NUMBER = re.compile(
     r"(?<![^\s=(_:;,])[-−]?\d+(?:\.\d+)?(?:[eE][-+]?\d+(?![A-Za-z]))?|\d+(?:\.\d+)?"
 )
 
-# Units by family, each as its size in the family's base unit.
+# Units by kind, each as its size in the kind's base unit, and whether its spellings keep
+# their case ("M", molar, is not "m"): one table with the interface's quantities.ts, so
+# the command line and the interface order a series alike.
+_TABLE = json.loads(Path(__file__).with_name("units.json").read_text(encoding="utf-8"))
 _UNITS: dict[str, dict[str, float]] = {
-    "molar": {"pm": 1e-12, "nm": 1e-9, "µm": 1e-6, "μm": 1e-6, "um": 1e-6, "mm": 1e-3, "m": 1.0},
-    "time": {
-        "ms": 1e-3,
-        "s": 1.0,
-        "sec": 1.0,
-        "min": 60.0,
-        "h": 3600.0,
-        "hr": 3600.0,
-        "hrs": 3600.0,
-        "hour": 3600.0,
-        "hours": 3600.0,
-        "d": 86400.0,
-        "day": 86400.0,
-        "days": 86400.0,
-        "wk": 604800.0,
-        "week": 604800.0,
-        "weeks": 604800.0,
-    },
+    kind: entry["units"] if entry["case"] else {k.casefold(): v for k, v in entry["units"].items()}
+    for kind, entry in _TABLE.items()
+    if not kind.startswith("_")
 }
+_KEEPS_CASE = {kind for kind, entry in _TABLE.items() if not kind.startswith("_") and entry["case"]}
 # One quantity: a number and its unit, the whole name around them free text.
-_QUANTITY = re.compile(r"^(?P<pre>.*?)(?P<num>" + _NUMBER.pattern + r")\s*(?P<unit>[A-Za-zµμ]+)\b")
+_QUANTITY = re.compile(
+    r"^(?P<pre>.*?)(?P<num>" + _NUMBER.pattern + r")\s*(?P<unit>°C|%|[A-Za-zµμ]+)(?!\w)"
+)
 
 
 def _number(text: str) -> float:
@@ -77,8 +70,8 @@ def _quantity(name: str) -> tuple[str, float] | None:
     unit = m.group("unit")
     # "M" (molar) and "m" (metre, minute) differ only by case: molar units keep theirs
     for family, units in _UNITS.items():
-        size = units.get(unit.casefold() if family == "time" else unit.replace("M", "m"))
-        if size is not None and (family == "time" or unit.endswith("M")):
+        size = units.get(unit if family in _KEEPS_CASE else unit.casefold())
+        if size is not None:
             return family, _number(m.group("num")) * size
     return None
 

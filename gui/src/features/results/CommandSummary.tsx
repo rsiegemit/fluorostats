@@ -48,12 +48,13 @@ function statsSections(outputs: readonly CommandOutput[], files: readonly RunFil
 function StatsView({ table: t, view, tool, conditions }: { table: Table; view: Exclude<StatsView, "trend">; tool: AnalysisId | null; conditions: Conditions }) {
   if (view === "contrasts" || view === "stratified") {
     // read treated against control, in the compared run's order
-    const tests = orientContrasts(view === "stratified" ? stratifiedContrasts(t) : parseContrasts(t), conditions.order, conditions.control);
+    // a test chosen after its run (a side run on the run's table) is marked so, in every view of it
+    const tests = orientContrasts(view === "stratified" ? stratifiedContrasts(t) : parseContrasts(t), conditions.order, conditions.control).map((c) => (conditions.afterRun ? { ...c, afterRun: true } : c));
     // each measure in the words of the analysis whose table was compared
     const metrics = [...new Set(tests.map((c) => c.metric))].map((m) => columnSpec(tool, m));
     return (
       <>
-        <p className={st.verdict}>{testsVerdict(tests, metrics)}</p>
+        <p className={st.verdict}>{testsVerdict(tests, metrics, conditions.afterRun)}</p>
         <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
         <ContrastsTable tests={tests} metrics={metrics} />
       </>

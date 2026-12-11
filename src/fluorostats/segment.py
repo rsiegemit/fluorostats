@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Callable
 from typing import Any
 
@@ -22,6 +21,7 @@ from skimage.morphology import (
 )
 from skimage.morphology import opening as binary_opening
 
+from . import notes
 from .preprocess import background_subtract, denoise
 
 # Global thresholding algorithms fluorostats implements (all in-library).
@@ -105,7 +105,7 @@ def choose_threshold_method(arr: np.ndarray) -> dict:
         try:
             fracs[name] = float((a > fn(a)).mean())
         except (ValueError, IndexError) as exc:  # non-finite or degenerate histogram
-            warnings.warn(
+            notes.warn(
                 f"choose_threshold_method: {name} failed ({type(exc).__name__}: "
                 f"{exc}); its foreground fraction is NaN.",
                 RuntimeWarning,
@@ -131,7 +131,7 @@ def _scaled(thresh: float, threshold_scale: float) -> float:
     """``thresh * threshold_scale``, with a RuntimeWarning when the scale flips
     direction: for a threshold <= 0 a scale > 1 keeps more pixels, not fewer."""
     if thresh <= 0 and threshold_scale != 1.0:
-        warnings.warn(
+        notes.warn(
             f"binarize: the threshold {thresh:g} is not positive, so threshold_scale="
             f"{threshold_scale:g} moves it the opposite way (> 1 keeps more pixels)",
             RuntimeWarning,
@@ -225,7 +225,7 @@ def binarize(
             except Exception as exc:
                 # A failed method still counts toward the majority, i.e. it votes
                 # background everywhere; say so rather than skipping it silently.
-                warnings.warn(
+                notes.warn(
                     f"consensus threshold: {name} failed ({type(exc).__name__}: "
                     f"{exc}); it counts as a background vote.",
                     RuntimeWarning,

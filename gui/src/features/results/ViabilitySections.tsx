@@ -35,7 +35,15 @@ function Pair({ table, tool, columns, title, order, control }: { table: Table; t
 }
 
 /** Count-based against area-based viability, the flat projection against 3D, and the counting regime per stack. */
-export function ViabilitySection({ table, tool, order, control }: { table: Table; tool: AnalysisId; order: string[]; control: string | null }) {
+/** A per-sample table's primary samples only (role "primary", or every row of a table with no role column). */
+export function primaryRows(table: Table): Table {
+  const ri = table.columns.indexOf("role");
+  return ri < 0 ? table : { ...table, rows: table.rows.filter((r) => r[ri] !== "aux") };
+}
+
+export function ViabilitySection({ table: all, tool, order, control }: { table: Table; tool: AnalysisId; order: string[]; control: string | null }) {
+  // the samples the means and tests count: a stack kept out of the statistics (an extra field) never feeds these checks
+  const table = primaryRows(all);
   const regimes = regimeRows(table, order);
   const has = (c: string) => table.columns.includes(c);
   if (!(has("viability_count_consensus") || has("live_frac_3d") || regimes.length)) return null;

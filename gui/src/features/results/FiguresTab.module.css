@@ -91,8 +91,8 @@
   white-space: nowrap;
 }
 .viewer {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
   min-height: 0;
@@ -118,17 +118,21 @@
   max-width: 72ch;
   color: var(--ink-2);
 }
-/* the print as written, whole, on its own paper, as large as the pane allows */
+/* the print as written, whole, on its own paper, as large as the pane allows: placed in the stage's own box,
+   so its height is bounded by the pane (a grid cell's percentage height is not, and a tall print ran off-screen) */
 .stage {
-  display: grid;
-  place-items: center;
+  position: relative;
+  flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
 }
 .print {
+  position: absolute;
+  inset: 0;
   display: block;
   max-width: 100%;
   max-height: 100%;
+  margin: auto;
   background: var(--fig-paper);
   box-shadow: 0 0 0 1px var(--print-edge);
   object-fit: contain;
@@ -137,6 +141,12 @@
 .none {
   padding: var(--space-4);
   color: var(--ink-2);
+}
+.stage > .broken {
+  position: absolute;
+  inset: 0;
+  height: fit-content;
+  margin: auto;
 }
 .broken {
   display: grid;

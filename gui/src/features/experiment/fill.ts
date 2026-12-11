@@ -350,7 +350,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   if (split) {
     const groups = withAside(split, aside);
     for (const [name, paths] of groups) conditions.push(conditionFrom(name, conditions.length, paths, sharedBlanks, blanksOf));
-    notes.push(`The folder has no sub-folders, so its stacks were split into conditions by name: ${groups.map(([n]) => n).join(", ")}.`);
+    notes.push(`${SPLIT_NOTE}${groups.map(([n]) => n).join(", ")}.`);
   } else if (!conditions.length && topVolumes.length) {
     conditions.push(conditionFrom(basename(root.path), 0, topVolumes, [], blanksOf));
   } else {
@@ -445,11 +445,25 @@ function controlOf(conditions: readonly Condition[]): Condition | null {
   return zero.length === 1 && numbers.every((n) => n !== null) ? zero[0]! : null;
 }
 
+/** How the fill's note on a folder split by name begins; the condition names follow. */
+const SPLIT_NOTE = "The folder has no sub-folders, so its stacks were split into conditions by name: ";
+
+/** Whether a fill's note still says what `draft` is: a split note naming the conditions it has now, the control question
+    while no condition is the control (a rename, or a control chosen, makes them stale); any other note holds. */
+export function noteHolds(note: string, draft: Draft): boolean {
+  if (note.startsWith(SPLIT_NOTE)) {
+    const listed = note.slice(SPLIT_NOTE.length, -1);
+    const names = draft.conditions.map((c) => c.name);
+    return listed.length === names.join(", ").length && names.every((n) => listed.includes(n));
+  }
+  return note !== CONTROL_QUESTION || controlQuestion(draft) !== null;
+}
+
+const CONTROL_QUESTION = "No condition says it is the control (such as Control, WT, vehicle or 0 nM): choose it under Control condition, or leave none.";
+
 /** When no condition says it is the control: a sentence asking for one (Run's settings choose it), else null. */
 export function controlQuestion(draft: Draft): string | null {
-  return draft.conditions.length >= 2 && !draft.control
-    ? "No condition says it is the control (such as Control, WT, vehicle or 0 nM): choose it under Control condition, or leave none."
-    : null;
+  return draft.conditions.length >= 2 && !draft.control ? CONTROL_QUESTION : null;
 }
 
 /** The conditions with the control (`controlOf`) first and in the control's grey. */

@@ -215,7 +215,27 @@ function SettingsSection({ settings, repeat }: { settings: RecordView["settings"
   );
 }
 
+/** A condition's blanks: one as its path; several one a line, under a count that opens them. */
+function Blanks({ paths }: { paths: readonly string[] }) {
+  if (paths.length === 0) return <span className={s.muted}>none</span>;
+  if (paths.length === 1) return <Path path={paths[0]!} />;
+  return (
+    <Disclosure summary={`${paths.length} blanks`}>
+      <ul>
+        {paths.map((p) => (
+          <li key={p}>
+            <Path path={p} />
+          </li>
+        ))}
+      </ul>
+    </Disclosure>
+  );
+}
+
 function ConditionsSection({ conditions }: { conditions: RecordView["conditions"] }) {
+  // every condition with the same blanks: said once under the table, not repeated on each row
+  const key = (c: RecordView["conditions"][number]) => [...c.background].sort().join("\u0000");
+  const shared = conditions.length > 1 && conditions[0]!.background.length > 0 && conditions.every((c) => key(c) === key(conditions[0]!));
   return (
     <section aria-labelledby="conditions-title" className={s.block}>
       <h2 id="conditions-title" className={s.h2}>
@@ -240,11 +260,17 @@ function ConditionsSection({ conditions }: { conditions: RecordView["conditions"
               <th scope="row">{c.name}</th>
               <td className={s.r}>{c.primary}</td>
               <td className={s.r}>{c.aux || "—"}</td>
-              <td>{c.background.length ? c.background.map((b) => <Path key={b} path={b} />) : <span className={s.muted}>none</span>}</td>
+              <td>{shared ? <span className={s.muted}>shared, below</span> : <Blanks paths={c.background} />}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {shared && (
+        <div className={s.shared}>
+          <span>{conditions[0]!.background.length === 1 ? "Every condition shares one blank:" : `Every condition shares the same ${conditions[0]!.background.length} blanks:`}</span>
+          <Blanks paths={conditions[0]!.background} />
+        </div>
+      )}
     </section>
   );
 }

@@ -16,7 +16,7 @@ const group = (name: string, series: number, values: number[]): StripGroup =>
 const GROUPS = [group("Control", 6, [2, 178, 5]), group("Treated", 0, [88, 92, 95])];
 
 function board(): Board {
-  return { open: null, figure: null, control: "Control", stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
+  return { open: null, figure: null, control: "Control", stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], omnibusOf: () => undefined, testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
 }
 
 /** The items of the panel's "⋯" menu, opened as a click (or Enter on it) would. */
@@ -47,12 +47,12 @@ describe("a board panel", () => {
     expect(fills.some((f) => f.startsWith("var(--c-1"))).toBe(true);
   });
 
-  it("shows the unit once in a head: a window's name ending in µm takes no chip, full depth does", () => {
+  it("shows the unit once in a head, alike for every window: after the measure, before the window", () => {
     const { unmount } = render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_0_100um", label: "Normalised AUC, 0–100 µm", unit: "µm" })} />, { wrapper: MemoryRouter });
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, 0–100 µm$/);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC \(µm\), 0–100 µm$/);
     unmount();
     render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_full", label: "Normalised AUC, full depth", unit: "µm" })} />, { wrapper: MemoryRouter });
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, full depth, in µm$/);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC \(µm\), full depth$/);
   });
 
   it("draws any other measure as dots per condition", () => {
@@ -71,6 +71,12 @@ describe("a board panel", () => {
     render(<ResultPanel board={tested} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("button", { name: "Compare conditions" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Test the conditions on this measure" })).toBeNull();
+  });
+
+  it("says the Kruskal–Wallis test across all its conditions beside the pairwise tests", () => {
+    const omnibus = { measure: "m", h: 21.84, df: 6, p: 0.0013, q: 0.0041, p_method: "permutation", p_bound: false, n: 29, n_groups: 7, reason: "" };
+    render(<ResultPanel board={{ ...board(), omnibusOf: () => omnibus } as unknown as Board} metric={metric({})} />, { wrapper: MemoryRouter });
+    expect(screen.getByText("Across all 7 conditions: Kruskal–Wallis H = 21.8 (df 6), p = 0.0013, q = 0.0041 (permutation p, seeded).")).toBeInTheDocument();
   });
 
   it("offers no test where too few samples leave nothing to compare", () => {

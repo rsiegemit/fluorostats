@@ -99,6 +99,20 @@
 .path {
   overflow-wrap: anywhere;
 }
+/* the blanks every condition shares, once under the conditions table */
+.shared {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.table ul,
+.shared ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .folder {
   color: var(--ink-2);
 }

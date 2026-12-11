@@ -26,7 +26,8 @@ interface SettingsSectionProps {
     combination the server cannot run comes back as the preview's error, in the form's words. */
 export function SettingsSection({ analysis, values, onChange, stackPath, blank, onBlankChange, channels, onReset }: SettingsSectionProps) {
   return (
-    <Section title="Settings">
+    // named apart from the app's Settings in the top bar
+    <Section title="Settings" name="Analysis settings">
       {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} />}
       <SettingsForm params={withRunOnly(analysis)} values={values} onChange={onChange} channels={channels} onReset={onReset} />
       <RunOnlyNote analysis={analysis} values={values} />

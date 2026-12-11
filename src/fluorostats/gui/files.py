@@ -78,12 +78,18 @@ class Listing(BaseModel):
     parent: str | None
     entries: list[Entry]
     in_run: bool = False  # the folder is a run's, or inside one: its tables are the run's
+    # what the folder itself is, as its own folder would list it: a folder, a run's or a
+    # stack held as a folder; how a chosen folder is opened when its parent may not be read
+    kind: Kind = "folder"
 
 
 class Roots(BaseModel):
     roots: list[str]
     workdir: str
     start: str  # where browsing starts when nothing was opened before
+    # the folders among ``roots`` the user chose in the desktop app: each a dataset (or a
+    # stack's folder), so a stack in one belongs to it, unlike a library root's stacks
+    granted: list[str] = []
 
 
 class FileFormat(BaseModel):
@@ -106,6 +112,9 @@ def classify(p: Path) -> tuple[Kind, str | None, str | None]:
         return "folder", None, None
     ext = p.suffix.lower()
     if ext == ".json":
+        # a run's own record (any tool's, a statistics run's too) opens its results, never as an experiment
+        if p.name == RUN_RECORD or _is_run_record(p):
+            return "run", None, None
         return ("manifest" if _is_manifest(p) else "other"), None, None
     spec = fio.FORMATS.get(ext)
     if spec is None:
@@ -119,15 +128,29 @@ def _missing_reader(spec: fio.Format) -> str | None:
     return spec.package if spec.package and not importlib.util.find_spec(spec.package) else None
 
 
-def _is_manifest(p: Path) -> bool:
-    """A JSON object with a ``groups`` list (depth / viability / domains manifests)."""
+def _json_object(p: Path) -> dict | None:
+    """A small JSON file's object; None for anything else or a file that cannot be read."""
     try:
         if p.stat().st_size > 2_000_000:
-            return False
+            return None
         data = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return False
-    return isinstance(data, dict) and isinstance(data.get("groups"), list)
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _is_run_record(p: Path) -> bool:
+    """A run's record: a JSON object naming the ``tool`` that wrote it, beside that run's files."""
+    data = _json_object(p)
+    return (
+        data is not None and isinstance(data.get("tool"), str) and (p.parent / RUN_RECORD).is_file()
+    )
+
+
+def _is_manifest(p: Path) -> bool:
+    """A JSON object with a ``groups`` list (depth / viability / domains manifests)."""
+    data = _json_object(p)
+    return data is not None and isinstance(data.get("groups"), list)
 
 
 def parse_proc_mounts(text: str) -> list[tuple[str, str]]:
@@ -262,7 +285,13 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
     ]
     entries.sort(key=lambda e: (e.kind not in ("folder", "run"), e.name.lower()))
     parent = None if folder in roots else str(folder.parent)
-    return Listing(path=str(folder), parent=parent, entries=entries, in_run=in_run(folder, roots))
+    return Listing(
+        path=str(folder),
+        parent=parent,
+        entries=entries,
+        in_run=in_run(folder, roots),
+        kind=classify(folder)[0],
+    )
 
 
 def roots_of(s: GuiSettings) -> Roots:
@@ -270,6 +299,7 @@ def roots_of(s: GuiSettings) -> Roots:
         roots=[str(r) for r in s.browsable],
         workdir=str(s.workdir),
         start=str(start_folder(s.roots)),
+        granted=[str(g) for g in s.granted],
     )
 
 

@@ -2,12 +2,11 @@ import { useState } from "react";
 import { Field, ProgressLine, Select, Slider } from "@/components";
 import { progress } from "@/features/jobs/jobModel";
 import { useCopy } from "@/lib/useCopy";
-import { defaultPair, type Pair } from "./compare";
+import type { Pair } from "./compare";
 import { Facts } from "./ComparePanel";
 import { PairPicker } from "./PairPicker";
-import { findingPair } from "./findings";
 import { PlanCurve } from "./PlanCurve";
-import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, pilotCaveat, planCorrections, planFacts, planFailure, planNames, planVerdict, type PlanCorrection } from "./plan";
+import { floorText, PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, pilotCaveat, planCorrections, planFacts, planFailure, planNames, planVerdict, type PlanCorrection } from "./plan";
 import { WidePanel, type PanelContext } from "./ResultPanel";
 import { testedColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
 import { samplesText } from "./words";
@@ -29,8 +28,9 @@ function useCorrection(ctx: PanelContext): [PlanCorrection[], PlanCorrection, (i
 export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   const { board, metric, groups } = ctx;
   const names = planNames(groups);
-  // the pair the panel's finding names (highest against lowest), as the reader has just read it (A5)
-  const [pair, setPair] = useState<Pair | null>(() => findingPair(groups) ?? defaultPair(board.testsOf(metric.column), names, board.control));
+  // the pair Compare was last on (or its default), so the plan is for the pair just compared
+  const pair = board.pairOf(metric.column);
+  const setPair = (p: Pair | null) => board.setPair(metric.column, p);
   const [target, setTarget] = useState(PLAN_TARGET);
   const [options, correction, choose] = useCorrection(ctx);
   const plan = usePowerPlan(board, metric, pair, correction);
@@ -55,6 +55,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
       {pair && <PairPicker lead="Plan for" join="against" names={names} pair={pair} onChange={setPair} />}
       <p className={s.verdict}>{said ?? (plan.status === "failed" ? planFailure(plan.message, metric) : "Simulating experiments of each size…")}</p>
       <Facts facts={facts} />
+      {plan.status === "ready" && floorText(plan.points, correction.alpha) && <p className={s.note}>{floorText(plan.points, correction.alpha)}</p>}
       <div className={s.settings}>
         <Slider label="Chance of a clear result" heading="Chance of a clear result" value={Math.round(target * 100)} onChange={(v) => setTarget(v / 100)} min={50} max={99} integer unit="%" />
         <Field label="Correcting for">

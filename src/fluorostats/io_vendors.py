@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import importlib
 import re
-import warnings
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import ModuleType
@@ -23,6 +22,7 @@ from types import ModuleType
 import numpy as np
 import tifffile
 
+from . import notes
 from .io_canonical import canonicalize_volume, squeeze_singleton_dims
 
 # Optional vendor reader distribution -> pyproject extra that installs it.
@@ -34,12 +34,16 @@ def install_hint(package: str) -> str:
     return f"pip install {package}"
 
 
+class MissingReader(ImportError):
+    """An optional reader package is not installed (`require`): the user can install it."""
+
+
 def require(package: str, extra: str | None) -> ModuleType:
-    """Import a package or raise an ImportError naming the pip extra that installs it."""
+    """Import a package or raise a `MissingReader` naming the pip extra that installs it."""
     try:
         return importlib.import_module(package)
     except ImportError:
-        raise ImportError(
+        raise MissingReader(
             f"Reading this format requires the '{package}' package.\n"
             f"Install it with: {install_hint(package)}\n"
             f'(or, from a fluorostats checkout: pip install -e ".[{extra}]")'
@@ -66,7 +70,7 @@ def _safe_float(val, default: float) -> float:
 
 def warn_unread(what: str, exc: Exception) -> None:
     """Announce a metadata element that could not be read (its default is kept)."""
-    warnings.warn(
+    notes.warn(
         f"{what} could not be read ({type(exc).__name__}: {exc}); the default is kept.",
         RuntimeWarning,
         stacklevel=3,
@@ -77,7 +81,7 @@ def warn_first_only(path: Path, n: int, what: str) -> None:
     """Announce that a loader reads only the first of the file's ``n`` ``what``
     (scenes, series), when there is more than one."""
     if n > 1:
-        warnings.warn(
+        notes.warn(
             f"{path.name}: reading the first of {n} {what} only.", RuntimeWarning, stacklevel=4
         )
 
@@ -204,7 +208,7 @@ def _comma_decimal(value):
     if m is None:
         return value
     fixed = f"{m.group(1)}.{m.group(2)}"
-    warnings.warn(
+    notes.warn(
         f"Olympus pixel size {value!r} read as {fixed} µm (a comma decimal separator).",
         RuntimeWarning,
         stacklevel=4,
@@ -227,7 +231,7 @@ def _olympus_z_um(section) -> float | None:
     if pix_unit.lower() == "um":
         return interval
     if pix_unit.lower() != "nm":
-        warnings.warn(
+        notes.warn(
             f"Olympus PixUnit {pix_unit!r} not recognised; "
             "assuming nm (interval/1000). Verify the z voxel size.",
             RuntimeWarning,
@@ -419,7 +423,7 @@ def load_lif_volume(path: Path) -> tuple[np.ndarray, dict]:
     img = reader.get_image(0)
     n_t, n_m = getattr(img.dims, "t", 1), getattr(img.dims, "m", 1)
     if len(reader.image_list) > 1 or n_t > 1 or n_m > 1:
-        warnings.warn(
+        notes.warn(
             f"{path.name}: reading image 0, time point 0, mosaic tile 0 only "
             f"({len(reader.image_list)} images, {n_t} time points, {n_m} mosaic tiles "
             "in the file).",
@@ -473,7 +477,7 @@ def _parse_lif_metadata(img) -> dict:
         meta["_read_axes"] = {a for a, i in (("x", 0), ("y", 1), ("z", 2)) if um(i) is not None}
         if um(1) is None and um(0) is not None:
             meta["_axis_source"] = {"y": "copied-from-x"}
-            warnings.warn(
+            notes.warn(
                 f"the LIF file gives no y length; y voxel size copied from x ({voxel_x} µm).",
                 RuntimeWarning,
                 stacklevel=3,

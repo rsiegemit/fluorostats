@@ -126,7 +126,7 @@ describe("AnalyzePanel", () => {
     useApp.setState({ stackPath: STACK });
     renderPanel();
     await waitFor(() => expect(useApp.getState().overlay).not.toBeNull(), { timeout: 2000 });
-    fireEvent.change(screen.getByRole("combobox", { name: "Analysis" }), { target: { value: "viability" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Change analysis" }), { target: { value: "viability" } });
     expect(screen.getByText("No live preview for this analysis yet.")).toBeInTheDocument();
     expect(useApp.getState().overlay).toBeNull();
   });
@@ -144,7 +144,7 @@ describe("AnalyzePanel", () => {
   it("hands the settings and blank to Experiment", async () => {
     useApp.setState({ stackPath: STACK });
     renderPanel();
-    await screen.findByRole("combobox", { name: "Analysis" });
+    await screen.findByRole("combobox", { name: "Change analysis" });
     await waitFor(() => expect(api.files).toHaveBeenCalled());
     await screen.findByRole("option", { name: "control.oib" });
     fireEvent.click(screen.getByRole("button", { name: "Set up the experiment" }));

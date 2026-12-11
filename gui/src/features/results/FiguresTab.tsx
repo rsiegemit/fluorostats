@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, Download, FileText, ImageOff, Maximize2, X } from "lucide-react";
 import { ICON_LG, ICON_SM, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
@@ -24,6 +24,7 @@ export function FiguresTab({ files, names }: { files: RunFile[]; names?: Readonl
   const [at, setAt] = useState(0);
   const [enlarged, setEnlarged] = useState(false);
   const list = useRef<HTMLElement>(null);
+  const browser = useFitsWindow();
 
   // nothing to show: one line at the top left, never a centred hero
   if (all.length === 0) return <p className={s.none}>This run wrote no images. Some analyses draw figures only when “Figures” is on in their settings.</p>;
@@ -34,7 +35,7 @@ export function FiguresTab({ files, names }: { files: RunFile[]; names?: Readonl
     list.current?.querySelectorAll<HTMLElement>("[data-figure]")[next]?.focus();
   };
   return (
-    <div className={s.browser}>
+    <div ref={browser} className={s.browser}>
       <nav
         ref={list}
         className={s.list}
@@ -123,6 +124,28 @@ function FigureView({ figure, group, onEnlarge }: { figure: Figure; group: { tit
       </div>
     </section>
   );
+}
+
+/**
+ * The viewer's height: from its top to the window's bottom, whatever sits above it (a run's notices, the tab
+ * strip), so the print is fitted whole in the window and never runs off its bottom edge.
+ */
+function useFitsWindow() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => el.style.setProperty("height", `${Math.max(240, window.innerHeight - el.getBoundingClientRect().top - window.scrollY)}px`);
+    fit();
+    window.addEventListener("resize", fit);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    if (el.parentElement) observer?.observe(el.parentElement);
+    return () => {
+      window.removeEventListener("resize", fit);
+      observer?.disconnect();
+    };
+  });
+  return ref;
 }
 
 /** Open a figure's PDF in its own app (the desktop app) or a new tab (a browser). */
