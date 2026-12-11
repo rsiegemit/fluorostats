@@ -109,7 +109,9 @@ def test_a_linked_stack_in_the_folder_is_a_stack_of_it(env, tmp_path):
     folder.mkdir()
     (folder / "x.tif").symlink_to(target)
     os.symlink(p["b1"], folder / "y.tif")
-    groups = [{"name": "A", "stacks": [{"path": str(folder / "x.tif")}, {"path": str(folder / "y.tif")}]}]
+    groups = [
+        {"name": "A", "stacks": [{"path": str(folder / "x.tif")}, {"path": str(folder / "y.tif")}]}
+    ]
     settings = GuiSettings.create([root, elsewhere], tmp_path / "work2")
     client = TestClient(create_app(settings), base_url="http://localhost")
     client.headers[TOKEN_HEADER] = settings.token
@@ -121,7 +123,11 @@ def test_a_linked_stack_in_the_folder_is_a_stack_of_it(env, tmp_path):
     hidden.mkdir()
     (hidden / "z.tif").write_bytes(b"0")
     (folder / "z.tif").symlink_to(hidden / "z.tif")
-    body = {"kind": "quant2d", "input_dir": str(folder), "groups": [{"name": "A", "stacks": [{"path": str(folder / "z.tif")}]}]}
+    body = {
+        "kind": "quant2d",
+        "input_dir": str(folder),
+        "groups": [{"name": "A", "stacks": [{"path": str(folder / "z.tif")}]}],
+    }
     r = client.post("/api/jobs", json=body)
     assert r.status_code == 403 and "z.tif" in r.text and str(hidden) not in r.text
     assert c.get("/api/jobs").json() == []

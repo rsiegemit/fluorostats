@@ -228,13 +228,13 @@ describe("RunPanel: files that look like blanks", () => {
     expect(run).toHaveBeenCalledWith(["/d/Vehicle/Control 1.tif", "/d/Vehicle/Control 2.tif", "/d/Treated/blank.tif"], {});
   });
 
-  it("suggests blanks for a file named just control beside other stacks, says why, and the menu's Run asks too", async () => {
+  it("asks about a file named just control beside other stacks, suggesting nothing, and the menu's Run asks too", async () => {
     const run = vi.fn((_leaveOut?: readonly string[]) => Promise.resolve());
     render(<RunPanel ex={groupedRun(run, [{ path: "/d/A/control.oib", condition: "A" }, { path: "/d/A/s1.oib", condition: "A" }])} onJump={() => {}} />);
     act(() => runCommand(() => {}));
     expect(run).not.toHaveBeenCalled();
-    expect(screen.getByText("Suggested: use it as a blank, as it is named just “control”, beside other stacks.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Use it as a blank (left out of the samples)" })).toHaveFocus();
+    expect(screen.queryByText(/Suggested:/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Use it as a blank (left out of the samples)" })).toBeInTheDocument();
   });
 
   it("in an experiment, makes the files their condition's blanks (or leaves them out), then goes on to the run", async () => {

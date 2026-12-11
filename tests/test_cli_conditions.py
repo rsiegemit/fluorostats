@@ -103,7 +103,9 @@ def test_conditions_record_extra_fields_without_measuring_them(tmp_path):
     ]  # fmt: skip
     cond = _conditions(tmp_path / "conditions.json", groups)
     args = ["quant2d", "--input", str(root), "--no-overlays", "--no-plots", "--workers", "1"]
-    res = CliRunner().invoke(cli, [*args, "--conditions", str(cond), "--output", str(tmp_path / "o")])
+    res = CliRunner().invoke(
+        cli, [*args, "--conditions", str(cond), "--output", str(tmp_path / "o")]
+    )
     assert res.exit_code == 0, res.output
     assert "Extra fields, recorded and not measured: GelMA/s1.tif" in res.output
     per_file = pd.read_csv(tmp_path / "o" / "per_file.csv")
