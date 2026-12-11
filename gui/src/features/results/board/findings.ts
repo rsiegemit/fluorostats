@@ -9,6 +9,7 @@
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric, shownUnits } from "@/lib/metrics";
+import { middleTruncate } from "@/lib/distinctNames";
 import { deltaSize, minimumP } from "../summaryModel";
 import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
 
@@ -106,12 +107,8 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
 
 /** Names longer than this are shortened in the sentences (`shortName`): a headline never runs on for lines. */
 export const LONG_NAME = 40;
-/** The characters of a long name kept before and after the ellipsis. */
-const NAME_HEAD = 26;
-const NAME_TAIL = 14;
-
-/** A long condition name with its middle left out ("A very long condition name…37 °C, day 14"); a short one as it is; either isolated when it is written right to left. */
-export const shortName = (name: string) => isolate(name.length <= LONG_NAME ? name : `${name.slice(0, NAME_HEAD).trimEnd()}…${name.slice(-NAME_TAIL).trimStart()}`);
+/** A long condition name with its middle left out at word breaks (lib/distinctNames `middleTruncate`, aes A12: never "fibro…1 10 ng"); a short one as it is; either isolated when it is written right to left. */
+export const shortName = (name: string) => isolate(name.length <= LONG_NAME ? name : middleTruncate(name, LONG_NAME));
 
 /** The conditions' names in full, one a line, for the tooltip of a sentence that shortens them; undefined when none is long. */
 export function longNames(groups: readonly Pick<StripGroup, "name">[]): string | undefined {

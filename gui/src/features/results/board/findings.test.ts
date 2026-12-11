@@ -135,7 +135,12 @@ describe("finding sentences", () => {
     // a very long name is shortened in its middle in the sentences (the panel's tooltip has it whole), so it never runs on for lines
     const long = "A very long condition name that keeps going well past any reasonable chart label width – 10 % Gel A, 37 °C, day 14";
     const shown = shortName(long);
-    expect(shown).toBe("A very long condition name…37 °C, day 14");
+    expect(shown).toBe("A very long condition…°C, day 14");
+    // cut at word breaks, never inside a word (aes A12)
+    const fibro = shortName("Primary human dermal fibroblasts, passage 11, 10 ng per mL");
+    expect(fibro.length).toBeLessThanOrEqual(40);
+    const whole = new Set("Primary human dermal fibroblasts, passage 11, 10 ng per mL".split(/[\s,]+/));
+    for (const side of fibro.split("…")) for (const w of side.split(/[\s,]+/).filter(Boolean)) expect(whole.has(w), w).toBe(true);
     expect(shortName("Gel A")).toBe("Gel A");
     const caption = captionLine([test(long, "Gel A", 0.01, 1)]);
     expect(plain(caption)).toBe(`${shown} vs Gel A · δ +1.00 · q 0.01`);
