@@ -47,7 +47,7 @@ export function effectRows(tests: readonly Contrast[], metrics: readonly MetricS
   }));
 }
 
-/** One test in a verdict: "Area, 3 higher than 1 (Cliff's δ −1.00, q = 0.043)". */
+/** One test in a verdict: "Area, 3 higher than 1 (Cliff's δ +1.00, q = 0.043)". */
 function testWords(t: Contrast, metrics: readonly MetricSpec[]): string {
   const hi = t.delta === null || t.delta === 0 ? null : t.delta > 0 ? [t.a, t.b] : [t.b, t.a];
   return `${contrastLabel(t, metrics)}, ${hi ? `${hi[0]} higher than ${hi[1]}` : "no tendency"}`;
@@ -73,7 +73,8 @@ export function testsVerdict(tests: readonly Contrast[], metrics: readonly Metri
   if (clear.length === 0 && differ.length) return `The groups differ overall in ${overallWords(differ, label)}, but no single pair can be resolved (every pairwise q ≥ ${SIGNIFICANT}; ${closest}).${after}`;
   const kw = across.length ? ` Kruskal–Wallis across all groups: ${differ.length ? `clear in ${differ.map((o) => `${label(o.metric)} (${qText(o.q)})`).join(", ")}` : "none clear"}.` : "";
   if (clear.length === 0) return `No clear difference (every q ≥ ${SIGNIFICANT}; ${closest}).${kw}${after}`;
-  const shown = clear.slice(0, VERDICT_TESTS).map((t) => `${testWords(t, metrics)} (Cliff's δ ${deltaText(t.delta)}, ${qText(t.q)})`);
+  // δ as the sentence reads it: the condition named higher against the other, so never "3 higher than 1 (δ −1.00)"
+  const shown = clear.slice(0, VERDICT_TESTS).map((t) => `${testWords(t, metrics)} (Cliff's δ ${deltaText(t.delta === null ? null : Math.abs(t.delta))}, ${qText(t.q)})`);
   const more = clear.length > VERDICT_TESTS ? `; and ${clear.length - VERDICT_TESTS} more` : "";
   const rest = ran.length - clear.length;
   const unclear = rest ? ` Not clear: ${rest} other comparison${rest === 1 ? "" : "s"} (q ≥ ${SIGNIFICANT}).` : "";
