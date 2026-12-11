@@ -280,7 +280,7 @@ def test_pairwise_untested_pair_keeps_its_reason():
     out = table_stats.pairwise(_design(df))["pairwise.csv"]
     row = out[out["metric"] == "m2"].iloc[0]
     assert np.isnan(row["p"]) and row["reason"] == "n<2"
-    assert out["correction"].iloc[0] == "Benjamini-Hochberg FDR across 1 metric x group-pair tests"
+    assert out["correction"].iloc[0] == "none (single test; q = p)"
 
 
 def test_welch_equals_welch_t_and_is_labelled_parametric():

@@ -87,6 +87,17 @@ def across_pairs(noun: str, n_groups: int) -> str:
     return noun if n_groups <= 2 else f"{noun.removesuffix('s')} x group-pair tests"
 
 
+def family_correction(n_tested: int, across: str) -> str:
+    """The ``correction`` of a BH family of ``n_tested`` tests with a p-value: "across n
+    <across>" for two or more; a single test is not corrected (its q is its p) and a family
+    with no p-value corrects nothing, so neither names a count of 0 or 1 "pairs"."""
+    if n_tested == 0:
+        return "none (no test had a p-value)"
+    if n_tested == 1:
+        return "none (single test; q = p)"
+    return f"Benjamini-Hochberg FDR across {n_tested} {across}"
+
+
 def mann_whitney_contrasts(
     entries: Sequence[tuple[str, str, Mapping[str, Sequence[float]]]], across: str | None = None
 ) -> list[dict]:
@@ -112,7 +123,7 @@ def mann_whitney_contrasts(
         return [{**c, "q": c["p"], "correction": "none (single test; q = p)"} for c in rows]
     qs = stats.bh_fdr([c["p"] for c in rows])
     n_tested = sum(c["p"] == c["p"] for c in rows)  # bh_fdr leaves NaN p out
-    correction = f"Benjamini-Hochberg FDR across {n_tested} {across}"
+    correction = family_correction(n_tested, across)
     return [{**c, "q": float(q), "correction": correction} for c, q in zip(rows, qs)]
 
 

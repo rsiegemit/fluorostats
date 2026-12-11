@@ -125,7 +125,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, grouped = false, man
               ...(leftOut.length ? { left_out: [...leftOut] } : {}),
             });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
-      if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title: label, draft, settings, channels }));
+      if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title: label, draft, settings, channels, grouped }));
       viewWillChange();
       navigate(runningHref(job.id));
     } catch (e) {
