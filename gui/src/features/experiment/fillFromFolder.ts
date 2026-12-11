@@ -71,8 +71,11 @@ async function fillOnce(path: string, mode: NestMode, usesBlanks: boolean, image
   const listed = await listTree(path);
   const { root, subs, truncated } = images ? { ...listed, root: withPictures(listed.root), subs: listed.subs.map(withPictures) } : listed;
   const sheet = await sheetFor(root, subs);
-  if (mode === "sheet" && sheet) return conditionsFromSheet(root.path, sheet.stacks, sheet.reading, sheet.name, usesBlanks);
-  const fromFolders = conditionsFromFolders(root, subs, mode === "sheet" ? "auto" : mode, truncated, usesBlanks);
+  const folders = subs.some((l) => l.entries.some((e) => e.kind === "volume"));
+  // a sheet that names every stack's condition is the experiment's own word: the fill follows it unless told otherwise
+  const whole = !!sheet && sheet.stacks.every((p) => sheet.reading.conditions.has(p));
+  if (sheet && (mode === "sheet" || (mode === "auto" && whole))) return { ...conditionsFromSheet(root.path, sheet.stacks, sheet.reading, sheet.name, usesBlanks), folders };
+  const fromFolders = { ...conditionsFromFolders(root, subs, mode === "sheet" ? "auto" : mode, truncated, usesBlanks), folders };
   // a sample sheet that names the stacks' conditions is offered beside what the folders made
   const filled = sheet ? { ...fromFolders, sheet: sheet.name, notes: [...fromFolders.notes, `${sheet.name} names a condition for each stack.`] } : fromFolders;
   const several = filled.draft.conditions.filter((c) => c.blanks.length > 1);

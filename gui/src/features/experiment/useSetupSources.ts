@@ -20,6 +20,8 @@ export interface Nesting {
   mode: NestMode;
   levels?: string[][];
   sheet?: string;
+  /** The folder holds sub-folders of stacks (`Filled.folders`): without them no folder can name a condition. */
+  folders?: boolean;
 }
 
 /** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read),
@@ -42,7 +44,11 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
         window.getSelection()?.removeAllRanges();
         setExtras({});
         setNotes(out.notes);
-        setNesting(out.nested || out.sheet ? { folder, mode: out.nested ?? "split", ...(out.levels ? { levels: out.levels } : {}), ...(out.sheet ? { sheet: out.sheet } : {}) } : null);
+        setNesting(
+          out.nested || out.sheet
+            ? { folder, mode: out.nested ?? "split", folders: out.folders ?? true, ...(out.levels ? { levels: out.levels } : {}), ...(out.sheet ? { sheet: out.sheet } : {}) }
+            : null,
+        );
         setInputDir(folder);
         setFolderPath(folder);
         setStarted(true);

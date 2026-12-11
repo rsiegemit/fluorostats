@@ -205,6 +205,8 @@ export interface Filled {
   levels?: string[][];
   /** A sample sheet beside the stacks that names each one's condition: its file name, offered as another way to fill. */
   sheet?: string;
+  /** The data folder holds sub-folders of stacks: only then can folders, first or deeper, name the conditions. */
+  folders?: boolean;
 }
 
 function conditionFrom(name: string, color: number, volumes: string[], sharedBlanks: string[], blanksOf: BlanksOf): Condition {
