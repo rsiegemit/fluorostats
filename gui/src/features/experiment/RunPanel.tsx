@@ -9,7 +9,6 @@ import { APP_NAME } from "@/lib/appName";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
-import { SurfaceHint } from "@/features/analyze/SurfaceHint";
 import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
 import { checkingText, runTime } from "./runEstimate";
@@ -45,7 +44,6 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             )}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} />
             {ex.sheetKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
-            {ex.aboveGel.length > 0 && <SurfaceHint stacks={ex.aboveGel} onDetect={() => ex.setSetting("surface", "detect")} />}
           </section>
         )}
         <ResultsLocation ex={ex} />
