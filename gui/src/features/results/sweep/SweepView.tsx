@@ -213,7 +213,8 @@ function sweepAxis(sweep: Sweep, values: number[]): XAxis {
   const setting = sweep.unit ? `${sweep.label} (${sweep.unit})` : sweep.label;
   return {
     title: setting,
-    noun: inSentence(sweep.label),
+    // the setting as it is named, in its own case: "against “Accept a fit from R²”"
+    noun: `“${sweep.label}”`,
     read: (v) => `${sweep.label} ${nameOf(sweep, v)}${sweep.unit ? ` ${sweep.unit}` : ""}`,
     ticks: values,
     domain: values.length > 1 ? [values[0]!, values[values.length - 1]!] : undefined,

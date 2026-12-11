@@ -58,7 +58,11 @@ describe("Repeat at other values", () => {
     const box = screen.getByRole("textbox", { name: "Values" });
     fireEvent.change(box, { target: { value: "1.3, x" } });
     expect(screen.getByText("“x” is not a number.")).toBeInTheDocument();
+    // Regression (a11y N5): the refusal is the field's description, not only announced
+    expect(box).toHaveAccessibleDescription("“x” is not a number. Numbers separated by commas or spaces.");
+    expect(box).toHaveAttribute("aria-invalid", "true");
     fireEvent.change(box, { target: { value: "1.3, 1.5, 2.0" } });
+    expect(box).toHaveAccessibleDescription("Numbers separated by commas or spaces.");
     expect(screen.getByText(/This run uses 1\.5; this starts 2 linked runs, at 1\.3 and 2\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start 2 runs" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("1000 is above what it accepts");
@@ -146,7 +150,7 @@ describe("the Sweep view", () => {
     expect(within(table).getAllByText(/^6\.67\s%$/)).toHaveLength(1);
     expect(within(table).getByText(/this sweep’s own test, not one of the board’s/)).toBeInTheDocument();
     // a number setting is a line per condition, its name kept in case inside a sentence
-    expect(screen.getByRole("img", { name: /against brighter than surroundings by for Gel/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /against “Brighter than surroundings by” for Gel/ })).toBeInTheDocument();
     expect(screen.getByText(/Settings tried after seeing the data are not independent tests/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Run the missing/ })).toBeNull();
   });
