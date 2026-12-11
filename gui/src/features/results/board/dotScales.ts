@@ -25,6 +25,11 @@ export const JOURNAL = {
   hit: 9,
   keyGap: 6,
   bracketRise: 7,
+  /** A column's centre as a share of its band: left of the middle, leaving room right for the mean's value. */
+  columnAt: 0.45,
+  /** The bracket's bar above the plot, and how far its ends drop toward the columns. */
+  bracketTop: 12,
+  bracketDrop: 10,
 } as const;
 
 /** The journal chart's text sizes and side gutters: on screen (`fontPx` null), or on a figure with text `fontPx` px tall. One layout for the chart and the figure's width chooser (figure.ts). */
@@ -52,13 +57,16 @@ export interface DotScales {
 }
 
 /** Value (y) and condition (x) scales over every drawn value; zero is kept when nothing is negative. */
+/** A value axis's lower end: 0 for a share (a share's axis starts at none), else just below the smallest value, never below 0 when none is negative. */
+export const shareFloor = (format: ValueFormat, lo: number, pad: number) => (lo >= 0 ? (format === "percent" ? 0 : Math.max(0, lo - pad)) : lo - pad);
+
 export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w: number, h: number, m: Margins): DotScales {
   const all = groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean])]);
   const lo = Math.min(...all);
   const hi = Math.max(...all);
   const pad = (hi - lo || Math.abs(hi) || 1) * DOMAIN_PAD.journal;
   const y = scaleLinear()
-    .domain([lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad])
+    .domain([shareFloor(format, lo, pad), hi + pad])
     .range([h - m.bottom, m.top])
     .nice(TICKS.journal);
   // a share never passes 100 %: its axis stops there rather than at 120 %

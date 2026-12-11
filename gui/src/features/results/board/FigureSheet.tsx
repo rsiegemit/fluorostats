@@ -10,7 +10,7 @@ import { downloadBlob } from "@/lib/download";
 import type { MetricSpec } from "../summaryModel";
 import type { Pair } from "./compare";
 import { axisTitle } from "@/lib/metrics";
-import { EXPORT_DPI, figureCaption, FIGURE_WIDTHS, figureSize, kindApplies, startWidth, widerFigure, type FigureOptions } from "./figure";
+import { EXPORT_DPI, figureCaption, FIGURE_WIDTHS, figureSize, kindApplies, MM_PER_INCH, PT_PER_INCH, startWidth, widerFigure, type FigureOptions } from "./figure";
 import { parentRunOf } from "./runFacts";
 import { useWidth } from "../hooks";
 import { JournalDots } from "./JournalDots";
@@ -26,7 +26,7 @@ const CAPTION_AFTER_MS = 400;
 /** Save the figure as drawn, then its caption beside it a moment later (Safari drops a second download started in the same instant). */
 async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOptions["format"], size: ReturnType<typeof figureSize>, caption: string): Promise<void> {
   // every format at the printed size: the SVG in millimetres, the PNG with its 600 dpi written in
-  if (format === "svg") await saveSvg(svg, title, (size.ptScale * 25.4) / 72);
+  if (format === "svg") await saveSvg(svg, title, (size.ptScale * MM_PER_INCH) / PT_PER_INCH);
   else if (format === "pdf") await savePdf(svg, title, size.ptScale);
   else await savePng(svg, title, size.pngScale, EXPORT_DPI);
   // a moment apart: a browser may refuse a second download that follows at once
@@ -115,8 +115,8 @@ export function FigureSheet({ board, metric, onClose }: { board: Board; metric: 
 }
 
 /**
- * The kinds a per-sample table cannot be drawn as, said once under the kinds it can: a forest plot or a heatmap
- * draws a table of effect sizes or estimates. Every test's effect size is charted on the board, under the panels.
+ * The kinds a per-sample table cannot be drawn as (a forest plot or a heatmap draws a table of effect sizes): one
+ * quiet link to every test's effect size, charted on the board under the panels; the kinds named in its tooltip.
  */
 function OtherKinds({ kinds, onClose }: { kinds: Variant[]; onClose: () => void }) {
   const names = kinds.map((k) => k.label);
@@ -127,11 +127,11 @@ function OtherKinds({ kinds, onClose }: { kinds: Variant[]; onClose: () => void 
   };
   return (
     <p className={s.kindNote}>
-      {listed} draw a table of effect sizes or estimates, not this one of samples: open such a table (a test’s results) in Tables and use Chart, or see every
-      test’s effect size on the board.{" "}
-      <Button variant="quiet" size="sm" onClick={show}>
-        Show the effect sizes
-      </Button>
+      <Tooltip content={`${listed} draw a table of effect sizes, not one of samples: open a test’s table in Tables and use Chart.`}>
+        <Button variant="quiet" size="sm" onClick={show}>
+          Effect-size charts
+        </Button>
+      </Tooltip>
     </p>
   );
 }
