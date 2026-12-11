@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Param } from "@/api/types";
-import { estimateText, rememberRun, runEstimate } from "./runEstimate";
+import { estimateText, rememberRun, runTime } from "./runEstimate";
 import { makePlan, settingValue } from "./runPlan";
 import { emptyDraft, reducer } from "./model";
 
@@ -57,6 +57,9 @@ describe("a run's settings in words", () => {
     const plan = makePlan({ jobId: "j1", analysis, title: "Run", draft: d, settings: { enrich: 1.5, channel: 1 }, channels });
     expect(plan.stacks).toEqual([{ group: "GelMA", label: "GelMA dextran 1", name: "dextran 1", path: "/g/dextran 1.oib", color: d.conditions[0]!.color }]);
     expect(plan.settings).toEqual([{ label: "Brighter by", value: "1.5" }]);
+    // a setting under "more settings" the user turned on is part of the run, and said (r8 huvec N10)
+    const deep = makePlan({ jobId: "j3", analysis: { ...analysis, params: [...analysis.params.slice(0, 1), param({ name: "deep", label: "Live and dead by depth", kind: "boolean", default: false, advanced: true })] }, title: "Run", draft: d, settings: { enrich: 1.5, deep: true }, channels });
+    expect(deep.settings).toEqual([{ label: "Brighter by", value: "1.5" }, { label: "Live and dead by depth", value: "On" }]);
     expect(plan).toMatchObject({ control: "GelMA", channel: 1, figures: true, kind: "domains" });
     const folder = makePlan({ jobId: "j2", analysis: { ...analysis, id: "quant3d", input: "folder" }, title: "", draft: emptyDraft(), settings: {}, channels: [] });
     expect(folder).toMatchObject({ stacks: [], control: null, channel: 0, figures: false });
@@ -74,15 +77,15 @@ describe("how long a run will take", () => {
     const store = new Map<string, string>();
     const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } as Storage;
     expect(estimateText("domains", 15, storage)).toBeNull();
-    expect(runEstimate("15 stacks in four conditions", "domains", 15, storage)).toBe("15 stacks in four conditions.");
+    expect(runTime("domains", 15, storage)).toBe("Ready to run.");
     store.set("fluorostats.durations", JSON.stringify({ "run-stack:domains": [12] }));
     expect(estimateText("domains", 15, storage)).toBe("about 3 minutes");
     expect(estimateText("domains", 2, storage)).toBe("under a minute");
     expect(estimateText("domains", 5, storage)).toBe("about 1 minute");
     expect(estimateText("domains", 500, storage)).toBe("about 1.7 hours");
     expect(estimateText("domains", 0, storage)).toBeNull();
-    expect(runEstimate("15 stacks", "domains", 15, storage)).toBe("15 stacks, about 3 minutes on this computer.");
-    expect(runEstimate("15 stacks", null, 15, storage)).toBe("15 stacks.");
+    expect(runTime("domains", 15, storage)).toBe("About 3 minutes on this computer.");
+    expect(runTime(null, 15, storage)).toBe("Ready to run.");
     expect(() => rememberRun("depth", 30, 0)).not.toThrow();
   });
 });

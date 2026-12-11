@@ -11,7 +11,7 @@ import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { Dot, Key } from "./chartMarks";
-import { bareValue, boxOf, colorOf, countLines, journalSides, NO_VALUE, tickText } from "./dotScales";
+import { bareValue, boxOf, colorOf, countLines, journalSides, missingValue, tickText } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, ellipsis } from "./labelLayout";
@@ -33,6 +33,8 @@ const TICK_EM = 1.2;
 const TITLE_EM = 0.9;
 const MEAN_HEAD_EM = 0.6;
 const MARK_EM = 0.8;
+/** In ems: the caption's left edge before the names' marks. */
+const CAPTION_INSET_EM = 1.2;
 /** The names take at most this share of the width; a longer name is cut, whole on hover. */
 const NAME_SHARE = 0.36;
 /** A mean's tick reaches this share of the row above and below its centre. */
@@ -55,7 +57,8 @@ interface Props {
   bracket?: string | null;
   options: DotOptions;
   figure?: { axisTitle: string; fontPx: number; grid?: boolean } | null;
-  stackOf?: (label: string) => string | undefined;
+  /** A sample's stack, by its label and condition. */
+  stackOf?: (label: string, group: string) => string | undefined;
   onOpen?: (path: string) => void;
 }
 
@@ -70,7 +73,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   const nameChars = Math.max(4, Math.min(longest, Math.floor((w * NAME_SHARE - markW) / (CHAR_EM * namePx))));
   const nameW = markW + nameChars * CHAR_EM * namePx;
   // a condition with samples but no mean says why in the mean column, in the muted count style
-  const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? (metric.missingWhy ?? NO_VALUE) : "") : bareValue(g.mean, metric.format))) : [];
+  const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? missingValue(g, metric.missingWhy) : "") : bareValue(g.mean, metric.format))) : [];
   const meanW = values.length ? Math.max(4, ...values.map((v) => v.length)) * CHAR_EM * em : 0;
   const bracketW = pair && bracket !== null ? (bracket.length * CHAR_EM + 1.8) * em : 0;
   const row = ROW_EM * em;
@@ -159,14 +162,14 @@ export function JournalRows(props: Props) {
           <Row key={g.name} g={g} i={i} y={yOf(i)} x={x} L={L} props={props} faded={faded(g.name)} focus={focus} move={move} start={starts[i]!} onTip={setTip} />
         ))}
         {L.caption && (
-          <text className={s.count} x={L.plot.left} y={L.base + (TICKS_EM + TITLE_EM) * L.em + (figure ? LINE_EM * L.em : 0)}>
+          <text className={s.count} x={Math.max(0, L.markW - CAPTION_INSET_EM * L.em)} y={L.base + (TICKS_EM + TITLE_EM) * L.em + (figure ? LINE_EM * L.em : 0)}>
             {L.caption}
           </text>
         )}
         {L.keyed && <Key x={L.plot.left} y={L.height - (figure ? 0.6 * L.em : FOOT_PAD + 0.2 * L.em)} />}
         {pair && bracket !== null && <RowBracket a={groups.findIndex((g) => g.name === pair.a)} b={groups.findIndex((g) => g.name === pair.b)} yOf={yOf} x={L.meanRight + 0.4 * L.em} label={bracket} em={L.em} />}
       </svg>
-      {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
+      {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label, tip.group)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
     </div>
   );
 }
@@ -260,7 +263,7 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
       <g className={clsx(faded && s.fadedLabel)}>
         {!figure && (
           <text className={s.nameMark} x={L.markW - MARK_EM * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
-            <tspan className={s.nameDot} style={{ fill: color }}>
+            <tspan className={s.nameDot} style={{ fill: color }} aria-hidden="true">
               {seriesGlyph(g.series)}
             </tspan>
           </text>

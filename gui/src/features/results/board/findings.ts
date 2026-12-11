@@ -71,6 +71,8 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   if (few) return `${said(few.name)} has ${few.n === 1 ? "one sample" : "no sample"}, and a test needs at least two in each condition`;
   if (test?.reason === TIED) return allZero(groups) ? "every sample measured 0" : "every sample has the same value";
   if (test?.reason) return test.reason.startsWith("n<") ? "too few samples" : test.reason;
+  // an older run's tests hold p but no q (no correction across its tests): its p said, never "could not be run"
+  if (test && test.p !== null && test.q === null) return `this older run recorded p ${statText(test.p)} but no q, so it is not read as clear or not`;
   return test ? "the test could not be run" : null;
 }
 
@@ -101,8 +103,8 @@ export const LONG_NAME = 40;
 const NAME_HEAD = 26;
 const NAME_TAIL = 14;
 
-/** A long condition name with its middle left out ("A very long condition name…37 °C, day 14"); a short one as it is. */
-export const shortName = (name: string) => (name.length <= LONG_NAME ? name : `${name.slice(0, NAME_HEAD).trimEnd()}…${name.slice(-NAME_TAIL).trimStart()}`);
+/** A long condition name with its middle left out ("A very long condition name…37 °C, day 14"); a short one as it is; either isolated when it is written right to left. */
+export const shortName = (name: string) => isolate(name.length <= LONG_NAME ? name : `${name.slice(0, NAME_HEAD).trimEnd()}…${name.slice(-NAME_TAIL).trimStart()}`);
 
 /** The conditions' names in full, one a line, for the tooltip of a sentence that shortens them; undefined when none is long. */
 export function longNames(groups: readonly Pick<StripGroup, "name">[]): string | undefined {
@@ -159,7 +161,7 @@ const RTL = /(?=[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Th
  * A right-to-left name set apart from the sentence around it (Unicode first-strong isolate),
  * so its value in brackets, "vs" and the numbers after it keep their places; any other name as it is.
  */
-export const isolate = (name: string) => (RTL.test(name) ? `\u2068${name}\u2069` : name);
+export const isolate = (name: string) => (RTL.test(name) && !name.startsWith("\u2068") ? `\u2068${name}\u2069` : name);
 
 /**
  * One test as a results-sheet line, as a graphing app's results sheet lists it: "A vs B · δ +1.00 ·
@@ -173,9 +175,28 @@ const testText = (t: Contrast) =>
 const foldText = (top: StripGroup, bottom: StripGroup) =>
   top.mean !== null && bottom.mean !== null && top.mean > 0 && bottom.mean > 0 ? `${SEP}means ×${sigText(top.mean / bottom.mean)}` : "";
 
-/** Why a measure outside the run's tested ones has no test: it is not one of the main measures the run compares conditions on. */
-const notInFamily = (tested: readonly string[]) =>
-  `${tested.length === 1 ? "not the main measure" : `not one of the ${tested.length} main measures`} this run compares conditions on (${listText(tested)})`;
+/**
+ * Why a measure outside the run's tested ones has no test, in a few words on its panel: the board's
+ * header names the main measures once (`outsideTestsText`). A measure whose name the run tested in other
+ * units ("Mean cluster area" in px, shown in µm²) says so, never that it is not one of them.
+ */
+const notInFamily = (tested: readonly string[], label?: string, testedUnits?: ReadonlyMap<string, string>) =>
+  label && tested.includes(label)
+    ? `the run tested ${label} ${testedUnits?.get(label) ? `in ${testedUnits.get(label)}` : "in other units"}, not in these`
+    : tested.length === 1
+      ? "not the main measure this run compares conditions on"
+      : "not one of the main measures this run compares conditions on";
+
+/**
+ * The board's one line on the measures it shows that the run did not test: "2 measures here are not among
+ * the run's 10 main measures (Volume fraction, …), so they have no test." Null when every one is tested.
+ */
+export function outsideTestsText(untested: readonly string[], tested: readonly string[]): string | null {
+  if (!untested.length || !tested.length) return null;
+  const n = untested.length;
+  const main = tested.length === 1 ? `the run's main measure (${tested[0]})` : `the run's ${tested.length} main measures (${listText(tested)})`;
+  return `${n === 1 ? `${untested[0]} is` : `${n} measures here are`} not among ${main}, so ${n === 1 ? "it has" : "they have"} no test.`;
+}
 
 /**
  * The caption: the test of the pair the finding names (highest against lowest, read
@@ -183,15 +204,19 @@ const notInFamily = (tested: readonly string[]) =>
  * from the run's tables, or that the run tests only `tested` (its measures' names).
  * "" when there is nothing to say that the results list does not.
  */
-export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = []): string {
+export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = [], label?: string, testedUnits?: ReadonlyMap<string, string>, control: string | null = null): string {
   const tests = shortTests(fullTests);
   const groups = shortGroups(fullGroups);
+  // with a control, the others are read against it: the strongest test against the control, named so
+  const ctrl = control === null ? null : isolate(shortName(control));
+  const againstControl = ctrl === null ? null : strongestFirst(tests.filter((t) => t.a === ctrl || t.b === ctrl))[0];
+  if (againstControl) return `Against the control: ${testText(againstControl)}`;
   const order = ranked(groups);
   const headline = order.length > 1 ? runTest(tests, order[0]!.name, order[order.length - 1]!.name) : null;
   if (headline && headline.q !== null) return `${testText(headline)}${foldText(order[0]!, order[order.length - 1]!)}`;
   const best = strongestFirst(tests)[0];
   if (best) return `${order.length > 1 ? "Strongest pair: " : ""}${testText(best)}`;
-  const why = whyUntested(groups, tests[0] ?? null) ?? (tested.length ? notInFamily(tested) : null);
+  const why = whyUntested(groups, headline ?? tests[0] ?? null) ?? (tested.length ? notInFamily(tested, label, testedUnits) : null);
   return why ? notTestedText(why) : "";
 }
 
@@ -223,8 +248,11 @@ export function runCaveatParts(tests: readonly Contrast[]): { head: string; why:
 }
 
 /** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "largest effect medium"); "" when none ran. */
-export function effectText(tests: readonly Contrast[]): string {
-  const deltas = tests.filter((t) => t.q !== null && t.delta !== null).map((t) => Math.abs(t.delta!));
+export function effectText(tests: readonly Contrast[], groups: readonly StripGroup[] = []): string {
+  // the pair the panel's finding is about (highest against lowest), so the list never says "don't overlap" beside a panel that says they do
+  const pair = findingPair(groups);
+  const headline = pair ? runTest(tests, pair.a, pair.b) : null;
+  const deltas = (headline && headline.q !== null && headline.delta !== null ? [headline] : tests.filter((t) => t.q !== null && t.delta !== null)).map((t) => Math.abs(t.delta!));
   if (!deltas.length) return "";
   // in words, as the panel explains Cliff's δ: the largest it can be is samples that never overlap
   const largest = Math.max(...deltas);
@@ -243,6 +271,35 @@ export function strongestMeasures<T extends { column: string }>(metrics: readonl
       return a.q! - b.q! || Math.abs(b.delta ?? 0) - Math.abs(a.delta ?? 0) || x.i - y.i;
     })
     .map(({ m }) => m);
+}
+
+/** A time point's mark in a sample's name ("s1.tif [t 3]", "s1_t3"): the file it is a time point of is the name without it. */
+const TIME_POINT = /(\s*\[t \d+\]|_t\d+)$/;
+
+/** The independent files behind each condition's samples when time points were counted as samples (their names without the time point). */
+export function filesPerCondition(table: { columns: string[]; rows: unknown[][] }, group: string, label: string): Map<string, number> {
+  const [gi, li] = [table.columns.indexOf(group), table.columns.indexOf(label)];
+  const files = new Map<string, Set<string>>();
+  for (const r of table.rows) {
+    const g = String(r[gi] ?? "");
+    files.set(g, (files.get(g) ?? new Set()).add(String(r[li] ?? "").replace(TIME_POINT, "")));
+  }
+  return new Map([...files].map(([g, f]) => [g, f.size]));
+}
+
+/**
+ * A run's tests when it counted a time-lapse's time points as samples: none is read as clear or not, since the
+ * time points of one file are repeated measures, not independent samples (pseudo-replication). Each says why, and
+ * what a test of the files themselves could reach: with 2 files against 2 no exact p goes below 0.33.
+ */
+export function pseudoReplicated(tests: readonly Contrast[], files: ReadonlyMap<string, number>): Contrast[] {
+  return tests.map((t) => {
+    if (t.q === null) return t;
+    const [fa, fb] = [files.get(t.a) ?? 0, files.get(t.b) ?? 0];
+    const floor = minimumP(fa, fb);
+    const reach = fa && fb ? `: ${fa} and ${fb} independent files, whose own test cannot go below p ${statText(floor)}${floor >= SIGNIFICANT ? ", so none can be clear" : ""}` : "";
+    return { ...t, q: null, reason: `its time points were counted as samples, but they are repeated measures of one file${reach}` };
+  });
 }
 
 /** Two or three words for the results list. */

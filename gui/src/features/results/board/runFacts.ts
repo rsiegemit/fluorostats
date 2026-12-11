@@ -191,6 +191,13 @@ export function runSettingsFor(analysis: Analysis, run: Pick<Run, "path" | "conf
 
 /** Each sample's stack file by its label, for "Open in Explore". */
 export function stackPaths(config: Config): Map<string, string> {
-  const stacks = groupsOf(config).flatMap((g) => (Array.isArray(g.stacks) ? g.stacks.filter(isObj) : []));
-  return new Map(stacks.flatMap((st) => (typeof st.label === "string" && typeof st.path === "string" ? [[st.label, st.path] as const] : [])));
+  // by condition and label: "sample 1" in every condition is the norm in a hand-written manifest, never one stack
+  return new Map(
+    groupsOf(config).flatMap((g) =>
+      (Array.isArray(g.stacks) ? g.stacks.filter(isObj) : []).flatMap((st) => (typeof st.label === "string" && typeof st.path === "string" ? [[stackKey(String(g.name ?? ""), st.label), st.path] as const] : [])),
+    ),
+  );
 }
+
+/** A stack's key in `stackPaths`: its condition and its label, which together name one stack. */
+export const stackKey = (group: string, label: string) => `${group}\u0000${label}`;

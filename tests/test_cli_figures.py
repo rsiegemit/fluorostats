@@ -293,3 +293,43 @@ def test_a_bad_stack_and_a_bad_channel_are_reported(tmp_path):
     with pytest.raises(Exception, match="--channel: Channel index 5"):
         cli_figures.channel_index({"channel_names": []}, 2, "5", "--channel")
     assert cli_figures.channel_index({"channel_names": ["DAPI", "GFP"]}, 2, "dapi", "--c") == 0
+
+
+def test_a_strip_figure_names_crowded_conditions_apart_and_leaves_room_alone(tmp_path, monkeypatch):
+    shown = {}
+    real = cli_figures._strip
+
+    def keep(df, o, title, figsize):
+        out = real(df, o, title, figsize)
+        shown[o["metric"][0]] = [
+            (t.get_text(), t.get_rotation()) for t in out[0][1].axes[0].get_xticklabels()
+        ]
+        return out
+
+    monkeypatch.setitem(cli_figures.KINDS, "strip", (keep, cli_figures.KINDS["strip"][1]))
+    names = [f"Condition with a long name {i}" for i in range(8)]
+    rng = np.random.default_rng(0)
+    pd.DataFrame({"condition": np.repeat(names, 2), "v": rng.random(16)}).to_csv(
+        tmp_path / "t.csv", index=False
+    )
+    res = run(
+        "figure",
+        "strip",
+        tmp_path / "t.csv",
+        "--output",
+        tmp_path / "f",
+        "--metric",
+        "v",
+        "--width",
+        4,
+        "--height",
+        3,
+    )
+    assert res.exit_code == 0, res.output
+    assert any("\n" in text or angle for text, angle in shown["v"])  # wrapped or angled
+    pd.DataFrame({"condition": np.repeat(["A", "B"], 2), "w": rng.random(4)}).to_csv(
+        tmp_path / "u.csv", index=False
+    )
+    res = run("figure", "strip", tmp_path / "u.csv", "--output", tmp_path / "g", "--metric", "w")
+    assert res.exit_code == 0, res.output
+    assert shown["w"] == [("A", 0.0), ("B", 0.0)]

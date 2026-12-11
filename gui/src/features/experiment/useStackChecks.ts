@@ -5,7 +5,6 @@ import type { SettingValues } from "@/components";
 import { imagingNotes, unmeasurable } from "./imagingChecks";
 import { imagingAsks } from "./ImagingQuestions";
 import { useImaging, useStackReads } from "./thumbs";
-import { useFolderLeaveOut } from "./folderLeaveOut";
 import type { Draft } from "./model";
 import { useDuplicates } from "./Duplicates";
 
@@ -57,14 +56,8 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   return { readable: reads.readable, unreadable, unfitPaths, notes, duplicates, asks };
 }
 
-/**
- * Leaving files out of the run, each with an Undo: the condition sheet's stacks by id (`draft` given,
- * through `leaveOutStacks`), else a folder analysis's files of `folder` by path. `leaveOutPaths` takes paths either way.
- */
-export function useLeaveOutFiles(draft: Draft | null, leaveOutStacks: (ids: string[]) => void, folder: string | null) {
-  const leaveOutOfFolder = useFolderLeaveOut((st) => st.leaveOut);
-  const leaveOutUnreadable = (ids: string[]) => (draft ? leaveOutStacks(ids) : folder && leaveOutOfFolder(folder, ids));
-  const leaveOutPaths = (paths: string[]) =>
-    leaveOutUnreadable(draft ? draft.conditions.flatMap((c) => c.stacks.filter((st) => paths.includes(st.path)).map((st) => st.id)) : paths);
-  return { leaveOutUnreadable, leaveOutPaths };
+/** Leaving the experiment's stacks out of the run, each with an Undo (`leaveOutStacks`): by id, or by path (`leaveOutPaths`). */
+export function useLeaveOutFiles(draft: Draft, leaveOutStacks: (ids: string[]) => void) {
+  const leaveOutPaths = (paths: string[]) => leaveOutStacks(draft.conditions.flatMap((c) => c.stacks.filter((st) => paths.includes(st.path)).map((st) => st.id)));
+  return { leaveOutUnreadable: leaveOutStacks, leaveOutPaths };
 }

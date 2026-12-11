@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SMALL_PILOT_N, pilotCaveat, planFacts, planVerdict } from "./plan";
+import { floorText, SMALL_PILOT_N, pilotCaveat, planFacts, planVerdict } from "./plan";
 
 const curve = [
   { n: 3, power: 0.9 },
@@ -18,5 +18,14 @@ describe("a plan from a small pilot", () => {
     expect(planVerdict(curve, 0.8)).toBe("Three or fewer samples per condition would give an 80 % chance of a clear result (already at the smallest size tried), if the difference is as large as the one measured.");
     expect(planVerdict(curve, 0.95)).toMatch(/^Four samples per condition would give/);
     expect(planFacts(curve, 0.8, 3, 3)[0]).toEqual({ value: "3 or fewer", label: "samples per condition for 80 %" });
+  });
+});
+
+describe("why the curve is at 0 for small experiments", () => {
+  it("names the smallest exact p and the level it cannot reach", () => {
+    const points = [3, 4, 5, 6].map((n) => ({ n, power: n < 6 ? 0 : 1 }));
+    expect(floorText(points, 0.05 / 18)).toBe("With 5 per condition or fewer the smallest exact p is 0.0079, not below 0.0028, so no experiment that size can be clear, however large the difference.");
+    expect(floorText(points, 0.05)).toBe("With 3 per condition the smallest exact p is 0.1, not below 0.05, so no experiment that size can be clear, however large the difference.");
+    expect(floorText([{ n: 6, power: 1 }], 0.05)).toBeNull();
   });
 });

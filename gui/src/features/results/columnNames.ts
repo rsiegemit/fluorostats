@@ -68,7 +68,8 @@ const COLUMN_WORDS: Record<string, string> = {
   // statistics (stats, power)
   strata: "Strata",
   n_strata: "Strata",
-  source: "Source of variation",
+  // the word a two-factor test (its source of variation) and a user's own column (where a sample came from) share
+  source: "Source",
   H: "H (Scheirer–Ray–Hare)",
   df: "Degrees of freedom",
   z: "z",
@@ -157,11 +158,28 @@ const COLUMN_WORDS: Record<string, string> = {
 /** Whether the dictionary names a column (here, or as a measure): what every header and picker must use. */
 export const knownColumn = (name: string, tool: AnalysisId | null = null) => Object.hasOwn(COLUMN_WORDS, name) || metricInfo(name, tool).help !== "";
 
+/** A per-condition summary's statistics, as a folder run's per_condition.csv suffixes its measures ("volume_fraction_mean"). */
+const SUMMARY_STATS: Record<string, string> = { count: "n", mean: "mean", std: "SD", median: "median", sem: "SEM", min: "min", max: "max" };
+
+/** A per-condition summary column read as its measure and statistic ("total_length_um_std" → the network length's SD); null for any other column. */
+export function summaryColumn(name: string, tool: AnalysisId | null): { measure: string; stat: string } | null {
+  const m = /^(.+)_(count|mean|std|median|sem|min|max)$/.exec(name);
+  if (!m || Object.hasOwn(COLUMN_WORDS, name) || metricInfo(name, tool).help) return null;
+  return metricInfo(m[1]!, tool).help ? { measure: m[1]!, stat: m[2]! } : null;
+}
+
 /** A column's name in words, with its unit: "Typical diameter (µm)", "Condition"; a share's "(%)" only
-    where its cells are shown in % (`percent`, the tables), not where a measure is chosen. */
+    where its cells are shown in % (`percent`, the tables), not where a measure is chosen. A condition
+    summary's column says its measure and statistic: "Network length, SD (µm)", "Volume fraction, n". */
 export function columnLabel(name: string, tool: AnalysisId | null, percent = true): string {
   // "Depth (µm)" of a run of files with no pixel size reads "Depth (px)"; the table itself keeps its column
   if (Object.hasOwn(COLUMN_WORDS, name)) return shownUnits(COLUMN_WORDS[name]!);
+  const summary = summaryColumn(name, tool);
+  if (summary) {
+    const label = `${metricInfo(summary.measure, tool).label}, ${SUMMARY_STATS[summary.stat]}`;
+    // a count has no unit; the others are in the measure's
+    return summary.stat === "count" ? label : columnLabel(summary.measure, tool, percent).replace(metricInfo(summary.measure, tool).label, label);
+  }
   const info = metricInfo(name, tool);
   if (info.format === "percent") return percent ? `${info.label} (%)` : info.label;
   return info.format === "number" ? labelWithUnit(info.label, info.unit) : info.label;
@@ -176,6 +194,25 @@ const MINUS = "−";
 
 /** A stack's role in a run's tables, in words: a sample the tests count, or an extra field drawn beside them. */
 export const ROLE_WORDS: Record<string, string> = { [ROLE.primary]: "Sample", [ROLE.aux]: "Extra field" };
+
+/** The settings a run writes as their machine values, in the words the settings show them. */
+const VALUE_WORDS: Record<string, string> = { first_slice: "First slice", auto: "Detected automatically", otsu: "Otsu", triangle: "Triangle", li: "Li" };
+
+/** Where a stack's voxel size came from, per axis ("z:file,y:file,x:file"), in words: "From the file", or by axis
+    ("z: none in the file (1 µm assumed); y/x: from the file"). */
+export function voxelSourceText(v: string): string {
+  const parts = v.split(",").map((p) => p.split(":"));
+  if (parts.some((p) => p.length !== 2)) return v;
+  const words: Record<string, string> = { file: "from the file", default: "none in the file (1 µm assumed)", user: "given by you" };
+  const bySource = new Map<string, string[]>();
+  for (const [axis, src] of parts) bySource.set(src!, [...(bySource.get(src!) ?? []), axis!]);
+  const said = (src: string) => words[src] ?? src;
+  if (bySource.size === 1) {
+    const only = said([...bySource.keys()][0]!);
+    return `${only.charAt(0).toUpperCase()}${only.slice(1)}`;
+  }
+  return [...bySource].map(([src, axes]) => `${axes.join("/")}: ${said(src)}`).join("; ");
+}
 
 /** A Scheirer–Ray–Hare source in words: "material:day" → "material and day together". */
 export const sourceText = (source: string) => (source.includes(":") ? `${source.split(":").join(" and ")} together` : source);
@@ -215,6 +252,11 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
   if (column.name === "test" && typeof v === "string") return testText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
+  if (column.name === "voxel_size_source" && typeof v === "string") return voxelSourceText(v);
+  if (typeof v === "string" && Object.hasOwn(VALUE_WORDS, v) && column.type === "text") return VALUE_WORDS[v]!;
+  // a condition summary's statistic of a share, in % as the board shows it (its count stays a count)
+  const summary = n !== null ? summaryColumn(column.name, tool) : null;
+  if (summary && summary.stat !== "count" && metricInfo(summary.measure, tool).format === "percent") return formatNumber(n! * 100).replace(/^-/, MINUS);
   if (column.name === "source" && typeof v === "string") return sourceText(v);
   if (column.name === "measure" && typeof v === "string" && v) return COLUMN_WORDS[v] ?? v;
   if (n !== null && column.name === "ci") return `${Math.round(n * 100)} %`;
@@ -239,9 +281,12 @@ export function fileLabel(name: string): string {
     [/_per_domain\.csv$/, "Per structure"],
     [/^objects\.csv$/, "Per object"],
     [/(_per_stack|^per_file|_per_sample)\.csv$/, "Per stack"],
-    [/_group_summary\.csv$/, "Per condition"],
+    [/(_group_summary|^per_condition)\.csv$/, "Per condition"],
     [/(depth_partition|_profiles?|_depth_profile)\.csv$/, "Depth profile"],
     [/^(contrasts|pvalues)\.csv$/, "Comparisons"],
+    [/^failures\.csv$/, "Stacks not measured"],
   ];
-  return rules.find(([re]) => re.test(name))?.[1] ?? name;
+  // a run's own table in a sub-folder ("plots/pvalues.csv") is named as the same table at the top
+  const base = name.split("/").pop() ?? name;
+  return rules.find(([re]) => re.test(base))?.[1] ?? name;
 }

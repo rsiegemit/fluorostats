@@ -34,3 +34,15 @@ describe("the kinds the figure sheet offers", () => {
     expect(kindApplies(forest, ["label", "fold_change_median", "ci_low", "ci_high"], [])).toBe(true);
   });
 });
+
+describe("the caption of a box plot and of censored values", () => {
+  it("says what a box plot draws, and counts values beyond the stack apart", () => {
+    const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "" };
+    const cen: StripGroup = { name: "24 h", series: 0, points: [], mean: null, n: 0, nPrimary: 6, nAux: 0, missing: 6, censoredAbove: 6, censorBound: 475.2 };
+    const rej: StripGroup = { name: "4 h", series: 1, points: [], mean: 126, n: 4, nPrimary: 7, nAux: 0, missing: 3 };
+    const text = figureCaption(lambda, [rej, cen], null, { n: 18, ofRun: true }, { kind: "box", dots: true });
+    expect(text).toContain("boxes span the first to third quartile with the median across");
+    expect(text).not.toContain("bars are the condition means");
+    expect(text).toContain("4 h, 4 of 7 samples (3 without a value); 24 h, 0 of 6 samples (6 beyond the stack, λ > 475 µm)");
+  });
+});

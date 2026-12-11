@@ -99,7 +99,9 @@ export function StackProfiles({ table, measure, order, control, ...chart }: Stac
 export function FitSection({ table, order, config }: { table: Table; order: string[]; config: Run["config"] }) {
   const rows = fitRows(table, order);
   if (!rows.length || rows.every((r) => r.ok === null)) return null;
-  const failed = rows.filter((r) => r.ok === false);
+  // a λ beyond the stack is right-censored, not a failed fit: said apart from the fits that were rejected
+  const beyond = rows.filter((r) => r.ok === false && r.lambdaBeyond?.side === "above");
+  const failed = rows.filter((r) => r.ok === false && r.lambdaBeyond?.side !== "above");
   const threshold = asFinite((config?.resolved as { fit_r2_threshold?: unknown } | undefined)?.fit_r2_threshold);
   const surface = hasSurfaceDetail(rows);
   return (
@@ -111,8 +113,14 @@ export function FitSection({ table, order, config }: { table: Table; order: stri
         λ comes from an exponential fitted to each stack's profile. A fit is accepted only when it follows the profile closely
         {threshold !== null ? ` (R² at least ${fmtNumber(threshold)})` : ""} and gives a sensible λ; otherwise λ is left blank for that stack.
       </p>
+      {beyond.length > 0 && (
+        <Notice title={`λ lies beyond the stack in ${beyond.length} of ${rows.length} stacks`}>
+          {beyond.map((r) => r.stack).join(", ")}: the signal falls too little over the stack to measure λ, so it is longer than the stack is deep (right-censored, not missing). Compare
+          the AUC, which is not censored.
+        </Notice>
+      )}
       {failed.length > 0 && (
-        <Notice tone="warn" title={`The fit was not accepted for ${failed.length} of ${rows.length} stacks`}>
+        <Notice tone="warn" title={`The fit was rejected for ${failed.length} of ${rows.length} stacks`}>
           {failed.map((r) => r.stack).join(", ")}: no λ for these stacks, so λ is summarised from the other stacks only. Their AUC is unaffected.
         </Notice>
       )}

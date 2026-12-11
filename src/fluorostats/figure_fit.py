@@ -10,6 +10,8 @@ import textwrap
 
 import numpy as np
 
+from . import figure_text, pubfig
+
 # Room kept between neighbouring condition names, in px at the figure's dpi.
 _NAME_GAP_PX = 4.0
 # The most lines a wrapped name takes before the names are angled instead.
@@ -70,6 +72,8 @@ def _angle_names(fig, ax, ticks: list, texts: list[str]) -> None:
 
 # The longest a legend entry's first line runs beside the plot before it is cut.
 _LEGEND_CHARS = 40
+# The share of the figure's height a legend beside the plot may take.
+_LEGEND_HEIGHT = 0.8
 # The room between the plot and a legend beside it, in axes widths.
 _LEGEND_PAD = 0.03
 
@@ -111,10 +115,11 @@ def fit_legend(fig, ax) -> bool:
         return False
     handles, labels = ax.get_legend_handles_labels()
     legend.remove()
+    pubfig.tight_layout(fig)  # the plot takes back the room the legend it held squeezed it into
     entries = [_cut_entry(label) for label in labels]
-    height = ax.get_window_extent(renderer).height
+    room = _LEGEND_HEIGHT * fig.get_figheight() * fig.dpi
     for ncols in range(1, len(entries) + 1):
-        # as few columns as keep the legend no taller than the plot beside it
+        # as few columns as keep the legend within the figure's height
         beside = ax.legend(
             handles,
             entries,
@@ -123,7 +128,8 @@ def fit_legend(fig, ax) -> bool:
             borderaxespad=0,
             ncols=ncols,
         )
-        if beside.get_window_extent(renderer).height <= height:
+        figure_text.make_drawable(fig)  # measured in the fonts it is drawn in
+        if beside.get_window_extent(renderer).height <= room or ncols == len(entries):
             break
         beside.remove()
     fig.set_figwidth(fig.get_figwidth() + beside.get_window_extent(renderer).width / fig.dpi)

@@ -6,7 +6,9 @@ import { dirname } from "@/lib/format";
 import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
 import { Button } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
-import { runCaveatParts } from "./board/findings";
+import { outsideTestsText, runCaveatParts } from "./board/findings";
+import type { MetricSpec } from "./summaryModel";
+import { TestSetup } from "./board/ResultPanel";
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 
@@ -31,43 +33,82 @@ export function BoardBar({ board }: { board: Board }) {
     board.groupsOf(board.spec.labelColumn).map((g) => g.name),
     board.control,
   );
-  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0);
+  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn);
   const last = useLastTrend(board.run.path);
   const trend = series && metrics.length > 0 && !board.trend;
   const keyed = board.shown.some((m) => board.groupsOf(m.column).some((g) => g.nAux > 0));
-  if (!caveat && !trend && !keyed) return null;
+  const outside = outsideTests(board);
+  if (!caveat && !trend && !keyed && !outside) return null;
   return (
     <div className={s.bar}>
-      <div className={s.barLine}>
-        {caveat && (
-          <span className={s.barItem}>
-            {caveat.head}
-            {caveat.why && (
-              <button type="button" className={s.barLink} aria-expanded={why} onClick={() => setWhy(!why)}>
-                {why ? "Less" : "Why"}
-              </button>
-            )}
-          </span>
-        )}
-        {trend && series && (
-          <span className={s.barItem} title={series.join(" → ")}>
-            <span>May form an ordered series: {seriesText(series)}</span>
-            <Button size="sm" onClick={() => board.setTrend(EVERY_MEASURE)}>
-              {metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
-            </Button>
-            {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
-          </span>
-        )}
-        {keyed && (
-          <span className={s.barKey}>
-            <span className={s.hollow} aria-hidden="true">
-              ○
+      {(caveat || trend || keyed) && (
+        <div className={s.barLine}>
+          {caveat && (
+            <span className={s.barItem}>
+              {caveat.head}
+              {caveat.why && (
+                <button type="button" className={s.barLink} aria-expanded={why} onClick={() => setWhy(!why)}>
+                  {why ? "Less" : "Why"}
+                </button>
+              )}
             </span>
-            Extra field: drawn, not in the means or tests
-          </span>
-        )}
-      </div>
+          )}
+          {trend && series && (
+            <span className={s.barItem} title={series.join(" → ")}>
+              <span>May form an ordered series: {seriesText(series)}</span>
+              <Button size="sm" onClick={() => board.setTrend(EVERY_MEASURE)}>
+                {metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
+              </Button>
+              {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
+            </span>
+          )}
+          {keyed && (
+            <span className={s.barKey}>
+              <span className={s.hollow} aria-hidden="true">
+                ○
+              </span>
+              Extra field: drawn, not in the means or tests
+            </span>
+          )}
+        </div>
+      )}
       {caveat && why && <p className={s.barWhy}>{caveat.why}</p>}
+      {outside && <OutsideTests board={board} {...outside} />}
+    </div>
+  );
+}
+
+/** The measures on the board the run did not test (switched on, or added), in one line, and those of them a test can compare; null when every one is tested. */
+function outsideTests(board: Board) {
+  // a measure with test rows the run could not run (too few values) is one of its tests, said on its panel
+  // one whose name the run tested in other units ("Mean cluster area" in px) is said on its own panel, never "not among" a list naming it
+  const untested = board.shown.filter((m) => board.testsOf(m.column).length === 0 && !board.testedNames.includes(m.label));
+  const text = outsideTestsText(
+    untested.map((m) => m.label),
+    board.testedNames,
+  );
+  return text
+    ? {
+        text,
+        testable: untested.filter((m) => board.groupsOf(m.column).filter((g) => g.n >= 2).length >= 2),
+      }
+    : null;
+}
+
+/** Said once over the board, never on each panel: the measures outside the run's tests, with one way to test them. */
+function OutsideTests({ board, text, testable }: { board: Board; text: string; testable: MetricSpec[] }) {
+  const [testing, setTesting] = useState(false);
+  return (
+    <div className={s.barLine}>
+      <span className={s.barItem}>
+        <span>{text}</span>
+        {testable.length > 0 && (
+          <Button size="sm" onClick={() => setTesting(true)} title="Compare groups on these measures, as a test of their own after the run: its q is corrected across them only">
+            {testable.length === 1 ? `Test ${testable[0]!.label}` : `Test these ${testable.length}`}
+          </Button>
+        )}
+      </span>
+      {testing && <TestSetup board={board} metrics={testable.map((m) => m.column)} onClose={() => setTesting(false)} />}
     </div>
   );
 }

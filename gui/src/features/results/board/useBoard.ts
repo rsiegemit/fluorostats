@@ -2,12 +2,15 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAnalyses, useTable } from "@/api/hooks";
 import { summarySpec } from "@/lib/analyses";
+import { metricInfo } from "@/lib/metrics";
 import type { AnalysisId, Omnibus, Run, Table } from "@/api/types";
-import { boardMetrics, chartableMetrics, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
+import { boardMetrics, chartableMetrics, optInColumns, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
+import { defaultPair, type Pair } from "./compare";
 import { useOmnibus } from "./omnibus";
 import { familyOf, testsOf, type TestFamily } from "./words";
+import { filesPerCondition, pseudoReplicated } from "./findings";
 
 /** A tool opened in place on one result's panel. */
 export type PanelTool = "compare" | "plan";
@@ -35,8 +38,12 @@ export interface Board {
   tests: Contrast[];
   /** The tests a measure's q values were corrected across (its correction family). */
   familyOf: (column: string) => TestFamily;
+  /** The columns of the measures the run's settings switched on (opt-in measures). */
+  optedIn: Set<string>;
   /** The names of the measures the run tested, for a panel that has no test. */
   testedNames: string[];
+  /** The unit each tested measure's name was tested in ("Mean cluster area" → "px"), for a measure shown in another. */
+  testedUnits: Map<string, string>;
   testsOf: (column: string) => Contrast[];
   /** A measure's Kruskal–Wallis test across its conditions (three or more), q corrected across the tested measures. */
   omnibusOf: (column: string) => Omnibus | undefined;
@@ -45,6 +52,9 @@ export interface Board {
   minN: number;
   open: OpenTool | null;
   setOpen: (o: OpenTool | null) => void;
+  /** The pair Compare and Plan open on for a measure: the one last chosen in either, else Compare's default (`defaultPair`). */
+  pairOf: (column: string) => Pair | null;
+  setPair: (column: string, pair: Pair | null) => void;
   figure: string | null;
   setFigure: (column: string | null) => void;
   /** The measure whose trend across the conditions is being set up (the stats command's trend), `EVERY_MEASURE`, or null. */
@@ -55,10 +65,15 @@ export interface Board {
 /** `Board.trend` for a trend of every measure on the board the run tested at once. */
 export const EVERY_MEASURE = "*";
 
-/** The measures a trend of the whole board tests: those on it the run tested, else every one on it. */
-export function trendMetrics(shown: readonly MetricSpec[], tested: (column: string) => boolean): string[] {
+/**
+ * The measures a trend of the whole board tests: those on it the run tested, then those on it the user switched on
+ * for the run (`optedIn`, such as the signal left at a depth), which are never left out; every one on it when the
+ * run tested none.
+ */
+export function trendMetrics(shown: readonly MetricSpec[], tested: (column: string) => boolean, optedIn: ReadonlySet<string> = new Set()): string[] {
   const own = shown.filter((m) => tested(m.column));
-  return (own.length ? own : shown).map((m) => m.column);
+  if (!own.length) return shown.map((m) => m.column);
+  return [...own, ...shown.filter((m) => !tested(m.column) && optedIn.has(m.column))].map((m) => m.column);
 }
 
 export type BoardState = { status: "none" } | { status: "loading" } | { status: "error"; message: string; file: string } | { status: "ready"; args: BoardTables };
@@ -82,6 +97,26 @@ export function useBoard(run: Run, tool: AnalysisId | null): BoardState {
 /** The loaded tables a board is built over. */
 export type BoardTables = Pick<Board, "run" | "tool" | "spec" | "table" | "perSamplePath" | "tests">;
 
+/** Whether a run counted a time-lapse's time points as samples (its notes say so). */
+const countsTimePoints = (run: Run) => Array.isArray(run.config?.notes) && run.config.notes.some((n) => (n as { code?: unknown } | null)?.code === "time_points_as_samples");
+
+/** The run's tests as every view reads them: treated against control; none read as clear when time points were counted as samples. */
+function readTests(args: BoardTables, order: string[], control: string | null, pseudo: boolean): Contrast[] {
+  const oriented = orientContrasts(args.tests, order, control);
+  return pseudo ? pseudoReplicated(oriented, filesPerCondition(args.table, args.spec.groupColumn, args.spec.labelColumn)) : oriented;
+}
+
+/** The unit each tested measure's name was tested in. */
+const testedUnitsOf = (tests: readonly Contrast[], all: readonly MetricSpec[]) =>
+  new Map(
+    tests
+      .filter((t) => t.p !== null)
+      .flatMap((t) => {
+        const unit = all.find((m) => m.column === t.metric)?.unit ?? metricInfo(t.metric).unit;
+        return unit ? [[contrastLabel(t, all), unit] as const] : [];
+      }),
+  );
+
 /** The board's measures and open tools, over its loaded tables (a hook: call once the tables are in). */
 export function useBoardState(args: BoardTables): Board {
   const { run, tool, spec, table } = args;
@@ -91,12 +126,13 @@ export function useBoardState(args: BoardTables): Board {
     gi < 0 ? [] : table.rows.map((r) => String(r[gi] ?? "")),
   );
   const control = controlOf(run.config);
-  // every view reads a test treated against control
-  const tests = orientContrasts(args.tests, order, control);
+  const pseudo = countsTimePoints(run);
+  const tests = readTests(args, order, control, pseudo);
   const all = chartableMetrics(tool, table);
   const optional = useAnalyses().data?.find((a) => a.id === tool)?.optional_metrics;
   const { shown, choose, toggle } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, optional));
   const [open, setOpen] = useState<OpenTool | null>(null);
+  const [pairs, setPairs] = useState<ReadonlyMap<string, Pair | null>>(new Map());
   const [figure, setFigure] = useState<string | null>(null);
   // ?trend=1 (the palette's "Trend across conditions") opens it on every measure the run tested
   const [params] = useSearchParams();
@@ -105,7 +141,8 @@ export function useBoardState(args: BoardTables): Board {
   const groupsOf = (column: string) => stripGroups(table, spec, column, order, control).map((g) => (recolour && g.name === control ? { ...g, color: recolour } : g));
   const labelGroups = groupsOf(spec.labelColumn);
   // the measures the run tested pairwise, each over the samples the board draws
-  const tested = all.filter((m) => testsOf(tests, m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
+  // (none when time points were counted as samples: the omnibus test would treat them as independent too)
+  const tested = pseudo ? [] : all.filter((m) => testsOf(tests, m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
   const omnibus = useOmnibus(args.perSamplePath, tested);
   return {
     ...args,
@@ -118,13 +155,24 @@ export function useBoardState(args: BoardTables): Board {
     toggle,
     resetMeasures: () => choose(null),
     familyOf: (column) => familyOf(tests, column),
+    optedIn: new Set(optInColumns(table.columns, run.config, optional)),
     testedNames: [...new Set(tests.filter((t) => t.p !== null).map((t) => contrastLabel(t, all)))],
+    testedUnits: testedUnitsOf(tests, all),
     testsOf: (column) => testsOf(tests, column),
     omnibusOf: (column) => omnibus.get(column),
     groupsOf,
     minN: labelGroups.length ? smallestN(labelGroups) : Infinity,
     open,
     setOpen,
+    pairOf: (column) =>
+      pairs.has(column)
+        ? pairs.get(column)!
+        : defaultPair(
+            testsOf(tests, column),
+            groupsOf(column).map((g) => g.name),
+            control,
+          ),
+    setPair: (column, pair) => setPairs((m) => new Map(m).set(column, pair)),
     figure,
     setFigure,
     trend,

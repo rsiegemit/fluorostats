@@ -47,12 +47,12 @@ describe("a board panel", () => {
     expect(fills.some((f) => f.startsWith("var(--c-1"))).toBe(true);
   });
 
-  it("shows the unit once in a head: a window's name ending in µm takes no chip, full depth does", () => {
+  it("shows the unit once in a head, alike for every window: after the measure, before the window", () => {
     const { unmount } = render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_0_100um", label: "Normalised AUC, 0–100 µm", unit: "µm" })} />, { wrapper: MemoryRouter });
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, 0–100 µm$/);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC \(µm\), 0–100 µm$/);
     unmount();
     render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_full", label: "Normalised AUC, full depth", unit: "µm" })} />, { wrapper: MemoryRouter });
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC, full depth, in µm$/);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC \(µm\), full depth$/);
   });
 
   it("draws any other measure as dots per condition", () => {

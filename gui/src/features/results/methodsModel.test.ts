@@ -211,11 +211,11 @@ describe("trend", () => {
     expect(trendVerdict(lam!, "Penetration constant λ")).toBe(
       "Penetration constant λ: no trend along the whole order can be read. The tests covered 2 of the 4 groups (4 h, 12 h); 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit), so they were left out, and over two groups the test compares two groups, not a trend (Jonckheere–Terpstra q = 0.014, Spearman ρ +0.80, q = 0.014, n = 10).",
     );
-    expect(trendHeadline([lam!, { ...lam!, metric: "auc", rho: 0.1, jtQ: 0.5, rhoQ: 0.5, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" }], (m) => m)).toMatch(/^No clear trend in any of the 2 measures/);
+    expect(trendHeadline([lam!, { ...lam!, metric: "auc", rho: 0.1, jtQ: 0.5, rhoQ: 0.5, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" }], (m) => m)).toBe("No clear trend in the 1 measure read as a trend; the strongest is auc (Jonckheere–Terpstra q = 0.5; ρ 0.100, q = 0.5). lambda_um is not read as a trend: its tests covered only 2 of the 4 groups.");
     // a clear trend beside one over too few groups: the latter is unreadable, never "not clear (q = 0.014)"
     const clear = { ...lam!, metric: "auc", rho: 0.9, z: 3, jtQ: 0.001, rhoQ: 0.001, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" };
     const head = trendHeadline([clear, lam!], (m) => (m === "auc" ? "AUC" : "Penetration constant λ"));
-    expect(head).toContain("; no trend along the whole order can be read in Penetration constant λ (too few groups measured).");
+    expect(head).toContain("Penetration constant λ is not read as a trend: its tests covered only 2 of the 4 groups.");
     expect(head).not.toContain("not clear in");
     // a measure named by a preposition takes no second "in"
     expect(trendVerdict({ ...clear, jtQ: 0.5, rhoQ: 0.5 }, "In the largest piece")).toMatch(/^No clear trend in the largest piece along the order/);
@@ -228,7 +228,7 @@ describe("trend", () => {
     const label = (m: string) => ({ a100: "AUC 0–100", a200: "AUC 0–200", full: "AUC, full depth" })[m] ?? m;
     const found = [t("a100", 0.3, 0.14), t("a200", 0.913, 7.6e-11), t("full", 0.88, 2e-9)];
     expect(trendHeadline(found, label)).toBe("Clear rising trend in AUC 0–200 (Jonckheere–Terpstra q = 7.6×10⁻¹¹; ρ 0.913, q = 7.6×10⁻¹¹); also clear in AUC, full depth (q = 2×10⁻⁹); not clear in AUC 0–100 (q = 0.14).");
-    expect(trendHeadline([t("a100", -0.3, 0.14), t("a200", -0.2, 0.3)], label)).toBe("No clear trend in any of the 2 measures; the strongest is AUC 0–100 (Jonckheere–Terpstra q = 0.14; ρ −0.300, q = 0.14).");
+    expect(trendHeadline([t("a100", -0.3, 0.14), t("a200", -0.2, 0.3)], label)).toBe("No clear trend in any of the 2 measures read as a trend; the strongest is AUC 0–100 (Jonckheere–Terpstra q = 0.14; ρ −0.300, q = 0.14).");
     // ρ beside its own q, never the ordered-trend test's
     expect(trendHeadline([{ ...t("a100", -0.442, 0.17), rhoQ: 0.082 }, t("a200", -0.2, 0.3)], label)).toContain("(Jonckheere–Terpstra q = 0.17; ρ −0.442, q = 0.082)");
     expect(trendHeadline([t("a200", -0.913, 0.001)], label)).toBeNull();
@@ -296,5 +296,27 @@ describe("several methods against one reference, and ratios", () => {
     const ratio = table("subset method_a method_b n n_left_out ratio ratio_ci_low ratio_ci_high loa_ratio_lower loa_ratio_upper ci".split(" "), [["all rows", "ve", "ours", 30, 1, 1.71, 1.6, 1.83, 1.3, 2.2, 0.95]]);
     expect(ratioVerdict(ratio, "VesselExpress", "FluoroStats")).toBe("VesselExpress reads 1.71× FluoroStats on average (95% CI 1.60× to 1.83×); for about 95% of samples the ratio is 1.30× to 2.20× (n = 30; 1 sample with a value not above 0 left out).");
     expect(ratioVerdict(table(ratio.columns, []), "a", "b")).toBe("");
+  });
+});
+
+describe("an agreement of two shares, and its colours", () => {
+  it("is in percentage points, as every other screen shows a share", async () => {
+    const { inPoints, pointsInPercent } = await import("./methodsModel");
+    const e = (value: number) => ({ value, low: value - 0.01, high: value + 0.01 });
+    const r = { subset: "All samples", a: "x", b: "y", n: 13, bias: e(-0.1504), lower: e(-0.429), upper: e(0.128), ccc: e(0.9), icc: e(0.9), pearson: 0.9, spearman: 0.9 };
+    const p = inPoints(r);
+    expect(p.bias.value).toBeCloseTo(-15.04);
+    expect(p.ccc.value).toBe(0.9);
+    expect(agreementVerdict(p, "Live coverage", "Viability", "percentage points")).toContain("percentage points");
+    expect(pointsInPercent({ columns: ["subset", "mean", "difference"], rows: [["all rows", 0.5, -0.1]], truncated: false }).rows[0]).toEqual(["all rows", 50, -10]);
+  });
+  it("draws each condition in the colour of the run it came from, its control grey", () => {
+    const t: Table = { columns: ["subset", "mean", "difference"], rows: [["Day 5", 1, 0], ["Day 1", 1, 0], ["all rows", 1, 0]], truncated: false };
+    const plain = blandAltmanGroups(t, { order: ["Day 1", "Day 5"], control: null });
+    const ctrl = blandAltmanGroups(t, { order: ["Day 1", "Day 5"], control: "Day 1" });
+    expect(plain.find((g) => g.name === "Day 1")!.series).toBe(0);
+    expect(plain.find((g) => g.name === "Day 5")!.series).toBe(1);
+    expect(ctrl.find((g) => g.name === "Day 5")!.series).toBe(0);
+    expect(new Set(ctrl.map((g) => g.series)).size).toBe(3);
   });
 });

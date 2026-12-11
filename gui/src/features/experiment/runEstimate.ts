@@ -25,10 +25,3 @@ export function runTime(kind: string | null, stacks: number, storage?: Storage):
   const time = kind ? estimateText(kind, stacks, storage) : null;
   return time ? `${time.charAt(0).toUpperCase()}${time.slice(1)} on this computer.` : "Ready to run.";
 }
-
-/** The footer's sentence: what will run and, once known, roughly how long it takes here. */
-export function runEstimate(summary: string, kind: string | null, stacks: number, storage?: Storage): string {
-  const time = kind ? estimateText(kind, stacks, storage) : null;
-  const lead = summary.charAt(0).toUpperCase() + summary.slice(1);
-  return time ? `${lead}, ${time} on this computer.` : `${lead}.`;
-}

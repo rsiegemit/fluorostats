@@ -1,24 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import type { BlankAnswer } from "./blankQuestion";
 import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
-import type { LabelImages } from "./useSubmitRun";
 
-/** A file named like a label image or mask that the run would read: Run asks whether to measure it. */
-export interface LabelFile {
-  path: string;
-  /** It is beside the image it labels: a folder run leaves it out unless told otherwise. */
-  beside: boolean;
-}
-
-/** The files of the run named like label images or masks: the stacks so marked of an experiment (a manifest or a grouped folder run), or a folder run's files. */
-function labelFiles(ex: Experiment): LabelFile[] {
-  if (ex.sheetKind) return flatStacks(ex.draft).flatMap(({ stack }) => (stack.labels ? [{ path: stack.path, beside: false }] : []));
-  return ex.labelFiles.map((e) => ({ path: e.path, beside: !!e.label_of }));
-}
+/** The experiment's stacks named like label images or masks (marked by the fill): Run asks whether to measure them. */
+const labelFiles = (ex: Experiment): string[] => flatStacks(ex.draft).flatMap(({ stack }) => (stack.labels ? [stack.path] : []));
 import { useFirstSliceAsk } from "./SurfaceQuestion";
 import { useImagingAsk } from "./ImagingQuestions";
 
@@ -45,17 +34,13 @@ function stackIdsAt(draft: Draft, paths: readonly string[]): string[] {
   return flatStacks(draft).flatMap(({ stack }) => (set.has(stack.path) ? [stack.id] : []));
 }
 
-/** Run's answer about the label images. Left out: an experiment's stacks leave it (recorded as left out, so the question
-    has none left to ask), a folder run is told so (`answer`, its --label-images). Measured: they count as samples in this
-    run only. */
-function labelAnswerer(ex: Experiment, labels: readonly LabelFile[], answer: { current: LabelImages | null }, next: (from: Step) => void, goOn: (from: Step) => void) {
+/** Run's answer about the label images. Left out: they leave the experiment (recorded as left out, so the question has
+    none left to ask). Measured: they count as samples in this run only. */
+function labelAnswerer(ex: Experiment, labels: readonly string[], next: (from: Step) => void, goOn: (from: Step) => void) {
   return (out: boolean) => {
-    if (ex.sheetKind && out) {
-      ex.dispatch({ type: "removeStacks", stackIds: stackIdsAt(ex.draft, labels.map((l) => l.path)) });
-      return goOn("labels");
-    }
-    answer.current = ex.sheetKind ? null : out ? "all" : "none";
-    return next("labels");
+    if (!out) return next("labels");
+    ex.dispatch({ type: "removeStacks", stackIds: stackIdsAt(ex.draft, labels) });
+    return goOn("labels");
   };
 }
 
@@ -107,8 +92,6 @@ export function useRunQuestions(ex: Experiment) {
   const [step, setStep] = useState<Step | null>(null);
   const [answer, setAnswer] = useState<{ key: string; choice: BlankAnswer } | null>(null);
   const labels = labelFiles(ex);
-  // this run's answer about the label images, taken by the run (a folder run's --label-images)
-  const labelAnswer = useRef<LabelImages | null>(null);
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
   const firstSlice = useFirstSliceAsk(ex);
   const imaging = useImagingAsk(ex);
@@ -117,9 +100,9 @@ export function useRunQuestions(ex: Experiment) {
   const due: Record<Step, boolean> = { labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null, set: SettingValues = {}) => {
     setStep(null);
-    // a folder run leaves the files chosen as blanks out of its samples (--leave-out), and the label images as answered;
-    // settings a question just set go with it
-    void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : [], labelAnswer.current, { ...imaging.remembered, ...set });
+    // a folder analysis's run leaves the files chosen as blanks out of its samples (--leave-out); settings a question
+    // just set go with it
+    void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : [], { ...imaging.remembered, ...set });
   };
   /** The next question after `from` (from the first when null), or the run when none is left. */
   const next = (from: Step | null, set: SettingValues = {}) => {
@@ -130,7 +113,6 @@ export function useRunQuestions(ex: Experiment) {
   const press = () => {
     if (step === "extras") return next("extras");
     if (step && due[step]) return undefined;
-    labelAnswer.current = null; // a new run: the label images are asked about again
     return next(null);
   };
 
@@ -145,7 +127,7 @@ export function useRunQuestions(ex: Experiment) {
     goOn("blanks");
   };
 
-  const answerLabels = labelAnswerer(ex, labels, labelAnswer, next, goOn);
+  const answerLabels = labelAnswerer(ex, labels, next, goOn);
   const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), goOn("extras"));
   // kept out of the statistics as extra fields: still measured and listed, so the run says what was set aside
   const keepOutOdd = () => (ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: ROLE.aux }), goOn("channels"));
