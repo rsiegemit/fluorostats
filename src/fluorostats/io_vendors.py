@@ -23,7 +23,7 @@ import numpy as np
 import tifffile
 
 from . import notes
-from .io_canonical import canonicalize_volume, squeeze_singleton_dims
+from .io_canonical import canonical_layout, canonicalize_volume, squeeze_singleton_dims
 
 # Optional vendor reader distribution -> pyproject extra that installs it.
 READER_EXTRAS = {"oiffile": "olympus", "czifile": "zeiss", "nd2": "nikon", "readlif": "leica"}
@@ -121,6 +121,29 @@ def load_olympus_volume(path: Path) -> tuple[np.ndarray, dict]:
     _check_olympus_planes(dict(zip(axes, planes.shape)), len(files), sizes, path)
     meta["format"] = "olympus"
     return canonicalize_volume(arr, meta, axes + "YX", _OLYMPUS_INDEX_AXES)
+
+
+def read_olympus_volume_layout(path: Path) -> tuple[tuple[int, ...], dict]:
+    """The (C, Z, Y, X) shape and ``meta`` `load_olympus_volume` gives, from the file's
+    settings, its plane names and its first plane only: a file missing planes is refused
+    with the same words."""
+    oiffile = _reader("oiffile")
+    with oiffile.OifFile(str(path)) as oif:
+        files = list(oif.series[0])
+        planes = tifffile.TiffSequence(files, imread=oif.asarray, pattern=_OLYMPUS_PLANE_NAME)
+        axes = planes.axes.upper()
+        _check_olympus_planes(
+            dict(zip(axes, planes.shape)), len(files), _olympus_axis_sizes(oif.mainfile), path
+        )
+        first = oif.asarray(files[0])  # its size and data type
+        meta = _parse_olympus_metadata(oif)
+    shape, meta = canonical_layout(
+        (*planes.shape, *first.shape),
+        {**meta, "format": "olympus"},
+        axes + "YX",
+        _OLYMPUS_INDEX_AXES,
+    )
+    return shape, {**meta, "dtype": str(first.dtype)}
 
 
 def _olympus_axis_sizes(mainfile) -> dict[str, int]:

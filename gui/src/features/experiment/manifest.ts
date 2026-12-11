@@ -7,7 +7,7 @@ import { type Analysis, type AnalysisId, type Manifest, type ManifestGroup, ROLE
 import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
 import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest";
-import { CONTROL_SERIES, figureHexOf } from "@/lib/color";
+import { CONDITION_COLOURS, CONTROL_SERIES, figureHexOf } from "@/lib/color";
 import { colorAt } from "./stackEdits";
 
 export type ManifestKind = "domains" | "depth" | "viability";
@@ -32,9 +32,18 @@ export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly 
     const samples = kept.filter((st) => st.role === ROLE.primary).map((st) => ({ label: stackLabel(c, st), path: st.path, ...timePointOf(st) }));
     if (!samples.length) return [];
     const extras = kept.filter((st) => st.role === ROLE.aux).map((st) => ({ label: stackLabel(c, st), path: st.path, role: ROLE.aux, ...timePointOf(st) }));
-    const color = figureHexOf(colors, c.color) || colors[CONTROL_SERIES]!;
+    const color = groupColor(draft, c, colors);
     return [{ name: c.name.trim(), color, ...(c.id === draft.control ? { control: true } : {}), stacks: [...samples, ...extras] }];
   });
+}
+
+/** The colour a condition's group is written with: its own, or past CONDITION_COLOURS conditions besides the control
+    the first colour for every one of them, as the board and the figures draw them (`conditionSeries`, colors.py): colours
+    that repeat would tell a reader nothing the names do not. Only the control's colour can be chosen, so none is lost. */
+function groupColor(draft: Draft, c: Condition, colors: string[]): string {
+  const others = draft.conditions.filter((x) => x.id !== draft.control && x.stacks.length > 0).length;
+  const series = c.id !== draft.control && others > CONDITION_COLOURS ? colorAt(0) : c.color;
+  return figureHexOf(colors, series) || colors[CONTROL_SERIES]!;
 }
 
 /** A stack's `time_point` in a manifest: one time point of a time-lapse, or nothing. */
@@ -87,7 +96,7 @@ export function buildManifest({ kind, analysis, draft, settings, title, colors, 
     title,
     ...keep,
     ...settingsPart(analysis, settings, extras),
-    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, figureHexOf(colors, c.color) || colors[CONTROL_SERIES]!, c.id === draft.control)),
+    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, groupColor(draft, c, colors), c.id === draft.control)),
   };
 }
 

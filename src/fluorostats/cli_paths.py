@@ -113,14 +113,18 @@ def condition_groups(
                 recorded_stacks.append({"path": str(f.resolve())})
         kept = {k: g[k] for k in ("control", "color") if k in g}
         recorded.append({"name": name, **kept, "stacks": recorded_stacks})
-    if extras:
-        # each by its path in the folder read (every extra field is one of ``files``)
+
+    # each file by its path in the folder read, so files of one name in two folders are
+    # two names, never one said twice
+    def listed(paths: list[Path]) -> str:
         root = Path(os.path.commonpath([f.parent for f in files]))
-        listed = ", ".join(f.relative_to(root).as_posix() for f in extras)
-        click.echo(f"Extra fields, recorded and not measured: {listed}")
+        return ", ".join(f.relative_to(root).as_posix() for f in paths)
+
+    if extras:
+        click.echo(f"Extra fields, recorded and not measured: {listed(list(extras))}")
     unnamed = [f for f in files if f not in of and f not in extras]
     if unnamed:
-        click.echo(f"Not in --conditions, not measured: {', '.join(f.name for f in unnamed)}")
+        click.echo(f"Not in --conditions, not measured: {listed(unnamed)}")
     return list(of), of, recorded
 
 

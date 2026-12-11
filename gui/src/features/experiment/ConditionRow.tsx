@@ -8,7 +8,7 @@ import { dirname } from "@/lib/format";
 import { viewWillChange } from "@/lib/focusRescue";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionHeader, unreadableNoteId } from "./ConditionHeader";
-import { type Action, type Condition, type Draft, stackName } from "./model";
+import { type Action, type Condition, type Draft, experimentBlanks, stackName } from "./model";
 import type { MappedProblem } from "./problems";
 import type { StackSelection } from "./selection";
 import { keyboardMove } from "./stackEdits";
@@ -114,6 +114,7 @@ export function ConditionRow(p: ConditionRowProps) {
         noBlankSaid={p.noBlankSaid}
         usesExtras={p.usesExtras}
         colorable={p.colorable}
+        blankPool={experimentBlanks(draft)}
         blankOver={drag.blankOver === c.id}
         blankDrop={drag.blank(c)}
         onChooseBlank={() => setPicker("blank")}

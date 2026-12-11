@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import type { BlankAnswer } from "./blankQuestion";
+import { duplicatePaths } from "./Duplicates";
 import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
@@ -69,8 +70,22 @@ function useGoOn(setStep: (step: Step | null) => void, check: { checking: boolea
   };
 }
 
+/** Files that look like blanks among the copies (a blank copied into each condition): which are blanks comes before
+    which copy to keep, so that question is asked first, before Run is pressed. */
+function blanksAmongCopies(ex: Experiment): boolean {
+  const copies = new Set(duplicatePaths(ex.duplicateQuestion));
+  return ex.duplicateQuestion.open && !!ex.blankAsk?.files.some((p) => copies.has(p));
+}
+
 type Step = "labels" | "extras" | "blanks" | "channels" | "time" | "calibration" | "noBlank" | "surface";
 const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "time", "calibration", "noBlank", "surface"];
+
+/** The questions still to come, the one shown first (the footer never says "one" of several), and all Run will ask when
+    pressed (it never says "Ready" before them). */
+const countsOf = (due: Record<Step, boolean>, shown: Step | null) => ({
+  asked: shown ? ORDER.slice(ORDER.indexOf(shown)).filter((st) => due[st]).length : 0,
+  due: ORDER.filter((st) => due[st]).length,
+});
 
 /**
  * The questions Run asks before it starts, one at a time: files named like label images or masks
@@ -118,13 +133,15 @@ export function useRunQuestions(ex: Experiment) {
 
   const answerBlanks = (choice: BlankAnswer) => {
     if (!blanks) return;
+    // asked before Run was pressed (the files are among the copies): the answer changes the experiment, and never runs
+    const pressed = step === "blanks";
     setAnswer({ key: blanks.key, choice });
     // a folder analysis (on a folder, or on the experiment's conditions) leaves them out as blanks (`--leave-out`) and runs
-    if (!ex.manifestKind) return go(choice);
-    if (choice === "samples") return next("blanks");
+    if (!ex.manifestKind) return pressed ? go(choice) : undefined;
+    if (choice === "samples") return pressed ? next("blanks") : undefined;
     // an experiment's stacks become their condition's blanks, or leave the run when the analysis takes none; Run then runs what is left
     ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: stackIdsAt(ex.draft, blanks.files) });
-    goOn("blanks");
+    if (pressed) goOn("blanks");
   };
 
   const answerLabels = labelAnswerer(ex, labels, next, goOn);
@@ -135,11 +152,11 @@ export function useRunQuestions(ex: Experiment) {
   // detecting goes on with the surface detected; running from the first slice is not asked again
   const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => goOn("surface")), onRun: () => firstSlice.accept(() => next("surface")) };
 
-  const shown = step && due[step] ? step : null;
+  const shown = step && due[step] ? step : due.blanks && blanksAmongCopies(ex) ? "blanks" : null;
   return {
     shown,
-    // how many questions are still to come, this one first: the footer never says "one" of several
-    asked: shown ? ORDER.slice(ORDER.indexOf(shown)).filter((st) => due[st]).length : 0,
+    aside: !ex.manifestKind && blanks && answered === "blanks" ? blanks.files : [], // left out as blanks: no copies to ask about
+    ...countsOf(due, shown),
     press,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
     extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },
@@ -148,7 +165,8 @@ export function useRunQuestions(ex: Experiment) {
     channels: { odd, all: odd.length >= flatStacks(ex.draft).filter(({ stack }) => stack.role === ROLE.primary).length, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
     surface,
-    time: imaging.time((set) => next("time", set), () => setStep(null)),
-    calibration: imaging.calibration((set) => next("calibration", set)),
+    // an answer changes the settings: the checks it starts settle first, so the questions they raise are never skipped
+    time: imaging.time(() => goOn("time"), () => setStep(null)),
+    calibration: imaging.calibration(() => goOn("calibration")),
   };
 }

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, vi } from "vitest";
 import { imagingAsks } from "./ImagingQuestions";
@@ -87,6 +87,25 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     await userEvent.click(screen.getByRole("button", { name: "Use this size" }));
     expect(ex.setSetting).toHaveBeenCalledWith("pixel_size_um", "0.5");
     expect(ex.run).toHaveBeenCalledWith([], { time_points: "max", pixel_size_um: "0.5", z_step_um: "2" });
+  });
+
+  it("waits for the checks an answer starts, then asks the question they raise, never running past it", async () => {
+    const lapse = { ...asks, uncalibrated: { n: 0, z: false, paths: [] } };
+    const before = experiment({ imagingAsks: lapse });
+    const { rerender } = render(<RunPanel ex={before} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    // the answer changes the settings, and the experiment is checked again with them before anything goes on
+    fireEvent.click(screen.getByRole("button", { name: "The maximum over time" }));
+    const checking = { ...before, checking: true, settings: { time_points: "max" } } as Experiment;
+    rerender(<RunPanel ex={checking} onJump={() => {}} />);
+    expect(before.run).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Ready to run/)).toBeNull();
+    // checked: two stacks seem to start above the sample, which is asked before the run
+    rerender(<RunPanel ex={{ ...checking, checking: false, aboveGel: ["/d/a.tif", "/d/b.tif"] } as Experiment} onJump={() => {}} />);
+    expect(await screen.findByText(/2 stacks seem to start above the sample/)).toBeInTheDocument();
+    expect(before.run).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Run from the first slice" }));
+    expect(before.run).toHaveBeenCalledOnce();
   });
 
   it("measures in pixels when asked", async () => {
