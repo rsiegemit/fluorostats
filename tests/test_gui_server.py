@@ -469,6 +469,8 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     via = by_id["viability"]
     assert via["count_method"].default == viability_batch.DEFAULT_COUNT_METHOD == "all"
     assert via["count_method"].choices == list(viability_batch.COUNT_MODES)
+    # short enough to show whole in the inspector's select (r10 huvec A-o)
+    assert (via["count_method"].choice_labels or {})["all"] == "All, with consensus"
     # the seg defaults the driver uses when a manifest leaves them out (viability._mask's)
     used = inspect.signature(viability._mask).parameters
     for name in ("threshold_scale", "opening"):
