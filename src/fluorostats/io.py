@@ -407,6 +407,21 @@ def read_voxel_size(path: str | Path) -> tuple[tuple[float, ...], str]:
     return meta["voxel_size_um"], meta["voxel_size_source"]
 
 
+def read_volume_layout(path: str | Path) -> tuple[tuple[int, ...], dict]:
+    """The (C, Z, Y, X) shape and ``meta`` `load_volume` gives a file, its calibration
+    recorded as there, read from the file's header and metadata without its pixels: a
+    file that cannot be read is refused as `load_volume` refuses it, and in seconds for a
+    whole experiment. A file whose format is read only with its pixels (a folder export,
+    a vendor format) raises NotImplementedError."""
+    path = Path(path)
+    fmt = None if path.is_dir() else FORMATS.get(path.suffix.lower())
+    if fmt is None or fmt.volume_layout is None:
+        raise NotImplementedError(f"{path.name} is read with its pixels only")
+    shape, meta = fmt.volume_layout(path)
+    _record_calibration(meta, "zyx", path)
+    return shape, meta
+
+
 def supported_formats() -> dict[str, str]:
     """Return dict of extension -> description for all supported formats."""
     formats: dict[str, str] = {}
@@ -497,6 +512,8 @@ class Format:
     package: str | None = None  # optional vendor reader distribution
     extra: str | None = None  # pyproject extra that installs it
     volume_meta: Callable[[Path], dict] | None = None  # volume meta without pixels
+    # (C, Z, Y, X) shape and meta without pixels
+    volume_layout: Callable[[Path], tuple[tuple[int, ...], dict]] | None = None
 
 
 FORMATS: dict[str, Format] = {
@@ -505,12 +522,14 @@ FORMATS: dict[str, Format] = {
         io_tiff.load_tiff_volume,
         io_tiff.load_tiff_image,
         volume_meta=io_tiff.read_tiff_volume_meta,
+        volume_layout=io_tiff.read_tiff_volume_layout,
     ),
     ".tiff": Format(
         "TIFF / OME-TIFF",
         io_tiff.load_tiff_volume,
         io_tiff.load_tiff_image,
         volume_meta=io_tiff.read_tiff_volume_meta,
+        volume_layout=io_tiff.read_tiff_volume_layout,
     ),
     ".png": Format("PNG", None, _load_standard_image),
     ".jpg": Format("JPEG", None, _load_standard_image),
@@ -523,6 +542,7 @@ FORMATS: dict[str, Format] = {
         None,
         "oiffile",
         READER_EXTRAS["oiffile"],
+        volume_layout=io_vendors.read_olympus_volume_layout,
     ),
     ".oif": Format(
         "Olympus FluoView (OIF)",
@@ -530,6 +550,7 @@ FORMATS: dict[str, Format] = {
         None,
         "oiffile",
         READER_EXTRAS["oiffile"],
+        volume_layout=io_vendors.read_olympus_volume_layout,
     ),
     ".czi": Format(
         "Zeiss ZEN (CZI)", io_vendors.load_czi_volume, None, "czifile", READER_EXTRAS["czifile"]

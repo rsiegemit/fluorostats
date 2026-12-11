@@ -376,3 +376,66 @@ def test_a_channel_is_named_by_its_dye_else_by_its_number_from_one(names, c, lab
     from fluorostats.gui.stacks import channel_label
 
     assert channel_label(names, c) == label
+
+
+def test_headers_say_which_stacks_can_be_read_and_how_without_reading_them(env, monkeypatch):
+    """Experiment's Run waits for every stack's header (`POST /api/stack/headers`), not its
+    picture: the same imaging the picture says, the all-zero value left unknown."""
+    import json
+    from urllib.parse import unquote
+
+    import tifffile
+
+    c, root, b2 = env["client"], env["root"], env["paths"]["b2"]
+    pictured = json.loads(
+        unquote(c.get("/api/stack/thumb", params={"path": b2}).headers["X-Imaging"])
+    )
+    (root / "junk.tif").write_bytes(b"not a tiff")
+    np.save(root / "array.npy", np.zeros((2, 4, 4)))
+    asked = [
+        b2,
+        str(root / "junk.tif"),
+        str(root / "gone.tif"),
+        str(root / "array.npy"),
+        "/elsewhere/x.tif",
+    ]
+
+    def no_pixels(*_a, **_k):
+        raise AssertionError("a pixel was read")
+
+    monkeypatch.setattr(tifffile.TiffPageSeries, "asarray", no_pixels)
+    said = c.post("/api/stack/headers", json={"paths": asked}).json()
+    assert [h["state"] for h in said] == ["read", "unreadable", "unreadable", "unknown", "unknown"]
+    assert said[0]["imaging"] == {**pictured, "constant": None}
+    assert said[1]["reason"] == "not a TIFF file (it has no TIFF header)"
+    assert said[2]["reason"] == "it is no longer there"
+
+    from fluorostats.gui import stacks
+
+    def refused(_path):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(stacks.fio, "read_volume_layout", refused)
+    denied = c.post("/api/stack/headers", json={"paths": [b2]}).json()[0]
+    assert denied["state"] == "unreadable" and "did not let FluoroStats read it" in denied["reason"]
+
+
+def test_headers_of_an_experiment_of_160_stacks_take_seconds(tmp_path):
+    """The check Run waits for reads no pixel: 160 stacks of 40 slices in a few seconds."""
+    from gui_data import served
+
+    import tifffile
+
+    env = served(tmp_path)
+    paths = []
+    for i in range(160):
+        p = env["root"] / f"cond{i % 4}" / f"s{i}.tif"
+        p.parent.mkdir(exist_ok=True)
+        tifffile.imwrite(
+            p, np.zeros((40, 2, 64, 64), np.uint16), imagej=True, metadata={"axes": "ZCYX"}
+        )
+        paths.append(str(p))
+    start = time.perf_counter()
+    said = env["client"].post("/api/stack/headers", json={"paths": paths}).json()
+    assert time.perf_counter() - start < 5.0
+    assert {h["state"] for h in said} == {"read"} and said[0]["imaging"]["shape"] == [2, 40, 64, 64]

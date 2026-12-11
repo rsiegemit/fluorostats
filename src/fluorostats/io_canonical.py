@@ -24,6 +24,7 @@ from .notes import DataNote
 __all__ = [
     "TIME_POINTS_ENV",
     "TIME_POINT",
+    "canonical_layout",
     "canonicalize_volume",
     "canonicalize_image",
     "squeeze_singleton_dims",
@@ -219,6 +220,17 @@ def canonicalize_volume(
             stacklevel=4,
         )
     return arr, {**meta, "channel_names": _padded_names(names, arr.shape[0])}
+
+
+def canonical_layout(
+    shape: tuple[int, ...], meta: dict, axes: str | None, index_axes: dict[str, str]
+) -> tuple[tuple[int, ...], dict]:
+    """The (C, Z, Y, X) shape and meta `canonicalize_volume` gives a reader's array of
+    ``shape``, without the array: an array of that shape holding no bytes is laid out
+    instead, so a file's layout is known from its header alone."""
+    hollow = np.broadcast_to(np.empty((), dtype="V0"), shape)
+    arr, meta = canonicalize_volume(hollow, meta, axes, index_axes)
+    return arr.shape, meta
 
 
 # The shape rule's guess is refused beyond these: no fluorescence acquisition has
