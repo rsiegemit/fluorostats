@@ -1,0 +1,293 @@
+"""Data unlike the usual (time-lapses, no pixel size, NaN, signed, saturated, flat, RGB,
+JPEG copies): read, measured or refused with a reason, and said in the run's record."""
+
+from __future__ import annotations
+
+import json
+import pickle
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pytest
+import tifffile
+from click.testing import CliRunner
+from PIL import Image
+
+from fluorostats import cli_measure, cli_paths, depth, depth_batch, domains_batch, io, notes
+from fluorostats import preprocess, report
+from fluorostats.cli import cli
+from fluorostats.depth_contrasts import print_lambda_summary
+from fluorostats.notes import DataNote
+
+
+def _blobs(shape, seed=0, dtype=np.uint16):
+    """Bright round-ish blobs on a dim noisy background."""
+    rng = np.random.default_rng(seed)
+    arr = rng.integers(10, 40, shape).astype(np.float64)
+    zz = np.indices(shape)
+    for _ in range(6):
+        c = [rng.integers(0, n) for n in shape]
+        d = sum((g - ci) ** 2 for g, ci in zip(zz, c))
+        arr[d < 9] = 900
+    return arr.astype(dtype)
+
+
+# --- notes --------------------------------------------------------------------------
+
+
+def test_a_note_names_its_file_and_is_recorded_once():
+    with notes.recording():
+        with notes.about(Path("/d/Day 1/s1.tif")):
+            notes.note("s1.tif: no pixel size", "uncalibrated")
+            notes.note("every voxel holds 0", "no_contrast")
+            warnings.warn("a plain warning", RuntimeWarning)
+        with notes.about(Path("s2.tif")):
+            notes.note("every voxel holds 0", "no_contrast")
+            notes.note("every voxel holds 0", "no_contrast")
+        got = notes.recorded()
+    assert got == [
+        {"code": "uncalibrated", "text": "Day 1/s1.tif: no pixel size"},
+        {"code": "no_contrast", "text": "Day 1/s1.tif: every voxel holds 0"},
+        {"code": "no_contrast", "text": "s2.tif: every voxel holds 0"},
+    ]
+    assert notes.recorded() == []  # forgotten once the recording ends
+
+
+def test_a_note_survives_a_worker_process_and_an_error():
+    back = pickle.loads(pickle.dumps(DataNote("x", "nan")))
+    assert str(back) == "x" and back.code == "nan" and isinstance(back, RuntimeWarning)
+    with pytest.warns(DataNote, match="^a/b.tif: lost"):
+        with pytest.raises(ValueError):
+            with notes.about(Path("a/b.tif")):
+                notes.note("lost", "nan")
+                raise ValueError("after the note")
+
+
+def test_the_run_record_holds_the_notes(tmp_path):
+    with notes.recording():
+        notes.note("a.tif: saturated", "saturated")
+        report.write_run_config(tmp_path, {}, tool="quant3d")
+    assert json.loads((tmp_path / "run_config.json").read_text())["notes"] == [
+        {"code": "saturated", "text": "a.tif: saturated"}
+    ]
+    report.write_run_config(tmp_path, {}, tool="quant3d")  # outside a run: none
+    assert "notes" not in json.loads((tmp_path / "run_config.json").read_text())
+
+
+# --- reading ------------------------------------------------------------------------
+
+
+def test_value_checks_say_saturated_nan_negative_and_flat(tmp_path):
+    sat = np.zeros((6, 32, 32), np.uint8)
+    sat[0, :4] = 255
+    sat[1, 1] = 7
+    tifffile.imwrite(tmp_path / "sat.tif", sat, imagej=True, metadata={"axes": "ZYX"})
+    f = np.ones((4, 16, 16))
+    f[0, 0, :] = np.nan
+    f[1, 1, 1] = -3.5
+    tifffile.imwrite(tmp_path / "nan.tif", f)
+    tifffile.imwrite(tmp_path / "flat.tif", np.full((3, 16, 16), 9, np.uint16))
+    tifffile.imwrite(tmp_path / "empty.tif", np.full((3, 16, 16), np.nan))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for name in ("sat.tif", "nan.tif", "flat.tif", "empty.tif"):
+            io.load_volume(tmp_path / name)
+    said = {
+        (w.message.code, str(w.message).split(": ", 1)[1])
+        for w in caught
+        if isinstance(w.message, DataNote)
+    }
+    codes = {c for c, _ in said}
+    assert {"saturated", "nan", "negative", "no_contrast"} <= codes
+    assert any("2.08% of the pixels are at 255" in t for c, t in said if c == "saturated")
+    assert any("values go down to -3.5" in t for c, t in said if c == "negative")
+    assert any("every voxel holds 9" in t for c, t in said if c == "no_contrast")
+
+
+def test_rgb_pictures_name_their_channels_by_colour(tmp_path):
+    rgb = np.dstack([np.full((8, 8), v, np.uint8) for v in (10, 20, 30)])
+    Image.fromarray(rgb).save(tmp_path / "pic.png")
+    tifffile.imwrite(tmp_path / "pic.tif", rgb, photometric="rgb")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for name in ("pic.png", "pic.tif"):
+            arr, meta = io.load_image(tmp_path / name)
+            assert arr.shape == (3, 8, 8) and meta["channel_names"] == ["Red", "Green", "Blue"]
+
+
+def _timelapse(path: Path):
+    """An ImageJ TZYX time-lapse of 3 time points, time point t holding t + 1."""
+    data = np.stack([np.full((2, 8, 8), t + 1, np.uint16) for t in range(3)])
+    data[:, :, 0, 0] = 0  # some contrast
+    tifffile.imwrite(path, data, imagej=True, metadata={"axes": "TZYX"})
+
+
+def test_a_time_lapse_is_read_as_asked_and_said(tmp_path):
+    _timelapse(tmp_path / "t.tif")
+    with pytest.warns(DataNote, match="time-lapse of 3 time points: only the first"):
+        arr, meta = io.load_volume(tmp_path / "t.tif")
+    assert arr[0, 0, 1, 1] == 1 and meta["time_points"] == 3
+    with io.reading(time_points="max"), pytest.warns(DataNote, match="maximum over time"):
+        arr, _ = io.load_volume(tmp_path / "t.tif")
+    assert arr[0, 0, 1, 1] == 3
+    from fluorostats.io_canonical import time_points
+
+    with time_points("max"), pytest.warns(DataNote, match="maximum over time"):
+        assert io.load_volume(tmp_path / "t.tif")[0][0, 0, 1, 1] == 3
+
+
+def test_a_pixel_size_given_is_used_only_where_the_file_has_none(tmp_path, monkeypatch):
+    tifffile.imwrite(tmp_path / "bare.tif", _blobs((3, 16, 16)))
+    monkeypatch.setenv(io.Z_STEP_ENV, "9")  # restored as it was when the block ends
+    with io.reading(pixel_size_um=0.25, z_step_um=2):
+        with pytest.warns(DataNote, match=r"using the size given for the run \(z 2 µm, y 0.25 µm"):
+            _, meta = io.load_volume(tmp_path / "bare.tif")
+    assert meta["voxel_size_um"] == (2.0, 0.25, 0.25)
+    assert meta["voxel_size_source"] == "z:user,y:user,x:user"
+    assert io.given_voxel_size() == {"z": 9.0, "y": None, "x": None}
+    with io.reading(pixel_size_um=0.25), pytest.warns(DataNote) as rec:
+        _, meta = io.load_volume(tmp_path / "bare.tif")
+    # z given by the environment (9), y and x by the block; nothing left uncalibrated
+    assert meta["voxel_size_um"] == (9.0, 0.25, 0.25)
+    assert not any(w.message.code == "uncalibrated" for w in rec)
+
+
+def test_given_size_fills_only_uncalibrated_axes():
+    flat = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "y:default,x:default"}
+    meta, note = io.given_size(flat, 0.5, None)
+    assert meta["voxel_size_um"] == (1.0, 0.5, 0.5) and "y 0.5 µm" in note
+    calibrated = {"voxel_size_um": (2.0, 1.0, 1.0), "voxel_size_source": "z:file,y:file,x:file"}
+    assert io.given_size(calibrated, 0.5, 3.0) == (calibrated, None)
+
+
+# --- the files a folder analysis measures -----------------------------------------
+
+
+def test_one_picture_in_two_formats_is_measured_once_from_its_lossless_copy(tmp_path):
+    root = tmp_path / "in"
+    (root / "A").mkdir(parents=True)
+    img = Image.fromarray(_blobs((32, 32), dtype=np.uint8))
+    img.save(root / "A" / "a1.png")
+    img.save(root / "A" / "a1.jpg")
+    img.save(root / "A" / "a2.jpg")  # a JPEG alone: measured, and said to be lossy
+    with pytest.warns(DataNote, match="a JPEG, compressed lossily"):
+        io.load_image(root / "A" / "a2.jpg")
+    found, _ = cli_paths.find_samples(root, volumes=False, echo=False)
+    assert [f.name for f in found] == ["a1.png", "a2.jpg"]
+    assert cli_paths.same_picture([root / "A" / "x.ome.tif", root / "A" / "x.npy"]) == {
+        root / "A" / "x.npy": root / "A" / "x.ome.tif"
+    }
+    out = tmp_path / "out"
+    r = CliRunner().invoke(
+        cli, ["quant2d", "--input", str(root), "--output", str(out), "--no-plots", "--no-overlays"]
+    )
+    assert r.exit_code == 0, r.output
+    assert "A/a1.jpg (a1.png measured)" in r.output
+    noted = json.loads((out / "run_config.json").read_text())["notes"]
+    assert {"code": "lossy", "text": next(n["text"] for n in noted if n["code"] == "lossy")}
+    assert any(n["code"] == "lossy" and n["text"].startswith("A/a2.jpg: a JPEG") for n in noted)
+
+
+# --- measuring ----------------------------------------------------------------------
+
+SEG = {"sigma": 1.0, "bg_radius": 0, "threshold": "otsu", "threshold_scale": 1.0, "min_size": 0}
+
+
+def test_segmentation_refuses_no_contrast_and_counts_nan_as_background():
+    with pytest.raises(ValueError, match="no contrast: every voxel holds 5"):
+        cli_measure.segment_with_options(np.full((4, 8, 8), 5, np.uint16), **SEG)
+    with pytest.raises(ValueError, match="no voxel holds a number"):
+        cli_measure.segment_with_options(np.full((4, 8, 8), np.nan), **SEG)
+    img = _blobs((6, 24, 24)).astype(np.float64)
+    img[:, :3] = np.nan
+    with pytest.warns(DataNote, match="counted as background"):
+        _, mask = cli_measure.segment_with_options(img, **SEG)
+    assert mask.any() and not mask[:, :3].any()
+
+
+def test_a_channel_taken_by_position_is_a_note():
+    with pytest.warns(DataNote, match=r"measured channel 2 \(Cy5\), taken by position") as rec:
+        assert preprocess.green_channel_index(["tdTomato", "Cy5", "SiR"], 3) == 1
+    assert rec[0].message.code == "channel_position"
+    with pytest.warns(DataNote, match="channels \\(no names\\)"):
+        preprocess.green_channel_index([], 5)
+
+
+def test_quant3d_records_what_it_read(tmp_path):
+    root = tmp_path / "in"
+    for cond in ("A", "B"):
+        (root / cond).mkdir(parents=True)
+        for i in range(2):
+            data = np.stack([_blobs((4, 24, 24), seed=i + t) for t in range(3)])
+            tifffile.imwrite(
+                root / cond / f"s{i}.tif", data, imagej=True, metadata={"axes": "TZYX"}
+            )
+    out = tmp_path / "out"
+    args = ["quant3d", "--input", str(root), "--output", str(out), "--no-plots", "--no-overlays"]
+    r = CliRunner().invoke(cli, [*args, "--time-points", "max", "--workers", "1"])
+    assert r.exit_code == 0, r.output
+    noted = json.loads((out / "run_config.json").read_text())["notes"]
+    assert {
+        "code": "time_points",
+        "text": "A/s0.tif: a time-lapse of 3 time points: taking the maximum over time.",
+    } in noted
+    # the option is the run's own: a later read takes the first time point again
+    with pytest.warns(DataNote, match="only the first"):
+        io.load_volume(root / "A" / "s0.tif")
+
+
+# --- depth --------------------------------------------------------------------------
+
+
+def test_depth_leaves_nan_out_of_each_slice():
+    vol = np.ones((3, 4, 4))
+    vol[0, 0, :] = np.nan
+    vol[1, 0, 0] = 5.0
+    vol[2] = np.nan
+    prof = depth.intensity_depth_profile(vol, 1.0)
+    assert prof.mean[0] == 1.0 and prof.mean[1] == pytest.approx(20 / 16)
+    assert np.isnan(prof.mean[2])
+    median = depth.intensity_depth_profile(vol, 1.0, reducer="median")
+    assert median.mean[1] == 1.0
+
+
+def test_a_short_stack_keeps_a_depth_beyond_its_reference_and_is_not_fitted():
+    prof = depth.intensity_depth_profile(np.stack([np.full((4, 4), v) for v in (4.0, 2.0)]), 2.0)
+    norm = depth.normalize_to_surface(prof, n_surface=3)
+    assert norm.surface_reference == 4.0 and list(norm.normalized) == [1.0, 0.5]
+    fit = depth.fit_penetration_depth(np.array([0.0, 2, 4]), np.array([9.0, 5, 3]))
+    assert not fit.fit_ok and fit.censored == depth.TOO_FEW_SLICES and np.isnan(fit.lambda_um)
+
+
+def test_depth_takes_values_below_zero_as_zero_and_says_so(capsys):
+    vol = _blobs((5, 16, 16)).astype(np.int16) - 30
+    meta = {"voxel_size_um": (2.0, 1.0, 1.0), "voxel_size_source": "z:file", "channel_names": ["a"]}
+    cfg = {
+        "channel": 0,
+        "reducer": "mean",
+        "n_surface": 3,
+        "windows": [("full",)],
+        "fit_offset": False,
+        "fit_r2_threshold": 0.85,
+    }
+    with pytest.warns(DataNote, match="below zero .* set to 0"):
+        r = depth_batch.analyse_volume(vol[None], meta, None, cfg, "s.tif")
+    assert r["surface_reference"] > 0 and (r["raw_mean"] >= 0).all()
+    assert depth_batch._non_negative(np.ones((2, 2), np.int16), "x") is not None
+    short = depth.PenetrationFit(
+        np.nan, np.nan, None, np.nan, np.nan, 3, False, depth.TOO_FEW_SLICES
+    )
+    print_lambda_summary(
+        [{"group": "A", "role": "primary", "stack": "s", "result": {"fit": short}}], False, []
+    )
+    assert "too few slices for λ: 3, at least 4 needed" in capsys.readouterr().out
+
+
+def test_domains_refuses_nan_with_a_reason():
+    vol = _blobs((4, 16, 16)).astype(np.float64)
+    vol[0, 0, 0] = np.nan
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0)}
+    cfg = {"channel": 0, "downsample_xy": 1}
+    with pytest.raises(ValueError, match=r"s.tif: 0.1% of its voxels are not a number"):
+        domains_batch.analyse_volume(vol[None], meta, 0.0, cfg, "s.tif")

@@ -13,6 +13,8 @@ import types
 import warnings
 
 import numpy as np
+
+from fluorostats.notes import DataNote
 import pytest
 
 from fluorostats import io, io_vendors
@@ -109,6 +111,9 @@ def test_load_olympus_volume(monkeypatch, tmp_path):
     }
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # axes by name: no layout guess to announce
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         arr, meta = _load_olympus(monkeypatch, tmp_path, mainfile)
     assert arr.shape == (2, 4, 8, 8)
     assert [arr[c, z, 0, 0] for c in range(2) for z in range(4)] == [
@@ -136,7 +141,9 @@ def test_olympus_single_plane_channels_are_not_z(monkeypatch, tmp_path):
 def test_olympus_time_series_keeps_time_point_0(monkeypatch, tmp_path):
     # Regression: C x T frames were read as a z-stack with the unused Z interval.
     mainfile = _axis_sections(z_interval="5000", C=1, T=5)
-    with pytest.warns(RuntimeWarning, match="keeping only time point 0 of 5"):
+    with pytest.warns(
+        RuntimeWarning, match="a time-lapse of 5 time points: only the first is measured"
+    ):
         arr, meta = _load_olympus(monkeypatch, tmp_path, mainfile, _plane_files(C=1, T=5))
     assert arr.shape == (1, 1, 8, 8)
     assert meta["voxel_size_um"][0] == 1.0
@@ -144,7 +151,9 @@ def test_olympus_time_series_keeps_time_point_0(monkeypatch, tmp_path):
 
 def test_olympus_czt_keeps_every_channel_and_slice(monkeypatch, tmp_path):
     mainfile = _axis_sections(C=2, Z=3, T=2)
-    with pytest.warns(RuntimeWarning, match="keeping only time point 0 of 2"):
+    with pytest.warns(
+        RuntimeWarning, match="a time-lapse of 2 time points: only the first is measured"
+    ):
         arr, _ = _load_olympus(monkeypatch, tmp_path, mainfile, _plane_files(C=2, Z=3, T=2))
     assert arr.shape == (2, 3, 8, 8)
     assert arr[1, 2, 0, 0] == 2 * 100 + 3 * 10 + 1  # C002 Z003 T001
@@ -160,11 +169,11 @@ def test_olympus_axis_letters_in_the_file_prefix_are_not_axes(monkeypatch, tmp_p
 
 def test_olympus_planes_that_disagree_with_the_mainfile_raise(monkeypatch, tmp_path):
     files = _plane_files(C=2, Z=3)
-    with pytest.raises(ValueError, match="Z: 3 planes, mainfile 4"):
+    with pytest.raises(ValueError, match="image files saved with it hold 3 of its 4 Z planes"):
         _load_olympus(monkeypatch, tmp_path, _axis_sections(C=2, Z=4), files)
-    with pytest.raises(ValueError, match="T: 0 planes, mainfile 2"):
+    with pytest.raises(ValueError, match="0 of its 2 T planes, so it is incomplete"):
         _load_olympus(monkeypatch, tmp_path, _axis_sections(C=2, Z=3, T=2), files)
-    with pytest.raises(ValueError, match="5 plane files"):  # one plane file missing
+    with pytest.raises(ValueError, match="5 image files"):  # one plane file missing
         _load_olympus(monkeypatch, tmp_path, _axis_sections(C=2, Z=3), files[:2] + files[3:])
 
 
@@ -442,6 +451,9 @@ def test_lif_negative_length_is_a_calibration(monkeypatch, tmp_path):
     path.write_bytes(b"")
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         _, meta = io.load_volume(path)
     assert meta["voxel_size_um"] == (2.0, 0.5, 0.5)
     assert meta["voxel_size_source"] == "z:file,y:file,x:file"

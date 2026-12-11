@@ -29,18 +29,24 @@ live in ``io_tiff`` and ``io_vendors`` and the array layout rules in ``io_canoni
 
 from __future__ import annotations
 
+import contextlib
+import functools
+import os
 import warnings
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, cast
+from typing import Callable, TypeVar, cast
 
 import imageio.v3 as iio
 import numpy as np
 import tifffile
 
-from . import io_tiff, io_vendors, keyence
-from .io_canonical import canonicalize_image, canonicalize_volume
+from . import io_tiff, io_vendors, keyence, notes
+from .io_canonical import TIME_POINTS_ENV, canonicalize_image, canonicalize_volume, time_points
 from .io_vendors import READER_EXTRAS
+
+T = TypeVar("T")
 
 # What a failed read raises: a malformed or truncated file, an unreadable path, or a
 # missing reader extra. tifffile's TiffFileError is a ValueError only in recent
@@ -66,18 +72,200 @@ def _record_calibration(meta: dict, axes: str, path: Path) -> None:
     """
     read = meta.pop("_read_axes", set())
     noted = meta.pop("_axis_source", {})
+    missing = [a for a in axes if a not in read and a not in noted]
+    given = {a: v for a, v in given_voxel_size().items() if a in missing and v is not None}
+    if given:  # the size the user gave for the axes the file does not calibrate
+        size = dict(zip(axes, meta["voxel_size_um"][-len(axes) :]))
+        size.update(given)
+        meta["voxel_size_um"] = (*meta["voxel_size_um"][: -len(axes)], *(size[a] for a in axes))
+        noted = {**noted, **dict.fromkeys(given, "user")}
+        said = ", ".join(f"{a} {v:g} µm" for a, v in given.items())
+        notes.note(
+            f"{path.name}: no {'/'.join(given)} calibration in the file; using the size "
+            f"given for the run ({said}).",
+            "pixel_size_given",
+            stacklevel=3,
+        )
+        missing = [a for a in missing if a not in given]
     meta["voxel_size_source"] = ",".join(
         f"{a}:{noted.get(a) or ('file' if a in read else 'default')}" for a in axes
     )
-    missing = [a for a in axes if a not in read and a not in noted]
     if missing:
-        warnings.warn(
+        notes.note(
             f"{path.name}: no {'/'.join(missing)} calibration found in the file; assuming "
             "1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along "
             "it are in pixel units. Check voxel_size_um.",
-            RuntimeWarning,
+            "uncalibrated",
             stacklevel=3,
         )
+
+
+# The pixel size (y and x) and z-step, in µm, the analysis commands' --pixel-size-um
+# and --z-step-um give for a whole run (and its worker processes): used only for the
+# axes a file does not calibrate.
+PIXEL_SIZE_ENV = "FLUOROSTATS_PIXEL_SIZE_UM"
+Z_STEP_ENV = "FLUOROSTATS_Z_STEP_UM"
+
+
+def given_voxel_size() -> dict[str, float | None]:
+    """The voxel size the run gives for uncalibrated axes, by axis (None: not given)."""
+
+    def size(name: str) -> float | None:
+        text = os.environ.get(name, "")
+        return float(text) if text else None
+
+    xy = size(PIXEL_SIZE_ENV)
+    return {"z": size(Z_STEP_ENV), "y": xy, "x": xy}
+
+
+def given_size(
+    meta: dict, pixel_size_um: float | None, z_step_um: float | None
+) -> tuple[dict, str | None]:
+    """A loaded file's ``meta`` with the pixel size (y, x) and z-step given for the axes
+    its file does not calibrate (``voxel_size_source`` "default"), and the note that says
+    so; ``meta`` itself and None when nothing is given for such an axis."""
+    axes = [part.split(":") for part in str(meta.get("voxel_size_source", "")).split(",") if part]
+    given = {"z": z_step_um, "y": pixel_size_um, "x": pixel_size_um}
+    take = {a: given[a] for a, source in axes if source == "default" and given.get(a)}
+    if not take:
+        return meta, None
+    sizes = list(meta["voxel_size_um"])
+    first = len(sizes) - len(axes)  # a 2D image shown as one slice has a z it does not name
+    for i, (a, _) in enumerate(axes):
+        sizes[first + i] = take.get(a, sizes[first + i])
+    source = ",".join(f"{a}:{'user' if a in take else s}" for a, s in axes)
+    said = ", ".join(f"{a} {v:g} µm" for a, v in take.items())
+    note = f"The file records no {'/'.join(take)} size; using the size given ({said})."
+    return {**meta, "voxel_size_um": tuple(sizes), "voxel_size_source": source}, note
+
+
+@contextlib.contextmanager
+def reading(
+    time_points: str | None = None,
+    pixel_size_um: float | None = None,
+    z_step_um: float | None = None,
+) -> Iterator[None]:
+    """Read every file of the block (in this process and the worker processes it
+    starts) with these choices: a time-lapse by ``time_points`` ("first" or "max",
+    `io_canonical.time_points_mode`), and ``pixel_size_um`` / ``z_step_um`` for the
+    axes a file does not calibrate. None leaves a choice as it is."""
+    wanted = {
+        TIME_POINTS_ENV: time_points,
+        PIXEL_SIZE_ENV: None if pixel_size_um is None else repr(float(pixel_size_um)),
+        Z_STEP_ENV: None if z_step_um is None else repr(float(z_step_um)),
+    }
+    before = {k: os.environ.get(k) for k in wanted}
+    os.environ.update({k: v for k, v in wanted.items() if v is not None})
+    try:
+        yield
+    finally:
+        for k, v in before.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+# A channel with at least this fraction of its pixels at the largest value its data
+# type holds is saturated: its brightest structures are clipped.
+SATURATED_FRACTION = 1e-3
+
+
+def check_values(arr: np.ndarray, path: Path) -> None:
+    """Note what an analysis cannot see in a loaded array (`notes.DataNote`): channels
+    with saturated pixels (`SATURATED_FRACTION` at the data type's maximum), voxels that
+    are not a number, values below zero, and a channel holding one value everywhere."""
+    for c, channel in enumerate(arr):
+        _check_channel(channel, f"{path.name}: channel {c + 1}" if len(arr) > 1 else path.name)
+
+
+def _check_channel(channel: np.ndarray, which: str) -> None:
+    if channel.dtype.kind in "ui":
+        top = np.iinfo(channel.dtype).max
+        # plane by plane: a comparison of a whole channel would copy it
+        share = sum(np.count_nonzero(plane == top) for plane in channel) / channel.size
+        if share >= SATURATED_FRACTION:
+            notes.note(
+                f"{which}: {share:.2%} of the pixels are at {top}, the largest value the "
+                "file's data type holds: they are saturated, so the brightest intensities "
+                "are clipped.",
+                "saturated",
+                stacklevel=4,
+            )
+    elif channel.dtype.kind == "f" and (missing := sum(np.isnan(p).sum() for p in channel)):
+        notes.note(
+            f"{which}: {missing / channel.size:.2%} of the voxels are not a number (NaN: "
+            "masked, or outside a registered field).",
+            "nan",
+            stacklevel=4,
+        )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # an all-NaN channel
+        lo, hi = float(np.nanmin(channel)), float(np.nanmax(channel))
+    if lo < 0:
+        notes.note(f"{which}: values go down to {lo:g}, below zero.", "negative", stacklevel=4)
+    if lo == hi:
+        notes.note(
+            f"{which}: every voxel holds {lo:g}: there is no contrast to measure.",
+            "no_contrast",
+            stacklevel=4,
+        )
+
+
+class Frame(type(Path())):  # type: ignore[misc]
+    """One time point of a time-lapse file, read as a file of its own: the file's path,
+    and ``frame``, the time point (0-based). Paths made from it (its folder, a sibling)
+    are plain paths; `name` stays the file's own, `label` names the time point too."""
+
+    def __init__(self, *segments: str | os.PathLike, frame: int = 0):
+        super().__init__(*segments)
+        self.frame = frame
+
+    def with_segments(self, *segments: str | os.PathLike) -> Path:
+        return Path(*segments)
+
+    def __reduce__(self):  # a worker process gets the frame too
+        return _frame, (str(self), self.frame)
+
+    def __repr__(self) -> str:
+        return f"Frame({str(self)!r}, frame={self.frame})"
+
+    @property
+    def label(self) -> str:
+        """The file's name and its time point, counted from 1: "s1.tif [t 3]"."""
+        return f"{self.name} [t {self.frame + 1}]"
+
+
+def _frame(path: str, frame: int) -> Frame:
+    return Frame(path, frame=frame)
+
+
+def time_point_count(path: str | Path) -> int:
+    """How many time points a file holds (1 for any file that is not a time-lapse): it
+    is read once, its notes kept quiet (each of its time points says its own)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return int(load_auto(path)[1].get("time_points", 1))
+
+
+def frame_of(path: str | os.PathLike, time_point: int | None) -> Path:
+    """``path`` as a `Frame` when ``time_point`` names one, else as a path."""
+    return Path(path) if time_point is None else Frame(path, frame=int(time_point))
+
+
+def _about_the_file(read: Callable[[str | Path], T]) -> Callable[[str | Path], T]:
+    """``read`` with its notes on the data naming the file they are about (`notes.about`);
+    a `Frame` is read at its time point."""
+
+    @functools.wraps(read)
+    def reader(path: str | Path) -> T:
+        frame = getattr(path, "frame", None)
+        with notes.about(path), contextlib.ExitStack() as stack:
+            if frame is not None:
+                stack.enter_context(time_points(frame))
+            return read(Path(str(path)))
+
+    return reader
 
 
 # ---------------------------------------------------------------------------
@@ -85,6 +273,7 @@ def _record_calibration(meta: dict, axes: str, path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+@_about_the_file
 def load_auto(path: str | Path) -> tuple[np.ndarray, dict]:
     """Auto-detect format and load as volume or image.
 
@@ -114,9 +303,11 @@ def load_auto(path: str | Path) -> tuple[np.ndarray, dict]:
         _record_calibration(meta, "yx", path)
     else:
         _record_calibration(meta, "zyx", path)
+    check_values(arr, path)
     return arr, meta
 
 
+@_about_the_file
 def load_volume(path: str | Path) -> tuple[np.ndarray, dict]:
     """Load a 3D volume. Returns (array[C,Z,Y,X], metadata).
 
@@ -126,6 +317,7 @@ def load_volume(path: str | Path) -> tuple[np.ndarray, dict]:
     path = Path(path)
     arr, meta = _read_volume(path)
     _record_calibration(meta, "zyx", path)
+    check_values(arr, path)
     return arr, meta
 
 
@@ -148,6 +340,7 @@ def _read_volume(path: Path) -> tuple[np.ndarray, dict]:
     return fmt.volume(path)
 
 
+@_about_the_file
 def load_image(path: str | Path) -> tuple[np.ndarray, dict]:
     """Load a 2D image. Returns (array[C,Y,X], metadata).
 
@@ -171,6 +364,7 @@ def load_image(path: str | Path) -> tuple[np.ndarray, dict]:
     else:
         arr, meta = loader(path)
     _record_calibration(meta, "yx", path)
+    check_values(arr, path)
     return arr, meta
 
 
@@ -179,6 +373,7 @@ def _single_plane(arr: np.ndarray, meta: dict) -> tuple[np.ndarray, dict]:
     return arr[:, 0, :, :], {**meta, "voxel_size_um": meta["voxel_size_um"][1:]}
 
 
+@_about_the_file
 def read_voxel_size(path: str | Path) -> tuple[tuple[float, ...], str]:
     """``(voxel_size_um, voxel_size_source)`` of a volume file, as `load_volume`
     records them, read from the file's metadata without loading its pixels.
@@ -255,6 +450,12 @@ def _load_npy_image(path: Path) -> tuple[np.ndarray, dict]:
 
 
 def _load_standard_image(path: Path) -> tuple[np.ndarray, dict]:
+    if path.suffix.lower() in (".jpg", ".jpeg"):
+        notes.note(
+            f"{path.name}: a JPEG, compressed lossily: its intensities are not the ones "
+            "imaged, so they compare only roughly; measure the original images where you can.",
+            "lossy",
+        )
     data = iio.imread(str(path))
     meta: dict = {
         "voxel_size_um": (1.0, 1.0),

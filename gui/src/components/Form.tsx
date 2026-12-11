@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useRef, type KeyboardEvent, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode, type SelectHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
 import { ICON } from "./icon";
 import type { ShortcutId } from "@/lib/shortcuts";
@@ -12,14 +12,27 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   quiet?: boolean;
 }
 
-/** A native select, styled as a pop-up button: familiar and accessible on every platform. */
-export function Select({ className, children, quiet, ...rest }: SelectProps) {
+/** A native select, styled as a pop-up button: familiar and accessible on every platform. Its
+    choice is drawn over it, cut with an ellipsis where it does not fit (WebKit cuts a select's
+    own text mid-word), and read whole in its tooltip. */
+export function Select({ className, children, quiet, onChange, ...rest }: SelectProps) {
   const describedBy = useFieldDescription();
+  const ref = useRef<HTMLSelectElement>(null);
+  const [shown, setShown] = useState("");
+  // when the value or the options change (an equal string re-renders nothing)
+  useLayoutEffect(() => setShown(ref.current?.selectedOptions[0]?.text ?? ""), [rest.value, rest.defaultValue, children]);
+  const change = (e: ChangeEvent<HTMLSelectElement>) => {
+    setShown(e.target.selectedOptions[0]?.text ?? "");
+    onChange?.(e);
+  };
   return (
-    <span className={clsx(s.select, quiet && s.quiet, className)}>
-      <select aria-describedby={describedBy} {...rest}>
+    <span className={clsx(s.select, quiet && s.quiet, className)} title={shown || undefined}>
+      <select ref={ref} aria-describedby={describedBy} onChange={change} {...rest}>
         {children}
       </select>
+      <span className={s.shown} aria-hidden="true">
+        {shown}
+      </span>
       <ChevronDown {...ICON} className={s.chev} aria-hidden="true" />
     </span>
   );

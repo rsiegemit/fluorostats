@@ -4,10 +4,11 @@
 // tests come from the catalog (`GET /api/analyses`). This holds only how the
 // interface shows things; what it sends is built from the catalog (lib/settingsRequest).
 
+import { dataNoteSentences } from "./dataNotes";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber } from "./format";
 import { blankNamedSentence, depthSentences, domainsSentences, fallbackSentence, quantSentences, viabilitySentences, type SentenceFn, type Tested } from "./methods";
-import { isObj, readRecord } from "./record";
+import { isObj, readRecord, withoutSkipped, type SkippedFile } from "./record";
 
 type Settings = Record<string, unknown>;
 
@@ -172,7 +173,7 @@ export const isAnalysisId = (t: unknown): t is AnalysisId => typeof t === "strin
 /**
  * The analysis whose per-sample table a side run (Compare groups, Agreement…) read, from
  * the table its record names; null for any other table. Its measures then keep that
- * analysis's names ("Share of gel volume", not "Volume fraction").
+ * analysis's names ("Share of material volume", not "Volume fraction").
  */
 export function tableTool(config: Record<string, unknown> | null | undefined, catalog: readonly Analysis[] | undefined): AnalysisId | null {
   const read = config?.files_read;
@@ -191,14 +192,16 @@ export function toolOfTable(path: string, catalog: readonly Analysis[] | undefin
 export const RUN_RECORD = "run_config.json";
 
 /** A Methods paragraph built only from what a run record (run_config.json, or the Analyze panel's equivalent) states,
-    and the files the run could not measure (`skipped`, its failures.csv): those are never counted as measured. */
-export function methodsParagraph(config: Record<string, unknown> | null | undefined, catalog?: readonly Analysis[], tested?: Tested | null, skipped: readonly string[] = []): string {
-  const read = readRecord(config, catalog);
+    and the files the run could not measure (`skipped`, its failures.csv): those are never counted as measured,
+    nor among their condition's samples. */
+export function methodsParagraph(config: Record<string, unknown> | null | undefined, catalog?: readonly Analysis[], tested?: Tested | null, skipped: readonly SkippedFile[] = []): string {
+  const measured = withoutSkipped(config, skipped);
+  const read = readRecord(measured, catalog);
   const r = read && { ...read, skipped };
-  if (!r || !isObj(config)) return "";
-  const m = isObj(config.resolved) ? config.resolved : config;
+  if (!r || !isObj(measured)) return "";
+  const m = isObj(measured.resolved) ? measured.resolved : measured;
   const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : [fallbackSentence(r)];
-  sentences.push(blankNamedSentence(r));
+  sentences.push(...dataNoteSentences(config), blankNamedSentence(r));
   if (r.commit) sentences.push(`Library source revision ${r.commit}.`);
   return sentences.filter(Boolean).join(" ");
 }

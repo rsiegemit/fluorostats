@@ -92,7 +92,7 @@ test("a condition's chosen colour is the group colour the run is given, in its c
   const checked = page.waitForRequest((r) => {
     if (!r.url().endsWith("/api/manifests/validate")) return false;
     const groups = (r.postDataJSON() as { manifest: { groups: { name: string; color?: string }[] } }).manifest.groups;
-    return groups.find((g) => g.name === "Control")?.color === token("--fig-c-5"); // reddish purple on white (not the screen's --c-5)
+    return groups.find((g) => g.name === "Control")?.color === token("--fig-c-3"); // reddish purple on white (not the screen's --c-3)
   });
   await control.getByRole("radiogroup", { name: "Colour of Control" }).getByRole("radio", { name: "Reddish purple" }).click();
   await checked;

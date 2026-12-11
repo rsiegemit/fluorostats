@@ -25,8 +25,8 @@ test("Find rounded structures previews on b1: 2 structures, their share of the g
   expect(body.path).toMatch(/\/B\/b1\.tif$/);
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
   await expect(stat(readout(page), "Structures found")).toHaveText(/^Structures found\s*2$/);
-  await expect(stat(readout(page), "Share of gel volume")).toHaveText(/^Share of gel volume\s*\d+(\.\d+)?\s*%$/);
-  const share = Number((await stat(readout(page), "Share of gel volume").innerText()).match(/([\d.]+)\s*%/)![1]);
+  await expect(stat(readout(page), "Share of material volume")).toHaveText(/^Share of material volume\s*\d+(\.\d+)?\s*%$/);
+  const share = Number((await stat(readout(page), "Share of material volume").innerText()).match(/([\d.]+)\s*%/)![1]);
   expect(share).toBeGreaterThan(0);
   expect(share).toBeLessThan(100);
   // The Results list below gives the other numbers, not the readout's again.
@@ -45,7 +45,7 @@ test("Find rounded structures previews on b1: 2 structures, their share of the g
   await expect(page.getByRole("region", { name: "Viewer" }).getByText("Found per depth", { exact: true })).toBeVisible();
 
   // The methods sentence states the settings and the version.
-  const methods = panel.getByText(/^Tracer-enriched domains were segmented with fluorostats \S+ using its domain analysis\./);
+  const methods = panel.getByText(/^Domains brighter than their surroundings were segmented with fluorostats \S+ using its domain analysis\./);
   await expect(methods).toBeVisible();
   // the channel by its dye, or "first channel" when the file names none; never "channel 0"
   await expect(methods).toContainText(/Each z-stack \([^)]+\)/);
@@ -73,7 +73,7 @@ test("changing Brighter than surroundings by re-runs the preview with the new va
   await enrich.press("Enter");
   await rerun;
   await expect(panel.getByRole("slider", { name: "Brighter than surroundings by" })).toHaveValue("3");
-  await expect(panel.getByText(/Tracer-enriched domains/)).toContainText("enrichment threshold 3×");
+  await expect(panel.getByText(/Domains brighter than their surroundings/)).toContainText("enrichment threshold 3×");
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
   await expect(stat(readout(page), "Structures found")).toHaveText(/^Structures found\s*\d+$/);
   // One sentence says what the change did, with the old and new values.
@@ -105,10 +105,10 @@ test("Dye penetration with depth on b1 draws the depth profile and reports AUC v
   await expect(chart).toHaveAttribute("aria-valuetext", /^[\d.,]+ µm deep, [\d.,−-]+ measured/);
   await expect(panel.getByRole("status").filter({ hasText: / µm deep, / })).toHaveCount(1);
   const auc = panel.getByRole("group", { name: "Area under the normalised curve" });
-  for (const window of ["0–100 µm", "0–200 µm", "Full depth"]) {
+  // the windows fit the stack (110.4 µm deep): half its depth and its depth in tidy values, never 0–200 µm
+  for (const window of ["0–50 µm", "0–110 µm", "Full depth"]) {
     await expect(stat(auc, window)).toHaveText(new RegExp(`^${window}\\s*\\d[\\d,.]*\\s*µm$`));
   }
-  // The stack is shallower than 200 µm, and the panel says so.
-  await expect(panel.getByText(/^0–200 µm: The stack covers only/)).toBeVisible();
-  await expect(panel.getByText(/^Probe penetration was quantified with fluorostats/)).toBeVisible();
+  await expect(panel.getByText(/The stack covers only/)).toHaveCount(0);
+  await expect(panel.getByText(/^Signal intensity against depth was quantified with fluorostats/)).toBeVisible();
 });

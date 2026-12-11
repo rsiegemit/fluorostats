@@ -67,6 +67,19 @@ def test_plot_depth_curves_with_none_agg(tmp_path, last_axes):
     assert len(lines) == 1 and lines[0].get_linestyle() == "--"  # one faint aux stack
 
 
+@pytest.mark.parametrize(("window", "end_line"), [((0.0, 100.0), False), ((0.0, 5.0), True)])
+def test_plot_depth_curves_axis_spans_the_data(tmp_path, last_axes, window, end_line):
+    """A shaded window deeper than the stacks (0-100 µm on 10 µm) does not stretch the axis."""
+    res = {"depth_um": np.linspace(0, 10, 8), "normalized": np.ones(8)}
+    rows = [{"group": "A", "stack": "s0", "role": "aux", "result": res}]
+    plot_depth_curves(
+        rows, {"A": None}, {"A": "#3F6AB3"}, "normalized", "y", "t", tmp_path / "c", window
+    )
+    ax = last_axes()
+    assert ax.get_xlim()[1] == pytest.approx(10.0)
+    assert (len(ax.get_lines()) == 2) is end_line  # the stack, and the end line if it shows
+
+
 def test_plot_auc_group_no_primary_vals(tmp_path, last_axes):
     """A group whose stacks are all aux draws no bar but keeps its tick."""
     window = parse_window([0, 10])

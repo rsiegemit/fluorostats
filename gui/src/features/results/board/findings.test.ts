@@ -140,6 +140,16 @@ describe("finding sentences", () => {
     expect(gist([gel, high], [])).toBe("Not tested");
   });
 
+  it("says why nothing was tested when every sample has the same value, in words", () => {
+    const tied = { ...test("A", "B", null, null), reason: "all values tied" };
+    const zero = [group("A", 0, [0, 0]), group("B", 1, [0, 0])];
+    expect(gist(zero, [tied])).toBe("None in any sample");
+    expect(captionLine([tied], zero)).toBe("Not tested: every sample measured 0.");
+    const same = [group("A", 0, [2, 2]), group("B", 1, [2, 2])];
+    expect(gist(same, [tied])).toBe("Every sample the same");
+    expect(captionLine([tied], same)).toBe("Not tested: every sample has the same value.");
+  });
+
   it("captions the pair the finding names, highest against lowest, even when another pair ties on q", () => {
     // the sentence says "Highest in ALMA 1.5%, lowest in GelMA": the caption is that pair, its δ as the run's tables give it
     const ties = [test("ALMA 0.5%", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1.5%", 0.094, -1)];

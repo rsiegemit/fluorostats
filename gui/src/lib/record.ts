@@ -2,7 +2,7 @@
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
 import { ROLE, type Param } from "@/api/types";
-import { isBlankName } from "@/features/library/libraryModel";
+import { isBlankName, namesControl } from "@/features/library/libraryModel";
 import { kindLabel } from "./kindLabel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
@@ -49,7 +49,7 @@ export interface RecordView {
   /** Files a folder run found but left out of its samples, chosen as blanks before the run (`--leave-out`; their paths). */
   blanksLeftOut: string[];
   /** Files a run found but could not measure (its failures.csv, by name): never counted as measured. Not in run_config.json: the caller gives them. */
-  skipped?: readonly string[];
+  skipped?: readonly SkippedFile[];
   /** Files measured as samples whose names look like blanks (no-dye controls): kept as samples (their paths). */
   blankNamedSamples: string[];
   /** Stacks of a depth run deeper than their blank reaches: past it, the blank's last level was subtracted. */
@@ -224,11 +224,11 @@ const INPUT_LABELS: Record<string, string> = { stacks: "Stacks", backgrounds: "B
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : []);
 
-/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples;
-    and the stacks of a depth run deeper than, or of another size than, their blank. */
-const blankChoices = (config: Obj, filesRead: Obj) => ({
+/** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples
+    (in a run that takes blanks, a "control" too: Run asked about it); and the stacks of a depth run deeper than, or of another size than, their blank. */
+const blankChoices = (config: Obj, filesRead: Obj, usesBlank: boolean) => ({
   blanksLeftOut: strings(config.blanks_left_out),
-  blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter(isBlankName),
+  blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter((p) => isBlankName(p) || (usesBlank && namesControl(p))),
   shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   sizedBlanks: sizedBlanksOf(config.blank_size_differs),
   channelFlags: (Array.isArray(config.channel_flags) ? config.channel_flags.filter(isObj) : []).map((f) => ({ stack: str(f.stack) ?? "", kept: f.role !== ROLE.aux })),
@@ -271,8 +271,27 @@ export function withoutLeftOut(config: Record<string, unknown> | null | undefine
   return { ...config, blanks_left_out: config.blanks_left_out.filter((p) => typeof p !== "string" || !gone.has(tail(p))) };
 }
 
+/** A file a run found and could not measure, as its failures.csv names it. */
+export interface SkippedFile {
+  condition: string;
+  file: string;
+}
+
+/** The record without the stacks the run could not measure (`skipped`) among its conditions' stacks, so none is
+    counted among its condition's samples. A folder run's record lists files, not conditions: it is unchanged. */
+export function withoutSkipped(config: Record<string, unknown> | null | undefined, skipped: readonly SkippedFile[]): Record<string, unknown> | null | undefined {
+  if (!isObj(config) || !skipped.length) return config;
+  const gone = (group: string, path: unknown) => typeof path === "string" && skipped.some((s) => s.condition === group && s.file === (path.split(/[\\/]/).pop() ?? ""));
+  const trimmed = (o: unknown) => {
+    if (!isObj(o) || !Array.isArray(o.groups)) return o;
+    const groups = o.groups.map((g) => (isObj(g) && Array.isArray(g.stacks) ? { ...g, stacks: g.stacks.filter((st) => !(isObj(st) && gone(String(g.name ?? ""), st.path))) } : g));
+    return { ...o, groups };
+  };
+  return { ...config, resolved: trimmed(config.resolved), manifest: trimmed(config.manifest) };
+}
+
 /** An analysis or command as the catalogs serve it: what a record is labelled from. */
-type Catalogued = { id: string; title: string; params: readonly Param[] };
+type Catalogued = { id: string; title: string; params: readonly Param[]; uses_blank?: boolean };
 
 /** The settings a record of `tool` is labelled by: its own catalog entry's, then any other entry's of the same name. */
 export function recordParams(tool: string | null, catalog: readonly Catalogued[] = []): ParamsByName {
@@ -341,6 +360,7 @@ export function readRecord(
     channelNames,
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
     unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
-    ...blankChoices(config, filesRead),
+    // whether the run took blanks: the catalog says, else the record (blanks read or given to its conditions)
+    ...blankChoices(config, filesRead, catalog?.find((a) => a.id === tool)?.uses_blank ?? (backgrounds || conditions.some((c) => c.background.length > 0))),
   };
 }

@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { asFinite, basename, fmtNumber } from "./format";
 import { inProse, metricInfo } from "./metrics";
-import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type ShortBlank, type SizedBlank } from "./record";
+import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type ShortBlank, type SizedBlank, type SkippedFile } from "./record";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
@@ -132,11 +132,21 @@ const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seven
 /** A channel by its place when it has no name: "first channel" for index 0 (the files count from 0, people from 1). */
 export const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} channel` : `channel ${ch + 1}`);
 
-/** " (FITC)" by the channel's recorded name; " (first channel)" only when no name was recorded; "" when the channel is not recorded. */
+/** A recorded channel name that names no dye, only a number ("Ch1", "C2", "Channel 3", "ch01"): never written as a dye. */
+const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;
+const isPlaceholder = (name: string) => PLACEHOLDER.test(name.trim());
+
+/** " (FITC)" by the channel's recorded name; " (first channel)" when no name, or only a placeholder, was recorded; "" when the channel is not recorded. */
 function channelPhrase(ch: number | null, name: string | null | undefined): string {
   if (ch === null) return "";
-  return name ? ` (${name})` : ` (${channelOrdinal(ch)})`;
+  return name && !isPlaceholder(name) ? ` (${name})` : ` (${channelOrdinal(ch)})`;
 }
+
+/** The depth run's dye name for figures when the user gave one: the analysis's own default ("Signal") names nothing. */
+const namedSignal = (label: unknown, analysis: Analysis | undefined) => {
+  const s = str(label);
+  return s && s !== analysis?.params.find((p) => p.name === "signal_label")?.default ? s : null;
+};
 
 const channelOf = (r: RecordView, m: Obj) => {
   const ch = asFinite(m.channel);
@@ -231,8 +241,9 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const nSurf = asFinite(m.n_surface);
   const r2 = asFinite(m.fit_r2_threshold);
   return [
-    `Probe penetration was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
-    `For each z-stack${channelPhrase(ch, name || str(m.signal_label))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
+    `Signal intensity against depth was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
+    skippedSentence(r.skipped ?? []),
+    `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}.`,
     r.blanked ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
@@ -253,19 +264,17 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
   const large = asFinite(m.large_diameter_um);
   const settings = settingsWords(m.params, analysis);
   return [
-    `Tracer-enriched domains were segmented with ${versionPhrase(r)} using its domain analysis.`,
+    `Domains brighter than their surroundings were segmented with ${versionPhrase(r)} using its domain analysis.`,
     `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
     settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
     large !== null ? `Domains of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
-    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and tracer enrichment inside domains relative to the surrounding gel were measured.",
+    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and signal enrichment inside domains relative to the surrounding material were measured.",
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures", tested),
   ];
 };
 
 /** A channel as the interface names it: its recorded name, else its number counted from 1. */
-/** A recorded channel name that names no dye, only a number ("Ch1", "C2", "Channel 3", "ch01"): never written as a dye. */
-const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;
 const channelWord = (r: RecordView, i: number) => {
   const name = (r.channelNames[i] ?? "").trim();
   return name && !PLACEHOLDER.test(name) ? name : String(i + 1);
@@ -380,10 +389,11 @@ function quantSentences(is3d: boolean): SentenceFn {
 }
 
 /** Files a run found and could not measure, by name (up to three), or "". */
-function skippedSentence(names: readonly string[]): string {
+function skippedSentence(skipped: readonly SkippedFile[]): string {
+  const names = skipped.map((s) => s.file);
   const n = names.length;
   if (n === 0) return "";
-  return `${countWord(n)} further ${n === 1 ? "file" : "files"}${fileNames(names)} could not be read and ${n === 1 ? "was" : "were"} not measured.`;
+  return `${countWord(n)} further ${n === 1 ? "file" : "files"}${fileNames(names)} could not be measured and ${n === 1 ? "was" : "were"} left out of the results.`;
 }
 
 /** A folder run's comparisons, as its comparisons table records them (pvalues.csv), or "" when it records none. */

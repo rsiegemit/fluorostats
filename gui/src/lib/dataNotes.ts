@@ -1,0 +1,92 @@
+// What a run noted about its data (run_config.json's `notes`, the command line's
+// `notes.DataNote`): a pixel size it did not find, a time-lapse read as one time point,
+// a channel taken by position, saturated or NaN voxels. Said in the run's header, its
+// record and its Methods paragraph, never only in its log.
+
+import { isObj } from "./record";
+
+export interface DataNote {
+  code: string;
+  text: string;
+}
+
+/** The run's notes on its data (none for a run that records none, or an older run). */
+export function runDataNotes(config: unknown): DataNote[] {
+  const raw = isObj(config) && Array.isArray(config.notes) ? config.notes.filter(isObj) : [];
+  return raw.flatMap((n) => (typeof n.code === "string" && typeof n.text === "string" ? [{ code: n.code, text: n.text }] : []));
+}
+
+/** Whether every file the run read records no pixel size and none was given for the run: its lengths, areas and
+    densities are all in pixels (1 µm per pixel was assumed). A run of some calibrated files keeps µm, and says which
+    files are in pixels in its notes. */
+export function measuredInPixels(config: unknown): boolean {
+  const notes = runDataNotes(config);
+  const bare = new Set(notes.filter((n) => n.code === "uncalibrated" && /no (z\/)?y\/x calibration/.test(n.text)).map((n) => noteFile(n.text)));
+  const read = isObj(config) && isObj(config.files_read) ? config.files_read : {};
+  const files = [read.files, read.stacks].find(Array.isArray) ?? [];
+  return bare.size > 0 && bare.size >= files.length && !notes.some((n) => n.code === "pixel_size_given");
+}
+
+/** The file a note is about: its leading "folder/name.ext: " (`notes.about`), else the whole note. */
+const noteFile = (text: string) => /^([^:]+\.[A-Za-z0-9]+): /.exec(text)?.[1] ?? text;
+
+/** The notes by kind, each kind with how many files it names and its notes' texts, in the order first noted. */
+function byKind(config: unknown): { code: string; n: number; texts: string[] }[] {
+  const kinds = new Map<string, string[]>();
+  for (const note of runDataNotes(config)) kinds.set(note.code, [...(kinds.get(note.code) ?? []), note.text]);
+  return [...kinds].map(([code, texts]) => ({ code, n: new Set(texts.map(noteFile)).size, texts }));
+}
+
+/** "3 files", "1 time-lapse file". */
+const files = (n: number, kind = "") => `${n} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;
+const maxOverTime = (texts: readonly string[]) => texts.some((t) => /maximum over time/.test(t));
+
+const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> = {
+  uncalibrated: (n) => `${files(n)} with no pixel size: lengths, areas and densities are in pixels`,
+  pixel_size_given: (n) => `${files(n)} measured with the pixel size given for the run`,
+  time_points: (n, texts) => `${files(n, "time-lapse")}: ${maxOverTime(texts) ? "the maximum over time was measured" : "only the first time point was measured"}`,
+  index_axis: (n) => `${files(n)} with several positions or steps: only the first was read`,
+  channel_position: (n) => `${files(n)} measured on a channel taken by position, not by name`,
+  saturated: (n) => `${files(n)} with saturated pixels`,
+  nan: (n) => `${files(n)} with voxels that are not a number`,
+  negative: (n) => `${files(n)} with values below zero`,
+  no_contrast: (n) => `${files(n)} with no contrast (one value everywhere)`,
+  lossy: (n) => `${files(n, "lossy JPEG")} measured`,
+  time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample, tested as independent`,
+  time_points_as_conditions: (n) => `${files(n)} in every time-point condition: the comparisons do not pair them`,
+};
+
+/** The notes as one warning per kind (how many files, and each note behind it); a kind this interface does not know is said as written. */
+export function dataNoteWarnings(config: unknown): { summary: string; detail: string }[] {
+  return byKind(config).map(({ code, n, texts }) => ({ summary: SUMMARY[code]?.(n, texts) ?? texts[0]!, detail: texts.join(" ") }));
+}
+
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+/** "Two files", "12 files", starting a sentence. */
+const Files = (n: number, kind = "") => `${WORDS[n] ?? n} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;
+const was = (n: number) => (n === 1 ? "was" : "were");
+
+/** The pixel size a run gave its uncalibrated files, as its note words it ("y 0.5 µm, x 0.5 µm"), or "". */
+const givenSize = (texts: readonly string[]) => /given for the run \(([^)]*)\)/.exec(texts[0] ?? "")?.[1] ?? "";
+
+const SENTENCE: Record<string, (n: number, texts: readonly string[]) => string> = {
+  uncalibrated: (n) => `${Files(n)} recorded no pixel size; ${n === 1 ? "its" : "their"} lengths, areas and densities are in pixels (1 µm per pixel was assumed), not micrometres.`,
+  pixel_size_given: (n, texts) => `${Files(n)} recorded no pixel size and ${was(n)} measured with the size given for the run${givenSize(texts) ? ` (${givenSize(texts)})` : ""}.`,
+  time_points: (n, texts) => `${Files(n)} ${was(n)} ${n === 1 ? "a time-lapse" : "time-lapses"}; ${maxOverTime(texts) ? "the maximum over time at every voxel" : "only the first time point"} was measured.`,
+  index_axis: (n) => `${Files(n)} held several positions or steps; only the first was read.`,
+  channel_position: (n) => `In ${files(n)}, no channel name showed which channel to measure; it was taken by its position.`,
+  saturated: (n) => `${Files(n)} had saturated pixels (at the largest value of the data type), so the brightest intensities are clipped.`,
+  nan: (n) => `${Files(n)} held voxels that are not a number (masked, or outside a registered field); they were left out of intensity profiles and counted as background where the signal was segmented.`,
+  negative: (n, texts) => (texts.some((t) => /set to 0/.test(t)) ? `In ${files(n)}, values below zero (signed data) were set to 0 before the depth profiles were measured.` : `${Files(n)} held values below zero (signed data).`),
+  no_contrast: (n) => `${Files(n)} held one value everywhere (no contrast).`,
+  lossy: (n) => `${Files(n, "lossily compressed JPEG")} ${was(n)} measured; JPEG intensities are not those imaged.`,
+  time_points_as_samples: (n) =>
+    `The time points of ${n === 1 ? "one time-lapse file were" : `${n} time-lapse files were each`} counted as samples of one condition; they are repeated measures of the same sample, and the tests treated them as independent samples (pseudo-replication), so their p-values are too small.`,
+  time_points_as_conditions: (n) =>
+    `${Files(n)} ${was(n)} measured at each time point, time being the condition; the same samples were in every condition, and the comparisons between time points did not pair them.`,
+};
+
+/** The Methods paragraph's sentences on the run's data, one per kind of note it knows. */
+export function dataNoteSentences(config: unknown): string[] {
+  return byKind(config).flatMap(({ code, n, texts }) => (SENTENCE[code] ? [SENTENCE[code](n, texts)] : []));
+}

@@ -1,6 +1,7 @@
 import type { Analysis, Param } from "@/api/types";
 import { methodsParagraph } from "./analyses";
 import { testedOf } from "./methods";
+import { CATALOG } from "@/test/catalog";
 import labelled from "@/test/catalogLabels.json";
 import { RECORD_LABELS, describeSetting, readRecord, recordParams, settingLabel, settingValue } from "./record";
 
@@ -193,7 +194,7 @@ describe("settings as the analysis form labels them", () => {
       manifest_fields: [],
       group_fields: [],
       params: [
-        param({ name: "channel", label: "Tracer channel", kind: "channel" }),
+        param({ name: "channel", label: "Signal channel", kind: "channel" }),
         param({ name: "surface", label: "Gel surface", kind: "choice", choice_labels: { detect: "Detect automatically" } }),
         param({ name: "reducer", label: "Slice average", kind: "choice" }),
         param({ name: "enrich", label: "Brighter than surroundings by", kind: "number", unit: "×" }),
@@ -244,7 +245,7 @@ describe("settings as the analysis form labels them", () => {
   });
 
   it("names channels when the record has their names", () => {
-    expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Tracer channel", value: "FITC-dextran" });
+    expect(byKey(readRecord(domains, catalog)).get("channel")).toMatchObject({ label: "Signal channel", value: "FITC-dextran" });
     const bare = { ...domains, resolved: { ...domains.resolved, channel_names: undefined } };
     expect(byKey(readRecord(bare, catalog)).get("channel")?.value).toBe("Channel 2"); // index 1, counted from 1 as the form counts
     // a reader's stand-in ("Ch2") is no dye: the channel is named by its place, as the form names it
@@ -281,6 +282,10 @@ describe("methodsParagraph", () => {
     // with no name recorded, its place in words
     const bare = { ...depth, resolved: { ...depth.resolved, signal_label: undefined, channel_names: undefined } };
     expect(methodsParagraph(bare)).toContain("(first channel)");
+    // the analysis's default figure label ("Signal") names no channel
+    const unnamed = { ...depth, resolved: { ...depth.resolved, signal_label: "Signal", channel_names: undefined } };
+    const served = CATALOG.map((a) => (a.id === "depth" ? { ...a, tested_metrics: [], params: [{ name: "signal_label", default: "Signal" } as Param] } : a));
+    expect(methodsParagraph(unnamed, served)).toContain("For each z-stack (first channel)");
     expect(text).toContain("surface detected locally");
     expect(text).toContain("first 3 slices");
     expect(text).toContain("0–100 µm, 0–200 µm and full depth");
@@ -370,9 +375,10 @@ describe("methodsParagraph", () => {
   });
 
   it("says when files named like blanks were measured as samples, in a folder run or an experiment", () => {
-    const kept = { ...quant3d, files_read: { files: ["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/B/b1.tif"], output_dir: "/out" } };
-    expect(readRecord(kept)!.blankNamedSamples).toEqual(["/d/Control/Control 1.tif", "/d/Control/Control 2.tif"]);
-    expect(methodsParagraph(kept)).toContain("Two files named like a blank (Control 1.tif and Control 2.tif) were measured as samples, not as blanks.");
+    // a run without blanks: a Control group's stacks are samples, only a name that says "blank" is noted
+    const kept = { ...quant3d, files_read: { files: ["/d/Control/Control 1.tif", "/d/B/no fluo.tif", "/d/B/blank 2.tif", "/d/B/b1.tif"], output_dir: "/out" } };
+    expect(readRecord(kept)!.blankNamedSamples).toEqual(["/d/B/no fluo.tif", "/d/B/blank 2.tif"]);
+    expect(methodsParagraph(kept)).toContain("Two files named like a blank (no fluo.tif and blank 2.tif) were measured as samples, not as blanks.");
     const one = { ...depth, files_read: { stacks: ["/d/A/control.oib"], backgrounds: ["/d/A/blank.oib"] } };
     expect(methodsParagraph(one)).toContain("One file named like a blank (control.oib) was measured as a sample, not as a blank.");
     expect(methodsParagraph(depth)).not.toContain("named like a blank");

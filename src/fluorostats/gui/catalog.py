@@ -70,6 +70,39 @@ CONDITION_LABELS = {
     "filename": "File name",
 }
 
+# How an analysis reads its files (`cli_measure.reading_options`): job options of every
+# analysis, never manifest keys.
+READING_TEXT: dict[str, Text] = {
+    "time_points": Text(
+        "Time-lapse files",
+        "Which time of a time-lapse is measured: its first time point, the brightest value "
+        "over time at every voxel, or each time point as a sample of its own (a folder "
+        "analysis; an experiment asks before its run). Other files are not affected.",
+        True,
+        labels={
+            "first": "First time point",
+            "max": "Maximum over time",
+            "each": "Each time point, as a sample",
+        },
+    ),
+    "pixel_size_um": Text(
+        "Pixel size, for files without one",
+        "Used only for files that record no pixel size; files that record one keep it. "
+        "Empty: such files are measured in pixels.",
+        True,
+        unit="µm",
+        kind="text",
+    ),
+    "z_step_um": Text(
+        "Z-step, for stacks without one",
+        "Used only for stacks that record no z-step; stacks that record one keep it. "
+        "Empty: such stacks are measured in slices.",
+        True,
+        unit="µm",
+        kind="text",
+    ),
+}
+
 # The words of every quant command option the GUI shows (`forms.click_params`).
 QUANT_TEXT: dict[str, Text] = {
     "condition_from": Text(
@@ -192,11 +225,12 @@ QUANT_TEXT: dict[str, Text] = {
         range=(1.0, float(MAX_DOWNSAMPLE), 1.0),
     ),
     "workers": WORKERS_TEXT,
+    **READING_TEXT,
 }
 
 # 2D coverage reads single-slice images: its specks and signal are pixels, not voxels.
 QUANT2D_TEXT: dict[str, Text] = {
-    **QUANT_TEXT,
+    **{k: t for k, t in QUANT_TEXT.items() if k != "z_step_um"},  # a 2D image has no z
     "threshold_scale": QUANT_TEXT["threshold_scale"]._replace(
         help="Multiplies the automatic threshold: below 1 counts fainter pixels as signal."
     ),
@@ -207,8 +241,9 @@ QUANT2D_TEXT: dict[str, Text] = {
 
 
 def _workers(command: str) -> list[Param]:
-    """A manifest analysis's ``--workers`` setting: a job option, not a manifest key."""
-    return click_params(_cli.commands[command], {"workers": WORKERS_TEXT})
+    """A manifest analysis's ``--workers`` and reading settings (`READING_TEXT`): job
+    options, not manifest keys."""
+    return click_params(_cli.commands[command], {"workers": WORKERS_TEXT, **READING_TEXT})
 
 
 def click_defaults(command: str) -> dict[str, Any]:
@@ -239,7 +274,7 @@ def click_bounds(command: str) -> dict[str, Bound]:
 DOMAIN_SETTINGS = {
     "enrich": (
         "Brighter than surroundings by",
-        "How much brighter than the gel around it a region must be.",
+        "How much brighter than the material around it a region must be.",
         False,
         "×",
         1.1,
@@ -257,7 +292,7 @@ DOMAIN_SETTINGS = {
     ),
     "min_signal_fraction": (
         "Minimum signal fraction",
-        "Only depths where the tracer is at least this fraction of its peak.",
+        "Only depths where the signal is at least this fraction of its peak.",
         True,
         None,
         0.05,
@@ -266,7 +301,7 @@ DOMAIN_SETTINGS = {
     ),
     "n_sigma": (
         "Noise margin",
-        "How many noise levels above the gel a region must also be.",
+        "How many noise levels above the material around it a region must also be.",
         True,
         "σ",
         1.0,
@@ -362,7 +397,7 @@ def _domains_run_params() -> list[Param]:
         Param(
             name="smooth_sigma_um",
             label="Smoothing (depth, height, width)",
-            help="How much the tracer is blurred before structures are found, in µm along "
+            help="How much the signal is blurred before structures are found, in µm along "
             "depth, then across.",
             kind="numbers",
             count=3,
@@ -388,21 +423,21 @@ def _domains_analysis() -> Analysis:
     return Analysis(
         id="domains",
         title="Find rounded structures",
-        summary="Count and measure regions brighter than the gel around them, such as dextran-rich droplets: size, number, depth, and fluorescence inside versus outside.",
+        summary="Count and measure regions brighter than the material around them (for example phase-separated domains): size, number, depth, and fluorescence inside versus outside. To count cells or nuclei, use 3D network and coverage with Count objects.",
         input="manifest",
         needs="Stacks grouped by condition, ideally with a blank (no-dye) stack per condition.",
         params=[
             Param(
                 name="channel",
-                label="Tracer channel",
-                help="The channel with the soaked dye.",
+                label="Signal channel",
+                help="The channel to measure.",
                 kind="channel",
                 **CHANNEL_BOUND.param(),
                 default=domains_batch.DEFAULTS["channel"],
             ),
             Param(
                 name="surface",
-                label="Gel surface",
+                label="Sample surface",
                 help="Where depth 0 is.",
                 kind="choice",
                 default=domains_batch.DEFAULTS["surface"],
@@ -498,8 +533,8 @@ def _depth_analysis() -> Analysis:
             ),
             Param(
                 name="surface",
-                label="Gel surface",
-                help="Detect it when stacks start above the gel or the gel is tilted.",
+                label="Sample surface",
+                help="Detect it when stacks start above the sample or the sample is tilted.",
                 kind="choice",
                 default=_DEPTH["surface"],
                 choices=list(SURFACE_MODES),
@@ -517,7 +552,7 @@ def _depth_analysis() -> Analysis:
             Param(
                 name="retention_depths_um",
                 label="Signal left at depths",
-                help="Depths below the surface in µm, separated by commas, e.g. 96, 240: each "
+                help="Depths below the surface in µm, separated by commas, e.g. 50, 150: each "
                 "stack's signal there as a share of its surface signal. Empty for none.",
                 kind="text",
                 default="",
@@ -583,7 +618,7 @@ def _viability_depth_params() -> list[Param]:
             name="depth_profile",
             label="Live and dead by depth",
             help="Also measures live, dead and viability in every slice, to show whether "
-            "cells die deeper in the gel.",
+            "cells die deeper in the sample.",
             kind="boolean",
             default=False,
             advanced=True,
@@ -635,7 +670,7 @@ def _viability_analysis() -> Analysis:
             Param(
                 name="live_channel",
                 label="Live channel",
-                help="Calcein or similar; leave empty to detect from channel names.",
+                help="Calcein or similar; leave empty to choose from channel names.",
                 kind="channel",
                 **CHANNEL_BOUND.param(),
                 default=None,
@@ -643,7 +678,7 @@ def _viability_analysis() -> Analysis:
             Param(
                 name="dead_channel",
                 label="Dead channel",
-                help="Propidium iodide or similar; leave empty to detect.",
+                help="Propidium iodide or similar; leave empty to choose from channel names.",
                 kind="channel",
                 **CHANNEL_BOUND.param(),
                 default=None,
@@ -728,11 +763,9 @@ def _optional(command: str) -> dict[str, list[str]]:
 
 
 def catalog() -> list[Analysis]:
-    """Every analysis the GUI offers, in the order the UI lists them."""
+    """Every analysis the GUI offers, in the order the UI lists them: the general
+    ones first, the ones made for one kind of experiment after."""
     return [
-        _domains_analysis(),
-        _depth_analysis(),
-        _viability_analysis(),
         Analysis(
             id="quant3d",
             title="3D network and coverage",
@@ -757,6 +790,9 @@ def catalog() -> list[Analysis]:
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant2d"),
         ),
+        _viability_analysis(),
+        _depth_analysis(),
+        _domains_analysis(),
     ]
 
 

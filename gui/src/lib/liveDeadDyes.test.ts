@@ -9,5 +9,8 @@ describe("channel names that say Live/Dead", () => {
     expect(namesLiveDead(["FITC"])).toBe(false);
     expect(namesLiveDead(["Pipette"])).toBe(false);
     expect(namesLiveDead([])).toBe(false);
+    // a reporter marks cells whatever their state: GFP is no live dye
+    expect(namesLiveDead(["GFP", "SYTOX Green"])).toBe(false);
+    expect(namesLiveDead(["EGFP", "mCherry"])).toBe(false);
   });
 });

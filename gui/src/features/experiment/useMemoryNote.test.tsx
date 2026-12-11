@@ -11,7 +11,7 @@ const GB = 1e9;
 const pool = { name: "downsample_xy", label: "Pool pixels across", kind: "integer", default: 1 };
 const QUANT3D = { id: "quant3d", preview_fields: ["downsample_xy"], params: [pool] } as unknown as Analysis;
 const DEPTH = { id: "depth", preview_fields: ["windows"], params: [] } as unknown as Analysis;
-const TOO_BIG: PreviewEstimate = { peak_bytes: 34 * GB, limit_bytes: 24 * GB, seconds: 128, fits: false, downsample_xy: 3, region: [0, 1, 0, 1], region_seconds: 1 };
+const TOO_BIG: PreviewEstimate = { peak_bytes: 34 * GB, analysis_bytes: 34 * GB, limit_bytes: 24 * GB, seconds: 128, fits: false, downsample_xy: 3, region: [0, 1, 0, 1], region_seconds: 1 };
 const PATH = "/data/Tubes/tube 1.tif";
 
 const wrapper = ({ children }: { children: ReactNode }) => (

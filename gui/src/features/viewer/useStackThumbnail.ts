@@ -10,7 +10,7 @@ const AFTER_MS = 1500;
     others, once per stack: the server already holds the open stack, so this reads no file. */
 export function useStackThumbnail(meta: StackMeta): void {
   useEffect(() => {
-    const timer = window.setTimeout(() => requestThumb(meta.path, api.thumbUrl(meta.path, 0, 2 * THUMB_SIZE), true), AFTER_MS);
+    const timer = window.setTimeout(() => requestThumb(meta.path, api.pictureUrl(meta.path, 2 * THUMB_SIZE), true), AFTER_MS);
     return () => window.clearTimeout(timer);
   }, [meta.path]);
 }

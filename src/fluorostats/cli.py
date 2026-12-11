@@ -13,7 +13,7 @@ import matplotlib
 
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_quant, cli_stats
 from . import io as iq_io
-from . import parallel, report, segment, skeleton
+from . import notes, parallel, report, segment, skeleton
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
 from .gui_defaults import DEFAULT_MAX_JOBS, WORKDIR_IN_HOME
 
@@ -74,9 +74,12 @@ def quant_inputs(
 
 
 @click.group()
-def cli():
+@click.pass_context
+def cli(ctx):
     """FluoroStats — Universal fluorescence microscopy image quantification."""
     matplotlib.use("Agg")  # every command writes figures to files; none opens a window
+    # what a run must disclose about its data, recorded in its run_config.json
+    ctx.with_resource(notes.recording())
 
 
 @cli.command()
@@ -101,6 +104,7 @@ def formats():
 @click.argument("manifest", type=click.Path(exists=True))
 @_manifest_output_option
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def depth_cmd(manifest, output_dir, overwrite, workers):
     """Depth-penetration analysis from a JSON manifest.
@@ -126,6 +130,7 @@ def depth_cmd(manifest, output_dir, overwrite, workers):
 @click.argument("manifest", type=click.Path(exists=True))
 @_manifest_output_option
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def viability_cmd(manifest, output_dir, overwrite, workers):
     """Live/Dead viability analysis from a JSON manifest.
@@ -151,6 +156,7 @@ def viability_cmd(manifest, output_dir, overwrite, workers):
 @click.argument("manifest", type=click.Path(exists=True))
 @_manifest_output_option
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def domains_cmd(manifest, output_dir, overwrite, workers):
     """Tracer-enriched domain analysis from a JSON manifest.
@@ -273,6 +279,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @cli_options.densities_option
 @cli_options.plot_look_options
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def quant3d(
     input_dir,
@@ -332,6 +339,7 @@ def quant3d(
     found, labels_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
+    files = cli_measure.each_time_point(files)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
     workers = parallel.resolve_workers(workers, files)
@@ -452,6 +460,7 @@ def quant3d(
 @cli_options.coverage_tiling_options
 @cli_options.plot_look_options
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def quant2d(
     input_dir,
@@ -502,6 +511,7 @@ def quant2d(
     found, labels_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
+    files = cli_measure.each_time_point(files)
     if not files:
         raise click.UsageError(
             f"No image files found in {input_path} "

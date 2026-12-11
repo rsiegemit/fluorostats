@@ -27,12 +27,15 @@ export const isGroupedKind = (k: AnalysisId) => GROUPED_KINDS.includes(k);
 export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly string[] = []): ManifestGroup[] {
   const gone = new Set(leaveOut);
   return draft.conditions.flatMap((c) => {
-    const stacks = c.stacks.filter((st) => st.role === ROLE.primary && !gone.has(st.path)).map((st) => ({ label: stackLabel(c, st), path: st.path }));
+    const stacks = c.stacks.filter((st) => st.role === ROLE.primary && !gone.has(st.path)).map((st) => ({ label: stackLabel(c, st), path: st.path, ...timePointOf(st) }));
     if (!stacks.length) return [];
     const color = figureHexOf(colors, c.color) || colors[CONTROL_SERIES]!;
     return [{ name: c.name.trim(), color, ...(c.id === draft.control ? { control: true } : {}), stacks }];
   });
 }
+
+/** A stack's `time_point` in a manifest: one time point of a time-lapse, or nothing. */
+const timePointOf = (st: DraftStack) => (st.timePoint === undefined ? {} : { time_point: st.timePoint });
 
 /** Whether an analysis's stacks take a role, so extra fields stay out of the means. */
 export const usesExtras = (k: AnalysisId) => ANALYSES[k].extras;
@@ -50,7 +53,7 @@ function settingsPart(analysis: Analysis, s: Settings, extras: Record<string, un
 /** One condition as a manifest group, with only the group keys its driver accepts. */
 function group(kind: ManifestKind, fields: readonly string[], c: Condition, colorHex: string, isControl: boolean): ManifestGroup {
   const stacks = c.stacks.map((st: DraftStack) =>
-    ANALYSES[kind].extras ? { label: stackLabel(c, st), path: st.path, role: st.role } : { label: stackLabel(c, st), path: st.path },
+    ANALYSES[kind].extras ? { label: stackLabel(c, st), path: st.path, role: st.role, ...timePointOf(st) } : { label: stackLabel(c, st), path: st.path, ...timePointOf(st) },
   );
   // spaces around a name (a folder's "   Gel") are not part of it; the stacks' paths keep the folder's own
   const g: ManifestGroup = { name: c.name.trim(), stacks };
@@ -152,7 +155,7 @@ export function loadManifest(m: Manifest, folder: string | null, kind: ManifestK
       stacks: [],
     };
     const stacks = (g.stacks ?? []).map((st) => {
-      const s = { ...makeStack(String(st.path)), role: st.role === ROLE.aux ? ROLE.aux : ROLE.primary };
+      const s = { ...makeStack(String(st.path)), role: st.role === ROLE.aux ? ROLE.aux : ROLE.primary, ...(typeof st.time_point === "number" ? { timePoint: st.time_point } : {}) };
       return { ...s, label: st.label === stackLabel(c, s) ? null : String(st.label) };
     });
     return { ...c, stacks };

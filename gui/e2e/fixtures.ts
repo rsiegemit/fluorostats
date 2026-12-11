@@ -8,6 +8,9 @@ import { BASE_URL, E2E_BASE, TOKEN } from "./env";
 
 const TOKEN_HEADER = "X-Fluorostats-Token";
 
+/** Where the interface remembers the analysis chosen last (lib/defaultAnalysis.ts). */
+export const LAST_ANALYSIS_KEY = "fluorostats.lastAnalysis";
+
 export { expect };
 
 /** In Results › Tables, open the table named `words` ("Per stack", or a file name the app has no words for):
@@ -27,6 +30,9 @@ export const dataRoot = () => realpathSync(path.join(E2E_BASE, "data"));
 
 /** Open the launch URL so the server sets the token cookie, then land on `to`. */
 export async function login(page: Page, to = "/"): Promise<void> {
+  // the fixtures are tracer stacks: these specs start as a user who last chose "Find rounded structures"
+  // (a fresh profile opens on the general analysis instead: generalize.spec)
+  await page.addInitScript((key) => localStorage.getItem(key) ?? localStorage.setItem(key, "domains"), LAST_ANALYSIS_KEY);
   await page.goto(`/?token=${TOKEN}`);
   await expect(page).toHaveURL(/\/$/);
   if (to === "/") return;
@@ -89,9 +95,13 @@ export const libraryList = (page: Page, folder: string) => page.getByRole("listb
 export const fileRow = (list: Locator, name: string) =>
   list.getByRole("option").filter({ has: list.page().getByText(name, { exact: true }) });
 
-/** In the library, list the files it keeps back (a CSV outside a run is one: it may be any download). */
+/** In the library, list the files it keeps back (a CSV beside stacks, outside a run: it may be any download); a folder
+    of tables lists its tables already. */
 export async function showOtherFiles(page: Page): Promise<void> {
-  await page.getByRole("dialog", { name: "Library" }).getByRole("button", { name: /^Show (1 other file|\d+ other files)$/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Library" });
+  await sheet.getByRole("listbox").first().waitFor();
+  const more = sheet.getByRole("button", { name: /^Show (1 other file|\d+ other files)$/ });
+  if (await more.count()) await more.click();
 }
 
 /** In Explore, slide the library in: "Open a folder…" with nothing open, "Library" from the rail with a stack open. */

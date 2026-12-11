@@ -1,3 +1,4 @@
+import { sliceMismatch } from "@/features/analyze/requests";
 import { useEffect, useRef, useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
@@ -5,6 +6,7 @@ import type { AnalysisId } from "@/api/types";
 import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
+import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { SurfaceHint } from "@/features/analyze/SurfaceHint";
@@ -17,10 +19,12 @@ import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { DuplicatesQuestion } from "./Duplicates";
 import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
+import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { BlankNoteList } from "./BlankNoteList";
 import s from "./RunPanel.module.css";
+import { shownConditionNames } from "./naming";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
 export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
@@ -59,9 +63,14 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
         <Menu
           label="Analysis"
           value={ex.analysis?.id ?? ""}
-          items={ex.analyses.map((a) => ({ value: a.id, label: a.title }))}
+          items={ex.analyses.map((a) => {
+            // an analysis of depth on 2D pictures (or 2D coverage on z-stacks) is greyed with why, never offered to fail later
+            const unfit = a.id !== ex.analysis?.id && sliceMismatch(a, "", ex.firstSlices) ? (ex.firstSlices === 1 ? "needs a z-stack" : "needs 2D images") : null;
+            return { value: a.id, label: unfit ? `${a.title} (${unfit})` : a.title, disabled: !!unfit };
+          })}
           onChange={(id) => {
             ex.setAnalysisId(id as AnalysisId);
+            rememberAnalysis(id as AnalysisId);
             ex.clearSubmitError();
           }}
         >
@@ -76,6 +85,10 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
 /** Which condition is the control: the others are read against it, and it is drawn in grey. */
 function ControlRow({ ex }: { ex: Experiment }) {
   const none = "";
+  const { conditions, control } = ex.draft;
+  // closed, the control shows as its header does: cut apart from the others, never two alike
+  const at = conditions.findIndex((c) => c.id === control);
+  const shown = at >= 0 && conditions[at]!.name ? shownConditionNames(conditions.map((c) => c.name))[at] : undefined;
   return (
     <Field label="Control condition" help="The condition the others are read against (not the blank, which is a background image). It is drawn in grey.">
       <Menu
@@ -83,6 +96,7 @@ function ControlRow({ ex }: { ex: Experiment }) {
         value={ex.draft.control ?? none}
         items={[{ value: none, label: "None" }, ...ex.draft.conditions.map((c) => ({ value: c.id, label: c.name || "Unnamed condition" }))]}
         onChange={(id) => ex.dispatch({ type: "setControl", id: id || null })}
+        shown={shown}
       />
     </Field>
   );
@@ -165,7 +179,7 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
     <Notice>
       <span id="run-extras">{`${extrasLine(n)} would be counted as samples.`}</span>{" "}
       {left.length > 0 && <span id="run-extras-left">{`Marking ${n === 1 ? "it" : "them"} would leave ${left.join(", ")}.`} </span>}
-      <NoticeActions>{thin ? [runAnyway, mark] : [mark, runAnyway]}</NoticeActions>
+      <NoticeActions alert>{thin ? [runAnyway, mark] : [mark, runAnyway]}</NoticeActions>
     </Notice>
   );
 }
@@ -271,6 +285,8 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
         )}
         {q.shown === "channels" && !ex.blocked && <ChannelsQuestion {...q.channels} />}
+        {q.shown === "time" && !ex.blocked && <TimeLapseQuestion n={q.time.n} points={q.time.points} onChoose={q.time.onChoose} asConditions={q.time.asConditions} series={q.time.series} />}
+        {q.shown === "calibration" && !ex.blocked && <CalibrationQuestion n={q.calibration.n} z={q.calibration.z} onGive={q.calibration.onGive} onPixels={q.calibration.onPixels} />}
         {q.shown === "noBlank" && !ex.blocked && <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />}
         {q.shown === "surface" && !ex.blocked && <SurfaceQuestion {...q.surface} />}
         {ex.submitError.length > 0 && (
@@ -283,7 +299,8 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         variant="primary"
         className={s.run}
         data-command="run"
-        disabled={disabled}
+        // while a question is open, its answers run (or not): Run waits, as an alert's window does
+        disabled={disabled || !!q.shown}
         loading={ex.submitting}
         onClick={q.press}
         aria-describedby={ex.blocked ? "run-blocked" : q.shown ? `run-${q.shown}` : undefined}

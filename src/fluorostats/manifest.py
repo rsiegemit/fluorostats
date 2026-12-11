@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
 
+from . import notes
 from .depth import FULL_WINDOW, parse_window, window_label
 from .stats import REDUCERS
 
@@ -152,6 +153,36 @@ def resolve_path(manifest_path: str | Path | None, value: str, *, check_cwd: boo
             "absolute path."
         )
     return str(resolved)
+
+
+def note_repeated_samples(m: dict) -> None:
+    """Say (`notes.DataNote`) which files a manifest measures at several time points
+    (stacks naming a ``time_point``): within one condition they are repeated measures of
+    one sample that the tests treat as independent samples (pseudo-replication); across
+    conditions (time as the condition) the same sample is in each, and the comparisons
+    between them do not pair it."""
+    seen: dict[str, list[str]] = {}
+    for grp in m.get("groups") or []:
+        for st in (grp.get("stacks") or []) if isinstance(grp, dict) else []:
+            if isinstance(st, dict) and isinstance(st.get("time_point"), int):
+                seen.setdefault(str(st.get("path")), []).append(str(grp.get("name")))
+    for path, groups in seen.items():
+        if len(groups) < 2:
+            continue
+        name = f"{Path(path).parent.name}/{Path(path).name}"
+        if len(set(groups)) == 1:
+            notes.note(
+                f"{name}: {len(groups)} of its time points are samples of {groups[0]}: they "
+                "are repeated measures of one sample, and the tests treat them as independent "
+                "samples (pseudo-replication).",
+                "time_points_as_samples",
+            )
+        else:
+            notes.note(
+                f"{name}: measured at a time point in each of {len(set(groups))} conditions: "
+                "the same sample is in each, and the comparisons between them do not pair it.",
+                "time_points_as_conditions",
+            )
 
 
 def resolve_paths(m: dict, manifest_path: str | Path) -> dict:
@@ -307,6 +338,12 @@ def _stack_problems(group: str | None, st, roles, stack_keys) -> list[str]:
         problems += unknown_keys(f"group {group!r}: stack {st['label']!r}", st, stack_keys)
     if not Path(st["path"]).exists():
         problems.append(f"group {group!r}: stack {st['path']} does not exist")
+    tp = st.get("time_point")  # one time point of a time-lapse, counted from 0 (`io.Frame`)
+    if tp is not None and (isinstance(tp, bool) or not isinstance(tp, int) or tp < 0):
+        problems.append(
+            f"group {group!r}: stack {st['label']!r} time_point must be a whole number "
+            f"from 0, got {tp!r}"
+        )
     if roles is not None and st.get("role", ROLE_PRIMARY) not in roles:
         problems.append(
             f"group {group!r}: stack {st['label']!r} role must be one of "
@@ -341,7 +378,7 @@ DEPTH_FIELDS = (
 )
 SURFACE_MODES = ("first_slice", "detect")
 DEPTH_GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
-_DEPTH_STACK_FIELDS = ("label", "path", "role")
+_DEPTH_STACK_FIELDS = ("label", "path", "role", "time_point")
 # The values each numeric depth field accepts.
 DEPTH_BOUNDS = {
     "channel": CHANNEL_BOUND,

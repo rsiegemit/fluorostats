@@ -27,8 +27,10 @@ The volume may be 3D ``(Z, Y, X)`` or 4D ``(C, Z, Y, X)``; pass
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+import warnings
 from dataclasses import dataclass, replace
+from typing import Any
 
 import numpy as np
 
@@ -82,6 +84,8 @@ def _select_plane_stack(volume: np.ndarray, channel: int) -> np.ndarray:
 # Per-slice spatial statistics, selectable by name (``reducer=``): the one
 # registry in `stats`, re-exported here.
 REDUCERS = stats.REDUCERS
+# The same statistics leaving out voxels that are not a number.
+NAN_REDUCERS: dict[str, Callable[..., Any]] = {"mean": np.nanmean, "median": np.nanmedian}
 
 
 def intensity_depth_profile(
@@ -120,10 +124,19 @@ def intensity_depth_profile(
     flat = stack.reshape(n_slices, -1)
     n_px = flat.shape[1]
 
-    per_slice = stats.reducer(reducer)(flat, axis=1)
-
-    std = flat.std(axis=1, ddof=0)
-    sem = std / np.sqrt(n_px)
+    reduce = stats.reducer(reducer)
+    if flat.dtype.kind == "f" and np.isnan(flat).any():
+        # voxels that are not a number (a masked or registered field) are left out of
+        # every slice's statistic; a slice with none left is NaN
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # an all-NaN slice
+            per_slice = NAN_REDUCERS[reducer](flat, axis=1)
+            std = np.nanstd(flat, axis=1, ddof=0)
+        sem = std / np.sqrt(np.maximum(np.count_nonzero(~np.isnan(flat), axis=1), 1))
+    else:
+        per_slice = reduce(flat, axis=1)
+        std = flat.std(axis=1, ddof=0)
+        sem = std / np.sqrt(n_px)
     depth = np.arange(n_slices, dtype=np.float64) * z_um
 
     return DepthProfile(
@@ -194,14 +207,16 @@ def normalize_to_surface(
 ) -> DepthProfile:
     """Normalise a profile to its mean near-surface intensity.
 
-    The reference is the average of the first ``n_surface`` slices. This
+    The reference is the average of the first ``n_surface`` slices (at most all
+    but the last, so a short stack keeps a depth beyond its reference). This
     removes per-stack gain/laser differences so that decay *shape* can be
     compared across acquisitions. Requires a positive surface reference (a
     non-positive or NaN one is a ValueError).
     """
     if n_surface < 1:
         raise ValueError(f"n_surface must be >= 1, got {n_surface}")
-    n = min(n_surface, profile.mean.shape[0])
+    # never every slice: the profile's own depth must remain beyond the reference
+    n = max(1, min(n_surface, profile.mean.shape[0] - 1))
     reference = float(np.mean(profile.mean[:n]))
     if not reference > 0:  # also refuses NaN (a NaN-masked surface slice)
         raise ValueError(
@@ -255,8 +270,10 @@ class PenetrationFit:
         Why λ is out of range: ``"above"`` when the fitted λ is longer than the
         stack is deep (right-censored: the true λ exceeds ``bound_um``, the
         profile barely falls over the stack; not a missing value), ``"below"``
-        when it is shorter than the smallest z-step (``bound_um``), else ``""``
-        (and ``""`` for a fit whose R² is below the threshold: rejected, not censored).
+        when it is shorter than the smallest z-step (``bound_um``),
+        ``"too_few_slices"`` when the stack has fewer than `MIN_FIT_SLICES` slices
+        (no fit is tried), else ``""`` (and ``""`` for a fit whose R² is below the
+        threshold: rejected, not censored).
     bound_um:
         The bound λ is censored at (the acquired depth range or the smallest
         z-step); None when it is not censored (None, not NaN, keeps fits comparable).
@@ -341,6 +358,12 @@ def _fit_quality(y: np.ndarray, model: np.ndarray) -> tuple[float, float]:
 # yet (REU-5, an open item).
 FIT_R2_THRESHOLD = 0.85
 
+# A profile of fewer slices than this is not fitted: a 2-parameter exponential passes
+# exactly through 2 points (R² = 1) and nearly through 3, so its λ says nothing.
+MIN_FIT_SLICES = 4
+# `PenetrationFit.censored` of a profile too short to fit.
+TOO_FEW_SLICES = "too_few_slices"
+
 
 def fit_penetration_depth(
     depth_um: np.ndarray,
@@ -377,7 +400,8 @@ def fit_penetration_depth(
 
     Returns
     -------
-    PenetrationFit. On non-convergence, or when the fitted λ exceeds the
+    PenetrationFit. With fewer than `MIN_FIT_SLICES` points no fit is tried
+    (``censored`` is `TOO_FEW_SLICES`). On non-convergence, or when the fitted λ exceeds the
     acquired depth range (degenerate near-flat profile) or is shorter than the
     smallest z-step (not resolved by the sampling), ``fit_ok`` is
     ``False`` and ``lambda_um`` / ``I0`` (and ``offset``, if fitted) are
@@ -393,6 +417,17 @@ def fit_penetration_depth(
         raise ValueError(
             f"need at least {min_pts} points to fit "
             f"{'3' if offset else '2'}-parameter model, got {n}"
+        )
+    if n < MIN_FIT_SLICES:  # a 2- or 3-parameter curve through so few points fits anything
+        return PenetrationFit(
+            lambda_um=float("nan"),
+            I0=float("nan"),
+            offset=None,
+            r_squared=float("nan"),
+            rmse=float("nan"),
+            n_points=n,
+            fit_ok=False,
+            censored=TOO_FEW_SLICES,
         )
 
     order = np.argsort(z)

@@ -53,7 +53,12 @@ export interface FitRow {
   censored: number | null;
   /** Which side of the depths sampled λ fell (lambda_censored: "above" the stack's depth, "below" a z-step) and that bound in µm; absent when the table does not say. */
   lambdaBeyond?: { side: "above" | "below"; bound: number | null };
+  /** The stack has too few slices for a λ fit (lambda_censored "too_few_slices"): none was tried. */
+  tooFewSlices?: boolean;
 }
+
+/** The fewest slices a λ fit takes (`depth.MIN_FIT_SLICES`). */
+const MIN_FIT_SLICES = 4;
 
 /** Each stack's λ fit and surface detection from auc_per_stack.csv, conditions in manifest order. */
 export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
@@ -67,6 +72,7 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
     const side = at(r, "lambda_censored");
     return {
       ...(side === "above" || side === "below" ? { lambdaBeyond: { side: side as "above" | "below", bound: asFinite(at(r, "lambda_bound_um")) } } : {}),
+      ...(side === "too_few_slices" ? { tooFewSlices: true } : {}),
       group: text(at(r, "group")),
       stack: text(at(r, "stack")),
       aux: at(r, "role") === ROLE.aux,
@@ -91,6 +97,7 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
 export function fitVerdict(row: FitRow, threshold: number | null): string {
   if (row.ok === null) return "—";
   if (row.ok) return "Yes";
+  if (row.tooFewSlices) return `No: too few slices to fit λ (at least ${MIN_FIT_SLICES} are needed)`;
   if (row.r2 === null) return "No: the fit did not converge";
   // short enough for its table cell; the cell's tooltip says it in full (`fitVerdictHelp`)
   const bound = (sign: string, fallback: string) => (row.lambdaBeyond?.bound != null ? `${sign} ${fmtNumber(row.lambdaBeyond.bound)} µm` : fallback);
@@ -112,7 +119,7 @@ export function fitVerdictHelp(row: FitRow): string | undefined {
 /**
  * A depth run measured from the first slice whose stacks (primaries) seem to start above the
  * gel, by their own raw profile (depth_profiles_long.csv): a caveat naming them, since their
- * area under the curve also measures what is above the gel. Empty otherwise.
+ * area under the curve also measures what is above the sample. Empty otherwise.
  */
 export function firstSliceWarnings(surface: unknown, profiles: Table | null): { summary: string; detail: string }[] {
   if (surface !== "first_slice" || !profiles) return [];
@@ -125,8 +132,8 @@ export function firstSliceWarnings(surface: unknown, profiles: Table | null): { 
   const one = above.length === 1;
   return [
     {
-      summary: `${above.length} ${one ? "stack seems" : "stacks seem"} to start above the gel, measured from the first slice`,
-      detail: `${above.join(", ")}: ${one ? "its" : "their"} brightest slice lies well below the first, so ${one ? "its" : "their"} area under the curve also measures what is above the gel. Run again with the gel surface detected automatically to measure from the gel.`,
+      summary: `${above.length} ${one ? "stack seems" : "stacks seem"} to start above the sample, measured from the first slice`,
+      detail: `${above.join(", ")}: ${one ? "its" : "their"} brightest slice lies well below the first, so ${one ? "its" : "their"} area under the curve also measures what is above the sample. Run again with the sample surface detected automatically to measure from the surface.`,
     },
   ];
 }

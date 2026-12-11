@@ -42,9 +42,15 @@ export function sortEntries(entries: Entry[]): Entry[] {
 
 /** Entries whose name contains every word of ``query`` (case-insensitive). */
 /** Whether the library lists a file by default: folders, stacks, images, runs and experiments,
-    and tables (CSV) where they are a run's (`inRun`); other files (a downloads folder's PDFs,
+    and tables (CSV, TSV) where they are a run's or the folder holds tables and no stacks (`tablesShown`); other files (a downloads folder's PDFs,
     movies, and CSVs that are not FluoroStats tables, such as exported credentials) only on request. */
-export const isWorkFile = (e: Entry, inRun: boolean) => e.kind !== "other" || (inRun && e.name.toLowerCase().endsWith(".csv"));
+export const isWorkFile = (e: Entry, tablesShown: boolean) => e.kind !== "other" || (tablesShown && isTableName(e.name));
+
+/** A table FluoroStats reads (`table_io`): comma- or tab-separated text. */
+export const isTableName = (name: string) => /\.(csv|tsv)$/i.test(name);
+
+/** Whether a folder's tables are listed by default: a run's, or a folder of tables (no stack, image or folder beside them). */
+export const showsTables = (entries: readonly Entry[], inRun: boolean) => inRun || (entries.some((e) => isTableName(e.name)) && entries.every((e) => e.kind === "other"));
 
 export function filterEntries(entries: Entry[], query: string): Entry[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -55,11 +61,38 @@ export function filterEntries(entries: Entry[], query: string): Entry[] {
   });
 }
 
-/** A blank (no-dye) control, by its file name. */
 /** The one way a folder that cannot be read is named, wherever a listing is shown. */
 export const FOLDER_UNLISTED = "This folder could not be listed";
 
-export const isBlankName = (path: string) => /control|blank|no.?fluo/i.test(basename(path));
+/** Whole words that say a file holds no dye ("blank 2", "GelMA no fluoro (3)", "unstained", "no_dye"), in any script:
+    a letter or digit never touches the word's start, nor a letter its end. */
+const BLANK_WORDS = /(?<![\p{L}\p{N}])(?:blanks?|background|bkgd?|autofluo\p{L}*|unstained|unlabell?ed|dye[\s_-]?free|no[\s_-]?(?:fluo\p{L}*|dyes?|stain\p{L}*|label\p{L}*))(?!\p{L})/iu;
+
+/** The same in scripts that write words without spaces: blank (空白, ブランク), no fluorescence (无荧光, 無蛍光), unstained (未染色). */
+const BLANK_WORDS_CJK = /空白|ブランク|无荧光|無螢光|無蛍光|未染色/u;
+
+/** A blank (no-dye) stack, by its file name: only words that say so. "Control" never does (a control group is a condition). */
+export const isBlankName = (path: string) => {
+  const stem = fileStem(basename(path));
+  return BLANK_WORDS.test(stem) || BLANK_WORDS_CJK.test(stem);
+};
+
+/** Words that often mean a blank in other languages but name other things too ("blanco" is also white, "leer" also
+    to read): such a file is never taken for a blank by its name, only asked about (`looksLikeBlank`, Run's question). */
+const MAYBE_BLANK_WORDS = /(?<![\p{L}\p{N}])(?:leer|leeg|vide|vac[ií]o|blanco|bianco|branco|pusty)(?!\p{L})/iu;
+
+/** A file whose name may say blank in another language (`MAYBE_BLANK_WORDS`). */
+export const mayBeBlankName = (path: string) => MAYBE_BLANK_WORDS.test(fileStem(basename(path)));
+
+/** "control" or "ctrl" as a whole word of a file's name ("Control 2", "neg ctrl", never "uncontrolled"). */
+export const namesControl = (path: string) => /(?<![\p{L}\p{N}])(?:control|ctrl)(?!\p{L})/iu.test(fileStem(basename(path)));
+
+/** A file named just "control" (or "ctrl"): beside a folder's samples, most often its no-dye control, so it is
+    offered first as a blank where one is chosen; it is never taken for one without the user's say. */
+export const isLoneControl = (path: string) => /^\s*(?:control|ctrl)\s*$/i.test(fileStem(basename(path)));
+
+/** A file that may be a blank: named so, named just "control", or with a word that may say blank in another language. */
+export const looksLikeBlank = (path: string) => isBlankName(path) || isLoneControl(path) || mayBeBlankName(path);
 
 /** A file named like a label image or mask ("X 1 mask.tif", "labels_2", "gt"; the server's `ground_truth.LABEL_WORDS`):
     ground truth, never taken for a blank. */

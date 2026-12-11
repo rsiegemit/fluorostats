@@ -1,5 +1,6 @@
 // Default names: the experiment title, where results go, where it is saved.
 
+import { distinctNames } from "@/lib/distinctNames";
 import { dirname } from "@/lib/format";
 import type { Draft } from "./model";
 
@@ -49,3 +50,25 @@ export function defaultSavePath(draft: Draft, fallback: string | null): string |
   const folder = dataFolder(draft) ?? fallback;
   return folder ? joinPath(folder, SAVE_NAME) : null;
 }
+
+/** What may part a condition's name from the rest of a stack's: a space, a rule, a dot or a bracket. */
+const PARTING = /^[\s_\-–—·.()[\]（）]/;
+
+/** A tile's caption without its condition's name in front, as the rail shows stacks: "Gel A day 1 (1)"
+    under "Gel A day 1" reads "(1)". A name that only begins like the condition's ("Gel A day 12 2"), or
+    is nothing more than it, is left whole. */
+export function withoutCondition(name: string, condition: string): string {
+  const c = condition.trim();
+  if (!c || name.length <= c.length || name.slice(0, c.length).toLocaleLowerCase() !== c.toLocaleLowerCase()) return name;
+  const rest = name.slice(c.length);
+  if (!PARTING.test(rest)) return name;
+  const shown = rest.replace(/^[\s_\-–—·.]+/, "");
+  return shown || name;
+}
+
+/** About as many characters of a condition's name as its header shows beside its dot and remove button (15 px strong). */
+const CONDITION_NAME_CHARS = 16;
+
+/** The conditions' names as shown where they are cut (a condition's header, a closed menu): each cut so it
+    stays apart from the others ("Primary…vehicle", "Primary…per mL"), never two alike; short names whole. */
+export const shownConditionNames = (names: readonly string[]): string[] => distinctNames(names, CONDITION_NAME_CHARS);

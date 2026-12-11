@@ -25,17 +25,17 @@ export function cssVar(name: string, root: Element | null = documentRoot()): str
 export const SERIES = [
   { token: "--c-1", name: "Sky blue" },
   { token: "--c-2", name: "Bluish green" },
-  { token: "--c-3", name: "Violet" },
+  { token: "--c-3", name: "Reddish purple" },
   { token: "--c-4", name: "Vermillion" },
-  { token: "--c-5", name: "Reddish purple" },
-  { token: "--c-6", name: "Yellow" },
+  { token: "--c-5", name: "Yellow" },
+  { token: "--c-6", name: "Lime" },
   { token: "--c-ctrl", name: "Grey" },
   { token: "--c-7", name: "Coral" },
   { token: "--c-8", name: "Amber" },
   { token: "--c-9", name: "Green" },
   { token: "--c-10", name: "Aqua" },
   { token: "--c-11", name: "Blue" },
-  { token: "--c-12", name: "Orchid" },
+  { token: "--c-12", name: "Rose" },
 ] as const;
 
 const SERIES_TOKENS: readonly string[] = SERIES.map((s) => s.token);

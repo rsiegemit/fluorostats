@@ -34,8 +34,8 @@
   font-size: var(--text-xs);
 }
 .tile {
-  width: var(--tile);
-  height: var(--tile);
+  width: var(--tile-short);
+  height: var(--tile-short);
 }
 .row {
   width: var(--control-sm);
@@ -52,4 +52,12 @@
 }
 .missingWord {
   font-size: var(--text-xs);
+}
+
+/* a short window: Experiment's compact tiles (ConditionRow.module.css) */
+@media (max-height: 899px) {
+  .tile {
+    width: var(--tile-compact);
+    height: var(--tile-compact);
+  }
 }
