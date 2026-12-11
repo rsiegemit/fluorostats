@@ -1,5 +1,8 @@
 """The default reading order of condition names in figures (`natural_order`)."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from fluorostats.natural_order import natural_key, natural_sorted
@@ -32,3 +35,12 @@ def test_reading_order(names, expected):
 def test_key_reads_numbers_by_value_and_text_without_case():
     assert natural_key("Day 2") < natural_key("day 14")
     assert natural_key("−3") < natural_key("1")
+
+
+def test_the_command_line_orders_every_shared_unit_series_as_the_interface_does():
+    # the interface's units.test.ts checks the same series with commandModel.trendOrder
+
+    cases = json.loads((Path(__file__).parent / "units_cases.json").read_text(encoding="utf-8"))
+    for series in cases["series"]:
+        assert natural_sorted(reversed(series)) == series
+        assert natural_sorted(sorted(series)) == series
