@@ -11,7 +11,7 @@ import { seriesSteps } from "@/features/commands/commandModel";
 import { rampHex, rampStops } from "@/lib/color";
 import { defaultPair, type Pair } from "./compare";
 import { omnibusFromTable, useOmnibus } from "./omnibus";
-import { familyOf, testsOf, type TestFamily } from "./words";
+import { familyOf, isSecondary, testsOf, type TestFamily } from "./words";
 import { filesPerCondition, findingPair, pseudoReplicated, strongestMeasures } from "./findings";
 
 /** A tool opened in place on one result's panel. */
@@ -42,7 +42,7 @@ export interface Board {
   familyOf: (column: string) => TestFamily;
   /** The columns of the measures the run's settings switched on (opt-in measures). */
   optedIn: Set<string>;
-  /** The names of the measures the run tested, for a panel that has no test. */
+  /** The names of the measures the run tested in its main family, for a panel that has no test (a secondary-family measure is tested apart). */
   testedNames: string[];
   /** The unit each tested measure's name was tested in ("Mean cluster area" → "px"), for a measure shown in another. */
   testedUnits: Map<string, string>;
@@ -222,7 +222,7 @@ export function useBoardState(args: BoardTables): Board {
     resetMeasures: () => choose(null),
     familyOf: (column) => familyOf(tests, column),
     optedIn: new Set(optInColumns(table.columns, run.config, optional)),
-    testedNames: [...new Set(tests.filter((t) => t.p !== null).map((t) => contrastLabel(t, all)))],
+    testedNames: [...new Set(tests.filter((t) => t.p !== null && !isSecondary(t)).map((t) => contrastLabel(t, all)))],
     testedUnits: testedUnitsOf(tests, all),
     testsOf: (column) => testsOf(tests, column),
     omnibusOf: (column) => omnibus.get(column),

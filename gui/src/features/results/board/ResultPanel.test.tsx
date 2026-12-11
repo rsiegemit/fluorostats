@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { MetricSpec, StripGroup } from "../summaryModel";
 import { metricInfo } from "@/lib/metrics";
 import { ResultPanel, unitParts } from "./ResultPanel";
+import { TOOLS } from "./tools";
 import type { Board } from "./useBoard";
 
 // The dots need a laid-out width (jsdom has none): stand in for them.

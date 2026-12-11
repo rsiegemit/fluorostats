@@ -177,13 +177,16 @@ function anyLambda(perSample: Pick<Table, "columns" | "rows"> | null): boolean {
   return i < 0 || perSample!.rows.some((r) => typeof r[i] === "number" && Number.isFinite(r[i]));
 }
 
-/** Warnings on the run's blanks; "λ is biased high" only when the run has a λ to bias (`perSample`'s accepted fits). */
-export function blankWarnings(config: Config, perSample: Pick<Table, "columns" | "rows"> | null = null): { summary: string; detail: string }[] {
+/**
+ * Warnings on the run's blanks; "λ is biased high" only when the run has a λ to bias (`perSample`'s accepted fits).
+ * `fitsWindows`: the run's analysis fits each stack's profile over depth (its catalog flag), where a missing blank biases the fit.
+ */
+export function blankWarnings(config: Config, perSample: Pick<Table, "columns" | "rows"> | null = null, fitsWindows = false): { summary: string; detail: string }[] {
   const groups = groupsOf(config);
   const has = (g: Record<string, unknown>) => (Array.isArray(g.background) ? g.background.length > 0 : typeof g.background === "string" && g.background !== "");
   const without = groups.filter((g) => !has(g)).map((g) => String(g.name ?? ""));
   // a depth run with no blank at all: the background stays in every profile, and λ reads long
-  if (without.length && without.length === groups.length && config?.tool === "depth")
+  if (without.length && without.length === groups.length && fitsWindows)
     return anyLambda(perSample) ? [{ summary: "No blank: λ is biased high", detail: NO_BLANK_LAMBDA }] : [{ summary: "No blank subtracted", detail: NO_BLANK_AUC }];
   if (!without.length || without.length === groups.length) return [];
   const one = without.length === 1;

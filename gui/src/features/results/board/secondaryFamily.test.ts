@@ -24,7 +24,7 @@ describe("a measure switched on for the run, tested in the secondary family (wav
   const tests = [row("viability", 0.03, ""), row("live_coverage", 0.03, ""), row("dead_coverage", 0.03, "secondary")];
 
   it("reads the run's family column", () => {
-    const parsed = parseContrasts({ columns: ["metric", "group_a", "group_b", "p", "q", "family"], rows: [["dead_coverage", "Sample A", "Sample B", 0.01, 0.03, "secondary"]] });
+    const parsed = parseContrasts({ columns: ["metric", "group_a", "group_b", "p", "q", "family"], rows: [["dead_coverage", "Sample A", "Sample B", 0.01, 0.03, "secondary"]], truncated: false });
     expect(parsed[0]!.family).toBe("secondary");
   });
 
