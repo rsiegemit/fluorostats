@@ -335,6 +335,7 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
     for v, target in zip(values, targets):
         label = f"{parent.label} · {param.label} {shown_value(param, v)}"
         sweep = {"setting": param.name, "value": v, "parent": parent.output_dir}
+        spec: dict[str, Any]
         if manifests:
             spec = {"manifest": with_value(held, param, v, parent.output_dir), "params": {}}
         elif folder:
@@ -580,12 +581,12 @@ def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None)
     runs = [SweepRun(value=place(mine), path=parent, status="succeeded", parent=True, score=scored(parent))]  # fmt: skip
     runs += [
         SweepRun(
-            value=place(j.sweep["value"]),
+            value=place(j.sweep["value"]),  # type: ignore[index]
             path=j.output_dir,
             job=j.id,
             status=j.status,
             score=scored(j.output_dir),
-        )  # type: ignore[index]  # fmt: skip
+        )
         for j in children
     ]
     runs.sort(key=lambda r: r.value)
