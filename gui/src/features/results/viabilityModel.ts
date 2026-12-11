@@ -1,7 +1,7 @@
 // Viability runs beyond the per-stack strips: two readouts of the same stack side
 // by side (count vs area, flat projection vs 3D) and the counting regime per stack.
 
-import type { Scalar, Table } from "@/api/types";
+import { ROLE, type Scalar, type Table } from "@/api/types";
 import { asFinite, fmtFold, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
@@ -9,6 +9,15 @@ import { groupOrder } from "./summaryModel";
 import type { DotRow } from "./DotChart";
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
+
+/**
+ * A per-sample table's primary samples: a stack kept out of the means and tests (an extra field, role "aux") never
+ * feeds a check of counting or projection either. A table with no role column is kept whole.
+ */
+export function primaryOnly(table: Table): Table {
+  const ri = col(table, "role");
+  return ri < 0 ? table : { ...table, rows: table.rows.filter((r) => r[ri] !== ROLE.aux) };
+}
 const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
 
 export interface PairRow {
@@ -20,7 +29,8 @@ export interface PairRow {
 }
 
 /** Two columns of each stack side by side, conditions in manifest order (empty when either column is missing). */
-export function pairedRows(table: Table, columns: readonly [string, string], order: readonly string[] = [], control: string | null = null): PairRow[] {
+export function pairedRows(all: Table, columns: readonly [string, string], order: readonly string[] = [], control: string | null = null): PairRow[] {
+  const table = primaryOnly(all);
   const [gi, si, ai, bi] = ["group", "stack", ...columns].map((n) => col(table, n));
   if (gi! < 0 || ai! < 0 || bi! < 0) return [];
   const groups = groupOrder(
@@ -61,7 +71,8 @@ export interface RegimeRow {
 }
 
 /** Each stack's counting regime from viability_per_stack.csv, in condition order. */
-export function regimeRows(table: Table, order: readonly string[] = []): RegimeRow[] {
+export function regimeRows(all: Table, order: readonly string[] = []): RegimeRow[] {
+  const table = primaryOnly(all);
   if (col(table, "regime_method") < 0) return [];
   const at = (r: Scalar[], name: string) => {
     const i = col(table, name);
@@ -91,7 +102,8 @@ export const VIABILITY_SHORTCUTS = ["viability_3d", "viability_mip", "viability_
  * Each condition's mean by every readout the run wrote (`readouts`, the 3D one first), ± one SEM,
  * conditions in their order: the paper's 2D-shortcut comparison. Empty without both 3D and a shortcut.
  */
-export function shortcutRows(table: Table, order: readonly string[] = [], control: string | null = null, readouts: readonly string[] = SHORTCUTS): DotRow[] {
+export function shortcutRows(all: Table, order: readonly string[] = [], control: string | null = null, readouts: readonly string[] = SHORTCUTS): DotRow[] {
+  const table = primaryOnly(all);
   const present = readouts.filter((c) => col(table, c) >= 0);
   const gi = col(table, "group");
   if (gi < 0 || !present.includes(readouts[0]!) || present.length < 2) return [];
@@ -127,7 +139,8 @@ const pointsText = (d: number) => {
  * The stacks with depth: a single-plane image has no 3D reading to flatten, so its "3D" columns only repeat its
  * one plane (1.00×). Rows whose `n_z` is 1 are left out; a table without `n_z` is kept whole.
  */
-export function stacksOnly(table: Table): Table {
+export function stacksOnly(all: Table): Table {
+  const table = primaryOnly(all);
   const zi = col(table, "n_z");
   return zi < 0 ? table : { ...table, rows: table.rows.filter((r) => (asFinite(r[zi]) ?? 2) > 1) };
 }
@@ -148,7 +161,8 @@ function perCondition(table: Table, c: number, order: readonly string[]): string
  * stacks that have both, e.g. "Against 3D viability (55.0 %, 2 stacks; 50.0 % in Day 1, …): projection +5.0 points, …".
  * The pooled 3D value is never said alone when the conditions differ: each condition's beside it (`order`).
  */
-export function shortcutBias(table: Table, readouts: readonly string[], order: readonly string[] = []): string {
+export function shortcutBias(all: Table, readouts: readonly string[], order: readonly string[] = []): string {
+  const table = primaryOnly(all);
   const ref = col(table, readouts[0]!);
   if (ref < 0) return "";
   const both = (c: number) => table.rows.flatMap((r) => {
@@ -175,7 +189,8 @@ export function shortcutBias(table: Table, readouts: readonly string[], order: r
  * means (in `order`): "Viability (by area) segments the maximum projection itself; …: Day 1 50.3 %
  * against 70.6 %, …". Empty unless the run wrote both.
  */
-export function projectionNote(table: Table, order: readonly string[] = []): string {
+export function projectionNote(all: Table, order: readonly string[] = []): string {
+  const table = primaryOnly(all);
   const [area, mip, gi] = [col(table, "viability_area"), col(table, "viability_mip"), col(table, "group")];
   if (area < 0 || mip < 0 || gi < 0) return "";
   const meanOf = (g: string, c: number) => {
@@ -194,7 +209,8 @@ export function projectionNote(table: Table, order: readonly string[] = []): str
  * How far the flattened (MIP) readout overstates the 3D live fraction, on average over the stacks
  * that have both, and, with more than one condition, in each (in `order`): "2.11× in Day 1, 2.90× in Day 5".
  */
-export function shortcutVerdict(table: Table, order: readonly string[] = []): string {
+export function shortcutVerdict(all: Table, order: readonly string[] = []): string {
+  const table = primaryOnly(all);
   const [m, d, g] = [col(table, "live_frac_mip"), col(table, "live_frac_3d"), col(table, "group")];
   if (m < 0 || d < 0) return "";
   const ratios = table.rows.flatMap((r) => {

@@ -11,6 +11,22 @@ const perStack: Table = {
   truncated: false,
 };
 
+describe("an extra field kept out of the means (carry-over corr-r8 H2)", () => {
+  it("feeds none of the counting or projection checks", () => {
+    const t: Table = {
+      columns: ["group", "stack", "role", "live_frac_3d", "live_frac_mip", "viability_area", "viability_count_consensus"],
+      rows: [
+        ["A", "s1", "primary", 0.4, 0.8, 0.5, 0.5],
+        ["A", "x1", "aux", 0.1, 0.9, 0.1, 0.9],
+      ],
+      truncated: false,
+    };
+    expect(shortcutVerdict(t)).toContain("(1 stack)");
+    expect(pairedRows(t, ["viability_area", "viability_count_consensus"]).length).toBe(1);
+    expect(shortcutRows(t, ["A"]).find((r) => r.label.includes("3D"))?.value).toBe(0.4);
+  });
+});
+
 describe("pairedRows", () => {
   it("puts two readouts of each stack side by side, conditions in manifest order", () => {
     expect(pairedRows(perStack, ["viability_area", "viability_count_consensus"], ["Day 1", "Day 5"])).toEqual([
