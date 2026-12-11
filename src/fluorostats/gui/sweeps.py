@@ -1,15 +1,19 @@
-"""Setting sweeps: a finished run repeated at other values of one numeric setting,
+"""Setting sweeps: a finished run repeated at other values of one setting (a number,
+or a choice such as the threshold method) or, for a folder analysis, on other folders,
 and the sweep read back as one table.
 
 A sweep reuses the analysis: each value is an ordinary run of the parent's own
-manifest with that one setting changed, recorded with ``sweep: {setting, value,
-parent}`` (`manifest.sweep_problems`; ``parent`` is the parent run's output
-folder). `sweep_summary` only reads what those runs wrote: each main measure's
-mean per condition (the run's tested metrics, from its per-sample table), the
-contrasts it already computed (Cliff's δ and q), and Spearman's ρ along the
-conditions' order (`stats_trend.spearman_trend`), its p corrected over the measures
-(Benjamini–Hochberg), per value. A λ beyond the depths sampled (right-censored) is
-counted apart, never in a mean.
+manifest (or a folder analysis's own command) with that one setting changed,
+recorded with ``sweep: {setting, value, parent}`` (`manifest.sweep_problems`;
+``parent`` is the parent run's output folder). A run that was scored against a
+ground truth can have each repeat scored the same way once it has finished
+(`Job.after`); on another folder, against that folder's own ground truth.
+`sweep_summary` only reads what those runs wrote: each main measure's mean per
+condition (the run's tested metrics, from its per-sample table), the contrasts it
+already computed (Cliff's δ and q), Spearman's ρ along the conditions' order
+(`stats_trend.spearman_trend`), its p corrected over the measures
+(Benjamini–Hochberg), per value, and each scored run's scores over all its images. A
+λ beyond the depths sampled (right-censored) is counted apart, never in a mean.
 """
 
 from __future__ import annotations
@@ -17,16 +21,20 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import report, stats
+from ..cli_methods import BATCH_TABLES
 from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
+from ..natural_order import natural_sorted
 from ..stats_trend import spearman_trend
+from ..validate_batch import ALL_IMAGES
 from .catalog import Analysis, catalog
+from .commands import commands
 from .forms import Param
 from .jobs import GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job
 from .security import confine
@@ -34,20 +42,41 @@ from .security import confine
 router = APIRouter(prefix="/api", tags=["sweeps"])
 
 NUMERIC = ("number", "integer")
+CHOICE = "choice"
+# a folder analysis's folder: the same analysis, with the same settings, on other folders
+FOLDER = "input_dir"
+FOLDER_PARAM = Param(
+    name=FOLDER,
+    label="Folder",
+    help="The same analysis, with the same settings, on other folders.",
+    kind="folder",
+)
+# choices that regroup the samples or choose what is read: never a setting runs are compared over
+NOT_SWEPT = ("condition_from", "time_points")
 MAX_VALUES = 12  # values one sweep may start
+SCORES = BATCH_TABLES[0]  # a scored run's means over all its images
+SCORED = "scores"  # a repeat's score is written beside it, as the GUI writes a run's
+# one series, when each folder of a folder sweep is one condition named after itself
+ALL_SAMPLES = "All samples"
+
+Value = float | str
 
 
 class SweepIn(BaseModel):
     setting: str
-    values: list[float]
+    values: list[float | str]
+    # score each repeat as the run itself was last scored (`score_spec`)
+    score: bool = False
 
 
 class SweepRun(BaseModel):
+    # the setting's value; a choice's or a folder's place in `Sweep.names`
     value: float
     path: str
     job: str | None = None
     status: str  # a job's status; "succeeded" for a run read from its folder
     parent: bool = False
+    score: str | None = None  # the status of its latest score, when it was scored
 
 
 class Mean(BaseModel):
@@ -79,18 +108,35 @@ class Trend(BaseModel):
     n: int
 
 
+class Score(BaseModel):
+    """One score of one run over all its images (validation_summary.csv), with its
+    bootstrap 95% interval."""
+
+    value: float
+    measure: str
+    mean: float | None
+    ci_low: float | None
+    ci_high: float | None
+    n: int
+
+
 class Sweep(BaseModel):
     tool: str
     setting: str
     label: str
     unit: str | None
     parent: str
+    # what was varied: a number setting, a choice, or the folder read
+    kind: Literal["number", "choice", "folder"] = "number"
+    # a choice's or folder's name at each place (`SweepRun.value`); none for numbers
+    names: list[str] = []
     conditions: list[str]
     measures: list[str]
     runs: list[SweepRun]
     means: list[Mean]
     contrasts: list[SweepContrast]
     trends: list[Trend]
+    scores: list[Score] = []
 
 
 class SummaryIn(BaseModel):
@@ -103,13 +149,22 @@ def _analysis(kind: str) -> Analysis:
     return next(a for a in catalog() if a.id == kind)
 
 
-def numeric_param(kind: str, setting: str) -> Param:
-    """The numeric setting ``setting`` of analysis ``kind``; ValueError otherwise."""
+def swept(p: Param) -> bool:
+    """Whether a run can be repeated at other values of ``p``: a number, or a choice
+    that changes how the samples are measured."""
+    return p.kind in NUMERIC or (p.kind == CHOICE and p.name not in NOT_SWEPT)
+
+
+def sweep_param(kind: str, setting: str) -> Param:
+    """The setting ``setting`` of analysis ``kind`` a run can be repeated at (a folder
+    analysis's folder too); ValueError otherwise."""
     if kind not in MANIFEST_KINDS and kind not in GROUPED_KINDS:
         raise ValueError("only an analysis of conditions can be repeated")
-    found = [p for p in _analysis(kind).params if p.name == setting and p.kind in NUMERIC]
+    if setting == FOLDER and kind in GROUPED_KINDS:
+        return FOLDER_PARAM
+    found = [p for p in _analysis(kind).params if p.name == setting and swept(p)]
     if not found:
-        raise ValueError(f"{setting} is not a number setting of this analysis")
+        raise ValueError(f"{setting} is not a setting this analysis can be repeated at")
     return found[0]
 
 
@@ -119,9 +174,9 @@ def setting_value(manifest: dict, param: Param) -> Any:
     return holder.get(param.name, param.default) if isinstance(holder, dict) else param.default
 
 
-def with_value(manifest: dict, param: Param, value: float, parent: str) -> dict:
+def with_value(manifest: dict, param: Param, value: Value, parent: str) -> dict:
     """``manifest`` at ``value`` of ``param``, recorded as a repeat of ``parent``."""
-    v: float | int = int(value) if param.kind == "integer" else value
+    v: Value = int(value) if param.kind == "integer" else value
     m = {k: x for k, x in manifest.items() if k not in ("output_dir", "sweep")}
     if param.group:
         m[param.group] = {**(m.get(param.group) or {}), param.name: v}
@@ -130,8 +185,13 @@ def with_value(manifest: dict, param: Param, value: float, parent: str) -> dict:
     return {**m, "sweep": {"setting": param.name, "value": v, "parent": parent}}
 
 
-def check_value(param: Param, value: float) -> str | None:
+def check_value(param: Param, value: Value) -> str | None:
     """Why ``value`` is outside what ``param`` accepts, or None."""
+    if param.kind == CHOICE:
+        known = isinstance(value, str) and value in (param.choices or [])
+        return None if known else f"{value} is not a choice of {param.label.lower()}"
+    if isinstance(value, str):
+        return f"“{value}” is not a number"
     if not math.isfinite(value) or (param.kind == "integer" and value != int(value)):
         return f"{value:g} is not a valid {param.label.lower()}"
     lo, hi = param.lowest, param.highest
@@ -142,21 +202,82 @@ def check_value(param: Param, value: float) -> str | None:
     return None
 
 
-def value_name(value: float) -> str:
-    return f"{value:g}"
+def value_name(value: Value) -> str:
+    """A value as a folder name has it: 1.3, li."""
+    return value if isinstance(value, str) else f"{value:g}"
+
+
+def shown_value(param: Param, value: Value) -> str:
+    """A value as the GUI names it: 1.3, the choice's label, the folder's name."""
+    if param.kind == "folder":
+        return Path(str(value)).name
+    if isinstance(value, str):
+        return (param.choice_labels or {}).get(value, value)
+    return value_name(value)
+
+
+def _folders(request: Request, values: list[Value]) -> list[Value]:
+    """The folders of a folder sweep, each confined to the folders the GUI may read."""
+    out: list[Value] = []
+    for v in values:
+        folder = confine(str(v), request.app.state.settings.readable)
+        if not folder.is_dir():
+            raise HTTPException(422, f"{folder.name} is not a folder")
+        out.append(str(folder))
+    return out
+
+
+def latest_score(jobs: list[Job], folder: str, done: bool = False) -> Job | None:
+    """The newest score (a validate job) of the run in ``folder``; with ``done``, the
+    newest that succeeded."""
+    scores = [
+        j
+        for j in jobs
+        if j.kind == "validate" and j.source == folder and (j.status == "succeeded" or not done)
+    ]
+    return max(scores, key=lambda j: j.created) if scores else None
+
+
+def score_spec(held: dict, run_out: str, before: str | None, now: str | None) -> dict:
+    """A score's spec (``held``, the run's own score) for the repeat writing
+    ``run_out``, without a comparison with another segmentation. A repeat on another
+    folder (``now`` for ``before``) is scored against that folder's ground truth: the
+    folder itself, or the same place inside it, when the truth was the run's folder or
+    inside it; the sibling named as the folder, when the truth was a folder named as
+    the run's. ValueError when it cannot be known or is not there."""
+    params = {k: v for k, v in (held.get("params") or {}).items() if k != "against"}
+    if before and now and Path(before) != Path(now):
+        truth, old, new = Path(str(params.get("truth"))), Path(before), Path(now)
+        if truth == old or truth.is_relative_to(old):
+            params["truth"] = str(new / truth.relative_to(old))
+        elif truth.name == old.name:
+            params["truth"] = str(truth.parent / new.name)
+        else:
+            raise ValueError(
+                f"which ground truth goes with {new.name} is not known: the run was scored "
+                f"against {truth.name}, which is neither inside {old.name} nor named as it"
+            )
+        if not Path(params["truth"]).exists():
+            raise ValueError(f"{new.name} has no ground truth at {params['truth']}")
+    return {"input": run_out, "variant": None, "params": params}
+
+
+def _score_title() -> str:
+    return next(c.title for c in commands() if c.id == "validate")
 
 
 @router.post("/jobs/{job_id}/sweep", response_model=list[Job], status_code=201)
 def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
-    """Repeat run ``job_id`` at each of ``values`` of one numeric setting (one linked
-    run per value; a value the run already has is not run again)."""
+    """Repeat run ``job_id`` at each of ``values`` of one setting (one linked run per
+    value; a value the run already has is not run again), each then scored as the run
+    was when ``score`` is asked."""
     jobs = request.app.state.jobs
     parent = jobs.get(job_id)
     if parent is None:
         raise HTTPException(404, f"no job {job_id}")
     manifests = parent.kind in MANIFEST_KINDS
     try:
-        param = numeric_param(parent.kind, body.setting)
+        param = sweep_param(parent.kind, body.setting)
         kept = "manifest.json" if manifests else SPEC_FILE
         held = json.loads((jobs.dir(job_id) / kept).read_text(encoding="utf-8"))
     except ValueError as e:
@@ -165,27 +286,70 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
         raise HTTPException(422, "this run's settings are gone, so it cannot be repeated") from e
     if parent.sweep:
         raise HTTPException(422, "this run is itself a repeat: repeat the run it repeats")
+    folder = param.kind == "folder"
+    if folder and held.get("groups"):
+        raise HTTPException(
+            422,
+            "this run measured the stacks its experiment chose, not a whole folder: "
+            "it cannot be repeated on other folders",
+        )
     # a manifest run's settings are its manifest's; a folder analysis's (on a folder or the
     # experiment's conditions, --conditions) are its command options, kept with its job
-    current = setting_value(held if manifests else held.get("params", {}), param)
-    values = [v for v in dict.fromkeys(body.values) if current is None or v != current]
-    problems = [p for p in (check_value(param, v) for v in values) if p]
+    if folder:
+        current, given = held.get("input_dir"), _folders(request, body.values)
+    else:
+        current, given = (
+            setting_value(held if manifests else held.get("params", {}), param),
+            body.values,
+        )
+    values = [v for v in dict.fromkeys(given) if current is None or v != current]
+    problems = [p for p in (check_value(param, v) for v in values) if p and not folder]
     if not values or len(values) > MAX_VALUES or problems:
         raise HTTPException(
             422, problems[0] if problems else f"give 1 to {MAX_VALUES} values the run does not have"
         )
     out = Path(parent.output_dir)
+    scored = latest_score(jobs.list(), parent.output_dir, done=True) if body.score else None
+    if body.score and scored is None:
+        raise HTTPException(422, "score this run first: its repeats are scored as it was")
+    try:
+        held_score = (
+            json.loads((jobs.dir(scored.id) / SPEC_FILE).read_text(encoding="utf-8"))
+            if scored
+            else {}
+        )
+        targets = [
+            out.with_name(f"{out.name} {Path(str(v)).name}" if folder else f"{out.name} {param.name} {value_name(v)}")
+            for v in values
+        ]  # fmt: skip
+        for v, target in zip(values, targets):  # every score checked before any run starts
+            if scored:
+                score_spec(
+                    held_score, str(target), current if folder else None, str(v) if folder else None
+                )
+    except OSError as e:
+        raise HTTPException(422, "this run's score settings are gone: score it again") from e
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
     started = []
-    for v in values:
-        label = f"{parent.label} · {param.label} {value_name(v)}"
-        target = out.with_name(f"{out.name} {param.name} {value_name(v)}")
+    for v, target in zip(values, targets):
+        label = f"{parent.label} · {param.label} {shown_value(param, v)}"
+        sweep = {"setting": param.name, "value": v, "parent": parent.output_dir}
         if manifests:
             spec = {"manifest": with_value(held, param, v, parent.output_dir), "params": {}}
+        elif folder:
+            spec = {**held, "input_dir": v, "sweep": sweep}
         else:
             again = with_value(held.get("params", {}), param, v, parent.output_dir)
             spec = {**held, "params": {k: x for k, x in again.items() if k != "sweep"}}
             spec["sweep"] = again["sweep"]
-        started.append(jobs.submit(parent.kind, spec, target, label))
+        job = jobs.submit(parent.kind, spec, target, label)
+        started.append(job)
+        if scored:
+            run_out = Path(job.output_dir)
+            spec = score_spec(held_score, str(run_out), current if folder else None, str(v) if folder else None)  # fmt: skip
+            to = run_out.with_name(f"{run_out.name} {SCORED}")
+            started.append(jobs.submit("validate", spec, to, f"{_score_title()}: {label}", after=job.id))  # fmt: skip
     return started
 
 
@@ -256,12 +420,26 @@ def _censored(per_sample: pd.DataFrame, measure: str, condition: str) -> int:
     return int((rows.loc[rows["group"] == condition, "lambda_censored"] == "above").sum())
 
 
-def _read_run(folder: Path, value: float, order: list[str], measures: list[str]) -> dict:
-    """One value's means, contrasts and trends, from the tables its run wrote."""
+def _per_sample(folder: Path) -> tuple[str, pd.DataFrame]:
+    """A run's analysis and its per-sample table."""
     tool = str(_record(folder).get("tool"))
+    return tool, pd.read_csv(folder / _analysis(tool).outputs["per_sample"])
+
+
+def _read_run(
+    folder: Path,
+    value: float,
+    order: list[str],
+    measures: list[str],
+    rename: dict[str, str] | None = None,
+) -> dict:
+    """One value's means, contrasts and trends, from the tables its run wrote (its
+    conditions renamed by ``rename``)."""
+    tool, per_sample = _per_sample(folder)
     outputs = _analysis(tool).outputs
-    per_sample = pd.read_csv(folder / outputs["per_sample"])
     col = _group_column(tool)
+    if rename:
+        per_sample = per_sample.assign(**{col: per_sample[col].astype(str).replace(rename)})
     means, trends = [], []
     for m in measures:
         rows = _samples(per_sample, m)
@@ -310,6 +488,56 @@ def _read_run(folder: Path, value: float, order: list[str], measures: list[str])
     return {"means": means, "contrasts": contrasts, "trends": trends}
 
 
+def read_scores(folder: Path, value: float) -> list[Score]:
+    """A score run's means over all its images (its summary's ``all`` rows); none
+    when it wrote no summary."""
+    f = folder / SCORES
+    if not f.is_file():
+        return []
+    rows = pd.read_csv(f, keep_default_na=False)
+    rows = rows[rows["condition"].astype(str) == ALL_IMAGES]
+    return [
+        Score(
+            value=value,
+            measure=str(r["measure"]),
+            mean=_num(r["mean"]),
+            ci_low=_num(r.get("ci_low")),
+            ci_high=_num(r.get("ci_high")),
+            n=int(r["n_images"]),
+        )
+        for r in rows.to_dict("records")
+    ]
+
+
+def _places(param: Param, raw: list[Value]) -> tuple[str, list[str], list[str]]:
+    """What a sweep varies, each choice or folder in its order (a choice's as the
+    setting lists them, folders in natural order), and their names."""
+    if param.kind in NUMERIC:
+        return "number", [], []
+    distinct = list(dict.fromkeys(str(v) for v in raw))
+    if param.kind == CHOICE:
+        listed = param.choices or []
+        order = [c for c in listed if c in distinct] + [v for v in distinct if v not in listed]
+        return CHOICE, order, [shown_value(param, v) for v in order]
+    order = natural_sorted(distinct)
+    return "folder", order, [Path(v).name for v in order]
+
+
+def _series(
+    kind: str, own: dict[str, list[str]], groups: list[str], order: list[str] | None
+) -> tuple[list[str], dict[str, dict[str, str]]]:
+    """The conditions a sweep compares, in order, and how each run's conditions are
+    renamed to them. Folders of one condition each, named after themselves, are one
+    series (`ALL_SAMPLES`); folders with conditions of other names show each its own."""
+    conditions = [c for c in (order or []) if c in groups] or groups
+    if kind != "folder" or all(set(c) <= set(groups) for c in own.values()):
+        return conditions, {}
+    if all(len(c) == 1 for c in own.values()):
+        return [ALL_SAMPLES], {path: {c[0]: ALL_SAMPLES} for path, c in own.items()}
+    every = list(dict.fromkeys(x for c in own.values() for x in c))
+    return conditions + [c for c in every if c not in conditions], {}
+
+
 def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None) -> Sweep:
     """The sweep ``folder`` (a parent run or one of its repeats) belongs to, read
     from the runs' own tables (module docstring). ValueError when it is not one."""
@@ -323,38 +551,66 @@ def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None)
     tool = str(head.get("tool"))
     # a folder analysis records its settings at the top of its record, not under resolved
     resolved = head.get("resolved") or ({} if tool in MANIFEST_KINDS else head)
-    param = numeric_param(tool, str(children[0].sweep["setting"]))  # type: ignore[index]
+    param = sweep_param(tool, str(children[0].sweep["setting"]))  # type: ignore[index]
     per_sample = pd.read_csv(Path(parent) / _analysis(tool).outputs["per_sample"])
     groups = [str(g["name"]) for g in resolved.get("groups", [])] or list(
         dict.fromkeys(per_sample[_group_column(tool)].dropna().astype(str))
     )
-    conditions = [c for c in (order or []) if c in groups] or groups
-    runs = [
-        SweepRun(
-            value=float(setting_value(resolved, param)),
-            path=parent,
-            status="succeeded",
-            parent=True,
-        )
-    ]
+    if param.kind == "folder":  # the folder the parent read, as its job was given it
+        source = next((j.source for j in jobs if j.output_dir == parent and j.source), None)
+        mine: Value = source or str(head.get(FOLDER))
+    else:
+        mine = setting_value(resolved, param)
+    raw = [mine, *(j.sweep["value"] for j in children)]  # type: ignore[index]
+    kind, places, names = _places(param, raw)
+
+    def place(v: Value) -> float:
+        return float(places.index(str(v))) if places else float(v)
+
+    def scored(path: str) -> str | None:
+        s = latest_score(jobs, path)
+        return s.status if s else None
+
+    runs = [SweepRun(value=place(mine), path=parent, status="succeeded", parent=True, score=scored(parent))]  # fmt: skip
     runs += [
-        SweepRun(value=float(j.sweep["value"]), path=j.output_dir, job=j.id, status=j.status)  # type: ignore[index]
+        SweepRun(
+            value=place(j.sweep["value"]),
+            path=j.output_dir,
+            job=j.id,
+            status=j.status,
+            score=scored(j.output_dir),
+        )  # type: ignore[index]  # fmt: skip
         for j in children
     ]
     runs.sort(key=lambda r: r.value)
     measures = measures_of(tool, list(per_sample.columns))
     # a run that skipped a stack it could not measure still wrote its tables for the rest
-    parts = [
-        _read_run(Path(r.path), r.value, conditions, measures)
+    read = [
+        r
         for r in runs
         if r.status in ("succeeded", "failed") and (Path(r.path) / report.RUN_RECORD).is_file()
     ]
+    col = _group_column(tool)
+    own_conditions = {
+        r.path: list(dict.fromkeys(_per_sample(Path(r.path))[1][col].dropna().astype(str)))
+        for r in read
+    }
+    conditions, rename = _series(kind, own_conditions, groups, order)
+    parts = [_read_run(Path(r.path), r.value, conditions, measures, rename.get(r.path)) for r in read]  # fmt: skip
+    scores = [
+        s
+        for r in runs
+        if (job := latest_score(jobs, r.path, done=True))
+        for s in read_scores(Path(job.output_dir), r.value)
+    ]
     return Sweep(
         tool=tool, setting=param.name, label=param.label, unit=param.unit, parent=parent,
+        kind=kind, names=names,  # type: ignore[arg-type]
         conditions=conditions, measures=measures, runs=runs,
         means=[m for p in parts for m in p["means"]],
         contrasts=[c for p in parts for c in p["contrasts"]],
         trends=[t for p in parts for t in p["trends"]],
+        scores=scores,
     )  # fmt: skip
 
 

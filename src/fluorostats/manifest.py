@@ -315,8 +315,9 @@ SWEEP_FIELDS = ("setting", "value", "parent")
 def sweep_problems(m: dict) -> list[str]:
     """Problems with a manifest's optional ``sweep`` record: a run repeated at another
     value of one setting says which setting, the value, and the run it repeats (its
-    output folder), ``{"setting": "enrich", "value": 1.3, "parent": "/runs/a"}``. It
-    changes nothing the run computes; `report.write_run_config` records it."""
+    output folder), ``{"setting": "enrich", "value": 1.3, "parent": "/runs/a"}``; the
+    value of a choice setting is its choice (``"li"``). It changes nothing the run
+    computes; `report.write_run_config` records it."""
     if "sweep" not in m:
         return []
     sw = m["sweep"]
@@ -325,8 +326,8 @@ def sweep_problems(m: dict) -> list[str]:
     problems = unknown_keys("sweep", sw, SWEEP_FIELDS)
     problems += [f"sweep.{k} is missing" for k in SWEEP_FIELDS if k not in sw]
     problems += not_strings(sw, ("setting", "parent"))
-    if "value" in sw and not is_number(sw["value"]):
-        problems.append(f"sweep.value must be a number, got {sw['value']!r}")
+    if "value" in sw and not (is_number(sw["value"]) or isinstance(sw["value"], str)):
+        problems.append(f"sweep.value must be a number or a choice, got {sw['value']!r}")
     return problems
 
 
