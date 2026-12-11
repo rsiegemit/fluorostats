@@ -51,4 +51,11 @@ describe("the folder above a condition folder", () => {
     const one: Listing = { ...root, entries: [e("/d/Study", "Gel B", "folder")] };
     expect(conditionsAbove("/d/Study/Gel B", { root: one, subs: [subs[1]!], truncated: false }, true)).toBe(false);
   });
+
+  it("is not offered for a folder of other things: most of its folders hold no stacks (a library of datasets)", () => {
+    const names = ["Gel A", "Gel B", "Papers", "Photos", "Code"];
+    const library: Listing = { ...root, entries: names.map((n) => e("/d/Study", n, "folder")) };
+    const listed = [...subs.slice(0, 2), ...["Papers", "Photos", "Code"].map((f) => listing(`/d/Study/${f}`, ["notes.txt"], "other"))];
+    expect(conditionsAbove("/d/Study/Gel B", { root: library, subs: listed, truncated: false }, true)).toBe(false);
+  });
 });

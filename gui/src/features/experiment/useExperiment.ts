@@ -16,6 +16,7 @@ import { useMemoryNote } from "./useMemoryNote";
 import { blankQuestion, controlName, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { useDuplicateQuestion } from "./Duplicates";
+import { useOpenDataset } from "./openDataset";
 import { useLeaveOutFiles, useStackChecks } from "./useStackChecks";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
@@ -35,7 +36,8 @@ function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null) {
     analysis chosen for it, whether it can run, and running it. `firstRoot` is where
     pickers start before any stack has been chosen. */
 export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string | null) {
-  const setup = useExperimentSetup();
+  const openDataset = useOpenDataset();
+  const setup = useExperimentSetup(openDataset);
   const analyses = useMemo(() => catalog ?? [], [catalog]);
   const choice = useAnalysisChoice(analyses, setup);
   const { analysis, kind, manifestKind, sheetKind, blanksUsed } = choice;
@@ -94,7 +96,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     ...setup, ...choice, ...check, ...plan, ...submit,
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
     checking: plan.checking || surfaceChecking || duplicatesPending || stackProgress.done < stackProgress.total,
-    stackProgress, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
+    stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
