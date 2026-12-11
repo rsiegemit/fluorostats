@@ -108,10 +108,12 @@ test("an analysis run takes its process count from More settings", async ({ page
   await expect(page.getByRole("textbox", { name: "Stacks at once" })).toHaveValue("auto");
 });
 
-test("2D coverage warns before reading a folder of z-stacks, and a run refuses a process count the command would refuse", async ({ page }) => {
-  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
-  await page.getByRole("button", { name: /^Analysis: / }).click();
-  await page.getByRole("menuitemradio", { name: "2D coverage" }).click();
+test("2D coverage is greyed for a folder of z-stacks, warns when it was the one last chosen, and a run refuses a process count the command would refuse", async ({ page }) => {
+  // 2D coverage chosen last on this computer: Experiment opens on it, before the folder says its stacks are z-stacks
+  await login(page);
+  await page.evaluate(() => window.localStorage.setItem("fluorostats.lastAnalysis", "quant2d"));
+  await page.goto(`/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
+  await expect(page.getByRole("heading", { level: 2, name: "2D coverage" })).toBeVisible();
   await expect(page.getByText(/\w+\.tif is a z-stack of \d+ slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks\.$/)).toBeVisible();
   // the folder filled the experiment: the folder analysis runs on its conditions
   const run = page.getByRole("button", { name: "Run the experiment" });
@@ -125,4 +127,10 @@ test("2D coverage warns before reading a folder of z-stacks, and a run refuses a
   await expect(run).toBeDisabled();
   await page.getByRole("textbox", { name: "Stacks at once" }).fill("2");
   await expect(run).toBeEnabled();
+
+  // once another analysis is chosen, the menu greys 2D coverage for these z-stacks, saying why
+  await page.getByRole("button", { name: /^Analysis: / }).click();
+  await page.getByRole("menuitemradio", { name: "3D network and coverage" }).click();
+  await page.getByRole("button", { name: /^Analysis: / }).click();
+  await expect(page.getByRole("menuitemradio", { name: "2D coverage (needs 2D images)" })).toBeDisabled();
 });
