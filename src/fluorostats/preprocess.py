@@ -8,6 +8,7 @@ import shutil
 import tempfile
 
 import numpy as np
+from scipy import ndimage
 from skimage.filters import gaussian
 from skimage.morphology import disk, white_tophat
 
@@ -19,6 +20,12 @@ from . import notes
 # noise measured from neighbouring-pixel differences), i.e. flatter than any real sample
 # background. Hand-set; no benchmark table chose it.
 AUTO_CROP_FLAT_FRACTION = 0.1
+
+# `auto_crop`: a strip is never padding when the sample inside holds a square of this many
+# pixels a side all at the strip's value: empty sample between or around objects (a
+# background clipped to 0), which padding cannot be told from. Random dark texture (a
+# 15 %-occupied 8-bit sample) holds no such square; the gaps between cells do. Hand-set.
+AUTO_CROP_SAMPLE_PATCH = 9
 
 # A denoised stack larger than this many bytes is kept in an unnamed temporary file
 # that the system pages in and out (`scratch_array`), not in memory: a real-size
@@ -226,14 +233,20 @@ def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, 
     inside = work[top : h - bottom, left : w - right]
     flat_in = [inside.mean(axis=a)[inside.std(axis=a) <= tol] for a in (1, 0)]
     sample_flat = np.concatenate(flat_in)
+    square = np.ones((AUTO_CROP_SAMPLE_PATCH, AUTO_CROP_SAMPLE_PATCH), bool)
+
+    def sample_has(value: float) -> bool:
+        """Whether the sample itself has empty patches of ``value``: a flat line, or a
+        square of `AUTO_CROP_SAMPLE_PATCH` pixels (the gaps around clipped-to-0 cells)."""
+        at = np.abs(inside - value) <= tol
+        return bool((np.abs(sample_flat - value) <= tol).any()) or bool(
+            ndimage.binary_erosion(at, square, border_value=0).any()
+        )
 
     def padding(strip: np.ndarray) -> bool:
-        """One value throughout (not one per line), and not the value of a flat sample line."""
-        return (
-            strip.size > 0
-            and float(strip.std()) <= tol
-            and not (np.abs(sample_flat - strip.mean()) <= tol).any()
-        )
+        """One value throughout (not one per line), and not a value of the sample's own
+        empty background."""
+        return strip.size > 0 and float(strip.std()) <= tol and not sample_has(float(strip.mean()))
 
     # the inward margin applies only on sides with padding, so a borderless image is
     # not trimmed by `margin` on every side
