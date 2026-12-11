@@ -8,6 +8,8 @@ b_clustering_curve / b2_nuclei_methods_perimage (`objects.watershed_split` of th
 mask, ``min_size=MIN_SIZE``), with sizes from `objects.equivalent_diameters_um`.
 """
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -166,3 +168,21 @@ def test_save_labels_keeps_the_full_image_size_after_auto_crop(tmp_path):
     assert pd.read_csv(out / "per_file.csv").loc[0, "auto_crop_box"] != "[0:80, 0:90]"
     labels = tifffile.imread(out / "labels" / "A" / "s.tif")
     assert labels.shape == img.shape and labels[40, 45] > 0 and labels[:, :10].max() == 0
+
+
+@pytest.mark.parametrize("planes", [3, 4])
+def test_a_label_stack_of_three_or_four_slices_reads_back_as_slices(tmp_path, planes):
+    """tifffile would store a (3 | 4, Y, X) stack as one RGB(A) image unless told the
+    planes are grey levels (and newer tifffile warns that its default will change)."""
+    from fluorostats.cli_measure import save_labels
+
+    labels = np.zeros((planes, 8, 8), np.uint16)
+    labels[1, 2:4, 2:4] = 1
+    path = tmp_path / "l.tif"
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        save_labels(labels, labels.shape, (slice(None),) * 3, path)
+    with tifffile.TiffFile(path) as tif:
+        assert tif.series[0].axes == "ZYX" and len(tif.pages) == planes
+        assert tif.pages[0].photometric == tifffile.PHOTOMETRIC.MINISBLACK
+        np.testing.assert_array_equal(tif.asarray(), labels)
