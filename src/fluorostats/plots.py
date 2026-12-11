@@ -15,8 +15,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from . import figure_fit, measures, stats
-from .colors import board_colors
+from . import figure_fit, measures, pubfig, stats
+from .colors import INK, PAPER, REFERENCE_LINE, board_colors
 from .natural_order import natural_sorted, run_order
 from .pubfig import PALETTE, save_figure, tight_layout
 
@@ -25,10 +25,10 @@ from .pubfig import PALETTE, save_figure, tight_layout
 _BOX_MIN_N = 5
 # An error bar needs this many values; with fewer the spread is not worth a whisker.
 _SEM_MIN_N = 3
-# The widest a one-measure figure runs: a journal's two-column width, 180 mm.
-_MAX_WIDTH_IN = 180 / 25.4
+# The widest a one-measure figure runs: a journal's two-column width (the board's too).
+_MAX_WIDTH_IN = pubfig.COLUMN_MM["two"] / pubfig.MM_PER_INCH
 # Each condition's height when the conditions are listed in rows, in inches.
-_ROW_IN = 0.24
+_ROW_IN = pubfig.ROW_IN
 # The room a rows figure keeps for its title and value axis, in inches.
 _ROWS_FRAME_IN = 1.4
 # A rows figure's width, and a rows summary panel's, in inches.
@@ -39,6 +39,8 @@ _MPL_ORIENTATION = tuple(int(p) for p in matplotlib.__version__.split(".")[:2]) 
 _MEAN_HALF = 0.25
 # The gap between a summary panel's title and its panels, in inches.
 _TITLE_GAP_IN = 0.15
+# The resolution of a run's box, bar and summary PNGs: one, so their type prints alike.
+PNG_DPI = 200
 
 
 # ---------------------------------------------------------------------------
@@ -86,7 +88,7 @@ def _jittered_points(ax, x, data, rows: bool = False, colors=None) -> None:
     rng = np.random.default_rng(42)
     for i, (xi, d) in enumerate(zip(x, data)):
         look = (
-            {"color": "k", "alpha": 0.7}
+            {"color": INK, "alpha": 0.7}
             if colors is None
             else {"color": colors[i], "edgecolors": PALETTE["ink"], "linewidths": 0.4}
         )
@@ -133,13 +135,40 @@ def _bars_with_points(ax, x, data, means, sems, colors, rows: bool = False) -> N
         means,
         0.6,
         color=colors,
-        edgecolor="black",
+        edgecolor=INK,
         linewidth=0.8,
         capsize=4,
         error_kw={"linewidth": 1.2},
         **err,
     )
     _jittered_points(ax, x, data, rows)
+    _zero_base(ax, rows, data, means)
+
+
+def _zero_base(ax, rows: bool, data, means) -> None:
+    """Stand bars on their 0: a value axis that starts at 0 when no value or mean is below
+    it, else the category axis's spine drawn at 0, so no spine floats below the bars."""
+    values = [v for d in data for v in d] + [m for m in means if np.isfinite(m)]
+    if values and min(values) >= 0:
+        (ax.set_xlim if rows else ax.set_ylim)(0, None)
+    else:
+        ax.spines["left" if rows else "bottom"].set_position(("data", 0.0))
+
+
+def _from_zero_if_counted(ax, rows: bool, data, metric: str) -> None:
+    """Start the value axis at 0, as the board does, for a share or a count (every value a
+    whole number) with no value below 0; any other measure keeps its own range."""
+    values = np.concatenate([np.asarray(d, dtype=float) for d in data]) if data else np.array([])
+    counted = measures.is_share(metric) or bool(np.all(values == np.round(values)))
+    if values.size and counted and values.min() >= 0:
+        (ax.set_xlim if rows else ax.set_ylim)(0, None)
+
+
+def _title(ax, metric: str, value_label: str, title: str | None) -> None:
+    """Title the plot with ``title``, else with the measure's name only when the value
+    axis does not already say it (N29)."""
+    name = measures.label(metric)
+    ax.set_title(title or ("" if value_label.startswith(name) else name))
 
 
 def _colors_for(conditions: list, palette: dict | None, control: str | None = None) -> list:
@@ -186,9 +215,12 @@ def _value_axis(ax, rows: bool, label: str) -> None:
 
 def _fit(fig, axes) -> None:
     """Lay the figure out, then wrap or angle names under the plots that run into each
-    other (`figure_fit.fit_names`) and lay it out again."""
+    other (`figure_fit.fit_names`), thin numbers that touch along an x value axis
+    (`figure_fit.fit_value_ticks`), and lay it out again."""
     tight_layout(fig)
-    if any([figure_fit.fit_names(fig, ax) for ax in axes]):
+    names = [figure_fit.fit_names(fig, ax) for ax in axes]
+    numbers = [figure_fit.fit_value_ticks(fig, ax) for ax in fig.axes if ax.get_visible()]
+    if any(names + numbers):
         tight_layout(fig)
 
 
@@ -247,6 +279,7 @@ def boxplot_by_condition(
     figsize: tuple[float, float] | None = None,
     angled: bool = False,
     control: str | None = None,
+    dpi: int = PNG_DPI,
 ) -> plt.Figure:
     """Boxplot of *metric* grouped by ``group_col``, with individual data points.
 
@@ -256,8 +289,9 @@ def boxplot_by_condition(
     `colors.board_colors`, the ``control`` in grey). ``angled`` leans the group names, so
     long ones do not run into each other. A group of fewer than five values is drawn as
     its dots and its mean (a box of three says nothing more); past eight groups they are
-    listed in rows. Titled with the measure's name, as the board names it (`measures`).
-    Saved to ``out_path`` when given; returns the figure.
+    listed in rows. A share or a count starts at 0, as on the board. Titled with ``title``,
+    else with the measure's name, as the board names it (`measures`), unless the value
+    axis says it already. Saved to ``out_path`` at ``dpi`` when given; returns the figure.
     """
     conditions = _order(df, group_col, order, control)
     data = [df.loc[df[group_col] == c, metric].dropna().values for c in conditions]
@@ -265,15 +299,17 @@ def boxplot_by_condition(
 
     fig, ax = plt.subplots(figsize=figsize or _size(conditions, 1.5))
     _boxes(ax, data, _colors_for(conditions, palette, control), rows)
+    _from_zero_if_counted(ax, rows, data, metric)
     _category_axis(ax, conditions, rows, first=1)
     if angled and not rows:
         ax.set_xticks(ax.get_xticks(), conditions, rotation=30, ha="right")
-    _value_axis(ax, rows, ylabel or _label_for(metric))
-    ax.set_title(title or measures.label(metric))
+    value_label = ylabel or _label_for(metric)
+    _value_axis(ax, rows, value_label)
+    _title(ax, metric, value_label, title)
 
     _fit(fig, [] if angled or rows else [ax])
     if out_path is not None:
-        save_figure(fig, {out_path: 150})
+        save_figure(fig, {out_path: dpi})
     return fig
 
 
@@ -312,11 +348,12 @@ def bar_mean_sem(
         )
 
     _category_axis(ax, conditions, rows)
-    _value_axis(ax, rows, ylabel or _label_for(metric))
-    ax.set_title(measures.label(metric))
+    value_label = ylabel or _label_for(metric)
+    _value_axis(ax, rows, value_label)
+    _title(ax, metric, value_label, None)
 
     _fit(fig, [] if rows else [ax])
-    save_figure(fig, {out_path: 200})
+    save_figure(fig, {out_path: PNG_DPI})
 
 
 # ---------------------------------------------------------------------------
@@ -396,7 +433,7 @@ def summary_panel(
     # the title just above the panels, however tall the figure (the saved page takes it in)
     top = fig.subplotpars.top + _TITLE_GAP_IN / fig.get_figheight()
     fig.suptitle(title, y=top, va="bottom")
-    save_figure(fig, {out_path: 200}, bbox_inches="tight")
+    save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
 
 
 # ---------------------------------------------------------------------------
@@ -471,7 +508,7 @@ def _add_pvalue_annotations(
         y = y_max + offset + drawn_idx * step
         ax.plot(
             *_put(rows, [x[i], x[i], x[j], x[j]], [y - step * 0.2, y, y, y - step * 0.2]),
-            color="black",
+            color=INK,
             linewidth=0.8,
         )
         place = {"ha": "left", "va": "center"} if rows else {"ha": "center", "va": "bottom"}
@@ -553,7 +590,7 @@ def effect_size_heatmap(
                     txt,
                     ha="center",
                     va="center",
-                    color="white" if abs(v) > 0.6 else "black",
+                    color=PAPER if abs(v) > 0.6 else INK,
                 )
     cbar = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
     cbar.set_label(measures.label(value_col))
@@ -561,7 +598,7 @@ def effect_size_heatmap(
         ax.set_title(title)
     tight_layout(fig)
     if out_path is not None:
-        save_figure(fig, {out_path: 200}, bbox_inches="tight")
+        save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
     return fig
 
 
@@ -587,9 +624,9 @@ def forest_plot(
     err = np.array([df[center_col] - df[lo_col], df[hi_col] - df[center_col]])
     figsize = figsize or (8, max(2, 0.4 * len(df)))
     fig, ax = plt.subplots(figsize=figsize)
-    ax.barh(y, df[center_col], xerr=err, color=color, alpha=0.65, edgecolor="black", capsize=4)
+    ax.barh(y, df[center_col], xerr=err, color=color, alpha=0.65, edgecolor=INK, capsize=4)
     if reference is not None:
-        ax.axvline(reference, color="black", lw=0.7)
+        ax.axvline(reference, color=REFERENCE_LINE, lw=0.7)
     if log_scale:
         ax.set_xscale("log")
     ax.set_yticks(y)
@@ -599,7 +636,7 @@ def forest_plot(
         ax.set_title(title)
     tight_layout(fig)
     if out_path is not None:
-        save_figure(fig, {out_path: 200}, bbox_inches="tight")
+        save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
     return fig
 
 
@@ -648,7 +685,7 @@ def condition_strip(
                     continue
                 offset = (hi - (n_hue - 1) / 2) * 0.25
                 x = xi + offset + _jitter(rng, vals.size)
-                color = palette.get(hv if hue_col else xv, palette.get(None, "k"))
+                color = palette.get(hv if hue_col else xv, palette.get(None, INK))
                 ax.scatter(
                     x,
                     vals,
@@ -656,7 +693,7 @@ def condition_strip(
                     marker=markers.get(mv, "o"),
                     s=55,
                     alpha=0.8,
-                    edgecolors="black",
+                    edgecolors=INK,
                     linewidths=0.4,
                 )
                 if show_median:
@@ -683,7 +720,7 @@ def _hue_legend(ax: plt.Axes, hue_levels: list, palette: dict) -> None:
             [0],
             [0],
             marker="o",
-            color="w",
+            color=PAPER,
             markerfacecolor=palette[h],
             markersize=8,
             label=str(h),
@@ -733,7 +770,7 @@ def modality_panel(
         fig.suptitle(title)
     tight_layout(fig)
     if out_path is not None:
-        save_figure(fig, {out_path: 200}, bbox_inches="tight")
+        save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
     return fig
 
 
@@ -746,11 +783,11 @@ def power_curve_plot(curve: pd.DataFrame, out_path: Path, target: float) -> plt.
     for (a, b, m), sub in curve.groupby(["group_a", "group_b", "metric"], sort=False):
         label = f"{_label_for(m)} ({b} vs {a})" if several else _label_for(m)
         ax.plot(sub["n"], sub["power"], marker="o", label=label)
-    ax.axhline(target, color="black", lw=0.7, ls="--")
+    ax.axhline(target, color=REFERENCE_LINE, lw=0.7, ls="--")
     ax.set_ylim(0, 1.02)
     ax.set_xlabel("n per group")
     ax.set_ylabel("power")
     ax.legend()
     tight_layout(fig)
-    save_figure(fig, {out_path: 200}, bbox_inches="tight")
+    save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
     return fig

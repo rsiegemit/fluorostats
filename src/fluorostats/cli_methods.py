@@ -36,6 +36,10 @@ VALIDATE_TABLES = ("validation.csv", "validation_ap.csv")
 BATCH_TABLES = ("validation_summary.csv", "validation_against.csv", "validation_paired.csv")
 # The figure --batch draws of the scores (`score_figure`).
 VALIDATE_FIGURE = "scores_f1"
+# The Bland-Altman figure's size, and the F1 figure's width, frame and height per condition row
+# (a row holds its dots, interval and mean mark, taller than a figure's name row, pubfig.ROW_IN), in inches.
+_AGREEMENT_SIZE_IN = (5, 4)
+_SCORES_WIDTH_IN, _SCORES_FRAME_IN, _SCORES_ROW_IN = 5, 0.5, 0.45
 
 
 def _claim(output_dir: Path, tool: str, owned: list[Path], inputs: list[Path], overwrite: bool):
@@ -73,7 +77,7 @@ def _claim(output_dir: Path, tool: str, owned: list[Path], inputs: list[Path], o
     help="Another method's column, compared with --b the same way (repeatable): adds its "
     "rows to agreement.csv and writes agreement_ranking.csv, every method ranked by mean "
     "absolute error against --b, with a one-sample t-test of zero bias at a Bonferroni "
-    "level and the bias's 95% CI, which is not corrected (column unbiased: not significant "
+    f"level and the bias's {table_agreement.CI:.0%} CI, which is not corrected (column unbiased: not significant "
     "after Bonferroni, which is not evidence of no bias)",
 )
 @click.option(
@@ -125,7 +129,7 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, also, ratio, where,
             verdict = table_agreement.bias_verdict(r)
             click.echo(
                 f"  {r['method']}: MAE {r['mae']:.4g}, bias {r['mean_bias']:.4g} "
-                f"(95% CI {r['bias_ci_low']:.4g} to {r['bias_ci_high']:.4g}; {verdict}, "
+                f"({table_agreement.CI:.0%} CI {r['bias_ci_low']:.4g} to {r['bias_ci_high']:.4g}; {verdict}, "
                 f"p={r['bias_p']:.3g}, Bonferroni level {r['bonferroni_alpha']:.3g})"
             )
     if ratio:
@@ -134,7 +138,7 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, also, ratio, where,
         for r in ratios.to_dict("records"):
             report.print_stack_line(r["subset"], f"{method_a} / {method_b}: ratio {r['ratio']:.4g}")
     use_style("house", 1.0)
-    fig, ax = plt.subplots(figsize=(5, 4))
+    fig, ax = plt.subplots(figsize=_AGREEMENT_SIZE_IN)
     pubfig.bland_altman(ax, df[method_a], df[method_b])
     ax.set_xlabel(f"mean of {method_a} and {method_b}")
     ax.set_ylabel(f"{method_a} - {method_b}")
@@ -357,18 +361,19 @@ def score_figure(table: pd.DataFrame, summary: pd.DataFrame) -> plt.Figure:
     conditions = list(dict.fromkeys(table["condition"]))
     colours = colors.group_colors(conditions)
     f1 = summary[summary["measure"] == "f1"].set_index("condition")
-    fig, ax = plt.subplots(figsize=(5, 0.5 + 0.45 * len(conditions)))
+    size = (_SCORES_WIDTH_IN, _SCORES_FRAME_IN + _SCORES_ROW_IN * len(conditions))
+    fig, ax = plt.subplots(figsize=size)
     for i, c in enumerate(conditions):
         values = table.loc[table["condition"] == c, "f1"].to_numpy(float)
         ax.scatter(values, np.full(len(values), i), s=12, color=colours[c], alpha=0.6, lw=0)
         row = f1.loc[c] if c in f1.index else f1.loc[validate_batch.ALL_IMAGES]
         if np.isfinite(row["ci_low"]) and np.isfinite(row["ci_high"]):
             ax.hlines(i, row["ci_low"], row["ci_high"], color=colours[c], lw=1.5)
-        ax.scatter([row["mean"]], [i], s=40, marker="|", color="black", lw=1.5, zorder=3)
+        ax.scatter([row["mean"]], [i], s=40, marker="|", color=colors.INK, lw=1.5, zorder=3)
     ax.set_yticks(range(len(conditions)), conditions)
     ax.invert_yaxis()
     ax.set_xlim(-0.02, 1.02)
-    ax.set_xlabel("F1 (objects found), per image; bar: mean, line: 95% CI")
+    ax.set_xlabel(f"F1 (objects found), per image; bar: mean, line: {table_stats.CI:.0%} CI")
     return fig
 
 

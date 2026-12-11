@@ -110,3 +110,29 @@ const FIGURE_TOKENS = SERIES_TOKENS.map((t) => t.replace("--c-", "--fig-c-"));
 
 /** The hex value of every condition colour on paper, by slot: what a run's manifest gives matplotlib, whose figures are white. */
 export const figureSeriesHex = (root: Element | null = documentRoot()): string[] => FIGURE_TOKENS.map((name) => cssVar(name, root).toLowerCase());
+
+/** The stops of the ordered-series ramp on screen (--ramp-1 to --ramp-4) and on paper (--fig-ramp-*): gold, green, teal, blue. */
+const RAMP_TOKENS = ["--ramp-1", "--ramp-2", "--ramp-3", "--ramp-4"] as const;
+const FIGURE_RAMP_TOKENS = RAMP_TOKENS.map((t) => t.replace("--ramp-", "--fig-ramp-"));
+
+/** The screen ramp's stops, read from the live stylesheet. */
+export const rampStops = (root: Element | null = documentRoot()): string[] => RAMP_TOKENS.map((name) => cssVar(name, root).toLowerCase());
+
+/** The paper ramp's stops, read from the live stylesheet: what a manifest or a figure command gives matplotlib. */
+export const figureRampStops = (root: Element | null = documentRoot()): string[] => FIGURE_RAMP_TOKENS.map((name) => cssVar(name, root).toLowerCase());
+
+const hex2 = (v: number) => Math.floor(v + 0.5).toString(16).padStart(2, "0");
+
+/**
+ * Step `i` of `n` of an ordered series (a dose or time course, `orderedSeries`) along the ramp `stops`: first stop to
+ * last, evenly in sRGB, the first stop alone for one step. colors.py `ordered_ramp` computes the same steps, so a
+ * series is one colour per step on the board and in the run's figures. "" when the stops are unread.
+ */
+export function rampHex(stops: readonly string[], i: number, n: number): string {
+  if (stops.length < 2 || stops.some((s) => !HEX6.test(s))) return "";
+  const rgb = stops.map((s) => hexToRgb(s).map((c) => Math.round(c * 255)));
+  const at = n > 1 ? (i / (n - 1)) * (stops.length - 1) : 0;
+  const k = Math.min(Math.floor(at), stops.length - 2);
+  const f = at - k;
+  return `#${rgb[k]!.map((a, j) => hex2(a * (1 - f) + rgb[k + 1]![j]! * f)).join("")}`;
+}

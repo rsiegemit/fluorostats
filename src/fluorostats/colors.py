@@ -5,6 +5,8 @@ Split from :mod:`fluorostats.pubfig`, which re-exports every name here.
 
 from __future__ import annotations
 
+from .natural_order import ordered_series
+
 # No matplotlib at import: the QC overlays take their colour from here, in worker processes
 # that must load matplotlib only once its backend is set (`parallel.init_worker`).
 
@@ -43,22 +45,46 @@ FIGURE_SERIES = (
     "#3584c9",
     "#009e73",
     "#cc79a7",
-    "#bc4f00",
-    "#9c9900",
-    "#809c5e",
-    "#5e5a54",
-    "#f54c43",
-    "#937a37",
-    "#075e1e",
-    "#03747b",
+    "#d96d36",
+    "#b98f00",
+    "#5d8000",
+    "#464541",
+    "#c63b4b",
+    "#805c20",
+    "#04592d",
+    "#187279",
     "#1b4995",
-    "#790531",
+    "#590019",
 )
 CONTROL_SLOT = 6
 # How many colours a condition other than the control can have. A run with more such
 # conditions draws every one of them in the first colour (their names tell them apart, as
 # on the board: gui/src/lib/color.ts), never in colours that repeat or in hatches.
 CONDITION_COLOURS = len(FIGURE_SERIES) - 1
+
+# An ordered series of conditions (a dose or time series, `natural_order.ordered_series`) on
+# paper: a sequential ramp through these stops (gui/src/styles/tokens.css --fig-ramp-1 to
+# --fig-ramp-4, a test keeps the two equal), gold through green and teal to navy, every step
+# 3:1 or more on white, so the order reads from the colours as well as from the names.
+FIGURE_RAMP = ("#b07800", "#3d8a3e", "#137480", "#1d3f80")
+
+# Every condition colour Experiment has written into a manifest by default, the current
+# figure palette and every earlier screen and paper palette (lowercase): a value old run
+# files hold, not drawn. Such a colour says which slot a condition had, not that the user
+# chose it, so the figures colour those conditions as the board does (`manifest_colors`).
+WRITTEN_BY_DEFAULT = frozenset(
+    {
+        *FIGURE_SERIES,
+        *(
+            "#0072b2 #009c34 #03747b #075e1e #1b4995 #24662a #3584c9 #3ad8d8 #3d9bd1 #3f8fd6 "
+            "#4d97fd #5a52d5 #5e5a54 #61b569 #673699 #7872fa #790531 #7c776f #804073 #809c5e "
+            "#8b7532 #925ba1 #92e099 #937a37 #99914c #9c9900 #a39e95 #a870e0 #b072ca #b2091a "
+            "#b9e280 #bc4f00 #c2ae00 #c9c4bb #cc299b #cc79a7 #d15eba #d55e00 #d58cb8 #dea138 "
+            "#e3743c #e69f00 #e8dc5a #eaa53a #f04859 #f0e442 #f34b43 #f54c43 #f63075 #f7635e "
+            "#f7bae5"
+        ).split(),
+    }
+)
 
 # The figures' neutral inks and greys, by what they draw: every colour a figure uses that is
 # not a condition's comes from here or `PALETTE` (tests/test_literals.py keeps hex out of
@@ -72,6 +98,12 @@ CHROME = {
     "grid_3d": "#cccccc",  # the 3D render's panes
     "mask_3d": "#d62728",  # a 3D render's surface
 }
+# The plain inks of a figure: black lines and edges (bars, brackets, dot rims, a mean's mark),
+# the white page (a dot's rim on a coloured ground, text on a dark heatmap cell), and a
+# reference line (zero, a reference ratio, a target power).
+INK = "#000000"
+PAPER = "#ffffff"
+REFERENCE_LINE = "#000000"
 # The house theme's colour cycle past `PALETTE`'s four: a sage and a plum.
 HOUSE_CYCLE_MORE = ("#6BAA75", "#9A6FB0")
 
@@ -98,21 +130,56 @@ def group_colors(
     return board_colors(names, control, overrides)
 
 
+def ordered_ramp(n: int) -> list[str]:
+    """``n`` colours along `FIGURE_RAMP`, first stop to last, evenly in sRGB (the board's
+    `rampHex`, gui/src/lib/color.ts, draws the same steps); the first stop alone for one."""
+    stops = [[int(h[i : i + 2], 16) for i in (1, 3, 5)] for h in FIGURE_RAMP]
+    out = []
+    for i in range(n):
+        at = i / (n - 1) * (len(stops) - 1) if n > 1 else 0.0
+        k = min(int(at), len(stops) - 2)
+        f = at - k
+        rgb = (int(a * (1 - f) + b * f + 0.5) for a, b in zip(stops[k], stops[k + 1]))
+        out.append("#" + "".join(f"{c:02x}" for c in rgb))
+    return out
+
+
+def manifest_colors(groups) -> dict[str, str]:
+    """The colours a manifest's ``groups`` were given by hand: each group's ``color``
+    unless it is one Experiment writes by default (`WRITTEN_BY_DEFAULT`), so a condition
+    keeps the board's colour (and a run past twelve conditions, or an ordered series,
+    the board's rule) unless someone chose one."""
+    return {
+        g["name"]: g["color"]
+        for g in groups
+        if isinstance(g, dict)
+        and isinstance(g.get("color"), str)
+        and g["color"].strip().lower() not in WRITTEN_BY_DEFAULT
+    }
+
+
 def board_colors(names, control: str | None = None, overrides: dict | None = None) -> dict:
     """Each condition's colour as the board draws it, ``names`` in the run's order: the
-    control (when named) in the grey, the others in turn from the first `FIGURE_SERIES`
-    colour, never the grey; past `CONDITION_COLOURS` such conditions every one takes the
-    first colour. A non-empty ``overrides[name]`` wins."""
+    control (when named) in the grey; when the others form an ordered series (a dose or a
+    time course, `natural_order.ordered_series`), each its step of `ordered_ramp` in the
+    series' order; else the others in turn from the first `FIGURE_SERIES` colour, never the
+    grey, and past `CONDITION_COLOURS` such conditions every one the first colour. A
+    non-empty ``overrides[name]`` wins."""
     overrides, names = overrides or {}, list(names)
+    series = ordered_series(names, control)
+    steps = [n for n in series or [] if n != control]
+    ramp = dict(zip(steps, ordered_ramp(len(steps))))
     many = sum(1 for n in names if n != control) > CONDITION_COLOURS
     out, rank = {}, 0
     for name in names:
         if name == control:
-            slot = CONTROL_SLOT
+            colour = FIGURE_SERIES[CONTROL_SLOT]
+        elif series is not None:
+            colour = ramp[name]
         else:
             slot, rank = (0 if many else rank), rank + 1
-            slot += slot >= CONTROL_SLOT
-        out[name] = overrides.get(name) or FIGURE_SERIES[slot]
+            colour = FIGURE_SERIES[slot + (slot >= CONTROL_SLOT)]
+        out[name] = overrides.get(name) or colour
     return out
 
 

@@ -693,3 +693,48 @@ def test_rows_brackets_stand_beside_the_rows(tmp_path, kept_figure):
     stars = [t for t in ax.texts if "*" in t.get_text()]
     assert stars and all(t.get_ha() == "left" for t in stars)
     assert ax.get_xlim()[1] > df["volume_fraction"].max()
+
+
+# ---- aesthetic-r10 15/20/21: value axes from 0, no title repeating the axis, one PNG scale ----
+
+
+def test_a_share_or_count_box_plot_starts_at_zero_and_has_no_title_repeating_its_axis():
+    df = pd.DataFrame({"condition": ["a"] * 6 + ["b"] * 6, "n_live": np.arange(40.0, 52.0)})
+    ax = boxplot_by_condition(df, "n_live").axes[0]
+    assert ax.get_ylim()[0] == 0  # whole counts, none below 0: the axis starts at 0
+    assert ax.get_title() == ""  # the measure's name is the axis title already
+    # a measure neither a share nor a count, or one below 0, keeps its range
+    df = df.assign(n_live=np.linspace(40.5, 51.3, 12))
+    assert boxplot_by_condition(df, "n_live").axes[0].get_ylim()[0] > 0
+    df = df.assign(n_live=np.linspace(-3, 9, 12))
+    assert boxplot_by_condition(df, "n_live").axes[0].get_ylim()[0] < 0
+    # a title given on purpose stays
+    fig = boxplot_by_condition(df, "n_live", title="Live cells")
+    assert fig.axes[0].get_title() == "Live cells"
+    plt.close("all")
+
+
+def test_box_and_bar_figures_are_saved_at_one_scale(tmp_path):
+    saved = []
+    with patch.object(plots, "save_figure", lambda fig, outs, **k: saved.append(outs)):
+        df = _replicate_df()
+        boxplot_by_condition(df, "volume_fraction", tmp_path / "x.png")
+        bar_mean_sem(df, "volume_fraction", tmp_path / "y.png")
+        boxplot_by_condition(df, "volume_fraction", tmp_path / "z.png", dpi=600)
+    assert [list(o.values()) for o in saved] == [[plots.PNG_DPI], [plots.PNG_DPI], [600]]
+    plt.close("all")
+
+
+def test_bars_never_below_zero_stand_on_the_axis_and_others_on_a_zero_spine(tmp_path, kept_figure):
+    names = np.repeat([f"c{i}" for i in range(10)], 3)
+    df = pd.DataFrame({"condition": names, "v": np.arange(30.0)})
+    summary_panel(df, ["v"], tmp_path / "s.png")
+    ax = kept_figure().axes[0]
+    assert ax.get_xlim()[0] == 0  # rows: the value axis is x, and it starts at the bars' 0
+    plt.close("all")
+    summary_panel(df.assign(v=df["v"] - 15), ["v"], tmp_path / "t.png")
+    ax = kept_figure().axes[0]
+    assert ax.get_xlim()[0] < 0 and ax.spines["left"].get_position() == ("data", 0.0)
+    plt.close("all")
+    bar_mean_sem(df.head(9), "v", tmp_path / "u.png")
+    assert kept_figure().axes[0].get_ylim()[0] == 0
