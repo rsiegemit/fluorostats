@@ -304,8 +304,12 @@ function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddCh
   );
 }
 
+/** "Ready to run; Run asks one question first (stacks above the sample)." */
+export const dueText = (topics: readonly string[]) =>
+  `Ready to run; Run asks ${topics.length === 1 ? "one question" : `${topics.length} questions`} first (${listed(topics)}).`;
+
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
-function RunStatus({ ex, asking, due = 0, onJump, onLeftOut }: { ex: Experiment; asking: number; due?: number; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
+function RunStatus({ ex, asking, topics = [], onJump, onLeftOut }: { ex: Experiment; asking: number; topics?: readonly string[]; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
   if (ex.checking) return <span>{checkingText(ex.stackProgress)}</span>;
   if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
     // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
@@ -318,8 +322,8 @@ function RunStatus({ ex, asking, due = 0, onJump, onLeftOut }: { ex: Experiment;
   // never "Ready to run." above the question that holds the run back
   if (asking) return <span>{asking > 1 ? `${asking} questions before the run:` : "Before the run:"}</span>;
   if (ex.duplicateQuestion.open) return <span>Some stacks are in the experiment more than once: choose below to run.</span>;
-  // a question is still to come: never "Ready to run." above it
-  if (due) return <span>{due > 1 ? `Run asks ${due} questions first.` : "Run asks one question first."}</span>;
+  // a question is still to come: ready, and what Run asks first, never a bare "Ready to run." above it
+  if (topics.length) return <span>{dueText(topics)}</span>;
   // with conditions, the sheet's header already says what runs: the footer gives only the time
   return <span>{runTime(ex.kind, ex.runCount)}</span>;
 }
@@ -348,7 +352,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
       <div className={s.scope} tabIndex={0} role="region" aria-label="Run notes">
         {/* only the status line is live: the notes under it stay put, never read again on each flip */}
         <div ref={status} tabIndex={-1} aria-live="polite">
-          <RunStatus ex={ex} asking={q.shown ? Math.max(1, q.asked) : 0} due={q.due} onJump={onJump} onLeftOut={onLeftOut} />
+          <RunStatus ex={ex} asking={q.shown ? Math.max(1, q.asked) : 0} topics={q.topics} onJump={onJump} onLeftOut={onLeftOut} />
         </div>
         {!q.shown || ex.blocked ? notes : null}
         {!ex.blocked && <Question ex={ex} q={q} onJump={onJump} />}

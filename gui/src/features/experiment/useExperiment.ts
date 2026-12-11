@@ -5,7 +5,7 @@ import { type Analysis, ROLE } from "@/api/types";
 import { settingProblems } from "@/components";
 import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
 import { dataFolder, joinPath, outputFolderName } from "./naming";
-import { describeRun } from "./runReadiness";
+import { describeRun, windowInReference } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import { useExperimentManifest } from "./useExperimentManifest";
 import { tuneHolds, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
@@ -52,7 +52,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
-  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress } = useStackChecks(stackPaths, windowed, analysis?.id, draft);
+  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress, imaging } = useStackChecks(stackPaths, windowed, analysis?.id, draft);
   // stacks in it twice: Run waits until each is answered with a choice that can run
   const duplicateQuestion = useDuplicateQuestion(duplicates, draft);
   // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
@@ -80,7 +80,12 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   const plan = describeRun({
     analysis, sheetKind, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, firstStack,
-    settingProblems: [...settingProblems(choice.params, settings), ...(liveDead.setting ? [liveDead.setting] : [])],
+    settingProblems: [
+      ...settingProblems(choice.params, settings),
+      ...(liveDead.setting ? [liveDead.setting] : []),
+      // a depth range inside the slices each profile is normalised to reads the same for every sample: refused before the run
+      ...(kind === "depth" ? [windowInReference(settings.auc_windows_um, imaging, samples)].filter((x): x is string => x !== null) : []),
+    ],
     firstPlanes: analysis?.id === "quant2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
   // each stack's metadata is asked for once the server has read it for its thumbnail: never one it cannot read

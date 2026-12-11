@@ -80,11 +80,24 @@ function blanksAmongCopies(ex: Experiment): boolean {
 type Step = "labels" | "extras" | "blanks" | "channels" | "time" | "calibration" | "noBlank" | "surface";
 const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "time", "calibration", "noBlank", "surface"];
 
+/** What each question is about, in a few words, for the footer's "Run asks 2 questions first (extra fields, …)". */
+const TOPICS: Record<Step, string> = {
+  labels: "label images",
+  extras: "extra fields",
+  blanks: "files named like blanks",
+  channels: "channels",
+  time: "time points",
+  calibration: "pixel size",
+  noBlank: "conditions without a blank",
+  surface: "stacks above the sample",
+};
+
 /** The questions still to come, the one shown first (the footer never says "one" of several), and all Run will ask when
-    pressed (it never says "Ready" before them). */
+    pressed (it never says "Ready" before them), with what they are about. */
 const countsOf = (due: Record<Step, boolean>, shown: Step | null) => ({
   asked: shown ? ORDER.slice(ORDER.indexOf(shown)).filter((st) => due[st]).length : 0,
   due: ORDER.filter((st) => due[st]).length,
+  topics: ORDER.filter((st) => due[st]).map((st) => TOPICS[st]),
 });
 
 /**
