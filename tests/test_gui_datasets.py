@@ -3,6 +3,8 @@ conditions, or batches of the same conditions), never a parent of unlike dataset
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -12,6 +14,8 @@ from fluorostats.gui.app import create_app
 from fluorostats.gui import datasets
 from fluorostats.gui.datasets import dataset_folder
 from fluorostats.gui.security import TOKEN_HEADER
+
+REPO = Path(__file__).resolve().parent.parent
 
 
 def tree(root: Path, files: list[str]) -> Path:
@@ -102,6 +106,58 @@ def test_a_root_that_is_the_dataset_and_a_folder_opened_as_one(tmp_path):
         dataset_folder(home / "Downloads" / "Set A" / "a.tif", (home,), home=home)
         == home / "Downloads" / "Set A"
     )
+
+
+def test_only_the_systems_own_places_in_the_home_folder_hold_datasets(tmp_path):
+    home = tmp_path / "home"
+    # a folder of conditions directly in the home folder: the dataset when named by its owner,
+    # a place holding datasets when the system made it (in any language, case or normal form)
+    kept = ["Gel study", "Proyecto", "Escaneos 2026", "Scans", "Dropbox sync"]
+    places = ["Downloads", "DESKTOP", "Descargas", "Te\u0301le\u0301chargements", "OneDrive"]
+    places += ["Google Drive", "A\u0301rea de Trabalho", "Imágenes", "Schreibtisch"]
+    tree(home, [f"{n}/{c}/s.tif" for n in kept + places for c in ("Control", "Treated")])
+    for name in kept:
+        stack = home / name / "Control" / "s.tif"
+        assert (name, dataset_folder(stack, (home,), home=home)) == (name, home / name)
+    for name in places:
+        stack = home / name / "Control" / "s.tif"
+        assert (name, dataset_folder(stack, (home,), home=home)) == (name, stack.parent)
+    # never up into the home folder itself, or above it
+    stack = home / "Gel study" / "Control" / "s.tif"
+    assert dataset_folder(stack, (tmp_path,), home=home) == home / "Gel study"
+    # one level further down is no different: a dataset in Downloads is climbed into
+    tree(home, ["Downloads/Set/Control/s.tif", "Downloads/Set/Treated/s.tif"])
+    assert dataset_folder(home / "Downloads/Set/Control/s.tif", (home,), home=home) == (
+        home / "Downloads" / "Set"
+    )
+
+
+def test_the_engine_answers_for_a_dataset_kept_in_the_home_folder_as_the_interface_does(
+    tmp_path, monkeypatch
+):
+    home = tmp_path / "home"
+    tree(
+        home, [f"{n}/{c}/s.tif" for n in ("Gel study", "Downloads") for c in ("Control", "Treated")]
+    )
+    monkeypatch.setattr(Path, "home", lambda: home)
+    settings = GuiSettings.create([home], tmp_path / "work", static_dir=tmp_path / "static")
+    client = TestClient(create_app(settings), base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    for name, dataset in (("Gel study", "Gel study"), ("Downloads", "Downloads/Control")):
+        stack = home / name / "Control" / "s.tif"
+        answer = client.get("/api/dataset", params={"path": str(stack)}).json()
+        assert (name, answer) == (name, {"path": str(home / dataset)})
+
+
+def test_the_system_places_are_the_interfaces():
+    # the interface's openDataset.ts and the engine name the places the system makes in a home folder alike
+    source = REPO / "gui" / "src" / "features" / "experiment" / "openDataset.ts"
+    block = re.search(
+        r"const SYSTEM_PLACES = new Set\(\s*\[(.*?)\]\.map\(", source.read_text("utf-8"), re.S
+    )
+    assert block is not None
+    names = [unicodedata.normalize("NFC", n) for n in re.findall(r'"([^"]+)"', block[1])]
+    assert len(names) == len(set(names)) and set(names) == datasets.SYSTEM_PLACES
 
 
 def test_a_dataset_with_a_stray_folder_and_two_flat_datasets_side_by_side(tmp_path):
