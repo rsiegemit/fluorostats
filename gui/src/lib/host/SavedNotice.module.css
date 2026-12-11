@@ -1,4 +1,5 @@
-/* Bottom left, clear of the run toasts on the right and the panels' bottom actions. */
+/* Bottom left, above the left dock's footer (its Export) and no wider than the dock, so it never covers the board
+   beside it; clear of the run toasts on the right. */
 .region {
   position: fixed;
   left: var(--space-4);
@@ -8,9 +9,9 @@
 }
 .notice {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-3);
-  max-width: 460px;
+  max-width: calc(var(--dock-left-w) - 2 * var(--space-4));
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -29,13 +30,13 @@
   flex: none;
   color: var(--ink-2);
 }
+/* the file's whole name, wrapped at its separators where it must */
 .line {
   min-width: 0;
-  overflow: hidden;
   color: var(--ink);
   font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .action,
 .close {

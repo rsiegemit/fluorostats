@@ -7,8 +7,8 @@ import { host } from "./index";
 import s from "./SavedNotice.module.css";
 
 const SHOWN_MS = 6000;
-/** The most characters of a saved file's name the notice shows; a longer one loses its middle. */
-const NAME_CHARS = 36;
+/** The most characters of the folder's name the notice shows; a longer one loses its middle. */
+const FOLDER_CHARS = 36;
 
 /** "a long na…me end": `text` within `max` characters, its middle left out. */
 export function middleTruncate(text: string, max: number): string {
@@ -17,11 +17,12 @@ export function middleTruncate(text: string, max: number): string {
   return `${text.slice(0, head)}…${text.slice(text.length - (max - 1 - head))}`;
 }
 
-/** A saved file as Finder names it, with its extension ("Structures per mm³.png"), its middle left out when long. */
-export const savedName = (path: string) => middleTruncate(basename(path), NAME_CHARS);
+/** A saved file as Finder names it, with its extension ("Structures per mm³.png"), whole: the notice wraps it, so
+    files that differ only inside a long name are told apart. */
+export const savedName = (path: string) => basename(path);
 
-/** The folder a file was saved in, by its name ("figures"). */
-export const savedFolder = (path: string) => middleTruncate(basename(dirname(path)), NAME_CHARS);
+/** The folder a file was saved in, by its name ("figures"), its middle left out when long. */
+export const savedFolder = (path: string) => middleTruncate(basename(dirname(path)), FOLDER_CHARS);
 
 /** "Saved <file> in <folder>", with Show in Finder, for a moment after each save in the desktop app. */
 export function SavedNotice() {
