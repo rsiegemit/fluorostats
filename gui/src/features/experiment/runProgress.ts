@@ -29,6 +29,8 @@ const TEARDOWN_WARNING = /[\\/]multiprocessing[\\/][\w.]+\.py:\d+: [A-Z]\w*: /;
  * "/…/cli_methods.py:211: DataNote: <message>".
  */
 const PY_WARNING = /^.*?\.py:\d+: [A-Z]\w*: (.*)$/;
+/** A note or warning as the run prints it now (`notes.plain`): "note: …" (about the data) or "warning: …". */
+const PLAIN_WARNING = /^(note|warning): (.*)$/;
 
 /** The reader's guess at an axis the file leaves unnamed (`io_canonical`), in words: the planes read as depth. */
 const AXIS_GUESS = /^the file labels axes '(\w+)'; assuming the unlabelled axis of length (\d+) is z\. If it is not, save the file with all axes named\.?$/;
@@ -49,15 +51,17 @@ function forPeople(lines: readonly string[]): string[] {
   const said = new Set<string>();
   let after = false;
   for (const line of lines) {
-    const warning = PY_WARNING.exec(line.replace(/\r$/, ""));
+    const bare = line.replace(/\r$/, "");
+    const warning = PY_WARNING.exec(bare);
+    const plain = PLAIN_WARNING.exec(bare);
     const source = after && /^\s+\S/.test(line);
     after = !!warning;
     if (source || TEARDOWN_WARNING.test(line)) continue;
-    if (!warning) {
+    if (!warning && !plain) {
       out.push(line);
       continue;
     }
-    const text = `Warning: ${warningWords(warning[1]!)}`;
+    const text = plain ? `${plain[1] === "note" ? "Note" : "Warning"}: ${warningWords(plain[2]!)}` : `Warning: ${warningWords(warning![1]!)}`;
     if (!said.has(text)) out.push(text);
     said.add(text);
   }
