@@ -595,6 +595,43 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
     assert sweeps.files_per_condition(pd.DataFrame({"group": ["A"]}), "group") == {}
 
 
+def test_a_value_reads_its_runs_kruskal_wallis_tests(tmp_path):
+    # Regression (corr M2): a sweep ignored the test across all conditions, so a value
+    # whose conditions differ overall with no clear pair read as "no difference"
+    import pandas as pd
+
+    rows = {
+        "file": [f"{c}{i}.tif" for c in "ABC" for i in range(2)],
+        "condition": [c for c in "ABC" for _ in range(2)],
+        "n_components": [1, 2, 5, 6, 9, 10],
+    }
+    run = write_run(tmp_path / "run", rows, {"threshold_scale": 1.0})
+    omnibus = [
+        {"metric": "n_components", "H": 4.6, "p": 0.004, "q": 0.004, "p_is_upper_bound": False},
+        {"metric": "other", "H": 1.0, "p": 0.5, "q": 0.5, "p_is_upper_bound": True},
+    ]
+    pd.DataFrame(omnibus).to_csv(run / "plots" / "omnibus.csv", index=False)
+    read = sweeps._read_run(run, 1.5, ["A", "B", "C"], ["n_components"])
+    assert [o.model_dump() for o in read["omnibus"]] == [
+        {
+            "value": 1.5,
+            "measure": "n_components",
+            "h": 4.6,
+            "p": 0.004,
+            "q": 0.004,
+            "p_bound": False,
+        }
+    ]
+    # time points counted as samples: no test read, as the pairs
+    note = {"code": "time_points_as_samples", "text": "A0.tif: its 2 time points are 2 samples"}
+    report.write_run_config(run, {"threshold_scale": 1.0}, {"notes": [note]}, tool="quant2d")
+    pseudo = sweeps._read_run(run, 1.5, ["A", "B", "C"], ["n_components"])
+    assert pseudo["omnibus"][0].p is None and pseudo["omnibus"][0].q is None
+    # a run of two conditions wrote none
+    two = write_run(tmp_path / "two", ROWS, {"threshold_scale": 1.0})
+    assert sweeps._read_run(two, 1.0, ["A", "B"], ["n_components"])["omnibus"] == []
+
+
 def test_an_experiment_whose_conditions_are_its_folders_is_a_folder_run(tmp_path):
     """An experiment's conditions that are exactly its folder's own (each subfolder's
     stacks, under its name) are the folder analysis: it can be repeated on the folders
