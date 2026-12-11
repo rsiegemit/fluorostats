@@ -22,6 +22,7 @@ import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
 import { groupFigures, sampleNames } from "./figures";
+import { strongestMeasures } from "./board/findings";
 import { RecordTab } from "./RecordTab";
 import { ScoreRun } from "./ScoreRun";
 import { BlankNotices } from "./BlankNotices";
@@ -206,6 +207,7 @@ function WithBoard({ tables, ...props }: FinishedProps & { tables: BoardTables }
     <FinishedLayout
       {...props}
       list={(showSummary) => <ResultList board={board} onShow={showSummary} />}
+      measures={strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null).map((m) => m.column)}
       summary={() => <SummaryTab board={board} />}
     />
   );
@@ -222,12 +224,14 @@ function NoSummary({ tool }: { tool: AnalysisId | null }) {
 interface LayoutArgs extends FinishedProps {
   summary: () => ReactNode;
   list?: (showSummary: () => void) => ReactNode;
+  /** The board's measures in its order, which orders the Figures tab's summary figures. */
+  measures?: readonly string[];
 }
 
 /** The runs whose figures are the app's own charts of their tables (a score, a test or a trend): no image files of their own. */
 const CHARTED: readonly CommandId[] = ["validate", "stats", "agreement"];
 
-function FinishedLayout({ run, path, runs, header, tool, command, summary, list, exportMenu }: LayoutArgs) {
+function FinishedLayout({ run, path, runs, header, tool, command, summary, list, measures, exportMenu }: LayoutArgs) {
   const own = useState(false);
   const [asked, setTab] = useResultTab();
   // a run repeated at other values of a setting, or one of its repeats: its Sweep tab
@@ -280,7 +284,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
           <>
             {tab === "summary" && (charted ? <ChartTally.Provider value={tally.say}>{summary()}</ChartTally.Provider> : summary())}
             {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} />}
-            {tab === "figures" && (charted ? <ChartTally.Provider value={tally.say}><ChartedFigures run={run} command={command} files={figures} /></ChartTally.Provider> : <FiguresTab files={figures} names={sampleNames(run.config)} />)}
+            {tab === "figures" && (charted ? <ChartTally.Provider value={tally.say}><ChartedFigures run={run} command={command} files={figures} /></ChartTally.Provider> : <FiguresTab files={figures} names={sampleNames(run.config)} order={{ measures, conditions: conditionOrder(run.config) }} />)}
             {tab === "record" && <RecordTab run={run} />}
             {tab === "sweep" && <SweepView path={path} order={conditionOrder(run.config)} control={controlOf(run.config)} jobs={jobs} />}
           </>

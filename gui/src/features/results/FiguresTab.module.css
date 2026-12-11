@@ -83,12 +83,30 @@
   box-shadow: 0 0 0 1px var(--line); /* the hairline every surface takes, never a white frame */
   object-fit: contain;
 }
+/* a name takes two lines before it is cut, so a title reads whole at 1280 (r10 timecourse L12) */
 .rowName {
+  display: -webkit-box;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* a condition's head over its per-stack images, which are then named by their files alone (r10 extrusion L3) */
+.conditionHead {
+  padding: var(--space-1) var(--space-2) var(--space-half);
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-sm);
+}
+/* a per-stack image (an overlay on its dark field) is no print on paper: no white shows round it, only the hairline (r10 aesthetic 30) */
+.print.bare,
+.rowThumb img.bare {
+  background: none;
 }
 .viewer {
   display: flex;
