@@ -66,8 +66,18 @@ export const valuePad = (lo: number, hi: number) => Math.max(hi - lo, LEAST_SPAN
 /** A value axis's lower end: 0 for a share (a share's axis starts at none), else just below the smallest value, never below 0 when none is negative. */
 export const shareFloor = (format: ValueFormat, lo: number, pad: number) => (lo >= 0 ? (format === "percent" ? 0 : Math.max(0, lo - pad)) : lo - pad);
 
+/** Every value a chart's value axis spans: the samples, the means and the bounds censored samples lie beyond (their arrows start there). */
+export const drawnValues = (groups: readonly StripGroup[]) =>
+  groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean]), ...(g.censoredBounds ?? []).filter((b): b is number => b !== null)]);
+
+/** The `j`th of `k` marks spread evenly across `±reach` px about their line (0 for one alone). */
+export const spreadAt = (j: number, k: number, reach: number) => (k < 2 ? 0 : -reach + (2 * reach * j) / (k - 1));
+
+/** One censored sample's arrow, in words: "12 h: > 475 µm (right-censored)" (its own stack's bound, or "> the stack"). */
+export const censoredText = (g: Pick<StripGroup, "name">, bound: number | null) => `${g.name}: ${boundText({ censorBound: bound })} (right-censored)`;
+
 export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w: number, h: number, m: Margins): DotScales {
-  const all = groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean])]);
+  const all = drawnValues(groups);
   const lo = Math.min(...all);
   const hi = Math.max(...all);
   const pad = valuePad(lo, hi) * DOMAIN_PAD.journal;

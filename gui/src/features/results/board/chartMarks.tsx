@@ -2,9 +2,9 @@
 // stop per chart, the arrows moving between samples) and the key for a hollow dot.
 
 import { SeriesMark } from "../SeriesMark";
-import type { MetricSpec, StripPoint } from "../summaryModel";
+import type { MetricSpec, StripGroup, StripPoint } from "../summaryModel";
 import type { Tip } from "./DotTip";
-import { JOURNAL } from "./dotScales";
+import { JOURNAL, censoredText } from "./dotScales";
 import { DOT_R } from "./meanLabels";
 import { sampleName, valueWithUnit } from "./words";
 import s from "./JournalDots.module.css";
@@ -79,6 +79,30 @@ export function Dot({ p, x, y, color, series, group, summary, metric, pointer, o
           data-export="skip"
         />
       )}
+    </g>
+  );
+}
+
+/** An arrowhead's half width and length, in dot radii. */
+const HEAD = { half: 0.9, long: 1.8 } as const;
+
+/**
+ * A right-censored sample: its value lies beyond `bound` (its stack's depth), so it is drawn as a line from the
+ * bound to the value axis's end (`to`), an arrowhead there, never as a dot at a value it does not have. Along the
+ * axis `along` ("x" in rows, "y" in columns); `at` is its place across the axis. With no recorded bound, the head alone.
+ */
+export function CensoredArrow({ g, bound, from, to, at, along, color }: { g: Pick<StripGroup, "name">; bound: number | null; from: number | null; to: number; at: number; along: "x" | "y"; color: string }) {
+  // the head points the way the axis grows: right in rows, up in columns (to is above from)
+  const dir = along === "x" ? 1 : -1;
+  const [h, l] = [HEAD.half * R, HEAD.long * R];
+  const head = along === "x" ? `M${to} ${at}l${-l} ${-h}v${2 * h}z` : `M${at} ${to}l${-h} ${l}h${2 * h}z`;
+  const start = from === null ? to - dir * l * 2 : from;
+  const line = along === "x" ? { x1: start, x2: to - l, y1: at, y2: at } : { x1: at, x2: at, y1: start, y2: to + l };
+  return (
+    <g className={s.censored} data-censored="" style={{ stroke: color, fill: color }}>
+      <title>{censoredText(g, bound)}</title>
+      <line {...line} />
+      <path d={head} />
     </g>
   );
 }

@@ -109,9 +109,10 @@ export interface CountOf {
  * Every condition's count in one line, in the words a column's count uses, for a chart
  * whose names are angled: "2 samples in each condition", or "1 to 3 samples per condition,
  * 2 no value, +1 extra"; values beyond the depths sampled are counted apart from the missing ones
- * ("13 beyond the stack, 3 no accepted fit"). Each name's tooltip has its own count.
+ * ("13 beyond the stack, 3 no accepted fit"). Each name's tooltip has its own count. Without its `head`
+ * (rows that each say their count), only the rest: "13 beyond the stack", or "" when there is none.
  */
-export function countCaption(groups: readonly CountOf[], why = "no value"): string {
+export function countCaption(groups: readonly CountOf[], why = "no value", head = true): string {
   const ns = groups.map((g) => g.n);
   const [lo, hi] = [Math.min(...ns), Math.max(...ns)];
   const lackingOf = (g: CountOf) => Math.max(0, g.nPrimary - g.n);
@@ -122,8 +123,9 @@ export function countCaption(groups: readonly CountOf[], why = "no value"): stri
   const extra = groups.reduce((a, g) => a + g.nAux, 0);
   const short = groups.reduce((a, g) => a + (g.short ?? 0), 0);
   const samples = (n: number) => (n === 1 ? "sample" : "samples");
-  const head = lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo} to ${hi} samples per condition`;
-  return [head, censored ? `${censored} beyond the stack` : "", empty ? `${empty} no usable volume` : "", lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(", ");
+  // without its head, only what each row's own count leaves out (its rows say how many samples each has)
+  const counted = !head ? "" : lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo} to ${hi} samples per condition`;
+  return [counted, censored ? `${censored} beyond the stack` : "", empty ? `${empty} no usable volume` : "", lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(", ");
 }
 
 /** Whether a figure of these names at this column width has to angle or cut them: the figure sheet suggests a wider figure. */
