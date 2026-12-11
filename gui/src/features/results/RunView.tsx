@@ -6,14 +6,14 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { useSearchParams } from "react-router-dom";
 import { ApiError } from "@/api/client";
-import { useJobs, useRun } from "@/api/hooks";
+import { useAnalyses, useJobs, useRun } from "@/api/hooks";
 import type { AnalysisId, CommandId, Job, Run } from "@/api/types";
 import { Button, EmptyState, IconButton, Notice, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
 import { useApp } from "@/app/store";
 import { commonFolder } from "@/lib/format";
 import { useModKey } from "@/lib/useModKey";
-import { isAnalysisId } from "@/lib/analyses";
+import { isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
 import { LivePanel, StoppedPanel } from "./JobPanels";
 import { partialRun } from "@/features/experiment/runProgress";
@@ -30,6 +30,7 @@ import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
 import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
 import { SweepView } from "./sweep/SweepView";
+import { RepeatButton } from "./sweep/RepeatButton";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
 import s from "./RunView.module.css";
 
@@ -218,23 +219,30 @@ interface LayoutArgs extends FinishedProps {
   list?: (showSummary: () => void) => ReactNode;
 }
 
-function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMenu }: LayoutArgs) {
+/** The runs whose figures are the app's own charts of their tables (a score, a test or a trend): no image files of their own. */
+const CHARTED: readonly CommandId[] = ["validate", "stats", "agreement"];
+
+function FinishedLayout({ run, path, runs, header, tool, command, summary, list, exportMenu }: LayoutArgs) {
   const own = useState(false);
   const [asked, setTab] = useResultTab();
   // a run repeated at other values of a setting, or one of its repeats: its Sweep tab
   const jobs = useJobs().data ?? [];
   const swept = jobs.some((j) => (j.output_dir === path && !!j.sweep) || j.sweep?.parent === path);
+  const job = jobs.find((j) => j.output_dir === path);
   const tab = asked === "sweep" && !swept ? "summary" : asked;
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
   // a figure counts once, written as a PNG, a PDF or both, as the Figures tab shows it
   const shown = groupFigures(figures).reduce((n, g) => n + g.figures.length, 0);
+  // a score, test or trend writes tables only: its figures are its charts, each saved as SVG or PNG
+  const charted = shown === 0 && !!command && CHARTED.includes(command);
   const footer = (
     <>
       <ExportMenu run={run} path={path} state={exportMenu ?? own} />
       <Button variant="quiet" onClick={() => setTab("record")}>
         Run record
       </Button>
+      {job && <RepeatButton job={job} run={run} footer autoOpen />}
     </>
   );
   return (
@@ -250,7 +258,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
         tabs={[
           { value: "summary", label: "Summary" },
           { value: "tables", label: <TabLabel text="Tables" count={tables.length} /> },
-          { value: "figures", label: <TabLabel text="Figures" count={shown} /> },
+          { value: "figures", label: <TabLabel text="Figures" count={charted ? null : shown} /> },
           { value: "record", label: "Record" },
           ...(swept ? [{ value: "sweep" as const, label: "Sweep" }] : []),
         ]}
@@ -262,7 +270,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
           <>
             {tab === "summary" && summary()}
             {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} />}
-            {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
+            {tab === "figures" && (charted ? <ChartedFigures run={run} command={command} /> : <FiguresTab files={figures} names={sampleNames(run.config)} />)}
             {tab === "record" && <RecordTab run={run} />}
             {tab === "sweep" && <SweepView path={path} order={conditionOrder(run.config)} control={controlOf(run.config)} jobs={jobs} />}
           </>
@@ -293,11 +301,28 @@ function RunNotices({ run }: { run: Run }) {
   );
 }
 
-function TabLabel({ text, count }: { text: string; count: number }) {
+function TabLabel({ text, count }: { text: string; count: number | null }) {
   return (
     <span className={s.tabLabel}>
       {text}
-      <span className={s.count}>{count}</span>
+      {count !== null && <span className={s.count}>{count}</span>}
     </span>
+  );
+}
+
+/** The figures of a run that writes tables only: its charts, drawn as on its Summary, each with SVG and PNG to save. */
+function ChartedFigures({ run, command }: { run: Run; command: CommandId }) {
+  // the legend the figures go with: the run's Methods, as its record states it (`methodsCommands`)
+  const legend = methodsParagraph(run.config, useAnalyses().data);
+  return (
+    <>
+      <p className={s.oneLine}>This run writes tables only; its figures are these charts of them. Save each as SVG or PNG from its corner.</p>
+      {legend && (
+        <section className={s.pad} aria-label="Methods of these figures">
+          <p className={s.legend}>{legend}</p>
+        </section>
+      )}
+      <CommandSummary run={run} tool={command} />
+    </>
   );
 }

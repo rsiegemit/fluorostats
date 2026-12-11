@@ -92,6 +92,19 @@ describe("reducer", () => {
     expect(d.conditions[0]!.blanks).toEqual([]);
   });
 
+  it("takes the blanks offered instead of a condition's own, setting its own aside", () => {
+    let d = withTwo();
+    const [a, b] = d.conditions.map((c) => c.id) as [string, string];
+    d = reducer(d, { type: "addBlank", id: a, path: "/x/short.oib" });
+    d = reducer(d, { type: "useBlanks", blanks: { [a]: ["/x/deep.oib"] } });
+    expect(d.conditions[0]!).toMatchObject({ blanks: ["/x/deep.oib"], setAside: ["/x/short.oib"] });
+    expect(d.conditions[1]!.id).toBe(b);
+    expect(d.conditions[1]!.setAside).toBeUndefined();
+    // and back again: each set aside once
+    d = reducer(d, { type: "useBlanks", blanks: { [a]: ["/x/short.oib"] } });
+    expect(d.conditions[0]!).toMatchObject({ blanks: ["/x/short.oib"], setAside: ["/x/deep.oib"] });
+  });
+
   it("gives the control the colour chosen for it, leaving the others in run order", () => {
     const d = withTwo();
     const [a, b] = d.conditions;

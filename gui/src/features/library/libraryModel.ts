@@ -49,8 +49,13 @@ export const isWorkFile = (e: Entry, tablesShown: boolean) => e.kind !== "other"
 /** A table FluoroStats reads (`table_io`): comma- or tab-separated text. */
 export const isTableName = (name: string) => /\.(csv|tsv)$/i.test(name);
 
-/** Whether a folder's tables are listed by default: a run's, or a folder of tables (no stack, image or folder beside them). */
-export const showsTables = (entries: readonly Entry[], inRun: boolean) => inRun || (entries.some((e) => isTableName(e.name)) && entries.every((e) => e.kind === "other"));
+/** A plain-text note beside tables (a README, findings): it never hides them. */
+const isNoteName = (name: string) => /\.(txt|md|markdown|rtf)$/i.test(name);
+
+/** Whether a folder's tables are listed by default: a run's, or a folder of results (tables, with only figures, sub-folders
+    and notes beside them: no 3D stack, and no other kind of file, as a downloads folder's PDFs and archives). */
+export const showsTables = (entries: readonly Entry[], inRun: boolean) =>
+  inRun || (entries.some((e) => isTableName(e.name)) && entries.every((e) => e.kind !== "volume" && (e.kind !== "other" || isTableName(e.name) || isNoteName(e.name))));
 
 export function filterEntries(entries: Entry[], query: string): Entry[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
