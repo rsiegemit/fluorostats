@@ -350,7 +350,8 @@ export function trendVerdict(tr: Trend, label: string): string {
   const rho = `Spearman ρ ${deltaText(tr.rho)}${jt ? `, ${qText(tr.rhoQ)}` : ""}`;
   const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, ${rho}, n = ${tr.n ?? "—"}`;
   if (partialTrend(tr)) return `${label}: no trend along the whole order can be read. ${coverText(tr)} (${facts}).`;
-  if (!isClear(q) || sign === 0) return `No clear trend in ${inProse(label)} along the order (${facts}).`;
+  // a measure named by a preposition ("In the largest piece") is not preceded by another "in"
+  if (!isClear(q) || sign === 0) return `No clear trend ${/^in\b/i.test(label) ? "" : "in "}${inProse(label)} along the order (${facts}).`;
   return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
@@ -388,8 +389,11 @@ export function trendHeadline(found: readonly Trend[], labelOf: (metric: string)
   if (!isClearTrend(best)) return `No clear trend in any of the ${tested.length} measures; the strongest is ${labelOf(best.metric)} (${facts}).`;
   const list = (trs: Trend[]) => trs.map((tr) => `${labelOf(tr.metric)} (${qText(trendQ(tr))})`).join(", ");
   const also = tested.slice(1).filter(isClearTrend);
-  const not = tested.filter((tr) => !isClearTrend(tr));
-  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.`;
+  // a trend over too few groups of the order is not read as one, whatever its q: never "not clear (q = 0.013)"
+  const partial = tested.filter(partialTrend);
+  const not = tested.filter((tr) => !isClearTrend(tr) && !partialTrend(tr));
+  const names = (trs: Trend[]) => trs.map((tr) => labelOf(tr.metric)).join(", ");
+  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}${partial.length ? `; no trend along the whole order can be read in ${names(partial)} (too few groups measured)` : ""}.`;
 }
 
 /**
