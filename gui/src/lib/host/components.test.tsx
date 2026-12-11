@@ -133,13 +133,16 @@ describe("saving in the desktop app", () => {
     expect(screen.getByRole("status").textContent).toBe("");
   });
 
-  it("names a saved file and its folder as Finder does, the middle left out when long", () => {
+  it("names a saved file and its folder as Finder does, whole however long (the notice wraps it)", () => {
     expect(savedName("/r/Structures per mm³.png")).toBe("Structures per mm³.png");
     expect(savedName("/r/.png")).toBe(".png");
     expect(savedFolder("/home/me/figures/Fig 1.png")).toBe("figures");
-    const long = savedName("/r/Lab_Gel_Dextran_Series_rounded_structures_2026-12-09_all_tables.zip");
-    expect(long).toHaveLength(36);
-    expect(long).toBe("Lab_Gel_Dextran_Se…09_all_tables.zip");
+    const long = "Lab_Gel_Dextran_Series_rounded_structures_2026-12-09_all_tables.zip";
+    expect(savedName(`/r/${long}`)).toBe(long);
+    render(<SavedNotice />);
+    act(() => void window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: `/r/${long}` })));
+    expect(screen.getByRole("status").textContent).toContain(`Saved ${long} in r`);
     expect(middleTruncate("short", 10)).toBe("short");
+    expect(middleTruncate("a long name end", 9)).toBe("a lo… end");
   });
 });

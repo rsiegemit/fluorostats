@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { FileStack, FlaskConical, FolderOpen, Image, Keyboard, LayoutGrid, Microscope, Play, Repeat, Settings, Sheet, Table2, Target, TrendingUp } from "lucide-react";
+import { Calculator, FileStack, FileText, FlaskConical, FolderOpen, GitCompareArrows, Image, Keyboard, LayoutGrid, Microscope, Play, Repeat, Settings, Sheet, Table2, Target, TrendingUp } from "lucide-react";
 import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { openSettings } from "@/app/SettingsSheet";
 import { pressShortcut } from "@/lib/host/appMenu";
@@ -21,6 +21,7 @@ import { datasetName } from "@/lib/runName";
 import { isSideRun, topRuns, useRunLabel, type RunLabel } from "./runLabel";
 import { useStacksUnder, useTreeStacks } from "./useTreeStacks";
 import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
+import { TOOLS } from "@/features/results/board/tools";
 
 export interface Command extends PaletteItem {
   icon: ReactNode;
@@ -75,10 +76,45 @@ const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] =>
     id: "figures",
     group: "Actions",
     title: "Figures of the latest run",
-    keywords: "figure figures fig plot graph chart make export publication pdf png svg print journal",
+    keywords: "figure figures fig plot graph chart make a figure export publication pdf png svg print journal",
     icon: <Image {...ICON} />,
     // the latest run's Figures tab, where each figure is saved or made again
     run: go("/results?tab=figures"),
+  },
+  {
+    id: "compare",
+    group: "Actions",
+    title: `${TOOLS.compare.name}…`,
+    detail: "Each measure's Compare, on the latest run's board",
+    keywords: "compare conditions pairs groups test difference significant mann whitney cliff delta effect size",
+    icon: <GitCompareArrows {...ICON} />,
+    run: go(`/results${onScreen ? `?${onScreen}` : ""}`),
+  },
+  {
+    id: "plan",
+    group: "Actions",
+    title: `${TOOLS.plan.name}…`,
+    detail: "Each measure's Plan, on the latest run's board",
+    keywords: "plan power sample size how many samples replicates n per group",
+    icon: <Calculator {...ICON} />,
+    run: go(`/results${onScreen ? `?${onScreen}` : ""}`),
+  },
+  {
+    id: "record",
+    group: "Actions",
+    title: "Methods and record of the latest run",
+    keywords: "methods paragraph record settings version cite citation reproduce provenance",
+    icon: <FileText {...ICON} />,
+    run: go(`/results?${onScreen ? `${onScreen}&` : ""}tab=record`),
+  },
+  {
+    id: "tables",
+    group: "Actions",
+    title: SHORTCUTS.exportRun.label,
+    detail: "On the Tables tab of the latest run",
+    keywords: "export save download csv tables data spreadsheet",
+    icon: <Table2 {...ICON} />,
+    run: go(`/results?${onScreen ? `${onScreen}&` : ""}tab=tables`),
   },
   {
     id: "sweep",
@@ -121,7 +157,7 @@ export const actionCommands = (go: Go, onScreen: string | null = null): Command[
     id: "open-table",
     group: "Actions",
     title: "Open a table…",
-    keywords: "csv tsv table spreadsheet statistics compare groups agreement trend join stratified stouffer scheirer two factor ground truth",
+    keywords: "csv tsv table spreadsheet statistics compare groups agreement trend join stratified stouffer scheirer two factors factor ground truth",
     icon: <Sheet {...ICON} />,
     run: go(OPEN_TABLE_ROUTE),
   },
@@ -147,6 +183,13 @@ export const actionCommands = (go: Go, onScreen: string | null = null): Command[
   })),
 ];
 
+/** Words people type for what an analysis reports that its catalog names otherwise (λ, AUC, a censored fit). */
+const SYNONYMS: Partial<Record<string, string>> = {
+  depth: "lambda λ penetration constant decay length auc area under the curve censored beyond the stack",
+  viability: "live dead viability cells survival",
+  domains: "domains regions bright structures enrichment",
+};
+
 /**
  * Each analysis, found by its name, what it does, its settings and the measures it reports ("lambda",
  * "volume fraction", "smallest structure"): chosen, it opens on the open stack in Explore.
@@ -154,7 +197,7 @@ export const actionCommands = (go: Go, onScreen: string | null = null): Command[
 const analysisCommands = (analyses: readonly Analysis[], go: Go): Command[] =>
   analyses.map((a) => {
     const measures = [...a.tested_metrics, ...Object.values(a.optional_metrics ?? {}).flat()];
-    const words = [a.summary, ...a.params.map((p) => p.label), ...measures.map((m) => `${metricInfo(m, a.id).label} ${m.replace(/_/g, " ")}`)];
+    const words = [a.summary, SYNONYMS[a.id] ?? "", ...a.params.map((p) => p.label), ...measures.map((m) => `${metricInfo(m, a.id).label} ${m.replace(/_/g, " ")}`)];
     return {
       id: `analysis:${a.id}`,
       group: "Analyses",

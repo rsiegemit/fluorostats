@@ -171,8 +171,11 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         <RegionNote budget={budget} analysis={analysis} />
       </div>
       <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack" }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm))} />
-      {windowsNote && <p className={s.comparing}>{windowsNote}</p>}
-      {id === "depth" && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
+      {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
+      <div className={s.gutter}>
+        {windowsNote && <p className={s.comparing}>{windowsNote}</p>}
+        {id === "depth" && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
+      </div>
       <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
       <Section title="Methods">
         <MethodsNote text={methods} />

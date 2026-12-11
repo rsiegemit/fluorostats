@@ -20,6 +20,11 @@
 .inline .select {
   max-width: 100%;
 }
+/* a choice too long to share its label's row sits under it, as wide as the row, read whole */
+.field:not(.inline) .select {
+  display: flex;
+  width: 100%;
+}
 /* a switch or a segmented choice keeps its own width (every segment on one line): its row
    gives the label all that is left */
 .inline:has(.switch),

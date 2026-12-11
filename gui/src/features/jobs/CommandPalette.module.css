@@ -142,3 +142,9 @@
   color: var(--ink-2);
   text-align: center;
 }
+
+/* "· 8 of 12, type more to narrow" after a group's name: quiet, in the name's own size */
+.groupMore {
+  color: var(--ink-2);
+  font-weight: var(--weight-regular);
+}

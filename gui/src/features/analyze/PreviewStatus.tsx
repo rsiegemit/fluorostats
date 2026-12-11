@@ -7,10 +7,11 @@ import { fmtDuration } from "@/lib/format";
 import s from "./AnalyzePanel.module.css";
 
 /** "Computing… 4 s, about 5 s left": the time left from how long previews took before; "(slower than last)" once it
-    has run past that; nothing more when unknown. */
-function computingText(elapsed: number, expected: number | null): string {
+    has run past a time a preview of this analysis took here (`timed`), never past a guess from the stack's size;
+    nothing more when unknown. */
+function computingText(elapsed: number, expected: number | null, timed: boolean): string {
   const left = estimate(elapsed, expected).remaining;
-  const tail = left !== null ? `, ${fmtRemaining(left)}` : expected !== null && expected > 0 && elapsed > expected ? " (slower than last)" : "";
+  const tail = left !== null ? `, ${fmtRemaining(left)}` : timed && expected !== null && expected > 0 && elapsed > expected ? " (slower than last)" : "";
   return `Computing… ${Math.floor(elapsed)} s${tail}`;
 }
 
@@ -18,6 +19,8 @@ interface PreviewStatusProps {
   startedAt: number | null;
   /** Expected duration (s) from earlier previews; null when unknown. */
   expected: number | null;
+  /** Whether `expected` is how long a preview of this analysis took here, not a guess from the stack's size. */
+  timed?: boolean;
   seconds: number | null;
   hasResult: boolean;
   failed: boolean;
@@ -26,7 +29,7 @@ interface PreviewStatusProps {
 }
 
 /** The notebook's context line: what the preview is doing, how long it took or has left, and "Update preview". */
-export function PreviewStatus({ startedAt, expected, seconds, hasResult, failed, onUpdate, paused }: PreviewStatusProps) {
+export function PreviewStatus({ startedAt, expected, timed = false, seconds, hasResult, failed, onUpdate, paused }: PreviewStatusProps) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (startedAt === null) return;
@@ -37,7 +40,7 @@ export function PreviewStatus({ startedAt, expected, seconds, hasResult, failed,
   const elapsed = startedAt === null ? 0 : Math.max(0, (now - startedAt) / 1000);
   const text =
     startedAt !== null
-      ? computingText(elapsed, expected)
+      ? computingText(elapsed, expected, timed)
       : paused
         ? paused
         : failed

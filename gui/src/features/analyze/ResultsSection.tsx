@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import type { Analysis, StackMeta } from "@/api/types";
+import type { Analysis, Scalar, StackMeta } from "@/api/types";
+import { asFinite } from "@/lib/format";
 import { Notice, Section, Skeleton } from "@/components";
 import { PreviewResults } from "./Results";
 import type { usePreview } from "./usePreview";
@@ -32,7 +33,8 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
               {plainMessage(w)}
             </Notice>
           ))}
-          {preview.result && <PreviewResults result={preview.result} meta={meta} />}
+          {/* the slices the shown result was normalised to: its own request's, not the settings moved since */}
+          {preview.result && <PreviewResults result={preview.result} meta={meta} nSurface={asFinite(preview.resultRequest?.body.n_surface as Scalar)} />}
           {!preview.result && !failed && requested && (
             <div className={s.loading} role="status">
               <span className="visually-hidden">Waiting for the first preview</span>

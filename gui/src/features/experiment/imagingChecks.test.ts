@@ -6,6 +6,26 @@ import { unreadableProblems } from "./unreadable";
 const im = (over: Partial<Imaging> = {}): Imaging => ({ shape: [2, 20, 320, 320], voxel_um: [4.8, 0.828, 0.828], calibrated: true, channels: ["Alexa Fluor 488", "PI"], constant: null, ...over });
 
 describe("checks across an experiment's stacks", () => {
+  it("says which channel stands near the noise in which stacks, and nothing of one with clear signal", () => {
+    const imaging = new Map([
+      ["/d/A/a.oib", im({ snr: [40, 3.2] })],
+      ["/d/B/b.oib", im({ snr: [35, 2.9] })],
+      ["/d/B/c.oib", im({ snr: [52, 18] })],
+    ]);
+    expect(imagingNotes(imaging)).toEqual([
+      "PI stands near the noise in 2 stacks (a.oib and b.oib: signal-to-noise 2.9 to 3.2, where noise alone reads about 3). A measure of that channel there may count noise; check those stacks in Explore.",
+    ]);
+    expect(imagingNotes(new Map([["/d/A/a.oib", im({ snr: [40, 30] })]]))).toEqual([]);
+  });
+
+  it("names an unnamed channel by its position, one stack by its name, and passes over channels it could not measure", () => {
+    const imaging = new Map([["/d/A/x.tif", im({ channels: ["", ""], snr: [null, 3.4] })]]);
+    expect(imagingNotes(imaging)).toEqual([
+      "Channel 2 stands near the noise in x.tif (signal-to-noise 3.4, where noise alone reads about 3). A measure of that channel there may count noise; check that stack in Explore.",
+    ]);
+    expect(imagingNotes(new Map([["/d/A/x.tif", im({ snr: null })]]))).toEqual([]);
+  });
+
   it("never measures a single 2D image with an analysis of depth, nor an all-zero stack with any", () => {
     const imaging = new Map([
       ["/d/A/flat.png", im({ shape: [1, 1, 64, 64] })],

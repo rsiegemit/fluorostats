@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Analysis } from "@/api/types";
-import { defaultAnalysis, holdsBlanks, rememberAnalysis } from "./defaultAnalysis";
+import { datasetChannels, defaultAnalysis, holdsBlanks, rememberAnalysis } from "./defaultAnalysis";
 
 const analyses = ["quant3d", "quant2d", "depth", "viability"].map((id) => ({ id, title: id }) as Analysis);
 
@@ -32,6 +32,19 @@ describe("the analysis Explore and Experiment open on", () => {
     expect(holdsBlanks([vol("s1.tif"), vol("control.tif")])).toBe(false);
     expect(holdsBlanks([vol("s1.tif"), { ...vol("blank"), kind: "folder" as const }])).toBe(false);
     expect(holdsBlanks([])).toBe(false);
+  });
+
+  it("reads the dataset's most common channels, never the odd stack opened first", () => {
+    const two = ["Alexa Fluor 488", "PI"];
+    const odd = ["DAPI", "Alexa Fluor 647"];
+    // 13 two-dye stacks and 1 other, the odd one open: the dataset is Live/Dead
+    const dataset = [...Array.from({ length: 13 }, () => two), odd];
+    expect(datasetChannels(odd, dataset)).toEqual(two);
+    expect(defaultAnalysis(analyses, 19, datasetChannels(odd, dataset))?.id).toBe("viability");
+    // a tie, nothing read beside it, or stacks whose header names no channel: the open stack's own
+    expect(datasetChannels(odd, [two, odd])).toEqual(odd);
+    expect(datasetChannels(odd, [])).toEqual(odd);
+    expect(datasetChannels(odd, [[], [], [], two, odd, two])).toEqual(two);
   });
 
   it("is the one last chosen, whatever the stack", () => {

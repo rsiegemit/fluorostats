@@ -16,8 +16,8 @@ import s from "./Results.module.css";
 type FoundView = (props: { out: PreviewOut; meta: StackMeta | undefined }) => ReactNode;
 
 /** A preview result in its analysis's view; a depth profile has its own. */
-export function PreviewResults({ result, meta }: { result: PreviewResult; meta: StackMeta | undefined }) {
-  if (isProfile(result.out)) return <DepthResults out={result.out} />;
+export function PreviewResults({ result, meta, nSurface }: { result: PreviewResult; meta: StackMeta | undefined; nSurface?: number | null }) {
+  if (isProfile(result.out)) return <DepthResults out={result.out} nSurface={nSurface} />;
   const View = FOUND_VIEWS[result.kind];
   return View ? <View out={result.out} meta={meta} /> : null;
 }
@@ -95,7 +95,7 @@ function ViabilityResults({ out, meta }: { out: PreviewOut; meta: StackMeta | un
   );
 }
 
-function DepthResults({ out }: { out: DepthOut }) {
+function DepthResults({ out, nSurface }: { out: DepthOut; nSurface?: number | null }) {
   const points = useMemo(() => depthPoints(out), [out]);
   const auc = aucRows(out);
   const lambda = lambdaText(out.fit, out.r2_threshold);
@@ -104,7 +104,7 @@ function DepthResults({ out }: { out: DepthOut }) {
   if (flat) return <p className={s.note}>{flat}</p>;
   return (
     <>
-      <DepthChart points={points} />
+      <DepthChart points={points} nSurface={nSurface} />
       <div className={s.block}>
         <h4 className={s.subhead}>Penetration constant λ</h4>
         {lambda.value !== null ? (

@@ -24,7 +24,26 @@ function Harness({ seen }: { seen: unknown[] }) {
   );
 }
 
+describe("SettingsForm choices", () => {
+  it("puts a long choice under its label, whole, rather than cutting it beside the label", () => {
+    const FROM = { name: "condition_from", label: "Condition comes from", help: "", kind: "choice", default: "parent", choices: ["parent", "name"], choice_labels: { parent: "Folder the file is in", name: "Name" }, advanced: false } as unknown as Param;
+    const { rerender } = render(<SettingsForm params={[FROM]} values={{ condition_from: "parent" }} onChange={() => {}} />);
+    expect(screen.getByLabelText("Condition comes from").closest(".field")).not.toHaveClass("inline");
+    rerender(<SettingsForm params={[FROM]} values={{ condition_from: "name" }} onChange={() => {}} />);
+    expect(screen.getByLabelText("Condition comes from").closest(".field")).toHaveClass("inline");
+  });
+});
+
 describe("SettingsForm windows setting", () => {
+  it("puts the standard windows back in one click when they were fitted to a shallower stack, and offers nothing when they are in use", () => {
+    const seen: unknown[] = [];
+    const { rerender } = render(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 70], [0, 140], "full"] }} onChange={(_, v) => seen.push(v)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use 0–100, full" }));
+    expect(seen).toEqual([[[0, 100], "full"]]);
+    rerender(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 100], "full"] }} onChange={() => {}} />);
+    expect(screen.queryByRole("button", { name: /^Use / })).toBeNull();
+  });
+
   it("shows the windows as text, keeps what is typed and sends the parsed windows", () => {
     const seen: unknown[] = [];
     render(<Harness seen={seen} />);

@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { host } from "@/lib/host";
 import { api } from "./client";
-import type { AnalysisId, CommandId } from "./types";
+import type { AnalysisId, CommandId, Job } from "./types";
 
 export const keys = {
   roots: ["roots"] as const,
@@ -68,11 +68,18 @@ export const usePalette = () => useQuery({ queryKey: keys.palette, queryFn: api.
 
 export const useFormats = () => useQuery({ queryKey: keys.formats, queryFn: api.formats, staleTime: Infinity });
 
-/** How often the list of runs is asked for again, so progress and finishes show. */
+/** How often the list of runs is asked for again while one runs or waits, so progress and finishes show. */
 export const JOBS_POLL_MS = 2000;
+/** How often when none does: only a run started elsewhere (another window, the command line) is waited for, so the
+    app goes quiet (this app's own runs are asked for at once when started). */
+export const JOBS_IDLE_POLL_MS = 15000;
+
+/** The polling interval for the runs listed so far (`jobs`, undefined before the first answer). */
+export const jobsPollMs = (jobs: readonly Job[] | undefined) =>
+  !jobs || jobs.some((j) => j.status === "running" || j.status === "queued") ? JOBS_POLL_MS : JOBS_IDLE_POLL_MS;
 
 /** Asked for in the background too in the desktop app: a run left running behind a hidden window still says when it ends (Dock and notification). */
-export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, refetchInterval: JOBS_POLL_MS, refetchIntervalInBackground: host.desktop });
+export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, refetchInterval: (q) => jobsPollMs(q.state.data), refetchIntervalInBackground: host.desktop });
 
 export const useRun = (path: string | null) =>
   useQuery({ queryKey: keys.run(path ?? ""), queryFn: () => api.run(path!), enabled: !!path });

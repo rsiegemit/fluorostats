@@ -106,7 +106,8 @@ test("Dye penetration with depth on b1 draws the depth profile and reports AUC v
   await expect(panel.getByRole("status").filter({ hasText: / µm deep, / })).toHaveCount(1);
   const auc = panel.getByRole("group", { name: "Area under the normalised curve" });
   // the windows fit the stack (110.4 µm deep): half its depth and its depth in tidy values, never 0–200 µm
-  for (const window of ["0–50 µm", "0–110 µm", "Full depth"]) {
+  // half the depth to the nearest ten (55.2 µm → 60), the whole depth down to ten (110)
+  for (const window of ["0–60 µm", "0–110 µm", "Full depth"]) {
     await expect(stat(auc, window)).toHaveText(new RegExp(`^${window}\\s*\\d[\\d,.]*\\s*µm$`));
   }
   await expect(panel.getByText(/The stack covers only/)).toHaveCount(0);

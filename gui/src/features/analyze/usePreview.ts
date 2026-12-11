@@ -25,13 +25,21 @@ export interface PreviewState {
   startedAt: number | null;
   /** How long it is expected to take (s), from earlier previews on this computer; null when unknown. */
   expected: number | null;
+  /** Whether `expected` was timed on a preview of this analysis here (else it is the size's guess). */
+  timed: boolean;
 }
 
-const EMPTY: PreviewState = { result: null, resultRequest: null, error: null, startedAt: null, expected: null };
+const EMPTY: PreviewState = { result: null, resultRequest: null, error: null, startedAt: null, expected: null, timed: false };
 
 /** Durations are remembered per analysis and stack, and per analysis for stacks not previewed yet. */
 const timingKeys = (req: PreviewRequest) => [`preview:${req.kind}:${String(req.body.path ?? "")}`, `preview:${req.kind}`];
-const expectedFor = (req: PreviewRequest, guess: number | null) => timingKeys(req).map((k) => recall(k)).find((v) => v !== null) ?? guess;
+/** How long `req` should take: as a preview of its analysis took here (`timed`), else `guess`. */
+function expectedFor(req: PreviewRequest, guess: number | null): { expected: number | null; timed: boolean } {
+  const recorded = timingKeys(req)
+    .map((k) => recall(k))
+    .find((v) => v !== null);
+  return recorded != null ? { expected: recorded, timed: true } : { expected: guess, timed: false };
+}
 
 const run = (req: PreviewRequest): Promise<PreviewResult> => api.preview(req.kind, req.body).then((out) => ({ kind: req.kind, out }));
 
@@ -57,12 +65,12 @@ export function usePreview(request: PreviewRequest | null, scope: string, onResu
         run,
         onStart: (req) => {
           started.current = Date.now();
-          setState((s) => ({ ...s, startedAt: started.current, expected: expectedFor(req, guessRef.current) }));
+          setState((s) => ({ ...s, startedAt: started.current, ...expectedFor(req, guessRef.current) }));
         },
         onResult: (result, req) => {
           const took = (Date.now() - started.current) / 1000;
           for (const k of timingKeys(req)) remember(k, took);
-          setState({ result, resultRequest: req, error: null, startedAt: null, expected: null });
+          setState({ result, resultRequest: req, error: null, startedAt: null, expected: null, timed: false });
           onResultRef.current?.(result, req);
         },
         onError: (error) => setState((s) => ({ ...s, error, startedAt: null })),

@@ -59,7 +59,18 @@ describe("positionText", () => {
     expect(contentsText([entry("a.oib"), entry("b.oib")])).toBe("2 stacks");
     expect(contentsText([entry("X", "folder"), entry("Y", "folder"), entry("n.csv", "other")])).toBe("2 folders");
     expect(contentsText([entry("X", "folder"), entry("a.oib")])).toBe("one folder and one stack");
-    expect(contentsText([entry("n.csv", "other")])).toBe("no stacks");
+    expect(contentsText([entry("n.csv", "other")])).toBe("Results");
+    expect(contentsText([entry("notes.txt", "other")])).toBe("no stacks");
+  });
+  it("counts the blanks apart from the stacks, as the rail lists them", () => {
+    const named = [...Array.from({ length: 26 }, (_, i) => entry(`s${i}.oib`)), ...Array.from({ length: 6 }, (_, i) => entry(`no fluo ${i}.oib`))];
+    expect(contentsText(named)).toBe("26 stacks and 6 blanks");
+    expect(contentsText([entry("a.oib"), entry("blank.tif")])).toBe("one stack and one blank");
+    expect(contentsText([entry("X", "folder"), entry("a.oib"), entry("blank.tif")])).toBe("one folder, one stack and one blank");
+  });
+  it("calls a folder of a run's tables and records Results, never 'no stacks'", () => {
+    expect(contentsText([entry("per_stack.csv", "other"), entry("fig.png", "image")])).toBe("Results");
+    expect(contentsText([entry("run_config.json", "run")])).toBe("Results");
   });
 });
 
