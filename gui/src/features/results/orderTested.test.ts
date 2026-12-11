@@ -22,6 +22,12 @@ describe("the order a trend was tested in", () => {
     expect(orderTested(trends(table([["a", "d1 < d2 < d3"], ["b", "d1 < d3"]])), label)).toBe("Orders tested, first to last: A: d1 → d2 → d3; B: d1 → d3.");
   });
 
+  it("leaves out a measure that was not tested (its row gives a reason and no p)", () => {
+    const t = table([["a", "4 h < 12 h < 24 h"]]);
+    const untested: Table = { ...t, rows: [...t.rows, ["lambda_um", "4 h < 12 h", 6, null, null, null, null, "Spearman rank correlation with the group order, two-sided", "values in fewer than 3 groups"]] };
+    expect(orderTested(trends(untested), label)).toBe("Order tested, first to last: 4 h → 12 h → 24 h.");
+  });
+
   it("is not said without one", () => {
     expect(orderTested([], label)).toBe("");
   });
