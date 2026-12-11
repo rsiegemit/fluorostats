@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Button, Notice, NoticeActions } from "@/components";
 import { basename, listed } from "@/lib/format";
 import type { OddChannels } from "./useChannelCheck";
-import type { LabelFile, Unblanked } from "./useRunQuestions";
+import type { Unblanked } from "./useRunQuestions";
 import s from "./RunPanel.module.css";
 
 /** The first answer of a question takes the focus when it shows, so the keyboard is where the choice is. */
@@ -48,20 +48,18 @@ export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: 
  * Run's question about files named like label images or masks (ground truth for scoring a segmentation, not
  * samples): leaving them out is offered first, and nothing measures or drops them without a click, at every run.
  */
-export function LabelsQuestion({ files, onLeaveOut, onMeasure }: { files: readonly LabelFile[]; onLeaveOut: () => void; onMeasure: () => void }) {
+export function LabelsQuestion({ files, onLeaveOut, onMeasure }: { files: readonly string[]; onLeaveOut: () => void; onMeasure: () => void }) {
   const first = useFirstAnswer();
   const one = files.length === 1;
-  const beside = files.filter((f) => f.beside).length;
   return (
     <Notice>
       <span id="run-labels">
-        {`${one ? basename(files[0]!.path) : `${files.length} files`} ${one ? "looks" : "look"} like ${one ? "a label image or mask" : "label images or masks"}: ground truth to score a segmentation against, not ${one ? "a sample" : "samples"}.`}
-        {beside > 0 ? ` ${beside === files.length ? (one ? "It is" : "Each is") : `${beside} of them ${beside === 1 ? "is" : "are"}`} beside the image ${beside === 1 ? "it labels" : "they label"}.` : ""}
+        {`${one ? basename(files[0]!) : `${files.length} files`} ${one ? "looks" : "look"} like ${one ? "a label image or mask" : "label images or masks"}: ground truth to score a segmentation against, not ${one ? "a sample" : "samples"}.`}
       </span>
       {!one && (
         <ul className={s.askList} aria-label="Files named like label images">
           {files.map((f) => (
-            <li key={f.path}>{basename(f.path)}</li>
+            <li key={f}>{basename(f)}</li>
           ))}
         </ul>
       )}

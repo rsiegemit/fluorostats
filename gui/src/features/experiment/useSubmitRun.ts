@@ -13,7 +13,7 @@ import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
 import { makePlan, useRunPlans } from "./runPlan";
 import { forgetDraft } from "./savedDrafts";
-import { conditionSeries, figureHexOf, figureSeriesHex } from "@/lib/color";
+import { figureSeriesHex } from "@/lib/color";
 
 /** The Running screen of a job (Experiment, while it runs). */
 export const runningHref = (jobId: string) => `/experiment?job=${encodeURIComponent(jobId)}`;
@@ -22,23 +22,16 @@ interface RunRequest {
   kind: AnalysisId | null;
   /** Why the run cannot start; a blocked run does nothing. */
   blocked: string | null;
+  /** A manifest analysis; any other runs as a folder analysis on the experiment's conditions (`--conditions`). */
   manifestKind: ManifestKind | null;
-  /** A folder analysis run on the experiment's conditions (`--conditions`), not on a folder's own layout. */
-  grouped?: boolean;
   manifest: Manifest | null;
   title: string;
   outputBase: string | null;
-  /** The folder a folder analysis reads. */
-  input: string | null;
   settings: SettingValues;
   draft: Draft;
   analysis: Analysis | undefined;
   /** The first stack's channels, to name a channel setting on the Running screen. */
   channels: readonly ChannelInfo[];
-  /** A folder run's conditions, by folder in natural order, for its plots' order and colours. */
-  conditions?: readonly string[];
-  /** A folder run's files left out by the user (a file that cannot be read): passed as --leave-out and recorded as left out, not as blanks. */
-  leftOut?: readonly string[];
 }
 
 // The settings of a manifest analysis that are options of its command, not manifest keys:
@@ -49,40 +42,17 @@ const JOB_OPTIONS = ["workers", "time_points", "pixel_size_um", "z_step_um"];
 export const jobOptions = (settings: SettingValues): SettingValues =>
   Object.fromEntries(JOB_OPTIONS.flatMap((k) => (settings[k] === undefined || settings[k] === null || settings[k] === "" ? [] : [[k, settings[k]]])));
 
-/**
- * A folder run's plots drawn as its board will draw them (quant --plot-order, --plot-colors,
- * --plot-percent): its conditions (by folder) in natural order, each in its paper colour,
- * and fractions in %. Grouped another way, only the percentages: the conditions are not
- * known before the run. A name holding a comma or an equals sign cannot be listed.
- */
-export function plotLook(names: readonly string[], conditionFrom: unknown, paper: readonly string[] = figureSeriesHex()): SettingValues {
-  // every condition keeps its board colour, the ones that cannot be listed included
-  const series = conditionSeries(names);
-  const listable = names.map((n, i) => ({ n, colour: figureHexOf(paper, series[i]!) })).filter(({ n }) => !/[,=]/.test(n));
-  if (conditionFrom !== "parent" || !listable.length) return { plot_percent: true };
-  return {
-    plot_order: listable.map(({ n }) => n).join(", "),
-    plot_colors: listable.map(({ n, colour }) => `${n}=${colour}`).join(", "),
-    plot_percent: true,
-  };
-}
-
 /** A folder run's settings: those changed from the catalog's default (the command's own). A default
     the command is not given stays untyped, as on the command line: quant3d refuses a typed
     --min-branch-length beside --no-skeleton, even at its default. */
 export const folderOptions = (params: readonly Param[], settings: SettingValues): SettingValues =>
   Object.fromEntries(Object.entries(settings).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(params.find((p) => p.name === k)?.default)));
 
-/** A folder run's settings with the files the user chose as blanks, left out of its samples (`--leave-out`), and
-    what Run was told about the files named like label images (`--label-images`: "all" left out, "none" measured). */
-export const withLeftOut = (options: SettingValues, leaveOut: readonly string[], labelImages: LabelImages | null = null): SettingValues => ({
+/** A folder run's settings with the files the user chose as blanks, left out of its samples (`--leave-out`). */
+export const withLeftOut = (options: SettingValues, leaveOut: readonly string[]): SettingValues => ({
   ...options,
   ...(leaveOut.length ? { leave_out: [...leaveOut] } : {}),
-  ...(labelImages ? { label_images: labelImages } : {}),
 });
-
-/** Run's answer about the files named like label images: leave them all out, or measure them all. */
-export type LabelImages = "all" | "none";
 
 /** A folder analysis run on the experiment's conditions: the folder holding every stack, and the
     conditions as groups in run order, each in its paper colour, the control marked (`--conditions`),
@@ -97,15 +67,16 @@ export function groupedJob(kind: AnalysisId, title: string, draft: Draft, option
 }
 
 /** Submit the run and show it running; a refused run reports the server's problems as text.
-    `leaveOut`: the files of a folder run to leave out of its samples, as blanks. */
-export function useSubmitRun({ kind, blocked, manifestKind, grouped = false, manifest, title, outputBase, input, settings: given, draft, analysis, channels, conditions = [], leftOut = [] }: RunRequest) {
+    `leaveOut`: the files of a folder analysis's run to leave out of its samples, as blanks. */
+export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, settings: given, draft, analysis, channels }: RunRequest) {
+  const grouped = !manifestKind;
   const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string[]>([]);
 
-  const run = async (leaveOut: readonly string[] = [], labelImages: LabelImages | null = null, answered: SettingValues = {}) => {
+  const run = async (leaveOut: readonly string[] = [], answered: SettingValues = {}) => {
     // settings a question before the run just set (a time-lapse, a pixel size): this render has not seen them yet
     const settings = { ...given, ...answered };
     if (!kind || blocked) return;
@@ -117,14 +88,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, grouped = false, man
     try {
       const job = manifestKind
         ? await api.submitJob({ kind, label, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft) })
-        : grouped
-          ? await api.submitJob(groupedJob(kind, label, draft, folderOptions(analysis?.params ?? [], settings), leaveOut, output_dir))
-          : await api.submitJob({
-              kind, label, input_dir: input, output_dir,
-              params: withLeftOut({ ...folderOptions(analysis?.params ?? [], settings), ...plotLook(conditions, settings.condition_from ?? "parent") }, [...leftOut, ...leaveOut], labelImages),
-              // the files left out of a folder run by the user (one that could not be read): recorded as left out, not as blanks
-              ...(leftOut.length ? { left_out: [...leftOut] } : {}),
-            });
+        : await api.submitJob(groupedJob(kind, label, draft, folderOptions(analysis?.params ?? [], settings), leaveOut, output_dir));
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       // run: no window offers to continue it as an experiment still being set up
       forgetDraft(draft);
