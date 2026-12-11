@@ -16,6 +16,14 @@ describe("an experiment from another dataset", () => {
     expect(openDataset("/d/Cells", "/d/Cells 2", ["/d"])).toBe("/d/Cells 2");
   });
 
+  it("never takes a folder with no stacks for the dataset open (a folder of tables)", () => {
+    // Regression (r11 R4): opening a folder of tables offered "Start from" it
+    expect(openDataset("/d/Cells", "/d/Tables", ["/d"], false)).toBe("/d/Cells");
+    expect(openDataset(null, "/d/Tables", ["/d"], false)).toBeNull();
+    // the stack's own dataset is open whatever the folder shown holds
+    expect(openDataset("/d/Cells", "/d/Cells/Day 5", ["/d"], false)).toBe("/d/Cells");
+  });
+
   it("never offers a folder it may not read", () => {
     expect(openDataset(null, "/x/Gels", ["/d"])).toBeNull();
     expect(openDataset("/Volumes/usb/Set", null, ["/home/me", "/Volumes/usb/Set/Ctrl"])).toBeNull();
