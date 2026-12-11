@@ -49,6 +49,11 @@ describe("a table written elsewhere", () => {
     const stacks = [entry("s1.tif", "volume"), entry("export.csv")];
     expect(showsTables(stacks, false)).toBe(false);
     expect(showsTables(stacks, true)).toBe(true); // a run's tables
+    // a folder of results: tables beside figures, sub-folders and a note are listed, not hidden behind "other files"
+    const results = [entry("per_tube.csv"), entry("overview.png", "image"), entry("final", "folder"), entry("FINDINGS.md")];
+    expect(showsTables(results, false)).toBe(true);
+    // a downloads folder: an exported CSV beside PDFs and archives stays out of the way
+    expect(showsTables([entry("export.csv"), entry("paper.pdf"), entry("photo.png", "image")], false)).toBe(false);
   });
 
   it("opens as it was read, its first rows shown, then Compare, Trend or Figure on it", async () => {
