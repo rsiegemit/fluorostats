@@ -80,6 +80,13 @@ function blanksAmongCopies(ex: Experiment): boolean {
 type Step = "labels" | "extras" | "blanks" | "channels" | "time" | "calibration" | "noBlank" | "surface";
 const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "time", "calibration", "noBlank", "surface"];
 
+/** The questions still to come, the one shown first (the footer never says "one" of several), and all Run will ask when
+    pressed (it never says "Ready" before them). */
+const countsOf = (due: Record<Step, boolean>, shown: Step | null) => ({
+  asked: shown ? ORDER.slice(ORDER.indexOf(shown)).filter((st) => due[st]).length : 0,
+  due: ORDER.filter((st) => due[st]).length,
+});
+
 /**
  * The questions Run asks before it starts, one at a time: files named like label images or masks
  * (left out, or measured as samples: asked at every run, never decided silently), possible extra fields, files that
@@ -148,10 +155,8 @@ export function useRunQuestions(ex: Experiment) {
   const shown = step && due[step] ? step : due.blanks && blanksAmongCopies(ex) ? "blanks" : null;
   return {
     shown,
-    // the files a folder analysis's run leaves out as blanks: no longer copies to ask about
-    aside: !ex.manifestKind && blanks && answered === "blanks" ? blanks.files : [],
-    // how many questions are still to come, this one first: the footer never says "one" of several
-    asked: shown ? ORDER.slice(ORDER.indexOf(shown)).filter((st) => due[st]).length : 0,
+    aside: !ex.manifestKind && blanks && answered === "blanks" ? blanks.files : [], // left out as blanks: no copies to ask about
+    ...countsOf(due, shown),
     press,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
     extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },
@@ -160,7 +165,8 @@ export function useRunQuestions(ex: Experiment) {
     channels: { odd, all: odd.length >= flatStacks(ex.draft).filter(({ stack }) => stack.role === ROLE.primary).length, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
     surface,
-    time: imaging.time((set) => next("time", set), () => setStep(null)),
-    calibration: imaging.calibration((set) => next("calibration", set)),
+    // an answer changes the settings: the checks it starts settle first, so the questions they raise are never skipped
+    time: imaging.time(() => goOn("time"), () => setStep(null)),
+    calibration: imaging.calibration(() => goOn("calibration")),
   };
 }

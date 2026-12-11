@@ -52,7 +52,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
-  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress } = useStackChecks(stackPaths, windowed, analysis?.id, draft);
+  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress } = useStackChecks(stackPaths, windowed, analysis?.id, draft);
   // stacks in it twice: Run waits until each is answered with a choice that can run
   const duplicateQuestion = useDuplicateQuestion(duplicates, draft);
   // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
@@ -67,7 +67,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const settings = saved.settings;
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
-  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && readable.has(st.path)).map((st) => st.path));
+  // every sample known to be readable (by its header), not only those pictured so far: Run waits for all their checks
+  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && known.has(st.path)).map((st) => st.path));
   const { above: aboveGel, checking: surfaceChecking } = useStartsAboveGel(samples, settings, kind === "depth");
   const effectiveInput = inputDir ?? draft.folder;
 

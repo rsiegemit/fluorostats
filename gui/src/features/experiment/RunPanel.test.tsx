@@ -81,7 +81,8 @@ describe("RunPanel", () => {
   it("asks about possible extra fields before running, says the run waits on it, and moves focus to the answers", async () => {
     const run = vi.fn(() => Promise.resolve());
     render(<RunPanel ex={experiment(run)} onJump={() => {}} />);
-    expect(screen.getByText("Ready to run.")).toBeInTheDocument();
+    // a question is still to come: never "Ready to run." above it
+    expect(screen.getByText("Run asks one question first.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
