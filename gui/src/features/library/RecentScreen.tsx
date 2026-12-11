@@ -142,7 +142,8 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
   const stacks = recent.slice(0, STACKS_SHOWN);
   useThumbsOf(stacks);
   return (
-    <div className={s.screen}>
+    // tabIndex -1: Firefox makes a scrolling box a tab stop of its own; its links and buttons are the stops (a11y A12)
+    <div className={s.screen} tabIndex={-1}>
       {/* one name for the start screen, whatever it lists: the datasets to open; the way in on the same line
           (the top bar's mark already names the app: no second logo) */}
       <div className={s.head}>
