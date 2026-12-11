@@ -35,7 +35,7 @@ test("a run repeated at two other values shows each measure against the setting"
   await expect(panel.getByText(/runs? ha(ve|s) finished/)).toBeHidden({ timeout: 300_000 });
   const share = panel.getByRole("region", { name: "Share of material volume" });
   await expect(share.getByRole("img", { name: /against brighter than surroundings by for Control, Treated/ })).toBeVisible();
-  await expect(share.getByText(/^The conclusion \(|^There is no conclusion|^No difference is clear/)).toBeVisible();
+  await expect(share.getByText(/^The conclusion \(|^There is no conclusion|^No pair of conditions differs clearly/)).toBeVisible();
   await expect(panel.getByText(/Settings tried after seeing the data are not independent tests/)).toBeVisible();
   await expect(share.getByRole("table").getByRole("row")).toHaveCount(4);
 
