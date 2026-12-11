@@ -36,6 +36,14 @@ function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null) {
   return useMeta(firstStack ?? setup.tunedOn ?? openStack);
 }
 
+/** Where pickers start: the dataset open in the window (or the stack tuned in Explore) while the experiment is of another
+    dataset or holds no stack yet, never an emptied experiment's old folder; else the experiment's own; else the first root. */
+export function pickerStart(setup: ExperimentSetup, openDataset: string | null, firstRoot: string | null): string | null {
+  const empty = !setup.draft.conditions.some((c) => c.stacks.length > 0);
+  const here = openDataset ?? (empty && setup.tunedOn ? dirname(setup.tunedOn) : null);
+  return (setup.switchPending || empty ? here : null) ?? (empty ? null : dataFolder(setup.draft)) ?? firstRoot;
+}
+
 /** The stacks' problems, without those that fail only for a blank the check already names (`checked`): said once, by the blank's own problem. */
 function stackProblems(checked: readonly MappedProblem[], stacks: MappedProblem[]): MappedProblem[] {
   const blankSaid = new Set(checked.filter((p) => p.blank && !p.missing).map((p) => p.conditionId));
@@ -128,7 +136,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, kind ? setup.overrides[kind] : undefined),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
     // an experiment of another dataset than the one open: pickers start in the one open
-    startFolder: (setup.switchPending ? openDataset : null) ?? dataFolder(draft) ?? firstRoot,
+    startFolder: pickerStart(setup, openDataset, firstRoot),
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
   };
 }
