@@ -173,11 +173,13 @@ def data_folder_of(out: PurePath, data: Iterable[PurePath], workdir: PurePath) -
 
 
 # Who reads the folder, and what to do instead: for a run's output folder, and for a
-# saved experiment's file.
+# saved experiment's file. A run's is asked from Experiment ("Save in") and from a command's
+# dialog ("Output folder"), so its remedy names the answer the question offers, whichever asked
+# ("Keep in “<app> runs”", `gui/src/lib/copy.ts` RUNS_FOLDER), not the field.
 RUN_REMEDY = (
     "this run",
-    f"Leave the output folder empty to keep the files with {APP_NAME}'s runs, choose a "
-    "folder outside your data, or confirm that you want them there.",
+    f"Keep the files in ‘{APP_NAME} runs’, choose a folder outside your data, or confirm "
+    "that you want them there.",
 )
 SAVE_REMEDY = (
     "this experiment",

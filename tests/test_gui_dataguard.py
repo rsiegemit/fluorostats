@@ -15,6 +15,7 @@ from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from fluorostats.gui import create_app  # noqa: E402
+from fluorostats.gui_defaults import APP_NAME  # noqa: E402
 from fluorostats.gui.dataguard import (  # noqa: E402
     DATA_FOLDER,
     data_folder_of,
@@ -64,7 +65,8 @@ def test_guard_refuses_inside_or_equal_with_a_plain_remedy(tmp_path):
         detail = e.value.detail
         assert detail["reason"] == DATA_FOLDER and detail["folder"] == str(data.resolve())
         assert "never writes into your data without asking" in detail["message"]
-        assert "Leave the output folder empty" in detail["message"]
+        # the answer the question offers, by the name the interface gives the app's own folder
+        assert f"Keep the files in ‘{APP_NAME} runs’, choose a folder" in detail["message"]
         assert str(tmp_path) not in detail["message"]  # names, never whole paths
     assert refusal(PurePosixPath("/d/x"), PurePosixPath("/d/x")).startswith("‘x’ is a folder")
     assert refusal(PurePosixPath("/d/x/y"), PurePosixPath("/d/x")).startswith("‘y’ is inside ‘x’,")
