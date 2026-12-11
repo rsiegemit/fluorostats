@@ -87,6 +87,9 @@ def test_the_catalog_names_each_commands_output_files_from_the_command_itself():
     titles = {o.file: o.title for o in stats}
     assert titles[table_stats.OMNIBUS_FILE] == "Across all groups"
     assert titles["pairwise.csv"] == "Every pair of groups"
+    # the pairs option says it also runs Kruskal-Wallis with 3+ groups, so an unticked
+    # "only whether any differs" never reads as the test being off
+    assert "Kruskal–Wallis" in ANALYSIS_LABELS["pairs"]
     assert titles["bootstrap_mean.csv"] == "Group means, with 95% bootstrap intervals"
     assert [o.file for o in by_id["power"].outputs] == [
         f for f in cli_stats.POWER_OUTPUTS if f.endswith(".csv")
@@ -198,7 +201,7 @@ def test_stats_and_power_jobs_write_their_tables(env):
     c, root, table = env["client"], env["root"], env["table"]
     params = {"metrics": ["area"], "analyses": ["pairs", "welch"]}
     job = _run(c, {"kind": "stats", "input_file": str(table), "params": params,
-                   "output_dir": str(root / "stats")})  # fmt: skip
+                   "output_dir": str(root / "stats"), "confirm_output": str(root / "stats")})  # fmt: skip
     assert job["status"] == "succeeded" and job["done"] == 2  # one line per comparison
     pairwise = pd.read_csv(root / "stats" / "pairwise.csv")
     assert list(pairwise["metric"]) == ["area"] and (root / "stats" / "welch.csv").exists()

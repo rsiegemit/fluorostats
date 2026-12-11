@@ -28,7 +28,7 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
               ) : (
                 <>
                   Not measured
-                  {r.why && <span className={s.liveWhy}>{r.why}</span>}
+                  {r.reason && <span className={s.liveReason}>{r.reason}</span>}
                 </>
               )
             ) : (

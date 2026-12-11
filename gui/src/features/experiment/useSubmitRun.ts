@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, ApiError } from "@/api/client";
+import { api, ApiError, isDataFolderRefusal } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Analysis, AnalysisId, ChannelInfo, Job, JobIn, Manifest, Param } from "@/api/types";
 import { uniqueTitle } from "@/lib/runName";
@@ -33,6 +33,10 @@ interface RunRequest {
   analysis: Analysis | undefined;
   /** The first stack's channels, to name a channel setting on the Running screen. */
   channels: readonly ChannelInfo[];
+  /** The left-out stacks that cannot be read or measured (`useSkipped`): recorded as skipped. */
+  skipped?: readonly string[];
+  /** The depth (µm) of the shallowest counted stack the AUC windows were fitted to, else null: the run's record keeps it. */
+  windowsFittedUm?: number | null;
 }
 
 // The settings of a manifest analysis that are options of its command, not manifest keys:
@@ -60,37 +64,41 @@ export const withLeftOut = (options: SettingValues, leaveOut: readonly string[])
     so its plots draw them as Experiment and Results do. Extra fields go with their condition, recorded
     and not measured; the files chosen as blanks (`leaveOut`) are not measured; the left-out stacks are
     recorded as for any experiment. */
-export function groupedJob(kind: AnalysisId, title: string, draft: Draft, options: SettingValues, leaveOut: readonly string[], output_dir: string | null, paper: string[] = figureSeriesHex()): JobIn {
+export function groupedJob(kind: AnalysisId, title: string, draft: Draft, options: SettingValues, leaveOut: readonly string[], output_dir: string | null, paper: string[] = figureSeriesHex(), skipped: readonly string[] = []): JobIn {
   const groups = folderGroups(draft, paper, leaveOut);
   // the folder holds the files left out as blanks too: --leave-out names files under it
   const input_dir = commonFolder([...groups.flatMap((g) => g.stacks.map((st) => st.path)), ...leaveOut]);
   // the blanks also go as --leave-out, so the run records them as blanks (blanks_left_out)
-  return { kind, label: title, input_dir, groups, params: withLeftOut({ ...options, plot_percent: true }, leaveOut), output_dir, ...runNotes(draft) };
+  return { kind, label: title, input_dir, groups, params: withLeftOut({ ...options, plot_percent: true }, leaveOut), output_dir, ...runNotes(draft, skipped) };
 }
 
 /** Submit the run and show it running; a refused run reports the server's problems as text.
     `leaveOut`: the files of a folder analysis's run to leave out of its samples, as blanks. */
-export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, settings: given, draft, analysis, channels }: RunRequest) {
+export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, settings: given, draft, analysis, channels, skipped = [], windowsFittedUm = null }: RunRequest) {
   const grouped = !manifestKind;
   const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string[]>([]);
+  // an output folder inside the experiment's data, asked about in the server's words naming it; its retry writes there (`agreed`)
+  const [dataAsk, setDataAsk] = useState<{ text: string; retry: () => Promise<void> } | null>(null);
 
-  const run = async (leaveOut: readonly string[] = [], answered: SettingValues = {}) => {
+  const run = async (leaveOut: readonly string[] = [], answered: SettingValues = {}, agreed: string | null = null) => {
     // settings a question before the run just set (a time-lapse, a pixel size): this render has not seen them yet
     const settings = { ...given, ...answered };
     if (!kind || blocked) return;
     setSubmitting(true);
     setSubmitError([]);
-    const output_dir = outputBase ? joinPath(outputBase, outputFolderName(kind, new Date())) : null;
+    setDataAsk(null);
+    const output_dir = agreed ?? (outputBase ? joinPath(outputBase, outputFolderName(kind, new Date())) : null);
+    const confirm_output = agreed;
     // never two runs of one name in Runs: a repeat gets "… 2"
     const label = uniqueTitle(title, (queryClient.getQueryData<Job[]>(keys.jobs) ?? []).map((j) => j.label));
     try {
       const job = manifestKind
-        ? await api.submitJob({ kind, label, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft) })
-        : await api.submitJob(groupedJob(kind, label, draft, folderOptions(analysis?.params ?? [], settings), leaveOut, output_dir));
+        ? await api.submitJob({ kind, label, manifest, output_dir, confirm_output, params: jobOptions(settings), ...runNotes(draft, skipped), ...(windowsFittedUm === null ? {} : { windows_fitted_um: windowsFittedUm }) })
+        : await api.submitJob({ ...groupedJob(kind, label, draft, folderOptions(analysis?.params ?? [], settings), leaveOut, output_dir, undefined, skipped), confirm_output });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       // run: no window offers to continue it as an experiment still being set up
       forgetDraft(draft);
@@ -99,11 +107,13 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
       viewWillChange();
       navigate(runningHref(job.id));
     } catch (e) {
-      setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords((e as Error).message)]);
+      if (isDataFolderRefusal(e) && output_dir) setDataAsk({ text: e.message, retry: () => run(leaveOut, answered, output_dir) });
+      else setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords((e as Error).message)]);
     } finally {
       setSubmitting(false);
     }
   };
+  const clearSubmitError = () => (setSubmitError([]), setDataAsk(null));
 
-  return { run, submitting, submitError, clearSubmitError: () => setSubmitError([]) };
+  return { run, submitting, submitError, clearSubmitError, dataAsk: dataAsk?.text ?? null, confirmDataFolder: () => void dataAsk?.retry() };
 }

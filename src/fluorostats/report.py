@@ -249,10 +249,17 @@ def write_group_mean_sem_csv(
     """Mean and SEM (`stats.describe`: NaN SEM for n < 2) of every numeric column of
     ``rows`` (all but ``id_cols`` and text columns, as in the first row), per group in
     ``groups`` order, as ``group, n, metric, mean, sem`` rows; a group without rows is
-    left out. The manifest drivers' ``*_group_summary.csv``."""
-    metrics = (
-        [k for k in rows[0] if k not in id_cols and not isinstance(rows[0][k], str)] if rows else []
-    )
+    left out, and so is a metric no row measured (NaN in every row: a count the run's
+    counting mode does not make). The manifest drivers' ``*_group_summary.csv``."""
+
+    def measured(k: str) -> bool:
+        return any(not np.isnan(np.asarray(r[k], float)) for r in rows)
+
+    metrics = [
+        k
+        for k in (rows[0] if rows else [])
+        if k not in id_cols and not isinstance(rows[0][k], str) and measured(k)
+    ]
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["group", "n", "metric", "mean", "sem"])
@@ -359,6 +366,20 @@ def record_skipped(output_dir: Path, skipped: list[str]) -> bool:
     return True
 
 
+def record_windows_fitted(output_dir: Path, depth_um: float | None) -> bool:
+    """Say in the finished run's record in ``output_dir`` that its AUC windows were
+    fitted to its shallowest counted stack, ``depth_um`` deep (Experiment's windows when
+    the user set none), under ``auc_windows_fitted_to_um``, so its Methods can say so;
+    whether a record was there to change."""
+    path = Path(output_dir) / RUN_RECORD
+    record = _read_record(path) if path.is_file() else None
+    if record is None or depth_um is None:
+        return False
+    record = {**record, "auc_windows_fitted_to_um": float(depth_um)}
+    path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return True
+
+
 def write_run_config(
     output_dir: Path, params: dict, nested: dict | None = None, tool: str | None = None
 ) -> Path:
@@ -386,6 +407,9 @@ def write_run_config(
         resolved = config.get("resolved")
         if isinstance(resolved, dict) and "sweep" in resolved:  # a repeat at another value
             config["sweep"] = resolved["sweep"]
+        wrote = (config.get("files_read") or {}).get("output_dir")
+        if isinstance(resolved, dict) and wrote:  # the folder written, not the manifest's default
+            resolved["output_dir"] = wrote
     if noted := notes.recorded():  # what the run says of its data (`notes.DataNote`)
         config["notes"] = noted
     config["_environment"] = environment()

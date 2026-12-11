@@ -53,6 +53,14 @@ describe("the results index", () => {
     expect(screen.getByText("Strongest first")).toBeInTheDocument();
   });
 
+  it("names conditions without the start they all share, so the gist keeps the word that tells them apart (r9 I3)", () => {
+    const g = (name: string, values: number[]) => ({ name, series: 0, points: values.map((value) => ({ label: name, value, aux: false })), mean: values.reduce((a, v) => a + v, 0) / values.length, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 });
+    const groups = [g("_immuno_14D › GelMA 14D immuno middle", [1, 2, 3]), g("_immuno_14D › Hybrid 14D immuno middle", [7, 8, 9])];
+    const t = { metric: SHARE.column, window: "", a: groups[1]!.name, b: groups[0]!.name, nA: 3, nB: 3, p: 0.01, q: 0.01, delta: 1, test: "", correction: "", reason: "" };
+    render(<ResultList board={board({ shown: [SHARE], all: [SHARE], groupsOf: () => groups as never, testsOf: (c: string) => (c === SHARE.column ? [t] : []) })} onShow={vi.fn()} />);
+    expect(within(row("Share of gel volume")).getByText("Higher in Hybrid 14D immuno middle")).toBeInTheDocument();
+  });
+
   it("titles the list 'Measures' when nothing was tested, and says why when the design rules tests out (r9 U8, P32)", () => {
     const one = [{ name: "Only", n: 3, nPrimary: 3 }];
     render(<ResultList board={board({ groupsOf: () => one as never })} onShow={vi.fn()} />);

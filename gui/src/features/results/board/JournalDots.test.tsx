@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react";
 import type { MetricSpec, StripGroup } from "../summaryModel";
-import { JournalDots } from "./JournalDots";
+import { JournalDots, namesCut } from "./JournalDots";
 
 const metric = { column: "density_per_mm3", label: "Structures per mm³", unit: "", format: "number", help: "" } as MetricSpec;
 const group = (name: string, series: number, values: number[]): StripGroup => ({
@@ -102,6 +102,28 @@ describe("the journal dot chart with many conditions", () => {
     expect(words).not.toMatch(/n = /);
   });
 
+  it("counts each row beside its name when the counts differ, a censored row as so many of its samples (r9 P6)", () => {
+    const lambda = { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "" } as MetricSpec;
+    const beyond: StripGroup = { ...group("Deep", 9, []), mean: null, n: 0, nPrimary: 6, missing: 6, censoredAbove: 6, censorBound: 475, censorBoundTop: 475, censoredBounds: [475, 475, 475, 475, 475, 475] };
+    const rows = [...many.slice(0, 8), group("Three", 8, [3000, 3010, 3020]), beyond];
+    const { container } = render(<JournalDots metric={lambda} groups={rows} control={null} height={300} width={600} />);
+    const counts = [...container.querySelectorAll("[data-row] text.count")].map((t) => t.textContent);
+    expect(counts).toEqual(expect.arrayContaining(["2", "3", "0 of 6"]));
+    expect(container.textContent).toContain("samples");
+    expect(container.textContent).not.toMatch(/n = /);
+    // the six censored samples drawn as arrows at the axis's end, each saying its bound
+    const arrows = [...container.querySelectorAll("[data-censored]")];
+    expect(arrows).toHaveLength(6);
+    expect(arrows[0]!.querySelector("title")?.textContent).toBe("Deep: > 475 µm (right-censored)");
+  });
+
+  it("draws no mean tick over a row of one sample: the dot is its own mean", () => {
+    const one = [...many.slice(0, 9), group("Single", 9, [3050])];
+    const { container } = render(<JournalDots metric={metric} groups={one} control={null} height={300} width={600} />);
+    expect(container.querySelectorAll("[data-row='9'] line.mean")).toHaveLength(0);
+    expect(container.querySelectorAll("[data-row='0'] line.mean")).toHaveLength(1);
+  });
+
   it("cuts a long name to its column, whole in its tooltip, and says why a row has no mean", () => {
     const long = "A very long condition name that keeps going well past any reasonable chart label width";
     const none: StripGroup = { ...group("Empty", 3, []), mean: null, n: 0, nPrimary: 2, missing: 2 };
@@ -123,6 +145,27 @@ describe("the journal dot chart with many conditions", () => {
     expect(container.textContent).toContain("q = 0.03");
     expect(container.querySelectorAll("text.meanValue")).toHaveLength(0);
     expect(container.textContent).not.toContain("in each condition");
+  });
+});
+
+describe("whether a figure's names are cut, as laid out (r9 S28)", () => {
+  const fig = { axisTitle: "Structures per mm³", fontPx: 9 };
+  it("is the drawn chart's answer: rows that hold every name are not crowded, however many", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => group(`Blend ${i + 1} d`, i, [1, 2]));
+    expect(namesCut({ metric, groups: rows, control: null, height: 300, width: 320, figure: fig })).toBe(false);
+    const long = rows.map((g, i) => ({ ...g, name: `A long condition name number ${i + 1} that cannot fit beside its row` }));
+    expect(namesCut({ metric, groups: long, control: null, height: 300, width: 320, figure: fig })).toBe(true);
+    expect(namesCut({ metric, groups, control: null, height: 300, width: 400, figure: fig })).toBe(false);
+  });
+});
+
+describe("censored values in columns (r9 FA1)", () => {
+  it("are arrows at the axis's top, one a censored sample, each with its own stack's bound", () => {
+    const lambda = { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "" } as MetricSpec;
+    const part: StripGroup = { ...group("12 h", 1, [90, 110]), nPrimary: 4, missing: 2, censoredAbove: 2, censorBound: 139, censorBoundTop: 475, censoredBounds: [139, 475] };
+    const { container } = render(<JournalDots metric={lambda} groups={[group("4 h", 0, [40, 50, 60]), part]} control={null} height={300} width={400} />);
+    const arrows = [...container.querySelectorAll("[data-censored]")];
+    expect(arrows.map((a) => a.querySelector("title")?.textContent)).toEqual(["12 h: > 139 µm (right-censored)", "12 h: > 475 µm (right-censored)"]);
   });
 });
 

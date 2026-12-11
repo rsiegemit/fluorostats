@@ -52,12 +52,12 @@ describe("domainStats", () => {
 
   it("says why sizes and shapes are not measured when every structure touches an edge (a narrow field)", () => {
     const rows = domainStats({ n_domains: 2, n_domains_untruncated: 0, median_eq_diameter_um: null, median_sphericity: null, volume_fraction: 0.04 });
-    const why = "every structure touches an edge";
-    expect(rows.find((r) => r.key === "median_eq_diameter_um")).toMatchObject({ value: "—", why });
-    expect(rows.find((r) => r.key === "median_sphericity")).toMatchObject({ value: "—", why });
-    expect(rows.find((r) => r.key === "volume_fraction")!.why).toBeUndefined();
+    const reason = "Every structure touches an edge.";
+    expect(rows.find((r) => r.key === "median_eq_diameter_um")).toMatchObject({ value: "—", reason });
+    expect(rows.find((r) => r.key === "median_sphericity")).toMatchObject({ value: "—", reason });
+    expect(rows.find((r) => r.key === "volume_fraction")!.reason).toBeUndefined();
     // none found: nothing to say beyond the count
-    expect(domainStats({ n_domains: 0, n_domains_untruncated: 0, median_eq_diameter_um: null }).find((r) => r.key === "median_eq_diameter_um")!.why).toBeUndefined();
+    expect(domainStats({ n_domains: 0, n_domains_untruncated: 0, median_eq_diameter_um: null }).find((r) => r.key === "median_eq_diameter_um")!.reason).toBeUndefined();
   });
 });
 
@@ -232,12 +232,21 @@ describe("liveReadout", () => {
 
   it("says under the typical diameter why it is not measured when every structure touches an edge", () => {
     const rows = liveReadout("domains", found({ n_domains: 2, n_domains_untruncated: 0, median_eq_diameter_um: null, volume_fraction: 0.04 }));
-    expect(rows.find((r) => r.key === "median_eq_diameter_um")!.why).toBe("every structure touches an edge");
+    expect(rows.find((r) => r.key === "median_eq_diameter_um")!.reason).toBe("Every structure touches an edge.");
   });
 
   it("keeps the same rows with dashes before the first result", () => {
     expect(liveReadout("domains", null).map((r) => r.value)).toEqual(["—", "—", "—", "—"]);
     expect(liveReadout("quant3d", null).map((r) => r.label)).toEqual(["Volume fraction", "Separate pieces"]);
+  });
+
+  it("says why λ is not measured, in the server's words (huvec U2)", () => {
+    const reason = "the fit's R² 0.42 is below the 0.85 required: the profile does not fall as one exponential (compare the AUC instead)";
+    const poor = { ...depthOut, fit: { lambda_um: null, I0: null, r_squared: 0.42, fit_ok: false, censored: "", reason } };
+    const lambda = liveReadout("depth", poor).find((r) => r.key === "lambda_um")!;
+    expect(lambda.value).toBe("—");
+    expect(lambda.reason).toBe("The fit's R² 0.42 is below the 0.85 required: the profile does not fall as one exponential (compare the AUC instead).");
+    expect(liveReadout("depth", depthOut).find((r) => r.key === "lambda_um")!.reason).toBeUndefined();
   });
 
   it("shows volume fraction and pieces for quant3d", () => {

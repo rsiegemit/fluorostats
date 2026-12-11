@@ -58,6 +58,9 @@ describe("what a depth run will say of its blanks", () => {
     expect(blankNotes(sized)).toEqual([
       expect.objectContaining({ text: "6 blanks, shared by 3 conditions, were imaged at another size than 6 stacks. Only a blank's level in each slice is subtracted, so the run uses them and says so.", tone: "warn" }),
     ]);
+    // r10: a fourth condition sharing the blanks, whose stacks they cover, still shares them
+    const fourth: ConditionStacks = { name: "72 h", stacks: [{ ...primary("72 h (1)", 90, 64), zStep: 4.8 }], blanks };
+    expect(blankNotes([...conditions, fourth])[0]!.text).toMatch(/^6 blanks, shared by 4 conditions, end above 6 stacks/);
   });
 
   it("compares depth in µm, as the run does: a blank with fewer but coarser slices reaches as deep", () => {

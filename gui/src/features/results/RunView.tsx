@@ -29,7 +29,7 @@ import { FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
-import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
+import { conditionOrder, controlOf, filesReadOf, parentRunOf, tableFolderOf } from "./board/runFacts";
 import { SweepView } from "./sweep/SweepView";
 import { RepeatButton } from "./sweep/RepeatButton";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
@@ -96,15 +96,15 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   // The top bar names the experiment: the folder every stack of this run came from, or, for a
   // side run (a trend, a figure) of a run's table, every stack of that run.
   const setFolderPath = useApp((st) => st.setFolderPath);
-  const parentJob = useJobs().data?.find((j) => j.id === job?.parent && j.record);
+  const jobs = useJobs().data ?? [];
+  // a side run opened as a folder (no job to say its parent): the run whose table it read, by that table's folder,
+  // when it is a run the app knows (never a request for a folder that may not be one)
+  const tableFolder = tableFolderOf(run.data);
+  const parentJob = jobs.find((j) => j.id === job?.parent && j.record) ?? jobs.find((j) => !!tableFolder && j.output_dir === tableFolder && j.record);
   const parentRun = useRun(parentJob?.output_dir ?? null);
   useEffect(() => {
-    const stacksOf = (r: Run | undefined) => {
-      const read = (r?.config as { files_read?: { stacks?: unknown } } | null | undefined)?.files_read?.stacks;
-      return Array.isArray(read) ? read.filter((p): p is string => typeof p === "string") : [];
-    };
-    const own = stacksOf(run.data);
-    const stacks = own.length ? own : stacksOf(parentRun.data);
+    const own = filesReadOf(run.data?.config ?? null);
+    const stacks = own.length ? own : filesReadOf(parentRun.data?.config ?? null);
     if (stacks.length) setFolderPath(commonFolder(stacks));
   }, [run.data, parentRun.data, setFolderPath]);
 

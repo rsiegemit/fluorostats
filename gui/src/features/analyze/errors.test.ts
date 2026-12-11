@@ -45,5 +45,16 @@ describe("preview errors", () => {
     expect(same.message).toBe("Live and dead are the same channel (Alexa Fluor 488): choose PI for dead.");
     const one = previewErrorText(new ApiError(422, "channel 1 requested but the file has 1 channels ['DAPI']"));
     expect(one.message).toBe("This stack has one channel (DAPI), so it has no live and dead channels to count.");
+    // correctness-r9 5.4: only a nuclear stain left for a role is asked for, never counted
+    const nuclear = previewErrorText(new ApiError(422, "no channel name identifies the dead channel among ['DAPI', 'Alexa Fluor 647'], and the channel left by position (DAPI) is a nuclear stain or transmitted light, not a dead dye; set dead_channel to choose it"));
+    expect(nuclear.message).toBe("No channel name shows a dead dye, and the channel left, DAPI, is a nuclear stain or transmitted light, which marks every cell or none: choose the dead channel.");
+    expect(nuclear.fix).toBe("Change the settings, then update the preview.");
+  });
+
+  it("gives an unreadable stack's reason once, with no setting to change (S17)", () => {
+    const said = "cannot read a.oif: its data folder “a.oif.files” is missing beside it; copy the .oif file together with that folder from the microscope";
+    const t = previewErrorText(new ApiError(422, said), PARAMS, ["/d/a.oif", ""]);
+    expect(t.message).toBe("a.oif cannot be read: its data folder “a.oif.files” is missing beside it; copy the .oif file together with that folder from the microscope.");
+    expect(t.fix).toBe("No setting changes this: open another stack.");
   });
 });

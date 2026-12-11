@@ -186,6 +186,15 @@ def test_a_run_that_left_a_stack_out_records_itself_incomplete(tmp_path):
     assert not report.record_skipped(tmp_path, [])
 
 
+def test_a_run_records_the_depth_its_windows_were_fitted_to(tmp_path):
+    report.write_run_config(tmp_path, {}, tool="depth")
+    assert report.record_windows_fitted(tmp_path, 182)
+    cfg = json.loads((tmp_path / "run_config.json").read_text())
+    assert cfg["auc_windows_fitted_to_um"] == 182.0 and cfg["tool"] == "depth"
+    assert not report.record_windows_fitted(tmp_path, None)
+    assert not report.record_windows_fitted(tmp_path / "none", 182)
+
+
 def _record(folder, **cfg):
     (folder / "run_config.json").write_text(json.dumps(cfg))
 
@@ -305,6 +314,18 @@ def test_group_mean_sem_csv_summarises_numeric_columns_per_group(tmp_path):
     ]
     report.write_group_mean_sem_csv(path, [], ["a"], ("group",))
     assert path.read_text().splitlines() == ["group,n,metric,mean,sem"]
+    # a metric no row measured (NaN or None everywhere) has no rows of n = 0
+    rows = [{"group": "a", "v": 1.0, "u": float("nan"), "w": None}]
+    report.write_group_mean_sem_csv(path, rows, ["a"], ("group",))
+    assert path.read_text().splitlines() == ["group,n,metric,mean,sem", "a,1,v,1,nan"]
+
+
+def test_the_record_names_the_output_folder_written(tmp_path):
+    nested = {"resolved": {"output_dir": "domains_out"}, "files_read": {"output_dir": "/r/o"}}
+    cfg = json.loads(report.write_run_config(tmp_path, {}, nested, "domains").read_text())
+    assert cfg["resolved"]["output_dir"] == "/r/o"
+    plain = json.loads(report.write_run_config(tmp_path, {}, {"resolved": {}}).read_text())
+    assert plain["resolved"] == {}
 
 
 def test_the_stack_line_is_what_the_gui_counts(capsys):

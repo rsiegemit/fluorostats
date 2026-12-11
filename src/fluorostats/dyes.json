@@ -18,9 +18,10 @@
   },
   "not_live_dead": [
     "dapi", "hoechst", "draq\\s*5", "nucblue",
+    "phalloidin", "ki-?67", "\\banti-",
     "bright[\\s_-]?field", "\\bbf\\b", "\\bdic\\b", "\\bphase\\b", "\\btl\\b", "transmitted", "\\btrans\\b"
   ],
-  "not_live_dead_why": "Nuclear stains mark every cell and transmitted light is no stain, so neither is taken as live or dead by position.",
+  "not_live_dead_why": "Nuclear stains mark every cell, fixed-cell stains (phalloidin, Ki-67, an antibody) need cells already fixed, and transmitted light is no stain, so none is taken as live or dead, by its name (a laser line in it aside) or by position.",
   "display": {
     "_about": "The colour a channel is shown in, by its name, first match wins: transmitted light grey, then far red before red (so 'Cy5' or '640 nm' is never red), and a dye's name before a colour word.",
     "colors": [

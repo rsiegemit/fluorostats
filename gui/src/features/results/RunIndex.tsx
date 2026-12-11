@@ -27,7 +27,7 @@ import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import { land } from "@/lib/focusRescue";
-import { blankWarnings, channelFlagWarnings, conditionOrder, stackPaths, stackWarnings } from "./board/runFacts";
+import { blankWarnings, channelFlagWarnings, conditionOrder, filesReadOf, stackPaths, stackWarnings } from "./board/runFacts";
 import { dataNoteWarnings } from "@/lib/dataNotes";
 import { fileLabel } from "./columnNames";
 import { useFileLabels } from "./hooks";
@@ -64,16 +64,20 @@ const counted = (n: number, noun: string) => `${NUMBER_WORDS[n] ?? n} ${noun}${n
     "three conditions, one with nothing measured" when the table holds no row of some of the record's conditions. */
 export function runSize(config: Run["config"] | null, perSample: Table | null = null, group: string | null = null): string | null {
   const gi = perSample && group ? perSample.columns.indexOf(group) : -1;
+  // a table too long to read whole still says how many rows it has (`total`), but not every condition's name
+  const whole = !!perSample && !perSample.truncated;
   const names = perSample && gi >= 0 ? perSample.rows.map((r) => String(r[gi] ?? "")) : [];
-  const order = conditionOrder(config, names);
+  const order = conditionOrder(config, whole ? names : []);
   const listed = stackPaths(config).size;
-  const measured = perSample && gi >= 0 && !perSample.truncated ? (perSample.total ?? perSample.rows.length) : 0;
-  // what was measured, and of how many listed when some could not be: never the list's count for the measured one
-  const stacks = measured || listed;
+  const measured = perSample && gi >= 0 ? (perSample.total ?? (whole ? perSample.rows.length : 0)) : 0;
+  // what was measured, and of how many listed when some could not be: never the list's count for the measured one;
+  // with neither, the files a folder run's record lists
+  const stacks = measured || listed || filesReadOf(config).length;
   const of = measured && listed > measured ? `${measured} of ${listed} stacks measured, in ` : "";
   if (!order.length) return null;
   const seen = new Set(names);
-  const empty = names.length ? order.filter((c) => !seen.has(c)).length : 0;
+  // only a table read whole can say a condition measured nothing
+  const empty = names.length && whole ? order.filter((c) => !seen.has(c)).length : 0;
   const head = of || (stacks ? `${stacks} ${stacks === 1 ? "stack" : "stacks"} in ` : "");
   return `${head}${counted(order.length, "condition")}${empty ? `, ${NUMBER_WORDS[empty] ?? empty} with nothing measured` : ""}`;
 }

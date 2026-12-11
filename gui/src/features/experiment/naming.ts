@@ -56,14 +56,15 @@ export function defaultSavePath(draft: Draft, fallback: string | null): string |
 const PARTING = /^[\s_\-–—·.()[\]（）]/;
 
 /** A tile's caption without its condition's name in front, as the rail shows stacks: "Gel A day 1 (1)"
-    under "Gel A day 1" reads "(1)". A name that only begins like the condition's ("Gel A day 12 2"), or
+    under "Gel A day 1" reads "1", as "4h_1" under "4h" does. A name that only begins like the condition's ("Gel A day 12 2"), or
     is nothing more than it, is left whole. */
 export function withoutCondition(name: string, condition: string): string {
   const c = condition.trim();
   if (!c || name.length <= c.length || name.slice(0, c.length).toLocaleLowerCase() !== c.toLocaleLowerCase()) return name;
   const rest = name.slice(c.length);
   if (!PARTING.test(rest)) return name;
-  const shown = rest.replace(/^[\s_\-–—·.]+/, "");
+  // a bracketed rest reads as what it brackets: "4h_1" and "12 h (1)" both read "1" under their conditions
+  const shown = rest.replace(/^[\s_\-–—·.]+/, "").replace(/^[([（]\s*([^()[\]（）]+?)\s*[)\]）]$/u, "$1");
   return shown || name;
 }
 

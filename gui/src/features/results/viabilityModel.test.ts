@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { meanDifference, methodWords, pairedRows, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, stacksOnly, VIABILITY_SHORTCUTS } from "./viabilityModel";
+import { groupDifferences, meanDifference, methodWords, pairedRows, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, stacksOnly, VIABILITY_SHORTCUTS } from "./viabilityModel";
 
 const perStack: Table = {
   columns: ["group", "stack", "viability_area", "viability_count_consensus", "regime_snr", "regime_crowding", "regime_method", "viability_count_spread"],
@@ -44,6 +44,15 @@ describe("pairedRows", () => {
     const rows = pairedRows(perStack, ["viability_area", "viability_count_consensus"]);
     expect(meanDifference(rows)).toBeCloseTo(-0.075);
     expect(meanDifference([])).toBeNull();
+  });
+
+  it("gives the gap per condition too (paper #7: 8.9 points on day 1, 24.4 on day 5)", () => {
+    const rows = pairedRows(perStack, ["viability_area", "viability_count_consensus"], ["Day 1", "Day 5"]);
+    const each = groupDifferences(rows);
+    expect(each.map((g) => g.group)).toEqual(["Day 1", "Day 5"]);
+    expect(each[0]!.diff).toBeCloseTo(-0.05);
+    expect(each[1]!.diff).toBeCloseTo(-0.1);
+    expect(groupDifferences([])).toEqual([]);
   });
 });
 

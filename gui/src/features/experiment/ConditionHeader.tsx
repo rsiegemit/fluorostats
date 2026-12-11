@@ -23,6 +23,8 @@ export interface HeaderProps {
   colorable: boolean;
   /** The name as the header shows it while not edited: cut so it stays apart from the other conditions'. */
   shownName: string;
+  /** Every blank of the experiment: the ones this condition may choose from. */
+  blankPool: readonly string[];
   blankOver: boolean;
   blankDrop: object;
   onChooseBlank: () => void;
@@ -69,7 +71,7 @@ export function ConditionHeader(p: HeaderProps) {
       <p className={s.summary}>
         {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: readable }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras }) : "No stack that can be read"}
       </p>
-      {p.usesBlanks && <BlankLine condition={c} dispatch={dispatch} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
+      {p.usesBlanks && <BlankLine condition={c} pool={p.blankPool} dispatch={dispatch} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
       <Problems {...p} />
     </div>
   );
@@ -108,10 +110,10 @@ function UnreadableActions({ condition: c, stackIds, onLeaveOut }: { condition: 
   const paths = c.stacks.filter((st) => stackIds.includes(st.id)).map((st) => st.path);
   return (
     <NoticeActions>
-      <Button size="sm" onClick={() => onLeaveOut(stackIds)}>
+      <Button size="sm" onClick={() => onLeaveOut(stackIds)} aria-describedby={unreadableNoteId(c.id)}>
         {stackIds.length === 1 ? "Leave it out" : "Leave them out"}
       </Button>
-      <Button size="sm" onClick={() => recheck(paths)}>
+      <Button size="sm" onClick={() => recheck(paths)} aria-describedby={unreadableNoteId(c.id)}>
         Check again
       </Button>
     </NoticeActions>

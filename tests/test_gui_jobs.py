@@ -47,6 +47,7 @@ def test_domains_job_runs_the_cli_and_streams(env):
             "kind": "domains",
             "manifest": domains_manifest(p),
             "output_dir": str(out),
+            "confirm_output": str(out),  # the user agreed to write beside the stacks
             "label": "ALMA",
             "params": {"workers": "1"},  # a job option beside the manifest
         },
@@ -412,7 +413,7 @@ def test_a_run_downloads_whole_as_one_zip(env):
 def test_a_run_records_its_flagged_and_left_out_stacks(env):
     """Possible extra fields counted as samples, and stacks left out, are part of the run's record."""
     c, p = env["client"], env["paths"]
-    notes = {"flagged": ["B b1"], "left_out": [p["b1"] + ".gone"]}
+    notes = {"flagged": ["B b1"], "left_out": [p["b1"] + ".gone"], "windows_fitted_um": 150.0}
     r = c.post("/api/jobs", json={"kind": "domains", "manifest": domains_manifest(p), **notes})
     assert r.status_code == 201, r.text
     assert {k: r.json()[k] for k in notes} == notes
@@ -422,6 +423,10 @@ def test_a_run_records_its_flagged_and_left_out_stacks(env):
         notes["flagged"],
         notes["left_out"],
     )
+    # the depth Experiment fitted the windows to is in the record, for its Methods
+    with open(os.path.join(again.output_dir, "run_config.json"), encoding="utf-8") as fh:
+        record = json.load(fh)
+    assert again.status == "succeeded" and record["auc_windows_fitted_to_um"] == 150.0
     plain = c.post("/api/jobs", json={"kind": "quant3d", "input_dir": str(env["root"])}).json()
     assert plain["flagged"] == [] and plain["left_out"] == []
 
@@ -645,7 +650,12 @@ def test_two_gui_runs_to_one_folder_keep_both_results(env):
     ids = [
         c.post(
             "/api/jobs",
-            json={"kind": "domains", "manifest": domains_manifest(p), "output_dir": str(out)},
+            json={
+                "kind": "domains",
+                "manifest": domains_manifest(p),
+                "output_dir": str(out),
+                "confirm_output": str(out),
+            },
         ).json()["id"]
         for _ in range(2)
     ]

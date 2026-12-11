@@ -21,6 +21,8 @@ export interface OddChannels {
   /** Its condition's name, and the server's note alone, for `groupedNotes`. */
   condition: string;
   note: string;
+  /** Its channels as the file names them. */
+  channels: string[];
 }
 
 /** A stack by its condition and name, the condition once ("GelMA dextran 1", "Day 1 (2)"). */
@@ -68,7 +70,8 @@ export function oddChannels(draft: Draft, meta: ReadonlyMap<string, ChannelMeta>
   const outliers = new Set(channelOutliers(named).map((o) => o.label));
   return counted.flatMap(({ st, condition }) => {
     const note = meta.get(st.path)?.live_dead_note;
-    return note && outliers.has(st.id) ? [{ stackId: st.id, label: stackName(st), sentence: `${stackName(st)}: ${note}.`, condition, note }] : [];
+    const channels = meta.get(st.path)?.channels?.map((ch) => ch.name) ?? [];
+    return note && outliers.has(st.id) ? [{ stackId: st.id, label: stackName(st), sentence: `${stackName(st)}: ${note}.`, condition, note, channels }] : [];
   });
 }
 

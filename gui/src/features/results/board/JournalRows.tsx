@@ -10,8 +10,8 @@ import { chartWidth, useWidth } from "../hooks";
 import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
-import { Dot, Key } from "./chartMarks";
-import { bareValue, boxOf, colorOf, countLines, journalSides, missingValue, shareFloor, tickText, valuePad } from "./dotScales";
+import { CensoredArrow, Dot, Key } from "./chartMarks";
+import { bareValue, boxOf, colorOf, countLines, drawnValues, journalSides, missingValue, shareFloor, spreadAt, tickText, valuePad } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, shortNames } from "./labelLayout";
@@ -75,12 +75,16 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   const meanW = values.length ? Math.max(4, ...values.map((v) => v.length)) * CHAR_EM * em : 0;
   const bracketW = pair && bracket !== null ? (bracket.length * CHAR_EM + 1.8) * em : 0;
   const row = ROW_EM * em;
-  const top = values.length ? 1.6 * em : 0.6 * em;
+  // the counts differ between rows (or some samples have no value): each row's own count beside its name, under "samples"
+  const counts = options.counts ? rowCounts(groups) : [];
+  const countW = counts.length ? Math.max(COUNT_HEAD.length, ...counts.map((c) => c.length)) * CHAR_EM * em : 0;
+  const top = values.length || counts.length ? 1.6 * em : 0.6 * em;
   const plot = {
-    left: nameW + NAME_GAP_EM * em,
+    left: nameW + (countW ? countW + NAME_GAP_EM * em : 0) + NAME_GAP_EM * em,
     right: w - meanW - (meanW ? MEAN_GAP_EM * em : 0.5 * em) - bracketW - edge,
   };
-  const caption = options.counts ? countCaption(groups, metric.missingWhy) : null;
+  // the counts said once under the rows when every row has the same; else only what the rows' counts leave out
+  const caption = options.counts ? countCaption(groups, metric.missingWhy, !counts.length) || null : null;
   // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
   const keyed = !!figure && groups.some((g) => g.nAux > 0);
   const titled = figure ? LINE_EM * em : 0;
@@ -98,14 +102,36 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
     caption,
     keyed,
     height,
+    counts,
+    countRight: nameW + countW + NAME_GAP_EM * em,
     base: top + groups.length * row,
     meanRight: w - bracketW - edge,
   };
 }
 
+/** Whether the rows, laid out at width `w`, draw any condition's name cut short (whole in its tooltip). */
+export function rowNamesCut(props: Props, w: number): boolean {
+  const names = props.groups.map((g) => g.name);
+  const drawn = shortNames(names, rowsLayout(props, w).nameChars);
+  return drawn.some((n, i) => n !== names[i]);
+}
+
+/** The heading over the rows' counts: the same word the columns' counts use ("3 samples"). */
+const COUNT_HEAD = "samples";
+
+/**
+ * Each row's count when the rows' counts differ or some samples have no value ("3", "0 of 6" for a row whose six
+ * samples are censored or unmeasured); none when every row has the same count, which the caption says once.
+ */
+function rowCounts(groups: readonly StripGroup[]): string[] {
+  const lacking = (g: StripGroup) => g.nPrimary > g.n;
+  if (new Set(groups.map((g) => g.n)).size < 2 && !groups.some(lacking)) return [];
+  return groups.map((g) => (lacking(g) ? `${g.n} of ${g.nPrimary}` : String(g.n)));
+}
+
 /** The value scale along the rows, over every drawn value; zero is kept when nothing is negative. */
 function valueScale(groups: readonly StripGroup[], format: MetricSpec["format"], from: number, to: number) {
-  const all = groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean])]);
+  const all = drawnValues(groups);
   const [lo, hi] = [Math.min(...all), Math.max(...all)];
   const pad = valuePad(lo, hi) * 0.08;
   const x = scaleLinear()
@@ -157,6 +183,11 @@ export function JournalRows(props: Props) {
         {L.values.length > 0 && (
           <text className={s.count} x={L.meanRight} y={L.top - MEAN_HEAD_EM * L.em} textAnchor="end">
             mean
+          </text>
+        )}
+        {L.counts.length > 0 && (
+          <text className={s.count} x={L.countRight} y={L.top - MEAN_HEAD_EM * L.em} textAnchor="end">
+            {COUNT_HEAD}
           </text>
         )}
         {groups.map((g, i) => (
@@ -250,7 +281,10 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
               roving={{ start, focus, move }}
             />
           ))}
-        {options.kind === "dots" && g.mean !== null && (
+        {/* its censored samples: arrows from each one's bound to the axis's end, spread across the row as its dots are */}
+        {options.dots && (g.censoredBounds ?? []).map((b, j, all) => <CensoredArrow key={`c${j}`} g={g} bound={b} from={b === null ? null : x(b)} to={x.range()[1]!} at={y + spreadAt(j, all.length, L.row * SPREAD)} along="x" color={color} />)}
+        {/* one sample is its own mean: the dot alone, no tick over it */}
+        {options.kind === "dots" && g.mean !== null && g.n > 1 && (
           <line className={s.mean} x1={x(g.mean)} x2={x(g.mean)} y1={y - L.row * TICK_REACH} y2={y + L.row * TICK_REACH}>
             {!L.values[i] && <title>{`Mean ${bareValue(g.mean, metric.format)}`}</title>}
           </line>
@@ -261,19 +295,31 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
           </text>
         )}
       </g>
-      <g className={clsx(faded && s.fadedLabel)}>
-        {!figure && (
-          <text className={s.nameMark} x={L.markW - MARK_EM * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
-            <tspan className={s.nameDot} style={{ fill: color }} aria-hidden="true">
-              {seriesGlyph(g.series)}
-            </tspan>
-          </text>
-        )}
-        <text className={s.name} x={L.markW} y={y} dy="0.32em">
-          <title>{`${g.name}: ${summary}`}</title>
-          {name}
+      <RowLabel g={g} y={y} L={L} name={name} count={L.counts[i]} tip={`${g.name}: ${summary}`} color={figure ? null : color} faded={faded} />
+    </g>
+  );
+}
+
+/** A row's label: on screen its colour mark, then its name (whole in the tooltip), then its count when the rows say theirs. */
+function RowLabel({ g, y, L, name, count, tip, color, faded }: { g: StripGroup; y: number; L: ReturnType<typeof rowsLayout>; name: string; count: string | undefined; tip: string; color: string | null; faded: boolean }) {
+  return (
+    <g className={clsx(faded && s.fadedLabel)}>
+      {color && (
+        <text className={s.nameMark} x={L.markW - MARK_EM * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
+          <tspan className={s.nameDot} style={{ fill: color }} aria-hidden="true">
+            {seriesGlyph(g.series)}
+          </tspan>
         </text>
-      </g>
+      )}
+      <text className={s.name} x={L.markW} y={y} dy="0.32em">
+        <title>{tip}</title>
+        {name}
+      </text>
+      {count && (
+        <text className={s.count} x={L.countRight} y={y} dy="0.32em" textAnchor="end">
+          {count}
+        </text>
+      )}
     </g>
   );
 }

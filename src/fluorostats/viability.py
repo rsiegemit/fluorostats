@@ -123,20 +123,45 @@ def _any_of(patterns: list[str]) -> re.Pattern:
 
 LIVE_DYES = _any_of([p for s in _SECTIONS for p in _DYES["live"].get(s, [])])
 DEAD_DYES = _any_of([p for s in _SECTIONS for p in _DYES["dead"].get(s, [])])
+# Each role named as a dye, a filter set or the word itself: not by a laser line or colour.
+_NAMED = {
+    role: _any_of([p for s in _SECTIONS if s != "imaged_as" for p in _DYES[role].get(s, [])])
+    for role in ("live", "dead")
+}
 # How a microscope names a channel by its laser line or colour, not by its dye.
 _IMAGED_AS = _any_of(_DYES["live"]["imaged_as"] + _DYES["dead"]["imaged_as"])
-# Channels never taken as live or dead by position: nuclear stains (DAPI, Hoechst, DRAQ5,
-# NucBlue) mark every cell, and transmitted light (brightfield, DIC, phase) is no stain.
+# Channels never taken as live or dead, by name or by position: nuclear stains (DAPI,
+# Hoechst, DRAQ5, NucBlue) mark every cell, fixed-cell stains (phalloidin, Ki-67, an
+# antibody) need cells already fixed, and transmitted light (brightfield, DIC, phase) is
+# no stain ("Phalloidin-488" is no live dye for its 488).
 NOT_LIVE_DEAD = _any_of(_DYES["not_live_dead"])
 
 
 def _names_role(name: str, pattern: re.Pattern, other: re.Pattern) -> bool:
     """Whether ``name`` names the role of ``pattern``: it matches, and the other role's
     match is no stronger (a dye name outranks a laser line or colour: "SYTOX Green")."""
-    if not pattern.search(name):
+    if not pattern.search(name) or NOT_LIVE_DEAD.search(name):
         return False
     dye = _IMAGED_AS.sub(" ", name)
     return bool(pattern.search(dye)) or not other.search(dye)
+
+
+def imaged_as_only(
+    channel_names: list[str], live: int | None = None, dead: int | None = None
+) -> dict[str, str]:
+    """The roles `live_dead_channels` takes by a channel's laser line or colour alone
+    ("488 nm", "Red", "Phalloidin-561" aside), each with that channel's name: the likely
+    role, never proof, so a run reports it as a guess. A given index (``live`` /
+    ``dead``) is the user's word; a role no name shows is `channel_note`'s."""
+    guessed = {}
+    for role, given, dyes, other in (
+        ("live", live, LIVE_DYES, DEAD_DYES),
+        ("dead", dead, DEAD_DYES, LIVE_DYES),
+    ):
+        named = [n for n in channel_names if _names_role(n, dyes, other)] if given is None else []
+        if named and not _NAMED[role].search(named[0]):
+            guessed[role] = named[0]
+    return guessed
 
 
 def channel_note(channel_names: list[str], live: int | None = None, dead: int | None = None) -> str:
@@ -171,9 +196,10 @@ def live_dead_channels(
     names the role (`LIVE_DYES` / `DEAD_DYES`, a dye name outranking a laser line or
     colour) is chosen; with no match the channel is a guess by position (live 0, dead 1),
     announced with a RuntimeWarning: the first channel from there that the other role
-    has not taken and that is no nuclear stain or transmitted light (`NOT_LIVE_DEAD`),
-    else the first one not taken. Raises ValueError if both resolve to one channel or an
-    index is negative or past the channel count.
+    has not taken and that is no nuclear stain, fixed-cell stain or transmitted light
+    (`NOT_LIVE_DEAD`). Raises ValueError when only such a channel is left for a role (it
+    is asked for instead), if both resolve to one channel, or an index is negative or
+    past the channel count.
     """
 
     def by_name(given, pattern, other):
@@ -186,8 +212,17 @@ def live_dead_channels(
         order = sorted(range(len(channel_names)), key=lambda i: i != preferred)
         free = [i for i in order if i != taken]
         stained = [i for i in free if not NOT_LIVE_DEAD.search(channel_names[i])]
+        if free and not stained:
+            # only a nuclear stain or transmitted light is left: it marks every cell (or
+            # none), so counting it as live or dead is no viability; ask instead
+            left = ", ".join(channel_names[i] for i in free)
+            raise ValueError(
+                f"no channel name identifies the {role} channel among {channel_names}, "
+                f"and the channel left by position ({left}) is a nuclear stain or "
+                f"transmitted light, not a {role} dye; set {role}_channel to choose it"
+            )
         # a one-channel stack has none free: the preferred index, refused below
-        default = (stained or free or [preferred])[0]
+        default = (stained or [preferred])[0]
         notes.warn(
             f"no channel name identifies the {role} channel among "
             f"{channel_names}; using channel {default} by position. Set "
