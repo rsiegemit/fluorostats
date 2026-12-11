@@ -544,3 +544,15 @@ def test_depth_figures_are_saved_at_the_export_resolution(tmp_path, monkeypatch)
     window = parse_window([0, 10])
     plot_auc([_auc_row("A", 0, [window], 1.0)], {"A": "#3F6AB3"}, window, tmp_path / "s")
     assert [d for o in saved for p, d in o.items() if p.suffix == ".png"] == [pubfig.EXPORT_DPI]
+
+
+def test_a_group_of_extra_fields_only_draws_its_open_circles_and_no_mean(tmp_path, last_axes):
+    window = parse_window([0, 10])
+    rows = [_auc_row("A", 0, [window], 1.0), _auc_row("B", 1, [window], 2.0, role="aux")]
+    plot_auc(rows, {"A": "#3F6AB3", "B": "#123456"}, window, tmp_path / "s")
+    ax = last_axes()
+    assert len([c for c in ax.collections if c.get_facecolor().size == 0]) == 1
+    assert len(_means(ax)) == 1  # A's; B has no stack in the mean
+    from fluorostats.depth_figures import _near
+
+    assert _near([float("nan")], 3.0) == 0.0  # a window no stack reaches
