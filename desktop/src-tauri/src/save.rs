@@ -13,6 +13,10 @@ use tauri_plugin_dialog::DialogExt;
 /// Header carrying the suggested file name, percent-encoded (`encodeURIComponent`).
 const NAME_HEADER: &str = "x-file-name";
 
+/// Header carrying the folders of data the interface knows of, one percent-encoded path a
+/// line (`gui/src/lib/host/dataFolders.ts`).
+const DATA_HEADER: &str = "x-data-folders";
+
 /// The file in the app's data folder keeping the last save's folder for the next launch.
 const KEPT_FILE: &str = "last-save-folder.txt";
 
@@ -50,8 +54,74 @@ fn folder_of(saved: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
+/// The data folders the interface sends in `DATA_HEADER`: one percent-encoded path a line.
+fn data_folders(header: Option<&str>) -> Vec<PathBuf> {
+    header
+        .unwrap_or_default()
+        .lines()
+        .map(|l| percent_decode_str(l).decode_utf8_lossy().into_owned())
+        .filter(|p| !p.trim().is_empty())
+        .map(PathBuf::from)
+        .collect()
+}
+
+/// The data folder `path` is, or lies in, if any (component by component: "/a/Gel 2" is
+/// not inside "/a/Gel").
+fn data_folder_holding<'a>(path: &Path, data: &'a [PathBuf]) -> Option<&'a PathBuf> {
+    data.iter().find(|d| path.starts_with(d))
+}
+
+/// The Save dialog for `name`, in `start`, over the main window.
+fn save_dialog(
+    app: &AppHandle,
+    name: &str,
+    start: Option<PathBuf>,
+) -> tauri_plugin_dialog::FileDialogBuilder<tauri::Wry> {
+    let mut dialog = app.dialog().file().set_file_name(name);
+    if let Some(ext) = Path::new(name).extension().and_then(|e| e.to_str()) {
+        dialog = dialog.add_filter(ext.to_uppercase(), &[ext]);
+    }
+    if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
+        dialog = dialog.set_parent(&window);
+    }
+    match start {
+        Some(folder) => dialog.set_directory(folder),
+        None => dialog,
+    }
+}
+
+/// Whether the user still wants `file` saved inside `folder`, a folder of their data
+/// (asked once, as the server asks before a run writes into the data).
+fn confirm_into_data(app: &AppHandle, file: &Path, folder: &Path) -> bool {
+    let name = |p: &Path| {
+        p.file_name().map_or_else(
+            || p.display().to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        )
+    };
+    let mut ask = app
+        .dialog()
+        .message(format!(
+            "“{}” would be saved inside “{}”, a folder your data is in. FluoroStats never writes into your data without asking.",
+            name(file),
+            name(folder)
+        ))
+        .title("Save into your data?")
+        .kind(tauri_plugin_dialog::MessageDialogKind::Warning)
+        .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom(
+            "Save Here".into(),
+            "Choose Another Folder…".into(),
+        ));
+    if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
+        ask = ask.parent(&window);
+    }
+    ask.blocking_show()
+}
+
 /// Show the Save dialog for `x-file-name` and write the request's raw body there.
-/// Returns the chosen path, or `None` when the user cancelled.
+/// A place inside one of the `x-data-folders` is asked about first ("Choose Another
+/// Folder…" shows the dialog again, in Documents), and is never kept as the next save's
+/// start. Returns the chosen path, or `None` when the user cancelled.
 #[tauri::command]
 pub async fn save_file(
     app: AppHandle,
@@ -61,19 +131,11 @@ pub async fn save_file(
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("expected the file's bytes".into());
     };
-    let name = request
-        .headers()
-        .get(NAME_HEADER)
-        .and_then(|v| v.to_str().ok())
+    let header = |h: &str| request.headers().get(h).and_then(|v| v.to_str().ok());
+    let name = header(NAME_HEADER)
         .map(|v| percent_decode_str(v).decode_utf8_lossy().into_owned())
         .unwrap_or_default();
-    let mut dialog = app.dialog().file().set_file_name(&name);
-    if let Some(ext) = Path::new(&name).extension().and_then(|e| e.to_str()) {
-        dialog = dialog.add_filter(ext.to_uppercase(), &[ext]);
-    }
-    if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
-        dialog = dialog.set_parent(&window);
-    }
+    let data_in = data_folders(header(DATA_HEADER));
     let data = app.path().app_data_dir().ok();
     let remembered = last.0.lock().unwrap().clone();
     let remembered = remembered.or_else(|| data.as_deref().and_then(kept_folder));
@@ -82,19 +144,28 @@ pub async fn save_file(
         .document_dir()
         .or_else(|_| app.path().home_dir())
         .ok();
-    if let Some(folder) = start_folder(remembered, fallback) {
-        dialog = dialog.set_directory(folder);
-    }
-    let Some(chosen) = dialog.blocking_save_file() else {
-        return Ok(None);
+    // a remembered folder that is data now is no place to start
+    let remembered = remembered.filter(|f| data_folder_holding(f, &data_in).is_none());
+    let mut start = start_folder(remembered, fallback.clone());
+    let (path, into_data) = loop {
+        let Some(chosen) = save_dialog(&app, &name, start.clone()).blocking_save_file() else {
+            return Ok(None);
+        };
+        let path = chosen.into_path().map_err(|e| e.to_string())?;
+        match data_folder_holding(&path, &data_in) {
+            None => break (path, false),
+            Some(folder) if confirm_into_data(&app, &path, folder) => break (path, true),
+            Some(_) => start = fallback.clone(),
+        }
     };
-    let path = chosen.into_path().map_err(|e| e.to_string())?;
     std::fs::write(&path, bytes).map_err(|e| format!("could not save {}: {e}", path.display()))?;
-    let saved_in = folder_of(&path);
-    if let (Some(dir), Some(folder)) = (&data, &saved_in) {
-        keep_folder(dir, folder);
+    if !into_data {
+        let saved_in = folder_of(&path);
+        if let (Some(dir), Some(folder)) = (&data, &saved_in) {
+            keep_folder(dir, folder);
+        }
+        *last.0.lock().unwrap() = saved_in;
     }
-    *last.0.lock().unwrap() = saved_in;
     Ok(Some(path.display().to_string()))
 }
 
@@ -109,6 +180,26 @@ mod tests {
             Some(PathBuf::from("/Users/a/figures"))
         );
         assert_eq!(folder_of(Path::new("plot.png")), None);
+    }
+
+    #[test]
+    fn a_save_into_a_data_folder_is_found_by_whole_folders() {
+        let data = data_folders(Some("%2Fdata%2FGel%20study\n\n%2Fdata%2FGr%C3%B6%C3%9Fe"));
+        assert_eq!(
+            data,
+            vec![
+                PathBuf::from("/data/Gel study"),
+                PathBuf::from("/data/Größe")
+            ]
+        );
+        let inside = Path::new("/data/Gel study/figures/plot.png");
+        assert_eq!(data_folder_holding(inside, &data), Some(&data[0]));
+        // a folder that only starts with the same letters is another folder
+        assert_eq!(
+            data_folder_holding(Path::new("/data/Gel study 2/plot.png"), &data),
+            None
+        );
+        assert_eq!(data_folders(None), Vec::<PathBuf>::new());
     }
 
     #[test]
