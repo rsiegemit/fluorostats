@@ -328,7 +328,7 @@ function TabLabel({ text, count }: { text: string; count: number | null }) {
 /** The figures of a score, test or trend: the figure files it wrote, then its charts, drawn as on its Summary, each with SVG and PNG to save. */
 function ChartedFigures({ run, command, files }: { run: Run; command: CommandId; files: RunFile[] }) {
   // the legend the figures go with: the run's Methods, as its record states it (`methodsCommands`); a test of a table
-  // (Compare groups, a trend) shows its charts only, its Methods on its Summary and Record, never a third time (feng S12)
+  // (Compare groups, a trend) shows its charts only, its Methods on its Summary and Record, never a third time (S12)
   const methods = methodsParagraph(run.config, useAnalyses().data);
   const legend = command === "stats" ? null : methods;
   return (

@@ -98,7 +98,7 @@ function gapSpan(short: readonly ShortBlank[]): string {
 }
 
 /**
- * The deep stacks' notice, naming the condition whose blank it is: "GelMA's blank is shallower than 2 of its stacks (by
+ * The deep stacks' notice, naming the condition whose blank it is: "Gel A's blank is shallower than 2 of its stacks (by
  * 4.8–24 µm)"; for several conditions "The blanks are shallower than 6 of the stacks (by 4.8–24 µm)" (paper 11, fd L9).
  */
 export function shortTitle(short: readonly ShortBlank[]): string {
