@@ -465,7 +465,7 @@
   "checks_live_dead": true,
   "fits_windows": false,
   "surface_check": false,
-  "planes": "3d",
+  "planes": null,
   "blank_check": false,
   "found_classes": [
    "live",
