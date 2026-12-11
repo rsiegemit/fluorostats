@@ -449,7 +449,9 @@ function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
   };
   const named = (i: number) => {
     const name = (r.channelNames[i] ?? "").trim();
-    return `channel ${i + 1}${name ? `, named “${name}”` : ""}`;
+    // the interface's stand-in for a channel the file did not name ("Channel 1") names nothing more than its place
+    const standIn = new RegExp(`^channel\\s*0*${i + 1}$`, "i").test(name);
+    return `channel ${i + 1}${name && !standIn ? `, named “${name}”` : ""}`;
   };
   const known = roles.flatMap((role) => (at(role) === null ? [] : [`${roles.length === 2 ? `${role}: ` : ""}${named(at(role)!)}`]));
   return known.length === roles.length ? ` (${known.join("; ")})` : "";
