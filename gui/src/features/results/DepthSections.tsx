@@ -176,7 +176,7 @@ function FitTableRow({ row: r, surface, threshold }: { row: FitRow; surface: boo
       {/* a rejected λ is never shown as a measurement: its value is in the verdict, marked not used */}
       {cell("lambda_um", r.ok === false ? null : r.lambda)}
       {cell("lambda_r_squared", r.r2)}
-      <td className={r.ok === false ? x.flag : undefined} title={fitVerdictHelp(r)}>
+      <td className={r.ok === false ? x.flag : undefined} title={fitVerdictHelp(r, threshold)}>
         {fitVerdict(r, threshold)}
       </td>
       {surface && cell("surface_offset_um", r.surfaceOffset)}
