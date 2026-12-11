@@ -18,10 +18,13 @@ const drawn = (box: HTMLElement | null, views: readonly MoreView[]): string[] =>
  * never stacked down the page: each analysis offers only the views it draws, found as they
  * render (a view's table may arrive after the board). One view alone shows without a switch.
  */
-export function MoreViews({ views }: { views: readonly MoreView[] }) {
+export function MoreViews({ views, ...owner }: { views: readonly MoreView[]; chosen?: string | null; onChoose?: (key: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [present, setPresent] = useState<string[]>([]);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [own, setOwn] = useState<string | null>(null);
+  // the view chosen here, or by the board that holds the switch (a link to the tests opens them)
+  const chosen = owner.onChoose ? (owner.chosen ?? null) : own;
+  const setChosen = owner.onChoose ?? setOwn;
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
