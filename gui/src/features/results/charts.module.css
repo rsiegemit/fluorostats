@@ -212,7 +212,8 @@
 [data-chart-set]:focus-within .actions,
 [data-chart]:focus-within .actions,
 .actions:has([aria-expanded="true"]),
-.actions:has([role="alert"]) {
+.actions:has([role="alert"]),
+[data-actions-shown] .actions {
   opacity: 1;
 }
 @media (hover: none) {
