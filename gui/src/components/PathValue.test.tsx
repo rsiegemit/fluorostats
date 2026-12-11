@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 const fake = vi.hoisted(() => ({ revealLabel: "Show in Finder" as string | null, reveal: vi.fn(async () => {}), copyText: vi.fn(async () => {}) }));
 vi.mock("@/lib/host", () => ({ host: fake }));
 
-import { PathValue } from "./PathValue";
+import { elidedPath, PathValue } from "./PathValue";
 
 const PATH = "/private/tmp/some/long/folder/of/the/run/experiment.json";
 
@@ -37,5 +37,12 @@ describe("a path as a value", () => {
     // whole on one line, its last folder in a part of its own that never gives way
     expect(screen.getByTitle("/home/me/.fluorostats/gui")).toHaveTextContent(/^\/home\/me\/.fluorostats\/gui$/);
     expect(screen.getByText("/gui")).toBeInTheDocument();
+  });
+
+  it("cuts every long path the same way: its first folder, then its last, whatever their lengths", () => {
+    expect(elidedPath("/Users/someone/Documents/Experiments/2026/Lab Gel Dextran")).toBe("/Users/…/Lab Gel Dextran");
+    expect(elidedPath("/Users/someone/Library/Application Support/FluoroStats/runs")).toBe("/Users/…/runs");
+    expect(elidedPath("C:\\Users\\someone\\Documents\\Experiments\\2026\\Gel study")).toBe("C:\\…\\Gel study");
+    expect(elidedPath("/data/Gel study")).toBe("/data/Gel study");
   });
 });
