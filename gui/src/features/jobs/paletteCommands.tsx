@@ -5,9 +5,11 @@ import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { openSettings } from "@/app/SettingsSheet";
 import { pressShortcut } from "@/lib/host/appMenu";
 import { ICON_LG } from "@/components/icon";
-import { useAnalyses, useJobs } from "@/api/hooks";
+import { useAnalyses, useJobs, useMeta } from "@/api/hooks";
 import type { Analysis, Job } from "@/api/types";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
+import { channelMismatch, sliceMismatch } from "@/features/analyze/requests";
+import { measureCommands } from "./boardMeasures";
 import { metricInfo } from "@/lib/metrics";
 import { useApp } from "@/app/store";
 import { Badge } from "@/components";
@@ -18,7 +20,7 @@ import { readRecent, withRecent, writeRecent, type PaletteItem } from "./palette
 import { safeLocalStorage } from "@/lib/storage";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { datasetName } from "@/lib/runName";
-import { isSideRun, topRuns, useRunLabel, type RunLabel } from "./runLabel";
+import { defaultRun, isSideRun, topRuns, useRunLabel, type RunLabel } from "./runLabel";
 import { useStacksUnder, useTreeStacks } from "./useTreeStacks";
 import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
 import { TOOLS } from "@/features/results/board/tools";
@@ -28,6 +30,10 @@ export interface Command extends PaletteItem {
   run: () => void;
   keys?: string[];
   badge?: ReactNode;
+  /** Why it cannot be done here (an analysis of 2D images on a z-stack): listed, said, never run. */
+  disabled?: string;
+  /** Choosing it keeps the palette open (the "and N more" row). */
+  keepOpen?: boolean;
 }
 
 const ICON = { ...ICON_LG, "aria-hidden": true } as const;
@@ -70,13 +76,14 @@ export function runOnScreen(pathname: string, search: string): string | null {
   return job ? `job=${encodeURIComponent(job)}` : path ? `path=${encodeURIComponent(path)}` : null;
 }
 
-/** A board's tools on the latest run (or the run on screen, `onScreen`), open on its strongest measure (`?tool=`). */
-const boardToolCommands = (go: Go, onScreen: string | null): Command[] => [
+/** A board's tools on the latest run (or the run on screen, `onScreen`; `here` when it is the one shown), open on its
+    strongest measure (`?tool=`). */
+const boardToolCommands = (go: Go, onScreen: string | null, here: boolean): Command[] => [
   {
     id: "compare",
     group: "Actions",
     title: `${TOOLS.compare.name}…`,
-    detail: "On the latest run's board, its strongest measure",
+    detail: here ? "On this run's board, its strongest measure" : "On the latest run's board, its strongest measure",
     keywords: "compare conditions pairs groups test difference significant mann whitney cliff delta effect size",
     icon: <GitCompareArrows {...ICON} />,
     run: go(`/results?${onScreen ? `${onScreen}&` : ""}tool=compare`),
@@ -85,7 +92,7 @@ const boardToolCommands = (go: Go, onScreen: string | null): Command[] => [
     id: "plan",
     group: "Actions",
     title: `${TOOLS.plan.name}…`,
-    detail: "On the latest run's board, its strongest measure",
+    detail: here ? "On this run's board, its strongest measure" : "On the latest run's board, its strongest measure",
     keywords: "plan power sample size how many samples replicates n per group",
     icon: <Calculator {...ICON} />,
     run: go(`/results?${onScreen ? `${onScreen}&` : ""}tool=plan`),
@@ -94,7 +101,7 @@ const boardToolCommands = (go: Go, onScreen: string | null): Command[] => [
     id: "make-figure",
     group: "Actions",
     title: `${TOOLS.figure.name}…`,
-    detail: "Of the latest run's strongest measure, for a paper",
+    detail: here ? "Of this run's strongest measure, for a paper" : "Of the latest run's strongest measure, for a paper",
     keywords: "make a figure plot graph chart publication journal panel",
     icon: <Image {...ICON} />,
     run: go(`/results?${onScreen ? `${onScreen}&` : ""}tool=figure`),
@@ -102,7 +109,7 @@ const boardToolCommands = (go: Go, onScreen: string | null): Command[] => [
 ];
 
 /** What is done to the latest run from anywhere (or to the run on screen, `onScreen`): its figures, or the run again at other values. */
-const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] => [
+const latestRunCommands = (go: Go, onScreen: string | null = null, here = onScreen !== null): Command[] => [
   {
     id: "figures",
     group: "Actions",
@@ -112,7 +119,7 @@ const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] =>
     // the latest run's Figures tab, where each figure is saved or made again
     run: go("/results?tab=figures"),
   },
-  ...boardToolCommands(go, onScreen),
+  ...boardToolCommands(go, onScreen, here),
   {
     id: "record",
     group: "Actions",
@@ -133,7 +140,7 @@ const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] =>
   {
     id: "sweep",
     group: "Actions",
-    title: onScreen ? "Repeat this run at other values…" : "Repeat the latest run at other values…",
+    title: here ? "Repeat this run at other values…" : "Repeat the latest run at other values…",
     keywords: "sweep parameter range vary values setting sensitivity robustness repeat threshold method folders",
     icon: <Repeat {...ICON} />,
     // the run on screen (else the latest), its "Repeat at other values…" open
@@ -141,7 +148,7 @@ const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] =>
   },
 ];
 
-export const actionCommands = (go: Go, onScreen: string | null = null): Command[] => [
+export const actionCommands = (go: Go, onScreen: string | null = null, here = onScreen !== null): Command[] => [
   {
     id: "run",
     group: "Actions",
@@ -184,7 +191,7 @@ export const actionCommands = (go: Go, onScreen: string | null = null): Command[
     // the latest 2D or 3D run's scoring, against a folder of true label images
     run: go("/results?score=1"),
   },
-  ...latestRunCommands(go, onScreen),
+  ...latestRunCommands(go, onScreen, here),
   ...APP_COMMANDS,
   ...GO.map((g) => ({
     id: `go-${g.key}`,
@@ -196,6 +203,19 @@ export const actionCommands = (go: Go, onScreen: string | null = null): Command[
     run: go(g.to),
   })),
 ];
+
+/** The open stack's planes and channels, once its header is read. */
+interface OpenStackShape {
+  slices: number;
+  channels: number;
+}
+
+/** Why an analysis cannot measure the open stack, as the analysis picker says it ("Needs 2D images"); undefined when it can. */
+function unfitFor(a: Analysis, open: OpenStackShape): string | undefined {
+  if (sliceMismatch(a, "", open.slices)) return open.slices === 1 ? "Needs a z-stack: the open stack is one 2D image" : `Needs 2D images: the open stack has ${open.slices} slices`;
+  if (channelMismatch(a, "", open.channels)) return "Needs two channels: the open stack has one";
+  return undefined;
+}
 
 /** Words people type for what an analysis reports that its catalog names otherwise (λ, AUC, a censored fit), by
     what the catalog says it does, never by its id: its id itself is a word too. */
@@ -211,7 +231,7 @@ const synonyms = (a: Analysis): string =>
  * Each analysis, found by its name, what it does, its settings and the measures it reports ("lambda",
  * "volume fraction", "smallest structure"): chosen, it opens on the open stack in Explore.
  */
-const analysisCommands = (analyses: readonly Analysis[], go: Go): Command[] =>
+const analysisCommands = (analyses: readonly Analysis[], go: Go, open: OpenStackShape | null = null): Command[] =>
   analyses.map((a) => {
     const measures = [...a.tested_metrics, ...Object.values(a.optional_metrics ?? {}).flat()];
     const words = [a.summary, synonyms(a), ...a.params.map((p) => p.label), ...measures.map((m) => `${metricInfo(m, a.id).label} ${m.replace(/_/g, " ")}`)];
@@ -220,6 +240,7 @@ const analysisCommands = (analyses: readonly Analysis[], go: Go): Command[] =>
       group: "Analyses",
       title: a.title,
       detail: "In Explore, on the open stack",
+      disabled: open ? unfitFor(a, open) : undefined,
       keywords: words.join(" "),
       icon: <Microscope {...ICON} />,
       run: () => {
@@ -280,19 +301,33 @@ export function useCommands(): Command[] {
   const elsewhere = [...new Set([...recent.map((p) => dirname(dirname(p))), ...runData])].filter((d) => d !== tree.root);
   const second = useStacksUnder(elsewhere[0] ?? null);
   const third = useStacksUnder(elsewhere[1] ?? null);
+  // the open stack's planes and channels: an analysis that cannot measure it is listed with why
+  const stackPath = useApp((st) => st.stackPath);
+  const meta = useMeta(stackPath).data;
+  const shape = useMemo(() => (meta ? { slices: meta.shape[1], channels: meta.shape[0] } : null), [meta]);
+  // the run a board's tools and measures open on: the one on screen, else the latest (as Results opens it), named in
+  // the address so no step on the way drops what was asked
+  const latest = defaultRun(sortJobs(jobs ?? []));
+  const onScreenJob = new URLSearchParams(onScreen ?? "").get("job");
+  const target = onScreen ?? (latest ? `job=${encodeURIComponent(latest.id)}` : null);
+  const targetJob = (jobs ?? []).find((j) => j.id === (onScreenJob ?? (onScreen ? null : latest?.id)));
+  const measuresOf = targetJob?.status === "succeeded" ? (analyses ?? []).find((a) => a.id === targetJob.kind) : undefined;
+  const measureRun = measuresOf && targetJob ? `job=${encodeURIComponent(targetJob.id)}` : null;
 
   return useMemo<Command[]>(() => {
     const go: Go = (to) => () => navigate(to);
     return [
-      ...actionCommands(go, onScreen),
-      ...analysisCommands(analyses ?? [], go),
+      ...actionCommands(go, target, onScreen !== null),
+      ...analysisCommands(analyses ?? [], go, shape),
+      ...measureCommands(measuresOf, measureRun, onScreen ? "Measures of this run" : "Measures of the latest run", go),
       ...stackCommands(recent, "Recent stacks", openStack, navigate),
       ...[tree, second, third].flatMap((t) =>
-        t.root ? stackCommands(t.paths.filter((p) => !recent.includes(p)), `Stacks in ${datasetName(t.root)}`, openStack, navigate, true) : [],
+        // every condition's stacks a reader is installed for: never a file that would only fail to open
+        t.root ? stackCommands(t.readable.filter((p) => !recent.includes(p)), `Stacks in ${datasetName(t.root)}`, openStack, navigate, true) : [],
       ),
       ...runCommands(jobs ?? [], go, label),
     ];
-  }, [recent, tree, second, third, jobs, navigate, openStack, label, analyses, onScreen]);
+  }, [recent, tree, second, third, jobs, navigate, openStack, label, analyses, onScreen, target, shape, measuresOf, measureRun]);
 }
 
 /** Recent stacks, kept in localStorage and updated whenever a stack is opened. */

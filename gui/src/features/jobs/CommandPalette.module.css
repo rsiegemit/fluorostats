@@ -143,8 +143,11 @@
   text-align: center;
 }
 
-/* "· 8 of 12, type more to narrow" after a group's name: quiet, in the name's own size */
-.groupMore {
+/* "and 4 more" closing a group cut short: quiet, the group's own row, shows the rest in place */
+.optionMore .title {
   color: var(--ink-2);
-  font-weight: var(--weight-regular);
+}
+/* listed with why it cannot be done here, never run */
+.optionOff .title {
+  color: var(--ink-3);
 }

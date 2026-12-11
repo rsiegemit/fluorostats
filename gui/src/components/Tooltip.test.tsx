@@ -42,6 +42,24 @@ describe("a tooltip (WCAG 1.4.13)", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  it("goes when focus moves elsewhere while the pointer rests on its trigger (the palette opened by its shortcut)", () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <Tooltip content="Find a stack or command">
+          <button type="button">Search</button>
+        </Tooltip>
+        <input aria-label="Find" />
+      </>,
+    );
+    const anchor = screen.getByRole("button", { name: "Search" }).parentElement!;
+    fireEvent.pointerEnter(anchor);
+    act(() => vi.advanceTimersByTime(hintDelayMs()));
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    act(() => screen.getByRole("textbox", { name: "Find" }).focus());
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
   it("is the trigger's description, read by screen readers without hovering: its words and its shortcut", () => {
     render(
       <Segmented

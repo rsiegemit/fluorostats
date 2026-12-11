@@ -44,7 +44,8 @@ export function CommandPalette() {
   const { groups, flat, activeIndex, current } = usePaletteResults(commands, query, active, open, listId);
 
   const choose = (cmd: Command) => {
-    close();
+    if (cmd.disabled) return;
+    if (!cmd.keepOpen) close();
     cmd.run();
   };
 
