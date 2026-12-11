@@ -104,8 +104,8 @@ from matplotlib.colors import is_color_like
 
 from . import depth, depth_blanks, depth_figures, notes, parallel, stats, surface
 from .io import READ_ERRORS, frame_of, load_volume
-from .manifest import check_depth, note_repeated_samples, require_groups, resolve_paths
-from .manifest import retention_depths
+from .manifest import ROLE_PRIMARY, check_depth, note_repeated_samples, require_groups
+from .manifest import resolve_paths, retention_depths
 from . import pubfig, report
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
 from .depth_tables import (
@@ -506,9 +506,9 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
     for (grp, st, _), res in zip(jobs, results):
         if "error" in res:
             continue
-        role = st.get("role", "primary")
+        role = st.get("role", ROLE_PRIMARY)
         rows.append({"group": grp["name"], "stack": st["label"], "role": role, "result": res})
-        if role == "primary":
+        if role == ROLE_PRIMARY:
             per_group_primary[grp["name"]].append(res)
     depth_blanks.warn_sizes(rows, groups)
     failures = [
@@ -601,7 +601,7 @@ def _write_figures(rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path)
     """Depth-vs curves (absolute + normalised), per-window AUC plots, retention summary."""
     windows = cfg["windows"]
     # The narrowest fixed window is shaded on the depth-vs curves.
-    fixed = [w for w in windows if w != ("full",)]
+    fixed = [w for w in windows if w != depth.FULL]
     shade_window = min(fixed, key=lambda w: w[1]) if fixed else None
     model = {"n_surface": cfg["n_surface"], "fit_offset": cfg["fit_offset"]}
     # the default name is a common noun: "Mean signal intensity", never "Mean Signal intensity";

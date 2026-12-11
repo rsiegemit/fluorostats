@@ -1,18 +1,24 @@
 // An exported figure's size and caption. The preview is drawn at a fixed scale of the
-// real size, so the PNG scale that reaches 600 dpi follows from it.
+// real size, so the PNG scale that reaches EXPORT_DPI follows from it.
 
 import { figureHexOf, figureSeriesHex } from "@/lib/color";
 import type { Variant } from "@/api/types";
+import { joinItems, listItem } from "@/lib/listItems";
 import { axisTitle } from "@/lib/metrics";
 import { crowded, MOST_COLUMNS } from "./labelLayout";
+import { columnBand, journalSides } from "./dotScales";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
 
+/** A journal's column widths (mm), and how many conditions each starts holding (`startWidth`). */
+const COLUMN_MM = { one: 85, wide: 114, two: 174 } as const;
+const HOLDS = { one: 5, wide: 8 } as const;
+
 export const FIGURE_WIDTHS = {
-  one: { label: "One column, 85 mm", mm: 85 },
-  wide: { label: "1.5 columns, 114 mm", mm: 114 },
-  two: { label: "Two columns, 174 mm", mm: 174 },
+  one: { label: `One column, ${COLUMN_MM.one} mm`, mm: COLUMN_MM.one },
+  wide: { label: `1.5 columns, ${COLUMN_MM.wide} mm`, mm: COLUMN_MM.wide },
+  two: { label: `Two columns, ${COLUMN_MM.two} mm`, mm: COLUMN_MM.two },
 } as const;
 
 export interface FigureOptions {
@@ -35,7 +41,7 @@ export const kindApplies = (variant: Pick<Variant, "required" | "defaults">, col
   (variant.required ?? []).every((name) => given.includes(name) || (typeof variant.defaults[name] === "string" && columns.includes(variant.defaults[name] as string)));
 
 /** The width a figure of `n` conditions starts at: one column holds five, 1.5 columns eight, more take two. */
-export const startWidth = (n: number): FigureOptions["width"] => (n <= 5 ? "one" : n <= 8 ? "wide" : "two");
+export const startWidth = (n: number): FigureOptions["width"] => (n <= HOLDS.one ? "one" : n <= HOLDS.wide ? "wide" : "two");
 
 /**
  * A wider figure to suggest when the names of `groups` would be angled or cut at this
@@ -47,8 +53,8 @@ export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "wi
   const order = Object.keys(FIGURE_WIDTHS) as FigureOptions["width"][];
   const fits = (width: FigureOptions["width"]) => {
     const size = figureSize({ ...o, width });
-    const left = 5.2 * size.fontPx + 4;
-    return !crowded(names, (size.w - left - 12) / Math.max(1, names.length), size.fontPx * 1.08);
+    const sides = journalSides(size.fontPx);
+    return !crowded(names, columnBand(size.w, names.length, sides), sides.namePx);
   };
   if (fits(o.width)) return null;
   const wider = order.slice(order.indexOf(o.width) + 1);
@@ -59,17 +65,20 @@ export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "wi
 /** Preview pixels per millimetre, at most; wide figures are drawn smaller to fit the sheet. */
 const PX_PER_MM = 6;
 const PREVIEW_MAX_W = 680;
-const MM_PER_PT = 25.4 / 72;
-/** The resolution a figure's PNG is drawn at, and says it is. */
-export const FIGURE_DPI = 600;
-const DPI = FIGURE_DPI;
+const MM_PER_INCH = 25.4;
+const PT_PER_INCH = 72;
+const MM_PER_PT = MM_PER_INCH / PT_PER_INCH;
+/** The PNG's resolution: the library's (pubfig.EXPORT_DPI, held equal by tests/test_pubfig.py). */
+export const EXPORT_DPI = 600;
+/** A figure's height as a share of its width. */
+const FIGURE_ASPECT = 0.72;
 
-/** The preview's size in px, its text size in px, the PNG scale that gives 600 dpi, and the PDF's points per px (its page the real width). */
+/** The preview's size in px, its text size in px, the PNG scale that gives EXPORT_DPI, and the PDF's points per px (its page the real width). */
 export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number; h: number; fontPx: number; pngScale: number; ptScale: number } {
   const mm = FIGURE_WIDTHS[o.width].mm;
   const k = Math.min(PX_PER_MM, PREVIEW_MAX_W / mm);
   const w = Math.round(mm * k);
-  return { w, h: Math.round(w * 0.72), fontPx: o.pt * MM_PER_PT * k, pngScale: DPI / 25.4 / k, ptScale: mm / MM_PER_PT / w };
+  return { w, h: Math.round(w * FIGURE_ASPECT), fontPx: o.pt * MM_PER_PT * k, pngScale: EXPORT_DPI / MM_PER_INCH / k, ptScale: mm / MM_PER_PT / w };
 }
 
 /** The caption saved beside the figure: what is drawn, the sizes, and the marked test as the run reported it. */
@@ -98,13 +107,11 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
 /**
  * The figure command's --order and --colors for `groups`: the board's order, each condition
  * in its paper colour from the one condition map (a recoloured control in the user's), so
- * the command's PDF matches the screen. A name holding a comma cannot be listed; the
- * command then colours it itself.
+ * the command's PDF matches the screen. A name holding a comma is quoted (`listItem`).
  */
 export function figureCommandColors(groups: readonly Pick<StripGroup, "name" | "series" | "color">[], paper: readonly string[] = figureSeriesHex()): { order: string; colors: string } {
-  const listable = groups.filter((g) => !g.name.includes(","));
   return {
-    order: listable.map((g) => g.name).join(", "),
-    colors: listable.map((g) => `${g.name}=${g.color ?? figureHexOf(paper, g.series)}`).join(", "),
+    order: joinItems(groups.map((g) => g.name)),
+    colors: groups.map((g) => `${listItem(g.name)}=${g.color ?? figureHexOf(paper, g.series)}`).join(", "),
   };
 }

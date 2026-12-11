@@ -1,6 +1,7 @@
 import { fmtNumber } from "@/lib/format";
 import type { ChartBox, DepthChartModel, Point } from "./depthGeometry";
 import { LineSwatch } from "./DepthChartLegend";
+import { MARK_R } from "@/features/results/chartMargins";
 import s from "./Results.module.css";
 
 /** Inside the chart's SVG: the vertical guide at a sample and a dot on each curve. */
@@ -9,8 +10,8 @@ export function DepthChartCrosshair({ m, box, point }: { m: DepthChartModel; box
   return (
     <g>
       <line x1={m.x(point.depth)} x2={m.x(point.depth)} y1={margin.top} y2={height - margin.bottom} className={s.crosshair} />
-      {point.measured !== null && <circle cx={m.x(point.depth)} cy={m.y(point.measured)} r={4} className={s.dotMeasured} />}
-      {point.fit !== null && <circle cx={m.x(point.depth)} cy={m.y(point.fit)} r={4} className={s.dotFit} />}
+      {point.measured !== null && <circle cx={m.x(point.depth)} cy={m.y(point.measured)} r={MARK_R.point} className={s.dotMeasured} />}
+      {point.fit !== null && <circle cx={m.x(point.depth)} cy={m.y(point.fit)} r={MARK_R.point} className={s.dotFit} />}
     </g>
   );
 }

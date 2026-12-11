@@ -165,7 +165,7 @@ def test_quant3d_with_skeleton(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# _write_plots_and_pvalues early return when single condition  (line 308)
+# cli_quant._write_plots_and_pvalues early return when single condition
 # ---------------------------------------------------------------------------
 
 
@@ -596,7 +596,7 @@ def test_rerun_removes_stale_overlays_and_writes_run_config_last(tmp_path, monke
     def fail(*a, **k):
         raise RuntimeError("reporting failed")
 
-    monkeypatch.setattr(cli_mod, "_report_and_plot", fail)
+    monkeypatch.setattr(cli_mod.cli_quant, "report_and_plot", fail)
     res = CliRunner().invoke(cli, args)
     assert isinstance(res.exception, RuntimeError)
     marker = {"tool": "quant2d", "status": "incomplete"}  # not the new configuration
@@ -604,12 +604,12 @@ def test_rerun_removes_stale_overlays_and_writes_run_config_last(tmp_path, monke
 
 
 def test_cli_plots_are_drawn_in_the_house_theme(tmp_path, monkeypatch):
-    from fluorostats import cli
+    from fluorostats import cli_quant
 
     themes = []
-    monkeypatch.setattr(cli.pubfig, "apply_style", lambda theme, **kw: themes.append(theme))
+    monkeypatch.setattr(cli_quant.pubfig, "apply_style", lambda theme, **kw: themes.append(theme))
     df = pd.DataFrame({"condition": ["a", "a", "b", "b"], "volume_fraction": [1.0, 2, 3, 4]})
-    cli._draw_plots_and_pvalues(df, ["volume_fraction"], tmp_path, "t")
+    cli_quant.draw_plots_and_pvalues(df, ["volume_fraction"], tmp_path, "t")
     assert themes == ["house"]
 
 

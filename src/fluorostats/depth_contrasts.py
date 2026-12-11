@@ -20,6 +20,7 @@ import numpy as np
 
 from . import depth, stats
 from .depth import window_label, window_title
+from .manifest import ROLE_PRIMARY
 
 # The contrasted metrics (contrasts.csv ``metric``): the normalised AUC, one row per
 # window (``auc_per_stack.csv`` ``auc_normalized_<window>``), and the accepted λ fits.
@@ -33,7 +34,7 @@ def _auc_by_group(rows, w) -> dict[str, list[float]]:
     lab = window_label(w)
     by_group: dict[str, list[float]] = {}
     for r in rows:
-        if r["role"] == "primary":
+        if r["role"] == ROLE_PRIMARY:
             by_group.setdefault(r["group"], []).append(r["result"]["auc"][lab]["normalized"])
     return by_group
 
@@ -43,7 +44,7 @@ def _n_partial(rows, w, groups: tuple[str, str]) -> int:
     covers only part of it."""
     lab = window_label(w)
     aucs = [
-        r["result"]["auc"][lab] for r in rows if r["role"] == "primary" and r["group"] in groups
+        r["result"]["auc"][lab] for r in rows if r["role"] == ROLE_PRIMARY and r["group"] in groups
     ]
     return sum(a["normalized"] == a["normalized"] and a["covered_um"] < a["width_um"] for a in aucs)
 
@@ -54,7 +55,7 @@ def _lambda_by_group(rows) -> dict[str, list[float]]:
     not tested rather than left out."""
     by_group: dict[str, list[float]] = {}
     for r in rows:
-        if r["role"] == "primary":
+        if r["role"] == ROLE_PRIMARY:
             values = by_group.setdefault(r["group"], [])
             if r["result"]["fit"].fit_ok:
                 values.append(r["result"]["fit"].lambda_um)
@@ -292,7 +293,7 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
         {
             r["group"]
             for r in rows
-            if r["role"] == "primary" and r["result"]["fit"].censored == "above"
+            if r["role"] == ROLE_PRIMARY and r["result"]["fit"].censored == "above"
         }
     )
     if above:

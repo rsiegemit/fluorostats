@@ -32,8 +32,6 @@ SEED = 0
 # The fewest images a bootstrap interval is given over: below it a percentile bootstrap
 # covers far less than its nominal 95%, so no interval is given (``ci_note`` says why).
 MIN_BOOT_N = 5
-# The folder of a quant run that holds its label images (`cli_measure.LABELS_DIR`).
-RUN_LABELS = "labels"
 # The per-image column, kept in memory only, naming each truth image by its path: two
 # condition folders may hold truths of the same name.
 TRUTH_PATH = "truth_path"
@@ -43,7 +41,7 @@ def prediction_root(path: Path) -> Path:
     """The folder whose label images are the predictions: a run's ``labels/`` when
     ``path`` is a quant run's folder (it has a run record and that folder), else
     ``path``."""
-    labels = path / RUN_LABELS
+    labels = path / report.LABELS_DIR
     if (path / report.RUN_RECORD).is_file() and labels.is_dir():
         return labels
     return path
@@ -160,10 +158,10 @@ def run_conditions(pred_root: Path) -> dict[str, str]:
     """Each image's condition by its name without extension, from the per-file table of
     the quant run whose ``labels/`` folder ``pred_root`` is (names the table gives two
     conditions are left out); empty for any other folder."""
-    from .cli import QUANT_OUTPUTS  # the run's table (cli imports this module)
+    from .cli_quant import QUANT_OUTPUTS  # the run's table (cli imports this module)
 
     table = pred_root.parent / QUANT_OUTPUTS["per_sample"]
-    if pred_root.name != RUN_LABELS or not (pred_root.parent / report.RUN_RECORD).is_file():
+    if pred_root.name != report.LABELS_DIR or not (pred_root.parent / report.RUN_RECORD).is_file():
         return {}
     try:
         rows = pd.read_csv(table, usecols=["file", "condition"], dtype=str, keep_default_na=False)

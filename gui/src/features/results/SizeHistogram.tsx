@@ -6,9 +6,11 @@ import { ChartActions } from "./ChartFrame";
 import { binCounts, binEdges, histogramCount, type SizeGroup } from "./domainsModel";
 import s from "./charts.module.css";
 import x from "./extras.module.css";
-import { GRID, frame } from "./chartMargins";
+import { AXIS, GRID, LEGEND, MIN_WIDTH, TICKS, frame } from "./chartMargins";
 
 const ROW_H = 72;
+/** In a row (px from its top): the name's and the count's centres, the tallest bar's top; and its baseline's rise from the row's foot. */
+const ROW = { nameY: 20, countY: 38, barTop: 6, base: 8 } as const;
 // room above the bars for the size threshold's label
 const M = frame(150, { top: 5 * GRID });
 
@@ -46,18 +48,18 @@ function HistogramRow({ g, i, edges, xs, threshold, things }: { g: SizeGroup; i:
   const top = M.top + i * ROW_H;
   const ys = scaleLinear()
     .domain([0, Math.max(1, ...counts)])
-    .range([top + ROW_H - 8, top + 6]);
+    .range([top + ROW_H - ROW.base, top + ROW.barTop]);
   const nLarge = large(g, threshold);
   return (
     <g>
-      <circle className={s.swatch} cx={10} cy={top + 20} r={4} style={{ fill: seriesVar(g.series) }} />
-      <text className={s.category} x={20} y={top + 20} dy="0.32em">
+      <circle className={s.swatch} cx={LEGEND.swatchX} cy={top + ROW.nameY} r={LEGEND.r} style={{ fill: seriesVar(g.series) }} />
+      <text className={s.category} x={LEGEND.textX} y={top + ROW.nameY} dy="0.32em">
         {g.name.length > 20 ? `${g.name.slice(0, 19)}…` : g.name}
       </text>
-      <text className={s.n} x={20} y={top + 38} dy="0.32em">
+      <text className={s.n} x={LEGEND.textX} y={top + ROW.countY} dy="0.32em">
         {histogramCount(g.values.length, nLarge, things)}
       </text>
-      <line className={s.axis} x1={M.left} x2={xs(edges[edges.length - 1]!)} y1={top + ROW_H - 8} y2={top + ROW_H - 8} />
+      <line className={s.axis} x1={M.left} x2={xs(edges[edges.length - 1]!)} y1={top + ROW_H - ROW.base} y2={top + ROW_H - ROW.base} />
       {counts.map(
         (c, k) =>
           c > 0 && (
@@ -89,7 +91,7 @@ interface SizeHistogramProps {
 /** One value per structure or object, per condition, as small-multiple histograms on one axis; a large size marked when given. */
 export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, start = 0 }: SizeHistogramProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const w = chartWidth(width, 320);
+  const w = chartWidth(width, MIN_WIDTH.chart);
   const edges = binEdges(groups, threshold, 16, start);
   if (edges.length < 2) return <p className={s.noData}>{words.empty}</p>;
   const h = M.top + groups.length * ROW_H + M.bottom;
@@ -104,10 +106,10 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
         <ChartActions title={words.title} />
       </div>
       <svg width={w} height={h} role="img" aria-label={`${words.title}. ${describe}`}>
-        {xs.ticks(6).map((t) => (
+        {xs.ticks(TICKS.along).map((t) => (
           <g key={t}>
             <line className={s.grid} x1={xs(t)} x2={xs(t)} y1={M.top} y2={h - M.bottom} />
-            <text className={s.tick} x={xs(t)} y={h - M.bottom + 16} textAnchor="middle">
+            <text className={s.tick} x={xs(t)} y={h - M.bottom + AXIS.xLabelDrop} textAnchor="middle">
               {fmtNumber(t)}
             </text>
           </g>
@@ -117,14 +119,14 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
         ))}
         {threshold !== null && (
           <g>
-            <line className={x.threshold} x1={xs(threshold)} x2={xs(threshold)} y1={M.top - 4} y2={h - M.bottom} />
+            <line className={x.threshold} x1={xs(threshold)} x2={xs(threshold)} y1={M.top - GRID} y2={h - M.bottom} />
             {/* past the middle the label reads leftward from the line, so it never runs off the chart's edge */}
-            <text className={s.axisLabel} x={xs(threshold) + (xs(threshold) > (M.left + w - M.right) / 2 ? -4 : 4)} y={M.top - 6} textAnchor={xs(threshold) > (M.left + w - M.right) / 2 ? "end" : "start"}>
+            <text className={s.axisLabel} x={xs(threshold) + (xs(threshold) > (M.left + w - M.right) / 2 ? -GRID : GRID)} y={M.top - AXIS.titleInset} textAnchor={xs(threshold) > (M.left + w - M.right) / 2 ? "end" : "start"}>
               Large: ≥ {fmtNumber(threshold)} {unit}
             </text>
           </g>
         )}
-        <text className={s.axisLabel} x={(M.left + w - M.right) / 2} y={h - 4} textAnchor="middle">
+        <text className={s.axisLabel} x={(M.left + w - M.right) / 2} y={h - AXIS.titleInset} textAnchor="middle">
           {unit ? `${words.measure} (${unit})` : words.measure}
         </text>
       </svg>

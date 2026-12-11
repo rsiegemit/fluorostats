@@ -176,7 +176,7 @@ function settingsWords(params: unknown, analysis: Analysis | undefined): string 
   return list(
     flatten(params).map(([k, v]) => {
       const value = byName.has(k) ? describeSetting(k, v, byName).value : settingValue(k, v);
-      return `${METHODS_TERMS[k] ?? settingLabel(k).toLowerCase()} ${value}`;
+      return `${METHODS_TERMS[k] ?? settingLabel(k, byName).toLowerCase()} ${value}`;
     }),
   );
 }

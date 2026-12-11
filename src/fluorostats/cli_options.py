@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import functools
 import re
+from pathlib import Path
 
 import click
 
-from . import pubfig, segment, stats
+from . import ground_truth, pubfig, segment, stats
+from .items import split_items, split_pairs
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1).
 overwrite_option = click.option(
@@ -170,18 +172,33 @@ densities_option = click.option(
 )
 
 
+def where_option(verb: str, effect: str = ""):
+    """``--where COLUMN=VALUE`` (repeatable), the one row filter of the table commands
+    (`table_stats.load_table` reads it): ``verb`` says what the command does with the
+    rows it keeps ("Use", "Draw"), ``effect`` adds to the "repeatable" note."""
+    return click.option(
+        "--where",
+        multiple=True,
+        metavar="COLUMN=VALUE",
+        help=f"{verb} only rows whose COLUMN equals VALUE (repeatable{effect}), e.g. "
+        "role=primary to leave out reference stacks; COLUMN!=VALUE keeps the rows that differ",
+    )
+
+
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
 
 def parse_colors(given: str | None, option: str = "--colors") -> dict[str, str]:
-    """``GROUP=#RRGGBB, ...`` ("GelMA=#5e5a54, Hybrid=#3584c9") as group -> colour;
-    empty when unset; a usage error naming ``option`` for an item of another shape."""
+    """``GROUP=#RRGGBB, ...`` ("A=#5e5a54, B=#3584c9") as group -> colour; empty when
+    unset; a usage error naming ``option`` for an item of another shape. A group whose
+    name holds a comma or edge spaces is quoted and kept as written (`items.split_pairs`):
+    ``"1,5 mM"=#5e5a54``; one holding an
+    equals sign needs no quotes, as the colour follows the last one."""
     out = {}
-    for item in filter(None, (s.strip() for s in (given or "").split(","))):
-        name, _, color = item.rpartition("=")
-        if not name.strip() or not _HEX.fullmatch(color.strip()):
+    for item, (name, color) in zip(split_items(given), split_pairs(given), strict=True):
+        if not name.strip() or not _HEX.fullmatch(color):
             raise click.UsageError(f"{option}: {item!r} is not GROUP=#RRGGBB")
-        out[name.strip()] = color.strip()
+        out[name] = color
     return out
 
 
@@ -242,3 +259,28 @@ def parse_channel(channel: str | None) -> int | str | None:
         return int(channel)
     except ValueError:
         return channel
+
+
+conditions_option = click.option(
+    "--conditions",
+    "conditions",
+    default=None,
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="A JSON file naming each condition's files (a manifest's groups: name, stacks "
+    "[{path}], control, color) in place of --condition-from: only the files it names are "
+    "measured, and the plots follow its order and colours. Recorded under resolved.groups "
+    "in run_config.json",
+)
+
+label_images_option = click.option(
+    "--label-images",
+    "label_images",
+    type=click.Choice(ground_truth.LABEL_MODES),
+    default="beside",
+    show_default=True,
+    help="Which files named like a label image or mask (labels, mask, gt, truth) are left "
+    "out of the samples: 'beside' those with the image they label beside them, 'all' every "
+    "one, 'none' none (all measured). Those left out are recorded under "
+    "label_images_left_out in run_config.json. With --conditions the groups decide: a label "
+    "image they name is measured",
+)

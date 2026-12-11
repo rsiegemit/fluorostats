@@ -7,6 +7,7 @@ import { SIGNIFICANT, foldRows, meanForests, neededRows, rowsVerdict, statisticR
 import st from "./SummaryTab.module.css";
 import { formatCell, typeColumns } from "./tableModel";
 import s from "./charts.module.css";
+import { PILOT_SAMPLES, columnLabel } from "./columnNames";
 
 /** A results table's own cells as the chart's data table. */
 const tableData = (t: Table): ChartData => {
@@ -57,7 +58,7 @@ export function StatisticChart({ table, kind, tool = null }: { table: Table; kin
 /** bootstrap_fold_change.csv: each fold change of the medians with its bootstrap interval, the line at 1× meaning no change. */
 export function FoldChart({ table, tool = null }: { table: Table; tool?: AnalysisId | null }) {
   const rows = foldRows(table, tool);
-  const title = "Fold change of the medians";
+  const title = columnLabel("fold_change_median", null);
   return (
     <>
       <p className={st.verdict}>{rowsVerdict(rows, "interval", 1)}</p>
@@ -98,9 +99,9 @@ export function MeanForests({ table, tool = null }: { table: Table; tool?: Analy
 /** power_summary.csv: samples needed per group for each measure; an open dot where even the largest size tried fell short. */
 export function NeededChart({ rows: needed, target }: { rows: SamplesNeeded[]; target: number | null }) {
   const rows = neededRows(needed);
-  const title = "Samples needed per group";
+  const title = columnLabel("n_required", null);
   const data = {
-    columns: ["Measure", "Comparison", "Pilot samples", "Samples needed per group"],
+    columns: [columnLabel("metric", null), "Comparison", PILOT_SAMPLES, title],
     rows: needed.map((r, i) => [rows[i]!.label, r.pair, r.pilot, rows[i]!.note ?? ""]),
   };
   return (

@@ -193,7 +193,9 @@ def test_an_interrupted_quant_run_leaves_a_marker_and_the_rerun_is_accepted(
     args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(out), "--no-plots"]
     args += [] if overlays else ["--no-overlays"]
     with monkeypatch.context() as mp:
-        mp.setattr(cli_mod, "_finish", lambda *a, **k: (_ for _ in ()).throw(KeyboardInterrupt))
+        mp.setattr(
+            cli_mod.cli_quant, "finish", lambda *a, **k: (_ for _ in ()).throw(KeyboardInterrupt)
+        )
         CliRunner().invoke(cli, args)
     assert (out / "per_file.csv").exists()
     marker = {"tool": "quant2d", "status": "incomplete"}

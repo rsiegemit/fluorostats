@@ -2,6 +2,7 @@
 // above some of its condition's stacks, or that was imaged at another (Y, X) size. Each is
 // what the depth run itself warns about; neither holds the run back.
 
+import { ROLE, type Role } from "@/api/types";
 import { fmtNumber } from "@/lib/format";
 
 /** What the metadata says of one stack or blank. */
@@ -19,7 +20,7 @@ export interface Imaged {
 export interface ConditionStacks {
   name: string;
   /** Each of its stacks read so far; extra fields are `aux`. */
-  stacks: readonly (Imaged & { role: "primary" | "aux" })[];
+  stacks: readonly (Imaged & { role: Role })[];
   blanks: readonly Imaged[];
 }
 
@@ -47,10 +48,10 @@ function usual(xs: readonly string[]): string {
 
 /** "its 2 primaries (100 slices) and its 3 extra fields (30 slices)": the stacks by role, each with what `what` says of them. */
 function byRole(stacks: ConditionStacks["stacks"], what: (s: Imaged) => string): string {
-  const parts = (["primary", "aux"] as const).flatMap((role) => {
+  const parts = ([ROLE.primary, ROLE.aux] as const).flatMap((role) => {
     const of = stacks.filter((s) => s.role === role);
     if (!of.length) return [];
-    const noun = role === "primary" ? (of.length === 1 ? "primary" : "primaries") : of.length === 1 ? "extra field" : "extra fields";
+    const noun = role === ROLE.primary ? (of.length === 1 ? "primary" : "primaries") : of.length === 1 ? "extra field" : "extra fields";
     return [`its ${of.length === 1 ? "" : `${of.length} `}${noun} (${usual(of.map(what))})`];
   });
   return parts.join(" and ");

@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { APP_NAME } from "@/lib/appName";
 import s from "./BrandMark.module.css";
 
 /** The FluoroStats mark at a small size: the logo's three bars and its largest droplets, drawn
@@ -52,7 +53,7 @@ const GEOMETRY: Record<MarkSize, Geometry> = {
 export function BrandMark({ size = MARK_SIZES[1], className }: { size?: MarkSize; className?: string }) {
   const g = GEOMETRY[size];
   return (
-    <svg className={clsx(s.mark, className)} width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="FluoroStats">
+    <svg className={clsx(s.mark, className)} width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={APP_NAME}>
       {g.drops.map(([cx, cy, rx, ry, fill, opacity]) => (
         <ellipse key={`${cx},${cy}`} cx={cx} cy={cy} rx={rx} ry={ry} fill={fill} fillOpacity={opacity} />
       ))}
@@ -66,5 +67,5 @@ export function BrandMark({ size = MARK_SIZES[1], className }: { size?: MarkSize
 /** The full lock-up (droplets, network, bars and wordmark) as the designed logo, for the screens
     that introduce FluoroStats rather than work in it. Sized by the caller's width. */
 export function BrandLockup({ className }: { className?: string }) {
-  return <img className={clsx(s.lockup, className)} src={`${import.meta.env.BASE_URL}brand/logo-on-dark.svg`} alt="FluoroStats" draggable={false} />;
+  return <img className={clsx(s.lockup, className)} src={`${import.meta.env.BASE_URL}brand/logo-on-dark.svg`} alt={APP_NAME} draggable={false} />;
 }

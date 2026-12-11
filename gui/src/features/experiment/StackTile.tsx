@@ -11,6 +11,7 @@ import { SuggestionMark } from "./SuggestionMark";
 import { Thumb } from "./Thumb";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
+import { ROLE } from "@/api/types";
 
 const MOVE_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -56,7 +57,7 @@ interface StackTileProps {
 export function StackTile({ stack, shortName, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
-  const extra = usesExtras && stack.role === "aux";
+  const extra = usesExtras && stack.role === ROLE.aux;
   const mark = missing ? "missing" : unreadable === undefined ? null : unfit ? "unmeasurable" : "unreadable";
   const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${file}. Double-click to open it in Explore.`;
   const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {

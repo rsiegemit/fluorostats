@@ -44,13 +44,7 @@ _metric_option = click.option(
     help="Numeric column to analyse (repeatable); default: every numeric column except "
     f"{', '.join(table_stats.ID_COLUMNS)} and the group/stratum/factor columns",
 )
-where_option = click.option(
-    "--where",
-    multiple=True,
-    metavar="COLUMN=VALUE",
-    help="Use only rows whose COLUMN equals VALUE (repeatable; changes results), e.g. "
-    "role=primary to leave out reference stacks; COLUMN!=VALUE keeps the rows that differ",
-)
+where_option = cli_options.where_option("Use", "; changes results")
 _seed_option = click.option(
     "--seed", type=int, default=0, show_default=True, help="Seed of every bootstrap draw"
 )
@@ -140,7 +134,8 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     "--order",
     default=None,
     help="The groups in their order, comma-separated (e.g. 4h,12h,24h,72h), for "
-    "--analysis trend; groups left out are not used by it",
+    "--analysis trend, a name holding a comma in double quotes; groups left out are not "
+    "used by it",
 )
 @click.option(
     "--n-boot",

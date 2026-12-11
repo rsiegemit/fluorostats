@@ -174,7 +174,7 @@ def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
             return measure(fpath), None
     # exception ERR-1: one unreadable file must not abort the batch; every
     # failure is named on the console and in failures.csv, and the command
-    # exits 1 (cli._finish).
+    # exits 1 (cli_quant.finish).
     except Exception as e:
         return None, f"{type(e).__name__}: {e}"
 
@@ -402,7 +402,6 @@ def object_options(f):
 
 
 # Where --save-labels writes each file's objects, under the output folder.
-LABELS_DIR = "labels"
 
 
 def save_labels_option(f):
@@ -410,7 +409,7 @@ def save_labels_option(f):
     return click.option(
         "--save-labels",
         is_flag=True,
-        help=f"Save each file's objects as a label image, {LABELS_DIR}/<subfolder>/<name>.tif "
+        help=f"Save each file's objects as a label image, {report.LABELS_DIR}/<subfolder>/<name>.tif "
         "(0 = background, each object its own number: the objects --count-objects counts, "
         "else the mask's connected objects), e.g. to score them against a ground truth "
         "with `fluorostats validate --batch`. Results do not change",

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
-import type { Param } from "@/api/types";
+import { type Param, ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { fieldOf, narrowest, scaledNote, wideStructureNote, withFieldScale } from "@/lib/domainScale";
 import type { Draft } from "./model";
@@ -22,7 +22,7 @@ export function useFieldScale(
   params: readonly Param[],
 ): { settings: SettingValues; notes: string[] } {
   // only stacks the server has read: never asked of a file it cannot read
-  const paths = domains ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === "primary" && readable.has(st.path)).map((st) => st.path)) : [];
+  const paths = domains ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && readable.has(st.path)).map((st) => st.path)) : [];
   const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
   const settled = paths.length > 0 && metas.every((m) => m.data || m.isError);
   const geometry = settled ? narrowest(metas.map((m) => (m.data ? fieldOf(m.data) : null))) : null;

@@ -17,6 +17,8 @@ export const PREVIEWED = new Set(["forest", "heatmap"]);
 /** In px: the preview's width, one row's height, the label column's share and the axis band. */
 const W = 480;
 const ROW = 22;
+/** A bar's height: most of its row. */
+const BAR_H = 0.7 * ROW;
 const LABEL_SHARE = 0.36;
 const AXIS = 34;
 const PAD = 8;
@@ -62,7 +64,7 @@ function Forest({ rows, log, reference, title }: { rows: ForestRow[]; log: boole
               <title>{r.label}</title>
               {cut(r.label)}
             </text>
-            <rect className={s.bar} x={Math.min(base, x(r.center))} y={y(i) - ROW * 0.35} width={Math.abs(x(r.center) - base)} height={ROW * 0.7} />
+            <rect className={s.bar} x={Math.min(base, x(r.center))} y={y(i) - BAR_H / 2} width={Math.abs(x(r.center) - base)} height={BAR_H} />
             <line className={s.whisker} x1={x(r.low)} x2={x(r.high)} y1={y(i)} y2={y(i)} />
             <line className={s.whisker} x1={x(r.low)} x2={x(r.low)} y1={y(i) - CAP} y2={y(i) + CAP} />
             <line className={s.whisker} x1={x(r.high)} x2={x(r.high)} y1={y(i) - CAP} y2={y(i) + CAP} />

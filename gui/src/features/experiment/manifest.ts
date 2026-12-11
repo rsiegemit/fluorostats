@@ -3,7 +3,7 @@
 // manifest and its groups accept comes from the catalog (the drivers' own lists),
 // what the interface writes for each analysis from the registry (lib/analyses).
 
-import type { Analysis, AnalysisId, Manifest, ManifestGroup } from "@/api/types";
+import { type Analysis, type AnalysisId, type Manifest, type ManifestGroup, ROLE } from "@/api/types";
 import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
 import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest";
@@ -27,7 +27,7 @@ export const isGroupedKind = (k: AnalysisId) => GROUPED_KINDS.includes(k);
 export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly string[] = []): ManifestGroup[] {
   const gone = new Set(leaveOut);
   return draft.conditions.flatMap((c) => {
-    const stacks = c.stacks.filter((st) => st.role === "primary" && !gone.has(st.path)).map((st) => ({ label: stackLabel(c, st), path: st.path, ...timePointOf(st) }));
+    const stacks = c.stacks.filter((st) => st.role === ROLE.primary && !gone.has(st.path)).map((st) => ({ label: stackLabel(c, st), path: st.path, ...timePointOf(st) }));
     if (!stacks.length) return [];
     const color = figureHexOf(colors, c.color) || colors[CONTROL_SERIES]!;
     return [{ name: c.name.trim(), color, ...(c.id === draft.control ? { control: true } : {}), stacks }];
@@ -155,7 +155,7 @@ export function loadManifest(m: Manifest, folder: string | null, kind: ManifestK
       stacks: [],
     };
     const stacks = (g.stacks ?? []).map((st) => {
-      const s = { ...makeStack(String(st.path)), role: st.role === "aux" ? ("aux" as const) : ("primary" as const), ...(typeof st.time_point === "number" ? { timePoint: st.time_point } : {}) };
+      const s = { ...makeStack(String(st.path)), role: st.role === ROLE.aux ? ROLE.aux : ROLE.primary, ...(typeof st.time_point === "number" ? { timePoint: st.time_point } : {}) };
       return { ...s, label: st.label === stackLabel(c, s) ? null : String(st.label) };
     });
     return { ...c, stacks };

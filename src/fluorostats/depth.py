@@ -551,6 +551,11 @@ __all__ = [
 # `depth_figures`.
 # ---------------------------------------------------------------------------
 
+# The window keyword for each stack's whole acquired range, and its spec. The interface
+# names the same keyword (FULL_WINDOW in gui/src/lib/windows.ts; a test holds them equal).
+FULL_WINDOW = "full"
+FULL = (FULL_WINDOW,)
+
 
 def parse_window(w: str | Sequence[float]) -> tuple:
     """Normalise an AUC window spec to ('full',) or (z0, z1) floats.
@@ -558,8 +563,8 @@ def parse_window(w: str | Sequence[float]) -> tuple:
     ``"full"`` integrates each stack over its own entire acquired range;
     a ``[z0, z1]`` pair is a fixed physical window shared by all stacks.
     """
-    if isinstance(w, str) and w.lower() == "full":
-        return ("full",)
+    if isinstance(w, str) and w.lower() == FULL_WINDOW:
+        return FULL
     return (float(w[0]), float(w[1]))
 
 
@@ -568,16 +573,16 @@ def window_label(w: tuple) -> str:
 
     15 significant digits, so windows that differ in a typed digit get distinct
     labels (``%g``'s six merged ``[0, 1234567]`` and ``[0, 1234568]``)."""
-    return "full" if w == ("full",) else f"{w[0]:.15g}_{w[1]:.15g}um"
+    return FULL_WINDOW if w == FULL else f"{w[0]:.15g}_{w[1]:.15g}um"
 
 
 def window_title(w: tuple) -> str:
     """Human-readable window title: ``"full depth"`` or ``"0–100 µm"``."""
-    return "full depth" if w == ("full",) else f"{w[0]:g}–{w[1]:g} µm"
+    return f"{FULL_WINDOW} depth" if w == FULL else f"{w[0]:g}–{w[1]:g} µm"
 
 
 def window_bounds(w: tuple, max_depth_um: float) -> tuple[float, float]:
     """Resolve a window spec to concrete (z0, z1) for a stack of given depth."""
-    if w == ("full",):
+    if w == FULL:
         return 0.0, float(max_depth_um)
     return w[0], w[1]

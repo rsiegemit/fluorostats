@@ -7,8 +7,8 @@ import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
-import { keys, useAnalyses, useJobs, useTable } from "@/api/hooks";
-import type { Analysis, Job, Run } from "@/api/types";
+import { keys, useAnalyses, useCommandCatalog, useJobs, useTable } from "@/api/hooks";
+import { type Analysis, type Job, ROLE, type Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState, type Tone } from "@/components";
 import { isIncomplete, jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { basename } from "@/lib/format";
@@ -38,6 +38,13 @@ function useSkipped(run: Run): SkippedFile[] {
   return table ? parseFailures(table).map((f) => ({ condition: f.condition, file: f.file })) : [];
 }
 
+/** The analyses, and every analysis and command a record's settings are labelled from. */
+function useRecordCatalogs() {
+  const { data: catalog } = useAnalyses();
+  const { data: commands } = useCommandCatalog();
+  return { catalog, labelled: [...(catalog ?? []), ...(commands ?? [])] };
+}
+
 /** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
     run without λ, or until read. */
 function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "conditions"> {
@@ -47,7 +54,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "conditions"> 
   // a table read only in part cannot be counted
   if (!spec || !table || table.truncated) return {};
   const role = table.columns.indexOf("role");
-  const rows = table.rows.filter((r) => role < 0 || r[role] !== "aux");
+  const rows = table.rows.filter((r) => role < 0 || r[role] !== ROLE.aux);
   const at = table.columns.indexOf("lambda_censored");
   const group = table.columns.indexOf(spec.groupColumn);
   const counts = new Map<string, number>();
@@ -57,11 +64,11 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "conditions"> 
 
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
 export function RecordTab({ run }: { run: Run }) {
-  const { data: catalog } = useAnalyses();
+  const { catalog, labelled } = useRecordCatalogs();
   const job = useJobs().data?.find((j) => j.output_dir === run.path);
   // files the user left out (one that could not be read) are said as left out (`stackNotes`), never as blanks
   const config = withoutLeftOut(run.config, job?.left_out);
-  const record = readRecord(config, catalog);
+  const record = readRecord(config, labelled);
   const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], ...usePerSampleFacts(run) });
   const notes = job ? stackNotes(job) : [];
   // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it

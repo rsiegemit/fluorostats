@@ -2,7 +2,7 @@
 // record a run of them would write (run_config.json's shape), described by the
 // same generator a finished run's Record uses (`methodsParagraph`).
 
-import type { Analysis } from "@/api/types";
+import { type Analysis, ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { manifestPart, previewTakes } from "@/lib/settingsRequest";
 import { asFinite, basename } from "@/lib/format";
@@ -37,7 +37,7 @@ function previewFlags(a: Analysis, result: PreviewResult | null): Record<string,
   const taken = (result.out.warnings ?? []).flatMap((w) => byPositionOf(w) ?? []);
   if (!taken.length) return {};
   const note = `no channel name shows a ${taken.map((t) => t.role).join(" or ")} dye; taken by position`;
-  return { channel_flags: [{ stack: "", role: "primary", note, taken: Object.fromEntries(taken.map((t) => [t.role, t.index])) }] };
+  return { channel_flags: [{ stack: "", role: ROLE.primary, note, taken: Object.fromEntries(taken.map((t) => [t.role, t.index])) }] };
 }
 
 /** The run record these settings would make: a manifest's keys under `resolved`, a folder run's flat. */

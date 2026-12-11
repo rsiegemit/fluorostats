@@ -36,15 +36,8 @@ PALETTE = {
     "panel": "#FFFFFF",
 }
 
-# Colours kept for these exact condition names (existing figures rely on them).
-MATERIAL_COLORS = {
-    "GelMA": PALETTE["primary"],
-    "Hybrid": PALETTE["accent"],
-    "Control": PALETTE["muted"],
-}
-
-# Colours for every other group, in order: the house colours, then Okabe-Ito
-# (colourblind-safe). Past the end, evenly spaced hues.
+# Each condition's colour by its order, the same for every dataset: the house colours,
+# then Okabe-Ito (colourblind-safe). Past the end, evenly spaced hues.
 GROUP_CYCLE = (
     PALETTE["primary"],
     PALETTE["accent"],
@@ -91,23 +84,18 @@ DARK_PALETTE = {
 }
 
 
-def material_color(name: str, fallback: str | None = None) -> str:
-    """The ``MATERIAL_COLORS`` colour of exactly this name, else ``fallback`` (or grey).
+def group_colors(
+    names, overrides: dict | None = None, control: str | None = None
+) -> dict[str, str]:
+    """One distinct colour per group name, by its place in ``names``, whatever it is named.
 
-    For a set of groups use :func:`group_colors`, which keeps them distinct.
-    """
-    return MATERIAL_COLORS.get(name, fallback or PALETTE["muted"])
-
-
-def group_colors(names, overrides: dict | None = None) -> dict[str, str]:
-    """One distinct colour per group name, in order.
-
-    A non-empty ``overrides[name]`` wins; an exact ``MATERIAL_COLORS`` name keeps its
-    colour; every other group takes the next ``GROUP_CYCLE`` colour no group uses
-    yet, and evenly spaced hues once the cycle is used up.
+    A non-empty ``overrides[name]`` wins; the ``control`` group, given no colour, is grey
+    (``PALETTE["muted"]``); every other group takes the next ``GROUP_CYCLE`` colour no
+    group uses yet, and evenly spaced hues once the cycle is used up.
     """
     overrides = overrides or {}
-    fixed = {n: overrides.get(n) or MATERIAL_COLORS.get(n) for n in names}
+    grey = {control: PALETTE["muted"]} if control is not None else {}
+    fixed = {n: overrides.get(n) or grey.get(n) for n in names}
     used = {mcolors.to_hex(c) for c in fixed.values() if c}
     spare = [c for c in GROUP_CYCLE if mcolors.to_hex(c) not in used]
     need = sum(1 for c in fixed.values() if not c)

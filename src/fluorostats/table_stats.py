@@ -45,6 +45,7 @@ import numpy as np
 import pandas as pd
 
 from . import stats, stats_trend
+from .items import split_items
 from .depth_contrasts import family_correction, mann_whitney_contrasts
 from .table_io import read_table
 
@@ -421,12 +422,12 @@ ANALYSES: dict[str, tuple[Callable[[Design], dict[str, pd.DataFrame]], tuple[str
 def resolve_order(
     order: str | None, analyses: Sequence[str], groups: Sequence[str], emptied: Sequence[str] = ()
 ) -> list[str]:
-    """``order`` (comma-separated groups, e.g. ``"4h,12h,24h"``) as a list, checked
-    against ``groups``, without the ``emptied`` groups (a row filter left them no row);
-    [] when it is not given. ValueError when trend has no order, an order is given
-    without trend, or it names an unknown or repeated group or fewer than
-    `stats_trend.MIN_GROUPS` groups."""
-    names = [g.strip() for g in (order or "").split(",") if g.strip() and g.strip() not in emptied]
+    """``order`` (comma-separated groups, e.g. ``"4h,12h,24h"``; a name holding a comma
+    quoted, `items.split_items`) as a list, checked against ``groups``, without the
+    ``emptied`` groups (a row filter left them no row); [] when it is not given.
+    ValueError when trend has no order, an order is given without trend, or it names an
+    unknown or repeated group or fewer than `stats_trend.MIN_GROUPS` groups."""
+    names = [g for g in split_items(order) if g not in emptied]
     if "trend" in analyses and not names:
         raise ValueError("--analysis trend needs --order, the groups in order, e.g. 4h,12h,24h")
     if names and "trend" not in analyses:

@@ -20,6 +20,19 @@ function isSubsequence(q: string, t: string, from: number): boolean {
 }
 
 /**
+ * The fuzzy match's scoring. A substring: a base, a bonus per character and for starting a
+ * word, less its offset up to a cap. A scattered match: a point per character, a bonus for
+ * continuing a run and for a word start, less half a point per skipped character (capped
+ * per gap), less a quarter point per character before the first (capped); initials score as
+ * a word-start substring. A match only in the detail or keywords counts at a share of its score.
+ */
+export const SCORE = {
+  substring: { base: 60, perChar: 6, wordStart: 40, offsetCap: 30 },
+  scattered: { perChar: 1, run: 5, wordStart: 12, gapPenalty: 0.5, gapCap: 6, leadPenalty: 0.25, leadCap: 20, initials: 60 },
+  detailShare: 0.6,
+} as const;
+
+/**
  * Subsequence fuzzy match. Every query character (spaces ignored) must appear in
  * order. A substring starting a word ranks first, then initials ("rr" for
  * "Recent runs") and substrings inside words; runs of consecutive characters,
@@ -34,9 +47,11 @@ export function fuzzyMatch(query: string, text: string): Match | null {
   const at = t.indexOf(q);
   if (at >= 0) {
     const indices = Array.from({ length: q.length }, (_, k) => at + k);
-    return { score: 60 + q.length * 6 + (isBoundary(text, at) ? 40 : 0) - Math.min(at, 30), indices };
+    const s = SCORE.substring;
+    return { score: s.base + q.length * s.perChar + (isBoundary(text, at) ? s.wordStart : 0) - Math.min(at, s.offsetCap), indices };
   }
 
+  const sc = SCORE.scattered;
   const indices: number[] = [];
   let score = 0;
   let from = 0;
@@ -55,16 +70,16 @@ export function fuzzyMatch(query: string, text: string): Match | null {
       }
     }
     const last = indices[indices.length - 1];
-    score += 1;
-    if (last !== undefined && i === last + 1) score += 5;
-    if (isBoundary(text, i)) score += 12;
-    if (last !== undefined) score -= Math.min(i - last - 1, 6) * 0.5;
+    score += sc.perChar;
+    if (last !== undefined && i === last + 1) score += sc.run;
+    if (isBoundary(text, i)) score += sc.wordStart;
+    if (last !== undefined) score -= Math.min(i - last - 1, sc.gapCap) * sc.gapPenalty;
     indices.push(i);
     from = i + 1;
   }
   // Initials ("rr" for "Recent runs") rank with a word-start substring.
-  const initials = q.length > 1 && indices.every((i) => isBoundary(text, i)) ? 60 : 0;
-  return { score: score + initials - Math.min(indices[0]!, 20) * 0.25, indices };
+  const initials = q.length > 1 && indices.every((i) => isBoundary(text, i)) ? sc.initials : 0;
+  return { score: score + initials - Math.min(indices[0]!, sc.leadCap) * sc.leadPenalty, indices };
 }
 
 export interface PaletteItem {
@@ -100,7 +115,7 @@ export function rank<T extends PaletteItem>(items: readonly T[], query: string):
     const title = fuzzyMatch(query, item.title);
     const extra = wordsMatch(query, `${item.detail ?? ""} ${item.keywords ?? ""}`);
     if (title) out.push({ item, match: title, order });
-    else if (extra) out.push({ item, match: { score: extra.score * 0.6, indices: [] }, order });
+    else if (extra) out.push({ item, match: { score: extra.score * SCORE.detailShare, indices: [] }, order });
   });
   return out.sort((a, b) => b.match.score - a.match.score || a.order - b.order).map(({ item, match }) => ({ item, match }));
 }

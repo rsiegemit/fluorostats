@@ -1,7 +1,7 @@
 // Facts a run records about its conditions (run_config.json): their order, which one
 // is the control, and where each sample's stack lives.
 
-import type { Analysis, Run } from "@/api/types";
+import { type Analysis, ROLE, type Run } from "@/api/types";
 import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
@@ -149,8 +149,8 @@ export function blankWarnings(config: Config): { summary: string; detail: string
 export function channelFlagWarnings(config: Config): { summary: string; detail: string }[] {
   const flags = Array.isArray(config?.channel_flags) ? config.channel_flags.filter(isObj) : [];
   const line = (f: Record<string, unknown>) => `${String(f.group ?? "")} ${String(f.stack ?? "")}: ${String(f.note ?? "")}`;
-  const counted = flags.filter((f) => f.role !== "aux");
-  const kept = flags.filter((f) => f.role === "aux");
+  const counted = flags.filter((f) => f.role !== ROLE.aux);
+  const kept = flags.filter((f) => f.role === ROLE.aux);
   const one = (n: number) => (n === 1 ? "stack" : "stacks");
   const stain = (of: Record<string, unknown>[]) => `no ${missingStains(of)} stain named`;
   return [

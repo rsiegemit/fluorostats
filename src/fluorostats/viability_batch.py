@@ -64,7 +64,8 @@ Manifest schema (all fields except groups/stacks optional)::
         {"name": "Day 1", "control": true,  # optional; the reference condition (recorded only)
          "color": "#5E5A54",               # optional; its box plots' colour, else the board's
          "stacks": [{"label": "Day1 #1", "path": "/abs/f.oib"}, ...]},
-        {"name": "Day 5", "stacks": [...]}
+        {"name": "Day 5", "color": "#E25C5C",  # optional; its colour in the box plots
+         "stacks": [...]}
       ]
     }
 
@@ -143,9 +144,13 @@ from . import stats
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
 from .depth_tables import common_grid
 from .manifest import (
+    CHANNEL_BOUND,
+    ROLE_PRIMARY,
+    STACK_ROLES,
+    NON_NEGATIVE,
+    POSITIVE,
     check_groups,
     is_int,
-    is_number,
     not_strings,
     note_repeated_samples,
     require_groups,
@@ -172,10 +177,6 @@ MIP_COLUMNS = {
     "(viability.viability_2d_vs_3d; overestimate_mip = live_frac_mip "
     "/ live_frac_3d)",
 }
-# A stack's role: "primary" (the default) or "aux", measured and written to the
-# per-stack table but kept out of the group summary, the contrasts and the box plots
-# (as in `domains_batch`), e.g. a stack whose channels are not the live and dead stains.
-_ROLES = ("primary", "aux")
 # Every field a manifest, group, stack and seg block may have (anything else is refused).
 FIELDS = (
     "title", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
@@ -189,6 +190,13 @@ FIGURES_DIR = "figures"
 GROUP_FIELDS = ("name", "color", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
 SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
+# The values each numeric field accepts (``seg`` fields included).
+BOUNDS = {
+    "live_channel": CHANNEL_BOUND,
+    "dead_channel": CHANNEL_BOUND,
+    "min_size": NON_NEGATIVE,
+    "threshold_scale": POSITIVE,
+}
 # The metrics of the two-group contrast (console and contrasts.csv).
 CONTRAST_METRICS = ("live_cov_frac", "live_density_permm2", "viability_area")
 # Every table a run writes, by what it holds (the GUI reads them by role).
@@ -229,15 +237,15 @@ def _validate(m: dict) -> None:
     problems += sweep_problems(m)
     for key in ("live_channel", "dead_channel"):
         v = m[key]
-        if v is not None and (not is_int(v) or v < 0):
+        if v is not None and (not is_int(v) or not BOUNDS[key].accepts(v)):
             problems.append(f"{key} must be a non-negative integer, got {v!r}")
     if m["live_channel"] is not None and m["live_channel"] == m["dead_channel"]:
         problems.append(f"live_channel and dead_channel are both {m['live_channel']}")
     if m["count_method"] not in COUNT_MODES:
         problems.append(f"count_method must be one of {COUNT_MODES}, got {m['count_method']!r}")
-    problems += _check_seg(m["seg"]) + _option_problems(m)
+    problems += _check_seg(m["seg"]) + _option_problems(m) + _color_problems(m["groups"])
     problems += check_groups(
-        m["groups"], roles=_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
+        m["groups"], roles=STACK_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
     )
     if problems:
         raise ValueError("invalid viability manifest:\n  - " + "\n  - ".join(problems))
@@ -259,6 +267,17 @@ def _option_problems(m: dict) -> list[str]:
     return problems
 
 
+def _color_problems(groups) -> list[str]:
+    """Problems with the groups' optional ``color`` (any matplotlib colour)."""
+    from matplotlib.colors import is_color_like
+
+    return [
+        f"group {g.get('name')!r}: color {g['color']!r} is not a matplotlib colour"
+        for g in groups
+        if isinstance(g, dict) and g.get("color") is not None and not is_color_like(g["color"])
+    ]
+
+
 def _check_seg(seg) -> list[str]:
     """Problems with the manifest's ``seg`` block (keyword arguments of `segment.binarize`)."""
     if not isinstance(seg, dict):
@@ -267,14 +286,14 @@ def _check_seg(seg) -> list[str]:
     if "method" in seg and seg["method"] not in segment.METHODS:
         problems.append(f"seg.method must be one of {segment.METHODS}, got {seg['method']!r}")
     ms = seg.get("min_size", 0)
-    if not is_int(ms) or ms < 0:
+    if not is_int(ms) or not BOUNDS["min_size"].accepts(ms):
         problems.append(f"seg.min_size must be a non-negative integer, got {ms!r}")
     if seg.get("opening", "ball") not in segment.OPENINGS:
         problems.append(
             f"seg.opening must be one of {tuple(segment.OPENINGS)}, got {seg['opening']!r}"
         )
     ts = seg.get("threshold_scale", 1.0)
-    if not is_number(ts) or ts <= 0:
+    if not BOUNDS["threshold_scale"].accepts(ts):
         problems.append(f"seg.threshold_scale must be a positive number, got {ts!r}")
     return problems
 
@@ -477,12 +496,12 @@ def run(
         {
             "group": g,
             "stack": st["label"],
-            "role": st.get("role", "primary"),
+            "role": st.get("role", ROLE_PRIMARY),
             **{k: v for k, v in r.items() if k != DEPTH_PROFILE},
         }
         for (g, st), r in zip(jobs, results)
     ]
-    primary = [r for r in rows if r["role"] == "primary"]
+    primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     report.mark_output_dir(out, "viability")  # only now: a failed run leaves no new folder
 
     # per-stack CSV (load_manifest guarantees every group has stacks)
@@ -502,7 +521,7 @@ def run(
         profiles = [
             (g, st["label"], r[DEPTH_PROFILE])
             for (g, st), r in zip(jobs, results)
-            if st.get("role", "primary") == "primary"
+            if st.get("role", ROLE_PRIMARY) == ROLE_PRIMARY
         ]
         write_depth_tables(out, profiles, groups)
 
@@ -594,7 +613,7 @@ def _print_channel_flags(flags: list[dict]) -> None:
         return
     print("\n=== Channels to check ===")
     for f in flags:
-        kept = "in the means and tests" if f["role"] == "primary" else "left out (aux)"
+        kept = "in the means and tests" if f["role"] == ROLE_PRIMARY else "left out (aux)"
         print(f"  WARNING {f['group']} / {f['stack']}: {f['note']} ({kept})")
 
 

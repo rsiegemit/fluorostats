@@ -6,7 +6,8 @@ import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 
-DEFAULT_WORKDIR = Path.home() / ".fluorostats" / "gui"
+from ..gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_WORKDIR
+
 STATIC_DIR = Path(__file__).parent / "static"
 # The only address the server binds and its pages are loaded from (the desktop shell's
 # engine.rs names the same one).
@@ -33,7 +34,7 @@ class GuiSettings:
     roots: tuple[Path, ...]
     workdir: Path = DEFAULT_WORKDIR
     token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
-    max_jobs: int = 1
+    max_jobs: int = DEFAULT_MAX_JOBS
     static_dir: Path = STATIC_DIR
     previews: int = 4
     desktop: bool = False

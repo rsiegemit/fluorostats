@@ -1,0 +1,180 @@
+"""A quant run's tail, shared by quant3d and quant2d (`cli`): its per-file and
+per-condition tables, the comparison plots and pvalues.csv, failures.csv, and the run
+record that replaces the "incomplete" marker."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import click
+import pandas as pd
+
+from . import cli_options, cli_paths, natural_order, plots, pubfig, report, stats, stats_omnibus
+
+# The tables quant3d and quant2d write, by what each holds (the GUI reads them by role).
+QUANT_OUTPUTS = {
+    "per_sample": "per_file.csv",
+    "group_summary": "per_condition.csv",
+    "comparisons": f"{report.PLOTS_DIR}/pvalues.csv",
+    "omnibus": f"{report.PLOTS_DIR}/omnibus.csv",
+    "failures": "failures.csv",
+    "objects": "objects.csv",
+}
+_PVALUES = Path(QUANT_OUTPUTS["comparisons"])
+_OMNIBUS = Path(QUANT_OUTPUTS["omnibus"])
+
+
+def report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title, look) -> None:
+    """Write per-file + per-condition CSVs, echo the summary, then plots/p-values."""
+    df = report.write_per_file_csv(rows, output_path / QUANT_OUTPUTS["per_sample"], mode=mode)
+    summary = report.write_per_condition_csv(
+        df, output_path / QUANT_OUTPUTS["group_summary"], mode=mode
+    )
+
+    if any(report.OBJECT_DIAMETERS in r for r in rows):  # --count-objects
+        report.write_objects_csv(rows, output_path / QUANT_OUTPUTS["objects"])
+    click.echo(f"\nPer-file results: {output_path / QUANT_OUTPUTS['per_sample']}")
+    click.echo(f"Per-condition summary: {output_path / QUANT_OUTPUTS['group_summary']}")
+
+    click.echo("\n--- Per-condition summary ---")
+    click.echo(summary.to_string(index=False))
+
+    _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, look)
+
+
+def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, look):
+    """Shared quant2d/quant3d tail: per-metric plots, summary panel, p-values.
+
+    Draws only when plots are enabled and there is more than one condition.
+    """
+    if not no_plots and len(df["condition"].unique()) > 1:
+        draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title, look)
+
+
+def paths_from(input_path: Path, conditions: Path | None) -> Path | None:
+    """Where per_file.csv's ``path`` column starts: with --conditions, whose groups may hold
+    files of one name from different folders, the input folder; else no such column."""
+    return None if conditions is None else Path(input_path)
+
+
+def grouped(files: list[Path], conditions: Path | None, condition_from: str):
+    """The files to measure and how each one's condition is named: by --condition-from,
+    or by the groups of --conditions (`cli_paths.condition_groups`), then also returned."""
+    if conditions is None:
+        return files, condition_from, []
+    source = click.get_current_context().get_parameter_source("condition_from")
+    if source == click.core.ParameterSource.COMMANDLINE:
+        raise click.UsageError(
+            "--condition-from and --conditions both name the conditions; give one"
+        )
+    return cli_paths.condition_groups(conditions, files)
+
+
+def plot_look(config: dict, groups: list[dict] | None = None) -> dict:
+    """The --plot-order, --plot-colors and --plot-percent of a quant run; the groups of
+    --conditions give the order and colours those options leave unset, and the control
+    (drawn in the board's grey when it has no colour)."""
+    look = {k: config[k] for k in ("plot_order", "plot_colors", "plot_percent")}
+    if groups:
+        look["plot_order"] = look["plot_order"] or [g["name"] for g in groups]
+        look["group_colors"] = {g["name"]: g["color"] for g in groups if "color" in g}
+        look["control"] = next((g["name"] for g in groups if g.get("control") is True), None)
+    return look
+
+
+def _plot_order(df: pd.DataFrame, given: str | list[str] | None) -> list[str] | None:
+    """The conditions in --plot-order's order (or the groups' list, names as written),
+    any it does not name after them in reading order (`natural_order.natural_sorted`);
+    None (the plots' own reading order) when it is unset."""
+    if not given:
+        return None
+    present = natural_order.natural_sorted(df["condition"].unique())
+    names = cli_options.split_items(given) if isinstance(given, str) else given
+    named = [c for c in dict.fromkeys(names) if c in present]
+    return named + [c for c in present if c not in named]
+
+
+def finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
+    """Write ``failures.csv`` (file, condition, error) when files of the ``n`` failed;
+    unless all failed, record the run, the absolute paths it read and those --leave-out
+    left out, if any (last: the record replaces the "incomplete" marker); name the earlier outputs
+    it removed and did not write again; then exit 1 naming the failed files."""
+    if failures:
+        pd.DataFrame(failures, columns=["file", "condition", "error"]).to_csv(
+            output_path / QUANT_OUTPUTS["failures"], index=False
+        )
+    if len(failures) < n:
+        read = {
+            "files": [str(f.resolve()) for f in config["files"]],
+            "output_dir": str(output_path.resolve()),
+        }
+        left_out = [str(f.resolve()) for f in config["blanks"]]
+        labels = [str(f.resolve()) for f in config["labels_out"]]
+        nested = {
+            "files_read": read,
+            **({"blanks_left_out": left_out} if left_out else {}),
+            **({"label_images_left_out": labels} if labels else {}),
+            # the files it could not measure (failures.csv): read, never among the results
+            **({"failures": failures} if failures else {}),
+        }
+        if config.get("groups"):  # --conditions: the conditions as the run resolved them
+            nested["resolved"] = {"groups": config["groups"]}
+        report.write_run_config(output_path, config, nested, tool=tool)
+    for line in report.stale_notices(previous):
+        click.echo(line)
+    if failures:
+        listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
+        raise click.ClickException(
+            f"{len(failures)} of {n} file(s) could not be measured (failures.csv):{listed}"
+        )
+
+
+# The plots as before the --plot-* options: sorted, the theme's colours, fractions as 0-1.
+_PLAIN_LOOK = {"plot_order": None, "plot_colors": None, "plot_percent": False}
+
+
+def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOOK) -> None:
+    """Draw the per-metric plots, the summary panel and pvalues.csv into ``plot_dir``,
+    in the house figure theme, in the order, colours and scale ``look`` asks for (the
+    tests use the measured values)."""
+    pubfig.apply_style("house")
+    has_replicates = any(len(df[df["condition"] == c]) > 1 for c in df["condition"].unique())
+    # unmeasured metrics (e.g. skeleton columns under --no-skeleton) are neither
+    # plotted nor listed as untestable pairs in pvalues.csv
+    metrics = [m for m in metrics if m in df.columns and df[m].notna().any()]
+    order = _plot_order(df, look["plot_order"])
+    given = cli_options.parse_colors(look["plot_colors"], "--plot-colors")
+    palette = {**look.get("group_colors", {}), **given} or None
+    shown, labels = plots.as_percent(df, metrics) if look["plot_percent"] else (df, {})
+    look_of = {"order": order, "palette": palette, "control": look.get("control")}
+    for metric in metrics:
+        label = labels.get(metric)
+        if has_replicates:
+            plots.bar_mean_sem(shown, metric, plot_dir / f"{metric}_bar.png", label, **look_of)
+        box = plot_dir / f"{metric}_box.png"
+        plots.boxplot_by_condition(shown, metric, box, label, angled=order is not None, **look_of)
+
+    # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv
+    pvals = stats.compute_pvalues(df, metrics) if has_replicates else None
+    plots.summary_panel(
+        shown,
+        metrics,
+        plot_dir / "summary_panel.png",
+        title=summary_title,
+        show_pvalues=has_replicates,
+        pvalues=pvals,
+        labels=labels,
+        **look_of,
+    )
+
+    if pvals is not None:
+        if len(pvals) > 0:
+            pvals.to_csv(str(plot_dir / _PVALUES.name), index=False)
+            click.echo(f"\nStatistical comparisons: {plot_dir / _PVALUES.name}")
+        # with three or more conditions, whether any differs at all (one test per measure)
+        omnibus = stats_omnibus.omnibus_table(df, metrics, "condition")
+        if len(omnibus) > 0:
+            omnibus.to_csv(str(plot_dir / _OMNIBUS.name), index=False)
+            click.echo(f"Kruskal-Wallis across the conditions: {plot_dir / _OMNIBUS.name}")
+
+    click.echo(f"Plots saved to {plot_dir}")

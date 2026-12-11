@@ -9,7 +9,7 @@ import { formatValue } from "./StripPlot";
 import { paddedDomain, type ScatterGroup } from "./chartModel";
 import { formatTick, tickDecimals, withUnit, type MetricSpec } from "./summaryModel";
 import s from "./charts.module.css";
-import { frame } from "./chartMargins";
+import { AXIS, GRID, MIN_WIDTH, SWATCH, TICKS, frame } from "./chartMargins";
 
 const H = 300;
 const M = frame(64);
@@ -43,8 +43,8 @@ export function ScatterChart({ groups, x, y, title, help, things = "samples", co
     <ul className={s.keys} aria-label="Legend">
       {groups.map((g) => (
         <li key={g.name}>
-          <svg width={14} height={14} aria-hidden="true">
-            <path className={s.symbol} transform="translate(7 7)" d={shapePath(g.series, 60)} style={{ fill: seriesVar(g.series) }} />
+          <svg width={SWATCH.box} height={SWATCH.box} aria-hidden="true">
+            <path className={s.symbol} transform={`translate(${SWATCH.box / 2} ${SWATCH.box / 2})`} d={shapePath(g.series, 60)} style={{ fill: seriesVar(g.series) }} />
           </svg>
           {g.name}
           <span className={s.legendN}>
@@ -67,11 +67,11 @@ export function ScatterChart({ groups, x, y, title, help, things = "samples", co
 
 function ScatterPlot({ groups, x: xa, y: ya, label, references }: { groups: ScatterGroup[]; x: Axis; y: Axis; label: string; references: ReferenceLine[] }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const w = chartWidth(width, 240);
+  const w = chartWidth(width, MIN_WIDTH.strip); // narrow enough for the inspector
   const points = groups.flatMap((g) => g.points);
   const x = scaleLinear().domain(paddedDomain(points.map((p) => p.x))).range([M.left, w - M.right]);
   const y = scaleLinear().domain(paddedDomain([...points.map((p) => p.y), ...references.map((r) => r.y)])).range([H - M.bottom, M.top]);
-  const [xt, yt] = [x.ticks(6), y.ticks(5)];
+  const [xt, yt] = [x.ticks(TICKS.along), y.ticks(TICKS.value)];
   const [xd, yd] = [tickDecimals(xt, xa.format === "percent" ? 100 : 1), tickDecimals(yt, ya.format === "percent" ? 100 : 1)];
   return (
     <div ref={ref} className={s.plot}>
@@ -79,7 +79,7 @@ function ScatterPlot({ groups, x: xa, y: ya, label, references }: { groups: Scat
         {yt.map((t) => (
           <g key={`y${t}`}>
             <line className={s.grid} x1={M.left} x2={w - M.right} y1={y(t)} y2={y(t)} />
-            <text className={s.tick} x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end">
+            <text className={s.tick} x={M.left - AXIS.yLabelGap} y={y(t)} dy="0.32em" textAnchor="end">
               {formatTick(t, ya.format, yd)}
             </text>
           </g>
@@ -87,21 +87,21 @@ function ScatterPlot({ groups, x: xa, y: ya, label, references }: { groups: Scat
         {xt.map((t) => (
           <g key={`x${t}`}>
             <line className={s.grid} x1={x(t)} x2={x(t)} y1={M.top} y2={H - M.bottom} />
-            <text className={s.tick} x={x(t)} y={H - M.bottom + 16} textAnchor="middle">
+            <text className={s.tick} x={x(t)} y={H - M.bottom + AXIS.xLabelDrop} textAnchor="middle">
               {formatTick(t, xa.format, xd)}
             </text>
           </g>
         ))}
-        <text className={s.axisLabel} x={(M.left + w - M.right) / 2} y={H - 6} textAnchor="middle">
+        <text className={s.axisLabel} x={(M.left + w - M.right) / 2} y={H - AXIS.titleInset} textAnchor="middle">
           {axisTitle(xa)}
         </text>
-        <text className={s.axisLabel} transform={`translate(14 ${(M.top + H - M.bottom) / 2}) rotate(-90)`} textAnchor="middle">
+        <text className={s.axisLabel} transform={`translate(${AXIS.yTitleX} ${(M.top + H - M.bottom) / 2}) rotate(-90)`} textAnchor="middle">
           {axisTitle(ya)}
         </text>
         {references.map((r) => (
           <g key={r.label}>
             <line className={s.reference} x1={M.left} x2={w - M.right} y1={y(r.y)} y2={y(r.y)} strokeDasharray={r.dashed ? "4 3" : undefined} />
-            <text className={s.tick} x={w - M.right - 4} y={y(r.y) - 4} textAnchor="end">
+            <text className={s.tick} x={w - M.right - GRID} y={y(r.y) - GRID} textAnchor="end">
               {r.label}
             </text>
           </g>

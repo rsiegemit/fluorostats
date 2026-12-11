@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { colourColumnOf, commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -167,6 +167,8 @@ describe("command forms", () => {
     const labels = { density_per_mm3: "Structures per mm³", a: "Auto count", b: "Manual count" };
     const trend = { analyses: ["trend"], metrics: ["density_per_mm3"], order: "GelMA, ALMA 0.5%, ALMA 1.5%" };
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, trend, labels)).toBe("Trend: Structures per mm³ across GelMA → ALMA 1.5%");
+    const commaEnds = { ...trend, order: '"Gel, 10 % w／v", Day 3, "Gel, 20 %"' };
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, commaEnds, labels)).toBe("Trend: Structures per mm³ across Gel, 10 % w／v → Gel, 20 %");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv", null, { analyses: ["pairs"], metrics: ["density_per_mm3"] }, labels)).toBe("Compare groups: Structures per mm³");
     const stats = { id: "stats" as const, title: "Compare groups", summary: "Tests between groups." };
     expect(commandHeading(stats, { analyses: ["trend"] }).title).toBe("Test a trend");
@@ -224,10 +226,23 @@ describe("a figure's colours from its run", () => {
     expect(runColorsStart(figure, ["Gel A", "Lab Gel"], { ...run, recolour: "#cc79a7" }, paper).colors).toBe("Lab Gel=#cc79a7, Gel A=#111111");
   });
 
-  it("leaves the command's own colours outside a run, for groups that are not the run's conditions, and for other commands", () => {
-    expect(runColorsStart(figure, ["Gel A"], undefined, paper)).toEqual({});
-    expect(runColorsStart(figure, ["s1", "s2"], run, paper)).toEqual({});
+  it("colours groups outside a run, or not the run's conditions, as the board would (never the library's own palette); none for other commands", () => {
+    // Regression (M5): a figure started outside a run fell back on the library's palette
+    expect(runColorsStart(figure, ["Gel A"], undefined, paper)).toEqual({ colors: "Gel A=#111111" });
+    expect(runColorsStart(figure, ["s1", "s2"], run, paper)).toEqual({ colors: "s1=#111111, s2=#222222" });
+    expect(runColorsStart(figure, [], run, paper)).toEqual({});
     expect(runColorsStart({ ...figure, id: "stats" }, ["Gel A"], run, paper)).toEqual({});
+  });
+
+  it("colours a lollipop's labels, any other kind's groups", () => {
+    const lollipop = { id: "lollipop", label: "", help: "", takes: ["label", "value", "colors"], defaults: { label: "metric" } };
+    const strip = { ...lollipop, id: "strip", takes: ["group", "metric", "colors"] };
+    const cmd = { ...figure, column_defaults: { group: ["group"], label: ["label"] } };
+    expect(colourColumnOf(cmd, lollipop, {}, ["metric", "group"])).toBe("metric");
+    expect(colourColumnOf(cmd, lollipop, { label: "name" }, ["metric", "group"])).toBe("name");
+    expect(colourColumnOf(cmd, { ...lollipop, defaults: {} }, {}, ["label"])).toBe("label");
+    expect(colourColumnOf(cmd, strip, {}, ["group"])).toBe("group");
+    expect(colourColumnOf(cmd, null, {}, ["group"])).toBe("group");
   });
 });
 
@@ -332,6 +347,12 @@ describe("groups a side run's filters leave empty", () => {
   it("are dropped from the order sent", () => {
     expect(withoutGroups(values, ["24 h", "72 h"])).toEqual({ ...values, order: "4 h, 12 h" });
     expect(withoutGroups({ metrics: ["x"] }, ["24 h"])).toEqual({ metrics: ["x"] });
+  });
+
+  it("keep a name holding a comma or edge spaces whole in the order sent", () => {
+    const odd = { order: '"Gel, 10 % w／v", "  leading spaces", Day 3' };
+    expect(withoutGroups(odd, ["Day 3"])).toEqual({ order: '"Gel, 10 % w／v", "  leading spaces"' });
+    expect(withoutGroups(odd, ["Gel, 10 % w／v"])).toEqual({ order: '"  leading spaces", Day 3' });
   });
 
   it("are said plainly, with the measure's reason, and a trend of fewer than three is not offered", () => {

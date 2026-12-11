@@ -98,6 +98,11 @@ DENSITY_METRICS = {
 OBJECT_DIAMETERS = "eq_diameters_um"
 # The record every run writes in its output folder: settings, environment, inputs read.
 RUN_RECORD = "run_config.json"
+# The folders a quant run writes beside its tables: the QC overlays, the comparison plots
+# (and pvalues.csv), and the label images ``--save-labels`` keeps.
+OVERLAYS_DIR = "overlays"
+PLOTS_DIR = "plots"
+LABELS_DIR = "labels"
 
 # The per-file columns of the opt-in quant analyses, by option (`cli_objects`,
 # `cli_field`). Only runs that ask for an analysis write its columns, after the object

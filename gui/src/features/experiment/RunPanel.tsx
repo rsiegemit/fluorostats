@@ -5,6 +5,7 @@ import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
 import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename } from "@/lib/format";
+import { APP_NAME } from "@/lib/appName";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
@@ -123,7 +124,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
             else setPickOut(true);
           }}
           options={[
-            { value: "workspace", label: "FluoroStats", title: "The results folder FluoroStats keeps for every run" },
+            { value: "workspace", label: APP_NAME, title: `The results folder ${APP_NAME} keeps for every run` },
             { value: "folder", label: "A folder…" },
           ]}
         />

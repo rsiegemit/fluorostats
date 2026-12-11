@@ -25,7 +25,9 @@ import numpy as np
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 
-QUADRATS = 8  # per side, as the homogeneity analysis's tiles (cli_objects.HOMOGENEITY_TILES)
+from .spatial import DEFAULT_TILES
+
+QUADRATS = DEFAULT_TILES  # per side, as the homogeneity analysis's tiles
 RIPLEY_FRACTION = 0.1  # Ripley's r, as a share of the field's shorter side
 # The fewest object centres the statistics are reported for; below it they are NaN.
 MIN_POINTS = 10

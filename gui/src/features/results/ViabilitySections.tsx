@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTable } from "@/api/hooks";
-import type { AnalysisId, Run, Table } from "@/api/types";
+import { type AnalysisId, ROLE, type Run, type Table } from "@/api/types";
 import { Segmented, Skeleton } from "@/components";
 import { fmtNumber, fmtPercent } from "@/lib/format";
 import { inProse, metricInfo, metricValue } from "@/lib/metrics";
@@ -14,6 +14,7 @@ import { DotChart } from "./DotChart";
 import s from "./SummaryTab.module.css";
 import t from "./ContrastsTable.module.css";
 import x from "./extras.module.css";
+import { columnLabel } from "./columnNames";
 
 /** A pair of readouts of the same stacks, as a paired chart with the mean difference in words. */
 function Pair({ table, tool, columns, title, order, control }: { table: Table; tool: AnalysisId; columns: [string, string]; title: string; order: string[]; control: string | null }) {
@@ -38,7 +39,7 @@ function Pair({ table, tool, columns, title, order, control }: { table: Table; t
 /** A per-sample table's primary samples only (role "primary", or every row of a table with no role column). */
 export function primaryRows(table: Table): Table {
   const ri = table.columns.indexOf("role");
-  return ri < 0 ? table : { ...table, rows: table.rows.filter((r) => r[ri] !== "aux") };
+  return ri < 0 ? table : { ...table, rows: table.rows.filter((r) => r[ri] !== ROLE.aux) };
 }
 
 export function ViabilitySection({ table: all, tool, order, control }: { table: Table; tool: AnalysisId; order: string[]; control: string | null }) {
@@ -175,7 +176,7 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
             <tr>
               <th scope="col">Sample</th>
               <th scope="col">Condition</th>
-              <th scope="col">Counting suited to the images</th>
+              <th scope="col">{columnLabel("regime_method", null)}</th>
               {head("regime_snr")}
               {head("regime_crowding")}
               {head("viability_count_spread")}

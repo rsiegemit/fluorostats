@@ -20,6 +20,7 @@ import { tableTool } from "@/lib/analyses";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
+import { PILOT_SAMPLES, columnLabel } from "./columnNames";
 
 type StatsView = "contrasts" | "welch" | "stratified" | "stouffer" | "srh" | "fold" | "mean" | "trend";
 // How each stats analysis's tables are shown (a chart, then the table), in the order the
@@ -118,10 +119,10 @@ function SamplesNeededTable({ rows }: { rows: SamplesNeeded[] }) {
             <th scope="col">Measure</th>
             <th scope="col">Comparison</th>
             <th scope="col" className={ct.r}>
-              Pilot samples
+              {PILOT_SAMPLES}
             </th>
             <th scope="col" className={ct.r}>
-              Samples needed per group
+              {columnLabel("n_required", null)}
             </th>
           </tr>
         </thead>

@@ -576,6 +576,13 @@ def test_cli_gui_command(tmp_path, monkeypatch):
     )
     assert r.exit_code == 0, r.output
     assert seen["port"] == 9000 and seen["ob"] is False and seen["s"].roots == (tmp_path.resolve(),)
+    assert seen["s"].max_jobs == GuiSettings.max_jobs == 1  # unchanged unless asked
+    w = str(tmp_path / "w")
+    r = CliRunner().invoke(cli, ["gui", "--no-browser", "--workdir", w, "--max-jobs", "3"])
+    assert r.exit_code == 0, r.output
+    assert seen["s"].max_jobs == 3
+    r = CliRunner().invoke(cli, ["gui", "--no-browser", "--max-jobs", "0"])
+    assert r.exit_code == 2
     monkeypatch.setitem(sys.modules, "fluorostats.gui", None)
     r = CliRunner().invoke(cli, ["gui", "--no-browser"])
     assert r.exit_code == 1 and 'pip install "fluorostats[gui]"' in r.output
@@ -605,6 +612,7 @@ def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
         "previewable",
         "manifest_fields",
         "group_fields",
+        "roles",
         "outputs",
     )
     served = [
@@ -617,3 +625,28 @@ def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
     ]
     fixture = Path(__file__).parents[1] / "gui" / "src" / "test" / "catalog.json"
     assert json.loads(fixture.read_text()) == served
+
+
+def _catalog_labels() -> list[dict]:
+    from fluorostats.gui.routes import get_analyses, get_commands
+
+    return [
+        {
+            "id": a.id,
+            "title": a.title,
+            "params": [
+                {"name": p.name, "label": p.label, "kind": p.kind, "invert": p.invert}
+                for p in a.params
+            ],
+        }
+        for a in [*get_analyses(), *get_commands()]
+    ]
+
+
+def test_the_interfaces_catalog_labels_fixture_is_what_the_server_serves():
+    """gui/src/test/catalogLabels.json: every setting's label and switch sense, from which the
+    record must label a run (record.test.ts forbids a second name for any of them)."""
+    from pathlib import Path
+
+    fixture = Path(__file__).parents[1] / "gui" / "src" / "test" / "catalogLabels.json"
+    assert json.loads(fixture.read_text(encoding="utf-8")) == _catalog_labels()
