@@ -98,6 +98,21 @@ const countsOf = (due: Record<Step, boolean>) => ({
   topics: ORDER.filter((st) => due[st]).map((st) => TOPICS[st]),
 });
 
+/** The questions shown since Run was pressed, in order, so "Question 2 of 3" counts on while answers change the experiment:
+    which one shows of all this Run asks (those shown so far and those still due); `reset` at a new Run or the run. */
+function useQuestionOrder() {
+  const [seen, setSeen] = useState<Step[]>([]);
+  return {
+    reset: () => setSeen([]),
+    of: (shown: Step | null, due: Record<Step, boolean>) => {
+      if (!shown) return null;
+      const counted = seen.includes(shown) ? seen : [...seen, shown];
+      if (counted !== seen) setSeen(counted);
+      return { at: counted.indexOf(shown) + 1, total: counted.length + ORDER.filter((st) => due[st] && !counted.includes(st)).length };
+    },
+  };
+}
+
 /**
  * The questions Run asks before it starts, one at a time: files named like label images or masks
  * (left out, or measured as samples: asked at every run, never decided silently), possible extra fields, files that
@@ -116,19 +131,16 @@ export function useRunQuestions(ex: Experiment) {
   const odd = ex.manifestKind ? (ex.oddChannels ?? []) : [];
   const noBlank = ex.manifestKind ? unblanked(ex.draft, ex.blanksUsed) : [];
   const [step, setStep] = useState<Step | null>(null);
-  // the questions shown since Run was pressed, in order: "Question 2 of 3" counts on while answers change the experiment
-  const [seen, setSeen] = useState<Step[]>([]);
+  const order = useQuestionOrder();
   const [answer, setAnswer] = useState<{ key: string; choice: BlankAnswer } | null>(null);
   const labels = labelFiles(ex);
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
   const firstSlice = useFirstSliceAsk(ex);
   const imaging = useImagingAsk(ex);
   const goOn = useGoOn(setStep, { checking: ex.checking, blocked: ex.blocked }, (from) => next(from));
-
   const due: Record<Step, boolean> = { labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null, set: SettingValues = {}) => {
     setStep(null);
-    setSeen([]);
     // a folder analysis's run leaves the files chosen as blanks out of its samples (--leave-out); settings a question
     // just set go with it
     void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : [], { ...imaging.remembered, ...set });
@@ -142,10 +154,9 @@ export function useRunQuestions(ex: Experiment) {
   const press = () => {
     if (step === "extras") return next("extras");
     if (step && due[step]) return undefined;
-    setSeen([]);
+    order.reset();
     return next(null);
   };
-
   const answerBlanks = (choice: BlankAnswer) => {
     if (!blanks) return;
     // asked before Run was pressed (the files are among the copies): the answer changes the experiment, and never runs
@@ -158,7 +169,6 @@ export function useRunQuestions(ex: Experiment) {
     ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: stackIdsAt(ex.draft, blanks.files) });
     if (pressed) goOn("blanks");
   };
-
   const answerLabels = labelAnswerer(ex, labels, next, goOn);
   const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), goOn("extras"));
   // kept out of the statistics as extra fields: still measured and listed, so the run says what was set aside
@@ -168,12 +178,9 @@ export function useRunQuestions(ex: Experiment) {
   const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => goOn("surface")), onRun: () => firstSlice.accept(() => next("surface")) };
 
   const shown = step && due[step] ? step : due.blanks && blanksAmongCopies(ex) ? "blanks" : null;
-  if (shown && !seen.includes(shown)) setSeen([...seen, shown]);
-  const counted = shown && !seen.includes(shown) ? [...seen, shown] : seen;
   return {
     shown,
-    // which question this is of all this Run asks: those shown so far and those still to come
-    of: shown ? { at: counted.indexOf(shown) + 1, total: counted.length + ORDER.filter((st) => due[st] && !counted.includes(st)).length } : null,
+    of: order.of(shown, due),
     aside: !ex.manifestKind && blanks && answered === "blanks" ? blanks.files : [], // left out as blanks: no copies to ask about
     ...countsOf(due),
     press,
