@@ -8,7 +8,7 @@ import { distinctTitle } from "@/lib/runName";
 import type { SettingValues } from "@/components";
 import { folderGroups, type ManifestKind } from "./manifest";
 import { runNotes, type Draft } from "./model";
-import { commonFolder, joinPath, outputFolderName } from "./naming";
+import { commonFolder } from "./naming";
 import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
 import { runErrorWords } from "./runErrors";
@@ -27,7 +27,8 @@ interface RunRequest {
   manifestKind: ManifestKind | null;
   manifest: Manifest | null;
   title: string;
-  outputBase: string | null;
+  /** The results folder the run writes, exactly as shown before it (named once, when the folder was chosen); null: the app's own. */
+  outputDir: string | null;
   settings: SettingValues;
   draft: Draft;
   analysis: Analysis | undefined;
@@ -81,15 +82,17 @@ export function runTraits(draft: Draft): string[] {
 
 /** Submit the run and show it running; a refused run reports the server's problems as text.
     `leaveOut`: the files of a folder analysis's run to leave out of its samples, as blanks. */
-export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, settings: given, draft, analysis, channels, skipped = [], windowsFittedUm = null }: RunRequest) {
+export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputDir, settings: given, draft, analysis, channels, skipped = [], windowsFittedUm = null }: RunRequest) {
   const grouped = !manifestKind;
   const addPlan = useRunPlans((s) => s.add);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string[]>([]);
-  // an output folder inside the experiment's data, asked about in the server's words naming it; its retry writes there (`agreed`)
-  const [dataAsk, setDataAsk] = useState<{ text: string; retry: () => Promise<void> } | null>(null);
+  // an output folder inside the experiment's data, asked about in the server's words naming it; its retry writes there (`agreed`).
+  // Asked of one folder (`dir`): once the output folder changes, the question and its agreement are gone.
+  const [asked, setDataAsk] = useState<{ text: string; dir: string; retry: () => Promise<void> } | null>(null);
+  const dataAsk = asked && asked.dir === outputDir ? asked : null;
 
   const run = async (leaveOut: readonly string[] = [], answered: SettingValues = {}, agreed: string | null = null) => {
     // settings a question before the run just set (a time-lapse, a pixel size): this render has not seen them yet
@@ -98,8 +101,9 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     setSubmitting(true);
     setSubmitError([]);
     setDataAsk(null);
-    const output_dir = agreed ?? (outputBase ? joinPath(outputBase, outputFolderName(kind, new Date())) : null);
-    const confirm_output = agreed;
+    const output_dir = outputDir;
+    // an agreement holds for the folder it was given for only
+    const confirm_output = agreed !== null && agreed === output_dir ? agreed : null;
     // never two runs of one name in Runs: a run of a name already used is told apart by what it is, else "… 2"
     const label = distinctTitle(title, (queryClient.getQueryData<Job[]>(keys.jobs) ?? []).map((j) => j.label), runTraits(draft));
     try {
@@ -114,7 +118,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
       viewWillChange();
       navigate(runningHref(job.id));
     } catch (e) {
-      if (isDataFolderRefusal(e) && output_dir) setDataAsk({ text: e.message, retry: () => run(leaveOut, answered, output_dir) });
+      if (isDataFolderRefusal(e) && output_dir) setDataAsk({ text: e.message, dir: output_dir, retry: () => run(leaveOut, answered, output_dir) });
       else setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords((e as Error).message)]);
     } finally {
       setSubmitting(false);

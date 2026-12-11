@@ -6,7 +6,8 @@ import { splitsByName } from "@/features/experiment/fill";
 import { dirname } from "./format";
 
 const trimmed = (p: string) => (p.length > 1 ? p.replace(/[\\/]+$/, "") : p);
-const within = (path: string, root: string) => {
+/** Whether `path` is `root` or inside it. */
+export const within = (path: string, root: string) => {
   const base = trimmed(root);
   return trimmed(path) === base || path.startsWith(base.endsWith("/") ? base : `${base}/`);
 };

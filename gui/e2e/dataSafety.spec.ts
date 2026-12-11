@@ -51,6 +51,51 @@ test("Test on an opened results folder writes to FluoroStats's runs, and a folde
   }
 });
 
+// the server's refusal of a folder inside the data is the point: the browser logs its 409
+test.describe("Experiment's output folder", () => {
+  test.use({ expectedConsoleErrors: [/status of 409/] });
+
+  test("is never offered inside the data, is asked about in view, and is the folder shown", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const dataset = path.join(dataRoot(), "experiment");
+    const before = readdirSync(dataset).sort();
+    await login(page, `/experiment?folder=${encodeURIComponent(dataset)}`);
+    const side = page.getByRole("complementary", { name: "Analysis and run" });
+    await side.getByRole("textbox", { name: "Run name" }).fill(`E2E guard ${Date.now()}`);
+    const run = side.getByRole("button", { name: "Run the experiment" });
+    await expect(run).toBeEnabled({ timeout: 15_000 });
+
+    // the picker opens outside the dataset; inside it, saving there is possible but never the suggested button
+    const saveIn = side.getByRole("radiogroup", { name: "Save results in" });
+    await saveIn.getByRole("radio", { name: "A folder…" }).click();
+    const picker = side.getByRole("group", { name: "Save results in" });
+    const list = picker.getByRole("listbox", { name: "Folders in data" });
+    await expect(list).toBeVisible();
+    await list.getByRole("option", { name: /^experiment/ }).dblclick();
+    await expect(picker.getByRole("note")).toHaveText("“experiment” holds the data this run reads: FluoroStats asks before writing into it.");
+    await picker.getByRole("button", { name: "Save in “experiment”" }).click();
+    const shown = (await side.locator("[title^='/']").filter({ hasText: /^experiment \/ FluoroStats / }).getAttribute("title"))!;
+    expect(path.dirname(shown)).toBe(dataset);
+
+    // Run: the server's question is in view and focused on its safe answer; the folder asked about is the one shown
+    const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+    await run.click();
+    expect((await submitted).postDataJSON()).toMatchObject({ output_dir: shown, confirm_output: null });
+    const ask = side.getByRole("alertdialog", { name: "Write into your data?" });
+    await expect(ask).toBeInViewport();
+    await expect(ask.getByRole("button", { name: "Keep with FluoroStats's runs" })).toBeFocused();
+
+    // another output folder: the question, and its agreement to the old folder, are gone
+    await side.getByRole("button", { name: "Change", exact: true }).click();
+    // the picker opens outside the data again, though the folder chosen last is inside it
+    await expect(list).toBeVisible();
+    await picker.getByRole("button", { name: "Save in “data”" }).click();
+    await expect(ask).toHaveCount(0);
+    await saveIn.getByRole("radio", { name: "FluoroStats" }).click();
+    expect(readdirSync(dataset).sort()).toEqual(before); // nothing written into the data
+  });
+});
+
 test("an opened results folder no job ran is repeated at other values among FluoroStats's runs, or says why not", async ({ page }) => {
   test.setTimeout(3 * JOB_TIMEOUT);
   const made = await runJob({ kind: "quant2d", label: `E2E opened repeat ${Date.now()}`, input_dir: path.join(dataRoot(), "cells2d"), params: { no_overlays: true } }, JOB_TIMEOUT);
