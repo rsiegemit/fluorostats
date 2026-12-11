@@ -99,6 +99,14 @@ function Problems({ condition: c, problems, usesBlanks, noBlankSaid, usesExtras,
           <span id={p.unreadable ? unreadableNoteId(c.id) : undefined} title={p.missing?.join("\n")}>
             {p.text}
           </span>
+          {/* a blank the run cannot use: removing it lets the condition run without one */}
+          {p.blank && !p.missing && c.blanks.length > 0 && (
+            <NoticeActions>
+              <Button size="sm" onClick={() => c.blanks.forEach((path) => dispatch({ type: "removeBlank", id: c.id, path }))}>
+                {c.blanks.length === 1 ? "Remove the blank" : "Remove the blanks"}
+              </Button>
+            </NoticeActions>
+          )}
           {p.unreadable && (
             <UnreadableActions
               condition={c}

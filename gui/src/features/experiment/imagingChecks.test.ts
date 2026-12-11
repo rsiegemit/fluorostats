@@ -59,6 +59,16 @@ describe("checks across an experiment's stacks", () => {
     expect(q!.text).not.toMatch(/near-surface/);
   });
 
+  it("blames an unusable blank, not its stacks, and names it", () => {
+    const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
+    const why = "blank blank.tif: no slice has a mean > 0 (it is empty or all zero), so there is no background to subtract";
+    const reasons = new Map([["/d/Z/s1.tif", why], ["/d/Z/s2.tif", why]]);
+    const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "Z", color: 0, blanks: ["/d/Z/blank.tif"], stacks: [stack("1", "/d/Z/s1.tif"), stack("2", "/d/Z/s2.tif")] }] };
+    const [p] = unreadableProblems(draft, reasons, new Set(reasons.keys()));
+    expect(p!.text).toBe("2 files (s1.tif and s2.tif) cannot be measured with the blank blank.tif: no slice has a mean > 0 (it is empty or all zero), so there is no background to subtract. Remove the blank to measure them without it.");
+    expect(p).toMatchObject({ blankless: true });
+  });
+
   it("says when stacks were imaged at several pixel sizes or with other channels, and nothing when they agree", () => {
     const mixed = new Map([
       ["/d/A/Bottom1.oib", im({ voxel_um: [4.8, 3.977, 3.977] })],

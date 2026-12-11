@@ -22,6 +22,7 @@ import { useOpenDataset } from "./openDataset";
 import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
 import { withSavedObjects } from "./savedObjects";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
+import type { MappedProblem } from "./problems";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
 import { useFieldScale } from "./useFieldScale";
@@ -33,6 +34,12 @@ import { useFieldScale } from "./useFieldScale";
 function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null) {
   const openStack = useApp((st) => st.stackPath);
   return useMeta(firstStack ?? setup.tunedOn ?? openStack);
+}
+
+/** The stacks' problems, without those that fail only for a blank the check already names (`checked`): said once, by the blank's own problem. */
+function stackProblems(checked: readonly MappedProblem[], stacks: MappedProblem[]): MappedProblem[] {
+  const blankSaid = new Set(checked.filter((p) => p.blank && !p.missing).map((p) => p.conditionId));
+  return stacks.filter((p) => !(p.blankless && blankSaid.has(p.conditionId)));
 }
 
 /** The blank Explore subtracted where the experiment was tuned (`UsedBlank`): chosen there, or left to its default; null without a tune. */
@@ -83,7 +90,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
-  const mapped = useMemo(() => [...check.mapped, ...unreadableProblems(draft, unreadable, unfitPaths, analysis?.title), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, analysis?.title, liveDead.problems]);
+  const mapped = useMemo(() => [...check.mapped, ...stackProblems(check.mapped, unreadableProblems(draft, unreadable, unfitPaths, analysis?.title)), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, analysis?.title, liveDead.problems]);
   const out = useLeaveOut(draft, setup.dispatch);
   const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut);
 
