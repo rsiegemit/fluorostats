@@ -120,9 +120,18 @@ def refusal(path: Path, allowed: tuple[Path, ...]) -> str:
     folders = ", ".join(f"‘{root.name or root}’" for root in shown)
     return (
         f"‘{path.name or path}’ is outside the folders {APP_NAME} may read ({folders or 'none'}). "
-        "To read it, open its folder with File ▸ Open Folder… in the app, or start "
-        "fluorostats gui with --root and that folder."
+        f"To read it, open its folder with File ▸ Open Folder… in the app{CLI_REMEDY}."
     )
+
+
+# How a browser's server is told to read a folder: the desktop app's refusals leave it out
+# (`without_cli_remedy`), as its users have the menu and no command line.
+CLI_REMEDY = ", or start fluorostats gui with --root and that folder"
+
+
+def without_cli_remedy(detail: object) -> object:
+    """A refusal's words as the desktop app shows them: without the command-line remedy."""
+    return detail.replace(CLI_REMEDY, "") if isinstance(detail, str) else detail
 
 
 __all__ = [
