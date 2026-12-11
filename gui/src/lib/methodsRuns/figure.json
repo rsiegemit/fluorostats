@@ -1,0 +1,37 @@
+{
+ "config": {
+  "tool": "figure",
+  "status": "complete",
+  "kind": "box",
+  "table": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 1.csv",
+  "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder10/folder11/folder12/folder13",
+  "title": null,
+  "width": null,
+  "height": null,
+  "style": "house",
+  "font_scale": 1.0,
+  "options": {
+   "group": "group",
+   "metric": [
+    "area_fraction"
+   ],
+   "order": null,
+   "colors": "Control=#3584c9, Treated=#009e73",
+   "percent": true,
+   "xlabel": "Condition",
+   "ylabel": "Area fraction (%)"
+  },
+  "where": [],
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [],
+  "censored": null
+ }
+}

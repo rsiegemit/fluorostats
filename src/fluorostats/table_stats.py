@@ -45,7 +45,7 @@ import numpy as np
 import pandas as pd
 
 from . import stats, stats_trend
-from .depth_contrasts import mann_whitney_contrasts
+from .depth_contrasts import family_correction, mann_whitney_contrasts
 from .table_io import read_table
 
 # Columns that identify a row rather than measure it, so a default metric list leaves
@@ -218,7 +218,7 @@ def _with_bh(rows: list[dict], across: str) -> list[dict]:
     (its size counts the rows with a p-value, which `stats.bh_fdr` corrects)."""
     qs = stats.bh_fdr([r["p"] for r in rows])
     n_tested = sum(r["p"] == r["p"] for r in rows)
-    correction = f"Benjamini-Hochberg FDR across {n_tested} {across}"
+    correction = family_correction(n_tested, across)
     return [{**r, "q": float(q), "correction": correction} for r, q in zip(rows, qs)]
 
 
