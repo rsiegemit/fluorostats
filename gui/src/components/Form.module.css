@@ -7,10 +7,12 @@
   gap: var(--space-2);
   min-width: 0;
 }
-/* a fixed label column and one 28 px line per row, as an inspector keeps it (Figma's properties,
-   Final Cut's inspector): a long label is cut with an ellipsis and read whole in its tooltip */
+/* An inspector row (Figma's properties, Final Cut's inspector, macOS Settings): the label and
+   the control share the row, each growing to its whole width while the other still fits, then
+   evenly; a label without room wraps to a second line, never cut, and a long choice is cut in
+   its pop-up (read whole in its tooltip and its menu). */
 .inline {
-  grid-template-columns: minmax(var(--label-col-min), 40%) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, auto);
   align-items: center;
   column-gap: var(--space-3);
   min-height: var(--row);
@@ -18,9 +20,17 @@
 .inline .select {
   max-width: 100%;
 }
-/* a segmented choice keeps every segment on one line: its row gives the label what is left */
+/* a switch or a segmented choice keeps its own width (every segment on one line): its row
+   gives the label all that is left */
+.inline:has(.switch),
 .inline:has(.segmented) {
   grid-template-columns: minmax(0, 1fr) auto;
+}
+/* a typed value fills a column of the same width on every row, so the boxes stacked in a form
+   share their left edge as well as their right */
+.inline:has(> .control > .text),
+.inline:has(> .control > .number) {
+  grid-template-columns: minmax(0, 1fr) var(--input-col);
 }
 .inline .segment {
   white-space: nowrap;
@@ -32,13 +42,11 @@
   color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
+  overflow-wrap: break-word;
 }
-.inline .labelBox,
-.inline .label {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* a label of two lines keeps a little air above and below it */
+.inline .labelBox {
+  padding-block: var(--space-1);
 }
 .control {
   display: flex;
@@ -151,8 +159,10 @@
 .select:hover {
   background: var(--press);
 }
+/* the ring, and under forced colours (where shadows vanish) the outline */
 .select:focus-within {
   box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 .select select {
   appearance: none;
@@ -198,7 +208,17 @@
   text-align: right;
   text-align-last: right;
 }
+/* a quiet pop-up is as wide as its choice, as a value written in the row is, not as its longest
+   choice: the words size it and the select lies over them, so a short choice leaves its label room */
+.quiet select {
+  position: absolute;
+  inset: 0;
+}
 .quiet .shown {
+  position: relative;
+  inset: auto;
+  min-width: 0;
+  padding: 0 var(--space-6) 0 var(--space-2);
   text-align: right;
 }
 .quiet:hover {
@@ -228,14 +248,16 @@
   gap: var(--space-3);
   min-width: 0;
 }
+/* the heading wraps under itself when the value leaves it too little room; the value keeps its width */
 .sliderLabel {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
   color: var(--ink);
   font-size: var(--text-md);
   line-height: var(--leading-md);
+}
+.sliderHead > .number {
+  flex: none;
 }
 .range {
   --pct: 50%;

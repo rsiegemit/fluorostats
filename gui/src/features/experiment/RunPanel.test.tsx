@@ -125,6 +125,18 @@ describe("RunPanel: files that cannot be read", () => {
     await userEvent.click(screen.getByRole("button", { name: "Leave them out" }));
     expect(leaveOut).toHaveBeenCalledWith(["b", "c"]);
   });
+
+  it("keeps focus in the footer while the rest is checked, then hands it to Run", async () => {
+    const bad = { text: "", conditionId: "c1", conditionIds: ["c1"], stackIds: ["b"], blank: false, unreadable: true };
+    const base = experiment(vi.fn(() => Promise.resolve()));
+    const blocked = { ...base, blocked: "1 file cannot be read. Leave it out to run the rest.", mapped: [bad], leaveOutUnreadable: vi.fn() } as unknown as Experiment;
+    const { rerender } = render(<RunPanel ex={blocked} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Leave it out" }));
+    rerender(<RunPanel ex={{ ...base, checking: true } as Experiment} onJump={() => {}} />);
+    expect(screen.getByText("Checking the experiment…").parentElement).toHaveFocus();
+    rerender(<RunPanel ex={base} onJump={() => {}} />);
+    expect(screen.getByRole("button", { name: "Run" })).toHaveFocus();
+  });
 });
 
 describe("RunPanel: files that look like blanks", () => {

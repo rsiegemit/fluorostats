@@ -268,7 +268,7 @@ test("a folder analysis lists the channels of the folder's stacks and runs the o
   // Tune 3D network on the second channel of a two-channel stack.
   await openStack(page, ["livedead", "Day1"], "d1_1.tif");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await inspector.getByRole("combobox", { name: "Analysis" }).selectOption("quant3d");
+  await inspector.getByRole("combobox", { name: "Change analysis" }).selectOption("quant3d");
   const tuned = inspector.getByRole("combobox", { name: "Channel to measure" });
   await expect(tuned.locator("option")).toHaveCount(3); // Automatic and both channels
   const names = await tuned.locator("option").allTextContents();
