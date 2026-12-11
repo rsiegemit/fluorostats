@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Dialog, Keys, Switch, Tooltip } from "@/components";
+import { Dialog, Keys, Switch, Tooltip, useOneSheet } from "@/components";
 import { host } from "@/lib/host";
 import { menuShortcuts } from "@/lib/host/appMenu";
 import { SHORTCUTS, SHORTCUT_GROUPS, setSingleKeys, singleKeysOn, type Shortcut } from "@/lib/shortcuts";
@@ -102,6 +102,8 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
 export function ShortcutsButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const show = useCallback(() => setOpen(true), []);
+  const hide = useCallback(() => setOpen(false), []);
+  useOneSheet(open, hide);
   useShortcutsKey(show);
   return (
     <>
@@ -110,7 +112,7 @@ export function ShortcutsButton({ className }: { className?: string }) {
           ?
         </button>
       </Tooltip>
-      {open && <ShortcutsSheet onClose={() => setOpen(false)} />}
+      {open && <ShortcutsSheet onClose={hide} />}
     </>
   );
 }
