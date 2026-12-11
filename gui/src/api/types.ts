@@ -73,6 +73,30 @@ export interface StackMeta {
   live_dead_note?: string;
 }
 
+/** How a stack was imaged, as its thumbnail or its header says (`stacks.imaging`). */
+export interface Imaging {
+  /** (C, Z, Y, X). */
+  shape: [number, number, number, number];
+  /** µm, (Z, Y, X). */
+  voxel_um: [number, number, number];
+  /** The voxel size was read from the file on every axis. */
+  calibrated: boolean;
+  channels: string[];
+  /** The one value of the drawn channel when every voxel holds it (an all-zero stack), else null (and null from a header: no pixel read). */
+  constant: number | null;
+  /** The time points of a time-lapse file (1, or absent from an older server: not a time-lapse). */
+  time_points?: number;
+}
+
+/** What a stack's file header says before its pixels are read (`POST /api/stack/headers`): read, with how it was
+    imaged; unreadable, with why; or unknown (a format read only with its pixels: its picture answers). */
+export interface StackHeader {
+  path: string;
+  state: "read" | "unreadable" | "unknown";
+  reason: string;
+  imaging: Imaging | null;
+}
+
 export interface Histogram {
   counts: number[];
   display_min: number;
@@ -421,6 +445,10 @@ export interface JobIn {
   /** What an experiment records beyond its manifest (`runNotes`). */
   flagged?: string[];
   left_out?: string[];
+  /** Those of `left_out` left out because they cannot be read or measured: the run's record says it is incomplete. */
+  skipped?: string[];
+  /** A depth run's AUC windows were fitted to its shallowest counted stack, this deep (µm): its record keeps it. */
+  windows_fitted_um?: number;
   /** A folder analysis run on an experiment's conditions (quant --conditions): its groups, as a manifest's. */
   groups?: ManifestGroup[];
   params?: Record<string, unknown>;

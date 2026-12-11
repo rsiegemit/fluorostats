@@ -12,6 +12,9 @@ function useFirstAnswer() {
   return first;
 }
 
+/** " (channels: DAPI, Alexa Fluor 647)", or nothing when the file names none. */
+const channelsOf = (o: OddChannels) => (o.channels.length ? ` (channels: ${o.channels.join(", ")})` : "");
+
 /**
  * Run's question about stacks whose channel names show no live or dead dye and differ from the
  * others' (a DAPI stack among Live/Dead stacks): keeping them out of the statistics is offered
@@ -23,22 +26,24 @@ export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: 
   const one = odd.length === 1;
   const keepOut = (
     <Button key="out" size="sm" ref={all ? undefined : first} onClick={onKeepOut} aria-describedby="run-channels">
-      {one ? "Keep it out of the statistics" : "Keep them out of the statistics"}
+      Keep out
     </Button>
   );
   const count = (
     <Button key="count" size="sm" ref={all ? first : undefined} onClick={onRun} aria-describedby="run-channels">
-      {one ? "Count it anyway" : "Count them anyway"}
+      Count anyway
     </Button>
   );
   return (
     <Notice>
-      <span id="run-channels">{`${one ? odd[0]!.label : `${odd.length} stacks`} may be measured on the wrong channels: keep ${one ? "it" : "them"} out, count ${one ? "it" : "them"} anyway, or choose the live and dead channels in the settings.`}</span>
-      <ul className={s.askList} aria-label="Stacks with other channels">
-        {odd.map((o) => (
-          <li key={o.stackId}>{o.sentence}</li>
-        ))}
-      </ul>
+      <span id="run-channels">{`${one ? `${odd[0]!.label}${channelsOf(odd[0]!)}` : `${odd.length} stacks`} may be measured on the wrong channels: keep ${one ? "it" : "them"} out of the statistics, count ${one ? "it" : "them"} anyway, or choose the live and dead channels in the settings.`}</span>
+      {!one && (
+        <ul className={s.askList} aria-label="Stacks with other channels">
+          {odd.map((o) => (
+            <li key={o.stackId}>{`${o.label}${channelsOf(o)}`}</li>
+          ))}
+        </ul>
+      )}
       <NoticeActions alert>{all ? [count, keepOut] : [keepOut, count]}</NoticeActions>
     </Notice>
   );

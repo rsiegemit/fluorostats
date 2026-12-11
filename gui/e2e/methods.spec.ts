@@ -114,13 +114,14 @@ test("2D coverage is greyed for a folder of z-stacks, warns when it was the one 
   await page.evaluate(() => window.localStorage.setItem("fluorostats.lastAnalysis", "quant2d"));
   await page.goto(`/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
   await expect(page.getByRole("heading", { level: 2, name: "2D coverage" })).toBeVisible();
-  await expect(page.getByText(/\w+\.tif is a z-stack of \d+ slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks\.$/)).toBeVisible();
   // the folder filled the experiment: 2D coverage takes no blanks, so each condition's blank.tif is a sample, and the
-  // two are byte-identical copies: Run waits until the user keeps the copy in one condition
+  // two are byte-identical copies: whether they are blanks is asked first, before which copy to keep
   const run = page.getByRole("button", { name: "Run the experiment" });
-  await expect(page.getByText("A stack is in both Control and Treated, as byte-identical copies: keep it in one condition.")).toBeVisible();
   await expect(run).toBeDisabled();
-  await page.getByRole("button", { name: "Keep in Control" }).click();
+  await page.getByRole("button", { name: "Use them as blanks (left out of the samples)" }).click();
+  // left out as blanks, they are no copies to ask about; the notes the question folded show again
+  await expect(page.getByText("A stack is in both Control and Treated, as byte-identical copies: keep it in one condition.")).toHaveCount(0);
+  await expect(page.getByText(/\w+\.tif is a z-stack of \d+ slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks\.$/)).toBeVisible();
   await expect(run).toBeEnabled();
 
   await page.getByRole("button", { name: /more settings/ }).click();

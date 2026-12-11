@@ -17,7 +17,8 @@ import { blankQuestion, controlName, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { useDuplicateQuestion } from "./Duplicates";
 import { useOpenDataset } from "./openDataset";
-import { useLeaveOutFiles, useStackChecks } from "./useStackChecks";
+import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
+import { withSavedObjects } from "./savedObjects";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
@@ -47,11 +48,11 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const [outputBase, setOutputBase] = useState<string | null>(null);
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
-  const { settings: windowed, deep } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
+  const { settings: windowed, deep, fittedTo, pending: windowsPending } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
-  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress } = useStackChecks(stackPaths, windowed, analysis?.id, draft);
+  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress } = useStackChecks(stackPaths, windowed, analysis?.id, draft);
   // stacks in it twice: Run waits until each is answered with a choice that can run
   const duplicateQuestion = useDuplicateQuestion(duplicates, draft);
   // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
@@ -60,10 +61,14 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
   const settingsMeta = useSettingsMeta(setup, firstStack);
-  const settings = useSignalLabel(kind === "depth", fitted, meta.data?.channels, overrides, choice.params);
+  const labelled = useSignalLabel(kind === "depth", fitted, meta.data?.channels, overrides, choice.params);
+  // label images among the stacks: the run saves its objects as label images, so it can be scored against them
+  const saved = useMemo(() => withSavedObjects(labelled, draft, choice.params, overrides), [labelled, draft, choice.params, overrides]);
+  const settings = saved.settings;
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
-  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && readable.has(st.path)).map((st) => st.path));
+  // every sample known to be readable (by its header), not only those pictured so far: Run waits for all their checks
+  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && known.has(st.path)).map((st) => st.path));
   const { above: aboveGel, checking: surfaceChecking } = useStartsAboveGel(samples, settings, kind === "depth");
   const effectiveInput = inputDir ?? draft.folder;
 
@@ -90,17 +95,20 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const blankAsk = blankQuestion(runStacks(draft), blanksUsed, controlName(draft));
   // the conditions being filled again for another analysis: Run waits for them, and says so
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
-  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, settings, draft, analysis, channels: meta.data?.channels ?? [] });
+  // stacks left out because they cannot be read or measured: the run's record says so (incomplete), never a choice
+  const skipped = useSkipped(draft.leftOut ?? [], analysis?.id);
+  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, settings, draft, analysis, channels: meta.data?.channels ?? [], skipped, windowsFittedUm: fittedTo });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
-    checking: plan.checking || surfaceChecking || duplicatesPending || stackProgress.done < stackProgress.total,
+    checking: plan.checking || surfaceChecking || duplicatesPending || windowsPending || stackProgress.done < stackProgress.total,
     stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
-    analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
-    startFolder: dataFolder(draft) ?? firstRoot,
+    // an experiment of another dataset than the one open: pickers start in the one open
+    startFolder: (setup.switchPending ? openDataset : null) ?? dataFolder(draft) ?? firstRoot,
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
   };
 }

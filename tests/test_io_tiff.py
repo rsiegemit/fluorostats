@@ -376,3 +376,48 @@ def test_an_empty_file_and_a_text_file_are_named_in_plain_words(tmp_path):
 def test_a_complete_tiff_still_reads_every_slice(tmp_path):
     vol, _ = io.load_volume(_imagej_stack(tmp_path / "good.tif"))
     assert vol.shape == (1, 6, 16, 16)
+
+
+@pytest.mark.parametrize(
+    ("shape", "kw"),
+    [
+        (
+            (6, 2, 16, 20),
+            {"imagej": True, "metadata": {"axes": "ZCYX", "spacing": 2.0, "unit": "um"}},
+        ),
+        ((3, 4, 2, 16, 20), {"ome": True, "metadata": {"axes": "TZCYX", "PhysicalSizeX": 0.5}}),
+        ((16, 20, 3), {"photometric": "rgb"}),
+        ((5, 16, 20), {}),
+        ((1, 16, 20), {"imagej": True, "metadata": {"axes": "ZYX"}}),
+    ],
+)
+def test_the_layout_read_from_the_header_is_the_one_the_pixels_load_with(
+    tmp_path, monkeypatch, shape, kw
+):
+    """`read_volume_layout` reads no pixel and gives the shape and meta `load_volume` gives."""
+    p = tmp_path / "s.tif"
+    tifffile.imwrite(p, np.arange(np.prod(shape), dtype=np.uint16).reshape(shape), **kw)
+    data, meta = io.load_volume(p)
+
+    def no_pixels(*_a, **_k):
+        raise AssertionError("a pixel was read")
+
+    monkeypatch.setattr(tifffile.TiffPageSeries, "asarray", no_pixels)
+    monkeypatch.setattr(tifffile.TiffFile, "asarray", no_pixels)
+    shape_read, meta_read = io.read_volume_layout(p)
+    assert shape_read == data.shape and meta_read["dtype"] == "uint16"
+    for key in ("voxel_size_um", "voxel_size_source", "channel_names", "time_points"):
+        assert meta_read.get(key) == meta.get(key)
+
+
+def test_a_header_read_refuses_what_a_load_refuses_and_leaves_other_formats_to_the_pixels(tmp_path):
+    (tmp_path / "empty.tif").write_bytes(b"")
+    with pytest.raises(ValueError, match="the file is empty"):
+        io.read_volume_layout(tmp_path / "empty.tif")
+    (tmp_path / "junk.tif").write_bytes(b"not a tiff")
+    with pytest.raises(ValueError, match="not a TIFF file"):
+        io.read_volume_layout(tmp_path / "junk.tif")
+    np.save(tmp_path / "a.npy", np.zeros((2, 4, 4)))
+    for other in (tmp_path / "a.npy", tmp_path):  # a vendor format, a folder export
+        with pytest.raises(NotImplementedError):
+            io.read_volume_layout(other)
