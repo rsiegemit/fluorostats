@@ -31,15 +31,21 @@ fi
 # This checkout (editable: a cached wheel could hold an older interface build) with
 # every optional file reader, frozen with its dependencies. Analyses start this same
 # executable (as `-c …`), so the whole package and its readers are collected, not only
-# what the server imports.
-uvx --python 3.13 --with-editable "$repo[gui,all]" pyinstaller \
+# what the server imports. What libraries load by name at run time is named here, as
+# the freezer cannot see it: imagecodecs' compiled codecs (LZW, JPEG, zstd… in TIFF and
+# Olympus files), the readers' submodules, and matplotlib's PDF/SVG/PS writers.
+build_env=(--python 3.13 --with-editable "$repo[gui,all]")
+uvx "${build_env[@]}" pyinstaller \
   --noconfirm --clean --onedir --log-level WARN \
   --name "$ENGINE_NAME" \
   --distpath "$work/dist" --workpath "$work/build" --specpath "$work/build" \
   --collect-submodules fluorostats --collect-data fluorostats \
   --collect-submodules uvicorn \
-  --hidden-import tifffile --hidden-import oiffile --hidden-import czifile \
-  --hidden-import nd2 --hidden-import readlif \
+  --collect-all imagecodecs \
+  --collect-submodules tifffile --collect-submodules oiffile --collect-submodules czifile \
+  --collect-submodules nd2 --collect-submodules readlif \
+  --hidden-import matplotlib.backends.backend_pdf --hidden-import matplotlib.backends.backend_svg \
+  --hidden-import matplotlib.backends.backend_ps --hidden-import matplotlib.backends.backend_pgf \
   --exclude-module tkinter --exclude-module pytest --exclude-module IPython \
   "$work/fluorostats_server.py"
 
@@ -49,6 +55,12 @@ cmp -s "$repo/src/fluorostats/gui/static/index.html" \
   echo "the frozen engine holds a different interface build" >&2
   exit 1
 }
+# the frozen engine must read and draw what the source install does (smoke-engine.py)
+smoke="$work/smoke"
+rm -rf "$smoke"
+# (the freezer's own environment, so the same versions of every library)
+uvx "${build_env[@]}" --from pyinstaller python "$desktop/scripts/smoke-engine.py" expect "$smoke"
+"$work/dist/$ENGINE_NAME/$ENGINE_NAME" -c "$(cat "$desktop/scripts/smoke-engine.py")" check "$smoke"
 rm -rf "$desktop/src-tauri/$ENGINE_DIR"
 cp -R "$work/dist/$ENGINE_NAME" "$desktop/src-tauri/$ENGINE_DIR"
 echo "built $desktop/src-tauri/$ENGINE_DIR"
