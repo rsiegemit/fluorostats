@@ -44,9 +44,21 @@ describe("reducer", () => {
     expect(d.leftOut).toEqual(["/x/a.oib"]);
     expect(d.leftOutStacks).toEqual([{ stack: gone, from: id, fromName: "Condition 2" }]);
     d = reducer(d, { type: "restoreStack", path: "/x/a.oib" });
-    expect(d.conditions[1]!.stacks.map((s) => s.path)).toEqual(["/x/b.oib", "/x/a.oib"]);
+    // in its place by name, never appended after the others
+    expect(d.conditions[1]!.stacks.map((s) => s.path)).toEqual(["/x/a.oib", "/x/b.oib"]);
     expect([d.leftOut, d.leftOutStacks]).toEqual([[], []]);
     expect(reducer(d, { type: "restoreStack", path: "/x/none.oib" })).toBe(d);
+  });
+
+  it("puts a stack back in its natural place among numbered names", () => {
+    let d = withTwo();
+    const id = d.conditions[0]!.id;
+    const paths = [1, 2, 3, 10].map((n) => `/x/gel 5 days (${n}).tif`);
+    d = reducer(d, { type: "addStacks", id, paths });
+    d = reducer(d, { type: "removeStacks", stackIds: [d.conditions[0]!.stacks[0]!.id, d.conditions[0]!.stacks[2]!.id] });
+    d = reducer(d, { type: "restoreStack", path: paths[2]! });
+    d = reducer(d, { type: "restoreStack", path: paths[0]! });
+    expect(d.conditions[0]!.stacks.map((s) => s.path)).toEqual(paths);
   });
 
   it("puts a stack back by its condition's name when the ids changed (a restored draft), else waits for a condition to be chosen", () => {
