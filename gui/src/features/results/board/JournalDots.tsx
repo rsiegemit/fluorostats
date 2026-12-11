@@ -12,7 +12,7 @@ import { ANGLE, CHAR_EM, countCaption, MOST_COLUMNS, MOST_PITCH, nameLayout, typ
 import { DOT_R, placeMeans, type MeanLabel } from "./meanLabels";
 import { seriesGlyph } from "../SeriesMark";
 import { CensoredArrow, Dot, Key, type Roving } from "./chartMarks";
-import { JournalRows } from "./JournalRows";
+import { JournalRows, rowNamesCut } from "./JournalRows";
 import { samplesText, valueText, valueWithUnit, NO_SAMPLE_VALUE } from "./words";
 import s from "./JournalDots.module.css";
 
@@ -162,6 +162,16 @@ export function JournalDots(props: Props) {
   const rows = props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width ?? chartWidth(measured, MIN_WIDTH.journal)) === "angled";
   // names that would have to lean (long, or many for the width) read level in rows instead: never angled
   return <div ref={ref}>{rows ? <JournalRows {...props} options={props.options ?? SCREEN} /> : <JournalColumns {...props} />}</div>;
+}
+
+/**
+ * Whether the chart, laid out as it is drawn at its `width` (in columns, or in rows when its names would lean),
+ * cuts any condition's name short: the figure sheet offers a wider figure only then (r9 S28).
+ */
+export function namesCut(props: Props & { width: number }): boolean {
+  const options = props.options ?? SCREEN;
+  if (props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width) === "angled") return rowNamesCut({ ...props, options }, props.width);
+  return chartLayout(props, props.width).names.cut;
 }
 
 /** How the condition names would sit under columns in a place `room` px wide (flat, wrapped or angled). */

@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react";
 import type { MetricSpec, StripGroup } from "../summaryModel";
-import { JournalDots } from "./JournalDots";
+import { JournalDots, namesCut } from "./JournalDots";
 
 const metric = { column: "density_per_mm3", label: "Structures per mm³", unit: "", format: "number", help: "" } as MetricSpec;
 const group = (name: string, series: number, values: number[]): StripGroup => ({
@@ -145,6 +145,17 @@ describe("the journal dot chart with many conditions", () => {
     expect(container.textContent).toContain("q = 0.03");
     expect(container.querySelectorAll("text.meanValue")).toHaveLength(0);
     expect(container.textContent).not.toContain("in each condition");
+  });
+});
+
+describe("whether a figure's names are cut, as laid out (r9 S28)", () => {
+  const fig = { axisTitle: "Structures per mm³", fontPx: 9 };
+  it("is the drawn chart's answer: rows that hold every name are not crowded, however many", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => group(`Blend ${i + 1} d`, i, [1, 2]));
+    expect(namesCut({ metric, groups: rows, control: null, height: 300, width: 320, figure: fig })).toBe(false);
+    const long = rows.map((g, i) => ({ ...g, name: `A long condition name number ${i + 1} that cannot fit beside its row` }));
+    expect(namesCut({ metric, groups: long, control: null, height: 300, width: 320, figure: fig })).toBe(true);
+    expect(namesCut({ metric, groups, control: null, height: 300, width: 400, figure: fig })).toBe(false);
   });
 });
 

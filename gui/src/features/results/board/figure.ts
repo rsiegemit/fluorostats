@@ -5,8 +5,6 @@ import { figureHexOf, figureSeriesHex } from "@/lib/color";
 import type { Variant } from "@/api/types";
 import { joinItems, listItem } from "@/lib/listItems";
 import { axisTitle } from "@/lib/metrics";
-import { crowded, MOST_COLUMNS } from "./labelLayout";
-import { columnBand, journalSides } from "./dotScales";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { boundSpan, correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
@@ -46,18 +44,13 @@ export const kindApplies = (variant: Pick<Variant, "required" | "defaults">, col
 export const startWidth = (n: number): FigureOptions["width"] => (n <= HOLDS.one ? "one" : n <= HOLDS.wide ? "wide" : "two");
 
 /**
- * A wider figure to suggest when the names of `groups` would be angled or cut at this
- * size (`labelLayout`), with its label; null when they fit, at the widest already, or
- * when there are too many conditions for columns (the figure is drawn in rows, names whole).
+ * A wider figure to suggest when the chart, as laid out at this width, draws its names cut
+ * short (`cutAt`: the chart's own layout, in columns or in rows), with its label: the first
+ * wider one where they are whole, else the widest. Null when they are whole, or at the widest already.
  */
-export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "width" | "pt">): { width: FigureOptions["width"]; label: string } | null {
-  if (names.length > MOST_COLUMNS) return null;
+export function widerFigure(o: Pick<FigureOptions, "width">, cutAt: (width: FigureOptions["width"]) => boolean): { width: FigureOptions["width"]; label: string } | null {
   const order = Object.keys(FIGURE_WIDTHS) as FigureOptions["width"][];
-  const fits = (width: FigureOptions["width"]) => {
-    const size = figureSize({ ...o, width });
-    const sides = journalSides(size.fontPx);
-    return !crowded(names, columnBand(size.w, names.length, sides), sides.namePx);
-  };
+  const fits = (width: FigureOptions["width"]) => !cutAt(width);
   if (fits(o.width)) return null;
   const wider = order.slice(order.indexOf(o.width) + 1);
   const to = wider.find(fits) ?? wider.at(-1);

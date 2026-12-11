@@ -109,6 +109,13 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   };
 }
 
+/** Whether the rows, laid out at width `w`, draw any condition's name cut short (whole in its tooltip). */
+export function rowNamesCut(props: Props, w: number): boolean {
+  const names = props.groups.map((g) => g.name);
+  const drawn = shortNames(names, rowsLayout(props, w).nameChars);
+  return drawn.some((n, i) => n !== names[i]);
+}
+
 /** The heading over the rows' counts: the same word the columns' counts use ("3 samples"). */
 const COUNT_HEAD = "samples";
 
