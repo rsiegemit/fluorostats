@@ -36,6 +36,14 @@ describe("the plane a stack opens on", () => {
     expect(useApp.getState().index.z).toBe(1);
   });
 
+  it("shows a depth preview's brightest slice, never a dark middle one, once its profile lands", () => {
+    act(() => useApp.getState().openStack("/d.tif"));
+    open(meta("/d.tif"));
+    expect(useApp.getState().index.z).toBe(2);
+    act(() => useApp.setState({ signal: [40, 90, 30, 5, 0] }));
+    expect(useApp.getState().index.z).toBe(1);
+  });
+
   it("stays where the user moved before the preview landed, and on the middle when nothing was found", () => {
     act(() => useApp.getState().openStack("/b.tif"));
     open(meta("/b.tif"));
