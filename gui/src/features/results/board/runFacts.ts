@@ -57,8 +57,10 @@ export function controlOf(config: Config): string | null {
 
 /** The control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker. */
 const LEGACY_CONTROL_GREY = "#a39e95"; // token-exempt: a value old run files hold
-/** The control's default greys as Experiment writes them when the user keeps it: the paper grey (--fig-c-ctrl), the screen grey (--c-ctrl) runs wrote before, and the older one. */
-const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], LEGACY_CONTROL_GREY];
+/** The paper grey (--fig-c-ctrl) runs wrote before the figure palette's 2026-12 contrast check moved it. */
+const LEGACY_PAPER_GREY = "#5e5a54"; // token-exempt: a value old run files hold
+/** The control's default greys as Experiment writes them when the user keeps it: the paper grey (--fig-c-ctrl), the screen grey (--c-ctrl) runs wrote before, and the older ones. */
+const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], LEGACY_CONTROL_GREY, LEGACY_PAPER_GREY];
 
 /**
  * The colour the user chose for the control, when it is not the default grey; null

@@ -15,9 +15,11 @@ import c from "./charts.module.css";
 /** The section's name, which the depth profiles' view of the same means takes too. */
 export const CONDITION_MEANS = "Condition means";
 
-/** What the spread is, in one line; an SD worked back from the run's SEM says so. */
-const spreadHelp = (spread: GroupSummary["spread"], derived: boolean, median: boolean) =>
-  `Mean ± ${spread}${median ? " and median" : ""} per condition${derived ? ", SD worked out as the run's SEM × √n" : ""}.`;
+/** What the chart draws, in a few words ("Mean ± SD"); how an SD worked back from the run's SEM was found is its tooltip (r10 aesthetic 18). */
+function SpreadHelp({ spread, derived, median }: { spread: GroupSummary["spread"]; derived: boolean; median: boolean }) {
+  const text = `Mean ± ${spread}${median ? " and median" : ""}`;
+  return derived ? <span title="SD worked out as the run's SEM × √n">{text}</span> : <>{text}</>;
+}
 
 /** A spread in its measure's style, without a unit for a share (it follows the mean's). */
 const spreadText = (v: number | null, m: MetricSpec) => (v === null ? null : m.format === "percent" ? sigText(v * 100) : sigText(v));
@@ -85,7 +87,8 @@ function SummaryChart({ summary: written, all, tool, onChoose }: { summary: Grou
   return (
     <ChartFrame
       title={m.label}
-      help={spreadHelp(summary.spread, summary !== written, median)}
+      titleShown={false}
+      help={<SpreadHelp spread={summary.spread} derived={summary !== written} median={median} />}
       data={data}
       controls={
         <Field label="Measure">
