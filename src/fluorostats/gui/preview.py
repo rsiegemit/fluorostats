@@ -18,7 +18,6 @@ import struct
 import threading
 import time
 import uuid
-import warnings
 from collections import OrderedDict
 import dataclasses
 from dataclasses import dataclass
@@ -36,6 +35,7 @@ from .. import viability as viab
 from .. import viability_batch
 from ..depth import parse_window, window_label, window_title
 from ..io import READ_ERRORS, given_size
+from ..notes import collecting
 from ..manifest import depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
 from ..report import OBJECT_DIAMETERS
@@ -170,8 +170,7 @@ def _run(fn, *args, notes: list[str] | None = None, **kw):
     warnings it raises (missing calibration, a window past the stack) are appended
     to ``notes`` for the interface to show."""
     try:
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
+        with collecting() as caught:
             out = fn(*args, **kw)
     except READ_ERRORS as e:
         raise HTTPException(422, str(e)) from e

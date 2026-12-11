@@ -25,12 +25,12 @@ thinner than 3 z-slices, so use ``opening="disk"`` for a monolayer).
 from __future__ import annotations
 
 import re
-import warnings
 from collections.abc import Callable
 from typing import NamedTuple
 
 import numpy as np
 
+from . import notes
 from .objects import count_local_maxima, label_3d, watershed_split
 from .segment import binarize
 
@@ -189,7 +189,7 @@ def live_dead_channels(
         stained = [i for i in free if not NOT_LIVE_DEAD.search(channel_names[i])]
         # a one-channel stack has none free: the preferred index, refused below
         default = (stained or free or [preferred])[0]
-        warnings.warn(
+        notes.warn(
             f"no channel name identifies the {role} channel among "
             f"{channel_names}; using channel {default} by position. Set "
             f"{role}_channel in the manifest if that is wrong.",
@@ -526,7 +526,7 @@ def viability_2d_vs_3d(
     lm = _mask(live, live_mask, **seg)
     if not lm.any() and live_mask is None and seg.get("opening", "ball") == "ball":
         if _mask(live, **{**seg, "opening": "disk"}).any():
-            warnings.warn(
+            notes.warn(
                 "viability_2d_vs_3d: the 'ball' opening erased every live cell from the "
                 '3D mask (cells thinner than 3 z-slices); pass opening="disk" for a '
                 "monolayer. The 3D fractions are 0 and the overestimates NaN.",

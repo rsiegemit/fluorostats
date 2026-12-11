@@ -8,13 +8,13 @@ checks (complementary to intensity-based `morphometry.lateral_homogeneity`).
 
 from __future__ import annotations
 
-import warnings
 
 import numpy as np
 from scipy import ndimage as ndi
 from skimage.morphology import local_maxima, reconstruction
 from skimage.segmentation import clear_border, watershed
 
+from . import notes
 from ._numpy_compat import quiet_shape_setting
 from .distance import distance_transform
 from .metrics_3d import density_per_mm3
@@ -378,7 +378,7 @@ def nearest_neighbor_stats(
         expected = 0.55396 / lam ** (1.0 / 3.0)
     else:
         if d_eff < 2:
-            warnings.warn(
+            notes.warn(
                 f"nearest_neighbor_stats: the points span fewer than 2 axes "
                 f"({d_eff}); clark_evans_R is NaN.",
                 RuntimeWarning,
