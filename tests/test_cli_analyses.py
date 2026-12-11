@@ -227,7 +227,20 @@ def test_defaults_are_unchanged_and_options_only_add_columns(tmp_path):
     pd.testing.assert_frame_equal(
         pd.read_csv(more / "objects.csv")[base_objects.columns], base_objects
     )
-    pd.testing.assert_frame_equal(pd.read_csv(more / "plots" / "pvalues.csv"), base_p)
+    # the switched-on measures are tested in a family of their own: the main family's
+    # rows (and q) are those of a run without them
+    more_p = pd.read_csv(more / "plots" / "pvalues.csv")
+
+    def main(p):
+        return p[p["family"] == "main"].drop(columns="family").reset_index(drop=True)
+
+    pd.testing.assert_frame_equal(main(more_p), main(base_p))
+    secondary = set(more_p.loc[more_p["family"] == "secondary", "metric"])
+    assert {"texture_coherence", "median_solidity"} <= secondary
+    assert not secondary & {"texture_orientation_deg", "object_mean_orientation_deg"}
+    assert set(base_p.loc[base_p["family"] == "secondary", "metric"]) <= set(
+        report.OBJECT_METRICS["2d"]
+    )
     summary = pd.read_csv(more / "per_condition.csv")
     assert {"texture_coherence_mean", "ring_lumen_present_mean"} <= set(summary.columns)
 

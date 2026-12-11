@@ -166,7 +166,9 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
 
     # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv;
     # none drawn on time points counted as samples, whose tests are flagged instead
-    pvals = stats.compute_pvalues(df, metrics) if has_replicates else None
+    # the measures the run switched on, measured: tested in a family of their own
+    switched_on = [m for m in report.SWITCHED_ON_TESTED if m in df.columns and df[m].notna().any()]
+    pvals = stats.compute_pvalues(df, metrics, switched_on) if has_replicates else None
     pvals = None if pvals is None else stats.flag_pseudo_replication(pvals)
     plots.summary_panel(
         shown,
@@ -184,7 +186,7 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
             pvals.to_csv(str(plot_dir / _PVALUES.name), index=False)
             click.echo(f"\nStatistical comparisons: {plot_dir / _PVALUES.name}")
         # with three or more conditions, whether any differs at all (one test per measure)
-        omnibus = stats_omnibus.omnibus_table(df, metrics, "condition")
+        omnibus = stats_omnibus.omnibus_table(df, metrics, "condition", secondary=switched_on)
         if len(omnibus) > 0:
             omnibus.to_csv(str(plot_dir / _OMNIBUS.name), index=False)
             click.echo(f"Kruskal-Wallis across the conditions: {plot_dir / _OMNIBUS.name}")
