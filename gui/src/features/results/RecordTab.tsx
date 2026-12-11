@@ -42,8 +42,9 @@ function useRecordedOmnibus(run: Run): Omnibus | null {
   const file = spec?.omnibus ? fileNamed(run.files, spec.omnibus) : null;
   const table = useTable(file?.path ?? null).data;
   if (!table) return null;
-  const [test, p] = [table.columns.indexOf("test"), table.columns.indexOf("p")];
-  return omnibusOf(table.rows.map((r) => ({ test: test < 0 ? "" : String(r[test] ?? ""), p: p < 0 ? null : asFinite(r[p]) })));
+  const [test, p, metric, reason] = ["test", "p", "metric", "reason"].map((c) => table.columns.indexOf(c)) as [number, number, number, number];
+  const text = (i: number, r: readonly unknown[]) => (i < 0 ? "" : String(r[i] ?? ""));
+  return omnibusOf(table.rows.map((r) => ({ test: text(test, r), p: p < 0 ? null : asFinite(r[p]), metric: text(metric, r), reason: text(reason, r) })));
 }
 
 /** The measures a stats run's trend did not test, with why (its trend.csv), for its Methods; none for any other run. */
@@ -95,7 +96,7 @@ export function RecordTab({ run }: { run: Run }) {
   // files the user left out (one that could not be read) are said as left out (`stackNotes`), never as blanks
   const config = withoutLeftOut(run.config, job?.left_out);
   const record = readRecord(config, labelled);
-  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], omnibus: useRecordedOmnibus(run), refused: useRefused(run), ...usePerSampleFacts(run) });
+  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], ...(job?.left_out_why ? { leftOutWhy: job.left_out_why } : {}), omnibus: useRecordedOmnibus(run), refused: useRefused(run), ...usePerSampleFacts(run) });
   const notes = job ? stackNotes(job) : [];
   // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
   const dataNotes = recordNoteLines(config);

@@ -24,7 +24,7 @@ export function shortBlankSentence(short: readonly ShortBlank[]): string {
 /** How right-censored λ was treated, with how many stacks it applied to when the per-stack table was read. */
 export function censoredSentence(censored: number | null): string {
   const rule =
-    "A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): such stacks have no λ value and are left out of the λ means and tests, which therefore rest on the measured stacks alone; the AUC, which is not censored, compares them.";
+    "A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): such stacks have no λ value, and a λ comparison involving a condition with censored stacks is not tested (its order is unknown), so λ was compared only between conditions whose stacks were all measured; the AUC, which is not censored, compares them all.";
   // unknown (a preview, or a run whose table was not read): nothing said about stacks that may not exist
   if (censored === null) return "";
   if (censored === 0) return "No stack's λ lay beyond the depths sampled (none was right-censored).";
