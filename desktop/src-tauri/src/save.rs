@@ -102,9 +102,10 @@ fn confirm_into_data(app: &AppHandle, file: &Path, folder: &Path) -> bool {
     let mut ask = app
         .dialog()
         .message(format!(
-            "“{}” would be saved inside “{}”, a folder your data is in. FluoroStats never writes into your data without asking.",
+            "“{}” would be saved inside “{}”, a folder your data is in. {} never writes into your data without asking.",
             name(file),
-            name(folder)
+            name(folder),
+            env!("APP_NAME")
         ))
         .title("Save into your data?")
         .kind(tauri_plugin_dialog::MessageDialogKind::Warning)
