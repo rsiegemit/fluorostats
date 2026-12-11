@@ -8,6 +8,23 @@ const f = (name: string, kind: RunFile["kind"] = name.endsWith(".pdf") ? "pdf" :
   size: 10,
 });
 
+describe("a Live/Dead run's figures (aes 16, huv A-a, ud R19)", () => {
+  it("lists the box plots together, then each stack's image last, by condition, named by its sample alone", () => {
+    const files = [f("Day_5_Gel_1_livedead.png"), f("fig_viability_box.png"), f("Day_1_Gel_1_livedead.png"), f("fig_live_frac_3d_box.png")];
+    const names = new Map([
+      ["Day_1_Gel_1_livedead", "Day 1 Gel (1)"],
+      ["Day_5_Gel_1_livedead", "Day 5 Gel (1)"],
+    ]);
+    const groups = groupFigures(files, names, { conditions: ["Day 1", "Day 5"] });
+    expect(groups.map((g) => g.id)).toEqual(["figures", "stack"]);
+    expect(groups[0]!.figures.every((x) => /box plot$/.test(x.title))).toBe(true);
+    expect(groups[1]!.figures.map((x) => [x.condition, x.short])).toEqual([
+      ["Day 1", "Gel (1)"],
+      ["Day 5", "Gel (1)"],
+    ]);
+  });
+});
+
 describe("groupFigures", () => {
   const files = [
     f("fig_depth_normalized.png"),
