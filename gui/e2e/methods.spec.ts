@@ -44,7 +44,7 @@ test("Agreement of two methods draws the Bland-Altman plot and lists bias, limit
   expect(body).toMatchObject({ kind: "agreement", params: { method_a: "auto_count", method_b: "manual_count", by: "day" } });
 
   await expect(summary(page).getByRole("heading", { name: "Agree with another measure" })).toBeVisible();
-  const plot = summary(page).getByRole("figure").filter({ hasText: "Bland-Altman plot" });
+  const plot = summary(page).getByRole("figure").filter({ hasText: "Bland–Altman plot" });
   await expect(plot.locator("svg[role='img']")).toHaveAttribute("aria-label", /Difference \(1st − 2nd\) against Mean of the two methods/);
   // the answer first, in words: a bias is called clear only when its interval leaves out 0
   await expect(summary(page).getByText(/^(No clear bias between Auto count and Manual count|Auto count reads (higher|lower) than Manual count)/)).toBeVisible();
